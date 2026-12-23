@@ -29,7 +29,7 @@ const hname = (id) => (id === 'claude-desktop' ? 'the ' : '') + rowName(id);
 const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
 /** The scan's file rows for the drawer group. Pure. */
-export function scanRows(scan, pro) {
+export function scanRows(scan) {
   const here = Array.isArray(scan && scan.harnessesHere) ? scan.harnessesHere : [];
   return (Array.isArray(scan && scan.files) ? scan.files : []).filter((f) => f && f.name).map((f) => {
     const readers = (Array.isArray(f.readBy) ? f.readBy : []).filter((h) => here.indexOf(h) !== -1).map(hname);
@@ -39,7 +39,7 @@ export function scanRows(scan, pro) {
     // B2: a link to another instruction file is said as that file.
     const blockWord = f.linkTo ? 'a link to ' + f.linkTo + ' · gets the same section' : (BLOCK_WORD[f.block] || '');
     const sub = [f.present ? blockWord : 'not in this folder', readers.length ? 'read here by ' + list(readers) : '', gitWord].filter(Boolean).join(' · ');
-    return { kind: f.name === 'GEMINI.md' ? undefined : state, icon: f.name === 'GEMINI.md' ? 'page' : undefined, title: f.name, sub: sub + (pro && f.name === 'GEMINI.md' ? ' · The Curator never writes this file' : ''),
+    return { kind: f.name === 'GEMINI.md' ? undefined : state, icon: f.name === 'GEMINI.md' ? 'page' : undefined, title: f.name, sub: sub + (f.name === 'GEMINI.md' ? ' · The Curator never writes this file' : ''),
       word: state === 'needs-you' ? 'Needs you' : undefined, name: f.name, present: !!f.present, tracked: !!(g && g.tracked) };
   });
 }
@@ -73,11 +73,11 @@ export function instructionsOutcome(results, keepLocal) {
 
 /**
  * v4.18.0 (P2): every precedence warning on the screen, once each (by code),
- * in the layout's words. Simple never shows a code: a warning that arrives
+ * in plain words. It never shows a code: a warning that arrives
  * as a bare code (the scan's `warn` before v4.18.0) is said by the general
  * refusal sentence instead.
  */
-export function warningsHtml(recWarn, conflict, pro) {
+export function warningsHtml(recWarn, conflict) {
   const list = [];
   const seen = new Set();
   const add = (w) => {
@@ -91,7 +91,7 @@ export function warningsHtml(recWarn, conflict, pro) {
   if (conflict && Array.isArray(conflict.warn) && conflict.warn.length) conflict.warn.forEach(add);
   else if (conflict) list.push(conflict.words);
   add(recWarn);
-  return list.map((w) => refusalHtml(w, pro)).join('');
+  return list.map((w) => refusalHtml(w)).join('');
 }
 const str0 = (v) => (typeof v === 'string' && v ? v : '');
 
@@ -128,37 +128,36 @@ export const flow = {
     api.render();
   },
   /** Nothing would change: the need this was opened from is over. */
-  settled: (st) => !!st.plan && !st.outcome && planModel(st.plan, st.project, false).nothing,
+  settled: (st) => !!st.plan && !st.outcome && planModel(st.plan, st.project).nothing,
   /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
   back(st) { return st.card || st.step !== 2 ? null : 'back'; },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     const rail = railHtml('Agent instructions', STEPS, st.step, !!st.outcome);
     if (st.loading) return st.card ? '<p class="su-card-s" aria-busy="true">Reading what changes…</p>' : rail + '<p class="su-lead" aria-busy="true">Reading the project’s folder…</p>';
     if (st.step === 3) {
       const undone = !!(st.undo && st.undo.result);
-      return rail + (st.outcome && !undone ? outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro, pro) : '') +
+      return rail + (st.outcome && !undone ? outcomeHtml(st.outcome.kind, st.outcome.text, st.outcome.pro) : '') +
         (st.outcome && st.outcome.share && !undone ? '<p class="su-line" data-never-pro>' + esc(st.outcome.share) + '</p>' : '') +
-        saidLine(st.copied) + undoHtml(st, pro, st.project) +
+        saidLine(st.copied, st.copyFail) + undoHtml(st, st.project) +
         '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Check again', id: 'su-instr-again', attrs: { 'data-su-act': 'rescan' } }) + undoButton(st) + '</p>';
     }
     if (st.step === 2 && st.card) {
-      if (st.planError) return cardChangesHtml({ error: st.planError, pro });
-      const pm = planModel(st.plan, st.project, pro);
+      if (st.planError) return cardChangesHtml({ error: st.planError });
+      const pm = planModel(st.plan, st.project);
       return cardChangesHtml({
-        pro, lines: changeLines(st.plan, pro),
+        lines: changeLines(st.plan),
         note: pm.canConnect ? [pm.backup, st.keepLocal ? 'Kept on this computer only.' : 'The Curator changes the file; it does not commit it.'].filter(Boolean).join(' ') : '',
         nothing: pm.nothing ? 'Nothing would change: the section is already there.' : '',
         verb: pm.canConnect ? { label: 'Update', id: 'su-card-do', act: 'apply', busy: st.busy, busyLabel: 'Updating…' } : null,
         agent: pm.prompt && !pm.nothing ? { id: 'su-card-agent', act: 'agent-go' } : null,
-        applyError: st.applyError, said: st.copied,
+        applyError: st.applyError, said: st.copied, saidText: st.copyFail,
       });
     }
     if (st.card && st.step === 1 && st.busy) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
     if (st.step === 2) {
-      if (st.planError) return rail + refusalHtml(st.planError, pro) + mainActs(null);
-      const pm = planModel(st.plan, st.project, pro);
-      const rows = pm.rows.map((r) => (r.icon ? { icon: r.icon, title: r.title, sub: pro && r.display ? r.display : r.sub } : { kind: r.kind, title: r.title, sub: r.sub, word: r.word, unseen: r.unseen }));
+      if (st.planError) return rail + refusalHtml(st.planError) + mainActs(null);
+      const pm = planModel(st.plan, st.project);
+      const rows = pm.rows.map((r) => (r.icon ? { icon: r.icon, title: r.title, sub: r.sub } : { kind: r.kind, title: r.title, sub: r.sub, word: r.word, unseen: r.unseen }));
       const canMe = pm.canConnect;
       const dir = canMe ? st.dir : 'agent';
       const primary = dir === 'agent' ? { label: 'Copy the prompt', icon: 'copy', id: 'su-copy-agent', attrs: { 'data-su-act': 'agent-go' } }
@@ -168,19 +167,19 @@ export const flow = {
         (pm.backup ? '<p class="su-line su-backup-note" data-never-pro>' + esc(pm.backup) + '</p>' : '') +
         '<p class="su-line su-repo-note" data-never-pro>' + esc(st.keepLocal ? 'Kept on this computer only: your other computers and your team will not get it.' : 'The Curator changes the file; it does not commit it. Let my agent do it may commit and push it.') + '</p>' +
         (pm.prompt && !pm.nothing ? directionsHtml(dir, { agent: { line: 'Copy one prompt into your agent harness. It runs The Curator’s own setup, then may commit and push the file so your other computers get it.' } }) : '') +
-        (st.applyError ? refusalHtml(st.applyError, pro) : '') +
-        saidLine(st.copied) +
+        (st.applyError ? refusalHtml(st.applyError) : '') +
+        saidLine(st.copied, st.copyFail) +
         mainActs(pm.nothing ? null : primary);
     }
     // Step 1
-    if (st.planError) return rail + refusalHtml(st.planError, pro);
+    if (st.planError) return rail + refusalHtml(st.planError);
     if (st.legacy) {
       return rail + '<p class="su-lead">The Curator adds its section to the instruction file each agent harness here reads: ' + esc(list(st.harnesses.map(hname))) + '.</p>' +
         mainActs({ label: 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'continue' } });
     }
     const sc = st.scan || {};
     const rec = sc.recommendation || {};
-    const rows = scanRows(sc, pro);
+    const rows = scanRows(sc);
     const choosable = rows.filter((r) => r.name !== 'GEMINI.md');
     const create = Array.isArray(rec.create) ? rec.create : [];
     for (const n of create) if (!choosable.some((r) => r.name === n)) choosable.push({ name: n, present: false, tracked: false });
@@ -192,12 +191,12 @@ export const flow = {
       // v4.18.0 (P1): the title and its description STACK beside the box (never one word per line).
       ? '<label class="su-opt su-opt-stack"><input type="checkbox" class="cur-check" data-su-act="keep-local"' + (st.keepLocal ? ' checked' : '') + '><span class="su-opt-text"><b>Keep it on this computer only</b>' +
         '<span>For a team repository: your team will not see the file. It then does not travel to your other computers either.</span></span></label>' : '';
-    return rail + '<p class="su-lead">' + esc(words(rec.why, pro) || 'What The Curator found in ' + st.project + '’s folder.') + '</p>' +
+    return rail + '<p class="su-lead">' + esc(words(rec.why, false) || 'What The Curator found in ' + st.project + '’s folder.') + '</p>' +
       // The choice below names the same files (C1 F6): in a card they stand there once.
-      (rows.length && !st.card ? drawerGroup({ label: 'In the project’s folder', route: words(sc.repo && sc.repo.words, pro) || 'this computer', rows: rows.map((r) => ({ kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word })) }) : '') +
+      (rows.length && !st.card ? drawerGroup({ label: 'In the project’s folder', route: words(sc.repo && sc.repo.words, false) || 'this computer', rows: rows.map((r) => ({ kind: r.kind, icon: r.icon, title: r.title, sub: r.sub, word: r.word })) }) : '') +
       // v4.18.0 (P2): the precedence warning ONCE (the scan's and the plan's are
       // the same warning, by its code), in words — never a code in Simple.
-      warningsHtml(rec.warn, st.conflict, pro) +
+      warningsHtml(rec.warn, st.conflict) +
       (choosable.length ? picks + keep : '') +
       // v4.18.0 (P2): ONE control for the act — with the warning shown, the
       // main press confirms it and goes on ("Add it anyway"), never a second button.
@@ -231,7 +230,8 @@ export const flow = {
       case 'direction': st.dir = el.getAttribute('data-su-value') === 'agent' ? 'agent' : 'me'; api.render(); return;
       case 'agent-go': {
         const ok = await api.copy(st.copyTexts.prompt || '');
-        st.copied = ok ? 'Copied. Paste it into your agent harness; it shows you the preview first.' : 'Could not copy here. Turn on Pro view to see the prompt.';
+        st.copyFail = ok ? '' : st.copyTexts.prompt || '';
+        st.copied = ok ? 'Copied. Paste it into your agent harness; it shows you the preview first.' : 'Could not copy here. The prompt is below: select it and copy it.';
         if (st.card) { api.render(); return; }
         if (ok) { st.step = 3; st.outcome = { kind: 'waiting', text: 'Your agent harness adds the section. Check again when it is done.' }; }
         api.render(); return;

@@ -169,11 +169,11 @@ try {
     ok(comps.facts.computers.length === 2 && /as of its backup/.test(comps.words.pro), 'computers: each with "as of its backup …"', comps);
     ok(!/github\.com/.test(JSON.stringify(b.rows.map((r) => r.words.simple))) && /github\.com/.test(JSON.stringify(b.rows.map((r) => r.words.pro))), 'the repository URL only in Pro words');
     const IT = await import('../src/public/next/views/setup/items.js');
-    const last = IT.drillModel(b, { pro: true }).rows.find((r) => r.id === 'last-backup');
+    const last = IT.drillModel(b).rows.find((r) => r.id === 'last-backup');
     ok(last.sub === '3 min ago' && last.route.words.pro === 'via Backup', '★ F8: “Last backup” says its time once, as an age, in Pro too', [last.sub, last.route]);
     const RAW = /\d{4}-\d{2}-\d{2}T\d{2}:/;
     for (const id of ['project:exhibit/exhibit-site', 'harness:claude-code', 'harness:antigravity', 'domain:exhibit', 'sharedbrain:' + CONN, 'backup', 'api-key']) {
-      const said = IT.drillModel((await item(id)).body, { pro: true }).rows.map((r) => [r.title, r.sub, r.route ? r.route.words.pro : ''].join(' · '));
+      const said = IT.drillModel((await item(id)).body).rows.map((r) => [r.title, r.sub, r.route ? r.route.words.pro : ''].join(' · '));
       ok(said.length > 0 && !said.some((t) => RAW.test(t)), '★ F8: no raw time in Pro · ' + id.split(':')[0], said.filter((t) => RAW.test(t)));
     }
     const ovSaid = JSON.stringify((await get('/overview')).body.sections.flatMap((s) => [s.summary].concat((s.items || []).flatMap((i) => [i.title, i.summary, i.use]))));
@@ -192,12 +192,14 @@ try {
     const base = { usage: { used: {}, started: {} }, sessions: [], now: Date.now(), machineRows: [row], projectUse: { 'exhibit/exhibit-site': true },
       computer: { name: 'Reading room', named: true, platform: 'darwin' }, backup: { configured: false }, needs: { ok: true, computing: false, projects: [] }, snoozes: [], sharedBrains: [], syncJob: null, laneStatus: { on: false, state: 'off' } };
     const agOf = async () => { const ov = (await get('/overview')).body; return ov.sections.find((s) => s.id === 'connect').items.find((i) => i.id === 'harness:antigravity'); };
-    const factOf = async (pro) => IT.drillModel((await item('project:exhibit/exhibit-site')).body, { pro }).rows.find((r) => r.id === 'harness:antigravity');
+    // v4.23.0: the precise words are the page's "Technical details" (`tech`); the row says the plain ones.
+    const precise = (x) => x.tech || x.sub;
+    const factOf = async () => IT.drillModel((await item('project:exhibit/exhibit-site')).body).rows.find((r) => r.id === 'harness:antigravity');
     R.__setSetupDeps(base);
-    const before = await factOf(true);
-    ok(before.kind === 'waiting' && before.sub === 'Settings entry found · no session here yet', 'control: no save, no session → still waiting', before);
+    const before = await factOf();
+    ok(before.kind === 'waiting' && precise(before) === 'Settings entry found · no session here yet', 'control: no save, no session → still waiting', before);
     // v4.22.0 (C1 F4, F1): connected and not heard from since: how to restart it and what to ask; its other file's old entry with what to do.
-    const lastOf = async () => IT.drillModel((await item('harness:antigravity')).body, { pro: false }).rows;
+    const lastOf = async () => IT.drillModel((await item('harness:antigravity')).body).rows;
     const TRY = 'Restart Antigravity (in the CLI, /mcp reloads the config). Then ask it: “list my domains”.';
     ok((await agOf()).tryIt.text === TRY && (await lastOf()).find((r) => r.id === 'last-call').sub.includes(TRY), '★ connected, never heard from: “restart it, then ask it” in the list’s facts and on its own item', [(await agOf()).tryIt, (await lastOf())]);
     R.__setSetupDeps({ ...base, machineRows: [{ ...row, bridge: { state: STATES.OK, strays: [{ file: '/x', display: '~/x', text: 'STRAY SENTENCE' }] } }] });
@@ -205,14 +207,14 @@ try {
     R.__setSetupDeps(base);
     must(await WS.saveWorkingState('exhibit', { project: 'exhibit-site', scope: 'antigravity', headline: 'h2', nowState: 'n'.repeat(120), harness: 'antigravity' }), 'antigravity save');
     R.__setSetupDeps({ ...base, now: Date.now() });
-    const after = await factOf(true);
-    ok(after.kind === 'ready' && after.sub === 'Settings entry found · it saved here · 1 of 2 skills', '★ after its save from here: ready, on Setup’s project page', after);
+    const after = await factOf();
+    ok(after.kind === 'ready' && precise(after) === 'Settings entry found · it saved here · 1 of 2 skills', '★ after its save from here: ready, on Setup’s project page', after);
     ok((await agOf()).state === 'ready' && /just now/.test((await agOf()).use.simple), '★ …and in Setup’s list (“last asked just now”)', await agOf());
     const tool = { id: 'antigravity' };
     const pairs = (await WS.listWorkingScopes('exhibit', { project: 'exhibit-site', withSaveTimes: true })).scopes;
     await setupJs.attachInUse({ project: 'exhibit-site', pairs, machineIds: [WS.machineId()], result: { tools: [tool], toFix: [] }, facts: { sessions: [], open: [], connected: [] }, now: Date.now() });
     ok(tool.use.inUse === true && tool.use.why === 'saved', 'the project page reads the SAME save (why: saved), so the two screens agree', tool.use);
-    const h = IT.drillModel((await item('harness:antigravity')).body, { pro: true }).rows.find((r) => r.id === 'last-call');
+    const h = IT.drillModel((await item('harness:antigravity')).body).rows.find((r) => r.id === 'last-call');
     ok(h.sub === 'Just now', 'its own item: last call just now, never “No call from it yet”', h);
     ok((await agOf()).tryIt === undefined, '★ …and “restart it and try” is gone by itself', await agOf());
     {
@@ -230,14 +232,14 @@ try {
     ok(late.rows[0].state === 'waiting', '…but after a new Connect it still waits for what comes after it', late.rows[0]);
     // A session seen by its parent app proves it too, with no save.
     R.__setSetupDeps({ ...base, now: Date.now(), machineRows: [{ ...row, id: 'opencode', label: 'OpenCode' }], sessions: [{ sid: 'x', client: 'other', app: 'opencode', projects: [], saveAts: [], firstAt: Date.now() - 5000, lastAt: Date.now() - 4000, calls: 1 }] });
-    const oc = IT.drillModel((await item('project:exhibit/exhibit-site')).body, { pro: true }).rows.find((r) => r.id === 'harness:opencode');
-    ok(oc.kind === 'ready' && /a session was seen here/.test(oc.sub), 'a session named by its parent app is seen', oc);
+    const oc = IT.drillModel((await item('project:exhibit/exhibit-site')).body).rows.find((r) => r.id === 'harness:opencode');
+    ok(oc.kind === 'ready' && /a session was seen here/.test(precise(oc)), 'a session named by its parent app is seen', oc);
     // Nothing said twice, no id, no code.
     R.__setSetupDeps({ ...base, now: Date.now(), machineRows: [row, { id: 'claude-desktop', label: 'Claude app (chat)', bridge: { state: STATES.OK }, skills: {}, files: [] }, { id: 'codex', label: 'Codex', bridge: { state: 'none' }, skills: { installed: [] }, files: [{ present: true, via: 'own' }] }] });
-    const rows = IT.drillModel((await item('project:exhibit/exhibit-site')).body, { pro: true }).rows;
-    const bad = rows.filter((r) => /claude-desktop|my-curator entry|\bblock\b/.test(r.sub) || r.sub.toLowerCase().includes(r.title.toLowerCase() + ' ·') || (/^(harness|file):/.test(r.id) && r.sub.toLowerCase().includes(r.title.toLowerCase())));
-    ok(rows.length >= 7 && bad.length === 0, '★ Pro says each fact once: no id, no code, no name again', bad.map((r) => r.title + ' · ' + r.sub));
-    ok(rows.find((r) => r.id === 'harness:codex').sub === 'Its settings file has no entry for The Curator', 'Codex, not connected: plain words');
+    const rows = IT.drillModel((await item('project:exhibit/exhibit-site')).body).rows;
+    const bad = rows.filter((r) => [r.sub, r.tech].some((t) => /claude-desktop|my-curator entry|\bblock\b/.test(t) || t.toLowerCase().includes(r.title.toLowerCase() + ' ·') || (/^(harness|file):/.test(r.id) && t.toLowerCase().includes(r.title.toLowerCase()))));
+    ok(rows.length >= 7 && bad.length === 0, '★ the row and its technical line say each fact once: no id, no code, no name again', bad.map((r) => r.title + ' · ' + r.sub));
+    ok(precise(rows.find((r) => r.id === 'harness:codex')) === 'Its settings file has no entry for The Curator', 'Codex, not connected: plain words');
     // "3 agents" beside "Agent harnesses 2": the agents of every computer against the harnesses here — said.
     const orch = async () => (await OV.orchestrateItems()).find((i) => i.id === 'orchestrate:exhibit/exhibit-site').summary.simple;
     ok(await orch() === '2 agents use this project', 'orchestrate: two agents, both here', await orch());

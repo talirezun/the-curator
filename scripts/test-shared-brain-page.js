@@ -95,7 +95,7 @@ section('§2 the Next steps checklist');
   const p = M.nextSteps({ conn: adminNew, invited: false, pro: true });
   ok(s[2].action.label === 'Combine…' && s[2].action.attrs['data-sb-action'] === 'synthesize-open' && !/in Pro/.test(s[2].line)
     && JSON.stringify(p[2]) === JSON.stringify(s[2]),
-    'owner decision: step 3 runs the synthesis confirm in BOTH modes, the same step in Simple and Pro');
+    'owner decision: step 3 runs the synthesis confirm, the same step for everyone');
   // REVIEW-screen-v470 item 3: a real GitHub brain ALWAYS shows the Invite
   // step, at 2, in either mode, whatever else is done (until it is ticked).
   for (const extra of [{}, { last_push_at: ago(1) }, { last_push_at: ago(2), last_synthesis_at: ago(1) }, { last_pull_at: ago(1) }]) {
@@ -238,7 +238,7 @@ section('§4 words');
   ok(M.memberName({ fellow_id: 'y', display_name: 'Ada' }, 'y') === 'you', 'yourself: "you"');
   const rows = M.memberRows([{ fellow_id: 'y', pages: 3, short_id: 'aaaa' }, { fellow_id: 'z', pages: 1, short_id: 'bbbb' }], 'y', NOW);
   ok(rows[0].share === 75 && rows[1].share === 25 && rows[0].self, 'shares are each member\'s distinct pages over the sum');
-  const all = [M.whatLeaves(adminNew).line, M.statusSentence({ conn: adminNew }, NOW), M.leaveRow().meta, M.ADMIN_SIMPLE_LINE,
+  const all = [M.whatLeaves(adminNew).line, M.statusSentence({ conn: adminNew }, NOW), M.leaveRow().meta,
     ...M.nextSteps({ conn: adminNew }).map((s) => s.title + ' ' + s.line), M.emptyWords({ enabled: false }).line, M.emptyWords({ enabled: true }).line,
     M.pushConfirmWords({ conn: adminNew, estimate: 'loading' }).line, M.synthCostWords('loading'), M.leaveConfirmWords('shared-silver')].join(' ');
   ok(!M.SIMPLE_FORBIDDEN.some((re) => re.test(all)), 'no "fellow", no "cohort" in the tab\'s own words', all.match(/fellow|cohort/gi));
@@ -246,11 +246,7 @@ section('§4 words');
   ok(/never your sources, and never your other domains/.test(M.whatLeaves(adminNew).line), 'What leaves says never your sources and never your other domains');
   ok(M.whatLeaves(adminNew).meta === '' && (M.whatLeaves(adminNew).line.match(/never your sources/g) || []).length === 1,
     'What leaves this computer is said ONCE: no meta line repeating the sentence (REVIEW-screen-v470 item 1)');
-  // Owner decision 2026-11-30: RETIRED by name — "the Simple admin sentence
-  // no longer names Run synthesis (it is a Simple row now)" (it named the
-  // invite token's details as Pro's).
-  ok(M.ADMIN_SIMPLE_LINE === 'You are this brain’s admin. Rotating the admin code and removing a member are in Pro.',
-    'the Simple admin sentence, the owner\'s words (2026-11-30): rotate and remove are Pro\'s; inviting is not named as Pro\'s');
+
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -268,15 +264,13 @@ section('§5 the page: kit parts only');
   const css = readFileSync(join(dir, 'shared-brain.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   ok(!/\.kit-/.test(css), 'the tab\'s stylesheet restyles no kit- class');
   const html = readFileSync(join(dir, 'page.js'), 'utf8');
-  ok(/from '\.\.\/\.\.\/shared\/row\.js'/.test(html) && /from '\.\.\/\.\.\/shared\/notice\.js'/.test(html) && /from '\.\.\/\.\.\/shared\/table\.js'/.test(html),
-    'page.js draws from the kit\'s row, notice and table');
+  ok(/from '\.\.\/\.\.\/shared\/row\.js'/.test(html) && /from '\.\.\/\.\.\/shared\/notice\.js'/.test(html) ,
+    'page.js draws from the kit\'s row and notice');
   const once = P.shownTokenHtml({ value: 'sbat_<b>x</b>', brain: 'Silver' });
   ok(/data-never-pro/.test(once) && /role="alert"/.test(once) && /sbat_&lt;b&gt;x&lt;\/b&gt;/.test(once), 'the shown-once token: never-hide, an alert, escaped');
   ok(/data-sb-action="token-copy"/.test(once) && /data-sb-action="token-hide"/.test(once), '…with Copy and "I\'ve stored it — hide" on the actions the view already wires');
   const keyed = P.shownTokenHtml({ value: 'sbat_x', keyCopy: 'c1:token-copy', keyHide: 'c1:token-hide' });
   ok(/data-sb-action="token-copy" data-sb-key="c1:token-copy"/.test(keyed) && /data-sb-key="c1:token-hide"/.test(keyed), 'minor 2: both carry focus keys');
-  const mh = P.membersHtml({ connId: 'c1', state: 'ready', revoke: true, rows: [{ id: 'm0', fellowId: 'f-1', name: 'River', pages: 1, share: 100, lastText: 'now', lastSort: 1 }] });
-  ok(/data-sb-revoke-member="f-1" data-sb-key="c1:revoke-f-1"/.test(mh), 'M4: a member\'s Revoke… carries its focus key');
   // Audit M5 (c4): link() refuses any scheme but https (it is private; pinned through the parts that call it).
   const js = P.identityRow({ name: 'x', roleWords: 'admin', toSend: 0, repo: { label: 'acme/x', url: 'javascript:alert(1)' } });
   ok(!/href=/.test(js) && /acme\/x/.test(js), 'c4: a javascript: URL is never a link (the label stays, as text)');
@@ -284,10 +278,11 @@ section('§5 the page: kit parts only');
   ok(!/href="http:/.test(http), 'c4: …nor an http: one');
   ok(/href="https:\/\/github\.com\/acme\/x"/.test(P.identityRow({ name: 'x', roleWords: 'admin', toSend: 0, repo: { label: 'acme/x', url: 'https://github.com/acme/x' } })), 'CONTROL: an https URL is a link');
   const rw = M.emptyWords({ enabled: true });
-  const ready = P.sharedTabHtml({ pro: false, state: 'ready', blocks: [], words: rw });
+  const ready = P.sharedTabHtml({ state: 'ready', blocks: [], words: rw });
   ok(/Another group\?/.test(words(ready)) && /data-sb-act="join"/.test(ready) && /data-sb-act="start"/.test(ready),
-    'minor 6: Simple, a domain already in a brain — Join and Start, quietly');
-  ok(!/Another group/.test(P.sharedTabHtml({ pro: true, state: 'ready', blocks: [], words: rw, brains: [] })), '…Pro has them under Your shared brains instead');
+    'minor 6: a domain already in a brain — Join and Start, quietly');
+  ok(/data-sb-act="open-page"/.test(ready) && /Who wrote it, the admin code and this connection/.test(words(ready)) && (ready.match(/data-sb-act="open-page"/g) || []).length === 1,
+    'v4.23.0: one link to the Shared Brain page for members, admin code and connection');
   const id = P.identityRow({ name: 'A<b>', roleWords: 'admin', toSend: 33, repo: { label: 'acme/silver', url: 'https://github.com/acme/silver' } });
   ok(/A&lt;b&gt;/.test(id) && /33 to send/.test(id) && /data-status="needs-you"/.test(id), 'identity row: the name escaped, the "N to send" chip from the closed vocabulary');
   ok(!/to send/.test(P.identityRow({ name: 'x', roleWords: 'member', toSend: 0 })), 'nothing to send: no chip');
@@ -297,13 +292,11 @@ section('§5 the page: kit parts only');
   const danger = P.confirmHtml({ question: 'Leave?', line: 'x', danger: true, go: { label: 'Leave', attrs: {} }, cancel: { label: 'Cancel', attrs: {} } });
   ok(!/btn-primary/.test(danger), 'a destructive confirm (Leave) has no primary button');
   const w = M.emptyWords({ enabled: false });
-  const simpleEmpty = P.sharedTabHtml({ pro: false, state: 'empty', emptyWords: w });
-  const proEmpty = P.sharedTabHtml({ pro: true, state: 'empty', emptyWords: w });
-  ok(/Turn on Shared Brain and join…/.test(words(simpleEmpty)) && /id="sbp-join"/.test(simpleEmpty), 'the empty tab, flag off: "Turn on Shared Brain and join…"');
-  ok(/class="sbp-textbtn" id="sbp-start"/.test(simpleEmpty) && /btn-xs btn-secondary" id="sbp-start"/.test(proEmpty),
-    'Start: a quiet second action in Simple, a button in Pro (both reachable)');
-  ok((simpleEmpty.match(/btn-primary/g) || []).length === 1, 'one primary: Join');
-  ok(/data-sb-mode="simple"/.test(simpleEmpty) && /data-sb-mode="pro"/.test(proEmpty), 'the root says which layout it is');
+  const empty = P.sharedTabHtml({ state: 'empty', emptyWords: w });
+  ok(/Turn on Shared Brain and join…/.test(words(empty)) && /id="sbp-join"/.test(empty), 'the empty tab, flag off: "Turn on Shared Brain and join…"');
+  ok(/class="sbp-textbtn" id="sbp-start"/.test(empty), 'Start: a quiet second action');
+  ok((empty.match(/btn-primary/g) || []).length === 1, 'one primary: Join');
+  ok(!/Pro\b/.test(words(empty) + words(ready)), 'the tab names no "Pro"');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

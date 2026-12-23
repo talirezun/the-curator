@@ -109,10 +109,6 @@ export const ALLOW = [
   // offers one model's build pick twice — the picker's "Use this" and the All
   // models table's "Use for building" (the v3.53.1 known-and-unfixed "a
   // freshly passed row offers the build control twice", one level up).
-  { screen: /^Settings · providers · Pro$/, key: /^same-action:data-build-model=.* data-build-provider=/,
-    finding: 'audit §2 (same action twice on one screen) — Settings › AI model & keys, Pro: picker "Use this" and the All models table "Use for building" for one model', owner: 'C2' },
-  { screen: /^Settings · providers · Pro$/, key: /^same-label:free \d+$/,
-    finding: 'audit §3 (choice ×7, theme-seg) — the All models browser draws "Free N" in its lane filter AND its price-band filter, two private segmented groups', owner: 'C2' },
 ];
 
 /** G2's known violations: one label drawn as two TYPES of control across the app. Same rule: only shrinks. */
@@ -453,21 +449,12 @@ section('§3 Home and Backup (Simple and Pro)');
     'needs you': { status: clone(FXB.statusNeeds), overview: clone(FXB.overviewNeeds), originals: clone(FXB.originals), computers: clone(FXB.computers) },
   };
   for (const [w, r] of Object.entries(reads)) {
-    for (const pro of [false, true]) {
-      for (const tab of pro ? ['now', 'connection'] : ['now']) {
-        const f = BM.backupFacts({ ...r, remote: null });
-        const pic = livePicture({ f, now: NOWB, pro });
-        const pictureHtml = BP.pictureHtml(pic, { rename: true });
-        const needsHtml = BP.backupNeedsHtml(pic.band, false, BP.primaryCount(pictureHtml) > 0);
-        const rowsHtml = BP.backupRowsHtml(BM.backupRows(f, NOWB));
-        const panels = pro ? BP.backupNowPanel({ active: tab === 'now', rowsHtml })
-          + BP.connectionPanel({ active: tab === 'connection', repo: f.repo, folder: f.folder, busy: false }) : '';
-        // Only the active Pro panel is on screen (the others carry `hidden`).
-        screen('Backup · ' + w + ' · ' + (pro ? 'Pro · ' + tab : 'Simple'), () => BP.backupPage({ pro,
-          backUpHtml: BP.backUpNowButton(pic.header, null, false), alertsHtml: '', pictureHtml, needsHtml, rowsHtml,
-          tabsHtml: pro ? tabs({ id: BM.SYNC_TABS_ID, label: 'Backup', items: BM.backupTabItems(f), active: tab, pro: true }) : '', panelsHtml: panels }), pro);
-      }
-    }
+    const f = BM.backupFacts({ ...r, remote: null });
+    const pic = livePicture({ f, now: NOWB });
+    const pictureHtml = BP.pictureHtml(pic, { rename: true });
+    const needsHtml = BP.backupNeedsHtml(pic.band, false, BP.primaryCount(pictureHtml) > 0);
+    const rowsHtml = BP.backupRowsHtml(BM.backupRows(f, NOWB));
+    screen('Backup · ' + w, () => BP.backupPage({ backUpHtml: BP.backUpNowButton(pic.header, null, false), alertsHtml: '', pictureHtml, needsHtml, rowsHtml }), false);
   }
 }
 

@@ -378,10 +378,10 @@ try {
   // the three rows replace them; the no-undo note is in the Connection drawer.
   step('the headline: backed up, never "Everything is backed up" unless no original is only here (C-11)', /^(Everything|Your knowledge) is backed up/.test(s1.trim()), s1);
   step('the Connection row, the glance (this computer ⇄ GitHub)', await page.evaluate(() => !!document.querySelector('[data-kit-row="connection"]') && document.querySelectorAll('#syn-live .kl-place').length === 2));
-  step('Simple: no tab strip, no figure strip, no Send only / Get updates only', await page.evaluate(() =>
+  step('no tab strip, no figure strip, no Send only / Get only on the page', await page.evaluate(() =>
     !document.querySelector('.syn-page [role="tablist"], .syn-page .cur-ov, #btn-sync-push, #btn-sync-pull')));
-  step('Simple: the quiet line (plain markdown in your own repository; More in Pro)', await page.evaluate(() =>
-    /Plain markdown in your own GitHub repository/.test((document.querySelector('.syn-quiet-line') || {}).textContent || '') && /More in Pro/.test(document.querySelector('.syn-quiet-line').textContent)));
+  step('the quiet line (plain markdown in your own repository), and no word of Pro (v4.23.0)', await page.evaluate(() =>
+    /Plain markdown in your own GitHub repository/.test((document.querySelector('.syn-quiet-line') || {}).textContent || '') && !/\bPro\b/.test(document.querySelector('.syn-page').textContent)));
   step('the old sidebar list "Domains backed up" is gone', await page.evaluate(() => !/DOMAINS BACKED UP/i.test(document.body.textContent)));
   await fullShot('02-simple-connected-1440-dark');
 
@@ -426,16 +426,43 @@ try {
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await page.evaluate(() => { localStorage.setItem('curator-next-theme', 'dark'); document.documentElement.setAttribute('data-theme', 'dark'); });
 
-  // ═══ 4. Pro ══════════════════════════════════════════════════════════════
+  // ═══ 4. The changes panel (v4.23.0: for everyone, behind "N to send") ═══
+  // RETIRED BY NAME (v4.23.0, one version): 'Pro: no figure strip', 'Pro: tabs Now · Changes · Connection',
+  // 'Pro: no "More in Pro" line', 'Changes: shown, the others hidden; focus on its tab' — no tabs, no second version.
+  const pageWords = () => page.evaluate(() => document.querySelector('.syn-page').innerText.replace(/\s+/g, ' '));
+  // A reload first, so both readings start alike (the token's word is read with the page, after the check of GitHub).
+  await setPro(false);
+  await until('the counts', () => /3 to send/.test((document.querySelector('#syn-live') || {}).innerText || '') && /3 to bring in/.test(document.querySelector('#syn-live').innerText), null, 40000);
+  await delay(600);
+  const plainPage = await pageWords();
   await setPro(true);
-  await until('the pending lists', () => !!document.querySelector('[data-kit-table="syn-domains"]'), null, 20000);
-  // RETIRED BY NAME (v4.12.0, b3): 'Pro: the figure strip, five tiles in order' — no overview tiles.
-  step('Pro: no figure strip (b3)', await page.evaluate(() => !document.querySelector('.syn-page .cur-ov')));
-  step('Pro: tabs Now · Changes · Connection', await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="synt"] [data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab')).join() === 'now,changes,connection'));
-  step('Pro: no "More in Pro" line', await page.evaluate(() => !/More in Pro/.test(document.querySelector('.syn-page').textContent)));
-  await press('#synt-tab-changes');
-  await delay(300);
-  step('Changes: shown, the others hidden; focus on its tab', await page.evaluate(() => !document.querySelector('[data-syn-panel="changes"]').hidden && document.querySelector('[data-syn-panel="now"]').hidden) && (await active()).tab === 'changes');
+  await until('the counts with Pro on', () => /3 to send/.test((document.querySelector('#syn-live') || {}).innerText || '') && /3 to bring in/.test(document.querySelector('#syn-live').innerText), null, 40000);
+  await delay(600);
+  step('Pro on: the Backup page is word for word the same (one version)', (await pageWords()) === plainPage, JSON.stringify([plainPage, await pageWords()]));
+  await setPro(false);
+  const openChanges = async () => {
+    await until('"N to send"', () => !!document.getElementById('syn-open-changes'), null, 40000)
+      .catch(async (e) => { throw new Error(e.message + '; the page says: ' + await page.evaluate(() => document.querySelector('.syn-page').innerText.replace(/\s+/g, ' ').slice(0, 500))); });
+    await press('#syn-open-changes');
+    await until('the changes panel', () => !!document.querySelector('#reader-root [data-syn-changes] [data-kit-table="syn-domains"]'), null, 20000);
+    await delay(400);
+  };
+  await until('"3 to bring in"', () => /3 to bring in/.test((document.querySelector('#syn-live') || {}).innerText || ''), null, 40000);
+  await openChanges();
+  step('one press on "3 to send" opens the panel: its title counts both, Send only and Get only, focus inside', await page.evaluate(() => {
+    const d = document.getElementById('reader-root');
+    return /^3 changes here · 3 on GitHub$/.test(d.querySelector('.kit-drawer-title').textContent.trim()) && !!d.querySelector('#btn-sync-push') && !!d.querySelector('#btn-sync-pull') && d.contains(document.activeElement);
+  }), await page.evaluate(() => document.getElementById('reader-root').innerText.slice(0, 200)));
+  const sorted = () => page.evaluate(() => { const th = document.querySelector('#reader-root [data-kit-table="syn-domains"] th[aria-sort]'); return { how: th && th.getAttribute('aria-sort'), first: (document.querySelector('#reader-root [data-kit-table="syn-domains"] tbody td') || {}).textContent, focus: (document.activeElement.getAttribute('data-kit-sort')) }; });
+  // Opened a second time: a press on a column head sorts ONCE (the listeners belong to the panel, not to the drawer's root).
+  await key('Escape', 'Escape', 27); await delay(500);
+  step('Esc: closed, focus back on "3 to send"', (await active()).id === 'syn-open-changes' && await page.evaluate(() => !document.querySelector('#reader-root .open [data-syn-changes]')), JSON.stringify(await active()));
+  await openChanges();
+  await press('#reader-root [data-kit-table="syn-domains"] [data-kit-sort="up"]'); await delay(200);
+  const so1 = await sorted();
+  await press('#reader-root [data-kit-table="syn-domains"] [data-kit-sort="up"]'); await delay(200);
+  const so2 = await sorted();
+  step('a column head sorts one step a press, also on a second opening, and keeps the focus', !!so1.how && !!so2.how && so1.how !== so2.how && so1.focus === 'up' && so2.focus === 'up', JSON.stringify([so1, so2]));
   const domainsTable = await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="syn-domains"] tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()).join(':')));
   step('By domain: articles up 2 / down 2, lectures 1 / 0, work 0 / 1', domainsTable.includes('articles:2:2') && domainsTable.includes('lectures:1:0') && domainsTable.includes('work:0:1'), JSON.stringify(domainsTable));
   const upFiles = await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="syn-files"] tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()).join('|')));
@@ -450,34 +477,40 @@ try {
   await delay(300);
   step('the filter narrows the list and keeps the caret in the field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'syn-files-filter'
     && document.querySelectorAll('[data-kit-table="syn-files"] tbody tr').length === 1 && /matching/.test(document.querySelector('.syn-shown').textContent)));
-  await fullShot('06-pro-changes-1440-dark');
+  await fullShot('06-changes-panel-1440-dark');
   await page.evaluate(() => { const i = document.getElementById('syn-files-filter'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
-  await press('#synt-tab-connection');
+  await key('Escape', 'Escape', 27);
+  await delay(500);
+  await press('#syn-open-connection');
+  await until('the connection drawer', () => !!document.getElementById('syn-dr-disconnect'), null, 8000);
   await delay(300);
-  step('Connection: the repository, the folder (~-relative), the token fact, Disconnect…', await page.evaluate(() => {
-    const t = document.querySelector('[data-syn-panel="connection"]').textContent;
-    return /\/remote · branch main/.test(t) && /~\/Knowledge · the folder cannot change while connected/.test(t)
+  const connWords = () => page.evaluate(() => document.getElementById('reader-root').textContent.replace(/\s+/g, ' '));
+  step('Connection drawer: the repository, the branch, the folder (~-relative), files on GitHub, the token fact, Disconnect…', await page.evaluate(() => {
+    const t = document.getElementById('reader-root').textContent;
+    return /\/remote/.test(t) && /Branch\s*main/.test(t) && /~\/Knowledge · can’t change while connected/.test(t) && /On GitHub\s*\d+ files/.test(t)
       && /on this computer only/.test(t) && /Disconnect…/.test(t);
-  }), await page.evaluate(() => document.querySelector('[data-syn-panel="connection"]').textContent.replace(/\s+/g, ' ').slice(0, 400)));
-  await shot('07-pro-connection-1440-dark');
-  await press('[data-syn-panel="connection"] [data-setup-door]');
+  }), (await connWords()).slice(0, 500));
+  await shot('07-connection-drawer-1440-dark');
+  await press('#reader-root [data-setup-door]');
   await until('Setup at the token of Backup', () => !!document.querySelector('[data-su-flow="github-token"]'), null, 15000);
   await closeSetup();
   step('Connection › Open GitHub access and back: focus not on body', await notBody(), JSON.stringify(await active()));
 
-  await press('#synt-tab-changes');
-  await delay(200);
+  await openChanges();
   await press('#btn-sync-push');
   await settled('Send only');
   const pushErr = await page.evaluate(() => { const e = document.querySelector('#syn-line .kl-words[role="alert"]') && document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
   step('Send only while GitHub is ahead: refused, the error in full on the page', !!pushErr && /GitHub has changes/.test(pushErr) && /Technical detail \(for support\)/.test(pushErr), pushErr);
-  step('...focus kept on Send only (never body)', (await active()).id === 'btn-sync-push', JSON.stringify(await active()));
-  await fullShot('08-pro-push-refused-1440-dark');
+  step('...the panel is closed, the refusal is on the page itself, focus never on body', await notBody() && await page.evaluate(() => !document.querySelector('#reader-root .open [data-syn-changes]')), JSON.stringify(await active()));
+  await fullShot('08-push-refused-1440-dark');
+  step('...and one press leads back to the panel, for Get only (the counts are not drawn over a failure)', await page.evaluate(() => { const b = document.getElementById('syn-open-changes'); return !!b && b.textContent.trim().startsWith('Send only or Get only') && document.getElementById('syn-line').contains(b); }));
+  await openChanges();
   await press('#btn-sync-pull');
-  await settled('Get updates only');
+  await settled('Get only');
   const pullOut = await page.evaluate(() => { const e = document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Get updates only: the outcome counts the changes (H6)', !!pullOut && /Brought in 3 changes/.test(pullOut), pullOut);
+  step('Get only: the outcome counts the changes (H6)', !!pullOut && /Brought in 3 changes/.test(pullOut), pullOut);
   step('...the other computer\'s files are here', existsSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'from-studio.md')));
+  await openChanges();
   await press('#btn-sync-push');
   await settled('Send only again');
   const pushOut = await page.evaluate(() => { const e = document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
@@ -485,13 +518,13 @@ try {
   await until('the counts back to zero', () => /^(Everything|Your knowledge) is backed up/.test(document.querySelector('#syn-line').innerText.trim()), null, 30000);
   step('the sentence after both: everything agreed', true);
 
-  // ═══ 5. The deletion question, both modes ════════════════════════════════
+  // ═══ 5. The deletion question ════════════════════════════════
   for (const p of ['circuit-breaker', 'backoff', 'idempotency', 'rate-limit', 'jitter', 'old-note']) rmSync(path.join(ws.domains, 'articles', 'wiki', 'concepts', p + '.md'));
   await setPro(false);
   await press('#btn-sync-now');
   await until('the deletion question', () => !!document.getElementById('btn-deletions-confirm'), null, 60000);
   await delay(400);
-  step('Simple: the deletion question, on the page (never Pro-only)', await page.evaluate(() => /Delete 6 pages from GitHub\?\s*They are gone on this computer \(articles 6\)/.test(document.getElementById('syn-line').textContent)));
+  step('the deletion question, on the page', await page.evaluate(() => /Delete 6 pages from GitHub\?\s*They are gone on this computer \(articles 6\)/.test(document.getElementById('syn-line').textContent)));
   step('...focus on its heading', (await active()).id === 'syn-line', JSON.stringify(await active()));
   await fullShot('09-simple-deletion-question-1440-dark');
   await goTo('domains'); // the three-brain rail: Chat is hosted (Ask), not on the rail
@@ -503,22 +536,22 @@ try {
   await delay(400);
   step('Cancel: nothing deleted on GitHub (the remote still has the pages)', /circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
   step('...the outcome says so, focus on Back up now', await page.evaluate(() => /Cancelled\s*Nothing was changed/.test(document.getElementById('syn-line').textContent)) && (await active()).id === 'btn-sync-now');
-  await setPro(true);
-  await press('#synt-tab-now');
+  // RETIRED BY NAME (v4.23.0): 'Pro: the same question, above the tabs', '...still on screen with another tab selected' — no tabs.
+  await page.evaluate(() => location.reload());
+  await until('the page after a reload', () => !!document.querySelector('.syn-page #syn-line'), null, 30000);
+  await delay(700);
   // The reload forgot the answer, so the last run's question is asked again; the line holds no Back up now beside it (v4.22.0).
   if (await page.evaluate(() => !!document.getElementById('btn-deletions-cancel'))) { await press('#btn-deletions-cancel'); await delay(300); }
-  await press('#btn-sync-now');
-  await until('the deletion question (Pro)', () => !!document.getElementById('btn-deletions-confirm'), null, 60000);
+  // Send only asks the same question: the panel closes, the question stands on the page.
+  await openChanges();
+  await press('#btn-sync-push');
+  await until('the deletion question (Send only)', () => !!document.getElementById('btn-deletions-confirm'), null, 60000);
   await delay(300);
-  step('Pro: the same question, above the tabs', await page.evaluate(() => {
+  step('Send only asks before it deletes too: the same question, on the page, the panel closed', await page.evaluate(() => {
     const card = document.getElementById('btn-deletions-confirm');
-    const line = document.getElementById('syn-live'); const strip = document.querySelector('.syn-page [role="tablist"]');
-    return !!card && line.contains(card) && !!(line.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return !!card && document.getElementById('syn-live').contains(card) && !document.querySelector('#reader-root .open [data-syn-changes]') && /Delete 6 pages from GitHub\?/.test(document.getElementById('syn-line').textContent);
   }));
-  await press('#synt-tab-connection');
-  await delay(200);
-  step('...still on screen with another tab selected', await page.evaluate(() => { const r = document.getElementById('btn-deletions-confirm').getBoundingClientRect(); return r.width > 0 && r.height > 0; }));
-  await shot('10-pro-deletion-question-1440-dark');
+  await shot('10-deletion-question-send-only-1440-dark');
   await press('#btn-deletions-confirm');
   await settled('the confirmed sync');
   const delOut = await page.evaluate(() => { const e = document.getElementById('syn-line'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
@@ -538,7 +571,6 @@ try {
     await fulfil(p, 500, body);
   };
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/status', requestStage: 'Request' }, { urlPattern: '*/api/sync/backup-report', requestStage: 'Request' }] });
-  await press('#synt-tab-now');
   await press('#btn-sync-now');
   await until('the token error', () => !!document.querySelector('#syn-line .kl-words[role="alert"]') && document.getElementById('syn-line'), null, 30000);
   await delay(400);
@@ -547,7 +579,7 @@ try {
     return !!e && /GitHub refused the token/.test(e.textContent) && /Technical detail \(for support\): remote: Invalid username or token\. \(code: sync-token-rejected\)/.test(e.textContent);
   }), await page.evaluate(() => (document.getElementById('syn-line') || {}).textContent));
   step('...no field on the page; focus not on body', await page.evaluate(() => !document.querySelector('.syn-page input[type="password"]')) && await notBody(), JSON.stringify(await active()));
-  await fullShot('11-pro-token-error-1440-dark');
+  await fullShot('11-token-error-1440-dark');
   await page.send('Fetch.disable');
   onPaused = null;
   step('only the forced route was answered by the test', forced.length === 1 && forced.every((u) => /\/api\/sync\/sync$/.test(u)), JSON.stringify(forced));
@@ -558,7 +590,7 @@ try {
   await page.evaluate(() => location.reload());
   await until('the failed read', () => !!document.querySelector('[data-syn-act="status-retry"]'), null, 30000);
   await delay(400);
-  step('a failed status read: said, with Try again — never "Not connected", never the connect form (both modes: Pro here)', await page.evaluate(() =>
+  step('a failed status read: said, with Try again — never "Not connected", never the connect form', await page.evaluate(() =>
     /The Backup status could not be read\./.test(document.querySelector('.syn-page').textContent) && !/Not connected\./.test(document.querySelector('.syn-page .kit-op-status').textContent)
     && !document.getElementById('syn-connect-door')),
   await page.evaluate(() => document.querySelector('.syn-page').textContent.replace(/\s+/g, ' ').slice(0, 300)));
@@ -598,32 +630,29 @@ try {
   await delay(300);
   step('...Try again: the connected page again', await page.evaluate(() => !!document.querySelector('.syn-page.syn-v412') && !!document.getElementById('btn-sync-now') && !document.querySelector('[data-syn-act="status-retry"]')), await sentence());
 
-  // ═══ 7. 375 px, both modes ═══════════════════════════════════════════════
+  // ═══ 7. 375 px ═══════════════════════════════════════════════
   writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'a-very-long-file-name-that-should-wrap-rather-than-push-the-column-sideways-at-375.md'), page1('Long'));
   await page.setViewport(375, 812, 2);
   await page.evaluate(() => location.reload());
   await until('the page at 375', () => !!document.querySelector('.syn-page #syn-line, .syn-page .kit-op-status'), null, 30000);
   await delay(1200);
-  for (const t of ['now', 'changes', 'connection']) {
-    await press('#synt-tab-' + t);
-    await delay(300);
-    step('Pro 375 px ' + t + ': no sideways scroll', await noSideways(), await widest());
-    if (t === 'now') {
-      step('Pro 375 px: no tile figure breaks inside a word (audit 10)', await page.evaluate(() => [...document.querySelectorAll('.syn-strip .cur-ov-value')].every((v) => {
-        const words = v.textContent.trim().split(/\s+/).length;
-        const r = document.createRange(); r.selectNodeContents(v);
-        const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
-        return getComputedStyle(v).overflowWrap === 'normal' && tops.size <= words;
-      })), await page.evaluate(() => [...document.querySelectorAll('.syn-strip .cur-ov-value')].map((v) => v.textContent.trim()).join(' | ')));
-    }
-    await fullShot('12-pro-' + t + '-375-dark');
-  }
-  await setPro(false);
-  step('Simple 375 px: no sideways scroll', await noSideways(), await widest());
-  await fullShot('13-simple-375-dark');
+  step('375 px: no sideways scroll', await noSideways(), await widest());
+  await fullShot('13-page-375-dark');
+  const inPanel = () => page.evaluate(() => { const p = document.querySelector('#reader-root .kit-drawer-title').closest('.open') || document.getElementById('reader-root');
+    return [...p.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).slice(-3).map((e) => e.tagName + '.' + String(e.className).slice(0, 40)); });
+  await openChanges();
+  step('375 px, the changes panel: nothing sticks out, a long file name wraps', (await inPanel()).length === 0, JSON.stringify(await inPanel()));
+  await shot('12-changes-panel-375-dark');
+  await key('Escape', 'Escape', 27); await delay(500);
+  await press('#syn-open-connection');
+  await until('the connection drawer at 375', () => !!document.getElementById('syn-dr-disconnect'), null, 8000);
+  await delay(300);
+  step('375 px, the connection drawer: nothing sticks out', (await inPanel()).length === 0, JSON.stringify(await inPanel()));
+  await shot('12-connection-drawer-375-dark');
+  await key('Escape', 'Escape', 27); await delay(500);
   await press('#btn-sync-now');
   await settled('a sync at 375');
-  step('Simple 375 px: Back up now presses, the outcome shows, focus kept', await page.evaluate(() => !!document.getElementById('syn-line')) && (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
+  step('375 px: Back up now presses, the outcome shows, focus kept', await page.evaluate(() => !!document.getElementById('syn-line')) && (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
   await page.setViewport(1440, 1000, 1);
   await delay(400);
 

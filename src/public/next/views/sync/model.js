@@ -22,30 +22,6 @@ import { tokenLine } from '../setup/github.js';
 import { FIX_IN_SETUP } from '../projects/doors.js';
 import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_FROM_IT } from '../../shared/verbs.js';
 
-/** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
-export const SYNC_TABS_ID = 'synt';
-
-/** Simple draws one panel and no strip; Pro adds Changes and Connection. */
-export const SYNC_TAB_ITEMS = Object.freeze([
-  Object.freeze({ id: 'now', label: 'Now' }),
-  Object.freeze({ id: 'changes', label: 'Changes', pro: true }),
-  Object.freeze({ id: 'connection', label: 'Connection', pro: true }),
-]);
-
-/** The one quiet line under the panel in Simple (proposal (c)1 and (c)9). */
-export const MORE_IN_PRO_LINE = 'More in Pro: Send only and Get only, changes by domain, the list of files.';
-
-/** Said beside the actions in both modes: the app cannot undo a sync (v3.71.1). */
-export const SYNC_UNDO_NOTE = 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a backup.';
-/** Where the two connection actions live, said under the undo note. */
-export const MENU_NOTE = 'Disconnect is in “···”.';
-
-/** One sentence per Pro tab. Explanation only. */
-export const TAB_LEDES = Object.freeze({
-  changes: 'What the next backup sends and brings in, by domain and by file.',
-  connection: 'The repository this folder is backed up to, and how.',
-});
-
 /** The token in one line: "works · 8 months left · on this computer only" (v4.20.0). PURE. */
 export const tokenFact = (f, now) => tokenLine({ state: f && f.token, endsAt: f && f.tokenEndsAt }, now);
 /** Its one place: Setup › GitHub access, at Backup's row. */
@@ -171,43 +147,34 @@ export function sharedBrainRow(lines) {
   return { id: 'shared', title: 'Shared Brain', meta: 'Separate from this backup — ' + (list.length ? list.join(' · ') : 'nothing to report') };
 }
 
-/** Pro's figure strip: Not on GitHub · In commits · Not here yet · Last synced · Domains. */
-export function syncTiles({ status, remote, domains }, now) {
-  const up = upCount(status);
-  const committed = inCommitsCount(status);
-  const down = downCount(remote);
-  const checked = remote && ageOf(remote.checkedAt, now);
-  const last = ageOf(status && status.lastSync, now);
-  const nd = Array.isArray(domains) ? domains.length : null;
-  return [
-    { label: 'Not on GitHub', value: up === null ? 'unknown' : fmtCount(up), sub: 'files changed here' },
-    { label: 'In commits', value: committed === null ? 'unknown' : fmtCount(committed), sub: 'committed, not pushed' },
-    { label: 'Not here yet', value: down === null ? 'unknown' : fmtCount(down), sub: down === null ? 'could not be checked' : 'on GitHub' + (checked ? ' · checked ' + checked : '') },
-    { label: 'Last backed up', value: last || 'not recorded', sub: 'from this computer' },
-    { label: 'Domains', value: nd === null ? 'unknown' : fmtCount(nd), sub: 'in this backup' },
-  ];
-}
-
 /** The top folder a pending path belongs to, as a reader names it. */
 export function domainWord(d) { return d ? d : 'top level'; }
 
 /**
- * By domain: one row per domain in the folder or in either list, Up and Down.
+ * By domain: one row per domain where something waits, Up and Down.
  * Down is null for every row when the incoming count is unknown.
  */
-export function byDomainRows({ domains, pending, remote }) {
+export function byDomainRows({ pending, remote, names: shown }) {
   const up = (pending && pending.up && pending.up.byDomain) || {};
   const downKnown = downCount(remote) !== null || (pending && pending.down && typeof pending.down.total === 'number');
   const down = (pending && pending.down && pending.down.byDomain) || (remote && remote.byDomain) || {};
   const names = new Set();
-  for (const d of Array.isArray(domains) ? domains : []) if (typeof d === 'string') names.add(d);
   for (const d of Object.keys(up)) names.add(d);
   for (const d of Object.keys(down)) names.add(d);
   return [...names].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b))).map((d) => ({
     domain: d,
+    name: (shown && shown[d]) || domainWord(d),
     up: pending && pending.up ? (up[d] || 0) : null,
     down: downKnown ? (down[d] || 0) : null,
   }));
+}
+
+/** { slug: the name a person gave it }, from the readings that carry one (the overview's waiting domains, the original files). */
+export function domainNames(overview, originals) {
+  const out = {};
+  const tc = overview && overview.thisComputer;
+  for (const d of [].concat((originals && originals.domains) || [], (tc && tc.pendingDomains) || [])) if (d && typeof d.domain === 'string') out[d.domain] = domainShown(d);
+  return out;
 }
 
 /** The words of a change kind. */
@@ -458,10 +425,10 @@ export function tokenMark(f, now) {
 }
 
 /**
- * THE ROWS (Simple; Pro's Now): the original files when there are any, the
+ * THE ROWS: the original files when there are any, the
  * automatic backup, the connection. The changes are the picture's (v4.22.0).
  */
-export function backupRows(f, now, { pro = false, auto = null } = {}) {
+export function backupRows(f, now, { auto = null } = {}) {
   const rows = [];
   const o = f.originals;
   if (o && o.count > 0) {
@@ -495,10 +462,8 @@ export function backupRows(f, now, { pro = false, auto = null } = {}) {
   rows.push({
     id: 'connection', icon: 'key',
     title: 'Connection',
-    // G4: no git words in Simple — the branch is a Pro fact (the drawer's).
-    // H4 (fix round 2): never a raw path in Simple — the folder is "your
-    // knowledge folder" (the drawer's Show in Finder opens it); Pro says the path.
-    meta: f.repo + (pro && f.folder ? ' · this folder: ' + f.folder : ''),
+    // The branch, the folder's path and the file count are the drawer's facts.
+    meta: f.repo,
     mark: { kind: t.kind, word: t.word },
     opens: true,
   });
@@ -510,18 +475,6 @@ export function domainShown(d) {
   if (d && typeof d.name === 'string' && d.name) return d.name;
   if (d && d.domain === '') return 'files at the top of the folder';
   return d && typeof d.domain === 'string' ? d.domain : '';
-}
-
-/** Pro's tabs, each only when it holds something (C-11). Now is always first. */
-export function backupTabItems(f) {
-  const items = [{ id: 'now', label: 'Now' }];
-  const up = f.pending;
-  const down = f.incoming;
-  if ((up !== null && up > 0) || (down !== null && down > 0)) {
-    items.push({ id: 'changes', label: 'Changes ↑' + fmtCount(up || 0) + ' ↓' + (down === null ? '?' : fmtCount(down)), pro: true });
-  }
-  items.push({ id: 'connection', label: 'Connection', pro: true });
-  return items;
 }
 
 /** The original-files drawer (b4). `originals` = GET /api/sync/originals. PURE. */
@@ -608,15 +561,21 @@ export function garbledOutcomeWords(res) {
   };
 }
 
-/** The connection drawer's facts (b5). The branch is a Pro fact (G4: no git words in Simple). PURE. */
-export function connectionFacts(f, { pro = false } = {}) {
+/** The changes panel's title and line: what is here, else what waits on GitHub. PURE. */
+export function changesPanelHead(f) {
+  const here = f.pending || 0; const there = f.incoming || 0;
+  const what = here ? fmtCount(here) + (here === 1 ? ' change here' : ' changes here') : fmtCount(there) + (there === 1 ? ' change waits' : ' changes wait') + ' on GitHub';
+  return { title: what + (here && there ? ' · ' + fmtCount(there) + ' on GitHub' : ''), line: 'Back up now sends what is here and brings in what waits on GitHub. Send only and Get only do one of the two.' };
+}
+
+/** The connection drawer's facts (b5): everything the backup is bound to. PURE. */
+export function connectionFacts(f) {
   const names = [f.thisName].concat(f.others.map((o) => o.name)).filter(Boolean);
   return [
     { k: 'Repository', v: 'github.com/' + f.repo.replace(/^github\.com\//, '') + (f.remotePrivate === true ? ' · private' : '') },
-    ...(pro ? [{ k: 'Branch', v: f.branch }] : []),
-    // H4: Simple names no path and no "not recorded yet" — your knowledge
-    // folder, which the drawer's Show in Finder opens; Pro says the path.
-    { k: 'This folder', v: pro ? (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' : 'your knowledge folder · can’t change while connected' },
+    { k: 'Branch', v: f.branch },
+    { k: 'This folder', v: (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' },
+    ...(f.remoteFiles !== null ? [{ k: 'On GitHub', v: files(f.remoteFiles) }] : []),
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),
   ];
 }

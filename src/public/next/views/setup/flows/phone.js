@@ -43,6 +43,7 @@ import { liveSteps, place, placeChoice, route, stack, pace, TRIP_MS } from '../.
 import { stepsHtml, seeHtml, checkingHtml, githubTokenUrl, STEP_WORDS } from '../../../shared/github-step.js';
 import { dayOf } from '../github.js';
 import { copyButton } from '../level.js';
+import { techText } from '../parts.js';
 import { tokenField, lifeLine, readField, forget } from './github-token.js';
 import { esc, refusalHtml, fieldHtml, liveLine, mainActs, TELL } from './common.js';
 
@@ -443,9 +444,9 @@ function step4(st) {
  * The row's page once it is set up (W17): the server line, ONE framed list (Address, Apps + Add an app, Reads + Change),
  * the code when asked, then ONE action row: [Show a code] [Sign out every app] [Remove…] (a destructive
  * outline, never `quiet`). Which app has signed in is the server's own answer (v4.22.0); an older one cannot say it.
- * Pro adds facts, never controls.
+ * The server's facts are in a fold.
  */
-function connectedHtml(st, pro) {
+function connectedHtml(st) {
   const s = st.status || {};
   if (st.page === 'remove') return removeHtml(st);
   if (st.page === 'domains') return domainsEditHtml(st);
@@ -458,7 +459,7 @@ function connectedHtml(st, pro) {
   const keyless = !st.checking && !!c && c.ok === false && (c.code === 'no-admin' || c.code === 'admin-refused');
   const head = !c || st.checking ? 'Asking your server…' : keyless ? c.words + ' ' + c.fix : c.ok === false ? 'Your server did not answer' : PHONE_WORDS.answers + (asOf ? ' · as of backup ' + hhmm(asOf) : '') + (c.lastAskedAt ? ' · last asked ' + (fmtAge(c.lastAskedAt) || '') : '');
   const upd = (c && c.ok && c.updateAvailable) || s.updateAvailable === true;
-  const facts = pro ? '<p class="su-pro-detail">' + esc([s.worker, s.deployedVersion ? 'version ' + s.deployedVersion : '', s.deployedAt ? 'sent ' + dayOf(s.deployedAt) : '', Array.isArray(s.domains) ? 'domains: ' + s.domains.join(', ') : ''].filter(Boolean).join(' · ')) + '</p>' : '';
+  const facts = techText([s.worker, s.deployedVersion ? 'version ' + s.deployedVersion : '', s.deployedAt ? 'sent ' + dayOf(s.deployedAt) : '', Array.isArray(s.domains) ? 'domains: ' + s.domains.join(', ') : ''].filter(Boolean).join(' · '));
   const reads = Array.isArray(s.domains) && s.domains.length
     ? kv(PHONE_WORDS.reads, '<span class="visually-hidden">' + esc(PHONE_WORDS.readsLead) + ' </span>' + esc(s.domains.join(' · ')), button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.changeDomains, id: 'su-ph-domains', disabled: st.busy, attrs: act('ph-domains') }), true) : '';
   // The four steps' picture is one press away; the name to type into ChatGPT stands there.
@@ -699,13 +700,13 @@ export const flow = {
   // ONE exit per screen: once removed, Done is the way out (W20); while Remove asks, Back is (W18: no "Keep it").
   back(st) { return st.removed ? null : st.page === 'domains' ? 'ph-domains-keep' : st.page ? 'ph-keep' : st.busy ? null : st.status && st.status.setUp ? (st.step === 4 ? 'ph-up' : null) : st.step > 1 && st.step < 4 ? 'ph-prev' : null; },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
+    
     if (!st.status) return '<p class="su-card-s" aria-busy="true">Reading…</p>';
     if (st.status.ok === false) return refusalHtml({ simple: 'Claude & ChatGPT could not be read just now.' });
     if (st.page === 'remove' && st.removed) return removeHtml(st);
     if (!st.status.setUp && Array.isArray(st.status.removeLeft) && st.status.removeLeft.length) return removeLeftHtml(st);
     if (st.live) return rail(3) + step3(st);
-    if (st.status.setUp && st.step !== 4) return connectedHtml(st, pro);
+    if (st.status.setUp && st.step !== 4) return connectedHtml(st);
     const before = beforeOf(st.status);
     const gloss = '<p class="su-gloss" data-su-gloss>' + esc(PHONE_WORDS.gloss) + '</p>';
     if (before) return gloss + notice({ tone: 'attention', title: before.title, line: before.line }) + mainActs({ label: PHONE_WORDS.openBackup, id: 'su-ph-backup', attrs: act('ph-backup') });

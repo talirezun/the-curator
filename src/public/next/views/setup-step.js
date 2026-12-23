@@ -59,15 +59,13 @@ import { READY_WORDS, SKILLS_WORDS, SKILLS_PART, SKILLS_PART_WORDS } from '../sh
 import { shortMachineNames } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
-// v4.6.0 (P5-D12): with Pro off, a server-written to-fix line says its plain
-// twin (simpleText / simpleDetail / simpleLabel, src/brain/setup-check.js
-// item()) — in the connect flow's steps and the page's notes alike. Pro keeps
-// the technical words. DOM-free (shared/pro.js reads no global at import).
-import { isPro } from '../shared/pro.js';
+// v4.6.0 (P5-D12), one version since v4.23.0: a server-written to-fix line says
+// its plain twin (simpleText / simpleDetail / simpleLabel, src/brain/setup-check.js
+// item()) — in the connect flow's steps and the page's notes alike.
 
-/** Is the plain wording in force (Pro off)? Fail-safe to the plain words. */
+/** Is the plain wording in force? Always, unless a caller passes `opts.pro`. */
 export function setupWordsSimple() {
-  try { return isPro() !== true; } catch { return true; }
+  return true;
 }
 /** A to-fix line's first sentence, in the words the mode says. */
 function fixLineText(f) {
@@ -1415,8 +1413,8 @@ function pickerRow(ui, gloss = true) {
  * The step's body. `s` is `{data, error, loading}`; `ui` carries the fold
  * state, the repository field, the custom-tool field, the picker's markup
  * (`pickerHtml`, rendered by memory.js from `setupToolPickerCfg`), and — v4.2
- * — the mode: `ui.pro` (the view passes `isPro()`; this module never reads a
- * global) and `ui.moreInPro`, shared/pro.js's `moreInProLine` (passed in, so
+ * — the mode: `ui.pro` (this module never reads a
+ * global) and `ui.moreInPro` (passed in, so
  * this module stays DOM-free and importable in Node).
  */
 export function renderSetupBody(s, ui = {}) {

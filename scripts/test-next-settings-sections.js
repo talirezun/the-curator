@@ -318,7 +318,6 @@ function lift(name, state, over) {
     // than a wrong answer in the app — the §6 rule.
     currentTheme: () => 'dark',
     // v4.6.0: the Pro switch's hint is views/settings/model.js's (the real one).
-    PRO_SWITCH_HINT: SETTINGS_MODEL.PRO_SWITCH_HINT,
     currentFontScale: () => 'default',
     fontScaleOptions: () => [['compact', 'Compact', 'More on screen'], ['default', 'Default', 'The default size']],
     updatesAreBusy: () => false,

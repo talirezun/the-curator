@@ -2864,6 +2864,9 @@
 .stg-panel > .stg-anchor + .settings-block,
 .stg-panel > .settings-block + .stg-anchor,
 .stg-panel > .stg-anchor + .stg-anchor { margin-top: var(--space-12); }
+/* The one fold of AI model & keys (v4.23.0) holds whole blocks: the page's own step between them. */
+.stg-panel [data-fold-key="stg-more"] > .cur-fold-body > * + * { margin-top: var(--space-12); }
+@media (max-width: 640px) { .stg-panel .browse-seg { flex-wrap: wrap; max-width: 100%; } }
 .stg-lede {
   display: flex;
   align-items: baseline;

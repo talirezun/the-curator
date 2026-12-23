@@ -4,36 +4,31 @@
 // DOM-FREE: every function returns a string from a plain model
 // (views/sync/model.js) plus TRUSTED fragments views/sync.js composed from
 // today's parts (the deletion question, the backup report — kept as they are, their words pinned by their
-// own suites). scripts/test-sync-page.js renders it in plain Node in both modes.
+// own suites). scripts/test-sync-page.js renders it in plain Node.
 //
 // ── WHAT THIS FILE MAY DRAW ─────────────────────────────────────────────────
 // The page anatomy (shared/object-page.js), tabs and segmented
-// (shared/tabs.js), rows (shared/row.js), status chips (shared/status.js),
-// tables (shared/table.js), notices (shared/notice.js) and the figure strip
-// (shared/overview.js). Its own classes (`syn-*`, views/sync.css) are LAYOUT
+// (shared/tabs.js), rows (shared/row.js), states (shared/status.js),
+// tables (shared/table.js) and notices (shared/notice.js). Its own classes (`syn-*`, views/sync.css) are LAYOUT
 // ONLY: the column's stack, the card that holds the rows, a toolbar, the
 // filter field, the quiet lines. A `syn-` class that names a row, chip, note,
 // table or fold is refused by scripts/test-sync-page.js (the kit guard).
 //
 // ── THE COLUMN ──────────────────────────────────────────────────────────────
-//   header      kicker Sync, the title, ONE sentence, Back up now, "···", ⓘ;
-//               Pro adds the figure strip and the tab strip.
+//   header      kicker Backup, the title, ONE sentence, Back up now, ⓘ.
 //   alerts      EVERY warning, question, error, form and outcome — the
 //               deletion question, an error in full with its support line,
-//               the Disconnect confirm, the split
-//               install, the wait on another write, the run outcome. ABOVE
-//               the tabs, in both modes, so no tab ever hides one (the
-//               never-hide rule, D1), and drawn once, so its ids are unique.
-//   panels      Now (both modes: the Up, Down and Shared Brain rows); Pro:
-//               Changes, Connection. A panel that is not the selected tab is
-//               `hidden`, never removed: a tab switch paints nothing.
-//   foot        under every tab, both modes: the backup report, the no-undo
-//               line, and in Simple the one quiet "More in Pro" line.
+//               the Disconnect confirm, the split install, the wait on
+//               another write. Drawn once, so its ids are unique.
+//   picture, needs, rows   the same for everyone (v4.23.0): Send only, Get only,
+//               the files by domain and by name are in the changes panel behind
+//               "N to send"; the repository, branch, folder and Disconnect in
+//               the connection panel.
 
 import { objectPage } from '../../shared/object-page.js';
-import { tabs, segmented } from '../../shared/tabs.js';
+import { segmented } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
-import { statusChip, markerShape, marker, stateDoor, MARKER_WORDS } from '../../shared/status.js';
+import { markerShape, marker, stateDoor, MARKER_WORDS } from '../../shared/status.js';
 import { needsBand, primaryCount } from '../../shared/bands.js';
 import { button, infoTip, linkButton } from '../../shared/button.js';
 import { setupDoor } from '../projects/doors.js';
@@ -44,11 +39,10 @@ import { RENAME } from '../../shared/verbs.js';
 import { drawerSection, drawerGroup, drawerFacts, drawerNote } from '../../shared/drawer.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
-import { renderOverview } from '../../shared/overview.js';
 import { explainerMark } from '../../shared/explainer.js';
 import { fmtCount } from '../../shared/format.js';
 import {
-  SYNC_TABS_ID, SYNC_TAB_ITEMS, MORE_IN_PRO_LINE, SYNC_UNDO_NOTE, MENU_NOTE, TAB_LEDES, TOKEN_DOOR,
+  TOKEN_DOOR,
   splitFirstSentence, supportLine, domainWord, domainShown, AUTO_BACKUP_WORDS,
 } from './model.js';
 
@@ -58,32 +52,13 @@ function esc(s) {
   ));
 }
 
-function chipOf(st) {
-  if (!st) return '';
-  if (st.count !== undefined) return statusChip(st.kind, { count: st.count, label: st.label });
-  return st.label ? statusChip(st.kind, { label: st.label }) : statusChip(st.kind);
-}
-
-/** The attributes of a top-level panel (leading space). */
-export function panelAttrs(tab, active) {
-  return ' data-syn-panel="' + esc(tab) + '" id="' + SYNC_TABS_ID + '-panel-' + esc(tab) + '"'
-    + ' role="tabpanel" aria-labelledby="' + SYNC_TABS_ID + '-tab-' + esc(tab) + '" tabindex="-1"'
-    + (active ? '' : ' hidden');
-}
-
 /**
- * The header.
- *   m = { pro, sentence, statusMark, primaryHtml, menuHtml, tiles, tab, connected }
+ * The head of the states that are not the connected page (loading, not connected, unread).
+ *   m = { sentence, statusMark, primaryHtml, menuHtml, connected }
  */
 export function syncHeader(m) {
-  const pro = !!m.pro && !!m.connected;
   const info = explainerMark('sync-page-info', 'backup.page');
-  // Wrapped so its figures break only at a space at 375 px (the page's
-  // `overflow-wrap: anywhere` broke "unkno/wn", audit 10).
-  const strip = pro && Array.isArray(m.tiles) && m.tiles.length
-    ? '<div class="syn-strip">' + renderOverview({ id: 'syn-ov', eyebrow: 'Overview', cards: m.tiles, minTrack: 96 }) + '</div>'
-    : '';
-  return '<div class="syn-head" data-syn-mode="' + (m.pro ? 'pro' : 'simple') + '">' + objectPage({
+  return '<div class="syn-head">' + objectPage({
     // B-25 (owner, 2026-12-02): the place reads Backup on screen — your own
     // copy on GitHub and your other computers. The view id and API stay sync.
     kicker: 'Backup',
@@ -92,8 +67,6 @@ export function syncHeader(m) {
     statusMark: m.statusMark || '',
     primaryAction: m.primaryHtml || '',
     moreMenu: (m.menuHtml || '') + info.btn,
-    strip,
-    tabs: pro ? tabs({ id: SYNC_TABS_ID, label: 'Backup', items: SYNC_TAB_ITEMS, active: m.tab, pro: true }) : '',
   }) + info.panel + '</div>';
 }
 
@@ -135,38 +108,6 @@ export function alertsChild(items) {
   return '<div class="syn-alerts" data-syn-alerts aria-live="polite">' + list.join('') + '</div>';
 }
 
-/**
- * The Now panel: the Up, Down and Shared Brain rows.
- *   m = { active, rows: [{id,title,meta,status,action?}] }
- */
-export function nowPanel(m) {
-  // `mark`: the held "checking…" mark (views/sync.js checkingFigureHtml) on a
-  // figure painted from the last visit's read, after its chip (audit 7).
-  const rows = (m.rows || []).map((r) => row({
-    id: r.id, title: r.title, meta: r.meta, status: chipOf(r.status) + (r.mark || ''),
-    action: r.action || null,
-  })).join('');
-  return '<section class="syn-panel"' + panelAttrs('now', m.active) + '>'
-    + '<div class="syn-card">' + rows + '</div>'
-    + '</section>';
-}
-
-/**
- * The foot, after every panel and so under every tab, in both modes: the
- * backup report (what is not backed up — never-hide), the no-undo line
- * beside wherever the run buttons are (v3.71.1), and in Simple the one quiet
- * line naming what Pro adds.
- *   m = { pro, backupHtml }
- */
-export function footChild(m) {
-  return '<div class="syn-foot">'
-    + (m.backupHtml || '')
-    + '<p class="syn-quiet" data-never-pro>' + esc(SYNC_UNDO_NOTE) + ' ' + esc(MENU_NOTE) + '</p>'
-    + (m.pro ? '' : '<p class="syn-quiet">' + esc(MORE_IN_PRO_LINE)
-      + ' ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-syn-act': 'pro-on' } }) + '</p>')
-    + '</div>';
-}
-
 export const DOMAIN_COLUMNS = Object.freeze([
   { id: 'domain', label: 'Domain', sort: true },
   { id: 'up', label: 'Up', numeric: true, sort: true },
@@ -178,9 +119,10 @@ export const FILE_COLUMNS = Object.freeze([
   { id: 'domain', label: 'Domain', sort: true },
 ]);
 
-/** The By domain table. rows = model.byDomainRows; dotOf(domain) → identity class. */
+/** The By domain table. rows = model.byDomainRows, null while they are read; dotOf(domain) → identity class. */
 export function byDomainTable(rows, dotOf, sortBy) {
-  if (!rows || !rows.length) return '<p class="syn-quiet">No domains in this backup yet.</p>';
+  if (!rows) return '<p class="syn-quiet" aria-busy="true">Counting the changes by domain…</p>';
+  if (!rows.length) return '<p class="syn-quiet">Nothing waits in either direction.</p>';
   return table({
     id: 'syn-domains', caption: 'By domain', columns: DOMAIN_COLUMNS, pro: true, sortBy: sortBy || null,
     rows: rows.map((r) => {
@@ -188,7 +130,7 @@ export function byDomainTable(rows, dotOf, sortBy) {
       return {
         id: 'd-' + (r.domain || 'top'),
         cells: {
-          domain: { html: (dot ? '<span class="cur-sb-dot ' + esc(dot) + '" aria-hidden="true"></span> ' : '') + esc(domainWord(r.domain)), sort: domainWord(r.domain) },
+          domain: { html: (dot ? '<span class="cur-sb-dot ' + esc(dot) + '" aria-hidden="true"></span> ' : '') + esc(r.name || domainWord(r.domain)), sort: r.name || domainWord(r.domain) },
           up: r.up === null ? { text: 'unknown', sort: -1 } : r.up,
           down: r.down === null ? { text: 'unknown', sort: -1 } : r.down,
         },
@@ -212,13 +154,14 @@ export function filesRegion(fr, shownLine, sortBy, state) {
     + (fr.more > 0 ? ' · <button type="button" class="syn-link" id="syn-files-all" data-syn-act="files-all">Show all</button>' : '') + '</p>' : '');
 }
 
+/** The door to the one place a token is changed. */
+export const OPEN_ACCESS = 'Open GitHub access';
+
 /**
- * The Changes panel (Pro).
- *   m = { active, runButtonsHtml, domainRows, dotOf, domainsSort, filesState,
- *         filesError, filter, dir, upTotal, downTotal, filesHtml }
+ * The changes panel's body (the right-side drawer behind "N to send"), for everyone.
+ *   m = { runButtonsHtml, domainRows, dotOf, domainsSort, filesError, filter, dir, upTotal, downTotal, filesHtml }
  */
-export function changesPanel(m) {
-  const head = '<p class="syn-lede">' + esc(TAB_LEDES.changes) + '</p>';
+export function changesDrawerBody(m) {
   const dir = segmented({
     id: 'syn-dir', label: 'Which direction',
     items: [
@@ -227,47 +170,18 @@ export function changesPanel(m) {
     ],
     active: m.dir === 'down' ? 'down' : 'up',
   });
-  const filesErr = m.filesState === 'error'
-    ? notice({ tone: 'error', title: 'The list of files could not be read.', line: m.filesError || '', actions: [{ label: 'Try again', attrs: { 'data-syn-act': 'pending-retry' } }] })
+  const filesErr = m.filesError !== null && m.filesError !== undefined
+    ? notice({ tone: 'error', title: 'The list of files could not be read.', line: m.filesError, actions: [{ label: 'Try again', attrs: { 'data-syn-act': 'pending-retry' } }] })
     : '';
-  return '<section class="syn-panel"' + panelAttrs('changes', m.active) + '>'
-    + head
+  return '<div class="syn-changes" data-syn-changes>'
     + '<div class="syn-toolbar">' + (m.runButtonsHtml || '') + '</div>'
-    + '<div class="syn-split">'
     // By domain is named by its own table caption (shared/table.js).
-    + '<div class="syn-col">' + byDomainTable(m.domainRows, m.dotOf, m.domainsSort) + '</div>'
-    + '<div class="syn-col"><h2 class="syn-h" id="syn-files-h">Files</h2>'
+    + (filesErr && !m.domainRows ? '' : byDomainTable(m.domainRows, m.dotOf, m.domainsSort))
+    + '<h3 class="syn-h" id="syn-files-h">Files</h3>'
     + filesErr
     + '<div class="syn-toolbar"><input type="search" class="syn-filter" id="syn-files-filter" placeholder="Filter files…" aria-label="Filter files" value="' + esc(m.filter || '') + '">' + dir + '</div>'
     + '<div id="syn-files-region">' + (m.filesHtml || '') + '</div>'
-    + '</div></div>'
-    + '</section>';
-}
-
-/** The door to the one place a token is changed. */
-export const OPEN_ACCESS = 'Open GitHub access';
-
-/**
- * The Connection panel (Pro).
- *   m = { active, repo, token, folder, busy }
- */
-export function connectionPanel(m) {
-  const off = m.busy ? { 'aria-disabled': 'true' } : {};
-  const rows = [
-    row({ id: 'repo', title: 'Repository', meta: m.repo + ' · branch main', }),
-    row({ id: 'folder', title: 'Folder this backup is bound to', meta: m.folder
-      ? m.folder + ' · the folder cannot change while connected'
-      : 'Not recorded yet — the next backup records it' }),
-    row({ id: 'token', title: 'GitHub token', meta: m.token, action: { label: OPEN_ACCESS, attrs: { 'data-setup-door': JSON.stringify(TOKEN_DOOR) } } }),
-    row({ id: 'disconnect', title: 'Disconnect this repository', meta: 'Your files stay exactly as they are; only the Backup connection is removed.' }),
-  ].join('');
-  // SIMPLIFY #24 (DESIGN.md verb map): Disconnect is the kit's destructive
-  // outline; it opens the confirm (sync.js openDisconnect).
-  return '<section class="syn-panel"' + panelAttrs('connection', m.active) + '>'
-    + '<p class="syn-lede">' + esc(TAB_LEDES.connection) + '</p>'
-    + '<div class="syn-card">' + rows + '</div>'
-    + '<div class="syn-toolbar">' + button({ kind: 'destructive', size: 'sm', label: 'Disconnect', asks: true, attrs: { 'data-syn-act': 'disconnect-open', ...off } }) + '</div>'
-    + '</section>';
+    + '</div>';
 }
 
 // ── v4.17.0 (P2, owner A8): NOT CONNECTED — the page SHOWS, Setup DOES ──
@@ -336,7 +250,9 @@ function underLine(l, m, first) {
             attrs: l.button.act === 'try-again' ? { 'data-syn-act': 'try-again' } : {} });
   return (l.quiet ? '<p class="syn-wait">' + esc(l.quiet) + '</p>' : '')
     + (l.support ? '<p class="syn-support">Technical detail (for support): <code>' + esc(l.support) + '</code></p>' : '')
-    + b + (first && m.checking ? m.checking : '');   // after the button, which so stays where it is
+    // Send only or Get only refused: the counts are not drawn over a failure, so the way back to the other one is here.
+    + b + (first && m.oneWay ? '<p class="syn-wait">' + linkButton({ label: 'Send only or Get only', id: 'syn-open-changes', attrs: { 'data-syn-act': 'open-changes', 'aria-haspopup': 'dialog' } }) + '</p>' : '')
+    + (first && m.checking ? m.checking : '');   // after the button, which so stays where it is
 }
 
 /**
@@ -352,7 +268,7 @@ export function pictureHtml(p, o = {}) {
     + (x.saves ? '<small class="syn-out-more" data-gl-saves>' + esc(x.saves) + '</small>' : '') + (x.share ? share(x.share) : '') + '</li>';
   const stage = place({ icon: 'computer', name: p.me.name, tag: 'this computer', sub: p.me.sub, mark: p.me.mark, state: p.me.state,
     html: o.rename ? linkButton({ label: RENAME, id: 'syn-cn-rename', attrs: { 'data-syn-act': 'rename', 'aria-label': RENAME + ' this computer: ' + p.me.name } }) : '' })
-    + '<div class="syn-main">' + route({ id: 'syn-route', dir: 'hv', state: main.state, mark: main.mark, run: main.run }) + num('up', main.up, main.upOpens) + num('down', main.down) + '</div>'
+    + '<div class="syn-main">' + route({ id: 'syn-route', dir: 'hv', state: main.state, mark: main.mark, run: main.run }) + num('up', main.up, main.upOpens) + num('down', main.down, main.downOpens && !main.upOpens) + '</div>'
     + place({ icon: 'git', name: 'GitHub', sub: p.github.sub, state: p.github.state })
     + (p.outs.length ? '<ul class="syn-outs" aria-label="Your other computers and your phone">' + p.outs.map(out).join('') + '</ul>' : '');
   return liveSteps({
@@ -382,7 +298,7 @@ export function backupNeedsHtml(items, disabled, stepDown) {
   }) + '</div>';
 }
 
-/** The page's rows (Simple; Pro's Now). */
+/** The page's rows. */
 export function backupRowsHtml(rows) {
   return '<div class="syn-card" data-syn-list>' + rows.map((r) => row({
     id: r.id, icon: r.icon, title: r.title, meta: r.meta, opens: !!r.opens, wrap: true, wrapMeta: r.wrapMeta === true, targetId: 'syn-open-' + r.id,
@@ -393,21 +309,18 @@ export function backupRowsHtml(rows) {
 }
 
 /** The quiet line under the page: the backup is plain markdown in your own GitHub repository. */
-export function backupQuietLine(pro) {
-  return '<p class="syn-quiet syn-quiet-line">' + icon('git', { size: 14 }) + ' <span>Plain markdown in your own GitHub repository</span>'
-    + (pro ? '' : '<span class="syn-quiet-pro">More in Pro ' + linkButton({ label: 'Turn on Pro', attrs: { 'data-syn-act': 'pro-on' } }) + '</span>') + '</p>';
+export function backupQuietLine() {
+  return '<p class="syn-quiet syn-quiet-line">' + icon('git', { size: 14 }) + ' <span>Plain markdown in your own GitHub repository</span></p>';
 }
 
 /**
  * The whole connected page.
- *   m = { pro, backUpHtml, menuHtml, pictureHtml, alertsHtml, needsHtml, rowsHtml, tabsHtml, panelsHtml }
- * The picture and its line (every outcome and question) stand above the tabs in both modes, so no tab hides one.
- * Simple: header → picture → needs → rows. Pro: header → picture → needs → tabs → the panels (Now holds the rows).
- * ONE primary per view — THROWS.
+ *   m = { backUpHtml, menuHtml, pictureHtml, alertsHtml, needsHtml, rowsHtml }
+ * Header → picture (with its line: every outcome and question) → needs → rows. ONE primary per view — THROWS.
  */
 export function backupPage(m) {
   const info = explainerMark('sync-page-info', 'backup.page');
-  const html = '<div class="syn-head syn-head-v412" data-syn-mode="' + (m.pro ? 'pro' : 'simple') + '">' + objectPage({
+  const html = '<div class="syn-head syn-head-v412">' + objectPage({
     kicker: 'Backup',
     title: 'Backup and your computers',
     titleInfo: info.btn,
@@ -415,19 +328,13 @@ export function backupPage(m) {
     moreMenu: m.menuHtml || '',
     strip: m.pictureHtml || '',
     needs: m.needsHtml || '',
-    tabs: m.pro ? m.tabsHtml : '',
   }) + info.panel + '</div>'
     + (m.alertsHtml || '')
-    + (m.pro ? (m.panelsHtml || '') : (m.rowsHtml || ''))
-    + backupQuietLine(m.pro);
+    + (m.rowsHtml || '')
+    + backupQuietLine();
   const p = primaryCount(html);
   if (p > 1) throw new Error('backupPage: one primary per view (got ' + p + ')');
   return html;
-}
-
-/** Pro's Now panel: the rows (the picture and the needs stand above the tabs). */
-export function backupNowPanel(m) {
-  return '<section class="syn-panel"' + panelAttrs('now', m.active) + '>' + (m.rowsHtml || '') + '</section>';
 }
 
 /** The original-files drawer's body (b4). `d` = model.originalsDrawerModel; `garbledHtml` from views/sync/garbled.js. */
@@ -482,14 +389,6 @@ export function connectionDrawerBody(facts, busy, revealWord, auto, token) {
     })
     // G4: how to roll a backup back is the ⓘ's (backup.page), never prose here.
     + drawerNote('The Curator can’t undo a backup.', infoTip({ id: 'syn-undo-info', key: 'backup.page' }));
-}
-
-/** The changes drawer's body (Simple): what Back up now sends, by domain. */
-export function changesDrawerBody(f) {
-  const rows = f.pendingDomains.map((d) => ({ kind: 'waiting', title: domainShown(d), sub: fmtCount(d.count) + (d.count === 1 ? ' change' : ' changes') + ' to send' }));
-  return (rows.length ? drawerGroup({ label: 'To send · by domain', rows }) : '')
-    + (f.incoming > 0 ? drawerNote(fmtCount(f.incoming) + (f.incoming === 1 ? ' change waits' : ' changes wait') + ' on GitHub to come here; Back up now also brings them in.') : '')
-    + drawerNote('More in Pro: the list of files, Send only and Get only.');
 }
 
 /** Re-exported so views/sync.js counts primaries — and draws the kit's buttons (G3) — through its SP namespace. */

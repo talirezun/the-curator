@@ -215,7 +215,7 @@ ok(/This domain isn’t part of a Shared Brain/.test(S.none.sw) && /draws on Art
   'in none: says so, and names the domains this install\'s brains draw on (display names)', S.none.sw);
 ok(/Join with an invite…/.test(S.none.sw) && /Start a new Shared Brain…/.test(S.none.sw) && /Start a new Shared Brain…/.test(S.none.pw),
   'in none: Join, and Start in both modes (Simple quietly)');
-ok(/Your shared brains/.test(S.none.pw) && !/Your shared brains/.test(S.none.sw), 'Pro lists your brains on the empty tab; Simple does not');
+ok(!/Your shared brains/.test(S.none.sw), 'v4.23.0: the tab lists no other brains (the Shared Brain page does)');
 S.orphan = both('orphaned read-only copy', { connections: [base], domain: 'shared-gone' });
 ok(/This read-only copy has no connection in this copy of The Curator\./.test(S.orphan.sw) && /Join with an invite…/.test(S.orphan.sw), 'an orphaned shared-* read-only copy says so and offers Join');
 S.admin = both('new admin brain', { connections: [base], mirrorPages: null });
@@ -233,7 +233,6 @@ ok(!/Next steps/.test(S.readOnly.sw), '…and no checklist for a read-only membe
 S.mirror = both('a member\'s read-only copy page', { connections: [base], domain: 'shared-silver' });
 ok(/This is the group’s shared wiki, read-only on this computer\. The shared wiki has 418 pages/.test(S.mirror.sw), 'the read-only copy page: its sentence from the local page count');
 ok(!/data-sb-action="push-open"/.test(S.mirror.simple) && /data-sb-action="pull"/.test(S.mirror.simple), 'the read-only copy page carries Get updates, not Send');
-ok(Object.values(S).every((x) => x.simple !== x.pro || x === S.loading), '(control) Simple and Pro are different renders of the same states');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§B the never-hide list, in Simple');
@@ -307,14 +306,10 @@ section('§C words: no internal id, no "cohort" in Simple; Pro\'s members by nam
   const cohortMsg = both('a server message that says group', { connections: [base], cards: { c1: { message: 'Pushed to the group.', error: false, lastAction: 'push' } } });
   ok(/Pushed to the group\./.test(cohortMsg.sw) && !/cohort/i.test(cohortMsg.sw), 'a message that says "cohort" is shown as "group"');
   const members = { members: [{ fellow_id: FELLOW, pages: 3, short_id: 'bf356d1e' }, { fellow_id: 'x', display_name: 'River', pages: 1, short_id: '3f9a2c11' }, { fellow_id: 'y', pages: 2, short_id: '9e8d7c66' }], selfFellowId: FELLOW };
-  const p = render({ pro: true, connections: [base], cards: { c1: { cohort: members } } });
+  const p = render({ connections: [base], cards: { c1: { cohort: members } } });
   const pw = words(p.html);
-  ok(/Members/.test(pw) && /\byou\b/.test(pw) && /River/.test(pw) && /Unnamed member/.test(pw), 'Pro: members by name — "you", River, "Unnamed member"');
+  ok(!/River/.test(pw) && !/data-sb-revoke-member=/.test(p.html) && /data-sb-act="open-page"/.test(p.html), 'v4.23.0: members, their removal and the figures are the Shared Brain page\'s; the tab has one link to it', pw);
   ok(!/bf356d1e/.test(pw), '…and never your own id');
-  ok((p.html.match(/data-sb-revoke-member=/g) || []).length === 2, 'the admin gets Revoke… per member, never for "you"');
-  const pm = render({ pro: true, connections: [{ ...base, has_admin_token: false }], cards: { c1: { cohort: members } } });
-  ok(!/data-sb-revoke-member/.test(pm.html), 'a member gets no Revoke…');
-  ok(/To send/.test(pw) && /Members/.test(pw) && /Your share/.test(pw) && /50%/.test(pw), 'Pro\'s figure strip: To send · Skipped · Members · Your share (50%) · Your copy · Combine');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -351,8 +346,8 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
     '…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)');
   // Fix round: RETIRED by name — "rotate, the invite token row and Revoke
   // stay in Pro" (owner, 2026-11-30: inviting is in both modes).
-  ok(!/Rotate admin token…|data-sb-revoke-member/.test(S.admin.simple) && /Rotate admin code…/.test(S.admin.pro),
-    'rotate and Revoke stay in Pro');
+  ok(!/Rotate admin code…|data-sb-revoke-member/.test(S.admin.simple),
+    'rotate and Revoke are not on the tab (the Shared Brain page has them)');
   const synSimple = render({ connections: [base], cards: { c1: { synthesizeConfirmOpen: true } }, pro: false });
   ok(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?sbp-confirm[\s\S]*?Combine the new sends now\?/.test(synSimple.html)
     && (synSimple.html.match(/sbp-confirm/g) || []).length === 1,
@@ -383,10 +378,10 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   // Fix round: RETIRED by name — "Simple: one sentence naming the admin tools
   // + Turn on Pro ›; Pro: the tools themselves" and "Pro's Admin card: Run
   // synthesis, Invite token, Admin token" (the owner's 2026-11-30 words).
-  ok(/You are this brain’s admin\. Rotating the admin code and removing a member are in Pro\./.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
-    'Simple: the owner\'s sentence (rotate and remove are Pro\'s) + Turn on Pro ›; Pro: the tools themselves');
-  ok(/Rotate admin code…/.test(S.admin.pw) && /Invite someone/.test(S.admin.pw) && /Combine/.test(S.admin.pw) && !/Show invite code/.test(S.admin.pw),
-    'Pro\'s Admin card: Combine, Invite someone, Admin code (one invite door, the same as Simple\'s)');
+  ok(/Who wrote it, the admin code and this connection are on the Shared Brain page\./.test(S.admin.sw) && /data-sb-act="open-page"/.test(S.admin.simple) && !/Turn on Pro/.test(S.admin.sw),
+    'the admin is told where the admin code is, with one link');
+  ok(/Invite someone/.test(S.admin.sw) && /Combine/.test(S.admin.sw) && !/Show invite code/.test(S.admin.sw),
+    'Combine and Invite someone are on the tab, one invite door');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -463,18 +458,7 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   sb.box.renderSharedTab();
   await new Promise((r) => setTimeout(r, 0));
   ok(sb.env.fetches.some((f) => /pages=5$/.test(f.url)), '…and again when the count changes');
-  ok(!sb.env.fetches.some((f) => /api\.github|\/members/.test(f.url)), 'Simple never reads the members (no GitHub call)');
-  sb.env.pro = true;
-  sb.box.renderSharedTab();
-  await new Promise((r) => setTimeout(r, 0));
-  ok(sb.env.cohortLoads.join() === 'c1', 'Pro reads the members once the tab is shown');
-  const hidden = sandbox();
-  hidden.box.host.el = { closest: () => ({ hidden: true }), contains: () => false, querySelectorAll: () => [] };
-  hidden.box.state = Object.assign(hidden.box.fresh(), { loading: false, enabled: true, connections: [base] });
-  hidden.env.pro = true;
-  hidden.box.renderSharedTab();
-  await new Promise((r) => setTimeout(r, 0));
-  ok(hidden.env.cohortLoads.length === 0, '…never while the tab is hidden');
+  ok(!sb.env.fetches.some((f) => /api\.github|\/members/.test(f.url)), 'the tab never reads the members (no GitHub call): they are the Shared Brain page\'s');
   const busy = render({ connections: [base], cards: { c1: { acting: 'push', message: 'Processing concepts/x.md (3/33)' } } });
   ok(/data-sb-action="push-open"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*data-sb-action="push-open"/.test(busy.html.replace(/data-sb-key="[^"]*" /g, '')) || /<button[^>]*data-sb-action="push-open"[^>]*aria-disabled="true"/.test(busy.html),
     'while a push runs, Send is aria-disabled (not disabled: focus stays on it)');
@@ -531,11 +515,11 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
 // ═════════════════════════════════════════════════════════════════════════
 section('§G the guards, proven');
 {
-  const planted = S.admin.pro.replace('<div class="sbp" data-sb-mode="pro">', '<div class="sbp" data-sb-mode="pro">' + notice({ tone: 'attention', title: 'A planted Pro-only warning.' }));
+  const planted = S.admin.simple.replace('<div class="sbp">', '<div class="sbp">' + notice({ tone: 'attention', title: 'A planted Pro-only warning.' }));
   ok(pageParityFaults({ simpleTabs: { shared: S.admin.simple }, proTabs: { shared: planted } }).length === 1,
     'CONTROL: a warning drawn only in Pro IS a parity fault (the guard can fail)');
   const hiddenCost = S.admin.simple.replace(/<p class="sbp-line sbp-rowline" data-never-pro>Send summarises[^<]*<\/p>/, '');
-  ok(hiddenCost !== S.admin.simple && pageParityFaults({ simpleTabs: { shared: hiddenCost }, proTabs: { shared: S.admin.pro } }).length > 0,
+  ok(hiddenCost !== S.admin.simple && pageParityFaults({ simpleTabs: { shared: hiddenCost }, proTabs: { shared: S.admin.simple } }).length > 0,
     'CONTROL: Simple without the Send cost line IS a fault (the cost is never-hide)');
 }
 
@@ -604,9 +588,8 @@ section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
   const rv = both('the revoke panel opened in Pro', { connections: [base], cards: { c1: { revokeOpen: true, revokeMembers: rm } } });
   ok(/id="sb-revoke-token-c1"/.test(rv.simple) && /Remove a member — irreversible/.test(rv.sw), 'a3: the revoke panel (typed confirm) stays on screen in Simple');
   const who = (h) => [...h.matchAll(/<span class="sb-member-who">([\s\S]*?)<\/span>/g)].map((m) => words(m[1])).join(' | ');
-  ok(!/dd44ee55|3f9a2c11|bf356d1e|\bfellow\b/i.test(who(rv.simple)) && /River/.test(who(rv.simple)) && /Unnamed member/.test(who(rv.simple)),
-    'minor 3: Simple names members — no short id, never "fellow"', who(rv.simple));
-  ok(/River \(3f9a2c11…\)/.test(who(rv.pro)), '…Pro adds the short id (the confirmation code is typed from it)', who(rv.pro));
+  ok(/River \(3f9a2c11…\)/.test(who(rv.simple)) && /Unnamed member/.test(who(rv.simple)) && !/\bfellow\b/i.test(who(rv.simple)),
+    'minor 3: members by name and short id (the confirmation code is typed from it), never "fellow"', who(rv.simple));
 
   // ── c5: a read-only member on a contributing domain never gets Send ──────
   const roC = both('a read-only member on a domain it lists', { connections: [{ ...base, has_admin_token: false, read_only: true }] });
@@ -628,7 +611,6 @@ section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
   // ── minor 7: the rotate outcome says it once; the admin's Synthesis tile ─
   const rot = render({ connections: [base], cards: { c1: { message: 'Admin code rotated. The previous token no longer works.', error: false, lastAction: 'rotate' } } });
   ok((words(rot.html).match(/Admin code rotated\./g) || []).length === 1 && /The previous token no longer works\./.test(words(rot.html)), 'minor 7: "Admin code rotated." is said once');
-  ok(/Combine never you run it/.test(words(render({ pro: true, connections: [base] }).html)), 'minor 7: Pro\'s Combine tile tells the admin "you run it"');
 
   // ── minor 9: a pull of an empty collective leaves step 4 open ───────────
   const emptyPull = render({ connections: [{ ...base, last_contribution_at: ago(3), last_synthesis_at: ago(2), last_pull_at: ago(1) }], mirrorPages: 0 });
@@ -702,7 +684,6 @@ function paintSandbox(opt = {}) {
   };
   // The module's top-level Pro hook, cut out of the shipped file (audit a31).
   const proHook = (/\nif \(typeof onProChange === 'function'\) \{[\s\S]*?\n\}\n/.exec(SRC) || [''])[0];
-  if (!proHook) throw new Error('paintSandbox: the onProChange hook was not found in views/shared.js');
   const names = Object.keys(deps);
   const src = appEscape + '\n' +
     'let state; let myMountToken = 7; let loadGate = null; let viewMounted = false; let lastReportedBusy = false; let lastReportedLens = "";\n' +
@@ -741,20 +722,14 @@ function paintSandbox(opt = {}) {
   ok(p.env.pressed.length === 0, 'c9: pressing an aria-disabled control does nothing');
   Object.assign(p.box.ensureCard('c1'), { acting: null, message: null });
 
-  // a31: the Pro switch repaints the tab.
-  const before = p.env.paints;
-  p.env.pro = true;
-  p.env.proCb();
-  ok(p.env.paints === before + 1 && !!p.q('[data-sb-mode="pro"]'), 'a31: the Pro switch repaints the hosted tab (in its new layout)');
-
   // M3: a typed admin token survives a repaint (rotate confirm, revoke panel).
   Object.assign(p.box.ensureCard('c1'), { rotateConfirmOpen: true });
   p.box.render(7);
   const rf = p.q('[id="sb-rotate-token-c1"]');
   rf.value = 'sbat_TYPED_CURRENT_0123456789';
-  p.env.pro = false; p.env.proCb();
+  p.box.render(7);
   ok(p.q('[id="sb-rotate-token-c1"]') !== rf && p.q('[id="sb-rotate-token-c1"]').value === 'sbat_TYPED_CURRENT_0123456789',
-    'M3: the rotate confirm\'s typed token survives the Pro switch (a NEW field, the same value)');
+    'M3: the rotate confirm\'s typed token survives a repaint (a NEW field, the same value)');
   p.box.render(7);
   ok(p.q('[id="sb-rotate-token-c1"]').value === 'sbat_TYPED_CURRENT_0123456789', 'M3: …and any other repaint');
   ok(!/sbat_TYPED/.test(JSON.stringify(p.box.ensureCard('c1'))) && !p.q('[id="sb-rotate-token-c1"]').getAttribute('value'),
@@ -768,41 +743,10 @@ function paintSandbox(opt = {}) {
   p.env.pro = true;
   p.box.render(7);
   p.q('[id="sb-revoke-token-c1"]').value = 'sbat_REVOKE_TYPED_0123456789';
-  p.env.pro = false; p.env.proCb();
-  ok(p.q('[id="sb-revoke-token-c1"]') && p.q('[id="sb-revoke-token-c1"]').value === 'sbat_REVOKE_TYPED_0123456789', 'M3: the revoke panel\'s typed token survives the Pro switch');
+  p.box.render(7);
+  ok(p.q('[id="sb-revoke-token-c1"]') && p.q('[id="sb-revoke-token-c1"]').value === 'sbat_REVOKE_TYPED_0123456789', 'M3: the revoke panel\'s typed token survives a repaint');
 
-  // M4: Revoke… puts focus IN the panel (its Close), never body.
-  Object.assign(p.box.ensureCard('c1'), { revokeOpen: false, revokeMembers: null, cohort: { members: [{ fellow_id: FELLOW, pages: 2 }, { fellow_id: 'x', display_name: 'River', pages: 1, short_id: 'abcd1234' }], selfFellowId: FELLOW } });
-  p.env.pro = true;
-  p.box.render(7);
-  const rb = p.q('[data-sb-revoke-member="x"]');
-  ok(!!rb && rb.getAttribute('data-sb-key') === 'c1:revoke-x', '(Pro) a member\'s Revoke… with its focus key');
-  rb.focus();
-  rb.click();
-  ok(p.key() === 'c1:revoke-close', 'M4: Revoke… → focus on the revoke panel\'s Close (never body)', p.key() || String(p.doc.activeElement && p.doc.activeElement.tagName));
-}
-{
-  // The revoke panel's Close, through the REAL onCardButton: back to the
-  // Revoke… that opened it (Pro), or to Turn on Pro › in Simple (M4).
-  const p = paintSandbox({ realCardButton: true });
-  p.box.state.connections = [base];
-  p.box.state.estimates.c1 = { key: 33, value: ESTIMATE };
-  Object.assign(p.box.ensureCard('c1'), { cohort: { members: [{ fellow_id: FELLOW, pages: 2 }, { fellow_id: 'x', display_name: 'River', pages: 1, short_id: 'abcd1234' }], selfFellowId: FELLOW } });
-  p.env.pro = true;
-  p.box.render(7);
-  const rb = p.q('[data-sb-revoke-member="x"]');
-  rb.focus(); rb.click();
-  Object.assign(p.box.ensureCard('c1'), { revokeMembers: { members: [{ fellow_id: 'x', short_id: 'abcd1234', display_name: 'River' }], selfFellowId: FELLOW } });
-  p.box.render(7);
-  p.q('[data-sb-action="revoke-close"]').click();
-  ok(p.key() === 'c1:revoke-x', 'M4: Close → focus back on the Revoke… that opened the panel (Pro)', p.key());
-  p.env.pro = false;
-  p.q('[data-sb-revoke-member="x"]').click();
-  p.env.proCb();
-  ok(!!p.q('[data-sb-action="revoke-close"]') && !p.q('[data-sb-revoke-member="x"]'), '(Simple) the panel is pinned, the members table is not drawn');
-  p.q('[data-sb-action="revoke-close"]').focus();
-  p.q('[data-sb-action="revoke-close"]').click();
-  ok(p.key() === 'c1:pro-on', 'M4: in Simple, Close → focus on Turn on Pro › (the door to the admin tools), never the first row', p.key());
+  // v4.23.0: a member's Revoke… is on the Shared Brain page (test-team-brain), not on this tab.
 }
 
 // ── Final round pins (o1, o2): two secret fields; the helper's Close ─────

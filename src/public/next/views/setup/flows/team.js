@@ -16,7 +16,6 @@
 
 import { button } from '../../../shared/button.js';
 import { drawerCard, drawerCards, drawerFacts, drawerGroup } from '../../../shared/drawer.js';
-import { moreInProLine } from '../../../shared/pro.js';
 import { notice } from '../../../shared/notice.js';
 import { renderFoldRow } from '../../../shared/section.js';
 import { sentModel } from './team-sent.js';
@@ -235,8 +234,8 @@ function plannerHtml(st) {
     mainActs({ label: st.busy ? 'Saving…' : to ? TEAM_SETUP.planAsk(to.name, namesOf(t)) : TEAM_SETUP.planLet, id: 'su-team-plan-go', disabled: !!st.busy || !st.agent || st.agent === now, attrs: { 'data-su-act': 'team-plan-go' } }));
 }
 
-/** What the team sees: every value that was sent, as a person reads it; the files themselves in Pro, behind one fold. */
-function sentHtml(st, pro) {
+/** What the team sees: every value that was sent, as a person reads it; the numbers and the files themselves behind a fold each. */
+function sentHtml(st) {
   const s = st.sent;
   if (!s) return errorHtml(st) || '<p class="su-lead" aria-busy="true">Reading what was sent…</p>';
   const m = sentModel(s.files, st.data.team);
@@ -245,8 +244,8 @@ function sentHtml(st, pro) {
       (m.project.rows.length ? drawerCard({ brain: 'agents', title: TEAM_START.projectHead(m.project.name || st.project), rows: m.project.rows }) : '') +
       // Something the app has no words for yet is never only in Pro.
       (m.missing.length ? drawerCard({ title: TEAM_SENT.also, rows: m.missing.map((x) => ({ icon: 'page', title: x.where + ' · ' + x.field, sub: typeof x.value === 'string' ? x.value : JSON.stringify(x.value) })) }) : '')) +
-    (m.numbers.length ? '<div class="su-nums">' + note('page', TEAM_SENT.numbersWhy) + (pro ? drawerFacts(m.numbers, { codes: true }) : moreInProLine(TEAM_SENT.numbersDoor)) + '</div>' : '') +
-    (pro ? renderFoldRow({ key: 'su-sent-raw', label: TEAM_SENT.raw, hostClass: 'su-fold', bodyHtml: arr(s.files).map((f) => '<p class="su-group-h">' + esc(f.path) + '</p><pre class="su-pre" tabindex="0">' + esc(f.text) + '</pre>').join('') }) : ''));
+    (m.numbers.length ? '<div class="su-nums">' + note('page', TEAM_SENT.numbersWhy) + renderFoldRow({ key: 'su-sent-numbers', label: 'The numbers', hostClass: 'su-fold', bodyHtml: drawerFacts(m.numbers, { codes: true }) }) + '</div>' : '') +
+    renderFoldRow({ key: 'su-sent-raw', label: TEAM_SENT.raw, hostClass: 'su-fold', bodyHtml: arr(s.files).map((f) => '<p class="su-group-h">' + esc(f.path) + '</p><pre class="su-pre" tabindex="0">' + esc(f.text) + '</pre>').join('') }));
 }
 
 /** The tasks of one person that are still open, from GET /api/memory/…/tasks. Pure. */
@@ -371,7 +370,7 @@ export const flow = {
     if (st.page === 'remove') return removeHtml(st);
     if (st.page === 'stop') return stopHtml(st);
     if (!st.page && noSeat(st)) return seatHtml(st);
-    if (st.data.on) return st.page === 'planner' ? plannerHtml(st) : st.page === 'sent' ? sentHtml(st, !!(ctx && ctx.pro)) : st.page === 'invite' ? (st.invitation ? stack(inviteCards(st)) : '<p class="su-lead" aria-busy="true">Making the invitation…</p>') : standsHtml(st);
+    if (st.data.on) return st.page === 'planner' ? plannerHtml(st) : st.page === 'sent' ? sentHtml(st) : st.page === 'invite' ? (st.invitation ? stack(inviteCards(st)) : '<p class="su-lead" aria-busy="true">Making the invitation…</p>') : standsHtml(st);
     // The door before deleting found no Team project: nothing to leave, and no offer to start one.
     if (st.ending) return stack(line(refusalWords('team-off').simple));
     if (st.data.state === 'newer' || st.data.state === 'unreadable') return refusalHtml(refusal({ reason: st.data.state === 'newer' ? 'team-newer' : 'config_unreadable' }), false);

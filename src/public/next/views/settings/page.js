@@ -4,12 +4,12 @@
 //
 // DOM-FREE: every function returns a string from a plain model
 // (views/settings/model.js), so scripts/test-settings-page.js renders it in
-// plain Node, in both modes, and compares them.
+// plain Node.
 //
 // ── WHAT THIS FILE MAY DRAW ─────────────────────────────────────────────────
 // The page anatomy (shared/object-page.js), tabs (shared/tabs.js), rows
 // (shared/row.js), data tables (shared/table.js), notices (shared/notice.js),
-// status chips (shared/status.js) and the figure strip (shared/overview.js).
+// and status chips (shared/status.js).
 // Its own classes (`stg-*`, views/settings.css) are LAYOUT ONLY: a panel's
 // stack, the lede, the card that holds a list of rows, the quiet line. A
 // `stg-` class that names a row, chip, note, table or fold is refused by
@@ -23,9 +23,8 @@
 // replace a Pro instrument (one kit Row per provider, per agent).
 //
 // ── NEVER-HIDE (owner decision D1) ──────────────────────────────────────────
-// Every warning, cost, refusal, confirm and outcome is drawn in BOTH modes.
-// scripts/test-settings-behaviour.js renders the REAL page tab by tab in both
-// modes over fixtures for every never-hide item and runs pageParityFaults.
+// Every warning, cost, refusal, confirm and outcome is on the page, not in a
+// fold. scripts/test-settings-behaviour.js renders the REAL page tab by tab.
 
 import { objectPage } from '../../shared/object-page.js';
 import { tabs } from '../../shared/tabs.js';
@@ -57,18 +56,18 @@ const TAB_EXPLAINERS = Object.freeze({
  * place under the sentence), the tab strip. No kicker (it said "Settings"
  * above "Settings"), no lede line under the tabs (the tab's name says it),
  * no figure strip (every figure is on a row below). No header action.
- *   m = { pro, sentence, items, tab }
+ *   m = { sentence, items, tab }
  */
 export function renderSettingsHeader(m) {
   const x = m || {};
   const key = TAB_EXPLAINERS[x.tab];
   const mark = key ? explainerMark('stg-why-' + x.tab, key) : null;
-  return '<div class="stg-head" data-stg-mode="' + (x.pro ? 'pro' : 'simple') + '">' + objectPage({
+  return '<div class="stg-head">' + objectPage({
     title: 'Settings',
     titleInfo: mark ? mark.btn : '',
     statusSentence: x.sentence || '',
     subline: mark ? mark.panel : '',
-    tabs: tabs({ id: SETTINGS_TABS_ID, label: 'Settings', items: x.items || [], active: x.tab, pro: !!x.pro }),
+    tabs: tabs({ id: SETTINGS_TABS_ID, label: 'Settings', items: x.items || [], active: x.tab }),
   }) + '</div>';
 }
 
@@ -125,7 +124,7 @@ export function chatRowHtml(c) {
 // GENERAL › SYSTEM CHECK
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Pro: every check as a kit table with its detail. */
+/** Every check as a kit table with its detail. */
 export function checksTableHtml(checks) {
   const list = Array.isArray(checks) ? checks : [];
   if (!list.length) return '';
@@ -139,7 +138,6 @@ export function checksTableHtml(checks) {
       result: checkChipKind(c.status) ? { html: statusChip(checkChipKind(c.status)), sort: String(c.status || '') } : { html: '<span aria-label="A reading, not a check">—</span>', sort: 'info' },
       detail: String(c.detail || ''),
     } })),
-    pro: true,
   });
 }
 

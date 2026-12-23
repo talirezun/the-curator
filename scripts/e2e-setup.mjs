@@ -378,7 +378,7 @@ try {
       await delay(400);
       const lp = await layoutProbe();
       const tag = vw + '×800 ' + (wantPro ? 'Pro' : 'Simple') + ': ';
-      step(tag + 'the panel is open at its ONE width, 420 px (Pro adds words, not width)', lp.dockOpen && Math.abs(lp.dockW - 420) < 1.5, JSON.stringify(lp));
+      step(tag + 'the panel is open at its ONE width, 420 px (Pro on or off)', lp.dockOpen && Math.abs(lp.dockW - 420) < 1.5, JSON.stringify(lp));
       step(tag + 'the page keeps >= ' + MAIN_MIN + ' px beside the strip, or the panel overlays (no strip)', lp.usable >= MAIN_MIN || lp.padR === 0, JSON.stringify(lp));
       step(tag + 'Home\'s H1 is ONE line, never broken mid-word', !!lp.h1 && lp.h1.lines === 1 && lp.h1.h <= lp.h1.lh * 1.5 && lp.h1.text === 'Home', JSON.stringify(lp.h1));
       step(tag + 'no head button overlaps the line above the title', lp.btns.every((b) => !b.hitsKicker), JSON.stringify(lp.btns));
@@ -712,11 +712,76 @@ try {
     await until('Backup', () => !!document.querySelector('#setup-dock .su-net') && /Automatic backup/.test(document.getElementById('setup-dock').innerText)); await oneBack('Backup');
     const bk2 = await D(); step('F4, F5: Backup in plain words: no raw time, no “state ok”, nothing twice', !/\d{4}-\d\d-\d\dT|state ok/.test(bk2) && (bk2.match(/last backup/gi) || []).length <= 1 + (bk2.match(/Your other computers/i) ? 5 : 0), bk2.slice(0, 400)); await shot('u1-01c');
   }
+  // ── v4.23.0: ONE version. What only Pro showed is on the page or in a closed fold, one press away ─
+  {
+    const setupAt = async (detail) => { await page.evaluate((d) => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: d })), detail); await delay(500); };
+    const seen = () => page.evaluate(() => { const d = document.getElementById('setup-dock'); return { text: d.innerText.replace(/\s+/g, ' '), folds: [...d.querySelectorAll('details')].filter((x) => x.getClientRects().length).map((x) => x.querySelector('summary').textContent.trim()), focus: document.activeElement ? document.activeElement.id : '' }; });
+    // Rename, on GitHub and your computers.
+    await setupAt({ section: 'backup' });
+    await until('Rename', () => !!document.getElementById('su-rename-computer'), null, 15000);
+    await pressAt('#su-rename-computer');
+    await until('the name drawer', () => !!document.getElementById('cn-name-input'), null, 10000); await delay(400);
+    step('Rename on Setup’s page opens the one name drawer, this computer’s name in its field', await page.evaluate(() => document.getElementById('cn-name-input').value.length > 0));
+    await page.evaluate(() => { const i = document.getElementById('cn-name-input'); i.focus(); i.select(); });
+    await page.send('Input.insertText', { text: 'Greenhouse desk' });
+    await pressAt('#cn-save');
+    await until('the new name on Setup’s page', () => !document.getElementById('cn-name-input') && /Greenhouse desk/.test(document.querySelector('#setup-dock .su-net').innerText), null, 15000).catch(() => null);
+    const rn = await page.evaluate(async () => ({ box: document.querySelector('#setup-dock .su-net').innerText.replace(/\s+/g, ' ').slice(0, 80), server: (await (await fetch('/api/computers')).json()).thisComputer.name, focus: document.activeElement.id }));
+    step('…saved: the server and the page both say it, focus back on Rename', rn.server === 'Greenhouse desk' && /Greenhouse desk/.test(rn.box) && rn.focus === 'su-rename-computer', JSON.stringify(rn));
+    // Token details.
+    const g0 = await seen();
+    step('GitHub access: ONE closed fold "Token details"; no end date, account or kind on the page', g0.folds.filter((f) => /^Token details/.test(f)).length === 1 && !/Fine-grained|no end date|\baccount [a-z]/.test(g0.text), JSON.stringify(g0.folds));
+    await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^Token details/.test(x.textContent.trim())); s.id = 'e2e-token-fold'; });
+    if (await tryPress('its fold opens with one press', '#e2e-token-fold')) {
+      await delay(300);
+      const g1 = await seen();
+      step('…and says each token’s kind, end, account and when it was checked', /(Fine-grained|Classic)/.test(g1.text) && /(ends |no end date|ended )/.test(g1.text) && /checked/.test(g1.text), g1.text.slice(-500));
+      await page.evaluate(async () => { const m = await import('/next/views/setup/wire.js'); await m.refreshSetup(); });
+      step('…a repaint leaves the fold open', await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^Token details/.test(x.textContent.trim())); return s.parentNode.open; }));
+      await shot('v4230-token-details');
+    }
+    // Remove: connect the Claude app, take it out again, and put it back.
+    await setupAt({ section: 'connect', item: 'harness:claude-desktop' });
+    await until('the Claude app’s page', () => !!document.getElementById('su-card-2-go'), null, 15000);
+    await pressAt('#su-card-2-go');
+    await until('what Connect changes', () => !!document.getElementById('su-card-do'), null, 15000);
+    const c0 = await seen();
+    step('Connect says in plain sight what it does and that a copy is kept; the paths are in one closed fold "Files it changes"', /A copy of each file is kept first/.test(c0.text) && c0.folds.some((f) => /^Files it changes/.test(f)) && !/claude_desktop_config/.test(c0.text), JSON.stringify(c0));
+    const cfg3 = path.join(W.ws.home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json');
+    await pressAt('#su-card-do');
+    await until('connected', () => !!document.querySelector('#setup-dock [data-su-done]'), null, 25000);
+    step('…connected for real', /"my-curator"/.test(readFileSync(cfg3, 'utf8')));
+    await setupAt({ section: 'connect', item: 'harness:claude-desktop' });
+    await until('Remove from this computer', () => !!document.getElementById('su-card-2-remove'), null, 15000);
+    await pressAt('#su-card-2-remove');
+    await until('the remove question', () => !!document.getElementById('su-rm-go'), null, 15000); await delay(300);
+    const q = await seen();
+    step('Remove asks first, focus on the safe answer; what goes, what is kept and the removed lines stand on the page, outside any fold',
+      q.focus === 'su-rm-keep' && /removed/.test(q.text) && /my-curator/.test(q.text) && await page.evaluate(() => [...document.querySelectorAll('#setup-dock .su-card-what, #setup-dock .su-diff, #setup-dock .su-total')].every((e) => !e.closest('details') && e.getClientRects().length)), JSON.stringify(q));
+    step('…the full paths are one press away, in "What exactly, and where"', q.folds.some((f) => /^What exactly, and where/.test(f)), JSON.stringify(q.folds));
+    await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^What exactly/.test(x.textContent.trim())); if (s) s.id = 'e2e-rm-fold'; });
+    if (await tryPress('that fold opens', '#e2e-rm-fold')) { await delay(250); step('…and names the file', /claude_desktop_config\.json/.test((await seen()).text), (await seen()).text.slice(0, 700)); }
+    await shot('v4230-remove');
+    await pressAt('#su-rm-keep'); await delay(400);
+    step('Keep it: nothing changed, focus back on Remove', /"my-curator"/.test(readFileSync(cfg3, 'utf8')) && (await active()) === 'su-card-2-remove', await active());
+    await pressAt('#su-card-2-remove');
+    await until('the question again', () => !!document.getElementById('su-rm-go') && !document.getElementById('su-rm-go').disabled, null, 15000);
+    await pressAt('#su-rm-go');
+    const gone = await until('the outcome of Remove', () => { const l = document.querySelector('#setup-dock [data-su-done]'); return l && /removed from this computer/.test(l.textContent) ? l.textContent.replace(/\s+/g, ' ').trim() : null; }, null, 25000).catch(() => null);
+    step('Remove: the entry is gone from the file, the outcome is one line with Undo', !!gone && !/"my-curator"/.test(readFileSync(cfg3, 'utf8')) && await page.evaluate(() => !!document.querySelector('#setup-dock [data-su-done] [data-su-act="undo-done"]')), gone);
+    await shot('v4230-removed');
+    await pressAt('#setup-dock [data-su-done] [data-su-act="undo-done"]');
+    await until('put back', () => /put back/i.test((document.querySelector('#setup-dock [data-su-done]') || {}).textContent || ''), null, 15000).catch(() => null);
+    step('Undo puts the entry back', /"my-curator"/.test(readFileSync(cfg3, 'utf8')));
+    step('focus never fell to body', (await active()) !== '' && await page.evaluate(() => document.activeElement !== document.body), await active());
+    await setupAt({ section: 'backup' });
+  }
   // ── Pro: the rail tile (Settings has no switch of its own since v4.17.0) ─
+  const dockWas = await page.evaluate(() => document.getElementById('setup-dock').innerText);
   await pressAt('#rail-pro-switch');
   await delay(400);
-  const proOn = await page.evaluate(() => ({ html: document.documentElement.getAttribute('data-pro'), tile: document.getElementById('rail-pro-switch').getAttribute('aria-checked'), dock: document.getElementById('setup-dock').classList.contains('is-pro') }));
-  step('the Pro tile (role="switch") turns Pro on: <html data-pro="on">, aria-checked="true", the open panel takes its Pro layout', proOn.html === 'on' && proOn.tile === 'true' && proOn.dock, JSON.stringify(proOn));
+  const proOn = await page.evaluate(() => ({ html: document.documentElement.getAttribute('data-pro'), tile: document.getElementById('rail-pro-switch').getAttribute('aria-checked'), dock: document.getElementById('setup-dock').innerText }));
+  step('the Pro tile (role="switch") turns Pro on: <html data-pro="on">, aria-checked="true", the open panel says the same, word for word (v4.23.0)', proOn.html === 'on' && proOn.tile === 'true' && !!dockWas && proOn.dock === dockWas, JSON.stringify(proOn));
   const tileStyle = await page.evaluate(() => { const t = document.getElementById('rail-pro-switch'); const cs = getComputedStyle(t); const act = document.querySelector('#rail .rail-btn.active'); return { bg: cs.backgroundColor, border: cs.borderTopColor, activeBg: act ? getComputedStyle(act).backgroundColor : null, w: t.getBoundingClientRect().width }; });
   step('C2-1: the ON tile never wears the active view\'s tint (frame and plate stay neutral)', tileStyle.bg !== tileStyle.activeBg && tileStyle.w <= 60.5, JSON.stringify(tileStyle));
   await shot('s6-pro-dark');

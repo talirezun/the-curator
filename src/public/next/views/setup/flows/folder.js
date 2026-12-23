@@ -61,7 +61,6 @@ export const flow = {
     api.render();
   },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     const name = st.project;
     const lead = '<p class="su-lead">Set ' + esc(name) + '’s folder: the folder on this computer that holds its files. The Curator only records where it is.</p>';
     if (st.loading) return lead + '<p class="su-lead" aria-busy="true">Looking for it on this computer…</p>';
@@ -73,7 +72,7 @@ export const flow = {
     const found = both.length ? drawerGroup({ label: 'Which one is ' + name + '’s folder?', rows: both.map((c, i) => ({ icon: c.icon, title: c.title, sub: c.sub, action: use(c.path, i, c.label) })) })
       : st.candidates.length ? drawerGroup({
       label: 'Found on this computer',
-      rows: st.candidates.map((c, i) => ({ icon: 'source', title: c.display, sub: c.why + (pro && c.display !== c.path ? ' · ' + c.path : ''),
+      rows: st.candidates.map((c, i) => ({ icon: 'source', title: c.display, sub: c.why,
         action: { kind: i === 0 ? 'primary' : 'secondary', label: 'Use this folder', id: 'su-folder-use-' + i, attrs: { 'data-su-act': 'use-found', 'data-su-value': c.path } } })),
     }) : '';
     const some = both.length > 0 || st.candidates.length > 0;
@@ -85,7 +84,7 @@ export const flow = {
     const paste = renderFoldRow({ key: 'su-folder-paste', open: st.pasteOpen || !st.pickable, label: 'Paste a path instead', hostClass: 'su-fold',
       bodyHtml: field + '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: st.busy ? 'Saving…' : 'Use this path', id: 'su-folder-typed', attrs: { 'data-su-act': 'use-typed' }, disabled: st.busy }) + '</p>' });
     return (both.length ? '' : lead) + current + found + pick + (st.pickNote ? '<p class="su-line" data-never-pro>' + esc(st.pickNote) + '</p>' : '') + paste +
-      (st.error ? refusalHtml(st.error, pro) : '');
+      (st.error ? refusalHtml(st.error) : '');
   },
   /** The need this step was opened from is already over: nothing to choose. */
   settled: (st) => st.copy && !st.loading && !st.copies.length,

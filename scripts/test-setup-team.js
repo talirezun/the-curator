@@ -132,6 +132,9 @@ const dock = () => doc.getElementById('setup-dock');
 /** What a person reads: every text with a space between two elements; the rail's and marks' words for a screen reader left out. */
 const read = (n) => (n.nodeType === 3 ? n.nodeValue : / (visually-hidden|is-off) /.test(' ' + ((n.getAttribute && n.getAttribute('class')) || '') + ' ') ? '' : n.childNodes.map(read).join(n.closest && n.closest('.su-card-s, .su-line') ? '' : ' '));
 const text = (n) => (n ? read(n).replace(/\s+/g, ' ').trim() : '');
+/** …and what is on the page while every fold is closed. */
+const readOpen = (n) => (n.nodeType === 1 && /^details$/i.test(n.nodeName) ? read(n.querySelector('summary')) : n.nodeType === 3 ? n.nodeValue : / (visually-hidden|is-off) /.test(' ' + ((n.getAttribute && n.getAttribute('class')) || '') + ' ') ? '' : n.childNodes.map(readOpen).join(' '));
+const bodyOpen = () => readOpen(dock().querySelector('.su-body')).replace(/\s+/g, ' ').trim();
 const body = () => text(dock().querySelector('.su-body'));
 const el = (id) => doc.getElementById(id);
 // v4.22.0: a step's title names its project too ("ticket-search · Work with other people").
@@ -327,7 +330,7 @@ await press('su-team-share', 'share-off');
 ok(lastBody('/share').handoffs === false && lastBody('/share').expect === v0 && /The short handoffs no longer go to the team\./.test(body()) && !!el('su-team-undo') && doc.activeElement.id === 'su-team-share', 'the switch: one press with the version that was on screen, its outcome, Undo, and the focus stays', body());
 await press('su-team-undo'); ok(/Put back as it was\./.test(body()) && /Don’t send/.test(body()), 'Undo puts the switch back', body());
 await press('su-team-sent', 'what-the-team-sees');
-ok(crumb() === 'What the team sees' && /Nothing is left out\./.test(body()) && /ticket-search/.test(body()) && !/anabook|a1a1a1a1|\{|"|T\d\d:\d\d/.test(body()) && !dock().querySelector('pre') && /Also the app’s version, and a few numbers/.test(body()) && /More in Pro: the numbers and the files as sent/.test(body()) && !/d2c60e21|since change/.test(body()), '★ “What the team sees”: read as plain words, no file, no raw time, no hostname or install id', body());
+ok(crumb() === 'What the team sees' && /Nothing is left out\./.test(body()) && /ticket-search/.test(body()) && !/anabook|a1a1a1a1|\{|"|T\d\d:\d\d/.test(bodyOpen()) && dock().querySelectorAll('pre').every((x) => !!x.closest('details')) && /Also the app’s version, and a few numbers/.test(bodyOpen()) && dock().querySelectorAll('.su-body details').length === 2 && dock().querySelectorAll('.su-body details').every((d) => !d.hasAttribute('open')) && !/\bPro\b/.test(body()) && !/d2c60e21|since change/.test(bodyOpen()), '★ “What the team sees”: read as plain words, no file, no raw time, no hostname or install id', body());
 await press('su-level-back'); ok(crumb() === 'Work with other people' && /Other people/.test(body()), 'Back to how it stands');
 await press('su-team-plan', 'planner');
 ok(crumb() === 'Who plans the tasks' && !/Who plans the tasks\?/.test(body()) && dock().innerHTML.includes('aria-label="Who plans the tasks?"') && /Ben Ito another person, who has to accept first/.test(body()) && el('su-team-plan-go').disabled && dock().querySelectorAll('.su-opt.is-on').length === 1 && /plans now/.test(text(dock().querySelector('.su-opt.is-on'))), '★ who plans: the one who plans now is marked and chosen, so there is nothing to change yet', body());
@@ -387,18 +390,19 @@ section('§5b “What the team sees”: every value that was sent has its line')
   const sentOf = async (c, d) => { const r = await asMe(c, () => raw('GET', `/api/team/${d}/ticket-search/sent`)); const t = await asMe(c, () => raw('GET', `/api/team/${d}/ticket-search`)); return { files: JSON.parse(r.text).files, team: JSON.parse(t.text).team }; };
   await tick(ben, ana);
   // A second check that knows nothing of the page's own code: every single value of every file, looked for in the words on the page.
-  // What is read is the DRAWN page: in Pro everything but the raw files' fold, in Simple everything there is.
+  // What is read is the DRAWN page (one version, v4.23.0): everything on it but the raw files' fold.
   const T1 = await import('../src/public/next/views/setup/flows/team.js');
-  const drawn = (files, team, pro) => T1.flow.html({ ...T1.flow.init({ args: { domain: 'code', project: 'ticket-search' } }), page: 'sent', sent: { sentAt: new Date().toISOString(), files }, data: { ok: true, on: true, team } }, { pro });
-  const plain = (h) => h.replace(/<details[^]*<\/details>/, '').replace(/<[^>]+>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const drawn = (files, team) => T1.flow.html({ ...T1.flow.init({ args: { domain: 'code', project: 'ticket-search' } }), page: 'sent', sent: { sentAt: new Date().toISOString(), files }, data: { ok: true, on: true, team } }, {});
+  const words1 = (h) => h.replace(/<[^>]+>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const foldOf = (h, key) => (new RegExp('<details[^>]*data-fold-key="' + key + '"[^]*?</details>').exec(h) || [''])[0];
+  const plain = (h) => words1(h.replace(foldOf(h, 'su-sent-raw'), ''));
+  const open = (h) => words1(h.replace(foldOf(h, 'su-sent-raw'), '').replace(foldOf(h, 'su-sent-numbers'), ''));
   const codes = (h) => [...h.matchAll(/<dt>([^]*?)<\/dt>/g)].map((x) => x[1]);
   const check = (files, team, who) => {
     const m = SENT.sentModel(files, team); const now = Date.now();
-    const page = plain(drawn(files, team, true)); const simple = drawn(files, team, false);
-    ok(codes(drawn(files, team, true)).length === m.numbers.length && m.numbers.length > 0 && !codes(simple).length && /data-pro-more/.test(simple) && /Also the app’s version, and a few numbers/.test(plain(simple)), '★ ' + who + ': the codes are named in one sentence in Simple, with the door to every one of them in Pro');
-    // Apart from that table, Simple says all that Pro says.
-    const proOnly = plain(drawn(files, team, true).replace(/<dl[^]*<\/dl>/, '')).split('\n').filter((l) => l.trim() && !plain(simple).includes(l));
-    ok(!proOnly.length, '★ ' + who + ': nothing but the codes is Pro-only', proOnly);
+    const html = drawn(files, team); const page = plain(html); const nums = foldOf(html, 'su-sent-numbers'); const raw = foldOf(html, 'su-sent-raw');
+    ok(codes(nums).length === m.numbers.length && m.numbers.length > 0 && codes(html).length === m.numbers.length && !/^<details[^>]* open/.test(nums) && /Also the app’s version, and a few numbers/.test(open(html)), '★ ' + who + ': the codes are named in one sentence, every one of them in the closed fold under it');
+    ok(!!raw && !/^<details[^>]* open/.test(raw) && files.every((f) => words1(raw).includes(f.path) && words1(raw).includes(f.text.trim())), '★ ' + who + ': the files as they were sent, whole, in a second closed fold');
     const lost = [];
     const person = (v) => (team.people.find((p) => p.person === v) || {}).name;
     const WORDS = { true: 'are sent', false: 'are not sent', build: 'the task', review: 'the review', accepted: 'accepted', declined: 'declined', 'given-back': 'gave back', 'in-review': 'In review', 'in-progress': 'In progress', todo: 'To do', merged: 'Merged', agent: 'an agent', 'changes-requested': 'asked for changes' };
@@ -412,12 +416,12 @@ section('§5b “What the team sees”: every value that was sent has its line')
     ok(!m.missing.length && !lost.length, '★ ' + who + ': ' + files.length + ' files, every value has a line', { missing: m.missing, lost });
     return page;
   };
-  const dump = (files, team, name) => { if (process.env.U1_DUMP) for (const pro of [false, true]) writeFileSync(path.join(process.env.U1_DUMP, name + (pro ? '-pro' : '') + '.html'), drawn(files, team, pro)); };
+  const dump = (files, team, name) => { if (process.env.U1_DUMP) writeFileSync(path.join(process.env.U1_DUMP, name + '.html'), drawn(files, team)); };
   const b = await sentOf(ben, 'work'); const pb = check(b.files, b.team, 'Ben');
   ok(/Ben Ito[^]*last save[^]*You accepted the task[^]*/.test(pb) && pb.includes('Your agent says: In review') && pb.includes('Uses the new index.') && pb.includes('The slow part is the first search.\n\nNext: measure it again.') && !/private/.test(pb), 'his name, his agent, his task with its state, note and short handoff word for word', pb);
   dump(b.files, b.team, 'flow-sent-ben');
   // v4.22.0: a worker may report "done" too; every state its agent can save has a word on this page.
-  const words = ['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled', 'done'].filter((state) => { const files = b.files.map((f) => Object.assign({}, f, { text: f.text.replace(/"in-review"/g, JSON.stringify(state)) })); return !/Your agent says: [A-Z]/.test(plain(drawn(files, b.team, true))); });
+  const words = ['todo', 'in-progress', 'in-review', 'merged', 'blocked', 'canceled', 'done'].filter((state) => { const files = b.files.map((f) => Object.assign({}, f, { text: f.text.replace(/"in-review"/g, JSON.stringify(state)) })); return !/Your agent says: [A-Z]/.test(plain(drawn(files, b.team))); });
   ok(!words.length, '★ every state an agent can report is said in a word, “Done” too', words);
   const a = await sentOf(ana, 'code'); dump(a.files, a.team, 'flow-sent-ana'); const pa = check(a.files, a.team, 'Ana');
   ok(pa.includes('Your Claude Code plans the tasks') && pa.includes('Highlight matches') && pa.includes('Keep it fast.') && pa.includes('Fast search.') && pa.includes('Ben Ito'), 'the tasks, whose they are, the goal, who plans', pa);
@@ -436,7 +440,7 @@ section('§5b “What the team sees”: every value that was sent has its line')
     ...TV.composeTeamProject({ rec: { ...rec, orchestrates: { offer: 4, answer } }, view: { orchestrator: null, tasks: [], mine: [], plan: null }, machine: 'm-1a2b3c4d', computerOf: () => '9256112a' })]), team, 'the whole record, ' + answer);
   // A field a later version adds is shown by its own name, and turns the checks above red.
   const more = SENT.sentModel([{ kind: 'member', path: 'member.json', text: '{"name":"Ana Kos","computer":{"id":"9256112a","name":"Mac"},"mood":"calm"}' }, { kind: 'new', path: 'new.txt', text: 'hello' }], team);
-  ok(more.missing.length === 2 && /Also sent[^]*mood[^]*calm[^]*hello/.test(plain(drawn([{ kind: 'member', path: 'member.json', text: '{"name":"Ana Kos","computer":{"id":"9256112a","name":"Mac"},"mood":"calm"}' }, { kind: 'new', path: 'new.txt', text: 'hello' }], team, false))), '★ nothing sent can stay unsaid: an unknown field or file stands under “Also sent”, in Simple too', more.missing);
+  ok(more.missing.length === 2 && /Also sent[^]*mood[^]*calm[^]*hello/.test(open(drawn([{ kind: 'member', path: 'member.json', text: '{"name":"Ana Kos","computer":{"id":"9256112a","name":"Mac"},"mood":"calm"}' }, { kind: 'new', path: 'new.txt', text: 'hello' }], team))), '★ nothing sent can stay unsaid: an unknown field or file stands under “Also sent”, outside every fold', more.missing);
   // START AND JOIN KEEP ONE PROMISE: every field the composer can write is named before the press, in Simple. A field without a line in this table is red.
   const NAMED = { 'format.v': /few numbers/, 'format.app': /app’s version/, 'member.name': /\(you\)|Your name, as the team sees it/, 'member.computer.id': /numbers[^]*computers/, 'member.computer.name': /· MacBook Pro|on MacBook Pro/,
     'me.joinedAt': /when you joined/, 'me.agents': /(Your agents|Codex on)/, 'me.agents.id': /(Your agents|Codex on)/, 'me.agents.label': /(Your agents|Codex on)/, 'me.agents.lastSaved': /When each agent last saved/, 'me.share.handoffs': /short handoff/,
@@ -474,13 +478,13 @@ section('§5b “What the team sees”: every value that was sent has its line')
     ok(fields.size > 25 && !bad.length && /GitHub account/.test(said) && !/data-pro-more|<details/.test(html), '★ ' + name + ': all ' + fields.size + ' fields that can be sent are named before the press, in Simple', { bad, said });
   }
   // Who planned before: a line only when it is somebody else than who plans now.
-  const plan = (now, before) => { const files = [{ kind: 'team', path: 'team.json', text: JSON.stringify({ name: 'ticket-search', orchestrator: { person: now, agent: 'codex', since: 3 }, previous: before.map((person, i) => ({ person, since: i })) }) }]; return { s: plain(drawn(files, team, false)).replace(/\s+/g, ' '), p: plain(drawn(files, team, true)).replace(/\s+/g, ' ') }; };
+  const plan = (now, before) => { const files = [{ kind: 'team', path: 'team.json', text: JSON.stringify({ name: 'ticket-search', orchestrator: { person: now, agent: 'codex', since: 3 }, previous: before.map((person, i) => ({ person, since: i })) }) }]; return { s: open(drawn(files, team)).replace(/\s+/g, ' '), p: plain(drawn(files, team)).replace(/\s+/g, ' ') }; };
   const self = plan(100, [100]); const other = plan(100, [200, 200]); const you = plan(200, [100]);
   ok(/Your Codex plans the tasks/.test(self.s) && !/planned the tasks before/.test(self.s) && /Who planned before: you, since change 0/.test(self.p), '★ you plan and planned before: said once; the earlier change is in the codes', self);
   ok((other.s.match(/Ben Ito planned the tasks before/g) || []).length === 1 && /Who planned before: Ben Ito, since change 0/.test(other.p), '★ somebody else planned before: one line, however often', other);
   ok(/Ben Ito plans the tasks, with Codex/.test(you.s) && /You planned the tasks before/.test(you.s), '★ somebody else plans now and you did before: said', you);
   const st = { ...T1.flow.init({ args: { domain: 'code', project: 'ticket-search' } }), page: 'sent', sent: { sentAt: new Date().toISOString(), files: a.files }, data: { ok: true, on: true, team: a.team } };
-  ok(!/<pre/.test(T1.flow.html(st, { pro: false })) && (T1.flow.html(st, { pro: true }).match(/<details/g) || []).length === 1 && T1.flow.html(st, { pro: true }).includes('&quot;computer&quot;'), 'the files themselves: Pro only, behind one fold');
+  const h9 = T1.flow.html(st, {}); ok((h9.match(/<details/g) || []).length === 2 && !/<pre/.test(h9.replace(/<details[^]*?<\/details>/g, '')) && h9.includes('&quot;computer&quot;'), 'the files themselves: for everyone, behind one closed fold');
 }
 
 section('§6 remove, leave, stop, and Undo');

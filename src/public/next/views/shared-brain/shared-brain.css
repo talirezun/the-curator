@@ -65,12 +65,10 @@
 .sbp-next > .sbp-card-head { padding: var(--space-7) var(--space-8) var(--space-4); flex-direction: column; gap: var(--space-1); }
 .sbp-h { margin: 0; font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); }
 .sbp-sub { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
-.sbp-eyebrow { margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-xs)/var(--leading-snug) var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 
 .sbp-line { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
 .sbp-strong { color: var(--text); }
 .sbp-quiet { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
-.sbp-faint { color: var(--text-3); }
 .sbp-working { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
 .sbp-acts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
 .sbp-grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
@@ -139,9 +137,6 @@
 .sbp-step-line { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
 
 /* Pro: members and admin side by side on a wide column. */
-.sbp-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-8); align-items: start; }
-.sbp-col { min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
-.sbp-brains { display: flex; flex-direction: column; gap: var(--space-5); }
 .sbp-empty { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-8); }
 
 .sbp-link { color: var(--text-link); }
@@ -157,9 +152,6 @@
 .sbp-textbtn:hover, .sbp-link:hover { text-decoration: underline; }
 .sbp-textbtn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 
-@media (max-width: 900px) {
-  .sbp-cols { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 600px) {
   .sbp-id-repo { margin-left: 0; flex-basis: 100%; }
   .sbp-step { gap: var(--space-5); padding: var(--space-6); flex-wrap: wrap; }

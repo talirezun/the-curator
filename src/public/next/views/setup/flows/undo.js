@@ -18,11 +18,10 @@ export const flow = {
     st.loading = false;
     api.render();
   },
-  html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
+  html(st) {
     const head = '<p class="su-lead">Put back what Setup changed for ' + esc(st.label) + ' on this computer.</p>';
     if (st.loading && !st.undo) return head + '<p class="su-lead" aria-busy="true">Reading what Undo would put back…</p>';
-    return head + undoHtml(st, pro, st.label);
+    return head + undoHtml(st, st.label);
   },
   async press(act, el, st, api) {
     await undoPress(act, st, api, { section: 'connect', item: st.harness ? 'harness:' + st.harness : null, flow: 'undo' });

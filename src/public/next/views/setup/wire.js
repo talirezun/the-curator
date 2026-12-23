@@ -35,7 +35,6 @@
 import { navigate, afterViewMount, requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestSettingsSection, currentMountToken } from '../../app.js';
 import { requestProject, viewedProject, VIEWED_PROJECT } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
-import { isPro, onProChange } from '../../shared/pro.js';
 import { liveLine, saidHtml, sectionPageHtml, stepFrame, unreadHtml } from './page.js';
 import { placeOf, treeRows, treeHtml, treeKey, placeAfter, flowTitle, groupOfRow, rowId, LAYER_OF, SECTION_OF, TREE_WORDS } from './tree.js';
 import { widePanelHtml, leftHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorHtml, doorWords } from './wide.js';
@@ -43,6 +42,7 @@ import { startHtml, githubHtml, teamHtml, connectHtml, noProjectsHtml } from './
 import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
 import { projectMenu } from '../../shared/project-actions.js';
+import { openComputerNameDrawer } from '../../shared/computer-name.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
 import { labelOfHarness, leftModel, nextCard, railLeft, restWords, commitOf, commitWaits, LAYER_TITLES } from './left.js';
 import { levelHead, levelOneHtml, recentRowsHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
@@ -735,7 +735,7 @@ function landNow() {
 
 // ── Flows ──────────────────────────────────────────────────────────────
 
-function ctxNow() { return { pro: isPro(), overview: S.overview, wide: S.form, githubRows: githubRows() }; }
+function ctxNow() { return { overview: S.overview, wide: S.form, githubRows: githubRows() }; }
 
 function startFlow(t, opts) {
   const mod = FLOWS[t.flow];
@@ -856,7 +856,6 @@ const api = {
   github: (rows) => takeGithub(rows),
   value: (id) => { const el = typeof document !== 'undefined' ? document.getElementById(id) : null; return el ? el.value : ''; },
   overview: () => S.overview,
-  pro: () => isPro(),
   isCurrent: (st) => !!(S.open && S.flow && S.flow.st === st),
   hidden: () => typeof document !== 'undefined' && document.hidden,
 };
@@ -1466,13 +1465,12 @@ async function undoRuns(runIds) {
 
 /** The whole panel's markup for this moment (one composition; render patches it in). */
 function composePanel() {
-  const pro = isPro();
   const m = setupLeftNow();
   const checking = S.checking;
-  const frame = (level, body) => '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '" data-su-level="' + level + '"><div class="su-scroll">' + levelHead(m, { checking, wide: S.form }) + '<div class="su-body">' + body + '</div></div></div>';
+  const frame = (level, body) => '<div class="su-panel" data-su-level="' + level + '"><div class="su-scroll">' + levelHead(m, { checking, wide: S.form }) + '<div class="su-body">' + body + '</div></div></div>';
   if (!m.known) {
     const unread = unreadHtml(S.loading && !S.failed);
-    return S.form ? widePanelHtml(m, { pro, checking, title: 'Setup', hideTitle: true, bodyHtml: unread }) : frame(1, unread);
+    return S.form ? widePanelHtml(m, { checking, title: 'Setup', hideTitle: true, bodyHtml: unread }) : frame(1, unread);
   }
   const place = placeNow();
   // A row's list opens when the panel lands in it, and a page starts at its top.
@@ -1485,11 +1483,11 @@ function composePanel() {
     return frame(1, heldHtml(S.held) + levelOneHtml({ done: withTry(S.done), rest: restWords(m, card), tree: tree(), recent: m.projects.length > 0 || m.agents.some((l) => l.connected || l.removed),
       card: card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : '' }));
   }
-  const p = pageNow(m, pro, place);
+  const p = pageNow(m, place);
   // An outcome stands at its own branch, and all of this visit's under What is left.
   const done = place.row === 'left' ? withTry(S.done) : doneLines().filter((d) => !d.at || d.at === place.row);
   if (S.form) {
-    return widePanelHtml(m, { pro, checking, tree: tree(), title: p.title, sub: p.sub, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body });
+    return widePanelHtml(m, { checking, tree: tree(), title: p.title, sub: p.sub, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body });
   }
   return frame(2, crumbHtml(p.title) + heldHtml(S.held) + doneLinesHtml(done) + p.body + (p.door ? '<p class="su-acts">' + doorHtml(p.door, place.row) + '</p>' : ''));
 }
@@ -1501,7 +1499,7 @@ function flowNow() {
 }
 
 /** The page the panel is on, the same in both forms: { title, sub, door, menu, body }. */
-function pageNow(m, pro, place) {
+function pageNow(m, place) {
   const pg = S.page || { kind: 'left' };
   const f = S.flow;
   const step = f && !f.auto && (!f.card || f.own) ? f : null;
@@ -1529,7 +1527,7 @@ function pageNow(m, pro, place) {
   }
   if (pg.kind === 'item') {
     const ans = line && S.dm && S.dm.key === line.key ? S.dm.ans : null;
-    const x = Object.assign(card, { pro, os: osWordOf(S.overview), settling: S.settling, need, dm: ans ? drillModel(ans, { pro }) : null });
+    const x = Object.assign(card, { os: osWordOf(S.overview), settling: S.settling, need, dm: ans ? drillModel(ans) : null });
     if (line && line.kind === 'project') {
       const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
       const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
@@ -1542,7 +1540,7 @@ function pageNow(m, pro, place) {
     return page(/^harness:/.test(pg.key) ? labelOfHarness(pg.key.slice(8)) : pg.key.split('/').pop(), S.checking || again ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro'), { door: '' });
   }
   const layer = LAYER_OF[pg.section];
-  const body = layer === 'start' ? startHtml(m, S.overview, { keyWhere: S.keyWhere }) : layer === 'github' ? githubHtml(S.overview, { ans: S.lane, rows: githubRows(), pro })
+  const body = layer === 'start' ? startHtml(m, S.overview, { keyWhere: S.keyWhere }) : layer === 'github' ? githubHtml(S.overview, { ans: S.lane, rows: githubRows() })
     : layer === 'team' ? teamHtml(m, S.overview) : pg.section === 'connect' ? connectHtml(m) : noProjectsHtml();
   return page(layer ? LAYER_TITLES[layer] : pg.section === 'connect' ? TREE_WORDS.connectTitle : LEVEL_TEXT.projects, sectionPageHtml(pg.section, 'list', saidHtml(S.view) + body));
 }
@@ -1594,7 +1592,6 @@ function render() {
   const scroller = d.querySelector('.su-scroll');
   const top = scroller ? scroller.scrollTop : 0;
   const typed = keepTyped(d);
-  d.classList.toggle('is-pro', isPro());
   // D3 (no flicker): the panel is PATCHED in place (shared/morph.js) — every
   // node that can be kept is kept, so nothing on screen is removed and drawn again.
   const html = composePanel();
@@ -1738,6 +1735,10 @@ function onPress(e) {
       return;
     }
     case 'retry': refreshSetup().catch(() => {}); return;
+    case 'rename-computer': {
+      openComputerNameDrawer({ returnFocusTo: el.id, token: currentMountToken(), onSaved: () => { refreshSetup().catch(() => {}); } });
+      return;
+    }
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
     case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); const to = setupTarget(t); if (to.need) S.need = needOfTarget(to); go(to); } return; }
     case 'agents-only':
@@ -1890,7 +1891,6 @@ function bindOnce() {
   d.addEventListener('click', onPress);
   d.addEventListener('keydown', onKey);
   d.addEventListener('input', onInput);
-  onProChange(() => { if (S.open) render(); });
 }
 
 /** Tests: forget every state, as a fresh page would. */

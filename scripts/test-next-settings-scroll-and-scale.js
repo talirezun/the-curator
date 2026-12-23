@@ -418,7 +418,7 @@ console.log('\n§3b  An expanded model row survives a repaint');
   //
   // Asserted as the same THREE properties: state-backed, per-mount, and a
   // toggle listener that RECORDS without re-rendering.
-  ok(/state\.modelShelfOpen === true \? ' open' : ''/.test(settingsSrc),
+  ok(/state\.modelShelfOpen === true \|\| !!state\.qualify \? ' open' : ''/.test(settingsSrc),
     'the shelf renders open from state, not from a native attribute a repaint would discard');
   ok(/modelShelfOpen: false,/.test(settingsSrc),
     'and it is per-mount state, reset on leaving the view like every other transient fold here');

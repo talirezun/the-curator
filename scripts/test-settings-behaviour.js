@@ -180,8 +180,8 @@ for (const f of fixtures) {
   ok(/id="build-pick-error"/.test(simple), '#build-pick-error exists in Simple (revealInMain can reach the refusal)');
   const running = await paint('providers', false, (st) => { st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
   ok(/id="qualify-stop"/.test(running) && (running.match(/id="browse-qualify-host"/g) || []).length === 1, 'Simple: a running test keeps its Stop, in ONE panel (unique ids)');
-  const runningPro = await paint('providers', true, (st) => { st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
-  ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'Pro: the catalogue hosts the panel; the Simple block is not drawn beside it');
+  const runningPro = await paint('providers', false, (st) => { st.moreOpen = true; st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
+  ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'with the fold open: the catalogue hosts the panel, the outside block is not drawn beside it');
   const simpleF = await paint('storage', false, fixtures.find((x) => /Backup is connected/.test(x.name)).mutate);
   ok(/data-stg-act="open-sync"[^>]*>Open Backup</.test(simpleF), 'the folder refusal offers Open Backup beside it');
 }
@@ -221,27 +221,7 @@ for (const name of Object.keys(M.SECTION_ALIASES)) {
   await mount({ section: 'health' });
   ok(T.state.landAnchor === 'stg-limits' || T.state.landAnchor === null, 'the Health door asks for Spending limits to be brought into view');
   const simple = lastMain();
-  ok(/id="stg-limits"[\s\S]*data-stg-focus="input-cost-ceiling"/.test(simple), 'Simple\'s Spending limits says the values and its Turn on Pro › lands on the inputs');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§D the Pro switch repaints the page at once');
-// ═══════════════════════════════════════════════════════════════════════════
-{
-  answers();
-  await setPro(false);
-  await mount({ section: 'providers' });
-  const before = lastMain();
-  const n = world.paints.main.length;
-  await setPro(true);
-  const after = lastMain();
-  // v4.21.0 (owner-approved redesign): no figure strip in either mode — every
-  // figure is on a row (retired by name: "turning Pro on paints Pro's figure
-  // strip with no other press", "Pro's strip has the contract's Lists checked tile").
-  ok(world.paints.main.length > n && !/id="stg-ai-ov"/.test(before) && !/id="stg-ai-ov"/.test(after), 'turning Pro on repaints at once, and draws no figure strip');
-  ok(/All models/.test(words(after)) && !/All models/.test(words(panelOf(before))), 'and Pro\'s catalogue appears (it was not drawn in Simple)');
-  await setPro(false);
-  ok(!/id="stg-ai-ov"/.test(lastMain()), 'turning it off takes them away again');
+  ok(/id="stg-limits"[\s\S]*id="input-cost-ceiling"/.test(simple) && /<details class="cur-fold"[^>]*data-fold-key="stg-more"[^>]* open>/.test(simple), 'the Health door opens the all-models fold, with the spending-limit inputs in it');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -257,10 +237,10 @@ section('§E Simple\'s rows: tasks finish in Simple');
   ok(/data-disconnect="gemini"/.test(open) && /data-replace="gemini"/.test(open), 'Manage opens today\'s key row in place: Replace key and Disconnect (every key task in Simple)');
   const adding = await paint('providers', false, (s) => { s.stgKeyOpen = 'anthropic'; s.replacing = 'anthropic'; });
   ok(/id="replace-input-anthropic"/.test(adding) && /data-save-key="anthropic"/.test(adding), 'Add key opens the key field with Save');
-  const proHtml = await paint('providers', true);
+  const proHtml = await paint('providers', false, (st) => { st.moreOpen = true; });
   // v4.21.0: the local-model footnote left (it described a feature that is not built); Pro's providers are Simple's rows.
   ok(/per 1M/.test(words(proHtml)) && !/A <strong>local model<\/strong>/.test(proHtml) && (panelOf(proHtml).match(/data-stg-key="/g) || []).length === 3,
-    'Pro keeps the rates, draws the same three provider rows, and no local-model footnote');
+    'the fold keeps the rates; the same three provider rows and no local-model footnote');
 
   // v4.17.0 (owner A8): Settings keeps preferences only — the agents' default
   // domain for writes stays (General, both modes); connecting is Setup's.
@@ -271,7 +251,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
   }
 
   const quiet = await paint('providers', false, null, { '/api/health/ai-settings': Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 }) });
-  ok(/Duplicate scans stop at 150,000 tokens \(your setting\)\./.test(words(quiet)), 'a non-default spending limit is said in Simple, in words, in its own row');
+  ok(/Duplicate scans stop at 150,000 tokens — your setting\./.test(words(quiet)), 'a non-default spending limit is said on the page, in words');
   // v4.21.0: no "More in Pro" quiet line on any tab (retired by name: "<tab>: Simple ends with the quiet line and Turn on Pro ›").
   for (const tab of M.SETTINGS_TAB_IDS) {
     const h = await paint(tab, false);
@@ -283,9 +263,10 @@ section('§E Simple\'s rows: tasks finish in Simple');
   // `state/…` paths are Pro's precise text, not Simple's).
   {
     const tS = await paint('trash', false);
-    const tP = await paint('trash', true);
-    ok(!/state\//.test(words(panelOf(tS))) && !/Folder:/.test(words(panelOf(tS))) && /from domains\//.test(words(panelOf(tP))) && /Folder:/.test(words(panelOf(tP))),
-      'Trash: Pro draws the folders the line promises; Simple says no folder path', words(panelOf(tP)).slice(0, 300));
+    const panel = panelOf(tS);
+    const fold = (/<details class="cur-fold trash-folder"[\s\S]*?<\/details>/.exec(panel) || [''])[0];
+    ok(fold && /domains\//.test(words(fold)) && /Trash:/.test(words(fold)) && !/state\/|from domains/.test(words(panel.replace(fold, ''))),
+      'Trash: the folder paths are in one closed fold, none in the rows', words(panel).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
   }
 }
@@ -427,7 +408,7 @@ section('§J a background read waits while the user types or a menu is open (aud
   // A field in the view has focus (the fake document's activeElement stands
   // for the browser's): a read landing must not repaint the column under it.
   const field = { tagName: 'INPUT', type: 'number', id: 'input-cost-ceiling', closest: (sel) => (/#view-root/.test(sel) ? {} : null) };
-  await paint('providers', true);
+  await paint('providers', false, (st) => { st.moreOpen = true; });
   const n0 = world.paints.main.length;
   // Something the read changes on screen: the spending limit (v4.17.0: the
   // agents count left the header with the Agents tab).
@@ -464,15 +445,15 @@ section('§J a background read waits while the user types or a menu is open (aud
 {
   // STATE-BACKED: what was typed and not saved survives any repaint — the
   // late scan-limits read and the Pro switch off and on.
-  await paint('providers', true);
+  await paint('providers', false, (st) => { st.moreOpen = true; });
   T.state.costCeilingInput = '123456';
   T.state.limitsDirty = true;
   await T.loadAiHealth();
   await settle(10);
   ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'a typed, unsaved spending limit is not reset by the late read', (/id="input-cost-ceiling" value="(\d*)"/.exec(lastMain()) || [])[1]);
-  await setPro(false);
-  await setPro(true);
-  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'nor by Pro off and on');
+  T.state.moreOpen = false; T.repaint(); await settle(10);
+  T.state.moreOpen = true; T.repaint(); await settle(10);
+  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'nor by closing and opening the fold');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -151,7 +151,7 @@ const SET_FNS = [
   'renderModelListsGroup', 'renderModelListRow', 'renderModelCheckResult',
   'renderCatalogueSyncDetail', 'modelGoneFacts', 'renderModelGoneBanner',
   'settingsBlock', 'renderConnectBlock', 'renderAllModelsBlock',
-  'renderBuildBlock', 'renderBuildCurrent', 'renderBuildList', 'renderChatBlock',
+  'renderBuildBlock', 'renderBuildCurrent', 'renderBuildList', 'renderBuildMore', 'renderBuildFacts', 'renderChatBlock',
   'renderProviderRow', 'renderActivationNotice', 'renderProviders',
   'buildPickButtonId', 'classifyFallback',
 ];
@@ -159,7 +159,7 @@ const SET_FNS = [
 const setState = {
   keys: null, keysError: null, keysActionError: null, keysActivationNotice: null,
   replacing: null, replaceValue: '', keysBusy: null, keyTestBusy: null, keyTest: {},
-  modelPickerOpen: {}, modelRowOpen: {}, modelLaneOpen: {}, modelShelfOpen: false,
+  modelPickerOpen: {}, modelRowOpen: {}, modelLaneOpen: {}, modelShelfOpen: false, moreOpen: true,
   buildListOpen: false, modelPickBusy: '', modelPickError: {}, modelPickErrorAt: '',
   catalogueSyncBusy: null, catalogueSync: {}, catalogueSyncError: {},
   modelCheckBusy: null, modelCheck: {}, modelCheckError: {}, worthTestingOpen: false,
@@ -199,6 +199,8 @@ try {
   const body =
     SET_CONSTS.map((n) => extractConst(settingsSrc, n, 'settings.js')).join('\n') + '\n' +
     SET_FNS.map((n) => extractFunction(settingsSrc, n, 'settings.js')).join('\n') + '\n' +
+    // v4.23.0: the card and the all-models fold's part, as the page shows them with the fold open.
+    '{ const card = renderBuildBlock; renderBuildBlock = (k, c) => { const h = card(k, c); const at = h.lastIndexOf("</div>"); return h.slice(0, at) + renderBuildMore(k, c) + h.slice(at); }; }\n' +
     'return { ' + SET_CONSTS.concat(SET_FNS).join(', ') + ' };';
   S = new Function(...names, body)(...names.map((n) => SET_INJECTED[n]));
   ok(typeof S.renderProviders === 'function', 'settings.js renderers extracted and evaluated');
@@ -945,19 +947,8 @@ section('§8c  ONE MODEL, ONE STORY — the picker and the table stop contradict
       selectedHonoured: false, measuredBy: 'curator', liveMissing: true };
     const blk = sliceBlocks(renderWith(kStale, openList)).build;
     ok(blk.includes('provider-gone-banner'), 'fixture: the banner is up');
-    ok(!/the one you are already using/.test(blk.replace(/<[^>]+>/g, '')),
-      '★★ the block-2 sentence does NOT say "the one you are already using" about a withdrawn model [mutation: reverting the cheapestIsGone guard reds this]');
-    ok(!/build-cheapest/.test(blk),
-      '…the whole cheapest-measured line is withheld rather than reworded — there is nothing cheapest about a model that cannot answer');
-
-    // CONTROL: the SAME payload with the verdict unknown renders the sentence,
-    // so the suppression above is earned by the verdict and not by the shape.
-    const kOk = withMap(nullMap, { activeProvider: 'openrouter' });
-    kOk.build = Object.assign({}, kStale.build, { liveMissing: null });
-    kOk.buildModel = Object.assign({}, kStale.buildModel, { liveMissing: null });
-    const blkOk = sliceBlocks(renderWith(kOk, openList)).build;
-    ok(/the one you are already using/.test(blkOk.replace(/<[^>]+>/g, '')),
-      'CONTROL: on an unknown verdict the sentence renders exactly as before — nothing else changed');
+    // v4.23.0: the "Cheapest measured" line is gone, so there is nothing to withhold.
+    ok(!/the one you are already using|Cheapest measured/.test(blk), 'no "Cheapest measured" sentence about a withdrawn model');
   }
 
   // ── THE DUMB CROSS-CHECK ───────────────────────────────────────────────

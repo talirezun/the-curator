@@ -6,10 +6,11 @@
 // PURE and DOM-free: strings only (scripts/test-setup-layers.js). Every fact
 // comes from the overview or from GET /item?id=backup; nothing is asked here.
 //
-// A warning, a cost or an outcome is drawn in Simple and Pro alike; Pro adds
-// facts to the GitHub tokens, never a control.
+// A warning, a cost or an outcome is on the page; the GitHub tokens' figures are
+// in one fold.
 
 import { button, linkButton } from '../../shared/button.js';
+import { RENAME } from '../../shared/verbs.js';
 import { icon } from '../../shared/icons.js';
 import { markerShape } from '../../shared/status.js';
 import { fmtAgeSkew } from '../../shared/format.js';
@@ -71,7 +72,9 @@ export function startHtml(m, ov, x) {
 }
 
 // ── GitHub and your computers ────────────────────────────────────────────
-const node = (ic, title, sub, cls) => '<div class="su-node' + (cls ? ' ' + cls : '') + '">' + icon(ic, { size: 20 }) + '<span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></div>';
+const node = (ic, title, sub, cls, after) => '<div class="su-node' + (cls ? ' ' + cls : '') + '">' + icon(ic, { size: 20 }) + '<span><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + (after || '') + '</span></div>';
+/** This computer's name is changed here (v4.23.0: Home no longer offers it); shared/computer-name.js is the one drawer. */
+const renameHere = (name) => linkButton({ label: RENAME, id: 'su-rename-computer', attrs: { 'data-su-act': 'rename-computer', 'aria-label': RENAME + ' this computer: ' + name } });
 const wire = (kind, word) => '<div class="su-wire' + (kind === 'off' ? ' is-off' : '') + '"><span>' + markerShape(kind, 16) + '<span class="visually-hidden">' + esc(word) + '</span></span></div>';
 /** Connected, and changes wait that Back up now would send: a line without a tick. Backup says what waits. */
 const wirePlain = (word) => '<div class="su-wire"><b><span class="visually-hidden">' + esc(word) + '</span></b></div>';
@@ -80,7 +83,7 @@ const wirePlain = (word) => '<div class="su-wire"><b><span class="visually-hidde
  * The drawing's facts, all from the overview's Backup item (`facts`); `ans` = GET /item?id=backup, for the fast lane alone. Pure.
  * → { on, here, place, last, stopped, overdue, others: [{name, sub}], auto, lane }
  */
-export function computersOf(ov, ans, pro) {
+export function computersOf(ov, ans) {
   const b = sec(ov, 'backup');
   const it = itemsOf(b).find((i) => i.id === 'backup');
   const f = (it && it.facts) || {};
@@ -94,15 +97,15 @@ export function computersOf(ov, ans, pro) {
       const unnamed = !c.name || c.name === UNNAMED_COMPUTER;
       return { name: unnamed ? UNNAMED_COMPUTER : c.name, sub: [age ? 'last backup ' + age : 'no backup yet', unnamed ? OPEN_TO_NAME_IT : ''].filter(Boolean).join(' · ') };
     }),
-    auto: f.auto === true, lane: lane ? detailRow(lane, { pro }) : null,
+    auto: f.auto === true, lane: lane ? detailRow(lane) : null,
   };
 }
 
 function netHtml(c) {
   const here = c.here || 'This computer';
-  if (!c.on) return '<div class="su-net is-two" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer · your brain is only here' : LAYER_WORDS.onlyHere) + wire('off', 'Not connected to') + node('git', 'GitHub', 'Not connected', 'is-ghost') + '</div>';
+  if (!c.on) return '<div class="su-net is-two" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer · your brain is only here' : LAYER_WORDS.onlyHere, '', renameHere(here)) + wire('off', 'Not connected to') + node('git', 'GitHub', 'Not connected', 'is-ghost') + '</div>';
   const first = c.stopped ? wire('error', 'Not backing up to') : c.overdue ? wirePlain('Has changes that are not backed up yet to') : c.last ? wire('ready', 'Backs up to') : wire('off', 'Has not backed up yet to');
-  return '<div class="su-net" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer' : '') + first +
+  return '<div class="su-net" role="group" aria-label="Your computers and GitHub">' + node('computer', here, c.here ? 'this computer' : '', '', renameHere(here)) + first +
     node('git', c.place, c.last ? 'last backup ' + c.last : 'no backup yet') + (c.others.length ? wire('ready', 'Your other computers get it from there:') : wire('off', 'No other computer yet')) +
     '<div class="su-net-stack">' + c.others.map((o) => node('computer', o.name, o.sub)).join('') +
       optionButton({ cls: 'su-node is-ghost', id: 'su-add-computer', act: 'target', extra: ' data-su-target="' + esc(targetAttr(target('backup', 'another-computer', {}, 'backup'))) + '"',
@@ -119,9 +122,9 @@ function lanePart(c, ans) {
   return { kind: l.kind, title, word: l.word, sub: l.sub, act };
 }
 
-/** `x` = { ans: GET /item?id=backup or null, rows: the GitHub tokens, pro }. */
+/** `x` = { ans: GET /item?id=backup or null, rows: the GitHub tokens }. */
 export function githubHtml(ov, x) {
-  const c = computersOf(ov, x.ans, x.pro);
+  const c = computersOf(ov, x.ans);
   const rows = Array.isArray(x.rows) ? x.rows : [];
   const code = { kind: 'off', title: 'Read your code on GitHub', sub: 'Shows when a change is merged. Optional', act: asks(actOf('su-gh-add-code', 'Add a GitHub token', target('github', 'github-token', { row: ADD_CODE_ROW }))) };
   const top = !c.on ? netHtml(c) + linesOf([
@@ -129,7 +132,7 @@ export function githubHtml(ov, x) {
     { kind: 'off', title: 'Already using The Curator on another computer?', sub: 'Your brain comes from GitHub; nothing there changes', act: asks(actOf('su-from-github', 'Get it from GitHub', target('backup', 'add-computer', {}, 'backup'))) },
   ].concat(rows.length ? [] : [code]))
     : netHtml(c) + partsHtml([{ kind: c.auto ? 'ready' : 'off', title: 'Automatic backup', sub: c.auto ? 'On' : 'Off: you press Back up now' }, lanePart(c, x.ans)]) + (rows.length ? '' : linesOf([code]));
-  return top + (rows.length ? headHtml(LAYER_WORDS.access, 'su-part-github') + githubPageHtml(rows, { pro: x.pro }) : '');
+  return top + (rows.length ? headHtml(LAYER_WORDS.access, 'su-part-github') + githubPageHtml(rows) : '');
 }
 
 // ── Team ─────────────────────────────────────────────────────────────────

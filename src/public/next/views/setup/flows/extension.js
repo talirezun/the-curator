@@ -13,6 +13,7 @@ import { button } from '../../../shared/button.js';
 import { drawerFacts } from '../../../shared/drawer.js';
 import { AI_APPS } from '../../../shared/words.js';
 import { esc, words, railHtml, refusalHtml, mainActs, outcomeHtml, missing } from './common.js';
+import { techHtml, techText } from '../parts.js';
 
 export const STEPS = Object.freeze(['What it is', 'Install it', 'Checking']);
 
@@ -33,23 +34,22 @@ export const flow = {
     api.render();
   },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     const rail = railHtml('The Claude app’s desktop extension', STEPS, st.step);
     if (st.loading) return rail + '<p class="su-lead" aria-busy="true">Getting it ready…</p>';
     if (st.error) {
-      return rail + refusalHtml(st.error, pro) + '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect it with its settings entry', id: 'su-ext-settings', attrs: { 'data-su-act': 'settings-entry' } }) + '</p>';
+      return rail + refusalHtml(st.error) + '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect it with its settings entry', id: 'su-ext-settings', attrs: { 'data-su-act': 'settings-entry' } }) + '</p>';
     }
     const p = st.plan.preview || {};
     if (st.step === 2) {
-      return rail + (st.opened ? outcomeHtml('waiting', words(st.opened, false) || 'The Claude app shows a preview. Press Install there.', words(st.opened, true), pro) : outcomeHtml('ready', 'The extension file is ready.')) +
-        (pro && st.built && st.built.file ? '<p class="su-pro-detail">' + esc(st.built.file) + '</p>' : '') +
+      return rail + (st.opened ? outcomeHtml('waiting', words(st.opened, false) || 'The Claude app shows a preview. Press Install there.', words(st.opened, true)) : outcomeHtml('ready', 'The extension file is ready.')) +
+        techText(st.built && st.built.file ? st.built.file : '') +
         mainActs(st.opened ? { label: 'I pressed Install', id: 'su-ext-done', attrs: { 'data-su-act': 'installed' } }
           : st.built && st.built.open && st.built.open.available === false ? null : { label: st.busy ? 'Opening…' : 'Open it in the Claude app', id: 'su-ext-open', attrs: { 'data-su-act': 'open' }, disabled: st.busy });
     }
     return rail + '<p class="su-lead">A desktop extension connects the Claude app to The Curator without quitting the app. You press Install in the Claude app’s own window.</p>' +
       '<p class="su-line" data-never-pro>If the Claude app already has The Curator in its settings, that one keeps working and wins; nothing is removed.</p>' +
-      (pro ? drawerFacts([{ k: 'Name', v: p.displayName || 'My Curator' }, { k: 'Version', v: p.version || '' }, { k: 'Server', v: p.serverPath || '' }, { k: 'Knowledge folder', v: p.domainsPath || '' }]) : '') +
-      (st.applyError ? refusalHtml(st.applyError, pro) : '') +
+      techHtml(drawerFacts([{ k: 'Name', v: p.displayName || 'My Curator' }, { k: 'Version', v: p.version || '' }, { k: 'Server', v: p.serverPath || '' }, { k: 'Knowledge folder', v: p.domainsPath || '' }])) +
+      (st.applyError ? refusalHtml(st.applyError) : '') +
       mainActs({ label: st.busy ? 'Building…' : 'Build the extension', id: 'su-ext-build', attrs: { 'data-su-act': 'build' }, disabled: st.busy });
   },
   async press(act, el, st, api) {

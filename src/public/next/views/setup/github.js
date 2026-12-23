@@ -10,6 +10,7 @@ import { button } from '../../shared/button.js';
 import { icon } from '../../shared/icons.js';
 import { markerShape } from '../../shared/status.js';
 import { fmtAge } from '../../shared/format.js';
+import { techHtml } from './parts.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 24 * 60 * 60 * 1000;
@@ -117,6 +118,12 @@ const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
 const chip = (r, x) => (x.opens === false && r.state === 'missing' ? '<li class="is-off">' + markerShape('off', 12) + '<span>' + esc(x.name) + ' · not in this token</span></li>' : '<li>' + esc(x.name) + '</li>');
 const can = (r) => (r.can === 'rw' ? icon('pull', { size: 13 }) + icon('send', { size: 13 }) + '<span>&nbsp;reads and writes</span>' : icon('pull', { size: 13 }) + '<span>&nbsp;only reads</span>');
 
+/** A token's figures (kind, end date, account, when checked) for the page's one fold. */
+function factsOf(r, o) {
+  const kind = r.tokenKind === 'fine-grained' ? 'Fine-grained' : r.tokenKind === 'classic' ? 'Classic' : '';
+  return r.saved ? [kind, r.endsAt ? (Date.parse(r.endsAt) > o.now ? 'ends ' : 'ended ') + dayOf(r.endsAt) : r.noEnd ? 'no end date' : '', r.account ? 'account ' + r.account : '', r.checkedAt ? 'checked ' + (fmtAge(r.checkedAt, o.now) || '') : 'not checked yet'].filter(Boolean).join(' · ') : '';
+}
+
 function rowHtml(r, o) {
   const trouble = troubleOf(r, o.now);
   const red = r.stopped && r.kind !== 'code';
@@ -128,14 +135,12 @@ function rowHtml(r, o) {
   const act = button({ kind: o.primary ? 'primary' : 'secondary', size: 'sm', label: verbOf(r), asks: true, id: 'su-gh-' + idOf(r.id),
     attrs: { 'data-su-act': 'target', 'data-su-target': JSON.stringify({ section: 'github', item: null, flow: 'github-token', step: 1, args: { row: r.id } }) } })
     .replace(/<\/span><\/button>$/, '<span class="visually-hidden"> the GitHub token: ' + esc(rowName(r)) + '</span></span></button>');
-  const kind = r.tokenKind === 'fine-grained' ? 'Fine-grained' : r.tokenKind === 'classic' ? 'Classic' : '';
-  const pro = o.pro && r.saved ? [kind, r.endsAt ? (Date.parse(r.endsAt) > o.now ? 'ends ' : 'ended ') + dayOf(r.endsAt) : r.noEnd ? 'no end date' : '', r.account ? 'account ' + r.account : '', r.checkedAt ? 'checked ' + (fmtAge(r.checkedAt, o.now) || '') : 'not checked yet'].filter(Boolean).join(' · ') : '';
   // A code token nothing here reads with yet still names what the person gave it (owner, 2026-12-18).
   const given = r.state === 'unused' ? (r.allRepos ? '<li>all your repositories</li>' : (r.named || []).map((k) => '<li>' + esc(String(k).split('/').pop()) + '</li>').join('')) : '';
   const names = r.repos.length ? r.repos.map((x) => chip(r, x)).join('') : r.place ? '<li>' + esc(r.place) + '</li>' : given;
   return '<li class="' + cls + '" data-su-gh-id="' + esc(r.id) + '"' + (cls ? ' data-never-pro' : '') + '><span class="su-gh-mk">' + markerShape(markOf(r), 16) + '</span>' +
     '<div class="su-gh-n"><b>' + esc(rowName(r)) + '</b><span class="su-gh-can">' + says + '</span></div>' + life + act +
-    (names ? '<ul class="su-gh-repos" aria-label="Repositories">' + names + '</ul>' : '') + (r.state === 'unused' ? '<p class="su-gh-why">' + esc(UNUSED_NOTE) + '</p>' : '') + (trouble ? '<p class="su-gh-why">' + esc(trouble.why) + '</p>' : '') + (pro ? '<p class="su-gh-pro">' + esc(pro) + '</p>' : '') + '</li>';
+    (names ? '<ul class="su-gh-repos" aria-label="Repositories">' + names + '</ul>' : '') + (r.state === 'unused' ? '<p class="su-gh-why">' + esc(UNUSED_NOTE) + '</p>' : '') + (trouble ? '<p class="su-gh-why">' + esc(trouble.why) + '</p>' : '') + '</li>';
 }
 
 /** A code token that is saved, but no project on this computer reads with it yet. */
@@ -148,12 +153,13 @@ const ADD_CODE = 'Add a token for your code';
 
 /** The rows, and the way to add the first token for code. At most one primary button: the first token that stopped. Pure. */
 export function githubPageHtml(rows, o) {
-  const x = { pro: false, now: Date.now(), ...(o || {}) };
+  const x = { now: Date.now(), ...(o || {}) };
   const list = Array.isArray(rows) ? rows : [];
   const first = list.find((r) => r.stopped);
   // No row of your code yet (none in use here, or the project folders are on another computer): the one way to add the first.
   const add = list.some((r) => r.kind === 'code') ? '' : '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: ADD_CODE, asks: true, id: 'su-gh-add-code',
     attrs: { 'data-su-act': 'target', 'data-su-target': JSON.stringify({ section: 'github', item: null, flow: 'github-token', step: 1, args: { row: ADD_CODE_ROW } }) } }) + '</p>';
-  return '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>' + add +
+  return '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>' +
+    techHtml(list.filter((r) => r.saved).map((r) => '<p class="su-gh-pro">' + esc(rowName(r) + ': ' + factsOf(r, x)) + '</p>').join(''), 'Token details') + add +
     '<p class="su-gh-here">' + icon('computer', { size: 16 }) + '<span>Tokens stay on this computer. Your other computers have their own.</span></p>';
 }
