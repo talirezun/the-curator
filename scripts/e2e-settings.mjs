@@ -14,8 +14,9 @@
  *
  *   1. one page, no sidebar: the header, the ONE sentence, four tabs
  *   2. every tab in Simple, pressed; focus on the tab, never <body>
- *   3. Pro toggled on every tab with the rail switch: the tab stays, Pro's
- *      instruments appear, focus never on <body>
+ *   3. one version (v4.23.0): the rail's Pro switch changes nothing on any
+ *      tab, focus never on <body>; and every fold a tab has, opened by one
+ *      press: All models and spending limits, Every check, Folder paths
  *   4. a key added, replaced and disconnected (a fake key; nothing is called)
  *   5. a build pick, and a refused pick (the refusal simulated at the route)
  *      — #build-pick-error on screen in Simple
@@ -23,8 +24,8 @@
  *      refusal and Open Sync, in Simple
  *   7. a trash restore, and a typed Delete forever
  *   8. the doors: "updates" lands on General with Software update (its
- *      heading) in view and focused; "health" lands on Spending limits, whose
- *      Turn on Pro › lands on the input; and a REAL door from another view —
+ *      heading) in view and focused; "health" lands on Spending limits, the
+ *      fold open and its input there; and a REAL door from another view —
  *      Domain › Add's "Change model" — lands on Your AI model, focused (M5)
  *   8b. a background read landing (delayed 4 s) while a key is being typed and
  *      while the model menu is open: nothing is repainted under the user (M2)
@@ -33,7 +34,7 @@
  *   8d. (final round) leaving Settings brings the sidebar back; the desktop
  *      update dialog's door (desktop/lib/menu.js settingsClickJs('updates'))
  *      lands on General's Software update
- *   9. 375 px, both modes, every tab: no sideways scroll; both themes
+ *   9. 375 px, every tab, its fold open too: no sideways scroll; both themes
  *
  * --shots <dir> writes the screen-review shots; --keep keeps the world.
  */
@@ -206,25 +207,35 @@ try {
   }
   await shot('simple-general-1440-dark');
 
-  // ── 2. Every tab in Simple ──────────────────────────────────────────────
+  const FOLD = '[data-stg-panel="providers"] details.cur-fold[data-fold-key="stg-more"]';
+  const foldOpen = () => page.evaluate((f) => { const d = document.querySelector(f); return !!d && d.open; }, FOLD);
+  const openMore = async () => { if (!(await foldOpen())) { await press(FOLD + ' > summary'); await until('the fold', (f) => { const d = document.querySelector(f); return !!d && d.open && !!document.getElementById('input-cost-ceiling'); }, FOLD); await delay(300); } };
+
+  // ── 2. Every tab ──────────────────────────────────────────────
   for (const t of TABS) {
     await pressTab(t);
-    step('Simple · ' + t + ': pressed with the mouse, shown, focus on its tab', await selected() === t && await page.evaluate((x) => document.activeElement && document.activeElement.id === 'stt-tab-' + x, t), await activeId());
-    // fix round R3: Simple says which model chooses Ask's pages (no control: Pro changes it)
-    if (t === 'providers') step('Simple · AI model & keys › Ask: "Pages chosen by Flash 3.7", no listbox', /Pages chosen by Flash 3\.7/.test(await text())
-      && await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-planning-pick]')));
+    step(t + ': pressed with the mouse, shown, focus on its tab', await selected() === t && await page.evaluate((x) => document.activeElement && document.activeElement.id === 'stt-tab-' + x, t), await activeId());
+    // v4.23.0: the page says what is in use; everything else is ONE closed fold, a press away.
+    if (t === 'providers') step('AI model & keys: one closed fold "All models and spending limits"; no list, no limit field on the page', !(await foldOpen()) && /All models and spending limits/.test(await text())
+      && await page.evaluate(() => !document.querySelector('[data-stg-planning-pick], #input-cost-ceiling')));
     // owner decision 2026-12-08: a light answer model (the Lite default) shows ONE info note beside it — never amber
     // R4: with a recommended model offerable the note names it ("For the most accurate answers, choose ‹model› for Ask");
     // pre-release 2026-12-08: either way it names Ask, never "in Settings" (the Ask model is chosen in Ask's composer)
-    if (t === 'providers') step('Simple · Ask: the light model carries the info note "… for Ask" (the recommended model, else "A stronger model answers more accurately — choose one for Ask"), never "in Settings"',
+    if (t === 'providers') step('Ask: the light model carries the info note "… for Ask" (the recommended model, else "A stronger model answers more accurately — choose one for Ask"), never "in Settings"',
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /(For the most accurate answers, choose .+ for Ask|A stronger model answers more accurately — choose one for Ask)/.test(n.textContent) && !/in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }),
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return n ? n.textContent : 'no note'; }));
-    // v4.17.0 (G1): ONE Turn on Pro › per screen — on AI model & keys it is the Spending limits' (it lands on the inputs).
-    // v4.21.0 (owner-approved redesign): no "More in Pro" quiet line; the one Turn on Pro › left is Spending limits' (AI tab).
-    step('Simple · ' + t + ': no quiet line; at most ONE Turn on Pro › (Spending limits\')', await page.evaluate((x) => !document.querySelector('.stg-quiet')
-      && document.querySelectorAll('#view-root [data-stg-act="pro-on"]').length === (x === 'providers' ? 1 : 0), t));
+    step(t + ': no word of Pro, no switch to it (v4.23.0)', await page.evaluate(() => !document.querySelector('.stg-quiet, #view-root [data-stg-act="pro-on"]')
+      && !/\bPro\b/.test(document.querySelector('[data-stg-panel]').innerText)), await page.evaluate(() => (document.querySelector('[data-stg-panel]').innerText.match(/.{0,40}\bPro\b.{0,30}/) || [''])[0]));
     await shot('simple-' + t + '-1440-dark');
   }
+  // v4.23.0: this install's facts are one press away, in Software update's ⓘ (no check to run first).
+  await pressTab('general');
+  step('Software update: the install facts are not on the page…', await page.evaluate(() => { const f = document.querySelector('[data-stg-install-facts]'); return !!f && f.getClientRects().length === 0; }));
+  await press('#settings-update-recovery-info-btn');
+  await delay(300);
+  step('…and one press on its ⓘ shows them', await page.evaluate(() => { const f = document.querySelector('[data-stg-install-facts]'); return !!f && f.getClientRects().length > 0 && /v\d+\.\d+\.\d+ on disk/.test(f.textContent); }), await page.evaluate(() => (document.querySelector('[data-stg-install-facts]') || {}).textContent));
+  await shot('general-install-facts-1440-dark');
+  await press('#settings-update-recovery-info-btn');
   // Keyboard: arrows move along the strip.
   await press('#stt-tab-general');
   await delay(200);
@@ -255,23 +266,46 @@ try {
     await delay(400);
   }
 
-  // ── 3. Pro toggled on every tab ─────────────────────────────────────────
+  // ── 3. One version (v4.23.0) ────────────────────────────────────────────
+  // RETIRED BY NAME: 'Pro on · …: the same tab', 'Pro · AI model & keys: no figure strip, and the catalogue',
+  // 'Pro · … its listbox', 'Pro · Ask: the same info note', 'Pro off · …: back to Simple' — what they held is in the folds below.
   for (const t of TABS) {
     await pressTab(t);
+    await delay(400);
+    const panel = () => page.evaluate(() => document.querySelector('[data-stg-panel]').innerText.replace(/\s+/g, ' ').replace(/just now|\d+ min ago/g, 'then'));
+    const plain = await panel();
     await pressPro();
-    const on = await page.evaluate((x) => ({ tab: (document.querySelector('.stg-head [role="tab"][aria-selected="true"]') || {}).getAttribute?.('data-kit-tab'),
-      strip: !!document.getElementById('stg-ai-ov'), mcpOv: !!document.getElementById('mcp-overview'), quiet: !!document.querySelector('.stg-quiet') }), t);
-    step('Pro on · ' + t + ': the same tab, no quiet line, focus not on <body>', on.tab === t && !on.quiet && await notBody(), JSON.stringify(on) + ' ' + await activeId());
-    // v4.21.0: no figure strip in either mode (every figure is on a row).
-    if (t === 'providers') step('Pro · AI model & keys: no figure strip, and the catalogue', !on.strip && /All models/.test(await text()));
-    // fix round R3: Pro names the model that chooses Ask's pages and offers the planning listbox
-    if (t === 'providers') step('Pro · AI model & keys › Ask: "Pages chosen by Flash 3.7" with its listbox', /Pages chosen by Flash 3\.7/.test(await text())
-      && await page.evaluate(() => !!document.querySelector('[data-stg-planning] [data-stg-planning-pick]')));
-    if (t === 'providers') step('Pro · Ask: the same info note beside the light model', await page.evaluate(() => !!document.querySelector('[data-stg-light-tier]')));
-    await shot('pro-' + t + '-1440-dark');
+    step('Pro on · ' + t + ': word for word the same panel, focus not on <body>', await selected() === t && (await panel()) === plain && await notBody(), await activeId());
     await pressPro();
-    step('Pro off · ' + t + ': back to Simple on the same tab, focus not on <body>', await selected() === t && !(await isPro()) && await notBody(), await activeId());
   }
+  await pressTab('providers');
+  const closedH = await page.evaluate(() => document.querySelector('[data-stg-panel]').getBoundingClientRect().height);
+  await openMore();
+  step('the fold (one press): the facts of the model in use, "Pages chosen by Flash 3.7" with its listbox, every model, the limits', /Pages chosen by Flash 3\.7/.test(await text())
+    && /All models/.test(await text()) && /Used by/.test(await text()) && await page.evaluate((f) => { const d = document.querySelector(f);
+      return !!d.querySelector('[data-stg-planning-pick]') && !!d.querySelector('#input-cost-ceiling'); }, FOLD));
+  step('…all of it with that ONE press: the list of models, Used by and the catalogue are open in it, the limits before the long list', await page.evaluate((f) => { const d = document.querySelector(f); const seen = (q) => { const e = d.querySelector(q); return !!e && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); };
+    return seen('.settings-usedby-table') && seen('.browse-table') && seen('#settings-build-list .build-list')
+      && !!(d.querySelector('#stg-limits').compareDocumentPosition(d.querySelector('.browse-table')) & Node.DOCUMENT_POSITION_FOLLOWING); }, FOLD),
+  await page.evaluate((f) => [...document.querySelectorAll(f + ' details')].map((x) => x.className + ':' + x.open).join(' '), FOLD));
+  step('…focus on the fold, never <body>', await notBody() && await page.evaluate((f) => document.activeElement === document.querySelector(f + ' > summary'), FOLD), await activeId());
+  await shot('providers-fold-open-1440-dark');
+  await press('[data-lb-trigger]', await page.evaluate(() => [...document.querySelectorAll('[data-lb-trigger]')].findIndex((b) => b.closest('[data-stg-planning-pick]'))));
+  await until('the planning list', () => !!document.querySelector('.lb-menu [role="option"]'));
+  step('the planning list opens inside the fold', true);
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await delay(300);
+  step('Escape closes the list, not the fold', await foldOpen() && await notBody(), await activeId());
+  await press(FOLD + ' > summary');
+  await until('the fold shut', (f) => !document.querySelector(f).open, FOLD);
+  await delay(300);
+  step('…and shut again the page is as short as before', Math.abs(await page.evaluate(() => document.querySelector('[data-stg-panel]').getBoundingClientRect().height) - closedH) < 3, closedH);
+  await pressTab('trash');
+  await press('[data-stg-panel="trash"] details.cur-fold > summary');
+  await delay(200);
+  step('Trash › its fold holds the folder paths, one press', await page.evaluate(() => { const d = document.querySelector('[data-stg-panel="trash"] details.cur-fold'); return d.open && /[~\/]/.test(d.innerText) && /Folder paths/.test(d.innerText); }));
+  await shot('trash-fold-open-1440-dark');
 
   // owner decision 2026-12-08: a STRONGER answer model carries no light note (the composer's remembered pick)
   {
@@ -281,8 +315,8 @@ try {
     await press('[data-view="settings"]');
     await until('Settings again', () => !!document.getElementById('stt-tab-general'), null, 30000);
     await pressTab('providers');
-    await until('the Ask block', () => !!document.querySelector('[data-stg-planning]'), null, 15000).catch(() => {});
-    step('Ask on a stronger model (Flash 3.7, the remembered pick): NO light note', await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-light-tier]')));
+    await until('the Ask block', () => !!document.querySelector('[data-stg-chat]'), null, 15000).catch(() => {});
+    step('Ask on a stronger model (Flash 3.7, the remembered pick): NO light note', await page.evaluate(() => !!document.querySelector('[data-stg-chat]') && !document.querySelector('[data-stg-light-tier]')));
     await page.evaluate(() => localStorage.removeItem('curator-next-chat-model'));
   }
 
@@ -447,9 +481,8 @@ try {
       /Not checked yet · running v\d|You’re up to date · running v\d/.test(await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent || '')),
       await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent));
     // A REAL door from another view (audit M5): Domain › Add's "Change model".
-    // Your brain › Add (Y-S6): "· Change" is Pro's, so the rail's Pro switch first.
-    await press('#rail-pro-switch');
-    await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 8000);
+    // (Pro is off: until package ask's one version of Add is merged, "· Change" may still be Pro's there.)
+    if (!(await isPro())) await pressPro();
     await press('[data-view="domains"]');
     await until('Domains', () => !!document.getElementById('dmt-tab-add'), null, 15000);
     await delay(600);
@@ -466,18 +499,15 @@ try {
       return !!a && a !== document.body && a.id === 'stg-model' && r && r.top < innerHeight && r.bottom > 0; }), await activeId());
     await shot('simple-providers-door-change-model');
     void focusedBefore;
-    await press('#rail-pro-switch');
-    await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off', null, 8000);
+    if (await isPro()) await pressPro();
     await delay(500);
     await door('health');
     step('Health\'s door ("health") lands on AI model & keys › Spending limits, in view', await selected() === 'providers'
       && await page.evaluate(() => { const r = document.getElementById('stg-limits').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }));
-    await press('#stg-limits [data-stg-act="pro-on"]');
-    await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on');
-    await delay(800);
-    step('…and its Turn on Pro › lands on the spending-limit input', await page.evaluate(() => document.activeElement && document.activeElement.id === 'input-cost-ceiling'), await activeId());
-    await shot('pro-providers-spending-limits');
-    await pressPro();
+    step('…with the fold open and the spending-limit input there', await foldOpen() && await page.evaluate(() => { const i = document.getElementById('input-cost-ceiling'); return !!i && i.getClientRects().length > 0; }));
+    await press('#input-cost-ceiling');
+    step('…which takes a press', await page.evaluate(() => document.activeElement && document.activeElement.id === 'input-cost-ceiling'), await activeId());
+    await shot('providers-spending-limits');
   }
 
   // ── 8b. A background read lands under a user (audit M2) ────────────────
@@ -593,24 +623,22 @@ try {
   // ── 9. 375 px, both modes, both themes ──────────────────────────────────
   await page.setViewport(375, 812, 2);
   await delay(600);
-  for (const pro of [false, true]) {
-    if (pro !== await isPro()) await pressPro();
-    for (const t of TABS) {
-      await pressTab(t);
-      step((pro ? 'Pro' : 'Simple') + ' 375 px · ' + t + ': no sideways scroll', await noSideways(), await page.evaluate(() => {
+  for (const t of TABS) {
+    await pressTab(t);
+    for (const open of [false, true]) {
+      if (open) { const has = await page.evaluate(() => { const d = document.querySelector('[data-stg-panel] details.cur-fold'); return !!d && !d.open; }); if (!has) continue; await press('[data-stg-panel] details.cur-fold > summary'); await delay(400); }
+      step('375 px · ' + t + (open ? ' · fold open' : '') + ': no sideways scroll', await noSideways(), await page.evaluate(() => {
         const m = document.querySelector('main.main') || document.scrollingElement; return 'main ' + m.scrollWidth + '/' + m.clientWidth + ', page ' + document.documentElement.scrollWidth + '/' + innerWidth; }));
-      if (t === 'general' || t === 'providers') await shot((pro ? 'pro' : 'simple') + '-' + t + '-375-dark');
+      if (t === 'general' || t === 'providers') await shot(t + (open ? '-fold' : '') + '-375-dark');
     }
   }
-  if (await isPro()) await pressPro();
   await page.setViewport(1440, 1000, 1);
   await setTheme('light');
   await delay(400);
   for (const t of ['general', 'providers', 'storage']) { await pressTab(t); await shot('simple-' + t + '-1440-light'); }
-  await pressPro();
   await pressTab('providers');
-  await shot('pro-providers-1440-light');
-  await pressPro();
+  await openMore();
+  await shot('providers-fold-open-1440-light');
   await setTheme('dark');
 
   const consoleErrors = await page.evaluate(() => (window.__curatorErrors || []).length);
