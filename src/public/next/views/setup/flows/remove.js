@@ -97,18 +97,20 @@ export function removeBody(st, ctx) {
   if (!st.plan) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
   const m = removeModel(st.plan);
   const list = m.lines.length ? '<ul class="su-steps su-card-what">' + m.lines.map((l) => '<li>' + markerShape(l.kind, 14) + '<span>' + esc(l.text) +
-    (l.path ? ' <code class="su-card-path">' + esc(l.path) + '</code>' : '') + '</span></li>').join('') + '</ul>' +
-    techHtml(m.lines.filter((l) => l.detail).map((l) => '<p class="su-pro-detail">' + esc(l.text) + ' <code class="su-card-path">' + esc(l.detail) + '</code></p>').join('') +
-      (m.file && m.file.full && m.file.full.join() !== m.file.removed.join() ? '<pre class="su-pre">' + esc(m.file.full.join('\n')) + '</pre>' : ''), 'What exactly, and where') : '';
+    (l.path ? ' <code class="su-card-path">' + esc(l.path) + '</code>' : '') + '</span></li>').join('') + '</ul>' : '';
   const f = m.file;
   const diff = f ? '<div class="su-group"><p class="su-card-file">' + icon('page', { size: 14 }) + '<code>' + esc(f.display) + '</code> · ' + esc(REMOVE_WORDS.fileHead) + '</p>' +
     '<div class="kit-diff su-diff">' + f.removed.map((l, i) => '<div class="kit-diff-l"><span class="kit-diff-who">' + (i === 0 ? 'removed' : '') + '</span><span class="kit-diff-text">' + esc(l) + '</span></div>').join('') +
     (f.kept ? '<div class="kit-diff-l is-gap"><span class="kit-diff-who">kept</span><span class="kit-diff-text">' + esc(f.kept) + '</span></div>' : '') + '</div></div>' : '';
+  // The full paths, after what is read first; the file named above is not said again.
+  const exact = m.lines.filter((l) => l.detail && !(f && l.detail === f.display));
+  const tech = techHtml(exact.map((l) => '<p class="su-pro-detail">' + esc(l.text) + ' <code class="su-card-path">' + esc(l.detail) + '</code></p>').join('') +
+    (f && f.full && f.full.join() !== f.removed.join() ? '<pre class="su-pre">' + esc(f.full.join('\n')) + '</pre>' : ''), 'What exactly, and where');
   const nothing = m.nothing ? '<p class="su-card-s" data-never-pro>' + esc(REMOVE_WORDS.nothing(st.label || 'it')) + '</p>' : '';
   const go = m.canRemove ? button({ kind: 'destructive', solid: true, inConfirm: true, label: st.busy ? REMOVE_WORDS.busy : REMOVE_WORDS.verb, id: 'su-rm-go', disabled: !!st.busy, attrs: { 'data-su-act': 'remove-apply' } }) : '';
   const keep = button({ kind: 'quiet', label: REMOVE_WORDS.keep, id: 'su-rm-keep', attrs: { 'data-su-act': 'remove-keep' } });
   const total = '<div class="su-total"><p data-never-pro>' + esc(m.canRemove ? REMOVE_WORDS.note : '') + '</p>' + keep + go + '</div>';
-  return list + diff + nothing + (st.applyError ? refusalHtml(st.applyError) : '') + total;
+  return list + diff + tech + nothing + (st.applyError ? refusalHtml(st.applyError) : '') + total;
 }
 
 export const flow = {

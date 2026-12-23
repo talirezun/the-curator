@@ -356,7 +356,7 @@ export const flow = {
   /** The page's title in the narrow panel ('' = the section's own). */
   titleOf: (st) => (appDoor(st) ? AI_APPS.connect : ''),
   /** Nothing would change: the need this was opened from is over. */
-  settled: (st) => !!st.plan && !st.outcome && planModel(st.plan, st.label || '', false).nothing,
+  settled: (st) => !!st.plan && !st.outcome && planModel(st.plan, st.label || '').nothing,
   /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
   back(st) { return st.card || st.step !== 2 ? null : 'back'; },
   html(st, ctx) {
