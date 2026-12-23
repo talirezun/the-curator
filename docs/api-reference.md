@@ -4161,6 +4161,8 @@ One person, one or several computers. The owner turns orchestration on for a pro
 
 **v4.19.0: words and proof.** In `GET /api/setup/connect/overview`, `/item` and `/checklist`, no `words.simple` or `words.pro` carries a raw timestamp (ages come from `shared/format.js`; machine fields such as `route.at` and `checkedAt` stay ISO), and Pro words never repeat a row's name or a harness id. A harness counts as having reached The Curator here when its client label, its parent app or **a save from this computer** says so (`in-use.js proofHereOf`), in the list, its own item and the checklist alike. A harness item's `skills` may be `"not-checked"`: the Claude app, when this computer holds no copy of its account's skills ("Not checked here").
 
+**v4.23.0:** the `connect` section carries `own`: the names of agent harnesses a person once added by hand (`[]` when none). Setup lists them under **Named by you**; **Remove** is `PUT /api/setup/tools`.
+
 ### Remove from this computer (v4.18.0)
 
 Connect's reverse, through the same installer (Setup › Agents › the harness › **Remove from this computer…**). It takes out only The Curator's `my-curator` entry from that harness's own settings, and The Curator's two skill folders when no other connected harness on this computer reads them and every file is a known shipped version. It never touches other servers, the rest of the file, instruction files, the brain or working state, and it changes this computer only. Both routes sit under `/api/setup/connect`, take a same-site `Origin` (`403 origin_required` / `origin_refused` otherwise), and work as `/plan` and `/apply` do: a preview with a token, then the write with the token.
@@ -6683,7 +6685,7 @@ Pro's pick of the model that chooses Ask's pages (plan-then-read) on one provide
 
 - `rows[]`: `{ domain, project, saves, by{agent,computer,here}|null, changes (null while filtered), boxes[], now[] }`. A box is `{ n, o }` (`o` of the `n` were by another agent or computer than `by`, counted over 30 days); a week's boxes also carry `parts` (12 two-hour parts). `day` has 24 boxes (hours).
 - `list.saves[]` (newest first, at most 300): `{ at, domain, project, agentId, agent, computer, here, other, headline, plan (version of a plan save, else null), full (the text is still kept), stream, machine }`.
-- `ahead` counts saves dated after today; `unread` are projects that could not be read; `cut` is `{domain,project,from}` for a journal longer than the store reads; `others` says how new other computers' newest saves are.
+- `ahead` counts saves dated later than now plus 5 minutes (another computer's clock); `partial` is true when a project has more agents and computers than the store reads, so not every save is counted; `unread` are projects that could not be read; `cut` is `{domain,project,from}` for a journal longer than the store reads; `others` says how new other computers' newest saves are.
 - Days are this computer's local days; 30 days are kept.
 
 **`400`** `{ ok:false, reason }`: `unexpected_fields`, `invalid_range`, `invalid_day`. **`500`** `{ reason:'failed' }`.

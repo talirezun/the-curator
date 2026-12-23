@@ -1005,6 +1005,8 @@ flowchart TB
 
 Cursor was a named harness in v4.16 and is **Custom** from v4.17.0, so the list never grows into a catalogue. **Connected** means the harness itself sees My Curator (from v4.17.1): after every write Setup asks the harness — its own command where it has one, else the exact file it loads — and a write it does not see says so ("does not show My Curator yet") instead of "done"; Undo puts it back. A project with no folder on this computer yet is not a failure: Setup connects the harness and asks for the folder for the instruction file. A harness not on PATH is still found when its own desktop app carries the command (the Claude app, the OpenCode desktop app). An older OpenCode on PATH never wins over the newer command the OpenCode desktop app carries: the program is chosen by what it can do, not by its place on PATH.
 
+**Named by you.** A harness you once named by hand stands in **Setup › Connect another…**, under **Named by you**, with **Remove**. That takes the name off the list; nothing is uninstalled.
+
 #### Which operating system gets a press
 
 **Press** means **Connect it for me** writes it. **Prompt** means **Let my agent do it** (or the setup prompt) does that part, and the row says so in one line. A settings folder that is a link is never written; the prompt does that part.
@@ -1685,6 +1687,8 @@ The **Plan** tile says who wrote the plan, and every agent reads it at the start
 2. Scroll to **Mirrored documents**. Each source is listed with its age.
 3. Press **Refresh**. It reads every source again. A source that cannot be read keeps its old copy and is named (*Not refreshed.*).
 
+A folder is read as it is now: the branch that is open, and changes not committed yet. If you close the panel, a short message still says how it ended.
+
 ###### Foundations — what the project tells an agent
 
 **The reference documents this project is built on, kept word for word**: architecture, firm decisions, conventions, a roadmap. An agent gets the document itself, not a summary. The whole chapter is [Foundations](#foundations--the-files-that-travel-with-a-project); in short:
@@ -2009,6 +2013,8 @@ your knowledge folder · plain markdown, yours
 5. **When you have time** holds updates and Health choices. Nothing there is counted on the rail.
 6. **The last line** says where your knowledge lives. It adds **only on this computer · Back up…** while there is no backup, and **automatic backup paused · Open Backup** when it stopped to ask you.
 
+**When Home could not read something**, it says what (*Your brain and Backup could not be read just now…*), with **Check again**. It then never says that nothing needs you, and what it knew before stays on the list. Until Setup's first check has answered, the line reads *Nothing needs you · Setup not checked yet*.
+
 **On a first launch** Home shows three steps (drop in what you read · it becomes linked pages · ask, with the source beside it). The ask box appears once there is an API key and a domain; until then Setup's own row says what is missing.
 
 Below the needs, the rules:
@@ -2084,9 +2090,9 @@ The Curator has **one switch, Pro**, on the rail above the sun and moon. It chan
 5. **Read it** opens the full handoff in the panel on the right. The full text is kept only for the newest handoff of each agent on each computer and the one before it; older saves say *headline only*.
 6. **All agents** and **All computers** filter the page; they appear when there is more than one. While one is chosen, *changed hands* is not said.
 7. **At the end of a line:** who uses the project now (**in use now** means it asked The Curator here in the last ten minutes), a button that copies the *continue* prompt, and **›** opens the project.
-8. **What needs you** stands at the side, the same list as with Pro off. **Ask** and **Add a source** are at the top.
+8. **What needs you** stands at the side, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask** and **Add a source** are at the top.
 
-**What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from.
+**What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
 
 ---
 
@@ -2579,7 +2585,7 @@ When a wiki is too big to read whole (more than 50 pages, or more than 60,000 ch
   step 1 fails ─────────────────► matching words, and the answer says so
 ```
 
-- **Which model chooses.** A **planning model**: Gemini 3.7 Flash, Claude Haiku 5.5 or Kimi K2 on OpenRouter, for whichever provider answers you. Your answer stays on the model you chose. **Settings › AI model & keys**, under **All models and spending limits**, says *Pages chosen by ‹model›*, and you can change it there.
+- **Which model chooses.** A **planning model**: Gemini 3.7 Flash, Claude Haiku 5.5 or Kimi K2 on OpenRouter, for whichever provider answers you. Your answer stays on the model you chose. **Settings › AI model & keys**, says *Pages chosen by ‹model›*: on the page when it is your own pick (or your pick moved on to its successor), and under **All models and spending limits** when the app chose. You can change it there.
 - **Your newest writing, a month, a year.** For *"my latest five articles"* or *"what did I write in October?"* the app itself picks the sources by date and always reads them.
 - **While it runs** you see **Choosing pages…**, then *Reading 12 pages…*.
 - **The cost** is the total and its two parts: *Cost $0.0018 (choosing pages $0.0009 · answer $0.0009)*.
@@ -3167,7 +3173,7 @@ The domain's **Health**: a ring that counts your pages (fine · in a free repair
 your choice), then **one list** — **Free repairs**, **Your choices**, **Not checked yet** — and two
 quiet rows, **Recent changes** (undo for 30 days) and **Left as is**. Every row opens the right-side
 drawer; every AI button wears its price. See [§17](#17-wiki-health). The tab's badge is the number
-of choices that wait (◆). The eight checks are one line, for example *8 checks, 7 clear*: the ⓘ names the clear ones. When something was repaired is in **Recent changes**.
+of choices that wait (◆). The eight checks are one line, for example *8 checks, 7 clear*: the ⓘ names the clear ones. A read-only copy says *8 checks, 6 clear, 2 not run*: its page list and its link lists are not checked. When something was repaired is in **Recent changes**.
 
 ### Shared Brain
 
@@ -4121,7 +4127,7 @@ The page is described [above](#the-backup-page-v4120-live-since-v4220). It is on
 1. Press **N to send ›** in the picture (when nothing waits to be sent, **N to bring in**).
 2. The panel shows the changes by domain (your names for them) and the list of files, **Up** and **Down**.
 3. **Send only** sends without bringing changes in first; **Get only** brings in without sending. For everyday use prefer **Back up now**, which does both.
-4. When **Send only** or **Get only** is refused, the reason stands on the page, with **Send only or Get only ›** to open the panel again.
+4. When **Send only** or **Get only** is refused, the reason stands on the page, with **Send only or Get only ›** to open the panel again. After any backup that failed, the page offers **Try again** and the same panel, and this computer's line says *Last try failed*.
 
 Every question, error and result stands in the line under the picture.
 

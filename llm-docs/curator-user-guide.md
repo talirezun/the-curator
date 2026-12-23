@@ -268,7 +268,7 @@ It worked: "‹project›’s folder is … The other copy stays where it is; yo
 
 One page, no tabs, top to bottom: **Needs you**; **Who builds what** (with a plan); **The last handoff** in the agent's words (**Read it all ›** opens it whole, **Every save ›** all saves); **What they know at the start** (Brief, Plan, documents, domains, **Add**); two lines: **Which agent can continue here: n of m ›** and **How much they read ›**. At the top: **Copy "continue"**, **Setup for this project**, **···**.
 
-**Refresh a document from GitHub or a folder** when it says it changed at the source: the **documents** tile → **Mirrored documents** → **Refresh**. No screen deletes a document.
+**Refresh a document from GitHub or a folder** when it says it changed at the source: the **documents** tile → **Mirrored documents** → **Refresh**. A folder is read as it is now, changes not committed included. No screen deletes a document.
 
 ## How do I start a project that my agents continue?
 
@@ -426,7 +426,7 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 1. **Needs you** first: **An agent can't work** (red), then **Needs you** (amber). One button per row. An agent's question is shown in its own words; **Review…** opens the project at that task.
 2. **Ask your brain**: choose the domain, type, press **Ask** (Cmd or Ctrl + Enter). The price is on the button. It starts a new conversation in Ask. **Add a source** opens that domain's Add tab. The box appears once there is an API key and a domain.
 3. **Carry on**: the last conversation, the last project, the last source added.
-4. **When you have time**: updates and Health choices. The last line says where your knowledge lives, plus **only on this computer · Back up…** or **automatic backup paused · Open Backup**.
+4. **When you have time**: updates and Health choices. The last line says where your knowledge lives, plus **only on this computer · Back up…** or **automatic backup paused · Open Backup**. When something could not be read, Home names it with **Check again** and never says that nothing needs you. Pro's Home shows the same needs, warnings and last line at its side.
 
 ## What does Pro's Home show?
 
