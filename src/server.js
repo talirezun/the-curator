@@ -1,3 +1,4 @@
+import './brain/shell-keys.js';   // before dotenv: an AI key inherited from the shell is not one the person gave the app
 import 'dotenv/config';
 import express from 'express';
 import path from 'path';
@@ -141,6 +142,17 @@ recoverIngestQueueOnBoot()
 
 const app = express();
 const PORT = process.env.PORT || 3333;
+
+// v4.24.0: The Curator is a page of its own and is never shown inside another
+// one. On EVERY reply (page, file, refusal, /api), so it stands before the
+// static files and every guard. Two spellings of one rule: `frame-ancestors`
+// is what today's browsers read, X-Frame-Options what older ones know. The
+// policy names nothing else on purpose: this is not a content policy.
+app.use((_req, res, next) => {
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
 
 // No /api reply is ever kept by a browser: they carry the person's own text
 // (wiki pages, projects, chats), and a browser's disk cache is outside the
