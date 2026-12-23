@@ -4,7 +4,7 @@
 //
 //   buildIdleWorld(base, { pages }) → real-world.mjs's computer (12 project folders, the owner's
 //        harness settings, scrubbed) + Backup connected to a bare repository in the same folder.
-//   startMeasured(world, { background, slow }) → the server with write-counter.mjs and
+//   startMeasured(world, { background, slow, heldClock }) → the server with write-counter.mjs and
 //        resource-probe.mjs preloaded: { origin, sample(), stop(), get(), log() }
 //   openHome(server, projects) / homePolls / setupPolls — the REQUESTS the page makes, taken from
 //        src/public/next (app.js boot, views/home.js readHome, views/setup/wire.js readOverviewOnce).
@@ -44,7 +44,7 @@ export function slowPrefix(platform = process.platform) {
   return null;
 }
 
-export async function startMeasured(world, { background = false, slow = false, extraEnv = {} } = {}) {
+export async function startMeasured(world, { background = false, slow = false, extraEnv = {}, heldClock = false } = {}) {
   const env = {
     CURATOR_WRITE_COUNTER_OUT: path.join(world.base, 'writes.json'), CURATOR_WRITE_COUNTER_MS: String(24 * 3600 * 1000),
     // The background jobs a real install runs are off in a test world; the release gate turns them on.
@@ -53,7 +53,8 @@ export async function startMeasured(world, { background = false, slow = false, e
   };
   const t0 = Date.now();
   const server = await RW.startRealServer(world, {
-    preload: [pathToFileURL(path.join(FX, 'write-counter.mjs')).href, pathToFileURL(path.join(FX, 'resource-probe.mjs')).href],
+    preload: [pathToFileURL(path.join(FX, 'write-counter.mjs')).href, pathToFileURL(path.join(FX, 'resource-probe.mjs')).href,
+      ...(heldClock ? [pathToFileURL(path.join(FX, 'memo-clock.mjs')).href] : [])],
     extraEnv: env, ipc: true, prefix: slow ? slowPrefix() || [] : [],
   });
   const startMs = Date.now() - t0;
@@ -65,6 +66,14 @@ export async function startMeasured(world, { background = false, slow = false, e
     const on = (m) => { if (m && m.sample === id) { clearTimeout(t); server.child.off('message', on); resolve(m); } };
     server.child.on('message', on);
     server.child.send({ sample: id, ...extra });
+  });
+  /** `heldClock` only: hold, move or release the clock of the kept git readings (fixtures/memo-clock.mjs). */
+  const clock = (move) => new Promise((resolve, reject) => {
+    const id = ++n;
+    const t = setTimeout(() => { server.child.off('message', on); reject(new Error('the server did not answer the clock within 20 s')); }, 20_000);
+    const on = (m) => { if (m && m.clock === id) { clearTimeout(t); server.child.off('message', on); resolve(); } };
+    server.child.on('message', on);
+    server.child.send({ clock: id, ...move });
   });
   /** One request as the page makes it. Records what a browser could have stored on disk. */
   const seen = [];
@@ -78,7 +87,7 @@ export async function startMeasured(world, { background = false, slow = false, e
     seen.push({ url, status: r.status, bytes: text.length, storable: method === 'GET' && !/no-store/.test(cc) });
     try { return JSON.parse(text); } catch { return null; }
   };
-  return { ...server, startMs, sample, get, seen, background };
+  return { ...server, startMs, sample, clock, get, seen, background };
 }
 
 const HOME_READS = ['/api/domains/stats', '/api/sharedbrain/list', '/api/memory', '/api/sync/status', '/api/config', '/api/presence',

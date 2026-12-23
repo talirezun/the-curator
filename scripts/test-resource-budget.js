@@ -48,7 +48,7 @@ const base = I.RW.tempBase('resource-budget');
 let s = null;
 try {
   const world = await I.buildIdleWorld(base, { pages: 12 });
-  s = await I.startMeasured(world);
+  s = await I.startMeasured(world, { heldClock: true });
 
   console.log('\n§1 a page load that lands on Home');
   const t0 = await s.sample();
@@ -69,19 +69,37 @@ try {
   ok(projects.length >= 10 && check.bytes === 0, `every project checked again with the same result (${projects.length}): nothing written`, check.writes);
 
   console.log('\n§2 an open window, nothing changing');
+  // A kept reading has a lifetime (Sync status: 15 s where the folder cannot be watched, as on Linux), and
+  // past it one new reading is right. That is a matter of its AGE, so of how fast this computer got here:
+  // until v4.23.0 only the length of the 8 rounds was looked at, and a reading made in §1 could turn 15 s
+  // old in the middle of them (GitHub, v4.22.0: 2 git processes). So the clock of the kept readings is
+  // held: every one is made anew once, and from there only a change could start git.
+  const round = async (polls) => { for (const [every, ask] of polls) if (every < 600_000) await ask(s); };
+  for (let i = 0; i < 400; i++) { const g = await s.get('/api/diagnostics/spawns'); if (g && g.active + g.queued === 0) break; await wait(50); }
+  await s.clock({ hold: true, forwardMs: 30 * 60_000 });
+  const f0 = await s.sample();
+  await round(I.SETUP_POLLS);
+  const fresh = I.delta(f0, await s.sample());
+  ok(fresh.git >= 2, `CONTROL: half an hour later every reading is made anew (${fresh.git} git processes)`, fresh.where);
   for (const [name, polls] of [['Home', I.HOME_POLLS], ['Setup', I.SETUP_POLLS]]) {
     const a = await s.sample();
-    for (let i = 0; i < 8; i++) for (const [every, ask] of polls) if (every < 600_000) await ask(s);
+    for (let i = 0; i < 8; i++) await round(polls);
     await wait(200);
     const d = I.delta(a, await s.sample());
-    // Kept readings have a lifetime (15 s without a folder watcher, 60 s for a repository). Past it a new
-    // reading is right, so a machine this slow proves nothing here either way.
-    if (d.ms > 12_000) { console.log(`  ⊘ ${name}: this computer took ${(d.ms / 1000).toFixed(0)} s for 8 rounds; the release gate measures it`); continue; }
     ok(d.git === 0 && d.bytes === 0, `${name}: 8 rounds of every timer: ${d.git} git processes, ${d.bytes} bytes`, [d.where, d.writes]);
   }
+  // The lifetime itself: 16 s later, the two questions no file of the git dir can answer, once. Watched: none.
+  const watched = process.env.CURATOR_NO_FOLDER_WATCH !== '1' && (process.platform === 'darwin' || process.platform === 'win32');
+  await s.clock({ forwardMs: 16_000 });
+  const e0 = await s.sample();
+  for (let i = 0; i < 4; i++) await round(I.SETUP_POLLS);
+  const old = I.delta(e0, await s.sample());
+  const asked = old.children.map(([k, n]) => `${k} ${n}`).sort().join(', ');
+  ok(asked === (watched ? '' : 'git diff 1, git ls-files 1'), `16 s later, 4 rounds: ${asked || 'nothing'} (${watched ? 'the folder is watched' : 'the folder is not watched: one Sync status reading'})`, old.where);
   const r0 = await s.sample();
   await s.get('/api/sync/remote-status'); await s.get('/api/sync/status');
   ok(I.delta(r0, await s.sample()).git <= 1, 'asking about GitHub again, and the status after it: no new status reading');
+  await s.clock({ hold: false });
 
   console.log('\n§3 no window');
   const q0 = await s.sample();

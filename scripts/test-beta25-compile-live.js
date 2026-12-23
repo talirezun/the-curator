@@ -86,7 +86,10 @@ try {
     `| [[entities/legacy-entity-${i}]] | entity | A previously-ingested entity number ${i} with a descriptive summary line of moderate length to pad the table realistically. |`
   ).join('\n');
   const bigIndex = `# Index\n\n| Page | Type | Summary |\n|---|---|---|\n${rows}\n`;
-  await files.writePage(domain, 'index.md', bigIndex);
+  // On disk, not through writePage: it refuses the app's own files (v4.22.0), so nothing was seeded.
+  const indexFile = path.join(files.wikiPath(domain), 'index.md');
+  writeFileSync(indexFile, bigIndex, 'utf8');
+  ok(readFileSync(indexFile, 'utf8') === bigIndex, 'the large index is on disk');
   const indexBytes = Buffer.byteLength(bigIndex, 'utf8');
   ok(indexBytes > 80_000, `seeded index is large (${(indexBytes / 1024).toFixed(0)} KB)`);
 
