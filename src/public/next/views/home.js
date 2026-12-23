@@ -171,6 +171,9 @@ export const HOME_PROJECT_CAP = 60;
 
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error('HTTP ' + r.status), { status: r.status }))));
 
+/** An answer without its list is no answer: it is a reading that failed. */
+const holds = (list) => (j) => (j && j.ok !== false && Array.isArray(j[list]) ? j : Promise.reject(new Error('no ' + list)));
+
 function folderWord(p) {
   if (typeof p !== 'string' || !p) return '';
   if (/^\/(private\/)?(var\/folders|tmp)(\/|$)|\\AppData\\Local\\Temp(\\|$)/i.test(p)) return '';
@@ -195,8 +198,8 @@ function setupReading(ms) {
  *  not be read is named in `missing`, and what the last reading knew of it stands (HM.keepKnown). */
 export async function readHome({ changed = false, carry = !showsWork() } = {}) {
   const missing = [];
-  const statsRead = getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; });
-  const memoryRead = getJson('/api/memory').catch(() => { missing.push('agents'); return null; });
+  const statsRead = getJson('/api/domains/stats').then(holds('domains')).catch(() => { missing.push('you'); return null; });
+  const memoryRead = getJson('/api/memory').then(holds('projects')).catch(() => { missing.push('agents'); return null; });
   // Default's own part; without `carry` the last answer stands (kept beside the reading).
   const defaultRead = carry ? readDefaultPart(statsRead, memoryRead) : null;
   // v4.12.0: who is at work (GET /api/presence), the computers' names
@@ -204,19 +207,19 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
   // each optional: a server without them draws Home as before.
   const [stats, team, memory, sync, config, presence, background, computers, needsSummary, taskNeeds] = await Promise.all([
     statsRead,
-    getJson('/api/sharedbrain/list').then((d) => ({ enabled: d.enabled !== false, connections: Array.isArray(d.connections) ? d.connections : [] }))
+    getJson('/api/sharedbrain/list').then((d) => (d.enabled === false ? d : holds('connections')(d))).then((d) => ({ enabled: d.enabled !== false, connections: Array.isArray(d.connections) ? d.connections : [] }))
       .catch(() => { missing.push('team'); return null; }),
     memoryRead,
     // v4.12.1 (F1): the ONE status reading (it repaints the rail too).
     readSyncStatus({ origin: 'home' }).then((r) => { const s = r && r.ok && r.data && typeof r.data.configured === 'boolean' ? r.data : null; if (!s || s.needsUnknown === true) missing.push('backup'); return s; }).catch(() => { missing.push('backup'); return null; }),
     getJson('/api/config').catch(() => null),
-    getJson('/api/presence').catch(() => null),
+    getJson('/api/presence').catch(() => null).then((p) => { if (!HM.presenceRead(p)) missing.push('presence'); return p; }),
     getJson('/api/health/background').catch(() => null),
     loadComputers(changed).catch(() => null),   // kept by the page: asked again when something changed here
     // M5: the server's background setup check per project (optional: a server without it → null).
-    getJson('/api/memory/projects/needs-summary').catch(() => null),
+    getJson('/api/memory/projects/needs-summary').then(holds('projects')).catch(() => null),
     // v4.18.0 (contract §6, A1): the ONE needs route — orchestrated projects' ◆ task rows.
-    getJson('/api/needs').then((j) => (j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : Promise.reject(new Error('no rows')))).catch(() => { missing.push('tasks'); return []; }),
+    getJson('/api/needs').then(holds('rows')).then((j) => j.rows.filter(Boolean)).catch(() => { missing.push('tasks'); return []; }),
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
     setupReading(SETUP_WAIT_MS),
@@ -394,8 +397,9 @@ let presenceTimer = null;
 async function rereadPresence(token) {
   if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
   const p = await getJson('/api/presence').catch(() => null);
-  if (!p || p.ok !== true || !homeCache || !isCurrentMount(token)) return;
-  homeCache = { ...homeCache, presence: p };
+  if (!homeCache || !isCurrentMount(token)) return;
+  const missing = homeCache.missing.filter((part) => part !== 'presence').concat(HM.presenceRead(p) ? [] : ['presence']);
+  homeCache = HM.keepKnown({ ...homeCache, presence: p && p.ok === true ? p : null, missing }, homeCache);
   paintBadge(homeCache);
   paint(token);
 }

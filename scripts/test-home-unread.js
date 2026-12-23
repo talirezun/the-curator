@@ -20,33 +20,37 @@ console.log('\n§1 Home, when a part cannot be read');
   const src = read('home.js');
   const now = new Date().toISOString();
   const GOOD = {
-    '/api/domains/stats': { domains: [{ slug: 'd', displayName: 'D', pageCount: 3, health: { count: 2, choices: 2, free: 0, stale: false, scannedAt: now } }] },
+    '/api/domains/stats': { domains: [{ slug: 'd', displayName: 'D', pageCount: 3, lastIngestDate: now, health: { count: 2, choices: 2, free: 0, stale: false, scannedAt: now } }] },
     '/api/sharedbrain/list': { enabled: true, connections: [] },
     '/api/memory': { projects: [{ domain: 'd', project: 'p', scopeCount: 1, writtenAt: now, lastWriteAt: now }] },
-    '/api/config': { domainsPathShort: '~/Curator' }, '/api/presence': { ok: true, here: [] }, '/api/health/background': { ok: true },
+    '/api/config': { domainsPathShort: '~/Curator' }, '/api/presence': { ok: true, here: [], lane: { on: true, trouble: 'paused' } }, '/api/health/background': { ok: true },
     '/api/memory/projects/needs-summary': { ok: true, projects: [] },
     '/api/needs': { ok: true, rows: [{ kind: 'tasks', domain: 'd', project: 'p', tasks: [{ id: 'T-001', why: 'blocked', question: 'May I?' }] }] },
     '/api/setup/projects/d/p/last': { ok: true, keptAt: now, reading: { tools: [] } },
-    status: { configured: true, needs: [{ id: 'secret-in-repo' }] },
+    status: { configured: true, needs: [{ id: 'secret-in-repo' }] }, '/api/config/api-keys': {}, '/api/chat?limit=2': { conversations: [{ id: 'c1', domain: 'd' }] }, '/api/chat/d/c1': {}, '/api/memory/d/p/tasks': {}, '/api/ingest/recent?domain=d': { recent: [] },
+    computers: 1, snooze: 1, 'snooze rule': 1, setup: 1, 'model banner': 1,
   };
-  /** readHome with a server where `bad` answers 500. */
+  /** Every request Home makes once, as readHome asked for it. */
+  const asked = new Set();
+  /** readHome with a server where `bad` answers 500, or what it names: { url: answer }. */
   function rig() {
     let world = {};
+    const note = (u) => { asked.add(u); return u in world && world[u] !== 500; };
     const env = {
-      HM, homeCache: null, HOME_PROJECT_CAP: 60, SETUP_WAIT_MS: 1, showsWork: () => true,
-      getJson: (u) => (u in world && world[u] !== 500 ? Promise.resolve(structuredClone(world[u])) : Promise.reject(Object.assign(new Error('HTTP'), { status: 500 }))),
-      readSyncStatus: async () => (world.status === 500 ? { ok: false, data: null } : { ok: true, data: structuredClone(world.status) }),
-      loadComputers: async () => null, readNeedsSnooze: async () => null, loadSnoozeRule: async () => null, setupReading: async () => true, retirementChecked: async () => true,
+      HM, holds: new Function('return ' + /const holds = (.*);\n/.exec(src)[1])(), homeCache: null, HOME_PROJECT_CAP: 60, SETUP_WAIT_MS: 1, showsWork: () => false,
+      getJson: (u) => (note(u) ? Promise.resolve(structuredClone(world[u])) : Promise.reject(Object.assign(new Error('HTTP'), { status: 500 }))),
+      readSyncStatus: async () => (!note('status') ? { ok: false, data: null } : { ok: true, data: structuredClone(world.status) }),
+      loadComputers: async () => (note('computers') ? { ok: true, thisComputer: { name: 'Mac' } } : null), readNeedsSnooze: async () => (note('snooze') ? [] : null), loadSnoozeRule: async () => (note('snooze rule') ? {} : null), setupReading: async () => note('setup'), retirementChecked: async () => note('model banner'),
       keptReadingNeeds: () => ({ state: 'needs', reasons: ['Codex reads old instructions'], rows: [{ title: 'Codex reads old instructions' }] }), withReason: (r) => r, whoResumes: () => [], folderWord: () => '',
     };
     const api = new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\nasync ' + functionSource(src, 'readHome').replace(/^(export )?(async )?/, '')
-      + '\nreturn async () => (homeCache = await readHome());')(env);
-    return (bad = []) => { world = { ...GOOD, ...Object.fromEntries(bad.map((b) => [b, 500])) }; return api(); };
+      + '\nconst ADDED_SAME_DAY = 3; const citesOf = () => 1; const newestAdded = () => null; const lastProject = (l) => (l || [])[0];\nasync ' + functionSource(src, 'readDefaultPart').replace(/^async /, '') + '\nreturn async () => (homeCache = await readHome());')(env);
+    return (bad = []) => { world = { ...GOOD, ...(Array.isArray(bad) ? Object.fromEntries(bad.map((b) => [b, 500])) : bad) }; return api(); };
   }
   const keys = (d) => HM.homeNeeds({ ...d, setup: null }).map((n) => n.key).sort();
-  const PARTS = { '/api/domains/stats': 'you', '/api/sharedbrain/list': 'team', '/api/memory': 'agents', '/api/memory/projects/needs-summary': 'agents', '/api/setup/projects/d/p/last': 'agents', '/api/needs': 'tasks', status: 'backup' };
+  const PARTS = { '/api/domains/stats': 'you', '/api/sharedbrain/list': 'team', '/api/memory': 'agents', '/api/memory/projects/needs-summary': 'agents', '/api/setup/projects/d/p/last': 'agents', '/api/needs': 'tasks', '/api/presence': 'presence', status: 'backup' };
   const good = await rig()();
-  ok(!good.missing.length && ['agents:', 'backup:', 'tasks:', 'you:'].every((k) => keys(good).some((x) => x.startsWith(k))), 'everything read: nothing is missing, and there is a need of each kind (anti-vacuity)', { m: good.missing, k: keys(good) });
+  ok(!good.missing.length && ['agents:', 'backup:lane', 'backup:secret', 'tasks:', 'you:'].every((k) => keys(good).some((x) => x.startsWith(k))), 'everything read: nothing is missing, and there is a need of each kind (anti-vacuity)', { m: good.missing, k: keys(good) });
   for (const [url, part] of Object.entries(PARTS)) {
     const go = rig();
     const first = await go([url]);
@@ -57,6 +61,30 @@ console.log('\n§1 Home, when a part cannot be read');
     ok(JSON.stringify(keys(then)) === JSON.stringify(keys(good)) && then.missing.join() === part, `★ …after a reading that worked: what was known stands (${keys(then).length} needs), and is said to be from before`, { missing: then.missing, now: keys(then), good: keys(good) });
     const back = await go();
     ok(!back.missing.length, '…and the next good reading clears it');
+  }
+  // THE WHOLE LIST: what else Home asks once, and why its failure hides no need. A new request in neither list is red.
+  const NO_NEED = {
+    '/api/config': 'the folder’s name in the last line', '/api/health/background': 'only which domain is being checked now', computers: 'only this computer’s name in a row’s words',
+    snooze: 'unread, nothing is snoozed: more rows, never fewer', 'snooze rule': 'the same', 'model banner': 'the shell’s own banner; Home only waits for it',
+    '/api/config/api-keys': 'the ask box’s price', '/api/chat?limit=2': 'Carry on', '/api/chat/d/c1': 'Carry on: the pages an answer quotes', '/api/memory/d/p/tasks': 'Carry on: the plan’s bar', '/api/ingest/recent?domain=d': 'Carry on: the last source',
+  };
+  const NAMED_ELSEWHERE = ['setup'];   // home.js needsOf() names it from Setup's own answer: test-pro-guard §6
+  ok([...asked].every((u) => u in PARTS || u in NO_NEED || NAMED_ELSEWHERE.includes(u)) && [...Object.keys(PARTS), ...Object.keys(NO_NEED), ...NAMED_ELSEWHERE].every((u) => asked.has(u)), '★ every request Home makes is in one of the two lists, and each of them was made (' + asked.size + ')', { asked: [...asked] });
+  for (const u of Object.keys(NO_NEED)) {
+    const d = await rig()([u]);
+    ok(!d.missing.length && JSON.stringify(keys(d)) === JSON.stringify(keys(good)), `${u} fails: every need still stands (${NO_NEED[u]})`, { m: d.missing, k: keys(d) });
+  }
+  for (const [u, answer, part] of [['/api/domains/stats', {}, 'you'], ['/api/memory', {}, 'agents'], ['/api/sharedbrain/list', {}, 'team'], ['/api/memory/projects/needs-summary', { ok: true }, 'agents'], ['/api/presence', { ok: false }, 'presence'], ['/api/presence', { ok: true, here: [], lane: { on: false, unread: true } }, 'presence']]) {
+    const go = rig(); await go(); const d = await go({ [u]: answer });
+    ok(d.missing.join() === part && JSON.stringify(keys(d)) === JSON.stringify(keys(good)), `★ ${u} answers ${JSON.stringify(answer)}: not read, and what was known stands`, { m: d.missing, k: keys(d) });
+  }
+  ok(!(await rig()({ '/api/sharedbrain/list': { enabled: false } })).missing.length, 'Shared Brain switched off is an answer');
+  {
+    // The minute's own look at presence: a failure is named, the next answer clears it.
+    let answer = null; const env = { HM, homeCache: await rig()(), isCurrentMount: () => true, document: { visibilityState: 'visible' }, getJson: async () => { if (!answer) throw new Error('x'); return answer; }, paintBadge: () => {}, paint: () => {} };
+    const tick = new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + functionSource(src, 'rereadPresence') + '\nreturn async () => { await rereadPresence(1); return homeCache; };')(env);
+    const off = await tick(); answer = { ok: true, here: [], lane: { on: false } }; const on = await tick();
+    ok(off.missing.join() === 'presence' && keys(off).includes('backup:lane') && !on.missing.length && !keys(on).includes('backup:lane'), '★ the look every minute: named while it fails, the need stands; read again, it goes', { off: off.missing, on: on.missing });
   }
   const w = HM.unreadLine(['backup', 'you'], ['you']);
   ok(w === 'Your brain and Backup could not be read just now. What you see of Your brain may be from an earlier reading.', 'two parts in one sentence', w);

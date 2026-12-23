@@ -45,8 +45,11 @@ const str = (v) => (typeof v === 'string' ? v : '');
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
 export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup', setup: 'Setup' });
 /** What Home reads its needs from, as it names one that could not be read. */
-const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'your agents’ questions and tasks', backup: BRAIN_NAMES.backup, setup: BRAIN_NAMES.setup });
+const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'your agents’ questions and tasks', backup: BRAIN_NAMES.backup, presence: 'your computers’ connection', setup: BRAIN_NAMES.setup });
 const listed = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+
+/** GET /api/presence answered, the fast lane's state with it: "Keep your computers in step" (laneNeedRows) comes from there. PURE. */
+export const presenceRead = (p) => !!p && p.ok === true && !(p.lane && p.lane.unread === true);
 
 /**
  * A part that could not be read must not hide what an earlier reading knew (the widget's rule, desktop/lib/tray-reader.js
@@ -63,7 +66,7 @@ export function keepKnown(next, last) {
     if (gone('team')) out.team = last.team;
     if (gone('tasks')) out.taskNeeds = last.taskNeeds;
     if (gone('backup')) out.sync = next.sync ? { ...next.sync, needs: (last.sync && last.sync.needs) || [] } : last.sync;
-    if (!next.presence) out.presence = last.presence;
+    if (gone('presence')) out.presence = next.presence ? { ...next.presence, lane: (last.presence && last.presence.lane) || next.presence.lane } : last.presence;
   }
   const before = (p) => (last ? last.projects : []).find((x) => x.domain === p.domain && x.project === p.project);
   out.projects = !next.projects ? (last ? last.projects : [])

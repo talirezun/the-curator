@@ -586,7 +586,7 @@ export async function readLaneInput(facts = undefined) {
   try {
     const { laneContractStatus } = await import('./lane.js');
     return laneInput(await laneContractStatus(), facts === undefined ? await laneFacts() : facts);
-  } catch { return laneInput(null); }
+  } catch { return { ...laneInput(null), unread: true }; }   // not read is not "off"
 }
 
 /**
