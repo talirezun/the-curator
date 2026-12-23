@@ -41,6 +41,7 @@ import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { waitForQuestion } from '../shared/empty-ask.js';
+import { firstShows, mountFirst } from './home/first/wire.js';
 import { renderListboxHtml, mountListbox, isListboxOpen, closeAllListboxes } from '../shared/listbox.js';
 import { onSetupOverview, setupOverview, setupLeftNow, setupTold, refreshSetup, SETUP_CHANGED } from './setup/wire.js';
 import { CHANGED } from '../shared/changed.js';
@@ -331,7 +332,8 @@ function modelOf(data) {
   const o = data.own || {};
   return { ...m, sentence: HM.homeLine(m.levels, m.presence), ask: askModel(data, brain),
     carry: carryCards({ ...o, projects: data.projects, domains: data.domains, presence: m.presence }),
-    hello: !data.missing.includes('you') && !brain.some((d) => d.pageCount > 0) };
+    hello: !data.missing.includes('you') && !brain.some((d) => d.pageCount > 0),
+    first: firstShows(!data.missing.includes('you') && !brain.some((d) => d.pageCount > 0)) };
 }
 
 // ── The ask box ───────────────────────────────────────────────────────────
@@ -454,6 +456,7 @@ function paint(token) {
     else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork }); }
   }
   bind();
+  if (m.first) mountFirst({ domains: HM.yourDomains(homeCache.domains), askable: !!m.ask });
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 

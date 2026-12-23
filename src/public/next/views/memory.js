@@ -150,7 +150,7 @@ import {
 } from './projects/page.js';
 import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, connectChecklist, connectionNotice,
-  continuePrompt, nowCardRead, routeNoteNotices, needsItems, harnessPicks, surfacesOf, harnessState, harnessDoor,
+  nowCardRead, routeNoteNotices, needsItems, harnessPicks, surfacesOf, harnessState, harnessDoor,
   instructionFiles, wrongPlaceMessage, instructionsCountLine, needTitle, monogram, skillsFolders,
   harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
 } from './projects/model.js';
@@ -3567,7 +3567,7 @@ function noteDrawer(w = {}) {
     }),
     footer: {
       start: readonly ? [] : [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': newest.scope, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + newest.scope + '”)' } }],
-      end: [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }],
+      end: [{ kind: 'primary', label: 'Continue…', attrs: { 'data-continue': state.activeDomain + '/' + state.activeProject } }],
     },
     returnFocusTo: 'mem-ws-active',
   });
@@ -3731,7 +3731,7 @@ function saveDrawer(w) {
     body: saveDrawerBody(m),
     footer: {
       start: m.kept === 'full' && !readonly && s.stream && !prjPanel().at ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
-      end: backBtn(w).concat(isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
+      end: backBtn(w).concat(isLatest ? [{ kind: 'primary', label: 'Continue…', attrs: { 'data-continue': state.activeDomain + '/' + state.activeProject } }]
         : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }]),
     },
     returnFocusTo: 'prj-history-open',
@@ -3845,7 +3845,6 @@ function showPrjDrawer(which, token) {
   root.querySelectorAll('[data-prj-act]').forEach((b) => b.addEventListener('click', (e) => {
     const act = b.getAttribute('data-prj-act');
     if (teamPage.press(act, b, e)) { /* v4.19.0: accept, decline, give back, a held change */ }
-    else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
     else if (taskPress(act, b)) { /* v4.18.0: the task drawer's footer */ }
     else if (act === 'handoff-whole' && prjDrawerOpen) {
       // F52: the parts, or the whole text word for word, in the same drawer.
@@ -5527,7 +5526,6 @@ function wireProjects(token) {
     if (teamPage.press(act, b, e)) return;
     if (taskPress(act, b)) return;
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
-    if (act === 'copy-continue') { prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness'); return; }
     if (act === 'history-open') { showPrjDrawer({ kind: 'history' }, token); return; }
     if (act === 'documents-open') { prjOpenKit('documents', token); return; }
   });

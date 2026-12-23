@@ -26,7 +26,7 @@ export const SETUP_FLOWS = Object.freeze(['goals', 'connect', 'harness', 'custom
   // v4.20.0: one GitHub token (backup-token and sb-token lead to its row).
   'github-token',
   // v4.19.0: "Keep your computers in step"; a Team project (start, join, and leave or stop).
-  'lane', 'team', 'team-join', 'team-leave']);
+  'prepare', 'lane', 'team', 'team-join', 'team-leave']);
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
@@ -211,7 +211,7 @@ export function doorFix(target, said) {
  *   it    { id, fix, tool, reasonWord? }   cls: the item's need class
  */
 const KEPT_SETUP_ACTS = new Set(['sync', 'check']);
-const KEPT_PRJ_ACTS = new Set(['documents-open', 'budget-open', 'reload', 'copy-continue', 'history-open']);
+const KEPT_PRJ_ACTS = new Set(['documents-open', 'budget-open', 'reload', 'history-open']);
 export function needFix(it, domain, project, cls) {
   const a = it && it.fix && it.fix.attrs ? it.fix.attrs : {};
   if (KEPT_SETUP_ACTS.has(a['data-setup-act']) || KEPT_PRJ_ACTS.has(a['data-prj-act'])) return it.fix;

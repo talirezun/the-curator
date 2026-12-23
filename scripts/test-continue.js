@@ -62,7 +62,7 @@ try {
   ok(!/<img/.test(P.continueBody(s({ what: 'own', own: '</textarea><img>' }), now)), 'own words are escaped');
   // §4
   const ran = []; const inst = { value: '101' };
-  L.__setAgentLinksForTest({ platform: 'darwin', run: async (file, args) => { ran.push([file, args]); return { ok: true, out: inst.value + '\n' }; } });
+  L.__setAgentLinksForTest({ on: true, platform: 'darwin', run: async (file, args) => { ran.push([file, args]); return { ok: true, out: inst.value + '\n' }; } });
   ok(L.agentLink('claude-desktop', { text: 'a & b', folder: '/w/x y' }) === 'claude://code/new?q=a%20%26%20b&folder=%2Fw%2Fx%20y', 'Claude’s link, encoded');
   ok(L.agentLink('claude-code', { text: 'a', folder: '/w' }) === 'claude-cli://open?q=a&cwd=%2Fw' && L.agentLink('codex', { text: 'a', folder: '/w' }) === 'codex://new?prompt=a&path=%2Fw', 'the terminal’s and Codex’s');
   ok(['antigravity', 'constructor', '__proto__', null].every((id) => L.agentLink(id, { text: 'a', folder: '/w' }) === null), 'no link for anyone else');
@@ -71,15 +71,21 @@ try {
   ok([...can].join() === 'claude-desktop,codex' && ran[0][0] === '/usr/bin/osascript', 'offered only where its program is installed');
   ran.length = 0; await L.openAgent('codex', { text: 'hi', folder: '/w' });
   ok(ran.length === 1 && ran[0][0] === '/usr/bin/open' && ran[0][1].join('|') === '-b|com.openai.codex|codex://new?prompt=hi&path=%2Fw', 'handed to the one named program, no shell');
-  L.__setAgentLinksForTest({ platform: 'win32', run: async () => { throw new Error('must not run'); } });
+  L.__setAgentLinksForTest({ on: true, platform: 'win32', run: async () => { throw new Error('must not run'); } });
   ok((await L.openable(['codex'])).size === 0 && (await L.openAgent('codex', { text: 'a', folder: '/w' })).ok === false, 'Windows: Copy, until somebody has tried the links there');
+  // §4b THE SWITCH, as it ships (off until the owner tried the links by hand: decision 11)
+  ok(L.OPEN_WITH_WORDS === false, 'it ships switched off (when the links were tried by hand and it is true, turn this line)');
+  L.__setAgentLinksForTest({ platform: 'darwin', on: false, run: async () => { throw new Error('must not run'); } });
+  ok((await L.openable(['claude-desktop', 'claude-code', 'codex'])).size === 0 && (await L.openAgent('codex', { text: 'a', folder: '/w' })).ok === false, 'off: no agent opens, no program is asked');
+  const cp = P.continueBody(s({ facts: { ...facts, agents: agents.map((a) => ({ ...a, opens: false })) } }), now);
+  ok((cp.match(/data-ct-copy=/g) || []).length === 3 && !/data-ct-open|Open in|Enter/.test(cp) && /Paste the words into a new conversation in the folder/.test(words(cp)), 'off: everybody gets Copy, and the foot speaks of pasting only');
   // §5
   const { __setDomainsDirOverride } = await import('../src/brain/config.js'); __setDomainsDirOverride(domains);
   const ws = await import('../src/brain/working-state.js');
   await ws.createProject('museum', 'exhibit-site', {});
   const R = await import('../src/routes/continue.js');
   R.__setContinueFactsForTest(async () => ({ ...facts, folderPath: '/work/exhibit-site' }));
-  L.__setAgentLinksForTest({ platform: 'darwin', run: async (file, args) => { ran.push([file, args]); return { ok: true, out: '' }; } }); ran.length = 0;
+  L.__setAgentLinksForTest({ on: true, platform: 'darwin', run: async (file, args) => { ran.push([file, args]); return { ok: true, out: '' }; } }); ran.length = 0;
   const app = express(); app.use(express.json()); app.use('/api/continue', R.default);
   const srv = http.createServer(app); await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port; const u = `http://127.0.0.1:${port}/api/continue/museum/exhibit-site`;
@@ -105,6 +111,8 @@ try {
   await no({ ...good, agent: 'antigravity' }, {}, 'an agent without a link is refused');
   await no({ ...good, what: 'own', own: ' ' }, {}, 'an empty sentence is refused');
   ok((await post(good)).status === 200 && ran.length === 1 && decodeURIComponent(ran[0][1][2]).includes('may have stopped without warning'), 'the app’s own press opens Codex, with the words composed here');
+  L.__setAgentLinksForTest({ platform: 'darwin', on: false, run: async (file, args) => { ran.push([file, args]); return { ok: true, out: '' }; } });
+  await no(good, {}, 'switched off: even the app’s own press opens nothing');
   R.__resetTicketsForTest(); await no(good, {}, 'a ticket that has ended is refused');
   await new Promise((r) => srv.close(r));
   const server = readFileSync(new URL('../src/server.js', import.meta.url), 'utf8');

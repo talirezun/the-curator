@@ -51,6 +51,7 @@ import { setupFigure, shouldAutoOpen, planModel, allItems, OVERVIEW_POLL_MS, ove
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
 import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../../shared/words.js';
+import { mountProofs } from './proof/wire.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
 import { listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
@@ -1440,7 +1441,7 @@ function needView(line) {
   const name = line ? line.title : n.key.split(/[:/]/).pop();
   const own = { folder: n.cls === 'copy' ? 'Another copy of ' + name + ' is on this computer.' : name + ' has no folder on this computer yet.', instructions: name + ': its agent instructions', skills: name + ': its Curator skills' };
   const d = n.doneId ? S.done.find((x) => x.id === n.doneId) : null;
-  const done = d && d.kind === 'ready' ? { id: d.id, text: d.text, undo: d.runIds.length > 0 } : null;
+  const done = d && d.kind === 'ready' ? { id: d.id, text: d.text, undo: d.runIds.length > 0, ...(d.agent ? { proof: String(d.agent).replace(/^harness:/, '') } : {}) } : null;
   const settled = !done && needFlowOpen() && typeof S.flow.mod.settled === 'function' && S.flow.mod.settled(S.flow.st) === true;
   const unset = n.flow === 'folder' && n.cls !== 'copy' && !n.title;
   const ended = { folder: n.cls === 'copy' ? name + '’s folder is chosen. The other copy is not asked about again.' : name + '’s folder is set.', instructions: name + ': its agent instructions are up to date.', skills: name + ': its Curator skills are up to date.' };
@@ -1512,7 +1513,7 @@ function composePanel() {
   }
   const p = pageNow(m, place);
   // An outcome stands at its own branch, and all of this visit's under What is left.
-  const done = place.row === 'left' ? withTry(S.done) : doneLines().filter((d) => !d.at || d.at === place.row);
+  const done = place.row === 'left' ? withTry(S.done) : withTry(doneLines()).filter((d) => !d.at || d.at === place.row);
   if (S.form) {
     return widePanelHtml(m, { checking, tree: tree(), title: p.title, sub: p.sub, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body, tech: p.tech });
   }
@@ -1575,7 +1576,7 @@ function pageNow(m, place) {
 /** This visit's outcome lines, less the one the need's own card says. */
 const doneLines = () => (S.need && S.need.doneId && S.page && S.page.key === S.need.key ? S.done.filter((d) => d.id !== S.need.doneId || d.kind !== 'ready') : S.done);
 /** v4.22.0 (C1 F4): "Codex connected" says what comes next until it has asked The Curator something (the overview's `tryIt`); then it is only connected. */
-const withTry = (list) => list.map((d) => { const it = d.agent && d.kind === 'ready' ? (findItem(S.overview, d.agent) || {}).item : null; return it && it.tryIt ? Object.assign({}, d, { text: d.text + '. ' + it.tryIt.text }) : d; });
+const withTry = (list) => list.map((d) => (d.agent && d.kind === 'ready' ? Object.assign({}, d, { proof: String(d.agent).replace(/^harness:/, '') }) : d));
 /**
  * Narrow becomes wide, or wide narrow: the open step is the SAME piece of the
  * page in both, so it is moved, not drawn again. What was typed in it (a token
@@ -1603,6 +1604,7 @@ let pendingFocus = null;
 function render() {
   const d = dock();
   if (!d || !S.open) return;
+  queueMicrotask(mountProofs);
   syncPreview();
   ensureBranch();
   const active = document.activeElement;

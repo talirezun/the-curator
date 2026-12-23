@@ -23,11 +23,9 @@ import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { patchInPlace } from '../../../shared/morph.js';
 import { drawerContent, drawerNote } from '../../../shared/drawer.js';
 import { renderMarkdown } from '../../../shared/markdown.js';
-import { writeClipboard } from '../../../shared/copy.js';
 import { showToast } from '../../../shared/toast.js';
 import { CHANGED } from '../../../shared/changed.js';
 import { isHidden } from '../../../shared/while-visible.js';
-import { continuePrompt } from '../../projects/model.js';
 import * as WM from './model.js';
 
 function esc(s) {
@@ -46,7 +44,7 @@ function projectHtml(r, i) {
     + '<div class="wk-name"><strong>' + esc(r.project) + '</strong>' + (r.two ? '<span>domain ' + esc(r.domain) + '</span>' : '') + '<span>' + esc(r.line) + '</span></div>'
     + '<div class="wk-boxes" role="img" aria-label="' + esc(r.spoken) + '">' + r.boxes.map(boxHtml).join('') + '</div>'
     + '<div class="wk-end">' + (who ? '<span class="wk-using" title="' + esc(who) + '">' + r.using.slice(0, 2).map((u) => monoTile(u.mono)).join('') + (r.using.length > 2 ? '<span aria-hidden="true">+' + (r.using.length - 2) + '</span>' : '') + '<span class="visually-hidden">' + esc(who) + ' </span>' + IN_USE_NOW + '</span>' : '')
-      + iconButton({ icon: 'copy', label: 'Copy the “continue” prompt for ' + r.project, id: 'wk-copy-' + i, attrs: { 'data-wk-act': 'copy', 'data-wk-i': i } })
+      + iconButton({ icon: 'handoff', label: 'Continue ' + r.project + '…', id: 'wk-copy-' + i, attrs: { 'data-continue': r.domain + '/' + r.project } })
       + iconButton({ icon: 'chev', label: 'Open project ' + r.project, id: 'wk-open-' + i, attrs: { 'data-wk-act': 'open', 'data-wk-i': i } }) + '</div></li>';
 }
 
@@ -206,12 +204,6 @@ function press(e) {
     case 'ask': ctx.go('ask'); return;
     case 'add': ctx.go('add'); return;
     case 'open': { const r = data.rows[i]; if (r) ctx.go('open', { domain: r.domain, project: r.project }); return; }
-    case 'copy': {
-      const r = data.rows[i];
-      if (r) writeClipboard(continuePrompt(r.domain, r.project)).then((ok) => showToast(ok ? { key: 'wk-copy', tone: 'neutral', title: 'Copied', lines: ['Paste it into your agent harness to continue project ' + r.project + '.'] }
-        : { key: 'wk-copy', tone: 'attention', title: 'Couldn’t copy', lines: ['Open project ' + r.project + ' and copy the prompt there.'] }));
-      return;
-    }
     case 'read': { const s = data.list.saves[i]; if (s) readSave(btn, s); return; }
     case 'step': pickDay(WM.dayPlus(data.day, Number(btn.getAttribute('data-wk-by')))); return;
     case 'all': view.all = true; paint(); return;

@@ -12,7 +12,8 @@ import { flow as backupConnect } from './backup-connect.js';
 import { flow as undo } from './undo.js';
 import { flow as instructionsAll } from './instructions-all.js';
 import { flow as fixAll } from './fix-all.js';
-import { flow as orchestrate } from './orchestrate.js';
+import { flow as orchestrate } from './orchestrate-start.js';
+import { flow as prepare } from './prepare.js';
 import { flow as remove } from './remove.js';
 import { flow as lane } from './lane.js';
 import { flow as team, leaveFlow as teamLeave } from './team.js';
@@ -30,6 +31,8 @@ export const FLOWS = Object.freeze({
   'instructions-all': instructionsAll, 'fix-all': fixAll,
   // v4.18.0 (contract §7): Orchestrate this project (who plans, who builds).
   orchestrate,
+  // v4.24.0: a project's folder prepared in one press.
+  prepare,
   // v4.18.0 (P8b): Remove from this computer (the agent's item, level 2).
   remove,
   // v4.18.0: "Keep your computers in step" turned on again from Backup (the consent card).

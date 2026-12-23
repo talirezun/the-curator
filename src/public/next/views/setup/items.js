@@ -69,6 +69,10 @@ export function drillModel(ans) {
     if (pm && r.id === 'folder' && r.state === 'ready' && !r.act) {
       r.act = { words: 'Change…', target: { section: 'agents-brain', item: ans.id, flow: 'folder', args: { domain: pm[1], project: pm[2] } } };
     }
+    // v4.24.0: no folder yet: its one press is the folder AND the files in it, one after the other (flows/prepare.js).
+    if (pm && r.id === 'folder' && r.act && r.act.target && r.act.target.flow === 'folder' && r.state !== 'ready') {
+      r.act = { ...r.act, words: 'Prepare the folder…', target: { ...r.act.target, flow: 'prepare' } };
+    }
     // How a thing travels is shown only when it travels (git, The Curator).
     if (r.route && r.route.route === 'here') r.route = null;
   }

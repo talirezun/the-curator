@@ -153,6 +153,8 @@ const PORT = process.env.PORT || 3333;
 // static files and every guard. Two spellings of one rule: `frame-ancestors`
 // is what today's browsers read, X-Frame-Options what older ones know. The
 // policy names nothing else on purpose: this is not a content policy.
+// "Continue…" needs it too: a page that lays an invisible frame over its own
+// button would borrow the person's press, and that press carries our Origin.
 app.use((_req, res, next) => {
   res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
   res.setHeader('X-Frame-Options', 'DENY');
@@ -168,10 +170,6 @@ app.use((_req, res, next) => {
 // If-None-Match itself. Static files are not touched — `max-age=0` with an
 // ETag is what refreshes a browser tab after an update.
 app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
-
-// v4.24.0: no web page may show The Curator inside itself. A page that lays an invisible frame over its own button would
-// borrow the person's press, and that press carries this app's own Origin, so no guard below could tell it apart.
-app.use((_req, res, next) => { res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Content-Security-Policy', "frame-ancestors 'none'"); next(); });
 
 // Raised from the 100kb default so a large Health batch plan (the broken-link /
 // orphan apply endpoints POST the full plan as JSON — 1000+ entries on a mature

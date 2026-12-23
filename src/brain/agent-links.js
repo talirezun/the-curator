@@ -27,6 +27,12 @@ export const AGENT_LINKS = Object.freeze({
   'claude-code': Object.freeze({ app: 'Claude Code', bundle: 'com.anthropic.claude-code-url-handler', max: 5000, link: (text, folder) => 'claude-cli://open?' + q({ q: text, cwd: folder }) }),
   codex: Object.freeze({ app: 'Codex', bundle: 'com.openai.codex', max: 14000, link: (text, folder) => 'codex://new?' + q({ prompt: text, path: folder }) }),
 });
+/**
+ * THE SWITCH. Off: nobody has yet seen with their own eyes that Claude and Codex only TYPE the words (decision 11: Copy
+ * where a link is unproven), so every agent is offered Copy and nothing here opens a program. The check by hand is in
+ * the handoff (continue/REPORT.md, "BY HAND"); after it, true is the whole change. test-continue.js holds both positions.
+ */
+export const OPEN_WITH_WORDS = false;
 const own = (id) => (typeof id === 'string' && Object.hasOwn(AGENT_LINKS, id) ? AGENT_LINKS[id] : null);
 
 /** The folder may stand in a link: absolute, no "..", no control or direction characters. */
@@ -41,13 +47,13 @@ export function agentLink(id, { text, folder }) {
 
 // The two programs, by absolute path. A test puts its own in place, so no suite ever opens an app.
 const real = (file, args) => new Promise((resolve) => execFile(file, args, { shell: false, timeout: 10_000, maxBuffer: 64 * 1024 }, (err, out) => resolve({ ok: !err, out: String(out || '') })));
-let run = real; let platform = process.platform;
-export function __setAgentLinksForTest(o) { run = (o && o.run) || real; platform = (o && o.platform) || process.platform; }
+let run = real; let platform = process.platform; let on = OPEN_WITH_WORDS;
+export function __setAgentLinksForTest(o) { run = (o && o.run) || real; platform = (o && o.platform) || process.platform; on = o && typeof o.on === 'boolean' ? o.on : OPEN_WITH_WORDS; }
 
 /** Which of these agents' programs are installed here. Asks macOS for the program of a bundle id; opens nothing. */
 export async function openable(ids) {
   const list = [...new Set(ids)].filter(own);
-  if (platform !== 'darwin' || !list.length) return new Set();
+  if (!on || platform !== 'darwin' || !list.length) return new Set();
   // A test server, or a copy of this app, must never reach the person's real programs.
   if (run === real && process.env.CURATOR_TEST_USER_DATA_DIR) return new Set(String(process.env.CURATOR_TEST_AGENT_LINKS || '').split(',').filter((x) => list.includes(x)));
   const script = 'function run(b){ObjC.import("AppKit");const w=$.NSWorkspace.sharedWorkspace;return b.map(x=>w.URLForApplicationWithBundleIdentifier(x).isNil()?"0":"1").join("")}';
@@ -59,7 +65,7 @@ export async function openable(ids) {
 /** Hand the link to its one program. → { ok } ; the text is typed there, and nothing is sent. */
 export async function openAgent(id, { text, folder }) {
   const link = agentLink(id, { text, folder });
-  if (platform !== 'darwin' || !link) return { ok: false };
+  if (!on || platform !== 'darwin' || !link) return { ok: false };
   if (run === real && process.env.CURATOR_TEST_USER_DATA_DIR) return { ok: true, test: true };
   const r = await run('/usr/bin/open', ['-b', AGENT_LINKS[id].bundle, link]);
   return { ok: r.ok };
