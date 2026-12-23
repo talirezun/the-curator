@@ -20,10 +20,8 @@
 }
 .dmp-goes-label {
   margin-right: var(--space-2);
-  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
+  color: var(--text-2);
 }
 .dmp-goes-link {
   appearance: none;
@@ -74,10 +72,8 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0 0 var(--space-5);
-  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
+  color: var(--text-2);
 }
 .dmp-sub { margin: var(--space-4) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
 
@@ -113,7 +109,7 @@
 .dmp-stack { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .dmp-card {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface);
   overflow: hidden;
 }

@@ -2619,6 +2619,7 @@
    the parent is gone) is a warning, so it is unfolded and amber, the
    attention pair every caution uses. */
 .trash-list { margin: 0; padding: 0; list-style: none; }
+.trash-row + .trash-row { border-top: 1px solid var(--border-subtle); }
 .trash-status,
 .trash-error {
   margin-top: var(--space-3);
@@ -2683,9 +2684,7 @@
 .trash-del-label {
   display: block;
   margin: var(--space-6) 0 var(--space-2);
-  font-size: var(--text-xs);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   color: var(--text-2);
 }
 .trash-del-label .trash-name { text-transform: none; letter-spacing: 0; }
@@ -2793,7 +2792,7 @@
 .stg-lede-text { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
 .stg-card {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface);
   overflow: hidden;
   min-width: 0;

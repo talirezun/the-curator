@@ -218,9 +218,7 @@
 /* ── Main header ──────────────────────────────────────────────────────── */
 
 .dm-path-eyebrow {
-  font: var(--type-eyebrow);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-2);
   margin-bottom: 6px;
 }
@@ -910,9 +908,7 @@
 .dm-lc-label {
   display: block;
   margin: 14px 0 5px;
-  font-size: var(--text-xs);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   color: var(--text-2);
 }
 .dm-lc-optional { text-transform: none; letter-spacing: 0; }

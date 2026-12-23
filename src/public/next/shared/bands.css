@@ -60,9 +60,9 @@
 .kit-band-cell { padding: var(--space-8) var(--space-10); min-width: 0; }
 .kit-band-cell + .kit-band-cell { border-left: 1px solid var(--border-subtle); }
 .kit-band-visual { overflow-x: auto; }
-.kit-band-fig-label { margin: 0; font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.kit-band-fig-label { margin: 0; font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2); }
 .kit-band-fig-value { margin: var(--space-4) 0 0; font: var(--weight-semibold) var(--text-2xl)/1.1 var(--font-sans); letter-spacing: -0.02em; color: var(--text); }
-.kit-band-eyebrow { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-5); font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.kit-band-eyebrow { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-5); font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2); }
 /* Release 6.1: a short list beside the visual ("Who resumes from it"). */
 .kit-band-glance.kit-band-glance-aside { grid-template-columns: minmax(0, 2.4fr) minmax(220px, 1fr); }
 .kit-band-aside-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }

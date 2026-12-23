@@ -9437,7 +9437,7 @@ function trashEntryOf(kind, id) {
 
 function renderTrash() {
   const body = trashSectionHtml(
-    { data: state.trash, error: state.trashError, action: state.trashAction, outcome: state.trashOutcome },
+    { data: state.trash, error: state.trashError, action: state.trashAction, outcome: state.trashOutcome, all: state.trashAll, find: state.trashFind },
     {
       nowMs: Date.now(),
       trashIconHtml: icon('trash', 13),
@@ -9530,6 +9530,15 @@ async function runTrashDelete(token) {
 
 function wireTrashListeners() {
   const token = myMountToken;
+  const all = document.getElementById('trash-all');
+  if (all) all.addEventListener('click', () => { state.trashAll = true; state.trashFind = ''; render(token); focusSettingsEl('trash-find', false); });
+  const find = document.getElementById('trash-find');
+  if (find) find.addEventListener('input', () => {
+    const at = find.selectionStart;
+    state.trashFind = find.value; render(token);
+    const again = document.getElementById('trash-find');
+    if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(at, at); } catch { /* type=search */ } }
+  });
   document.querySelectorAll('.trash-row').forEach((row) => {
     const kind = row.getAttribute('data-trash-kind');
     const id = row.getAttribute('data-trash-id');

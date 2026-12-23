@@ -268,7 +268,7 @@
 .syn-alert { min-width: 0; }
 .syn-card {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface);
   overflow: hidden;
 }

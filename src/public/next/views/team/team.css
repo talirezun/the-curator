@@ -45,8 +45,7 @@
 .tb-th {
   padding: var(--space-6) var(--space-8) var(--space-5);
   text-align: left; vertical-align: bottom;
-  font: var(--weight-medium) var(--text-xs)/1.35 var(--font-mono);
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2);
   border-bottom: 1px solid var(--border-subtle);
 }
 /* v4.11.2 (gate F5): an ⓘ in a column head does not grow the line, so its
@@ -116,8 +115,7 @@
 .tb-sec { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .tb-sec-head {
   display: flex; align-items: center; gap: var(--space-3); margin: 0;
-  font: var(--weight-medium) var(--text-xs)/1.35 var(--font-mono);
-  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2);
 }
 
 /* ── Who wrote it ───────────────────────────────────────────────────── */

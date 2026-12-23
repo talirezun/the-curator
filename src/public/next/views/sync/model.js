@@ -436,35 +436,27 @@ export function backupRows(f, now, { auto = null } = {}) {
       id: 'originals', icon: 'source',
       title: plural(o.count, 'original file', 'original files') + (o.count === 1 ? ' is' : ' are') + ' only on this computer',
       // H9 (fix round 2): the row's plain verdict — where they are and what a
-      // lost disk means — beside ○ Not in the backup · See which files.
+      // lost disk means — beside ○ Not in the backup.
       // The title says where they are; the drawer, that the full text kept from them is backed up.
       meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'a lost disk loses them',
       wrapMeta: true,
       mark: { kind: 'off', word: 'Not in the backup' },
-      link: BACKUP_VERBS.SEE_WHICH_FILES,
       opens: true,
     });
   }
-  // Fix round 1 (cold gate 3): automatic backup is said on the page itself —
-  // its own row (On / Off / Paused, the one line), opening the switch.
+  // Automatic backup: its switch stands in its row (v4.24.0); On and Off are the switch's, so only a pause has a mark.
   if (auto && typeof auto.enabled === 'boolean') {
-    rows.push({
-      id: 'auto', icon: 'clock',
-      title: 'Automatic backup',
-      meta: auto.short || auto.sub,
-      // Re-audit F6: a pause's reason is a sentence a person needs — said in full.
-      wrapMeta: !!auto.why,
-      mark: auto.paused ? { kind: 'needs-you', word: 'Paused' } : auto.enabled ? { kind: 'ready', word: 'On' } : { kind: 'off', word: 'Off' },
-      opens: true,
-    });
+    rows.push({ id: 'auto', icon: 'clock', title: AUTO_BACKUP_WORDS.title, meta: auto.sub, wrapMeta: true, info: 'auto', switchOn: auto.enabled,
+      mark: auto.paused ? { kind: 'needs-you', word: 'Paused' } : null });
   }
   const t = tokenMark(f, now);
   rows.push({
-    id: 'connection', icon: 'key',
+    id: 'connection', icon: 'git',
     title: 'Connection',
     // The branch, the folder's path and the file count are the drawer's facts.
     meta: f.repo,
-    mark: { kind: t.kind, word: t.word },
+    // Its GitHub token's one home is Setup › GitHub access: it is said here only when it does not work.
+    mark: t.kind === 'error' ? { kind: t.kind, word: t.word } : null,
     opens: true,
   });
   return rows;
@@ -592,7 +584,6 @@ export function connectionFacts(f) {
  */
 export const AUTO_BACKUP_WORDS = Object.freeze({
   title: AUTO_BACKUP,
-  on: 'Every 15 min, this computer only',
   off: 'Off on this computer — every backup is a press of Back up now',
   paused: 'Automatic backup paused · Back up now to decide',
   failed: 'The last automatic backup failed · Back up now to see why',
@@ -616,9 +607,7 @@ export function autoBackupModel(a, now = Date.now()) {
   // A5 (never-hide): a pause says WHY in Simple — the refusal's own sentence.
   const why = kind === 'paused' && typeof a.pausedWhy === 'string' && a.pausedWhy.trim() ? a.pausedWhy.trim() : '';
   if (a.enabled && why) sub = 'Automatic backup paused — ' + why;
-  // On and well: the page's row says what it does; when it last ran is in the switch's drawer.
-  const short = a.enabled && (!kind || kind === 'sent' || kind === 'nothing') ? AUTO_BACKUP_WORDS.on : '';
-  return { enabled: a.enabled, sub, short, paused: a.enabled && (kind === 'paused' || kind === 'failed'), why };
+  return { enabled: a.enabled, sub, paused: a.enabled && (kind === 'paused' || kind === 'failed'), why };
 }
 
 /**

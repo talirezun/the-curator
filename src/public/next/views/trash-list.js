@@ -33,6 +33,10 @@
 import { formatAge } from '../shared/age.js';
 import { fmtSize } from '../shared/format.js';
 import { row } from '../shared/row.js';
+import { allButton, found, searchField } from '../shared/short-list.js';
+
+/** How many items stand on the page before "All n". */
+const FIRST_ITEMS = 6;
 // v3.99.2: an error sentence the host made with net.js's plainError carries its
 // technical detail; errorDetailHtml prints it under the sentence (visible,
 // muted, selectable). net.js is DOM-free, so this module still imports in Node.
@@ -198,7 +202,7 @@ export function trashRowHtml(e, opts = {}) {
 
 /**
  * THE SECTION BODY. `ts`:
- *   { data: GET /api/trash payload | null, error, action, outcome }
+ *   { data: GET /api/trash payload | null, error, action, outcome, all?, find? }
  * `opts` as trashRowHtml, plus `loadingHtml` for the not-yet-loaded state.
  */
 export function trashSectionHtml(ts, opts = {}) {
@@ -213,10 +217,15 @@ export function trashSectionHtml(ts, opts = {}) {
   if (!t.data) return outcome + (opts.loadingHtml || '');
   const entries = Array.isArray(t.data.entries) ? t.data.entries : [];
   if (!entries.length) return outcome + '<div class="stg-card trash-empty">Nothing in the trash.</div>';
+  // Short (v4.24.0): the newest few, and "All n ›"; whole, under a search field. An item whose card is open is always there.
+  const many = entries.length > FIRST_ITEMS + 2;
+  const acting = (e) => !!t.action && t.action.kind === e.kind && t.action.id === e.id;
+  const list = !many ? entries : t.all ? entries.filter((e) => acting(e) || found([e.name || e.id, e.displayName, kindWords(e)].join(' '), t.find)) : entries.filter((e, i) => i < FIRST_ITEMS || acting(e));
   return outcome +
-    '<ul class="stg-card trash-list" aria-label="' + escapeHtml(plural(entries.length, 'item', 'items') + ' in the trash') + '">' +
-      entries.map((e) => trashRowHtml(e, { ...opts, action: t.action })).join('') +
-    '</ul>';
+    (many && t.all ? searchField({ id: 'trash-find', label: 'Find in the trash', value: t.find || '' }) : '') +
+    '<div class="stg-card"><ul class="trash-list" aria-label="' + escapeHtml(plural(entries.length, 'item', 'items') + ' in the trash') + '">' +
+      list.map((e) => trashRowHtml(e, { ...opts, action: t.action })).join('') +
+    '</ul>' + (many && !t.all ? allButton(entries.length, { id: 'trash-all', what: 'in the trash' }) : '') + (list.length ? '' : '<p class="trash-empty">Nothing in the trash has these words.</p>') + '</div>';
 }
 
 /** Where the trash is, what each item holds and where it goes back to: precise text, for the page's ⓘ (views/settings.js). '' while it is empty or unread. */

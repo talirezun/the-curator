@@ -19,6 +19,7 @@ import { notSentHtml } from './net.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
+import { allButton, found, searchField, shortOf } from '../../shared/short-list.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP, SKILLS_OLDER } from '../../shared/words.js';
 import { itemName, leftTitle, leftSentence, namesOf, filesSentence, labelOfHarness } from './left.js';
@@ -300,21 +301,35 @@ export function whenOf(iso, now = Date.now()) {
   const at = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
   return ago === 0 ? 'Today, ' + at : ago === 1 ? 'Yesterday, ' + at : t.getDate() + ' ' + MONTHS[t.getMonth()];
 }
-/** The runs as rows. `skip`: runs this visit's outcome lines already say, with their own Undo (the wide form shows both together). */
-export function recentRowsHtml(runs, skip) {
-  const all = Array.isArray(runs) ? runs : [];
+/** One run of Setup, in words: { id, title, sub, when, undone }. Pure. */
+function runWords(r, all) {
   // v4.19.0: a press in a Team project is undone by its own route; its Undo is a run of its own that names it.
-  const putBack = (r) => r.undone === true || (r.kind === 'team' && all.some((u) => u && u.kind === 'undo' && u.undoes === r.runId && u.complete === true));
-  const list = all.filter((r) => r && r.kind !== 'undo' && !(skip && skip.has(r.runId)));
-  return list.length ? '<ul class="su-list su-list-flat">' + list.map((r) => {
-    const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
-    // v4.18.0 (P8b): a Remove is ONE change to the person ("Removed The Curator from Claude Code’s settings").
-    const rm = r.kind === 'remove' && Array.isArray(r.harnesses) && r.harnesses[0] ? 'Removed The Curator from ' + labelOfHarness(r.harnesses[0]).replace(/\s*\([^)]*\)\s*$/, '') + '’s settings' : '';
-    const title = rm || what[0] || 'Setup changed something here';
-    const undone = putBack(r);
-    const where = r.kind === 'team' ? teamProjectOf(r) : '';
-    const sub = (where ? TEAM_SETUP.recentWhere(where) + ' · ' : '') + (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (undone ? 'put back' : whenOf(r.at) || 'Undo works for 30 days');
-    return '<li class="su-fact">' + markerShape(undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(title) + '</span><span class="su-li-s">' + esc(sub) + '</span></span>' +
-      (undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', id: 'su-recent-' + idOf(r.runId), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.runId } })) + '</li>';
-  }).join('') + '</ul>' : '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
+  const undone = r.undone === true || (r.kind === 'team' && all.some((u) => u && u.kind === 'undo' && u.undoes === r.runId && u.complete === true));
+  const what = (r.items || []).filter((i) => i && ['written', 'created', 'removed'].includes(i.outcome)).map((i) => (i.words && i.words.simple) || i.display || 'A change');
+  // v4.18.0 (P8b): a Remove is ONE change to the person ("Removed The Curator from Claude Code’s settings").
+  const rm = r.kind === 'remove' && Array.isArray(r.harnesses) && r.harnesses[0] ? 'Removed The Curator from ' + labelOfHarness(r.harnesses[0]).replace(/\s*\([^)]*\)\s*$/, '') + '’s settings' : '';
+  const where = r.kind === 'team' ? teamProjectOf(r) : '';
+  return { id: r.runId, undone, when: whenOf(r.at), title: rm || what[0] || 'Setup changed something here',
+    sub: (where ? TEAM_SETUP.recentWhere(where) + ' · ' : '') + (!rm && what.length > 1 ? 'and ' + (what.length - 1) + ' more · ' : '') + (undone ? 'put back' : whenOf(r.at) || 'Undo works for 30 days') };
+}
+/**
+ * What Setup changed lately. `skip`: runs this visit's outcome lines already say, with their own Undo.
+ * Short (`all` false, v4.24.0): the newest few, equal ones as one line with their number, and "All n ›"; whole: every
+ * run with its own Undo, under a search field once there are many (`find` = what stands in it).
+ */
+export function recentRowsHtml(runs, skip, o) {
+  const x = o || {};
+  const every = Array.isArray(runs) ? runs : [];
+  const list = every.filter((r) => r && r.kind !== 'undo' && !(skip && skip.has(r.runId))).map((r) => runWords(r, every));
+  if (!list.length) return '<p class="su-card-s">Nothing Setup changed on this computer in the last 30 days.</p>';
+  const rowHtml = (r, n) => '<li class="su-fact">' + markerShape(r.undone ? 'off' : 'ready', 16) + '<span class="su-li-text"><span class="su-li-t">' + esc(r.title) + '</span><span class="su-li-s">' + esc(n > 1 ? n + ' times' + (r.when ? ' · last ' + r.when.charAt(0).toLowerCase() + r.when.slice(1) : '') : r.sub) + '</span></span>' +
+    (n > 1 ? '' : r.undone ? '<span class="su-li-word">Undone</span>' : button({ kind: 'secondary', size: 'sm', label: 'Undo', id: 'su-recent-' + idOf(r.id), attrs: { 'data-su-act': 'undo-run', 'data-su-value': r.id } })) + '</li>';
+  const ul = (inner, more) => '<div class="su-list su-list-flat"><ul class="su-list-in">' + inner + '</ul>' + (more || '') + '</div>';
+  if (x.all === true) {
+    const shown = list.filter((r) => found(r.title + ' ' + r.sub, x.find));
+    return (list.length > 8 ? searchField({ id: 'su-find-recent', label: 'Find a change', value: x.find || '', attrs: { 'data-su-filter': 'recent' } }) : '') +
+      (shown.length ? ul(shown.map((r) => rowHtml(r, 1)).join('')) : liveLine('su-card-s', 'No change has these words.', 'status'));
+  }
+  const short = shortOf(list, { keyOf: (r) => (r.undone ? 'undone ' : '') + r.title });
+  return ul(short.rows.map((g) => rowHtml(g.item, g.n)).join(''), short.more ? allButton(short.total, { id: 'su-recent-all', what: 'recent changes', attrs: { 'data-su-act': 'open-line', 'data-su-value': 'recent' } }) : '');
 }

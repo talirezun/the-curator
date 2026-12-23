@@ -454,7 +454,7 @@ export function closeSetup(o) {
   S.open = false; S.view = null;
   // The outcome lines live while Setup is open; after that, Undo is in Recent changes.
   S.page = null; S.card = null; S.done = []; S.need = null; S.lane = null; S.land = null; S.away = false;
-  S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; S.grab = false; S.arrival = null;
+  S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; delete S.filter.recent; S.grab = false; S.arrival = null;
   paintForm();   // before the focus goes back: nothing in an inert page can take it
   d.hidden = true;
   d.innerHTML = '';
@@ -1045,7 +1045,7 @@ async function openLine(key, o) {
   S.card = null; S.view = null; S.dm = null; S.settling = false; S.land = null;
   if (S.need && S.need.key !== k) S.need = null;
   // What else is left (the narrow form's line under its card), and Recent changes.
-  if (k === 'left' || k === 'recent') { S.page = { kind: k }; S.runs = null; render(); focusId('su-level-back'); return; }
+  if (k === 'left' || k === 'recent') { delete S.filter.recent; S.page = { kind: k }; S.runs = null; render(); focusId('su-level-back'); return; }
   S.page = { kind: 'item', key: k };
   S.dmAsking = k;
   // Picture 09: an agent Setup cannot connect by itself — its entry is read now, so the copy press writes at once.
@@ -1569,7 +1569,7 @@ function pageNow(m, place) {
     const html = needFlowOpen() && need ? needCardHtml(need, { flowHtml: flowNow(), flow: step.id }) : S.form ? wideFlowHtml(step.id, flowNow(), back) : stepFrame(step.id, flowNow());
     return page(title, S.form || pg.kind !== 'section' ? html : sectionPageHtml(pg.section, 'flow', html), { sub, ...(step.id === 'phone' ? { sign: placeSign('phone', { size: 18 }) } : {}), ...(S.form ? {} : { door: '' }) });
   }
-  if (pg.kind === 'recent') return page(LEVEL_TEXT.recent, S.runs === null ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentRowsHtml(S.runs));
+  if (pg.kind === 'recent') return page(LEVEL_TEXT.recent, S.runs === null ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentRowsHtml(S.runs, null, { all: true, find: S.filter.recent || '' }));
   if (pg.kind === 'left' || pg.kind === 'fixall') return page(TREE_WORDS.left, leftHtml(m, Object.assign(card, { settling: S.settling, done: S.done, seen: S.seen ? [S.seen] : [], runs: S.runs })));
   if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
