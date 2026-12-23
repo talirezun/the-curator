@@ -18,7 +18,7 @@
 // Reads only: no write, no AI call, no request.
 
 import * as llm from './llm.js';
-import { currentResult, buildFailure, roundOf } from './model-results.js';
+import { currentResult, buildFailure, roundOf, resultsOfRound } from './model-results.js';
 import { APP_CONTEXT_FLOOR_BUILD_TOKENS } from './openrouter-eligibility.js';
 import { typicalAnswerRange } from '../public/next/views/chat/model.js';
 import { answerCostUsd } from '../public/next/shared/answer-price.js';
@@ -244,6 +244,8 @@ function comparedRows(rows, value) {
 /**
  * Two or three good choices, with their word. Where a round compared models on the same articles or
  * questions, it decides: the best, the fastest and the cheapest of those that are not far behind it.
+ * Measured against EVERY model of the round, also those this person has no key for: with a Google key
+ * alone, 39 of 100 facts is not "the most".
  * Without one, the standing order (GOOD), and no word but the calculated "Cheapest".
  */
 function goodChoices(rows, job) {
@@ -251,16 +253,20 @@ function goodChoices(rows, job) {
   const value = (r) => (job === 'build' ? r.facts : r.right);
   const compared = comparedRows(usable, value);
   if (compared.length) {
-    const best = compared.reduce((a, b) => (value(b) > value(a) ? b : a));
-    const near = compared.filter((r) => value(r) >= value(best) * (job === 'build' ? 0.4 : 0.8));
+    const all = resultsOfRound(compared[0].round, job).filter((x) => isNum(job === 'build' ? x.facts : x.right));
+    const top = Math.max(...all.map((x) => (job === 'build' ? x.facts : x.right)));
+    const share = job === 'build' ? 0.4 : 0.8;
+    const best = compared.find((r) => value(r) >= top) || null;
+    const near = compared.filter((r) => value(r) >= top * share);
+    const quickest = Math.min(...all.filter((x) => (job === 'build' ? x.facts : x.right) >= top * share && isNum(x.seconds)).map((x) => x.seconds));
     const timed = near.filter((r) => isNum(r.seconds));
-    const fast = timed.length ? timed.reduce((a, b) => (b.seconds < a.seconds ? b : a)) : null;
-    const cheap = near.slice().sort(byPrice)[0];
+    const fast = timed.find((r) => r.seconds <= quickest) || null;
+    const cheap = near.length > 1 ? near.slice().sort(byPrice)[0] : null;
     const out = [];
     for (const [r, word] of [[best, job === 'build' ? 'Keeps the most facts' : 'Most right answers'], [fast, 'Fastest'], [cheap, 'Cheapest']]) if (r && !out.some((x) => x.id === r.id)) out.push({ ...r, word });
     // One model may be two of these: the next best fills the place, without a word.
     for (const r of near.slice().sort((a, b) => value(b) - value(a))) if (out.length < 3 && !out.some((x) => x.id === r.id)) out.push({ ...r, word: '' });
-    return out;
+    if (out.length) return out;
   }
   const pool = GOOD[job].map((id) => usable.find((r) => r.id === id)).filter(Boolean);
   if (!pool.length) return [];

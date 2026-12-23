@@ -171,6 +171,12 @@ console.log('§5 words belong to a test');
 ok(B.picks.map((p) => [p.label, p.word, p.facts].join('|')).join() === 'Haiku 5.5|Keeps the most facts|88,Flash Lite 3.5|Fastest|39', '★ building: the two that were compared, each with its word', J(B.picks));
 ok(A.picks.length <= 3 && A.picks.some((p) => p.word === 'Cheapest') && A.picks.every((p) => p.word !== 'Most complete'), 'Ask: "Most complete" was Flash 3.7\'s and does not stand for 3.8', J(A.picks.map((p) => [p.label, p.word])));
 {
+  setCfg({ geminiApiKey: 'fixture-gemini-key', activeProvider: 'gemini' });
+  const g = (await models(`?job=build&domain=${D}`)).build.picks;
+  ok(g.length === 1 && g[0].id === 'gemini-3.5-flash-lite' && g[0].word === 'Fastest', '★ with a Google key alone nothing "keeps the most facts": the word is measured against the whole test', J(g.map((x) => [x.id, x.word, x.facts])));
+  setCfg({ ...KEYS, activeProvider: 'gemini' });
+}
+{
   MR.__setModelResults({ rounds: {}, models: { 'a/good': { version: 'a/good-20260901', build: { round: 'r', passed: true, facts: 70 } } } });
   ok(llm.isBuildLaneModel('openrouter', 'a/good') === true, '★ a full test that ships with the app lets it build');
   MR.__setModelResults({ rounds: {}, models: { 'a/good': { version: 'a/good-20260101', build: { round: 'r', passed: true, facts: 70 } } } });

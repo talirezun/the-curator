@@ -208,7 +208,7 @@ export async function openModelChooser(o) {
     try {
       await saveBuildModel(row);
       done(row);
-    } catch (err) { s.busy = false; s.error = err.message; paint(); }
+    } catch (err) { s.busy = false; s.error = err.message; paint('[data-mdl-use="' + keyOf(row) + '"]'); }
   }
   function done(row) {
     s.busy = false;
@@ -241,7 +241,7 @@ export async function openModelChooser(o) {
     else if (b.hasAttribute('data-mdl-auto')) {
       const r = s.data[s.job].auto;
       if (s.job === 'ask') { writeAskModel(null); done({ ...r, auto: true }); }
-      else if (!s.busy) { s.busy = true; try { await saveBuildModel(r, true); done(r); } catch (err) { s.busy = false; s.error = err.message; paint(); } }
+      else if (!s.busy) { s.busy = true; try { await saveBuildModel(r, true); done(r); } catch (err) { s.busy = false; s.error = err.message; paint('[data-mdl-auto]'); } }
     } else if (a('data-mdl-try')) { const r = find(a('data-mdl-try')); app.closeReader(); opts.onTry(r); }
     else if (a('data-mdl-test')) { const r = find(a('data-mdl-test')); s.view = 'test'; title('Test ' + r.label); await prepareModelTest(r, opts.domain); }
     else if (b.hasAttribute('data-mt-go')) startModelTest();

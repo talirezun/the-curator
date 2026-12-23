@@ -491,8 +491,9 @@ try {
   await ask('List every machine that used punched cards TRUNCATE');
   step('a cut-off answer says so', await page.evaluate(() => /This answer was cut off because it reached the response length limit/.test([...document.querySelectorAll('.chat-msg-assistant')].pop().textContent)));
   await ask('Which model is this? FALLBACK');
-  const fb = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant')].pop(); const n = m.querySelector('.chat-msg-fallback'); return n ? n.textContent : ''; });
-  step('a fallback (nothing picked) is said, naming both models', /was not available — answered by .+\. You are billed for the model that answered\./.test(fb), fb);
+  // v4.24.0 (owner, decision 8): every other Gemini model costs more, so none of them answers unasked.
+  const fb = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant')].pop(); return { error: m.classList.contains('chat-msg-error'), other: !!m.querySelector('.chat-msg-fallback'), text: m.textContent }; });
+  step('★ a model that is gone, and only dearer ones left: said, and no other model answers', fb.error && !fb.other && /no longer (offers|available)|not available|is gone/i.test(fb.text), JSON.stringify(fb));
   await ask('This one should FAIL');
   step('a provider error is said in full, with Ask again', await page.evaluate(() => {
     const m = [...document.querySelectorAll('.chat-msg-assistant')].pop();
@@ -556,17 +557,17 @@ try {
   await toBottom();
   await shot('bottom-dark');
 
-  // The Pro switch changes nothing on this page, a draft in the box included.
+  // v4.24.0 (owner, lost/LIST.md): Pro shows the model, the length and the project in the box; a draft in the box stays.
   await press('#chat-input');
   await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; });
   await typeText('a half-written question');
-  const face = () => page.evaluate(() => document.getElementById('main').innerText.replace(/\s+/g, ' '));
-  const faceBefore = await face();
+  const openly = () => page.evaluate(() => { const b = document.getElementById('chat-model-btn'); return !!b && b.getClientRects().length > 0 && !document.getElementById('chat-options-btn'); });
+  const openBefore = await openly();
   const sw = await page.evaluate(() => { const all = [...document.querySelectorAll('[role="switch"]')]; const i = all.findIndex((x) => x.closest('.rail') || x.hasAttribute('data-pro-switch')); return i === -1 ? 0 : i; });
   await press('[role="switch"]', sw);
   await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 10000);
   await delay(600);
-  step('★ the Pro switch changes no word on Ask', (await face()) === faceBefore);
+  step('★ Pro puts the model, the length and the project into the box, without Options', !openBefore && await openly());
   step('…keeps the draft', await page.evaluate(() => document.getElementById('chat-input').value === 'a half-written question'));
   step('…and focus is not on <body>', await notBody(), await activeId());
   await setPro(false);
@@ -901,11 +902,11 @@ try {
     const fb2 = await lastFace();
     step('PLAN: a planner call that failed outright says so ("the AI call failed") and bills no first part', fb2.includes('(the AI call failed)') && !/choosing pages \$/.test(fb2), fb2.slice(-300));
     const planAfter = planKinds();
-    // fix round R3: a failed planning model (Flash 3.7) is followed by ONE more try on the answer's model, never a third
+    // fix round R3: a failed planning model (Flash 3.8) is followed by ONE more try on the answer's model, never a third
     // (retired pin: "Ask again and both fallback asks each made exactly one page-choosing call (never re-asked)")
     const planModels = readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.kind === 'plan').slice(planBefore).map((x) => x.model);
     step('PLAN: both fallback asks each made exactly two page-choosing calls — the planning model, then the answer\'s model — never a third', planAfter - planBefore === 4
-      && JSON.stringify(planModels) === JSON.stringify(['gemini-3.7-flash', 'gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.5-flash-lite']), 'plan calls since Ask again: ' + JSON.stringify(planModels));
+      && JSON.stringify(planModels) === JSON.stringify(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']), 'plan calls since Ask again: ' + JSON.stringify(planModels));
 
     // a failure after step 1 was billed says what step 1 cost
     await press('#chat-input');

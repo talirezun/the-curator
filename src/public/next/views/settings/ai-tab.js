@@ -166,6 +166,7 @@ export function aiTab(h) {
       if (!h.current(token)) return;
       s.keysBusy = null; closeKey(id);
       await h.loadKeys(token);
+      s.stgFocusNext = '[data-stg-change="key:' + id + '"]'; // the two lines are read again and drawn: focus stays on this key's row
       await load(true);
     } catch (err) {
       if (!h.current(token)) return;

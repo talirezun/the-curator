@@ -621,6 +621,14 @@ try {
   await pressTab('providers');
   await setTheme('dark');
 
+  // v4.24.0: "Try once" pressed here waits in Ask for the next question (a doubled line once threw it away).
+  await press('#stg-change-ask');
+  await until('the list', () => !!document.querySelector('#reader-root [data-mdl-try]'), null, 10000);
+  await press('#reader-root [data-mdl-try]');
+  await until('Ask', () => !!document.getElementById('chat-input'), null, 15000);
+  await until('the notice or the second answer', () => !!document.querySelector('[data-try-next]') || !!document.getElementById('chat-trial'), null, 6000).catch(() => {});
+  step('★ Try once from Settings arrives in Ask, with its price', await page.evaluate(() => { const n = document.querySelector('[data-try-next]'); return !!n && /beside it for up to .+ more/.test(n.textContent); }), await page.evaluate(() => (document.getElementById('chat-composer-notice') || {}).textContent));
+
   const consoleErrors = await page.evaluate(() => (window.__curatorErrors || []).length);
   step('no uncaught page error was recorded', consoleErrors === 0, consoleErrors);
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));

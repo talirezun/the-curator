@@ -33,6 +33,10 @@ const own = (o, k) => (o && typeof o === 'object' && typeof k === 'string' && Ob
 
 /** The raw record of an id, or null. */
 export function resultRecord(modelId) { return own(load().models, modelId); }
+/** Every result of one round, whoever may use the model: a word such as "the most" is said against all of them. */
+export function resultsOfRound(id, job) {
+  return Object.values(load().models).map((m) => m && m[job]).filter((x) => x && x.round === id);
+}
 export function roundOf(id) { return own(load().rounds, id); }
 
 /**
