@@ -100,7 +100,7 @@ function laneHtml(l, pro, now, i) {
   if (route === 'here') track += '<span class="kit-lane-stay">stays here</span>';
   else if (through) track += '<span class="kit-lane-hub">' + escapeHtml(through) + '</span>';
   // A dot moves ONLY from a real event, once, and rests at the far end.
-  if (m && !broken) track += '<span class="kit-lane-pulse" data-travel-moved="1"></span>';
+  if (m && !broken) track += '<span class="kit-lane-way"><span class="kit-lane-pulse" data-travel-moved="1"></span></span>';
   const title = laneTitle(l, pro);
   const said = l.words ? words(l.words, pro) : '';
   // "Kept in step" heads the line, so the line below does not say it again.

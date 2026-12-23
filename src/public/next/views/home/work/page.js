@@ -138,9 +138,9 @@ function paint() {
   const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml, home: (ctx && ctx.home) || null, harnessItems: ctx && ctx.harnessItems, live: live && live.view() }) + '</div>';
   const next = document.createElement('div');
   next.innerHTML = html;
-  const live = host.firstElementChild;
-  if (!live || !live.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
-  else patchInPlace(live, next.firstElementChild);
+  const was = host.firstElementChild;
+  if (!was || !was.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
+  else patchInPlace(was, next.firstElementChild);
   for (const kind of ['agent', 'computer']) mountPick(kind);
   wirePictures(host, live && live.view());
   if (ctx && ctx.home && ctx.home.presence !== played) { played = ctx.home.presence; playPictures(host, ctx.home, live, () => { if (held) { held = false; paint(); } }); }

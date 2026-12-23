@@ -1,0 +1,61 @@
+/* views/projects/pictures/pictures.css — PRO'S PROJECT PAGE: the full Who builds what, the last handoff and who can
+   continue, handoffs over time (v4.22.0's drawing, back in v4.24.0). LAYOUT; the presses, marks and lines are the kit's. */
+
+/* ── Who builds what: the strip of tasks, and what each agent says ─────── */
+.lv-strip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); padding: var(--space-6) var(--space-10); border-bottom: 1px solid var(--border-subtle); }
+.lv-strip p { margin: 0 var(--space-6) 0 0; color: var(--text-2); font: var(--type-body); white-space: nowrap; }
+.lv-strip p b { color: var(--text); font: var(--weight-semibold) var(--text-xl)/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.lv-tk { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--hit-min); padding: 0 var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-raised); color: var(--text); font: var(--weight-semibold) var(--text-sm)/1 var(--font-mono); cursor: pointer; white-space: nowrap; }
+.lv-tk.is-done { color: var(--text-3); }
+.lv-tk.is-need { border-color: var(--status-attn-border); background: var(--status-attn-tint); }
+.pn-won { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.lv-strip .pn-all b { color: var(--text); font: var(--weight-semibold) var(--text-xl)/1 var(--font-sans); }
+.lv-strip .pn-all { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--st-done); }
+.lv-tk:hover { border-color: var(--border-strong); } .lv-tk.is-need:hover { border-color: var(--st-need); }
+.lv-tk:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.is-full .lv-t i { margin-right: var(--space-3); color: var(--text-2); font: var(--weight-semibold) var(--text-sm)/1 var(--font-mono); }
+.lv-say { grid-column: 1 / -1; margin: 0; color: var(--text-2); font: var(--type-body-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lv-say code { padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--surface-inset); font: .88em/1.3 var(--font-mono); }
+.is-full .lv-then { padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.is-full .lv-then b { color: var(--text-2); font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono); }
+@container kitho (max-width: 680px) { .lv-strip { padding-inline: var(--space-7); } }
+
+/* ── The last handoff, and who can continue from it ────────────────────── */
+.pp-last { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-7) var(--space-8); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface-raised); }
+.pp-last .prj-last-text { max-width: none; }
+
+/* ── Handoffs over time ────────────────────────────────────────────────── */
+.pp-relay { padding: var(--space-8) var(--space-10); overflow: hidden; }
+.kit-viz-relay { overflow-x: auto; direction: rtl; }   /* wider than its place: it starts at its newest end */
+.kit-viz-relay > * { direction: ltr; }
+.kit-viz-relay .kit-viz-svg { max-width: none; margin-left: 0; margin-right: auto; }
+/* 4 · relay */
+.kit-relay-lane { stroke: var(--border); }
+.kit-relay-line { stroke: var(--brain-line, var(--accent-border)); }
+.kit-relay-next { stroke: var(--brain, var(--accent)); }
+.kit-relay-next-t { fill: var(--brain, var(--accent)); }
+.kit-relay-halo { fill: var(--brain-tint, var(--accent-tint)); }
+.kit-relay-save { fill: var(--surface-raised); stroke: var(--border-strong); }
+.kit-relay-save.is-latest { stroke: var(--brain, var(--accent)); }
+.kit-relay-save.kit-viz-need { stroke: var(--st-need); }
+/* v4.13.0 (F6): the relay's press targets — a real button over each node
+   (the SVG is aria-hidden), placed in the SVG's own pixels. */
+.kit-relay-box { position: relative; }
+.kit-relay-box > .kit-viz-svg { position: relative; }
+.kit-relay-hits { position: absolute; inset: 0; pointer-events: none; }
+.kit-relay-hit {
+  position: absolute; pointer-events: auto; padding: 0; margin: 0;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+}
+.kit-relay-hit:hover { box-shadow: 0 0 0 2px var(--brain-line, var(--accent-border)); }
+.kit-relay-hit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
+.kit-relay-hit[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
+/* v4.20.0: a merge GitHub reports; an earlier moment (its line, what came after it steps back, the part before history began). */
+.kit-relay-save.is-done { stroke: var(--st-done); }
+.kit-relay-check { fill: none; stroke: var(--st-done); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.kit-relay-moment { stroke: var(--brain, var(--accent)); stroke-width: 2.4; }
+.kit-relay-moment-t { fill: var(--brain, var(--accent)); font: var(--weight-semibold) var(--text-sm)/1 var(--font-sans); }
+.kit-relay-hatch { stroke: var(--border-strong); stroke-width: 2; }
+.kit-relay .is-after { opacity: 0.28; }
+.kit-relay.is-mono .kit-relay-cap { paint-order: stroke; stroke: var(--surface-raised); stroke-width: 4px; fill: var(--text-2); font-family: var(--font-mono); font-weight: var(--weight-semibold); }
+.kit-relay-now { stroke: var(--brain, var(--accent)); opacity: 0.7; }

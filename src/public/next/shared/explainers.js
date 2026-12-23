@@ -902,6 +902,19 @@ const E = {
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },
 
+  // v4.24.0: Pro's project page has its time line again (views/projects/pictures/over-time.js).
+  'projects.over-time': {
+    label: 'About handoffs over time',
+    title: 'Handoffs over time',
+    lead: 'Every save of this project, one line per agent and computer. A task\u2019s number stands under its save.',
+    points: [
+      { icon: 'agent', text: 'A circle is one save, or one day\u2019s; ×5 is five close together.' },
+      { icon: 'clock', text: 'The ringed one is the latest handoff.' },
+      { icon: 'search', text: 'Press a circle to read it.' },
+    ],
+    guide: { key: 'context.overview', heading: 'The picture at a glance' },
+  },
+
   // v4.24.0: Pro's Home has its pictures again (views/home/pictures), and their v4.22.0 ⓘ.
   'home.presence': {
     label: 'About who is working where',
