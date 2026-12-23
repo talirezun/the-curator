@@ -100,7 +100,7 @@ Your server needs to read your Backup repository on GitHub, so it needs a GitHub
 
 ![Step 3: the Cloudflare token, filled in for you](images/curator-phone-3-cloudflare.png)
 
-The Curator creates your server on your own Cloudflare account. For that it needs a Cloudflare token **once**: it is used for this one press and **not kept**.
+The Curator creates your server on your own Cloudflare account. For that it needs a Cloudflare token. Under the field where you paste it stands a tick, **Keep it on this computer**, already ticked: then your next server update is one press. Whoever got hold of that file could change your server and the other Workers in that Cloudflare account, so if you run other things there, make a Cloudflare account of its own for The Curator. Untick it and the token is used once and forgotten.
 
 **No Cloudflare account yet?** Press **Sign up free (email only)** in the step. Cloudflare's sign-up page opens: give an email address and a password, confirm the email Cloudflare sends you, then come back to The Curator.
 
@@ -115,7 +115,7 @@ The Curator creates your server on your own Cloudflare account. For that it need
    - your new server is asked if it is there. A new address can take a minute or two: the page then says *Cloudflare needs a minute or two for a new address* and how often it has asked. While Cloudflare is still switching over, it says so, and that nothing is wrong;
    - the copy your phone reads goes to GitHub.
 
-One line under the picture always says what is happening now, for example *Sending your server to Cloudflare…*. Under it stands *Cloudflare token pasted. It is used once and not kept.* You may close Setup meanwhile: the work goes on, and opening the row shows it again.
+One line under the picture always says what is happening now, for example *Sending your server to Cloudflare…*. Under it stands *It stays on this computer, for updates in one press* (or *It is used once and not kept* if you took the tick out). You may close Setup meanwhile: the work goes on, and opening the row shows it again.
 
 When the line says **Your server answers · Next: add it to Claude or ChatGPT.**, the token field is empty again. Press **Continue**.
 
@@ -260,16 +260,20 @@ The fold **Technical details** has one line of facts: the server's name on Cloud
 
 In the Setup list the row says **Connected** with *as of backup 10:42* under it.
 
-**Update your server once, after updating to 4.22.0.** The page says **Update available** and *Your server has an older version than this copy of The Curator.* Nothing updates by itself.
+**Update your server.** When a newer version of The Curator carries a newer server, a card says **Your server has a newer version**. Nothing updates by itself; you press.
 
-1. **Update The Curator on every computer first**: a computer still on an older version can offer **Update** and put the old server back.
-2. Press **Update**.
-3. Create a new Cloudflare token with **Create the Cloudflare token** (the same filled-in page as in step 3), and paste it.
-4. Press **Update my server**. Your server keeps its address, its keys and your sign-ins. When it is done: *Your server is updated.* Cloudflare can take a few minutes to switch over: the page waits up to 4 minutes and says so. If that is not enough, it is no error: press **Check again** later, or open the page again. It needs no new token.
+1. **Update The Curator on every computer first**: an older computer can put the old server back.
+2. **If this computer kept the token:** press **Update my server**. It takes about half a minute, a picture shows what happens, and it ends with *Your server is up to date and answers*. You do nothing on the phone: the address and your sign-ins stay.
+3. **If it did not:** follow the steps of step 3 once more, with the tick. After this last time an update is one press.
+4. Cloudflare can take a few minutes to switch over. The page waits up to 4 minutes and says nothing is wrong; press **Check again** later if needed.
+
+The page then says which older tokens you can delete at Cloudflare, with a button to its page.
+
+A row **Updates** says that the token is kept, with **Stop keeping it**: that deletes it here at once and opens Cloudflare's page, where you delete the token itself. A token that Cloudflare refuses (ended, deleted or missing a right) is deleted here and the paste steps open with the reason. If Cloudflare cannot be reached the token stays, with **Try again**.
 
 The server is then called **My Curator Cloud MCP**, and the apps you added before keep their old label. If your server is newer than this copy of The Curator, the app says *Your server is newer than this copy of The Curator* and asks you to update this computer first.
 
-**Your other computers.** The settings of Claude & ChatGPT travel with Backup, and from v4.22.0 a change you make in Setup sends that one file to GitHub at once. So a backup from **any** of your computers keeps the phone's copy fresh, from then on. Pairing codes and **Sign out every app** are on one computer: the one that set up Claude & ChatGPT. To use another, press **Show codes here instead** there (it needs a fresh Cloudflare token). The first computer then shows no codes; signed-in apps stay signed in. A computer on an older Curator cannot update the index, so answers then stay at the last backup made from a newer one.
+**Your other computers.** The settings of Claude & ChatGPT travel with Backup, and from v4.22.0 a change you make in Setup sends that one file to GitHub at once. So a backup from **any** of your computers keeps the phone's copy fresh, from then on. Pairing codes and **Sign out every app** are on one computer: the one that set up Claude & ChatGPT. To use another, press **Show codes here instead** there (with a token kept on that computer, or a fresh one). The first computer then shows no codes; signed-in apps stay signed in. A computer on an older Curator cannot update the index, so answers then stay at the last backup made from a newer one.
 
 **Your GitHub token's year.** The token lasts one year. **GitHub access** shows how long it still works and needs you from 14 days before its end. Replace it there (**Replace…**): the new one goes straight to your server. While Claude & ChatGPT is on, its token cannot be removed in GitHub access; **Remove…** in Claude & ChatGPT removes both.
 
@@ -284,9 +288,10 @@ The server is then called **My Curator Cloud MCP**, and the apps you added befor
    - *The hidden index branch on GitHub will be deleted.*
    - *This computer forgets the server and its key.*
    - *This computer forgets the Claude & ChatGPT GitHub token.*
-3. Under the heading **A new Cloudflare token deletes the server** the page explains: *The Cloudflare token that created your server was used once and not kept, for your safety. Deleting it needs a new one from the same filled-in page.* Do the same steps as in step 3: **Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste.
+3. **With a kept token** there is nothing to paste. **Without one** the page asks, under **A Cloudflare token deletes the server**, for a token made like in step 3. On Windows you always paste one: The Curator cannot make sure there that the press comes from your own user account.
 4. Press **Remove Claude & ChatGPT** (red). Or press **Back** to go to the row without changing anything.
-5. Each line gets its tick as it is done. Then the page says **Three things only you can do**, each with its own button:
+5. Each line gets its tick as it is done. Then the page says **Four things only you can do**, each with its own button:
+   - **Cloudflare**: delete the tokens you made for The Curator.
    - **GitHub**: delete the token *The Curator Claude and ChatGPT*. **Open GitHub tokens** opens GitHub's token list.
    - **Claude**: Settings › Connectors › My Curator Cloud MCP (or the name you gave it) › **Remove**. **Open claude.ai** opens it.
    - **ChatGPT**: Settings › Plugins › My Curator Cloud MCP (or the name you gave it) › **Remove**. **Open chatgpt.com** opens it.
@@ -303,7 +308,7 @@ If your server is already deleted and only the hidden index branch on GitHub is 
 - **Read only, all the way down.** The GitHub token can only read your Backup repository; the server has no tool that writes; even text in your pages that tells an AI to do something cannot make it change anything. Each answer marks page text as your notes, not instructions.
 - **What is on GitHub.** Besides your domains (as Backup already keeps them), a hidden branch `curator-cloud` holds the search index made from the domains you ticked. It never enters your knowledge folder, your other computers or your history; Remove deletes it.
 - **No logs.** Your server keeps no log of questions. It keeps the time of the last question, which app signed in and when, your sign-ins and the pairing code (stored scrambled, never as the code itself).
-- **The Cloudflare token is used once.** It is sent to Cloudflare for the one press and forgotten. Your server's own key stays in a file on this computer that only you can read, never backed up.
+- **The Cloudflare token stays on this computer only if you let it** (the tick in step 3). It is in a file only your user account can read (on Windows, protected by your user folder), never backed up, never shown again, in no log, and the app never updates your server by itself. Uninstalling keeps your files, this one too, and so do Time Machine copies: press **Stop keeping it** first, or delete the token at Cloudflare. Your server's own key stays in a file on this computer that only you can read, never backed up.
 - **Lost a phone?** Press **Sign out every app**. To stop all reading at once, delete the Claude & ChatGPT token on GitHub.
 
 ### Not in this version
@@ -312,7 +317,7 @@ If your server is already deleted and only the hidden index branch on GitHub is 
 - No original files, no Health, no Shared Brain copies, no Team branches on the phone.
 - No Gemini.
 - No address of your own (the address is on workers.dev).
-- No automatic updates of your server: **Update** is your press.
+- No automatic updates of your server: **Update my server** is your press.
 - No version hosted by us, for people who would rather not use Cloudflare.
 - The phone does not see what changed after your last backup.
 - Pairing codes are shown on one computer at a time (the one that set it up, or the one that last pressed **Update** or **Show codes here instead**).
