@@ -136,6 +136,10 @@ const pageOf = (m, x) => PG.projectPage({ title: 'p', domain: 'work', project: '
   const need = { id: 'x', tool: 'antigravity', icon: 'harness', reason: 'Antigravity has no skills', fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{"a":1}' } } };
   const over = { id: 'kit:over', icon: 'clock', reason: 'The start does not fit', fix: { label: 'Change window or budget', attrs: { 'data-prj-act': 'budget-open' } } };
   ok(/Antigravity has no skills/.test(pageOf({ needs: [need] }, input({ agents: { state: 'loading' } }))), '★ an agent’s need is said in words until the table that shows it is there');
+  { const g = structuredClone(input().agents); const r0 = g.grid.rows[0]; r0.cells.here = { ...r0.cells.here, kind: 'needs-you', text: 'No skills', fact: null }; const mine = { ...need, tool: r0.id };
+    const h = pageOf({ tasks, panel: { resp: r, now: NOW }, needs: [mine] }, input({ agents: g })); const tabNeeds = PJ.tabItems({ tasks, needs: [mine], red: [] }, input({ agents: g })).map((t) => t.need);
+    ok(/Antigravity has no skills/.test(h) && tabNeeds[1] >= 1 && tabNeeds[0] === tasks.needs.length, '★ with a plan: an agent’s need stands on the first tab in words and is counted once, on the tab Agents', tabNeeds); }
+  ok(/work\/state\/p\/ · plain markdown/.test(pageOf({}, input({ tab: 'read' }))) && /<code>work\/state\/ · plain/.test(pageOf({ project: 'work' }, input())), '★ at the foot of each tab: the folder of the files');
   const red = { id: 'red', reason: 'Codex can’t work', fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{"b":1}' } } };
   ok(['now', 'agents', 'read'].every((tab) => /Codex can’t work/.test(pageOf({ red: [red] }, input({ tab })))), '★ an agent that can’t work is said over the tabs, on each of them');
   ok(/The start does not fit/.test(pageOf({ needs: [over] }, input({ tab: 'read' }))) && /kit-count-need|◆|is-need|kit-tab-need/.test(pageOf({ needs: [over] }, input())), 'a need of another tab: its number stands on that tab');

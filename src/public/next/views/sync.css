@@ -343,7 +343,7 @@
 .syn-out.is-dim::before { border-top-style: dotted; border-color: var(--st-off); }
 
 @container (min-width: 720px) {
-  .syn-map { grid-template-columns: minmax(180px, 1fr) minmax(170px, 1.1fr) 150px minmax(334px, 1.9fr); }
+  .syn-map { grid-template-columns: minmax(140px, 1fr) minmax(120px, 1.1fr) minmax(110px, 150px) minmax(320px, 1.9fr); }
   .syn-map.is-two { grid-template-columns: 240px minmax(200px, 1fr) 240px; }
   .syn-map .kl-place { min-height: 150px; }
   .syn-num { left: 6px; right: 6px; top: auto; text-align: center; transform: none; }

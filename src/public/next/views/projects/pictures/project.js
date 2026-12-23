@@ -8,6 +8,7 @@
 // and never loads it. DOM-FREE: strings in, strings out.
 
 import { tabs, tabPanelAttrs } from '../../../shared/tabs.js';
+import { quietLine } from '../../../shared/bands.js';
 import { monoTile } from '../../../shared/handoff.js';
 import { linkButton } from '../../../shared/button.js';
 import { icon } from '../../../shared/icons.js';
@@ -45,7 +46,8 @@ function placed(m, x) {
   const read = []; const now = [];
   // Said once: in the agent's row of the picture it stands in, and in the table of the tab Agents.
   for (const n of needsOf(m)) { if (/^kit:/.test(String(n && n.id))) read.push(n); else if (n && n.tool && drawn.has(n.tool) && inTable.has(n.tool)) continue; else now.push(n); }
-  return { now, read, plan };
+  // One need, one number: what the tab Agents counts is not counted on the first tab as well.
+  return { now, read, plan, nowOnly: now.filter((n) => !(n && n.tool && inTable.has(n.tool))) };
 }
 
 const sign = (mono, live) => '<span class="pp-sign' + (live ? ' is-live' : '') + '">' + monoTile(mono) + '</span>';
@@ -59,7 +61,7 @@ export function tabItems(m, x) {
   const nowWords = p.plan && live.length ? (done === live.length ? 'All ' + (t.counts && t.counts.done ? 'done' : 'merged') + (ago ? ', ' + ago : '') : fmtCount(done) + ' of ' + fmtCount(live.length) + ' ' + (t.counts && t.counts.done ? 'done' : 'merged')) : m.rail ? 'No handoff yet' : ago ? 'Last one ' + ago : 'Reading…';
   const a = x.agents ? agentsState(x.agents) : null;
   const pic = x.reading && x.reading.picture;
-  const needsNow = (m.red || []).length + p.now.length + (p.plan ? t.needs.length : 0);
+  const needsNow = (m.red || []).length + p.nowOnly.length + (p.plan ? t.needs.length : 0);
   return [
     { id: 'now', label: p.plan ? 'Tasks and handoffs' : 'Handoffs', icon: p.plan ? 'project' : 'handoff', stateHtml: (x.mono && !m.rail ? sign(x.mono, x.lastLive) : '') + '<span>' + esc(nowWords) + '</span>', need: needsNow, needWord: needsWord(needsNow, 'thing') },
     { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },
@@ -95,5 +97,6 @@ export function body(m, x) {
     + '<div class="prj-stack pp-tab"' + tabPanelAttrs('prj', tab) + '>'
     + (tab === 'now' ? nowTab(m, x, p) : tab === 'agents' ? agentsTabHtml(x.agents) : needsSections([], p.read, null) + notices(m.knowNotices) + readTabHtml(x.reading)) + '</div>'
     // The panels behind the parts are read-wire.js's: it stays mounted, its tiles are Default's.
-    + '<div class="rd-slot" id="rd-slot" data-morph-owned="" hidden></div>';
+    + '<div class="rd-slot" id="rd-slot" data-morph-owned="" hidden></div>'
+    + (m.domain && m.project ? quietLine({ path: m.domain + '/state/' + (m.project === m.domain ? '' : m.project + '/') + ' · plain markdown in your knowledge folder' }) : '');
 }

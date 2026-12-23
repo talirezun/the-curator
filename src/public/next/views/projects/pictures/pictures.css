@@ -125,5 +125,11 @@ button.pp-part:focus-visible { outline: none; box-shadow: var(--ring-focus); }
   .pp-dot { width: 28px; height: 28px; } .pp-cell::before { top: 14px; }
   .pp-way-b { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); } .pp-way-s { text-align: left; }
   .pp-read-main { grid-template-columns: minmax(0, 1fr); }
+  /* Too narrow for five columns: each agent its own block, what it can do beside its name, the computers named under it. */
+  .pp-agents table, .pp-agents tbody { display: block; } .pp-agents thead { display: none; }
+  .pp-agents tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-6); align-items: center; padding: var(--space-6) var(--space-10); }
+  .pp-agents tbody tr > * { padding: 0; } .pp-agents tbody th:first-child { padding-left: 0; }
+  .pp-agents tbody td:last-child { order: -1; justify-self: end; } .pp-agents tbody th { order: -2; }
+  .pp-agents td[data-label]:not(:last-child)::before { content: attr(data-label); display: block; color: var(--text-3); font: var(--type-body-sm); }
   .pp-part { grid-template-columns: auto minmax(0, 1fr) auto; } .pp-part-s { grid-column: 2; grid-row: 2; white-space: normal; }
 }

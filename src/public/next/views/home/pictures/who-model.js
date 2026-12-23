@@ -103,15 +103,17 @@ export function whoModel(p, o = {}) {
   // last 24 h), at most PRESENCE_CAPS.rows; the rest are ONE line, "+N more, used earlier".
   const activeRow = (c) => c.live || c.open || !!c.task || (c.at > 0 && now - c.at <= DAY_MS);
   const chips = allChips.filter(activeRow).slice(0, PRESENCE_CAPS.rows);
-  const foldedCount = allChips.length - chips.length;
-  const folded = allChips.filter((c) => !chips.includes(c));
+  // v4.24.0 (fault D of the loss list): one that was used here before is "used earlier", not "Set up later": the map counts it as connected.
+  const before = later.filter((h) => str(h.lastUsedAt) && !(h.chat && str(h.chat.lastUsedAt)));
+  const folded = allChips.filter((c) => !chips.includes(c)).concat(before.map((h) => ({ label: h.label, at: 0 })));
+  const foldedCount = folded.length; const never = later.filter((h) => !before.includes(h));
   // Each folded harness is named once, on this line (N-6: the Claude app is named ONCE on this computer).
   const moreLine = foldedCount ? '+' + fmtCount(foldedCount) + (folded.every((c) => !activeRow(c)) ? ' more, used earlier · ' : ' more · ') + folded.map((c) => c.label).join(', ') : '';
-  const idleLine = later.length ? PRESENCE_WORDS.setUpLater
+  const idleLine = never.length ? PRESENCE_WORDS.setUpLater
     // N-6 + P1 (routes/computers.js): the Claude app whose Code tab is not
     // used here is listed under Set up later CARRYING its chat line — the
     // chat is still never a row of its own and never a need.
-    + later.map((h) => h.label + (str(h.lastUsedAt) ? ' · ' + withAge(USED, fmtAge(h.lastUsedAt, now) || 'earlier') : '')
+    + never.map((h) => h.label + (str(h.lastUsedAt) ? ' · ' + withAge(USED, fmtAge(h.lastUsedAt, now) || 'earlier') : '')
       + (h.chat && str(h.chat.lastUsedAt) ? ' (' + PRESENCE_WORDS.chatLine + ' ' + (fmtAge(h.chat.lastUsedAt, now) || 'earlier') + ')' : '')).join(' · ') : '';
   // v4.19.0 (contract §9.1): ONE answer to how the connection stands and when each computer and person
   // was last heard from: shared/arrivals.js, over the presence answer's own fields (the widget asks it too).
