@@ -9,6 +9,7 @@
 // computer: the fixed list below.
 
 import { icon } from './icons.js';
+import { CLAUDE, CLAUDE_APP, CLAUDE_TERMINAL } from './agent-name.js';
 
 export const PLACE_WORDS = Object.freeze({ window: 'App on this computer', terminal: 'In the terminal', phone: 'On your phone and the web' });
 /** Agent harnesses that are an app first. Every other one is a terminal. */
@@ -36,4 +37,14 @@ export function placeSign(id, o) {
 }
 
 /** A name beside its sign says "Claude Code", not "Claude Code (terminal)" nor "Cursor (custom)". */
-export const nameBeside = (title) => String(title || '').replace(/ \((?:terminal|custom)\)$/, '');
+export const nameBeside = (title) => String(title || '').replace(/ \((?:terminal|custom)\)(?=$| · )/, '');
+
+/**
+ * The sign of an agent of a project, from its row (shared/agent-rows.js: { harness, name: 'Claude app · Studio Mac', here }).
+ * '' for a "Claude" nobody can tell from the other one, and for one with no harness: a guess is no sign.
+ */
+export function agentSign(a, o) {
+  const label = String((a && (a.harnessLabel || a.name)) || '').split(' · ')[0];
+  const id = label === CLAUDE_APP ? 'claude-desktop' : label === CLAUDE_TERMINAL ? 'claude-code' : a && a.harness;
+  return !id || label === CLAUDE ? '' : placeSign(id, { ...(o || {}), here: a.here !== false });
+}
