@@ -101,7 +101,7 @@ ok(llm.getProviderInfo().model === LITE && llm.catalogueAbsence('gemini', LITE) 
 let threw = null; try { await llm.generateText('s', 'u', 100); } catch (e) { threw = e; }
 ok(threw && threw.curatorModelGone === true, '★ nothing is sent: refused before the call', threw && threw.message);
 const w = await models(`?domain=${D}`);
-ok(w.build.line.gone && /Flash Lite 2.5 is gone\. Building has stopped, nothing was spent\./.test(w.build.line.notice.title) && /ask/.test(w.build.line.notice.text) && w.ask.line.gone, '★ both lines say so, and what to do', J(w.build.line));
+ok(w.build.line.gone && /Flash Lite 2.5 is gone\. Building has stopped, nothing was spent\./.test(w.build.line.notice.title) && /press Change\.$/.test(w.build.line.notice.text) && w.ask.line.gone, '★ both lines say so, and what to do', J(w.build.line));
 setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: 'ibm-granite/granite-4.0-h-micro' } });
 const g = await ask();
 ok(g.status >= 400 && g.json.code === 'MODEL_GONE' && paid().length === 0, '★ Ask on a large wiki: refused before the page choice, which would already cost', J([g.json, paid().length]));
@@ -175,6 +175,11 @@ ok(A.picks.length <= 3 && A.picks.some((p) => p.word === 'Cheapest') && A.picks.
   ok(llm.isBuildLaneModel('openrouter', 'a/good') === true, '★ a full test that ships with the app lets it build');
   MR.__setModelResults({ rounds: {}, models: { 'a/good': { version: 'a/good-20260101', build: { round: 'r', passed: true, facts: 70 } } } });
   ok(llm.isBuildLaneModel('openrouter', 'a/good') === false && MR.currentResult('a/good', 'a/good-20260901').build === null, '★ the maker changed the version: not tested any more');
+  // a round decides what stands first: the best, the fastest, the cheapest of those not far behind
+  const b = (facts, seconds) => ({ build: { round: 'r', passed: true, facts, seconds } });
+  MR.__setModelResults({ rounds: { r: { date: '2027-01-05' }, old: { date: '2026-01-01' } }, models: { 'claude-haiku-5-5': { version: 'claude-haiku-5-5', ...b(80, 90) }, 'gemini-3.5-flash-lite': { version: 'gemini-3.5-flash-lite', ...b(60, 12) }, 'a/good': { version: 'a/good-20260901', ...b(75, 40) }, 'gemini-3.1-flash-lite': { version: 'x', ...b(20, 5) }, [SOLAR]: { version: SOLAR + '-20260810', build: { round: 'old', facts: 99, seconds: 1 } } } });
+  const p = MC.modelChoices({ job: 'build', list: true, article, planned: true }).build.picks;
+  ok(p[0].id === 'claude-haiku-5-5' && p[0].word === 'Keeps the most facts' && p.some((x) => x.id === 'gemini-3.5-flash-lite' && x.word === 'Fastest') && p.some((x) => x.id === 'a/good') && !p.some((x) => x.id === SOLAR || x.id === 'gemini-3.1-flash-lite'), '★ the newest round decides; another round\'s figure is never set beside it, and far behind is no good choice', J(p.map((x) => [x.id, x.word, x.facts])));
   MR.__setModelResults(null);
   const record = { modelId: 'a/good', domain: D, measuredAt: '2026-12-23T00:00:00Z', runsCompleted: 9, outcome: 'NO_DEFECT_FOUND', counts: { unrepairable: 0, unusable: 0, failed: 0 }, version: 'a/good-20260901' };
   llm.recordLocalQualification(record);
@@ -187,7 +192,7 @@ console.log('§6 the app chooses, and a new start');
 setCfg({ ...KEYS, activeProvider: 'gemini', planningModels: { gemini: 'gemini-3.5-flash' } });
 ok(llm.planningModelFor('gemini').model === llm.PLANNING_DEFAULTS.gemini, '★ an old pick for choosing pages no longer counts');
 const n = llm.migrateRetiredModelSelections();
-ok(n.length === 1 && /chooses by itself/.test(n[0].text) && /price on the Ask button/.test(n[0].text) && !cfg().planningModels && llm.migrateRetiredModelSelections().length === 0, 'it is taken away once, and said', J(n));
+ok(n.filter((x) => x.lane === 'planning').length === 1 && /chooses by itself/.test(n[0].text) && /price on the Ask button/.test(n[0].text) && !cfg().planningModels && llm.migrateRetiredModelSelections().length === 0, 'it is taken away once, and said', J(n));
 ok((await H.post('/config/api-keys/planning-model', { provider: 'gemini', model: 'x' })).status === 404, 'no route sets one');
 setCfg({});
 await H.post('/config/api-keys', { anthropicApiKey: 'fixture-anthropic-key-2' });

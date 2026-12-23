@@ -192,6 +192,7 @@ function rowWire(row, job, ctx) {
   const testUsd = job === 'build' && !canBuild && isNum(p.input) && isNum(p.output)
     ? TEST_RUN.runs * (TEST_RUN.inputTokens * p.input + TEST_RUN.outputTokens * p.output) / 1e6 : null;
   const facts = job === 'build' && res.build && isNum(res.build.facts) ? { facts: res.build.facts, seconds: res.build.seconds || null } : null;
+  const round = (job === 'build' ? res.build && res.build.round : res.ask && res.ask.round) || null;
   const notes = [];
   if (job === 'ask') {
     if (res.ask && isNum(res.ask.lacked)) notes.push(`in our test ${res.ask.lacked} of ${res.ask.questions} answers lacked one figure`);
@@ -203,7 +204,7 @@ function rowWire(row, job, ctx) {
     state: tested ? (job === 'build' ? 'can-build' : 'tested') : 'not-tested',
     testedBy: job === 'build' ? llm.measurementProvenance(provider, entry.id) : (tested ? 'curator' : null),
     word: job === 'ask' && res.ask && res.ask.word ? res.ask.word : '',
-    ...(facts ? facts : {}), note: notes.join(' · '),
+    round, ...(facts ? facts : {}), ...(job === 'ask' && res.ask && isNum(res.ask.right) ? { right: res.ask.right, seconds: res.ask.seconds || null } : {}), note: notes.join(' · '),
     usd: isNum(usd) ? usd : null, price: isNum(usd) ? 'up to ' + moneyWords(usd) : (entry.free === true ? 'free' : 'price not published'),
     rise: riseOf(row, job, ctx), ...(testUsd !== null ? { testUsd, testPrice: 'about ' + moneyWords(testUsd) } : {}),
   };
@@ -211,32 +212,44 @@ function rowWire(row, job, ctx) {
 
 const byPrice = (a, b) => (a.usd === null ? Infinity : a.usd) - (b.usd === null ? Infinity : b.usd) || a.label.localeCompare(b.label);
 
-/** Two or three good choices, with their word. */
+/** The rows one round compared with each other, newest round first; a round of one compares nothing. */
+function comparedRows(rows, value) {
+  const by = new Map();
+  for (const r of rows) if (r.round && isNum(value(r))) { if (!by.has(r.round)) by.set(r.round, []); by.get(r.round).push(r); }
+  const day = (id) => { const x = roundOf(id); return (x && x.date) || ''; };
+  return [...by].filter(([, l]) => l.length >= 2).sort((a, b) => (day(a[0]) < day(b[0]) ? 1 : -1)).map(([, l]) => l)[0] || [];
+}
+
+/**
+ * Two or three good choices, with their word. Where a round compared models on the same articles or
+ * questions, it decides: the best, the fastest and the cheapest of those that are not far behind it.
+ * Without one, the standing order (GOOD), and no word but the calculated "Cheapest".
+ */
 function goodChoices(rows, job) {
-  const pool = GOOD[job].map((id) => rows.find((r) => r.id === id)).filter((r) => r && r.usd !== null && (job === 'ask' || r.state === 'can-build'));
-  if (!pool.length) return [];
-  const compared = pool.filter((r) => (job === 'build' ? isNum(r.facts) : r.state === 'tested'));
-  // Compared on the same articles: only those stand at first sight, when there are two.
-  let picks = job === 'build' && compared.length >= 2 ? compared.slice(0, 3) : pool.slice(0, 3);
-  const cheapest = pool.slice().sort(byPrice)[0];
-  if (!picks.includes(cheapest) && !(job === 'build' && compared.length >= 2)) picks = [...picks.slice(0, 2), cheapest];
-  const out = picks.map((r) => ({ ...r }));
-  if (job === 'build') {
-    const withFacts = out.filter((r) => isNum(r.facts));
-    if (withFacts.length >= 2) {
-      withFacts.reduce((a, b) => (b.facts > a.facts ? b : a)).word = 'Keeps the most facts';
-      const fast = withFacts.filter((r) => isNum(r.seconds) && !r.word);
-      if (fast.length) { const x = fast.reduce((a, b) => (b.seconds < a.seconds ? b : a)); if (withFacts.every((r) => r.seconds >= x.seconds)) x.word = 'Fastest'; }
-    }
+  const usable = rows.filter((r) => r.usd !== null && (job === 'ask' || r.state === 'can-build'));
+  const value = (r) => (job === 'build' ? r.facts : r.right);
+  const compared = comparedRows(usable, value);
+  if (compared.length) {
+    const best = compared.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const near = compared.filter((r) => value(r) >= value(best) * (job === 'build' ? 0.4 : 0.8));
+    const timed = near.filter((r) => isNum(r.seconds));
+    const fast = timed.length ? timed.reduce((a, b) => (b.seconds < a.seconds ? b : a)) : null;
+    const cheap = near.slice().sort(byPrice)[0];
+    const out = [];
+    for (const [r, word] of [[best, job === 'build' ? 'Keeps the most facts' : 'Most right answers'], [fast, 'Fastest'], [cheap, 'Cheapest']]) if (r && !out.some((x) => x.id === r.id)) out.push({ ...r, word });
+    return out;
   }
-  const low = out.slice().sort(byPrice)[0];
-  if (out.length > 1 && !low.word && !(job === 'build' && compared.length >= 2)) low.word = 'Cheapest';
-  return out;
+  const pool = GOOD[job].map((id) => usable.find((r) => r.id === id)).filter(Boolean);
+  if (!pool.length) return [];
+  const cheapest = pool.slice().sort(byPrice)[0];
+  const picks = pool.slice(0, 3);
+  if (!picks.includes(cheapest)) picks[picks.length - 1] = cheapest;
+  return picks.map((r) => ({ ...r, word: r.word || (r === cheapest && picks.length > 1 ? 'Cheapest' : '') }));
 }
 
 function testDates(rows, job) {
   const rounds = new Set();
-  for (const r of rows) { const res = currentResult(r.id, null)[job === 'ask' ? 'ask' : 'build']; if (res && res.round && (job === 'ask' || isNum(r.facts))) rounds.add(res.round); }
+  for (const r of rows) if (r.round && (job === 'ask' || isNum(r.facts))) rounds.add(r.round);
   const list = [...rounds].map(roundOf).filter(Boolean).sort((a, b) => (a.date < b.date ? 1 : -1));
   return list[0] || null;
 }
@@ -265,7 +278,7 @@ export function lineOf(job, rows, ctx, ask) {
     const known = Object.hasOwn(llm.RETIRED_MODELS, cur.id) ? llm.RETIRED_MODELS[cur.id] : null;
     const n = nameOf(cur.provider, { id: cur.id, label: (known && known.label) || (row && row.entry.label) || cur.id });
     const old = known && known.lastPrice ? known.lastPrice : (row ? llm.getModelPrice(cur.id) : null);
-    const cheaper = !old ? null : rows.filter((r) => { const p = llm.getModelPrice(r.id); const t = llm.priceTierFor(r.id); const q = t ? t.above : p; return ctx.goodIds[job].includes(r.id) && q && q.input <= old.input && q.output <= old.output; }).length;
+    const cheaper = !old ? null : ctx.picks[job].filter((r) => { const p = llm.getModelPrice(r.id); const t = llm.priceTierFor(r.id); const q = t ? t.above : p; return  q && q.input <= old.input && q.output <= old.output; }).length;
     return { ...cur, ...n, by: makerWords(n), word: '', price: '–', usd: null, rise: null, gone: true,
       notice: { kind: 'gone', title: `${n.label} is gone. ${job === 'build' ? 'Building has stopped' : 'Ask has stopped'}, nothing was spent.`,
         text: `${COMPANY[cur.provider]} no longer has it. ` + (cheaper
@@ -302,7 +315,7 @@ export function modelChoices(o) {
   const nowMs = isNum(o.nowMs) ? o.nowMs : Date.now();
   const offers = connectedRows();
   const direct = offers.filter((r) => r.provider !== 'openrouter');
-  const ctx = { nowMs, planned: o.planned === true, article: o.article, offers, direct, picks: {}, goodIds: GOOD };
+  const ctx = { nowMs, planned: o.planned === true, article: o.article, offers, direct, picks: {} };
   const jobs = o.job ? [o.job] : ['build', 'ask'];
   const out = { connected: PROVIDERS.filter((p) => offers.some((r) => r.provider === p)), planned: ctx.planned, domain: o.domain || null, active: getActiveProvider() || null };
   for (const job of jobs) {
@@ -315,7 +328,7 @@ export function modelChoices(o) {
     }
     // Without `list`, only the few rows the two lines need are priced: Settings opens at once.
     const cur = currentOf(job, o.ask);
-    const wanted = o.list ? fit : fit.filter((r) => GOOD[job].includes(r.entry.id) || (cur && r.provider === cur.provider && r.entry.id === cur.id));
+    const wanted = o.list ? fit : fit.filter((r) => GOOD[job].includes(r.entry.id) || !!currentResult(r.entry.id, (llm.openRouterFacts(r.entry.id) || {}).version)[job] || (cur && r.provider === cur.provider && r.entry.id === cur.id));
     const rows = wanted.map((r) => rowWire(r, job, ctx));
     const picks = goodChoices(rows, job);
     ctx.picks[job] = picks;

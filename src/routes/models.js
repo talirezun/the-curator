@@ -4,6 +4,7 @@ import { typicalArticleCosts } from '../brain/ingest-queue.js';
 import { domainNeedsPlanning } from '../brain/chat-cards.js';
 import { listDomains, wikiPath } from '../brain/files.js';
 import { getOpenRouterCatalogueMeta } from '../brain/llm.js';
+import { maybeAutoSyncOpenRouter } from './config.js';
 import { scrubPaths } from '../brain/scrub-paths.js';
 import { readdir } from 'fs/promises';
 import path from 'path';
@@ -37,6 +38,16 @@ async function pricing(asked) {
   return value;
 }
 
+// OpenRouter's list is read again when somebody looks and it is a day old: behind the answer when there is
+// a list, before it (at most 8 seconds) when there is none yet, so a new key never shows an empty list.
+let reading = null;
+async function freshList() {
+  const meta = getOpenRouterCatalogueMeta();
+  if (!meta.stale) return;
+  if (!reading) reading = maybeAutoSyncOpenRouter({ timeoutMs: 20_000 }).finally(() => { reading = null; });
+  if (meta.reason === 'absent' || meta.reason === 'unchecked') await Promise.race([reading, new Promise((r) => setTimeout(r, 8_000).unref())]);
+}
+
 function askPick(q) {
   const raw = typeof q === 'string' ? q : '';
   const cut = raw.indexOf('|');
@@ -48,6 +59,7 @@ function askPick(q) {
 router.get('/', async (req, res) => {
   try {
     const job = req.query.job === 'ask' || req.query.job === 'build' ? req.query.job : null;
+    await freshList();
     const p = await pricing(req.query.domain);
     const out = modelChoices({ job, ask: askPick(req.query.ask), domain: p.domain, planned: p.planned, article: p.article, list: job !== null });
     const meta = getOpenRouterCatalogueMeta();

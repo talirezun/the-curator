@@ -201,29 +201,22 @@ try {
       own: !!document.querySelector('#view-root [data-theme-choice], #view-root #settings-pro-switch'),
     }));
     step('one object page: the title, four tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
-    step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your knowledge builds on .+\(Gemini\)\./.test(h.sentence), h.sentence);
+    step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your knowledge builds on .+\(Google\)\./.test(h.sentence), h.sentence);
     step('no sidebar (the tabs are the navigation)', h.sidebar === 'none', h.sidebar);
     step('no Show Setup, no theme control and no Pro switch of its own (v4.17.0: the rail holds each, once)', !h.guide && !h.own);
   }
   await shot('simple-general-1440-dark');
 
-  const FOLD = '[data-stg-panel="providers"] details.cur-fold[data-fold-key="stg-more"]';
-  const foldOpen = () => page.evaluate((f) => { const d = document.querySelector(f); return !!d && d.open; }, FOLD);
-  const openMore = async () => { if (!(await foldOpen())) { await press(FOLD + ' > summary'); await until('the fold', (f) => { const d = document.querySelector(f); return !!d && d.open && !!document.getElementById('input-cost-ceiling'); }, FOLD); await delay(300); } };
-
   // ── 2. Every tab ──────────────────────────────────────────────
   for (const t of TABS) {
     await pressTab(t);
     step(t + ': pressed with the mouse, shown, focus on its tab', await selected() === t && await page.evaluate((x) => document.activeElement && document.activeElement.id === 'stt-tab-' + x, t), await activeId());
-    // v4.23.0: the page says what is in use; everything else is ONE closed fold, a press away.
-    if (t === 'providers') step('AI model & keys: one closed fold "All models and spending limits"; no list, no limit field on the page', !(await foldOpen()) && /All models and spending limits/.test(await text())
-      && await page.evaluate(() => !document.querySelector('[data-stg-planning-pick], #input-cost-ceiling')));
-    // owner decision 2026-12-08: a light answer model (the Lite default) shows ONE info note beside it — never amber
-    // R4: with a recommended model offerable the note names it ("For the most accurate answers, choose ‹model› for Ask");
-    // pre-release 2026-12-08: either way it names Ask, never "in Settings" (the Ask model is chosen in Ask's composer)
-    if (t === 'providers') step('Ask: the light model carries the info note "… for Ask" (the recommended model, else "A stronger model answers more accurately — choose one for Ask"), never "in Settings"',
-      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /(For the most accurate answers, choose .+ for Ask|A stronger model answers more accurately — choose one for Ask)/.test(n.textContent) && !/in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }),
-      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return n ? n.textContent : 'no note'; }));
+    // v4.24.0: two jobs, two lines, one price each; the keys; one spending line. Nothing in a fold.
+    if (t === 'providers') {
+      await until('the two lines', () => document.querySelectorAll('[data-stg-line] .mdl-price').length === 2, null, 15000);
+      step('AI model & keys: two lines with one price each, three keys, one spending line, no fold and no rate', await page.evaluate(() => { const p = document.querySelector('[data-stg-panel]'); const w = p.innerText.replace(/\s+/g, ' ');
+        return /Building your wiki .+ up to \S+( ¢)? an article/.test(w) && /Answering in Ask .+ up to \S+( ¢)? an answer/.test(w) && p.querySelectorAll('[data-stg-key]').length === 3 && /Search for duplicate pages/.test(w) && !p.querySelector('details') && !/per 1M|context/.test(w); }), (await text()).replace(/\s+/g, ' ').slice(0, 300));
+    }
     step(t + ': no word of Pro, no switch to it (v4.23.0)', await page.evaluate(() => !document.querySelector('.stg-quiet, #view-root [data-stg-act="pro-on"]')
       && !/\bPro\b/.test(document.querySelector('[data-stg-panel]').innerText)), await page.evaluate(() => (document.querySelector('[data-stg-panel]').innerText.match(/.{0,40}\bPro\b.{0,30}/) || [''])[0]));
     await shot('simple-' + t + '-1440-dark');
@@ -278,29 +271,6 @@ try {
     step('Pro on · ' + t + ': word for word the same panel, focus not on <body>', await selected() === t && (await panel()) === plain && await notBody(), await activeId());
     await pressPro();
   }
-  await pressTab('providers');
-  const closedH = await page.evaluate(() => document.querySelector('[data-stg-panel]').getBoundingClientRect().height);
-  await openMore();
-  step('the fold (one press): the facts of the model in use, "Pages chosen by Flash 3.7" with its listbox, every model, the limits', /Pages chosen by Flash 3\.7/.test(await text())
-    && /All models/.test(await text()) && /Used by/.test(await text()) && await page.evaluate((f) => { const d = document.querySelector(f);
-      return !!d.querySelector('[data-stg-planning-pick]') && !!d.querySelector('#input-cost-ceiling'); }, FOLD));
-  step('…all of it with that ONE press: the list of models, Used by and the catalogue are open in it, the limits before the long list', await page.evaluate((f) => { const d = document.querySelector(f); const seen = (q) => { const e = d.querySelector(q); return !!e && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true }); };
-    return seen('.settings-usedby-table') && seen('.browse-table') && seen('#settings-build-list .build-list')
-      && !!(d.querySelector('#stg-limits').compareDocumentPosition(d.querySelector('.browse-table')) & Node.DOCUMENT_POSITION_FOLLOWING); }, FOLD),
-  await page.evaluate((f) => [...document.querySelectorAll(f + ' details')].map((x) => x.className + ':' + x.open).join(' '), FOLD));
-  step('…focus on the fold, never <body>', await notBody() && await page.evaluate((f) => document.activeElement === document.querySelector(f + ' > summary'), FOLD), await activeId());
-  await shot('providers-fold-open-1440-dark');
-  await press('[data-lb-trigger]', await page.evaluate(() => [...document.querySelectorAll('[data-lb-trigger]')].findIndex((b) => b.closest('[data-stg-planning-pick]'))));
-  await until('the planning list', () => !!document.querySelector('.lb-menu [role="option"]'));
-  step('the planning list opens inside the fold', true);
-  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-  await delay(300);
-  step('Escape closes the list, not the fold', await foldOpen() && await notBody(), await activeId());
-  await press(FOLD + ' > summary');
-  await until('the fold shut', (f) => !document.querySelector(f).open, FOLD);
-  await delay(300);
-  step('…and shut again the page is as short as before', Math.abs(await page.evaluate(() => document.querySelector('[data-stg-panel]').getBoundingClientRect().height) - closedH) < 3, closedH);
   await pressTab('trash');
   const pathsSeen = () => page.evaluate(() => { const d = document.querySelector('.stg-head .trash-folder'); return !!d && d.getClientRects().length > 0 && /Folder paths/.test(d.innerText) && /domains\//.test(d.innerText); });
   step('Trash: no folder path on the page', !(await pathsSeen()) && !/domains\//.test(await page.evaluate(() => document.querySelector('[data-stg-panel="trash"]').innerText)));
@@ -310,16 +280,31 @@ try {
   await shot('trash-info-open-1440-dark');
   await press('#stg-why-trash-btn');
 
-  // owner decision 2026-12-08: a STRONGER answer model carries no light note (the composer's remembered pick)
+  // Ask's own pick is said on its line, and the list opened from it shows the same
   {
-    await page.evaluate(() => localStorage.setItem('curator-next-chat-model', 'gemini-3.7-flash'));
-    await press('[data-view="home"]').catch(() => {});
-    await delay(300);
-    await press('[data-view="settings"]');
-    await until('Settings again', () => !!document.getElementById('stt-tab-general'), null, 30000);
     await pressTab('providers');
-    await until('the Ask block', () => !!document.querySelector('[data-stg-chat]'), null, 15000).catch(() => {});
-    step('Ask on a stronger model (Flash 3.7, the remembered pick): NO light note', await page.evaluate(() => !!document.querySelector('[data-stg-chat]') && !document.querySelector('[data-stg-light-tier]')));
+    await press('#stg-change-ask');
+    await until('the list', () => document.querySelectorAll('#reader-root .mdl-item').length >= 2, null, 10000);
+    step('Change opens the list: every line has its price, one is chosen, focus is in the panel', await page.evaluate(() => { const r = document.getElementById('reader-root'); const p = [...r.querySelectorAll('[data-mdl-use]')];
+      return p.length >= 2 && p.every((b) => /up to|free/.test(b.textContent)) && r.querySelectorAll('[aria-checked="true"]').length === 1 && r.contains(document.activeElement); }), await activeId());
+    await shot('models-ask-1440-dark');
+    const i = await page.evaluate(() => [...document.querySelectorAll('#reader-root [data-mdl-use]')].findIndex((b) => b.getAttribute('aria-checked') !== 'true'));
+    const name = await page.evaluate((k) => document.querySelectorAll('#reader-root [data-mdl-use]')[k].querySelector('.mdl-name').firstChild.textContent.trim(), i);
+    await press('#reader-root [data-mdl-use]', i);
+    await until('the line changed', (n) => !document.querySelector('#reader-root .mdl') && document.querySelector('[data-stg-line="ask"]').textContent.includes(n), name, 10000);
+    step('one press chooses it: the panel closes, the line says ' + name + ', focus is back on Change', await page.evaluate(() => document.activeElement && document.activeElement.id === 'stg-change-ask'), await activeId());
+    await press('#stg-change-build');
+    await until('the list', () => document.querySelectorAll('#reader-root .mdl-item').length >= 1, null, 10000);
+    await press('#reader-root [data-mdl-more]');
+    await until('more', () => !!document.getElementById('mdl-q'), null, 5000);
+    await press('#mdl-q');
+    await typeText('flash 3.7');
+    await until('found', () => !!document.querySelector('#reader-root .mdl-list.is-out'), null, 5000);
+    step('More models: what is not offered is found by its name, with the reason', await page.evaluate(() => /Not offered/.test(document.querySelector('.mdl-list.is-out').textContent) && /now answers with Flash 3\.8/.test(document.querySelector('.mdl-list.is-out').textContent)));
+    await shot('models-build-more-1440-dark');
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await until('closed', () => !document.querySelector('#reader-root .mdl'), null, 5000);
     await page.evaluate(() => localStorage.removeItem('curator-next-chat-model'));
   }
 
@@ -339,12 +324,10 @@ try {
     step('Add key opens the key field in place, focused', await page.evaluate(() => document.activeElement && document.activeElement.id === 'replace-input-anthropic'));
     await typeText('anthropic-e2e-fake-key-0001');
     await press('[data-save-key="anthropic"]');
-    await until('the key saved', () => !document.getElementById('replace-input-anthropic') && /Replace key/.test((document.querySelector('[data-stg-key="anthropic"]') || {}).textContent || ''), null, 15000);
+    await until('the key saved', () => !document.getElementById('replace-input-anthropic') && /Change/.test((document.querySelector('[data-stg-key="anthropic"]') || {}).textContent || ''), null, 15000);
     await delay(600);
-    step('a key added in Simple: Anthropic\'s kit Row says Replace key, focus on it', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
+    step('a key added in Simple: Anthropic\'s kit Row says Change, focus on it', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
     await press('[data-stg-key="anthropic"]');
-    await until('the open row', () => !!document.querySelector('[data-replace="anthropic"]'));
-    await press('[data-replace="anthropic"]');
     await until('the replace field', () => !!document.getElementById('replace-input-anthropic'));
     await typeText('anthropic-e2e-fake-key-0002');
     await press('[data-save-key="anthropic"]');
@@ -365,18 +348,19 @@ try {
 
   // ── 5. A build pick, and a refused pick ─────────────────────────────────
   {
-    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
     const pickOther = async () => {
-      await press('[data-lb-trigger="build-model-lb"]');
-      await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
-      const i = await page.evaluate(() => [...document.querySelectorAll('.lb-menu [role="option"]')].findIndex((o) => o.getAttribute('aria-selected') !== 'true'));
-      await press('.lb-menu [role="option"]', i);
+      await press('#stg-change-build');
+      await until('the list', () => document.querySelectorAll('#reader-root .mdl-item').length >= 1, null, 10000);
+      await press('#reader-root [data-mdl-more]');
+      await until('more', () => document.querySelectorAll('#reader-root [data-mdl-use]').length > 1, null, 5000);
+      const i = await page.evaluate(() => [...document.querySelectorAll('#reader-root [data-mdl-use]')].findIndex((b) => b.getAttribute('aria-checked') !== 'true'));
+      const n = await page.evaluate((k) => document.querySelectorAll('#reader-root [data-mdl-use]')[k].querySelector('.mdl-name').firstChild.textContent.trim(), i);
+      await press('#reader-root [data-mdl-use]', i);
+      return n;
     };
-    await pickOther();
-    await until('the pick saved', () => /You chose this one/.test(document.getElementById('view-root').innerText), null, 15000);
-    step('a build pick in Simple: "You chose this one", with Follow the app default', await page.evaluate(() => !!document.querySelector('[data-pick-clear]')));
-    step('…and its typical-article price, never a per-1M rate (P5-D10)', /about \$[\d.]+–\$[\d.]+ for a typical article/.test(await text()) && !/per 1M/.test(await page.evaluate(() => document.querySelector('[data-stg-panel]').innerText)), (await text()).match(/about[^.]*typical article/));
-    // The refusal, simulated at the route (the server's refusal shape).
+    const n = await pickOther();
+    await until('the pick saved', (x) => !document.querySelector('#reader-root .mdl') && document.querySelector('[data-stg-line="build"]').textContent.includes(x), n, 15000);
+    step('a build pick: the line says ' + n + ' with its price for an article', /up to \S+( ¢)?\s*an article/.test(await page.evaluate(() => document.querySelector('[data-stg-line="build"]').innerText)));
     await page.evaluate(() => {
       const real = window.fetch;
       window.__realFetch = real;
@@ -385,14 +369,13 @@ try {
         : real(u, o));
     });
     await pickOther();
-    await until('the refusal', () => !!document.getElementById('build-pick-error'), null, 10000);
-    await delay(300);
-    step('a refused pick in Simple: #build-pick-error is on screen and says why', await page.evaluate(() => { const e = document.getElementById('build-pick-error'); const r = e.getBoundingClientRect(); return /not offered/.test(e.textContent) && r.height > 0; }));
-    step('…and focus is not on <body>', await notBody(), await activeId());
-    await shot('simple-providers-refused-pick');
+    await until('the refusal', () => /not offered for building/.test((document.querySelector('#reader-root .kit-notice-error') || {}).textContent || ''), null, 10000);
+    step('a refused pick: the list stays open and says why, and the line is unchanged', await page.evaluate((x) => document.querySelector('[data-stg-line="build"]').textContent.includes(x), n) && await notBody(), await activeId());
+    await shot('models-refused-pick');
     await page.evaluate(() => { window.fetch = window.__realFetch; });
-    await press('[data-pick-clear]');
-    await until('back on the default', () => /follows the app default/.test(document.getElementById('view-root').innerText), null, 15000);
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await until('closed', () => !document.querySelector('#reader-root .mdl'), null, 5000);
   }
 
   // ── 6. Choose folder refused while Sync is connected (simulated) ───────
@@ -493,23 +476,19 @@ try {
     await until('the run line\'s door', () => !!document.querySelector('[data-ai-run-door="model"]'), null, 15000);
     await delay(400);
     await press('[data-ai-run-door="model"]');
+    await until('the list of models', () => document.querySelectorAll('#reader-root .mdl-item').length >= 1, null, 15000);
+    step('Domain › Add\'s "Change" (pressed with the mouse) opens the same list right there, over Add (v4.24.0)', await page.evaluate(() => !!document.querySelector('.ing-add') && /Model for building/.test(document.getElementById('kit-drawer-title').textContent)) && await notBody(), await activeId());
+    await shot('add-door-change-model');
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await until('closed', () => !document.querySelector('#reader-root .mdl'), null, 5000);
+    await press('[data-view="settings"]');
     await until('Settings', () => !!document.querySelector('.stg-head'), null, 15000);
-    await delay(1600);
-    step('Domain › Add\'s "Change model" (pressed with the mouse) lands on AI model & keys', await selected() === 'providers', await selected());
-    const focusedBefore = await activeId();
-    step('…with Your AI model in view and focused — never <body>', await page.evaluate(() => {
-      const a = document.activeElement; const m = document.getElementById('stg-model'); const r = m && m.getBoundingClientRect();
-      return !!a && a !== document.body && a.id === 'stg-model' && r && r.top < innerHeight && r.bottom > 0; }), await activeId());
-    await shot('simple-providers-door-change-model');
-    void focusedBefore;
     if (await isPro()) await pressPro();
     await delay(500);
     await door('health');
-    step('Health\'s door ("health") lands on AI model & keys › Spending limits, in view', await selected() === 'providers'
-      && await page.evaluate(() => { const r = document.getElementById('stg-limits').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }));
-    step('…with the fold open and the spending-limit input there', await foldOpen() && await page.evaluate(() => { const i = document.getElementById('input-cost-ceiling'); return !!i && i.getClientRects().length > 0; }));
-    await press('#input-cost-ceiling');
-    step('…which takes a press', await page.evaluate(() => document.activeElement && document.activeElement.id === 'input-cost-ceiling'), await activeId());
+    step('Health\'s door ("health") lands on AI model & keys › Spending, in view', await selected() === 'providers'
+      && await page.evaluate(() => { const r = document.getElementById('stg-spending').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 && /up to/.test(document.getElementById('stg-spending').innerText); }));
     await shot('providers-spending-limits');
   }
 
@@ -546,12 +525,12 @@ try {
     await press('#rail [data-view="domains"]'); // Chat is hosted (Ask), not on the rail
     await delay(600);
     await press('[data-view="settings"]');
-    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
+    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="stg-ceiling"]'));
     // Let the entry's own first reads (keys, config, domains, price) land; the
     // delayed reads (default domain, trash) are the ones under test.
     await delay(1500);
     await page.evaluate(() => { const h = document.querySelector('.kit-op-status'); window.__statusBeforeMenu = h ? h.textContent : ''; });
-    await press('[data-lb-trigger="build-model-lb"]');
+    await press('[data-lb-trigger="stg-ceiling"]');
     await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
     await delay(5500);
     step('a late background read does not close an open model menu', await page.evaluate(() => !!document.querySelector('.lb-menu [role="option"]')));
@@ -575,7 +554,7 @@ try {
       window.__held = 0;
       window.fetch = (u, o) => {
         const url = String(u);
-        if (/\/api\/version|\/api\/config(\?|$)|\/api\/trash|\/api\/mcp\/config|\/api\/health\/ai-settings|\/api\/config\/default-domain/.test(url)) {
+        if (/\/api\/version|\/api\/config(\?|$)|\/api\/trash|\/api\/mcp\/config|\/api\/config\/default-domain/.test(url)) {
           window.__held++;
           return new Promise((r) => setTimeout(r, 2500)).then(() => real(u, o));
         }
@@ -585,9 +564,9 @@ try {
     await press('#rail [data-view="domains"]'); // Chat is hosted (Ask), not on the rail
     await delay(600);
     await press('[data-view="settings"]');
-    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'), null, 15000);
+    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="stg-ceiling"]'), null, 15000);
     const t0 = Date.now();
-    await press('[data-lb-trigger="build-model-lb"]');
+    await press('[data-lb-trigger="stg-ceiling"]');
     await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
     const openedAfter = Date.now() - t0;
     await delay(4000);
@@ -640,8 +619,6 @@ try {
   await delay(400);
   for (const t of ['general', 'providers', 'storage']) { await pressTab(t); await shot('simple-' + t + '-1440-light'); }
   await pressTab('providers');
-  await openMore();
-  await shot('providers-fold-open-1440-light');
   await setTheme('dark');
 
   const consoleErrors = await page.evaluate(() => (window.__curatorErrors || []).length);

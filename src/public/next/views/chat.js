@@ -7357,7 +7357,12 @@ function openAskChooser(o) {
   const next = nextAnswerModel();
   openModelChooser({ app: { openReader, closeReader, isCurrentReader, navigate }, job: 'ask', token: myMountToken, domain: state.activeDomain || undefined, returnFocusTo: x.returnFocusTo || 'chat-input', again: x.again === true,
     ask: state.askGone ? { provider: state.askGone.provider, id: state.askGone.id } : (state.chatModel ? { provider: state.modelProvider, id: state.chatModel } : null),
-    onPick: (row) => {
+    onPick: async (row) => {
+      // The server may offer a model this page has not heard of yet (its list was read again meanwhile).
+      if (!resolveChatModel(row.id, state.offerable, state.availableProviders, row.provider)) {
+        const data = await fetch('/api/config/api-keys').then((r) => r.json()).catch(() => null);
+        if (data && data.offerable) applyApiKeys(withDatedPrices(data));
+      }
       if (x.again) {
         const once = snapshotChatModel();
         if (selectChatModel(row.id, row.provider)) reaskMessage(x.messageIndex, x.question, () => restoreChatModel(once));
