@@ -503,10 +503,9 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
   const html = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
   const status = (/<p class="kit-op-status">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
   const sentence = words(status);
-  ok(/a read-only copy of a Shared Brain/.test(sentence) && /3 choices wait/.test(sentence) && /kit-mk-needs-you/.test(status),
-    'a read-only copy\'s state line says it is a read-only copy, and its marker says 3 choices wait (re-audit item 5)', sentence);
+  ok(/read-only copy of a Shared Brain/i.test(sentence), 'a read-only copy\'s line says it is a read-only copy (re-audit item 5)', sentence);
   const healthTab = (/<button[^>]*data-kit-tab="health"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
-  ok(/kit-count-need[\s\S]*>3</.test(healthTab), '…and its Health tab carries ◆ 3', healthTab.slice(0, 300));
+  ok(/kit-count-need[\s\S]*>3</.test(healthTab) && /3 choices wait/.test(words(healthTab)), '…and its Health tab carries ◆ 3 and says the choices wait', healthTab.slice(0, 300));
 }
 
 // ── New project / New domain take focus in their name field (re-audit item 3)

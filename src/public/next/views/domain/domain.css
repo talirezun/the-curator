@@ -9,12 +9,6 @@
 .dmp-head { min-width: 0; }
 /* The tab strip sits under the "Goes to" line, outside the article. */
 .dmp-tabs { margin: var(--space-12) 0 var(--space-12); }
-/* The health marker beside the state line. */
-.dmp-state-mark { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); }
-/* The five states' colours (shared/marker.css's): amber ONLY for needs-you. */
-.dmp-state-mark[data-state="needs-you"] { color: var(--st-need); }
-.dmp-state-mark[data-state="ready"] { color: var(--st-done); }
-.dmp-state-mark[data-state="off"] { color: var(--st-off); }
 
 /* "Goes to" (B-3): one line of link chips under the state line. */
 .dmp-goes {

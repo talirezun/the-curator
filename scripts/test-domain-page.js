@@ -45,12 +45,17 @@ const NOW = Date.parse('2026-11-28T12:00:00Z');
 
 section('§1 the tabs');
 {
-  const plain = M.domainTabItems({ counts: { pages: 3527, choices: 21 } });
+  const plain = M.domainTabItems({ counts: { pages: 3527, choices: 21, lastAdded: '2026-11-27', mark: M.healthMark({ n: 21 }) } }, NOW);
   ok(JSON.stringify(plain.map((t) => t.id)) === '["add","pages","health"]', 'Add · Pages · Health, in that order (B-1)', plain.map((t) => t.id));
   const mirror = M.domainTabItems({ readonly: true, counts: { pages: 5 } });
   ok(JSON.stringify(mirror.map((t) => t.id)) === '["pages","health"]', 'a read-only copy has no Add tab (ingest refuses a read-only copy)');
   ok(plain.find((t) => t.id === 'add').panelId === 'dm-sources-fold', 'Add controls the hosted Add a source panel by its own id');
-  ok(plain.find((t) => t.id === 'pages').count === 3527, 'Pages carries its page count');
+  ok(plain.find((t) => t.id === 'pages').state === '3,527 pages' && plain.find((t) => t.id === 'pages').count === undefined, 'Pages says its page count under its name, once (v4.24.0)');
+  ok(plain.find((t) => t.id === 'add').state === 'Last source yesterday' && M.domainTabItems({ counts: { pages: 0 } })[0].state === 'No source yet', 'Add says when the last source came');
+  const hs = (c) => M.domainTabItems({ counts: { pages: 3, ...c } }, NOW).find((t) => t.id === 'health').state;
+  ok(hs({ choices: 1, mark: M.healthMark({ n: 1 }), checks: '8 checks, 7 clear' }) === '8 checks, 7 clear' && hs({ choices: 2, mark: M.healthMark({ n: 2, stale: true }) }) === '2 choices wait at the last check'
+    && hs({ choices: null, mark: M.healthMark({ n: null }) }) === 'Not checked yet', 'Health says the checks when their report is in hand, else what the last one found, else that there was none');
+  ok(/snoozed until/.test(hs({ choices: 2, choicesSnoozed: true, checks: '8 checks, 7 clear', mark: M.healthMark({ n: 2, snoozedUntil: '2099-01-01T00:00:00Z' }) })), 'a snoozed need says until when, whatever else is known');
   ok(plain.find((t) => t.id === 'health').need === 21 && plain.find((t) => t.id === 'health').count === undefined, 'Health carries ◆ N (need), never the grey count');
   ok(M.domainTabItems({ counts: { pages: 5, choices: null } }).find((t) => t.id === 'health').need === undefined, 'an unchecked Health has no badge (never a made-up 0)');
   ok(M.domainTabItems({ counts: { pages: 5, choices: 0 } }).find((t) => t.id === 'health').need === undefined, 'no choices waiting: no badge');
@@ -63,13 +68,10 @@ section('§1 the tabs');
 
 section('§2 the one state line and the health marker');
 {
-  const s = M.domainStateLine({ pages: 312, sources: 53, lastAdded: '2026-11-26' }, NOW);
-  ok(s === '312 pages from 53 sources · last added 2 days ago', 'the picture\'s line, from real state (y1)', s);
-  ok(M.domainStateLine({ pages: 1, sources: 1, lastAdded: '2026-11-28' }, NOW) === '1 page from 1 source · last added today', 'singular forms');
-  ok(M.domainStateLine({ pages: 0 }, NOW) === 'No pages yet · add a source to start', 'an empty domain says what to do');
-  ok(M.domainStateLine({ pages: null }, NOW) === 'Reading this domain…', 'an unknown count says it is being read, never 0');
-  const mir = M.domainStateLine({ pages: 6, sources: 2, lastAdded: '2026-11-01', mirror: true }, NOW);
-  ok(/a read-only copy of a Shared Brain/.test(mir) && !/last added/.test(mir), 'a read-only copy says it is a read-only copy and never "last added"', mir);
+  ok(M.domainStateLine({ pages: 312 }) === '', 'no line when the tabs say it all (v4.24.0: a figure stands once)');
+  ok(M.domainStateLine({ pages: 0 }) === 'No pages yet · add a source to start', 'an empty domain says what to do');
+  ok(M.domainStateLine({ pages: null }) === 'Reading this domain…', 'an unknown count says it is being read, never 0');
+  ok(/read-only copy of a Shared Brain/i.test(M.domainStateLine({ pages: 6, mirror: true })) && /No pages yet · a read-only copy/.test(M.domainStateLine({ pages: 0, mirror: true })), 'a read-only copy says it is one');
   ok(JSON.stringify(M.healthMark({ n: 3 })) === '{"kind":"needs-you","word":"3 choices wait"}', 'choices waiting: ◆ "3 choices wait"');
   ok(M.healthMark({ n: 1 }).word === '1 choice waits', 'singular: "1 choice waits"');
   ok(JSON.stringify(M.healthMark({ n: 0 })) === '{"kind":"ready","word":"Healthy"}', 'none: ✓ "Healthy"');
@@ -88,9 +90,9 @@ section('§2 the one state line and the health marker');
 }
 
 section('§3 the header');
-const items = M.domainTabItems({ counts: { pages: 23, choices: 3 } });
+const items = M.domainTabItems({ counts: { pages: 23, choices: 3, lastAdded: '2026-11-14', checks: '8 checks, 5 clear' } }, NOW);
 const head = (tab, extra) => P.renderDomainHeader({ title: 'Early <Computing>', identityDot: 'cur-sb-dot-2',
-  stateLine: '23 pages from 4 sources · last added 2 weeks ago', health: M.healthMark({ n: 3 }),
+  stateLine: '',
   goesTo: M.goesToModel({ brains: [{ id: 'c1', name: 'Lab Notes', pending: 23 }], projects: 2 }),
   menuHtml: '<span class="lb"><button class="lb-btn" id="dm-more">···</button></span>', items, tab, ...(extra || {}) });
 {
@@ -99,14 +101,14 @@ const head = (tab, extra) => P.renderDomainHeader({ title: 'Early <Computing>', 
   ok(/data-brain="you"/.test(s) && /Your brain<\/span>[\s\S]*Domains<\/span>/.test(s), 'the brain kicker: Your brain / Domains');
   ok(/kit-op-title-row"><span class="cur-sb-dot cur-sb-dot-2"/.test(s), 'the domain\'s identity dot leads the title (its RECORDED slot)');
   ok(/data-explainer="domains\.page"/.test(s), 'the ⓘ after the name (domains.page)');
-  ok(/<span class="kit-op-status-text">23 pages from 4 sources · last added 2 weeks ago<\/span>/.test(s), 'ONE state line under the name');
-  ok(/dmp-state-mark" data-state="needs-you"[\s\S]*3 choices wait/.test(s), 'the health marker beside it, amber only because choices wait');
+  ok(!/kit-op-status/.test(s) && (words(s).match(/23 pages/g) || []).length === 1 && /Last source 2 weeks ago/.test(words(s)) && /8 checks, 5 clear/.test(words(s)), 'the pages, the last source and Health stand once, under their tabs', words(s));
+  ok(/kit-tabs-live[^>]*data-brain="you"/.test(s) && /data-kit-tab="health"[\s\S]*kit-count-need[\s\S]*3[\s\S]*choices wait/.test(s), 'the bar wears Your brain\'s colour; Health is amber only because choices wait');
   ok(/id="dm-ask-btn"[^>]*>[\s\S]*Ask Early &lt;Computing&gt;</.test(s) && /data-kit-btn="secondary"[^>]*id="dm-ask-btn"|id="dm-ask-btn"[^>]*data-kit-btn="secondary"/.test(s),
     'Ask ‹domain› is a SECONDARY header button (B-19)');
   ok(!/btn-primary/.test(s), 'the header holds no primary (P7-10: the primary is chosen inside the tab)');
   ok(/id="dm-more"/.test(s), 'the "···" menu sits beside it');
   ok(!/cur-ov/.test(s) && !/data-viz/.test(s), 'no figure strip and no picture above the tabs (P7-5)');
-  ok(s.indexOf('dmp-goes') > s.indexOf('kit-op-status') && s.indexOf('dmp-goes') < s.indexOf('role="tablist"'), 'Goes to sits between the state line and the tabs');
+  ok(s.indexOf('dmp-goes') > s.indexOf('kit-op-title') && s.indexOf('dmp-goes') < s.indexOf('role="tablist"'), 'Goes to sits between the title and the tabs');
   ok(!/<details/.test(s), 'no fold in the header');
   ok(!/[①②③④⑤]/.test(s), 'no numbered section');
   ok(/data-explainer="domains\.page-mirror"/.test(head('pages', { readonly: true })), 'a read-only copy\'s ⓘ explains a read-only copy');

@@ -1,13 +1,11 @@
-/* shared/tabs.css — TABS and SEGMENTED (kit v1). shared/tabs.js owns the
+/* shared/tabs.css — THE TAB BAR (v4.24.0) and SEGMENTED. shared/tabs.js owns the
    markup; this file owns the `kit-tab` and `kit-seg` prefixes. */
 
-/* ── Tabs: an underlined strip on the page's hairline ──────────────────── */
-.kit-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--border);
-}
+/* ── The tab bar (v4.24.0): one bar, one light plate under the chosen name.
+   The plate is the chosen tab's ::before; shared/tabs.js lets it glide. It lies
+   under every tab's words (z-index -1 inside the bar's own layer), so it passes
+   beneath the names on its way. ─────────────────────────────────────────── */
+.kit-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .kit-tab {
   position: relative;
   display: inline-flex;
@@ -17,35 +15,79 @@
   padding: var(--space-4) var(--space-7) var(--space-5);
   border: 0;
   background: none;
-  color: var(--text-3);
+  color: var(--text-2);
   font: var(--weight-medium) var(--text-base)/1 var(--font-sans);
-  letter-spacing: var(--track-body);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-radius: var(--radius-md);
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   transition: color var(--t-state), background-color var(--t-state);
 }
 .kit-tab:hover { color: var(--text); background: var(--mat-row-hover); }
-.kit-tab.is-active,
-.kit-tab[aria-selected="true"] { color: var(--text); }
-.kit-tab[aria-selected="true"]::after {
-  content: '';
+.kit-tab[aria-selected="true"] { color: var(--text); background: none; }
+
+.kit-tabs-bar {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  gap: var(--space-2);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface-inset);
+}
+.kit-tabs-live { display: grid; grid-auto-columns: minmax(0, 1fr); }
+.kit-tabs-bar .kit-tab {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  gap: 2px var(--space-5);
+  min-height: 44px;
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-lg);
+  text-align: left;
+}
+.kit-tabs-live .kit-tab { min-height: 64px; padding: 10px var(--space-8); align-content: center; }
+.kit-tabs-bar .kit-tab[aria-selected="true"]::before {
+  content: "";
   position: absolute;
-  left: var(--space-4);
-  right: var(--space-4);
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--brain, var(--accent));   /* kit v2: a page with data-brain wears its brain on the active tab line */
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--brain-line, var(--accent-border));
+  border-radius: var(--radius-lg);
+  background: linear-gradient(var(--brain-tint, var(--accent-tint)), var(--brain-tint, var(--accent-tint))), var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+.kit-tab-ic { display: inline-grid; grid-column: 1; color: var(--text-3); transition: color var(--t-state); }
+.kit-tab[aria-selected="true"] .kit-tab-ic { color: var(--brain, var(--accent)); }
+.kit-tabs-bar .kit-tab-label { grid-column: 2; min-width: 0; font-weight: var(--weight-semibold); line-height: 1.25; }
+.kit-tabs-bar .kit-tab > :is(.kit-tab-count, .kit-count) { grid-column: 3; grid-row: 1; }
+.kit-tab-state {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 20px;
+  font: var(--weight-regular) var(--text-md)/1.35 var(--font-sans);
+  color: var(--text-3);
 }
 .kit-tab-count {
-  font: var(--weight-medium) var(--text-xs)/1 var(--font-sans);
+  font: var(--weight-semibold) var(--text-xs)/1 var(--font-sans);
   font-variant-numeric: var(--numeric-tabular);
   color: var(--text-2);
-  background: var(--mat-row-hover);
+  background: var(--mat-row-active);
   border-radius: var(--radius-full);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4);
 }
 
 /* ── Segmented: 2–4 choices of one setting ─────────────────────────────── */
@@ -76,54 +118,24 @@
 .kit-seg-opt:hover { color: var(--text); background: var(--mat-row-hover); }
 .kit-seg-opt[aria-checked="true"] { color: var(--text); background: var(--mat-row-active); }
 
-/* ── Narrow windows: the strip SCROLLS sideways, it never wraps (review
-   item 7, v4.3.0 fix round: "Starting kit" dropped to a second line at
-   375 px). The underline sits inside the strip so the scroll clips nothing. */
-@media (max-width: 640px) {
-  .kit-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+/* ── Narrow: the state and the sign go, the name and the need stay. A long
+   name takes two lines; nothing is cut off and nothing scrolls away. ──── */
+@media (max-width: 900px) { .kit-tabs-live .kit-tab { padding: 10px var(--space-6); } }
+@media (max-width: 600px) {
+  .kit-tabs-bar { display: grid; }
+  .kit-tabs-bar .kit-tab {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: center;
+    gap: var(--space-2);
+    min-height: 52px;
+    padding: var(--space-4) 6px;
+    text-align: center;
   }
-  .kit-tabs::-webkit-scrollbar { display: none; }
-  .kit-tab { flex: 0 0 auto; white-space: nowrap; }
-  .kit-tab[aria-selected="true"]::after { bottom: 0; }
+  .kit-tabs-bar :is(.kit-tab-ic, .kit-tab-state) { display: none; }
+  .kit-tabs-bar .kit-tab-label { grid-column: 1; font-size: var(--text-md); }
+  .kit-tabs-bar .kit-tab > :is(.kit-tab-count, .kit-count) { grid-column: 1; grid-row: 2; }
 }
-
-/* Projects round 3 (gate #13): on a phone the strip scrolls sideways, full
-   names kept (one name per thing), and fades at its edge so a third tab
-   reads as "more", never as cut off. */
-@media (max-width: 520px) {
-  .kit-tabs { overflow-x: auto; scrollbar-width: none; }
-  .kit-tabs::-webkit-scrollbar { display: none; }
-  .kit-tab { flex: none; }
-  /* Gate final #18: the "more" hint is a › with its own fade, held at the
-     strip's right edge (sticky). It is drawn by a scroll-driven animation on
-     the strip: shown while there is more to the right, gone at the end, and
-     never drawn when the tabs fit (no scroll range: the animation does not
-     apply and it stays at opacity 0). */
-  .kit-tabs::after {
-    content: "›";
-    position: sticky;
-    right: 0;
-    flex: none;
-    margin-left: auto;
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    padding: 0 var(--space-2) 0 var(--space-8);
-    color: var(--text-2);
-    font-size: var(--text-md);
-    background: linear-gradient(90deg, transparent, var(--canvas) 55%);
-    pointer-events: none;
-    opacity: 0;
-    animation: kit-tabs-more linear both;
-    animation-timeline: scroll(nearest inline);
-  }
-}
-/* (its keyframes, kit-tabs-more, live in shell.css: a kit sheet holds class rules only) */
 
 /* v4.11.2 (gate F4): a tab pressed with the mouse shows no ring — the
    ring is for keyboard focus only (:focus-visible, and not after a pointer

@@ -3269,11 +3269,3 @@ h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
    it. The kit's scroll area reads its right padding from this property: the
    ✕'s width plus a gap stay clear, and the head needs no room of its own. */
 .reader-panel-drawer { --kit-drawer-close-room: calc(16px + 26px + var(--space-4)); --kit-drawer-head-room: 0px; }
-
-/* The kit tab strip's "more" hint (shared/tabs.css, gate final #18): shown
-   while the strip has more to its right, gone at its end. */
-@keyframes kit-tabs-more {
-  from { opacity: 1; }
-  88% { opacity: 1; }
-  to { opacity: 0; }
-}

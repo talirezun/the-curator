@@ -35,7 +35,7 @@ import { parse } from './test-helpers/kit-dom.js';
 import { statusChip, STATUS_KINDS, STATUS_WORDS } from '../src/public/next/shared/status.js';
 import { notice, NOTICE_TONES, __resetNoticeWarnings } from '../src/public/next/shared/notice.js';
 import { row, wireRows } from '../src/public/next/shared/row.js';
-import { tabs, segmented, wireTabs, wireSegmented, tabPanelAttrs, nextIndex } from '../src/public/next/shared/tabs.js';
+import { tabs, segmented, wireTabs, patchTabs, wireSegmented, tabPanelAttrs, nextIndex } from '../src/public/next/shared/tabs.js';
 import { table, wireTable, sortRows, nextSort } from '../src/public/next/shared/table.js';
 import { objectPage } from '../src/public/next/shared/object-page.js';
 import { checklist, CHECKLIST_STATES, CHECKLIST_LEADS, CHECKLIST_PAIR, ROUTE_KEYS } from '../src/public/next/shared/checklist.js';
@@ -252,6 +252,18 @@ section('§5  TABS and SEGMENTED');
   ok(ts.map((t) => t.getAttribute('aria-selected') + t.getAttribute('tabindex')).join(',') === 'false-1,true0,false-1', 'ROVING: only the selected tab is in the tab order');
   ok(four.querySelector('[data-kit-tab="history"] .kit-tab-count').textContent === '1,045', 'a tab count is a fmtCount figure');
   ok(tabPanelAttrs('p', 'agents') === ' role="tabpanel" id="p-panel-agents" aria-labelledby="p-tab-agents" tabindex="0"', 'the panel attributes match the tab');
+  // v4.24.0: the one tab bar. State, need, sign; the same tabs patched in place.
+  const LIVE = [{ id: 'a', label: 'Handoffs', icon: 'handoff', state: '3 min ago' }, { id: 'b', label: 'Agents', icon: 'agents', need: 2, needWord: 'need you', stateHtml: '<b>2</b> of 4' }];
+  const bar = parse(tabs({ id: 'l', label: 'P', items: LIVE, active: 'a', brain: 'agents' }));
+  const barEl = bar.querySelector('[role="tablist"]');
+  ok(barEl.classList.contains('kit-tabs-live') && barEl.getAttribute('data-brain') === 'agents' && !list.classList.contains('kit-tabs-live') && list.classList.contains('kit-tabs-bar'), 'a state makes the bar live (equal widths); names alone keep their own widths');
+  ok(bar.querySelectorAll('.kit-tab-state').map((e) => e.textContent).join('|') === '3 min ago|2 of 4' && /kit-count-need/.test(tabs({ id: 'l', items: LIVE })) && (tabs({ id: 'l', items: LIVE }).match(/<svg/g) || []).length === 2, 'each tab: its sign, its state, ◆ only where something needs you');
+  ok(/&lt;i&gt;/.test(tabs({ id: 'l', items: [{ id: 'a', label: 'A', state: '<i>' }] })), 'a state is escaped (stateHtml is the trusted form)');
+  ok(!/kit-tabs-bar|kit-tabs-live/.test(tabs({ id: 'l', plain: true, items: LIVE })), 'plain: names only, no bar and no plate');
+  const kept = bar.querySelectorAll('[role="tab"]');
+  ok(patchTabs(bar, { id: 'l', items: [{ ...LIVE[0], state: 'just now' }, { ...LIVE[1], need: 0 }] }) === true && bar.querySelectorAll('[role="tab"]').every((t, i) => t === kept[i])
+    && kept[0].querySelector('.kit-tab-state').textContent === 'just now' && !kept[1].querySelector('.kit-count-need') && kept[0].getAttribute('aria-selected') === 'true', 'patchTabs: a new state, a need that is gone; the same nodes, the same tab chosen');
+  ok(patchTabs(bar, { id: 'l', items: LIVE.slice(0, 1) }) === false && patchTabs(bar, { id: 'l', items: [LIVE[1], LIVE[0]] }) === false && patchTabs(bar, { id: 'zz', items: LIVE }) === false, 'patchTabs refuses other tabs: the caller paints the strip again');
   const changes = [];
   wireTabs(strip, (id) => changes.push(id));
   const key = (el, k) => el.dispatch('keydown', { key: k });
