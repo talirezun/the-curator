@@ -53,7 +53,7 @@ section('§1 one fixed order');
   for (const w of Object.keys(WORLDS)) ok(rowsOf(model(w)).findIndex((r) => r.key === 'layer:github') === 2, '★ GitHub stands at the same height for ' + w + ': two blocks above it');
   const m = model('team');
   const agents = (mm) => rowsOf(mm).filter((r) => r.parent === 'group:agents').map((r) => r.title);
-  ok(agents(m).join() === 'Claude Code (terminal),Claude app,Codex,Antigravity,OpenCode,Cursor (custom),Claude & ChatGPT,Connect another…', 'agents: one fixed order, Claude & ChatGPT last, then the way to connect one more', agents(m));
+  ok(agents(m).join() === 'Claude Code,Claude app,Codex,Antigravity,OpenCode,Cursor,Claude & ChatGPT,Connect another…', 'agents: one fixed order, Claude & ChatGPT last, then the way to connect one more', agents(m));
   const shown = (mm) => rowsOf(mm).filter((r) => /^project:/.test(r.key)).map((r) => r.title);
   ok(shown(m).join() === NAMES.join(), 'projects: by name, though the server lists them by last use', shown(m));
   // ★ A need moves nothing: the same rows with every project and agent needing something, or none, or in another order.
@@ -69,7 +69,7 @@ section('§1 one fixed order');
 
 section('§2 a mark and its word');
 {
-  const WORD = { error: /^(Failed|Stopped|Not sending)$/, 'needs-you': /^(Needs you|Not committed yet|Not pushed yet)$/, ready: /^(Ready|Connected)$/, off: /^(Not yet|Not set up|Not connected|Folder not set)$/, update: /^(Update available|When you have time|1 of 2 skills|No skills)$/, waiting: /^Waiting$/, unknown: /^(Not checked here|Connected · entry not found)$/ };
+  const WORD = { error: /^(Failed|Stopped|Not sending)$/, 'needs-you': /^(Needs you|Not sent yet|Not saved in git yet)$/, ready: /^(Ready|Connected)$/, off: /^(Not yet|Not set up|Not connected|Folder not set)$/, update: /^(Update available|When you have time|1 of 2 skills|No skills)$/, waiting: /^Waiting$/, unknown: /^(Not checked here|Connected · entry not found)$/ };
   const bad = [];
   const all = Object.keys(WORLDS).map((w) => [w, model(w)]).concat(FIXTURES.map((f) => [f, leftModel(JSON.parse(readFileSync(path.join(FX, f), 'utf8')), {})]));
   let n = 0;
@@ -96,14 +96,16 @@ section('§3 the number');
 
 section('§4 the pages');
 {
-  const left = eye(page(screen('team', 'left')));
+  // The first run of the fixture was minutes ago: just after midnight that is rightly "Yesterday" (red once, 2026-12-24 00:00).
+  const justPastMidnight = new Date().getHours() === 0 && new Date().getMinutes() < 30;
+  const left = eye(page(screen('team', 'left'))).replace(justPastMidnight ? 'Codex connected Yesterday' : /$^/, 'Codex connected Today');
   ok(/What is left Needs you engine-sim · agent instructions CLAUDE\.md has no Curator section, so Claude Code \(terminal\) doesn’t know to read this project\. Update… You see every change before anything is written\. Shared Brain · Platform team GitHub refused its token 2 hr ago Replace… When you have time exhibit-site · agent instructions Update available Update… Recent changes Codex connected Today, \d\d:\d\d Undo field-guide · agent instructions updated Yesterday, 09:12 Undo/.test(left), 'picture 01', left);
   const gh = eye(page(screen('team', 'backup')));
-  ok(/^GitHub and your computers Open Backup › Studio Mac this computer Rename › ana\/brain last backup 8 min ago Travel MacBook last backup 40 min ago Mac mini last backup 1 day ago Add another computer… Automatic backup On Keep your computers in step .*Turn off GitHub access Backup reads and writes 8 months left Replace…/.test(gh) && /Tokens stay on this computer\. Your other computers have their own\. GitHub token details [^]*checked/.test(gh), 'picture 02', gh);
+  ok(/^GitHub and your computers Open Backup › Studio Mac and 2 other computers Last backup 8 min ago · Travel MacBook and Mac mini · Rename › Add another computer… Keep your computers in step .*Turn off GitHub access Backup reads and writes 8 months left Replace…/.test(gh) && /Tokens stay on this computer\. Your other computers have their own\. GitHub token details [^]*checked/.test(gh), 'picture 02', gh);
   ok(page(screen('team', 'github')).replace('data-su-sec="github"', '').replace('su-sec-github-b', '') === page(screen('team', 'backup')).replace('data-su-sec="backup"', '').replace('su-sec-backup-b', ''), 'a link to Backup and one to GitHub access open the same page');
   ok(/id="su-part-github" tabindex="-1"/.test(screen('team', 'github')), '…and GitHub access is a place to land on');
   const one = eye(page(screen('one', 'backup')));
-  ok(/nora\/brain last backup 3 hr ago Add another computer… Automatic backup On Keep your computers in step When you add a second computer GitHub access .*Add a token for your code…/.test(one) && !/Turn on/.test(one), 'picture 03: with one computer there is nothing to turn on', one);
+  ok(/^GitHub and your computers Open Backup › [^›]+ Last backup 3 hr ago · Rename › Add another computer… Keep your computers in step When you add a second computer GitHub access .*Add a token for your code…/.test(one) && !/Turn on/.test(one), 'picture 03: with one computer there is nothing to turn on', one);
   const day = page(screen('first', 'left'));
   ok(/Add an API key It lets The Curator read your sources and answer you\. Only using agents\? You don’t need one\. Add an API key… I only use agents Name your first domain A subject, like “Garden” or “Work” New domain…$/.test(eye(day)), 'picture 04: the first day', eye(day));
   ok(/Two steps to begin\./.test(eye(screen('first', 'left'))), '…“Two steps to begin.”');
@@ -116,7 +118,7 @@ section('§4 the pages');
   ok(/You were invited .* You want to invite others/.test(eye(page(screen('one', 'team')))) && !/AgentLink/.test(screen('one', 'team')), 'no team yet: two ways in; messaging is not named');
   const msg = oneComputer(); msg.sections.find((s) => s.id === 'messaging').state = 'ready';
   ok(/Messages AgentLink/.test(eye(page(setupScreen(msg, { at: 'team' })))), 'AgentLink connected: one line');
-  ok(/API key Gemini Domains 7 domains Knowledge folder ~\/Documents\/Curator/.test(eye(page(screen('team', 'get-started')))), 'Start, all there: whose key, how many domains, which folder', eye(page(screen('team', 'get-started'))));
+  ok(/API key Gemini Knowledge folder .*~\/Documents\/Curator Change… Copy the path/.test(eye(page(screen('team', 'get-started')))), 'Start, all there: whose key, which folder', eye(page(screen('team', 'get-started'))));
   ok(/^Connect another agent harness Codex Connect… Antigravity Connect… OpenCode Connect… Cursor or any other Connect…$/.test(eye(page(screen('one', 'connect')))), 'Connect another…: those not in the list, and any other', eye(page(screen('one', 'connect'))));
   const hid = oneComputer(); hid.sections.find((s) => s.id === 'connect').hidden = [{ harness: 'codex', title: 'Codex' }];
   const h = eye(page(setupScreen(hid, { at: 'connect' })));
@@ -124,9 +126,9 @@ section('§4 the pages');
   // The drawing never claims more than Backup knows.
   const never = oneComputer(); never.sections.find((s) => s.id === 'backup').items[0].facts.lastBackupAt = null;
   const nv = page(setupScreen(never, { at: 'backup', lane: itemOf('backup') }));
-  ok(/no backup yet/.test(eye(nv)) && !/kit-mk-ready[^>]*>.{0,400}Backs up to/.test(nv) && /Has not backed up yet to/.test(nv), 'never backed up: no tick on the line to GitHub', eye(nv));
+  ok(/No backup from here yet/.test(eye(nv)), 'never backed up: the line says so', eye(nv));
   const stop = oneComputer(); stop.sections.find((s) => s.id === 'backup').tokenRefused = true;
-  ok(/Not backing up to/.test(setupScreen(stop, { at: 'backup' })) && leftModel(stop, {}).layers[1].markKind === 'error', 'its token refused: the line is red');
+  ok(/Backup stopped: its GitHub token no longer works/.test(setupScreen(stop, { at: 'backup' })) && leftModel(stop, {}).layers[1].markKind === 'error', 'its token refused: the line is red');
   const un = computersOf({ sections: [{ id: 'backup', items: [{ id: 'backup', state: 'ready', facts: { repo: '', computers: [{ name: 'Unnamed computer', here: false, lastBackupAt: null }] } }] }] }, null, false);
   ok(un.place === 'GitHub' && un.here === '' && un.others[0].sub === 'no backup yet · open The Curator there to name it', 'no name, no repository: said as it is', un);
 }
@@ -185,10 +187,9 @@ section('§7 the people of a Team project');
 
 section('§ a link with old changes waiting carries no tick (Backup says ◆ at the same moment)');
 {
-  const at = (more) => { const o = WORLDS.one.overview(); const b = o.sections.find((x) => x.id === 'backup').items.find((x) => x.id === 'backup'); b.facts = { ...b.facts, lastBackupAt: new Date(Date.now() - 4 * 86400000).toISOString(), ...more }; const h = page(setupScreen(o, { at: 'github', plan: WORLDS.one.plan(), runs: [], lane: null })); return h.slice(h.indexOf('su-net'), h.indexOf('su-net-stack')); };
-  const wireOf = (h) => /<div class="su-wire[^"]*">([\s\S]*?)<\/div>/.exec(h)[1];
-  ok(!/<svg/.test(wireOf(at({ overdue: true }))) && /not backed up yet/.test(wireOf(at({ overdue: true }))), '★ overdue: a plain line, and a screen reader hears why', wireOf(at({ overdue: true })));
-  ok(/<svg/.test(wireOf(at({}))) && /Backs up to/.test(wireOf(at({}))), 'CONTROL: nothing old waits: the tick', wireOf(at({})));
+  const at = (more) => { const o = WORLDS.one.overview(); const b = o.sections.find((x) => x.id === 'backup').items.find((x) => x.id === 'backup'); b.facts = { ...b.facts, lastBackupAt: new Date(Date.now() - 4 * 86400000).toISOString(), ...more }; const h = page(setupScreen(o, { at: 'github', plan: WORLDS.one.plan(), runs: [], lane: null })); return h.slice(h.indexOf('class="su-parts'), h.indexOf('su-add-computer')); };
+  ok(!/kit-mk-ready|data-state="ready"/.test(at({ overdue: true })) && /not backed up yet/.test(at({ overdue: true })), '★ overdue: no tick, and it says why', at({ overdue: true }));
+  ok(!/su-net/.test(at({})) && /Last backup 4 days ago/.test(at({})), 'CONTROL: nothing old waits; one line, the picture stands on Backup (v4.24.0)', at({}));
 }
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-setup-layers: ' + passed + ' passed, ' + failed + ' failed');

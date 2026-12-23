@@ -59,15 +59,14 @@ export const ALLOW = [
   { word: 'token', in: /token/i, file: /^(shared\/github-step|views\/setup\/github|views\/setup\/flows\/github-token)\.js$/, why: 'the one step and the one page for a GitHub token (v4.20.0): the heading over each of these sentences names it, "GitHub token for Backup"' },
   // — git's own verbs, and ordinary English —————————————————————————
   { word: 'push', in: /commit and push|push it|push here|git push|section", and push\./, why: 'git, about the project’s own repository (not Backup or a Shared Brain)' },
-  { word: 'push', in: /to commit or push|commits to push/, why: 'git, about the project’s own repository: what the person’s agent does with the Curator files (v4.21.1)' },
-  { word: 'pushes', in: /commits and pushes|only pushes, and stops|Your agent pushes them/, why: 'git, about the project’s own repository: what the person’s agent does with the Curator files (v4.21.1)' },
-  { word: 'Push', in: /^Push$|Push nothing, and stop/, why: 'git, about the project’s own repository: the action chip of "Not pushed yet", and the request’s own step (v4.21.1)' },
   { word: 'pull', in: /pull requests?\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 Tasks: "pull request #418", the §9 merge rule)' },
   { word: 'Pull', in: /Pull request\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 task drawer)' },
   { word: 'pull', in: /git pull|pull there|pull the model that run is using/, why: 'git, or the plain verb for taking a model away; not Backup or a Shared Brain' },
   { word: 'push', in: /somewhere to push to|unpushed work, push it/, why: 'git, about a repository the user owns' },
   // — "chat" in another product's own words ("Chat app" itself is retired since v4.21.1: "AI app") ——
   { word: 'Chat', in: /Claude app’s Chat/, why: 'the Claude app’s own product feature, named as that product names it' },
+  { word: 'chat', in: /its chat/, file: /^views\/home\/pictures\/who-model\.js$/, why: 'the Claude app’s OWN Chat tab (Anthropic’s product), where its chats call the MCP — not The Curator’s Ask (v4.22.0’s picture, back in v4.24.0)' },
+  { word: 'memory', in: /of their memory|An agent’s memory/, file: /^views\/projects\/pictures\/(project|read-tab)\.js$/, why: 'an agent’s own context window in plain words, as the entry above; the owner’s yes to version 2 of the project page (DECISIONS 27: "1.7% of their memory")' },
   { word: 'chat', in: /email or chat/, why: 'ordinary English: how a person might send a code to someone' },
   { word: 'token', in: /Cloudflare token/, why: 'Cloudflare’s own credential, always named as Cloudflare’s (Phone & web, v4.21.0; the same rule as “GitHub token”, glossary D8)' },
   { word: 'Token', in: /Token name:|Create (Custom )?Token/, file: /^views\/setup\/flows\/phone\.js$/, why: 'the labels on GitHub’s and Cloudflare’s own pages that the person is told to read or press (“Token name”, “Create Custom Token”, “Create Token”)' },

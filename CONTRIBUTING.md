@@ -103,8 +103,8 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (700 suites total — 633 OFFLINE
-+ 15 LIVE_CI + 52 LIVE_LOCAL — thousands of assertions). One command runs them
+The Curator has an extensive battle-test suite (718 suites total — 649 OFFLINE
++ 15 LIVE_CI + 54 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
 `OFFLINE`/`LIVE_CI`/`LIVE_LOCAL` arrays at the top of
@@ -539,6 +539,10 @@ Written after a full night of runs in which more than half the red steps were th
 ### Resource budgets (the app must be light)
 
 The app runs all day, also on slow computers, so cost is a release requirement. `scripts/fixtures/resource-budget.mjs` is the ONE place with the figures (a page load's git processes and bytes; per idle hour, by what is open, CPU seconds, git processes, bytes written by the app, memory and data growth; memory at start, with its own ceiling on Linux where the same modules read more). `npm test` reads it through `test-resource-budget.js` (short); the release runs `node scripts/resource-gate.mjs --minutes 5` and `--slow` (an idle hour's work in the real time of a few minutes; a run under 5 minutes prints a warning because two things happen only every 5 minutes: a window asking GitHub and a kept setup result expiring), and `test-idle-writes.js` counts bytes written with a preload (`scripts/fixtures/write-counter.mjs`). Lower a figure when the app gets lighter; raising one belongs in the release row with its reason. Thin margins today are named in the row (Home's git, a real computer's page load). v4.20.0: `node scripts/resource-gate.mjs --state long` (30 minutes, never in `--state all`, calm hour only) judges memory that must come back: the server's heap after a forced GC (slope, growth, handles) on a wiki of 3 x 1,500 invented pages with the page's timers at ten times their pace, and an MCP that searched that wiki and was left alone past its graph's 10 minutes (`LONG_RUN`). Memory figures are heap after GC or `footprint`, never RSS.
+
+### Looking, and losing nothing (v4.24.0)
+
+Green suites prove that something works; only looking proves that it is right. A changed screen is looked at, and pressed, on a COPY of real data before the owner sees it (long names, many save names, two computers). Nothing visible goes without the owner's yes to that very thing, and a large deletion gets a loss check: one row per thing that was on screen, each marked brought back or approved to stay away. Signing is tried with a rehearsal tag `vX.Y.Z-signtest.N`, which publishes nothing ([desktop/signing/README.md](desktop/signing/README.md)).
 
 ### Cleaning up after a test
 

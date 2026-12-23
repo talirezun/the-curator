@@ -16,3 +16,6 @@
 .kit-sk-line .kit-row-ic { background: var(--surface-active); }
 .kit-sk-line .kit-row-text { display: grid; gap: var(--space-3); flex: 1; }
 @media (prefers-reduced-motion: reduce) { .kit-sk { animation: none; } }
+/* A reading on its way: the grey rows breathe in the app's one rhythm (shell.css, A WAIT) and leave with the answer. */
+.kit-sk-block { animation: shell-wait 1.5s var(--ease-in-out) infinite var(--loop); }
+@media (prefers-reduced-motion: reduce) { .kit-sk-block { animation: none; } }

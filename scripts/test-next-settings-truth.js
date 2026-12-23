@@ -82,7 +82,7 @@ const escapeHtml = (s) => String(s === undefined || s === null ? '' : s)
 const FNS = ['renderQuickSummary', 'markSystemCheckStale', 'setLiveRunsOn',
   'openLiveConfirm',
   'onSaveDefaultDomain'];
-const CONSTS = ['SETTINGS_SECTIONS', 'MCP_DOMAIN_CONSEQUENCE'];
+const CONSTS = ['SETTINGS_SECTIONS'];
 const state = {};
 const H = { fetches: [], renders: 0, acrossLoads: [], fetchImpl: null };
 const INJECT = {

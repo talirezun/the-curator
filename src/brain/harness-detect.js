@@ -229,6 +229,31 @@ export function detectSurfaces({ home, clis = null, deps = {} } = {}) {
   return { byHarness };
 }
 
+/** An app that carries a harness without being named after it: Codex works in the ChatGPT app (owner, 2026-12-23). */
+const ALSO_APPS = Object.freeze({ codex: 'ChatGPT.app' });
+
+/**
+ * WHERE EACH AGENT LIVES on this Mac, for its sign (v4.24.0): `{id: 'window'|'terminal'}`. An app bundle found: its
+ * window. None found, but the harness also has a command: the terminal. Anything else is left out, and the page's own
+ * fixed list answers (shared/agent-place.js). A few folder lookups; no process is started. Never throws.
+ */
+export function placesHere({ home, deps = {} } = {}) {
+  if ((deps.platform || process.platform) !== 'darwin') return {};
+  const dirs = applicationsDirs(home, deps);
+  const apps = {}; const commands = new Set();
+  for (const s of surfaceSignals()) {
+    if (typeof s.app === 'string') (apps[s.harness] ||= []).push(s.app);
+    if (typeof s.cli === 'string') commands.add(s.harness);
+  }
+  for (const [id, app] of Object.entries(ALSO_APPS)) (apps[id] ||= []).push(app);
+  const out = {};
+  for (const [id, names] of Object.entries(apps)) {
+    if (names.some((n) => dirs.some((d) => isDirOrBundle(path.join(d, n), deps)))) out[id] = 'window';
+    else if (commands.has(id)) out[id] = 'terminal';
+  }
+  return out;
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // WINDOWS (v3.86.0) — Claude Desktop only
 // ─────────────────────────────────────────────────────────────────────────

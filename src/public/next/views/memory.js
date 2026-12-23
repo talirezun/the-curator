@@ -15,6 +15,8 @@
 // WHAT THE APP WRITES HERE: the brief, the documents and their start state, the domains a project searches, the reading
 // budget (read-wire.js), and the deletion of a handoff behind its typed confirm. Handoffs and their history have exactly
 // one writer, an agent through the MCP: two computers never touch one file, and nothing here can write them.
+import { isPro, onProChange } from '../shared/pro.js';
+import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import {
   registerView, setSidebar, setMain, patchMain, patchSidebar, escapeHtml, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure, refreshSyncBadge, openReader, isCurrentReader,
@@ -94,7 +96,6 @@ import { composeProjectSection, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES } from '.
 // v3.67.2: the ONE "message that results from an action". A successful copy
 // is a toast that goes away on its own; a REFUSED copy stays in flow, because
 // it hands over the text to be selected by hand (see renderCopyOutcome).
-import { isPro, onProChange } from '../shared/pro.js';
 import { mountAllProjects } from './projects/all/wire.js';
 import { showToast } from '../shared/toast.js';
 
@@ -132,6 +133,8 @@ const thisMachine = () => 'computer';
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
 import { needFix, classOfNeed, commitNeed, projectTarget, FIX_IN_SETUP, projectRowState, statusDoor, stateFix } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
+import { openComputerNameDrawer } from '../shared/computer-name.js';
+import { requestBackupDrawer } from './sync.js';
 import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
@@ -150,7 +153,7 @@ import {
 } from './projects/page.js';
 import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, connectChecklist, connectionNotice,
-  continuePrompt, nowCardRead, routeNoteNotices, needsItems, harnessPicks, surfacesOf, harnessState, harnessDoor,
+  nowCardRead, routeNoteNotices, needsItems, harnessPicks, surfacesOf, harnessState, harnessDoor,
   instructionFiles, wrongPlaceMessage, instructionsCountLine, needTitle, monogram, skillsFolders,
   harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
 } from './projects/model.js';
@@ -870,7 +873,7 @@ registerView('memory', {
       if (offLeft) { offLeft(); offLeft = null; }
       if (offPro) { offPro(); offPro = null; }
       closeAll();
-      prjUnmountWhatTheyRead();
+      prjUnmountWhatTheyRead(); prjStopLive();
       if (wakeHandler) {
         if (typeof window !== 'undefined') window.removeEventListener('focus', wakeHandler);
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wakeHandler);
@@ -1479,6 +1482,9 @@ export function requestProject(domain, project, opts) {
   pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p, ...(task ? { task } : {}), ...(held ? { held } : {}), ...(plan ? { plan } : {}) } : null;
   // v4.23.0: the tabs are gone; an address that names one lands where its content is.
   if (opts && (opts.tab === 'agents' || opts.tab === 'kit')) pendingNeedsFocus = { domain: d, project: p, panel: opts.tab };
+  // v4.24.0: a line of the chosen day on Pro's Home: the last handoff, or Every save reaching back to that day.
+  if (opts && (opts.panel === 'last' || opts.panel === 'saves')) pendingNeedsFocus = { domain: d, project: p, panel: opts.panel, day: typeof opts.day === 'string' ? opts.day : '' };
+  else if (opts && opts.task && opts.needs !== true && task) pendingNeedsFocus = { domain: d, project: p, task };
 }
 
 /** C-14: a project to open at what needs the person (or at a panel), once. */
@@ -2375,6 +2381,8 @@ export const IDLE_SHOWN = 3;
  * The colour is the domain's RECORDED slot (`identityMap`, GET /api/domains), never a list position; until it has
  * arrived there is no dot.
  */
+/** The agent that saved a project last, by the name every screen has for it. '' when no save said one. */
+const lastAgentOf = (p) => (typeof p.harnessLabel === 'string' && p.harnessLabel) || ((Array.isArray(p.tools) ? p.tools : []).find((t) => t && t.label) || {}).label || '';
 export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, o = {}) {
   const rows = (Array.isArray(projects) ? projects : []).filter(Boolean);
   const identity = identityMap && typeof identityMap === 'object' && !Array.isArray(identityMap) ? identityMap : {};
@@ -2396,11 +2404,13 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
       id: 'mem-row-' + String(p.domain + '--' + p.project).replace(/[^A-Za-z0-9_-]/g, '_'),
       name: p.project,
       dotClass: Object.prototype.hasOwnProperty.call(identity, p.domain) ? identitySlotClass(identity[p.domain]) : '',
-      figure: names.filter((n) => n === p.project).length > 1 ? String(p.domain) : '',
+      // Pro (v4.24.0; v4.22.0 had it for everyone): who had it last, and when. The age ticks on the shared clock.
+      figure: [names.filter((n) => n === p.project).length > 1 ? String(p.domain) : '', o.last === true ? lastAgentOf(p) : ''].filter(Boolean).join(' · '),
+      ...(o.last === true ? { clock: false, age: formatAge(effectiveSave(p).seconds), ageFallback: 'no save yet' } : {}),
       badgesHtml: '<span class="visually-hidden"> in ' + escapeHtml(p.domain) + '</span>' + (door ? '' : call(o.markOf, p)),
       active, ariaCurrent: active,
       stateClass: has ? '' : 'mem-row-quiet',
-      data: { 'mem-domain': p.domain, 'mem-project': p.project },
+      data: { 'mem-domain': p.domain, 'mem-project': p.project, ...(o.last === true && effectiveSave(p).at && formatAge(effectiveSave(p).seconds) ? { 'age-at': effectiveSave(p).at } : {}) },
     });
   };
   const group = (name, part, moreHtml = '') => renderSidebarGroup({ eyebrow: o.long && part.length ? name + ' · ' + fmtCount(part.length) : name, alias: 'mem',
@@ -2411,7 +2421,7 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
   // The open project is never behind "N more".
   const open = idle.findIndex((x) => x.p.domain === activeDomain && x.p.project === activeProject);
   const cut = o.long && o.allIdle !== true && idle.length > IDLE_SHOWN + 1 && open < IDLE_SHOWN;
-  return group('Need you', need) + group('Active', rest.filter((x) => x.live))
+  return group('Need you', need) + group(o.last === true ? 'Active · last 24 h' : 'Active', rest.filter((x) => x.live))
     + group('Idle', idle, cut ? '<p class="prj-idle-more">' + linkButton({ label: fmtCount(idle.length - IDLE_SHOWN) + ' more', attrs: { id: 'mem-more-idle' } }) + '</p>' : '');
 }
 
@@ -2424,7 +2434,9 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
 function prjSidebarMark(p) {
   if (!p) return '';
   const st = prjRowState(p);
-  if (st) return st.markKind === 'ready' ? '' : kitMarker(st.markKind || 'off', { word: st.word, solo: st.word === 'Needs you' || st.markKind === 'unknown' });
+  // v4.24.0: not read yet is no state to show: right after a start it stood on EVERY row for seconds and asked nothing of
+  // anybody. The project's page and Setup still say "Not checked here"; "Checking…" (a press that waits) stays.
+  if (st) return st.markKind === 'ready' || st.markKind === 'unknown' ? '' : kitMarker(st.markKind || 'off', { word: st.word, solo: st.word === 'Needs you' });
   const mk = prjMarkOf(p);
   return mk && mk.kind === 'needs' ? kitMarker('needs-you', { solo: true }) : '';
 }
@@ -2646,7 +2658,7 @@ function renderSidebar(token) {
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Find a project"'
       + ' aria-label="Find a project" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
   const first = isPro() ? '<div class="cur-sb-list prj-all">' + renderSidebarRow({ id: 'mem-all-projects', name: 'All projects', active: allWanted, ariaCurrent: allWanted }) + '</div>' : '';
-  const rows = find + first + (listed.length ? renderProjectGroups(listed, state.activeDomain, state.activeProject, state.domainIdentity, {
+  const rows = find + first + (listed.length ? renderProjectGroups(listed, state.activeDomain, state.activeProject, state.domainIdentity, { last: !!prjPro(),
     markOf: prjSidebarMark, doorOf: prjSidebarDoor, needs: prjNeedsPerson, long, allIdle: !!q || state.sidebarAllIdle === true,
     menuOf: (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }) }) : renderDescription('No project has “' + (state.projectFilter || '').trim() + '” in its name.'));
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
@@ -2836,6 +2848,7 @@ function prjIndexSaves(resp, older) {
   const r = savesOf(resp);
   if (r) r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).forEach((s, i) => idx.set('e' + i, [s]));
   for (const g of (older && older.groups) || []) for (const row of g.rows) idx.set(row.key, [row.save]);
+  for (const [k, b] of prjTimeKeys) idx.set(k, b.saves);
   prjSaveIndex = idx;
 }
 /** Earlier work, each row with the press key and the save behind it. */
@@ -3432,6 +3445,114 @@ function prjCheckingShown(s, now = Date.now()) {
   return now - (Number.isFinite(s.since) ? s.since : now) > PRJ_QUIET_CHECK_MS;
 }
 
+// ═══ PRO'S PAGE: THREE TABS WITH THE PICTURES (v4.24.0, projects/pictures/project.js) ═══
+//
+// The files are loaded the first time a project opens with Pro on; until then, and with Pro off, the page is Default's.
+// They ask nothing: what they draw is this view's own readings, and the saves (read here only while they are drawn).
+let prjPictures = null;
+let prjPicturesAsked = false;
+/** projects/pictures/project.js while Pro is on and it is loaded, else null. The ONE place this view reads the switch. */
+function prjPro() {
+  if (!isPro()) return null;
+  if (!prjPictures && !prjPicturesAsked) {
+    prjPicturesAsked = true;
+    import('./projects/pictures/project.js').then((mod) => { prjPictures = mod; if (isCurrentMount(myMountToken)) render(myMountToken); },
+      (err) => console.error('[projects] Pro\u2019s pictures could not be loaded', err));
+  }
+  return prjPictures;
+}
+if (typeof onProChange === 'function') onProChange(() => { prjStopLive(); if (isCurrentMount(myMountToken) && state.activeProject) render(myMountToken); });
+
+/** The tab that is open, this view's memory only: another project starts at its handoffs. */
+function prjTab() {
+  const k = keyOf(state.activeDomain, state.activeProject);
+  if (!state.prjTab || state.prjTab.key !== k) state.prjTab = { key: k, id: 'now' };
+  return state.prjTab.id;
+}
+/** The days the time line shows: what was chosen, or more of them while those hold no save (the picture says so). */
+const PRJ_WIDER = { 7: 30, 30: 'all' };
+function prjOverTime(read, panel) {
+  let days = prjDays();
+  const asked = state.handoffAsked && state.handoffAsked.key === keyOf(state.activeDomain, state.activeProject) ? state.handoffAsked.days : days;
+  maybeLoadSaves(myMountToken);
+  const resp = prjSavesResp(read);
+  const r = savesOf(resp);
+  if (r && !r.saves.length && PRJ_WIDER[days]) {
+    state.handoffAsked = { key: keyOf(state.activeDomain, state.activeProject), days: asked };
+    state.handoffDays = days = PRJ_WIDER[days];
+    return prjOverTime(read, panel);
+  }
+  const model = r ? prjPictures.overTimeModel(panel, { saves: resp, days, asked, now: Math.floor(Date.now() / 60000) * 60000, machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName() }) : null;
+  prjTimeKeys = model ? model.byKey : new Map();
+  if (!prjDrawerOpen) prjIndexSaves(resp, null);
+  return { model, days, error: prjSavesError(read), reading: !resp };
+}
+let prjTimeKeys = new Map();
+
+let prjLive = null;       // home/pictures/live.js: a backup that goes, seen in How it travels
+let prjNews = null;       // projects/pictures/news.js: what came since the last paint comes in softly
+function prjStopLive() { prjNews = null; if (prjLive) { prjLive.stop(); prjLive = null; } }
+
+/** What the pictures need beside the page's own model. */
+function prjProInput(read, m, s) {
+  const data = s && s.data;
+  const newest = newestScope(Array.isArray(read.scopes) ? read.scopes : [], prjSeconds);
+  const who = (newest && (newest.harnessLabel || newest.harness)) || '';
+  const picks = data ? harnessPicks(data, { machineWord: thisMachine() }) : [];
+  const ss = sessionStartFor();
+  const at = newest && (effectiveSave(newest) || {}).at || (newest && newest.writtenAt) || null;
+  const tr = prjTasksResp();
+  const picture = ss && ss.data ? rdPictureModel({ ss: ss.data, settings: state.ctxSettings || null, chosen: state.prjWindow || null, receivedAt: ss.receivedAt, now: Date.now() }) : null;
+  const time = m.rail ? null : prjOverTime(read, tr && m.tasks ? prjPanelNow(tr, m.tasks) : null);
+  const older = m.rail ? null : prjOlder(prjSavesResp(read));
+  return {
+    tab: prjTab(), now: Date.now(), mono: newest ? prjMonoOf(newest, who, data) : '', lastAt: at,
+    lastLive: picks.some((p) => p.live && (p.name === who || p.id === (newest && newest.harness))),
+    picks, checking: !!(s && s.keptAt && s.loading), agents: prjAgentsModel(),
+    reading: { ss: ss && ss.data, picture, read, settings: state.ctxSettings || null, error: ss && ss.error, readonly: !!(state.detail && state.detail.readonly) || !!read.readonly },
+    time, older: older ? older.total : 0, travel: prjTravel(), live: prjLive ? prjLive.view() : null,
+  };
+}
+/** Something happened here (shared/live-marks.js): the list, the tasks and the check of this project, as the poll and the wake make them. */
+async function prjLookAgain(changed, token) {
+  if (!isCurrentMount(token) || !state.activeProject) return;
+  const jobs = [];
+  if (changed.writes) jobs.push(refreshIndex(token), tasksStore.refresh(state.activeDomain, state.activeProject));
+  if (changed.asks) jobs.push(loadSetup(state.activeDomain, state.activeProject, token));
+  await Promise.all(jobs);
+}
+/** A backup that goes is followed only while Pro's page is on screen; a new state is drawn in place. */
+function prjFollowLive(token) {
+  if (prjLive) return;
+  prjLive = { stop() {}, view: () => null };
+  import('./projects/pictures/news.js').then((mod) => { if (prjLive && isCurrentMount(token)) prjNews = mod.createNews(); }, () => {});
+  import('./home/pictures/live.js').then((mod) => { if (isPro() && isCurrentMount(token)) prjLive = mod.watchLive(() => { if (isCurrentMount(token) && prjTab() === 'now') render(token, 'idle'); }, (c) => prjLookAgain(c, token)); else prjLive = null; }, () => { prjLive = null; });
+}
+/** Once per page element: the tabs, the time shown, the parts of the start, a sign of the time line. */
+function prjWirePro(page, token) {
+  wireTabs(page, (id, b, group) => { if (group.getAttribute('data-kit-tabs') === 'prj') { prjTab(); state.prjTab.id = id; render(token); } });
+  wireSegmented(page, (id, b, group) => {
+    const which = group.getAttribute('data-kit-segmented');
+    if (which === 'prj-range') { state.handoffAsked = null; state.handoffDays = id === 'all' ? 'all' : Number(id); render(token); }
+    else if (which === 'prj-window') { state.prjWindow = Number(id); render(token); }
+  });
+  page.addEventListener('click', (e) => {
+    const at = (sel) => { const b = e.target && typeof e.target.closest === 'function' ? e.target.closest(sel) : null; return b && page.contains(b) ? b : null; };
+    const here = at('[data-pp-act]');
+    if (here && here.getAttribute('data-pp-act') === 'rename') { openComputerNameDrawer({ returnFocusTo: here.id, token, onSaved: () => maybeLoadComputers(token, true) }); return; }
+    if (here && here.getAttribute('data-pp-act') === 'agents') { prjTab(); state.prjTab.id = 'agents'; render(token); const t = page.querySelector('[data-kit-tab="agents"]'); if (t) t.focus(); return; }
+    if (here) { requestBackupDrawer(); navigate('sync'); return; }
+    const part = at('[data-prj-part]');
+    if (part) { prjOpenKit(part.getAttribute('data-prj-part'), token); return; }
+    const dot = at('[data-save-key]');
+    if (!dot) return;
+    const keys = String(dot.getAttribute('data-save-key') || '').split('+');
+    // Another person's report, or a merge: the sign is a task, and the task opens.
+    if (keys.every((k) => k.startsWith('t:'))) showPrjDrawer({ kind: 'task', key: keys[keys.length - 1].slice(2), back: dot.id || null }, token);
+    else showPrjDrawer({ kind: 'save', key: keys.join('+'), pick: 0, back: dot.id || null }, token);
+  });
+}
+
 function renderProjectsPage() {
   const read = state.projectRead;
   const s = setupFor();
@@ -3439,6 +3560,7 @@ function renderProjectsPage() {
   const project = String(state.activeProject || '');
   const tr = prjTasksResp();
   if (typeof loadPrjSnoozes === 'function') loadPrjSnoozes(myMountToken);
+  const pro = prjPro();
   const m = {
     title: project, domain, project,
     menuHtml: projectMenu({ domain, project, place: 'page' }),
@@ -3461,6 +3583,9 @@ function renderProjectsPage() {
       if (m.red.length && m.sentence) m.sentence += ' ' + (m.red.length === 1 ? 'One' : fmtCount(m.red.length)) + ' can’t work.';
     }
   }
+  // Its place is kept while the names are read: nothing under it moves when they land.
+  if (pro) m.computerHtml = pro.computerLineHtml(computersRead) || '<p class="pp-here" aria-hidden="true">\u200b</p>';
+  if (pro && read) m.pro = (model) => pro.body(model, prjProInput(read, model, s));
   return projectPage(m);
 }
 
@@ -3567,7 +3692,7 @@ function noteDrawer(w = {}) {
     }),
     footer: {
       start: readonly ? [] : [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': newest.scope, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + newest.scope + '”)' } }],
-      end: [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }],
+      end: [{ kind: 'primary', label: 'Continue…', attrs: { 'data-continue': state.activeDomain + '/' + state.activeProject } }],
     },
     returnFocusTo: 'mem-ws-active',
   });
@@ -3731,7 +3856,7 @@ function saveDrawer(w) {
     body: saveDrawerBody(m),
     footer: {
       start: m.kept === 'full' && !readonly && s.stream && !prjPanel().at ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
-      end: backBtn(w).concat(isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
+      end: backBtn(w).concat(isLatest ? [{ kind: 'primary', label: 'Continue…', attrs: { 'data-continue': state.activeDomain + '/' + state.activeProject } }]
         : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }]),
     },
     returnFocusTo: 'prj-history-open',
@@ -3845,7 +3970,6 @@ function showPrjDrawer(which, token) {
   root.querySelectorAll('[data-prj-act]').forEach((b) => b.addEventListener('click', (e) => {
     const act = b.getAttribute('data-prj-act');
     if (teamPage.press(act, b, e)) { /* v4.19.0: accept, decline, give back, a held change */ }
-    else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
     else if (taskPress(act, b)) { /* v4.18.0: the task drawer's footer */ }
     else if (act === 'handoff-whole' && prjDrawerOpen) {
       // F52: the parts, or the whole text word for word, in the same drawer.
@@ -5443,7 +5567,14 @@ function wireProjects(token) {
       // v4.23.0: an address of a tab that is a panel, or a part of the page, now.
       if (want.panel) {
         pendingNeedsFocus = null;
-        if (want.panel === 'agents') showPrjDrawer({ kind: 'agents', back: 'prj-open-agents' }, token);
+        if (prjPro() && (want.panel === 'agents' || want.panel === 'kit')) { prjTab(); state.prjTab.id = want.panel === 'agents' ? 'agents' : 'read'; render(token); }
+        else if (want.panel === 'agents') showPrjDrawer({ kind: 'agents', back: 'prj-open-agents' }, token);
+        else if (want.panel === 'last') { const h = document.getElementById('prj-now-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-now-h'); } }
+        else if (want.panel === 'saves') {
+          const back = (Date.now() - Date.parse(want.day + 'T00:00:00')) / 86400e3;
+          if (back > 7) state.handoffDays = back > 30 ? 'all' : 30;
+          showPrjDrawer({ kind: 'history', back: 'prj-history-open' }, token);
+        }
         else { const h = document.getElementById('prj-know-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-know-h'); } }
         return;
       }
@@ -5487,8 +5618,10 @@ function wireProjects(token) {
   const more = document.getElementById('mem-more-idle');
   if (more && !more.__prjBound) { more.__prjBound = true; more.addEventListener('click', () => { state.sidebarAllIdle = true; const next = document.querySelectorAll('#sidebar [data-mem-project]'); const at = next.length; render(token); const row = document.querySelectorAll('#sidebar [data-mem-project]')[at]; if (row) row.focus(); }); }
   const page = document.querySelector('.prj-page');
+  if (page && prjPictures && isPro()) { prjFollowLive(token); if (prjNews) prjNews.after(page, [state.activeDomain, state.activeProject, prjTab(), prjDays(), !!prjPanel().at].join('/')); }
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
+  prjWirePro(page, token);
   wirePanel(page, { held: () => prjPanel().held, hold: prjHold, earlier: () => prjGoTo('before'), at: (iso) => prjGoTo(iso), now: () => prjGoTo(null), resized: () => { if (isCurrentMount(myMountToken) && prjTasksResp()) render(myMountToken, 'idle'); } });
 
 
@@ -5506,7 +5639,7 @@ function wireProjects(token) {
     if (s === 'agents' || s === 'goal' || s === 'spec') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     // A need's › opens what is behind it: the instructions, or that harness (above).
     if (s === 'instructions' || s.startsWith('instructions:')) { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
-    if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
+    if (s === 'history' || s === 'older') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }
     if (s.startsWith('task:')) { showPrjDrawer({ kind: 'task', key: s.slice(5), back: pressed }, token); return; }
   });
@@ -5527,7 +5660,6 @@ function wireProjects(token) {
     if (teamPage.press(act, b, e)) return;
     if (taskPress(act, b)) return;
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
-    if (act === 'copy-continue') { prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness'); return; }
     if (act === 'history-open') { showPrjDrawer({ kind: 'history' }, token); return; }
     if (act === 'documents-open') { prjOpenKit('documents', token); return; }
   });

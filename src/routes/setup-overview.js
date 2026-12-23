@@ -53,7 +53,8 @@ import { arrivals } from '../public/next/shared/arrivals.js';
 import { laneInput, laneFacts, teamSeats } from '../brain/orchestration-view.js';
 import { agentRows } from '../public/next/shared/agent-rows.js';
 import { sessionStampsById } from './mcp-install.js';
-import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow } from './setup-connect.js';
+import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow, testAppsDirs } from './setup-connect.js';
+import { placesHere } from '../brain/harness-detect.js';
 
 /** This computer's platform (the seam `platform` in tests). */
 const platformNow = () => dep('platform') || process.platform;
@@ -1021,6 +1022,8 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   for (const s of sections) s.shown = s.place === 'main';
   return {
     ok: true, v: OVERVIEW_VERSION, computer,
+    // Where each agent harness lives here (its sign, v4.24.0): folder lookups only.
+    places: placesHere({ home, deps: { appsDirs: testAppsDirs(home) || undefined } }),
     counted: head.counted, ready: head.ready, next: head.next,
     agentsOnly, keptAt: null, stale: false, sections,
   };

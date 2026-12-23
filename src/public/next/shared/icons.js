@@ -40,6 +40,8 @@ const BODIES = {
   curator: '<path d="M17.6 7.1A7.6 7.6 0 1 0 17.6 16.9"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/>',
   // v4.21.0 (owner H4): a folder — a skills folder on this computer (it replaced the markdown glyph, which named a file).
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  // v4.24.0: an app on this computer (never one of your computers).
+  window: '<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 9h18M6 6.8h.01M8.4 6.8h.01"/>',
   computer: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.6"/><path d="M2.5 19h19"/>',
   // v4.21.0: Home's map — a phone (Claude and ChatGPT on your phone and the web) and your cloud.
   phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18h2.8"/>',
@@ -70,6 +72,7 @@ const BODIES = {
   // ── navigation and misc ──
   chat: '<path d="M4 5.5h16v10.5H9.5L4 20z"/>',
   home: '<path d="M3.5 11L12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/>',
+  trash: '<path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 14h9l1-14M10.3 10.5v6M13.7 10.5v6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>',
   merge: '<circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7.5v9M6 8c0 3 4 4 10 4"/>',
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
@@ -97,11 +100,11 @@ export const ICON_NAMES = Object.freeze(Object.keys(BODIES));
 /** What each icon names — the kit page's caption and the docs' table. */
 export const ICON_MEANS = Object.freeze({
   you: 'your brain', team: 'team’s brain', agents: 'agents’ brain',
-  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness', curator: 'the Curator', folder: 'folder', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
+  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness in the terminal', curator: 'the Curator', folder: 'folder', window: 'app on this computer', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
   server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',
   handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice', sync: 'sync',
   markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock',
-  send: 'send', pull: 'pull', chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo',
+  send: 'send', pull: 'pull', chat: 'chat', home: 'home', trash: 'trash', gear: 'settings', merge: 'merge', undo: 'undo',
   link: 'link', info: 'info', chev: 'opens', down: 'expand', more: 'more', x: 'close', plus: 'add',
   copy: 'copy', ext: 'external', clock: 'time', search: 'search', lasso: 'select pages',
   widen: 'make wider', narrow: 'make narrower',

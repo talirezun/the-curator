@@ -533,7 +533,13 @@ src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" f
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
 src/routes/work.js + src/brain/work-history.js : v4.23.0: GET /api/work, Pro Home's counts over listProjectSaves (no git, no timer, nothing written)
+src/routes/continue.js + src/brain/continue-agent.js + src/brain/agent-links.js : v4.24.0: "Continue…": the panel's facts and ticket, and the ONE press that opens Claude or Codex with the words typed (closed link table, `open -b`, macOS)
+src/routes/agent-proof.js + src/brain/agent-proof.js : v4.24.0: did the agent that was just connected read the brain? From the usage log; nothing written
 scripts/e2e-page-size.mjs : v4.23.0: every page under its ceiling of words and controls, in the browser (needs and the person's own text never count)
+src/public/next/views/projects/continue/ : v4.24.0: "Continue…": model.js (the words, the order; the server composes with it too), page.js (the panel), wire.js (one listener for every [data-continue])
+src/public/next/views/home/first/ : v4.24.0: the first ten minutes of a new person (key, one article, its pages, the first question)
+src/public/next/views/setup/proof/ : v4.24.0: "See that it works": a sentence to paste and what The Curator saw of it
+src/public/next/views/setup/flows/orchestrate-start.js, prepare.js : v4.24.0: Orchestrate's first question (three pictures); a project's folder prepared in one press
 src/public/next/views/projects/page.js : v4.23.0: a project is ONE page (projectPage); timeline.js is only the way of a finished task
 src/public/next/views/projects/plan-view.js: the whole plan (SPEC.md), read only: ONE reader for Tasks and What they read (v4.21.1); its text is orchestration-view.js planPayload (GET …/plan)
 src/public/next/shared/changed.js : v4.22.0: "something changed here", one event after a successful write (test-changed.js)
@@ -642,3 +648,22 @@ scripts/test-doors-{agents,others}.js, test-one-control-per-action.js (G1/G2/G7)
 test-setup-{four-harnesses,hardening}.js, test-bin-capability.js, test-skills-status.js, test-mcpb-*.js
 docs/multi-harness-architecture.md — the public technical model (channels, one writer per file, Setup)
 ```
+
+## v4.24.0 additions — Pro's pictures, one list of models, the kept token, signing
+
+```
+src/brain/all-projects.js + src/routes/all-projects.js : All projects (Pro), from readings that exist; nothing written
+src/brain/live-marks.js + public/next/shared/live-marks.js : three words asked every 5-10 s while a live picture is visible
+src/brain/model-choice.js, model-results.js(.json), openrouter-hosts.js, agreed-prices.js + src/routes/models.js : the one list of models, its test results, no-storage hosts, agreed prices
+public/next/shared/model-chooser.js, views/settings/{ai-tab,models-card}.js : the list drawn; Settings' AI tab
+public/next/shared/{agent-rows,agent-place,short-list}.js : one row per agent and computer; where an agent lives; short lists
+public/next/views/home/pictures/ : Pro's Home pictures (who works where, how knowledge moves)
+public/next/views/projects/pictures/ : a project's three tabs in Pro · views/projects/all/ : All projects
+src/brain/{shell-keys,drop-shell-keys,same-user}.js : keys of the shell left alone; is this press from my user account
+mcp/shared-label.js : a Shared Brain copy says whose words it holds
+desktop/signing/ : signing, ready and off (plan, signed config, build, dry run; not packed)
+scripts/check-signing.mjs, free-port.sh, model-test-round.mjs, model-round/{guard,world}.mjs
+scripts/test-{home-who,home-map,project-pictures,agent-rows,old-save-names,all-projects,live-marks,continue,first-ten,agent-proof,orchestrate-start,agent-place,short-list,cloud-token,edges-v4240,desktop-signing,model-choice,model-chooser,model-round,no-raw-hex}.js
+scripts/e2e-{all-projects,home-pictures,real-shape}.mjs, test-helpers/{squeezed,yaml-mini}.*
+```
+

@@ -19,7 +19,8 @@
 // (patchMain). The rail's "◆ N" on Home is set from the same count.
 //
 // Pro is another page (views/home/work/page.js): this file gives it the needs
-// as markup and the presses, and reads nothing for it that only Default shows.
+// as markup, this same reading (its two pictures are drawn from it: views/home/pictures/)
+// and the presses, and reads nothing for it that only Default shows.
 
 import {
   registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
@@ -32,6 +33,7 @@ import { carryCards, lastProject, newestAdded } from './home/carry.js';
 import { ASK_KEYS, askButton, askDomain, keyedProviders } from './home/ask-box.js';
 import { goToTeamBrain } from './shared.js';
 import { startSyncRun, currentSyncRun } from '../shared/sync-run.js';
+import { requestBackupDrawer } from './sync.js';
 import { readSyncStatus, onSyncStatus, lastSyncStatus } from '../shared/sync-status.js';
 import { requestProject, loadComputers } from './memory.js';
 import { keptReadingNeeds, whoResumes, harnessState } from './projects/model.js';
@@ -41,14 +43,16 @@ import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { waitForQuestion } from '../shared/empty-ask.js';
+import { firstShows, mountFirst } from './home/first/wire.js';
 import { renderListboxHtml, mountListbox, isListboxOpen, closeAllListboxes } from '../shared/listbox.js';
 import { onSetupOverview, setupOverview, setupLeftNow, setupTold, refreshSetup, SETUP_CHANGED } from './setup/wire.js';
+import { harnessItems } from './setup/left.js';
 import { CHANGED } from '../shared/changed.js';
 import { retirementChecked } from '../shared/model-retirement.js';
 import { withDatedPrices } from '../shared/answer-price.js';
 import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
-import { wireSetupDoors } from './projects/door-wire.js';
+import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 
 // ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
 // The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
@@ -273,6 +277,7 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     background: background && background.ok === true ? background : null,
     computers: computers && computers.ok === true ? computers : null,
     needsComputing: !!(needsSummary && needsSummary.computing === true),
+    projectCount: memory ? list.length : (homeCache && homeCache.projectCount) || 0,   // all of them, not only the ones read above
     own: defaultRead ? await defaultRead : (homeCache && homeCache.own) || null,
     team, projects: memory ? projects : null, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
   }, homeCache);
@@ -331,7 +336,8 @@ function modelOf(data) {
   const o = data.own || {};
   return { ...m, sentence: HM.homeLine(m.levels, m.presence), ask: askModel(data, brain),
     carry: carryCards({ ...o, projects: data.projects, domains: data.domains, presence: m.presence }),
-    hello: !data.missing.includes('you') && !brain.some((d) => d.pageCount > 0) };
+    hello: !data.missing.includes('you') && !brain.some((d) => d.pageCount > 0),
+    first: firstShows(!data.missing.includes('you') && !brain.some((d) => d.pageCount > 0)) };
 }
 
 // ── The ask box ───────────────────────────────────────────────────────────
@@ -439,8 +445,13 @@ function goFromWork(act, target) {
   if (act === 'ask') navigate('chat');
   else if (act === 'add') navigate('ingest');
   else if (act === 'open') openProject(t);
+  // A line of the chosen day: the project at its last handoff, or at Every save on that day.
+  else if (act === 'last' || act === 'saves') { requestProject(t.domain, t.project, { panel: act, day: t.day }); navigate('memory'); }
 }
-function openProject(t) { requestProject(t.domain || '', t.project || ''); navigate('memory'); }
+function openProject(t) { requestProject(t.domain || '', t.project || '', t.task ? { task: t.task } : undefined); navigate('memory'); }
+
+/** Setup's rows of agents on this computer, null until it has answered. */
+function setupsAgents() { const ov = setupOverview(); return ov ? harnessItems(ov) : null; }
 
 function paint(token) {
   if (!isCurrentMount(token)) return;
@@ -451,9 +462,10 @@ function paint(token) {
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
   if (work) {
     if (!workPage) loadWork(token);
-    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork }); }
+    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork, home: homeCache, harnessItems: setupsAgents(), look: () => rereadPresence(token) }); }
   }
   bind();
+  if (m.first) mountFirst({ domains: HM.yourDomains(homeCache.domains), askable: !!m.ask });
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 
@@ -531,12 +543,22 @@ function bind() {
   });
 }
 
+/** From the one picture to the other: "Who is working where", or one team's part of it. */
+function showWho(route) {
+  const root = document.getElementById('view-root');
+  const at = (route && root.querySelector('[data-pc-route="' + CSS.escape(route) + '"]')) || root.querySelector('.hm-presence');
+  if (!at) return;
+  at.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  at.setAttribute('tabindex', '-1');
+  at.focus({ preventScroll: true });
+}
+
 function onAct(token, el) {
   const act = el.getAttribute('data-hm-act');
   switch (act) {
     case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
-    case 'open': openProject({ domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project') }); return;
+    case 'open': openProject({ domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project'), task: el.getAttribute('data-hm-task') }); return;
     // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
     case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',
       // v4.19.0: what a Team project's row names: the offered role of planning, or the change that is held back.
@@ -553,6 +575,14 @@ function onAct(token, el) {
       if (!currentSyncRun()) startSyncRun('sync').catch(() => {});
       navigate('sync');
       return;
+    // The places of Pro's pictures (views/home/pictures/): each opens the thing it draws.
+    case 'place': navigate({ you: 'domains', team: 'shared' }[el.getAttribute('data-hm-brain')] || 'memory'); return;
+    case 'setup-folder': openSetupAt({ section: 'get-started', item: 'knowledge-folder' }); return;
+    case 'team-brain': goToTeamBrain(el.getAttribute('data-hm-target') || ''); return;
+    case 'backup-connection': requestBackupDrawer(); navigate('sync'); return;
+    case 'show-presence': case 'show-people': showWho(el.getAttribute('data-hm-target')); return;
+    // From the picture: the run is seen there, so the page stays.
+    case 'back-up-here': if (!currentSyncRun()) startSyncRun('sync').catch(() => {}); return;
     case 'ask': askNow(); return;
     case 'add': addSource(); return;
     // Carry on: the conversation itself, and the domain's Add tab with what was added.

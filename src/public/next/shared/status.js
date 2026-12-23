@@ -185,7 +185,7 @@ export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', '1 of 
   // v4.18.0 (contract §1.1): a task that waits on you.
   'Blocked',
   // v4.21.1 (P3, P6): what an agent does in the project's git, after a Setup press changed its instruction files.
-  'Not committed yet', 'Not pushed yet',
+  'Not sent yet', 'Not saved in git yet',
   // v4.23.0: an agent's question waits for this person's answer.
   'Asks you']);
 
@@ -244,10 +244,12 @@ export const MARKER_WORDS = Object.freeze({
   // v4.17.0 (storyboard, one word per state): 'To do' (v4.15.1's Setup-only
   // word) is retired — Setup says 'Needs you', as Home and every page do.
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
-  'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress']),
+  'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress',
+    // v4.24.0: Pro's map while a backup, or the phone's copy after it, goes.
+    'Backing up…', 'Being refreshed…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Not connected in the terminal', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
+  'off': Object.freeze(['Off', 'Not set up', 'Set up later', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Not connected in the terminal', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
     // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
     // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
     'To do', 'Canceled',
@@ -429,7 +431,7 @@ export const ACTION_LABELS = Object.freeze({
   'No instructions': 'Add instructions',
   'Not connected': 'Connect', 'Not connected here': 'Connect', 'Not connected in the terminal': 'Connect', 'Lost its connection': 'Connect',
   'Not set up': 'Set up',
-  'Not committed yet': 'Commit', 'Not pushed yet': 'Push',
+  'Not sent yet': 'Send', 'Not saved in git yet': 'Save',
 });
 const ACTION_BY_LOWER = new Map(Object.entries(ACTION_LABELS).map(([k, v]) => [k.toLowerCase(), v])
   .concat([['old', 'Update'], ['missing', 'Add instructions'], ['update ready', 'Update']]));

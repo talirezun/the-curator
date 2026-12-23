@@ -137,8 +137,6 @@ import {
 } from '../app.js';
 import { aiTab } from './settings/ai-tab.js';
 import { readAskModel } from '../shared/ask-model.js';
-
-import { button as kitButton } from '../shared/button.js';
 import { row as kitRow } from '../shared/row.js';
 // ── SETTINGS › TRASH (v3.76.0) ────────────────────────────────────────────
 // The words, the one typed-confirmation predicate and the outcome sentences,
@@ -169,17 +167,17 @@ import { renderRunsOn, aiActionDisabledAttrs } from '../shared/ai-run.js';
 // call sites — the monitor emits its own line rather than re-laying-out one,
 // because `.tx-readout` is a COLUMN (label above value) and no stylesheet but
 // shared/text.css may declare a `.tx-` rule to turn it into a row.
-import { renderStatus, renderDescription } from '../shared/text.js';
+import { renderStatus } from '../shared/text.js';
 // Plain-language errors (v3.99.2): a failure reads as a sentence, with its
 // technical detail on a visible, muted line below it (shared/net.js).
-import { plainError, errorDetailOf, errorDetailHtml, errorFromResponse, renderUserError, rememberErrorDetail } from '../shared/net.js';
+import { plainError, errorDetailOf, errorDetailHtml, errorFromResponse, renderUserError } from '../shared/net.js';
 // v3.87.1: "Waiting for Finder…" is a Mac word; other platforms say "folder picker".
 import { browserPlatform } from '../shared/platform.js';
 // G5 (v3.71.0, COPY.md §3): `general` was the one section with no entry in
 // SECTION_INFO — Settings is where setup starts, and nothing said "begin in
 // Providers & keys". Adds exactly that one entry; every other section keeps
 // its own hand-written prose (P4 owns only SECTION_INFO.general).
-import { explainerHtml, explainerMark } from '../shared/explainer.js';
+import { explainerMark } from '../shared/explainer.js';
 // ── THE SIDEBAR, AND IT IS THE DOMAINS SIDEBAR ───────────────────────────
 // Settings had the app's third answer to "a title, some actions, and a list
 // you select from": rows 48.8px tall against Domains' 63.8, no action in the
@@ -218,14 +216,11 @@ import { explainerHtml, explainerMark } from '../shared/explainer.js';
 // only). This file gathers state into them and hosts today's blocks inside
 // the tabs, Simple and Pro composed per the proposal's table (a).
 import {
-  SETTINGS_TABS_ID, landingTab, settingsTabItems, settingsStatusSentence, folderSentence, checksSimpleShows, installFactsLine, checkChipKind, updateStateLine,
+  SETTINGS_TABS_ID, landingTab, settingsTabItems, settingsStatusSentence, checksSimpleShows, installFactsLine, checkChipKind, updateStateLine,
 } from './settings/model.js';
 import { renderSettingsHeader, renderTabPanel, checksTableHtml, markWith } from './settings/page.js';
 import { wireTabs, segmented } from '../shared/tabs.js';
 import { statusChip, marker } from '../shared/status.js';
-
-import { copyPress } from '../shared/copy.js';
-
 // P5-D10: the typical-article price is Domain › Add's own words and constant,
 // and Chat's range is Chat's own function over the same pricer formula.
 
@@ -298,7 +293,6 @@ import {
 const SETTINGS_SECTIONS = [
   ['general',   'General',          'Updates, appearance, Pro, system check'],
   ['providers', 'AI model & keys',  'Keys, your AI model, what it costs'],
-  ['storage',   'Knowledge folder', 'Where your domains live, GitHub token'],
   // v3.76.0: last, because it is the least often visited — a place you go
   // to after a delete, not a setting. See views/trash-list.js.
   ['trash',     'Trash',            'Deleted domains, projects, handoffs'],
@@ -311,44 +305,6 @@ const SECTION_TITLES = Object.fromEntries(SETTINGS_SECTIONS.map(([id, label]) =>
 // DOM-free and fetch-free on purpose, so scripts/test-next-confirm-dialog.js
 // can execute them directly rather than asserting on the shape of the
 // source that renders them.
-
-/**
- * What each section IS, in one place, behind the header's info mark.
- *
- * Every string here used to be a `<p class="view-body">` rendered as the first
- * thing inside its section body — i.e. a paragraph directly under the <h1>, on
- * four of the five sections. They are RELOCATED rather than cut: each explains
- * a model the screen below it does not (which of two jobs a key serves; that
- * the MCP bridge runs without the app; that a ceiling REFUSES rather than
- * truncates; that the folder is an Obsidian vault).
- *
- * `general` USED to be deliberately absent (every other section's copy hint
- * text sitting beside its own control, in-context labelling rather than a
- * view description) — G5 (v3.71.0, COPY.md §3) closes that gap: Settings is
- * where setup starts, and nothing on the section a user lands on first said
- * "begin in Providers & keys". Its entry is assigned separately, just below
- * this literal, rather than written inline in it: the literal below is pure
- * data (every other value a plain string), which `scripts/test-next-view-
- * header.js` §8 relies on to `eval` it standalone for the html-entry grid
- * check — a call to the shared `explainerHtml` inside the literal would make
- * that isolated eval throw on a free identifier it never injects.
- *
- * NOTHING THAT WARNS OR COSTS BELONGS HERE. The cross-write banner, the
- * fallback-model banner (a silent change to what the user is billed) and every
- * inline error stay in the body, unfolded, exactly where they were.
- */
-const SECTION_INFO = Object.freeze({
-  // v3.71.1: every section's ⓘ is a KEY into shared/explainers.js, never
-  // prose — a section cannot carry a panel that is not an explainer. The
-  // MCP entry's old tool count is gone (count tools from mcp/tools/index.js,
-  // never from prose), and Health's entry also replaces its one block's ⓘ.
-  general: 'settings.general',
-  providers: 'settings.providers',
-  mcp: 'settings.mcp',
-  health: 'settings.health',
-  storage: 'settings.storage',
-  trash: 'settings.trash',
-});
 
 /**
  * Compare two dotted version strings. Returns >0 if a is newer than b, <0
@@ -638,21 +594,6 @@ function freshState() {
     // GET /api/domains/stats, in listDomains() order — which IS the install's
     // domain index the identity dot keys on. Rides loadConfig.
     vaultDomains: null,      // [{slug, displayName, pageCount, index}]
-    vaultDomainsError: null,
-    pickingFolder: false,
-    pathCopyFeedback: null,
-    // v3.87.1: a folder picker that could not open or did not finish. Shown
-    // INLINE under the path row, with the typed-path fallback, instead of
-    // replacing the whole block through `configError`.
-    folderPickError: null,
-    folderPickReason: null,
-    // The Windows app: what a folder route said about a folder it ACCEPTED
-    // (`warnings[].message`, e.g. a long path). Shown under the path, never
-    // instead of it; cleared by the next pick or typed path.
-    folderWarning: null,
-    typedFolderValue: '',
-    typedFolderError: null,
-    typedFolderBusy: false,
 
     // General → Menu bar. Kept apart from `configError` on purpose: that
     // field means "the section could not load"; these mean "this one save
@@ -1038,7 +979,6 @@ function sectionLoaderFor(section) {
   const need = (k) => state[k] === null || !!(state.staleReads && state.staleReads.has(k));
   if (section === 'providers') return need('keys') ? loadKeys : null;
   if (section === 'health') return need('aiHealth') ? loadAiHealth : null;
-  if (section === 'storage') return need('config') ? loadConfig : null;
   if (section === 'general') return need('config') ? loadConfig : null;
   if (section === 'trash') return need('trash') ? loadTrash : null;
   return null;
@@ -1098,7 +1038,7 @@ function startSectionLoad(section, token, paint) {
 /** The reading a section draws, by its state key (null: none). PURE. */
 function sectionReadingKey(section) {
   return section === 'providers' ? 'keys' : section === 'health' ? 'aiHealth'
-    : (section === 'storage' || section === 'general') ? 'config' : section === 'trash' ? 'trash' : null;
+    : section === 'general' ? 'config' : section === 'trash' ? 'trash' : null;
 }
 
 async function ensureSectionData(section, token, opts) {
@@ -1303,7 +1243,7 @@ async function loadConfig(token, paint) {
     state.configError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
-    state.configError = plainError(err, { fallback: 'Could not load the knowledge folder path.' });
+    state.configError = plainError(err, { fallback: 'Could not read this computer’s settings.' });
   }
   await domainsLoad;
   await ddLoad;
@@ -1349,7 +1289,6 @@ async function loadVaultDomains(token) {
   }
   if (!isCurrentMount(token)) return;
   state.vaultDomains = rows;
-  state.vaultDomainsError = rows ? null : err;
 }
 
 // v4.17.0: the theme is ONE control, the rail's Light/Dark pair (consistency
@@ -1635,11 +1574,10 @@ function renderMain(token, force) {
   let body;
   if (tab === 'general') body = renderGeneralTab();
   else if (tab === 'providers') body = renderAiTab();
-  else if (tab === 'trash') body = renderTrash();
-  else body = renderFolderTab();
+  else body = renderTrash();
 
   const html =
-    renderSettingsHeader({ sentence: settingsSentence(), items: settingsTabItemsNow(), tab, more: tab === 'trash' ? trashPathsHtml(state.trash) : '' }) +
+    renderSettingsHeader({ sentence: settingsSentence(), items: settingsTabItemsNow(), tab }) +
     // ── THE SECTION BODY IS ITS OWN ELEMENT ─────────────────────────────────
     // A bare `display: block` wrapper (views/settings.css), so it changes
     // nothing about layout: the header keeps its own 22px bottom margin and
@@ -1689,13 +1627,11 @@ function settingsSentence() {
         : { modelLabel: nameOf(b.model), providerName: maker, gone: b.liveMissing === true };
     }
   }
-  const trash = state.trash && Array.isArray(state.trash.entries) ? state.trash.entries.length : null;
   let verdict = null;
   try { verdict = classifyUpdate(state.updateCheck, state.version); } catch { verdict = null; }
   return settingsStatusSentence({
     update: { version: state.version && state.version.version, verdict },
     model,
-    trashCount: trash,
   });
 }
 
@@ -1734,7 +1670,7 @@ function renderGeneralTab() {
 /** The marker an update line's kind draws (status.js words). */
 const UPDATE_MARK = Object.freeze({
   ready: ['ready', 'Up to date'], 'needs-you': ['needs-you', 'Needs you'], error: ['error', 'Failed'],
-  unknown: ['unknown', 'Unknown'], working: ['working', 'Checking…'],
+  unknown: ['unknown', 'Unknown'],
 });
 
 
@@ -1743,8 +1679,6 @@ const UPDATE_MARK = Object.freeze({
  * card until v4.17.0; a preference, so it stays in Settings). The same shared
  * listbox, both modes; '' until the reading lands (never a guessed value).
  */
-const MCP_DOMAIN_CONSEQUENCE = 'Leave it on “Ask every time” to make the agent name the domain.';
-
 function renderDefaultDomainBlock() {
   if (!state.defaultDomainInfo) return '';
   const domains = Array.isArray(state.defaultDomainInfo.domains) ? state.defaultDomainInfo.domains : [];
@@ -1760,8 +1694,8 @@ function renderDefaultDomainBlock() {
     onChange: (value) => onSaveDefaultDomain(value, myMountToken),
   };
   pendingListboxes.push(cfg);
-  return '<div data-stg-default-domain>' +
-      kitRow({ title: 'Default domain for agents', meta: 'Where an agent saves when it names no domain',
+  return '<div class="kit-set" data-stg-default-domain>' +
+      kitRow({ title: 'Default domain', meta: 'Where an agent saves when it names none',
         control: renderListboxHtml(cfg) }) +
       (state.defaultDomainSaving ? renderStatus({ state: 'neutral', title: 'Saving…' }) : '') +
       (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '') +
@@ -1806,19 +1740,6 @@ function renderVerifyBlock() {
       (state.live ? renderLiveResult() : '') +
     '</div>';
 }
-
-
-// ── KNOWLEDGE FOLDER ───────────────────────────────────────────────────────
-
-function renderFolderTab() {
-  // v4.21.0: the domain list left (Your brain lists
-  // every domain with its pages); the count is the folder row's meta.
-  const vaultErr = state.config && state.vaultDomainsError
-    ? renderUserError({ error: state.vaultDomainsError, detail: errorDetailOf(state.vaultDomainsError) }, { title: 'Could not list your domains' }) : '';
-  return renderStorage('') + vaultErr;
-}
-
-// ── AGENTS ─────────────────────────────────────────────────────────────────
 
 
 // ── WIRING ─────────────────────────────────────────────────────────────────
@@ -1918,10 +1839,6 @@ function wireSettingsPage() {
   // The folds' open state survives a repaint (and the all-models fold draws its body only while open).
   document.querySelectorAll('details[data-fold-key="stg-checks"]').forEach((el) => {
     el.addEventListener('toggle', () => { state.checksOpen = !!el.open; });
-  });
-  // Open Sync, beside the refusal that names it.
-  document.querySelectorAll('[data-stg-act="open-sync"]').forEach((btn) => {
-    btn.addEventListener('click', () => navigate('sync'));
   });
   // (The notice's own Connect an agent is wired by wireInstallListeners, which
   // runs on Agents in both modes.)
@@ -2109,62 +2026,53 @@ function renderGeneral() {
   const summary = quick && !quick.error ? quick.summary : null;
   const u = (typeof state !== 'undefined' && state && state.updateRow) || { words: '', kind: null, waiting: false, facts: '' };
 
-  // ── This app: ONE row (v4.21.0). The marker is the state; while an update
-  // waits there is no marker and no Check button: the install box below holds
-  // the one button (owner, 2026-12-20).
-  const mk = !u.waiting ? (UPDATE_MARK[u.kind] ? marker(UPDATE_MARK[u.kind][0], { word: UPDATE_MARK[u.kind][1] }) : marker('off', { word: 'Not checked' })) : '';
+  // ── This app (v4.24.0): two rows in one card, and what a press answers stands
+  // under its own row. While an update waits there is no marker and no Check
+  // button: the install box below holds the one button (owner, 2026-12-20).
+  const mk = !u.waiting && UPDATE_MARK[u.kind] ? marker(UPDATE_MARK[u.kind][0], { word: UPDATE_MARK[u.kind][1] }) : '';
   // This install's facts (kind, version on disk and running, where updates come from) end the ⓘ's panel: one press, no check to run first.
   const recovery = markWith(mark, u.facts ? '<p class="stg-sentence" data-stg-install-facts>' + escapeHtml(u.facts) + '</p>' : '');
   const checkBtn = u.waiting ? '' :
     '<button type="button" class="btn btn-secondary btn-xs" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
       (state.updateChecking ? 'Checking…' : 'Check for updates') + '</button>';
-  const updateRow = kitRow({
-    title: 'Software update', info: recovery.btn, wrapMeta: true,
-    metaHtml: '<span data-stg-update-state>' + escapeHtml(u.words) + '</span>',
-    status: mk, control: checkBtn,
-  });
-  const updates =
-    '<div class="settings-field-block" id="block-updates">' +
-      '<div class="stg-card">' + updateRow + '</div>' +
-      recovery.panel +
-      renderUpdateStatus() +
+  const updateSet = '<div class="kit-set" id="block-updates">' +
+      kitRow({
+        title: 'Software update', info: recovery.btn, wrapMeta: true,
+        metaHtml: '<span data-stg-update-state>' + escapeHtml(u.words) + '</span>',
+        status: mk, control: checkBtn,
+      }) + recovery.panel + renderUpdateStatus() + '</div>';
+
+  const checkMk = summary ? (summary.fail ? marker('error', { word: 'Failed' }) : summary.warn ? marker('needs-you', { word: 'Needs you' }) : marker('ready', { word: 'Works' })) : '';
+  const checkSet = '<div class="kit-set" id="block-system-check">' +
+      kitRow({
+        title: 'System check', wrapMeta: true,
+        meta: 'For when something is wrong and Setup shows no fault',
+        status: checkMk,
+        control: '<button type="button" class="btn btn-secondary btn-xs" id="btn-run-quick-check"' + (state.quickLoading ? ' disabled' : '') + '>' +
+          (state.quickLoading ? 'Checking…' : 'Run the check') + '</button>',
+      }) +
+      (summary ? renderQuickSummary(quick) : '') +
+      (quick && quick.error ? '<div class="settings-inline-error">' + escapeHtml(quick.error) + '</div>' + errorDetailHtml(quick.error) : '') +
     '</div>';
 
-  // ── Appearance: text size, the map, the menu bar icon — one card of rows.
+  // ── Appearance: text size, the map, the menu bar icon.
   const appearance =
     '<div class="stg-card">' +
       renderTextSize() +
       ((typeof state !== 'undefined' && state && typeof state.mapSettingHtml === 'string') ? state.mapSettingHtml : '') +
       renderBackgroundMode() +
-    '</div>' + renderBackgroundModeAfter();
+    '</div>';
 
   // ── Agents: the default domain.
   const agents = (typeof state !== 'undefined' && state && state.defaultDomainHtml)
-    ? '<div class="stg-card">' + state.defaultDomainHtml + '</div>' + renderDescription(MCP_DOMAIN_CONSEQUENCE) : '';
-
-  // ── System check: one row; its results (an outcome) under the card, both modes.
-  const checkMk = summary ? (summary.fail ? marker('error', { word: 'Failed' }) : summary.warn ? marker('needs-you', { word: 'Needs you' }) : marker('ready', { word: 'Works' })) : '';
-  const checkRow = kitRow({
-    title: 'System check',
-    meta: 'Free, instant, never reads your knowledge',
-    status: checkMk,
-    control: '<button type="button" class="btn btn-secondary btn-xs" id="btn-run-quick-check"' + (state.quickLoading ? ' disabled' : '') + '>' +
-      (state.quickLoading ? 'Scanning…' : 'Run system check') + '</button>',
-  });
-  const checkBody =
-    '<div class="settings-field-block">' +
-      '<div class="stg-card">' + checkRow + '</div>' +
-      (summary ? renderQuickSummary(quick) : '') +
-      (quick && quick.error ? '<div class="settings-inline-error">' + escapeHtml(quick.error) + '</div>' + errorDetailHtml(quick.error) : '') +
-    '</div>';
+    ? '<div class="stg-card">' + state.defaultDomainHtml + '</div>' : '';
 
   return (
     '<div id="stg-updates" class="stg-anchor" tabindex="-1">' +
-      settingsBlock(null, 'updates', 'This app', '', updates, 'settings.update') +
+      settingsBlock(null, 'updates', 'This app', '', '<div class="stg-card">' + updateSet + checkSet + '</div>', null) +
     '</div>' +
-    settingsBlock(null, 'appearance', 'Appearance', '', appearance, 'settings.appearance') +
-    (agents ? settingsBlock(null, 'default-domain', 'Agents', '', agents, null) : '') +
-    settingsBlock(null, 'system-check', 'Checks', '', checkBody, 'settings.system-check')
+    settingsBlock(null, 'appearance', 'Appearance', '', appearance, null) +
+    (agents ? settingsBlock(null, 'default-domain', 'Agents', '', agents, null) : '')
   );
 }
 
@@ -2259,10 +2167,7 @@ const BACKGROUND_MODE_LABELS_WIN32 = {
 const BACKGROUND_MODE_WORDS_WIN32 = {
   label: 'Tray icon',
   switchLabel: 'Show the tray icon',
-  hideLabel: 'Hide the taskbar button while it is showing',
-  hint: 'Shows what your agents just saved. Windows app only.',
-  failNote: 'If the icon does not appear: Windows may have put it with the hidden icons. Click the ^ arrow beside ' +
-    'the clock, and drag the icon onto the taskbar to keep it in view.',
+  hideLabel: 'Hide the taskbar button',
 };
 
 function backgroundModeFacts() {
@@ -2287,24 +2192,21 @@ function backgroundModeFacts() {
   return { W, LABELS, modes, active, switchOnly, usePair };
 }
 
-const MENU_BAR_FAIL_NOTE = 'If the icon does not appear: look behind the notch, in a menu bar organiser such as Bartender or Ice, and under System Settings → Privacy & Security. macOS does not say which.';
-
 function switchHtml(on, attrs) {
   return '<button type="button" role="switch" class="cur-switch" aria-checked="' + (on ? 'true' : 'false') + '"' + attrs +
     (state.backgroundModeSaving ? ' disabled' : '') + '><span class="cur-switch-knob"></span></button>';
 }
 
 /**
- * Menu bar icon — v4.21.0: kit rows in the Appearance card. The icon's switch
- * on its row; "Hide the Dock icon" a SWITCH on its own row under it (it was a
- * checkbox beside the switch). The fail note stays VISIBLE while the icon is
- * on (v3.16.1: a warning behind a click is not a warning), shortened, under
- * the card (renderBackgroundModeAfter).
+ * Menu bar icon: its switch on its row, and "Hide the Dock icon" as a second
+ * line of the same row (it belongs to it), only while the icon is on. The app
+ * cannot know that the icon is missing, so what to do then is help, behind the
+ * row's ⓘ (v4.24.0, owner's yes); if saving failed, that is said in sight.
  */
 function renderBackgroundMode() {
   const { W, LABELS, modes, active, switchOnly, usePair } = backgroundModeFacts();
   const title = W ? W.label : 'Menu bar icon';
-  const meta = W ? 'Shows what your agents just saved · Windows app only' : 'Shows what your agents just saved · Mac app only';
+  const info = W ? explainerMark('stg-tray-info', 'settings.tray') : explainerMark('stg-menu-bar-info', 'settings.menu-bar');
   const on = active !== null && active !== 'window';
   const hideDock = active === 'tray-only';
   let control = '';
@@ -2321,27 +2223,17 @@ function renderBackgroundMode() {
     }).join('') + '</div>';
   }
   const dock = (usePair && active !== null && on && !switchOnly)
-    ? '<div class="stg-indent">' + kitRow({
-        title: W ? W.hideLabel : 'Hide the Dock icon while it is showing',
-        control: '<span class="visually-hidden" id="bgmode-hide-label">' + (W ? W.hideLabel : 'Hide the Dock icon while it is showing') + '</span>' +
+    ? kitRow({
+        title: W ? W.hideLabel : 'Hide the Dock icon', under: true,
+        control: '<span class="visually-hidden" id="bgmode-hide-label">' + (W ? W.hideLabel : 'Hide the Dock icon') + '</span>' +
           switchHtml(hideDock, ' aria-labelledby="bgmode-hide-label" data-background-mode="' + (hideDock ? 'tray' : 'tray-only') + '"'),
-      }) + '</div>'
+      })
     : '';
-  return '<div id="block-background-mode">' + kitRow({ title, meta, control }) + dock + '</div>';
-}
-
-/** Under the Appearance card: the menu bar's error, the chosen mode's line
- *  (segmented fallback only) and, while the icon is on, its fail note. */
-function renderBackgroundModeAfter() {
-  const { W, LABELS, active, usePair } = backgroundModeFacts();
   const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
-  return (state.backgroundModeError
-      ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError)
-      : '') +
+  return '<div class="kit-set" id="block-background-mode">' + kitRow({ title, info: info.btn, meta: 'Shows what your agents just saved', control }) + info.panel + dock +
     (chosen ? '<p class="settings-hint-text">' + escapeHtml(chosen) + '</p>' : '') +
-    (active && active !== 'window'
-      ? '<p class="settings-hint-text settings-fail-note">' + escapeHtml(W ? W.failNote : MENU_BAR_FAIL_NOTE) + '</p>'
-      : '');
+    (state.configError ? '<div class="settings-inline-error">' + escapeHtml(state.configError) + '</div>' + errorDetailHtml(state.configError) : '') +
+    (state.backgroundModeError ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError) : '') + '</div>';
 }
 
 function renderUpdateStatus() {
@@ -2866,13 +2758,15 @@ function renderLiveResult() {
  * break the `.settings-job-block + .settings-job-block` adjacency that is now
  * the page's only source of block-to-block spacing.
  */
-function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml) {
+function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml, infoMore) {
   // v3.71.1: the 6th argument is an EXPLAINER KEY (shared/explainers.js) or
   // null — never prose — so no block can carry a panel that is not an
   // explainer. The panel id is unchanged: `settings-block-info-<id>`.
-  const info = infoKey
+  const mark = infoKey
     ? explainerMark('settings-block-info-' + id, infoKey)
     : { btn: '', panel: '' };
+  // `infoMore` (v4.24.0): facts of THIS computer that end the ⓘ's panel.
+  const info = infoMore ? markWith(mark, infoMore) : mark;
   // `== null` on purpose — undefined from a 6-argument call and an explicit
   // null both mean "this block is not a step". A falsy test would swallow 0,
   // and while no block is numbered 0 today, a numbering scheme silently
@@ -2968,7 +2862,7 @@ function trashEntryOf(kind, id) {
 
 function renderTrash() {
   const body = trashSectionHtml(
-    { data: state.trash, error: state.trashError, action: state.trashAction, outcome: state.trashOutcome },
+    { data: state.trash, error: state.trashError, action: state.trashAction, outcome: state.trashOutcome, all: state.trashAll, find: state.trashFind },
     {
       nowMs: Date.now(),
       trashIconHtml: icon('trash', 13),
@@ -2977,9 +2871,8 @@ function renderTrash() {
         try { return getDomainWriteLabel(domain); } catch { return null; }
       },
     });
-  // v4.21.0: the tab's ⓘ says what the trash is; the section says it once.
-  const lede = '';
-  return settingsBlock(null, 'trash', 'In the trash', lede, body, null, '');
+  // The heading's ⓘ says what the trash is, where it is and what each item holds.
+  return settingsBlock(null, 'trash', 'In the trash', '', body, 'settings.trash', '', trashPathsHtml(state.trash));
 }
 
 /**
@@ -3062,6 +2955,15 @@ async function runTrashDelete(token) {
 
 function wireTrashListeners() {
   const token = myMountToken;
+  const all = document.getElementById('trash-all');
+  if (all) all.addEventListener('click', () => { state.trashAll = true; state.trashFind = ''; render(token); focusSettingsEl('trash-find', false); });
+  const find = document.getElementById('trash-find');
+  if (find) find.addEventListener('input', () => {
+    const at = find.selectionStart;
+    state.trashFind = find.value; render(token);
+    const again = document.getElementById('trash-find');
+    if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(at, at); } catch { /* type=search */ } }
+  });
   document.querySelectorAll('.trash-row').forEach((row) => {
     const kind = row.getAttribute('data-trash-kind');
     const id = row.getAttribute('data-trash-id');
@@ -3102,96 +3004,6 @@ function wireTrashListeners() {
   if (okBtn) okBtn.addEventListener('click', () => { state.trashOutcome = null; render(token); });
 }
 
-// ── Knowledge base ────────────────────────────────────────────────────────
-
-/**
- * ── ONE UNNUMBERED BLOCK ───────────────────────────────────────────────────
- *
- * The cross-write banner goes in `settingsBlock`'s NOTICE slot, which renders
- * above the heading and outside the ⓘ entirely — the same slot block 2 of
- * Providers uses for the retired-model banner, and for the same reason. It is
- * a data warning: changing this folder mid-write sends that write's remaining
- * pages into the new folder, since every write resolves the path fresh, per
- * call, and nothing caches it. A warning is never foldable.
- *
- * The one-line note under the path row is the opposite case — it is the
- * reassurance that makes the primary button safe to press, so it stays
- * visible, one line, directly under the thing it is about.
- */
-function renderStorage(domainsMonitorHtml) {
-  if (state.configError) {
-    return '<div class="settings-inline-error">' + escapeHtml(state.configError) + '</div>' + errorDetailHtml(state.configError);
-  }
-  if (!state.config) {
-    return gatedLoader(loadGate, 'Loading…');
-  }
-  // Cross-view write gate (see file-header comment): changing the folder
-  // mid-write sends that write's REMAINING pages to a different folder,
-  // since every write resolves it fresh, per call, never cached.
-  const crossBusy = crossWriteBusy();
-  const chooseDisabled = state.pickingFolder || crossBusy;
-  const chooseTitle = (crossBusy && !state.pickingFolder)
-    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
-    : '';
-
-  // v4.21.0: ONE kit row — the folder's path, how much is in it, and its
-  // two buttons. "Moving loses nothing" is the heading's ⓘ; the Backup
-  // refusal stays visible (a refusal is never behind a click).
-  const count = Array.isArray(state.vaultDomains) ? folderSentence(state.vaultDomains) : '';
-  const folderRow = kitRow({
-    icon: 'domain', wrap: true, wrapMeta: true,
-    title: state.config.domainsPath,
-    meta: (count ? count + ', listed in Your brain · ' : '') + 'open this folder in Obsidian as a vault',
-    control:
-      // "Copy" is a clipboard-only read — deliberately not gated (see file-header comment).
-      kitButton({ kind: 'secondary', size: 'sm', icon: 'copy', id: 'btn-copy-path', label: 'Copy' }) +
-      kitButton({ kind: 'secondary', size: 'sm', id: 'btn-choose-folder', disabled: !!chooseDisabled,
-        title: chooseTitle ? crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.') : undefined,
-        label: state.pickingFolder ? (browserPlatform() === 'darwin' ? 'Waiting for Finder…' : 'Waiting for the folder picker…') : 'Choose folder' }),
-  });
-  const body =
-    '<div class="stg-card" data-stg-folder>' + folderRow + '</div>' +
-    '<p class="settings-hint-text">While Backup is connected the folder can\u2019t change: disconnect Backup first.</p>' +
-    (state.folderWarning ? renderStatus({ state: 'attention', title: 'Worth knowing about this folder', detail: state.folderWarning }) : '') +
-    renderTypedFolderFallback() +
-    (typeof domainsMonitorHtml === 'string' ? domainsMonitorHtml : '');
-
-  return settingsBlock(null, 'storage-folder', 'Knowledge folder', '', body, 'settings.vault-folder',
-    renderCrossWriteBanner('wait for it to finish before changing the knowledge folder.'));
-}
-
-/**
- * v3.87.1 — the typed-path fallback, shown only after the folder picker could
- * not open or did not finish. The field is the provider row's replace row
- * (`.provider-replace-row` / `.provider-replace-input`), the hint `.settings-hint-text`, the button a plain
- * primary `.btn`, the error the block's own `.settings-inline-error`. The path
- * goes to the EXISTING POST /api/config/domains-path, which validates it.
- */
-function renderTypedFolderFallback() {
-  if (!state.folderPickError) return '';
-  // v4.1.2 (E2E D3): a pick refused because Sync is connected offers no path
-  // field — the typed path is held to the same rule (src/routes/config.js),
-  // so a field here only led to a second refusal. One honest line instead.
-  if (state.folderPickReason === 'sync-connected') {
-    return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Backup is connected.</p>' +
-      // v4.6.0: the way out, beside the refusal that names it.
-      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Backup</button></div>';
-  }
-  const busy = state.typedFolderBusy || state.pickingFolder || crossWriteBusy();
-  return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-    '<div class="provider-replace-row">' +
-      '<input type="text" class="provider-replace-input mono" id="typed-folder-input"' +
-        ' placeholder="Paste the folder\u2019s full path" autocomplete="off" spellcheck="false"' +
-        ' aria-label="The knowledge folder\u2019s full path" value="' + escapeHtml(state.typedFolderValue || '') + '"' +
-        (busy ? ' disabled' : '') + '>' +
-      '<button type="button" class="btn btn-primary btn-xs" id="typed-folder-use"' + (busy ? ' disabled' : '') + '>' +
-        (state.typedFolderBusy ? 'Checking\u2026' : 'Use this folder') + '</button>' +
-    '</div>' +
-    '<p class="settings-hint-text">File Explorer\u2019s address bar (or Finder\u2019s Get Info) shows a folder\u2019s full path.</p>' +
-    (state.typedFolderError ? '<div class="settings-inline-error">' + escapeHtml(state.typedFolderError) + '</div>' + errorDetailHtml(state.typedFolderError) : '');
-}
-
 // ── Listeners ─────────────────────────────────────────────────────────────
 // Re-wired after every render() since setSidebar/setMain replace the DOM
 // wholesale each call (same pattern as every other view in this shell).
@@ -3221,7 +3033,6 @@ function wireGlobalListeners() {
   if (state.section === 'general') wireGeneralListeners();
   // v4.6.0: Spending limits (was Health & scan limits) lives on AI model & keys.
   else if (state.section === 'providers') { ai().wire(document.getElementById('view-root') || document); wireVerifyListeners(); }
-  else if (state.section === 'storage') wireStorageListeners();
   else if (state.section === 'trash') wireTrashListeners();
 }
 
@@ -3283,23 +3094,6 @@ function wireGeneralListeners() {
   if (retryBtn) retryBtn.addEventListener('click', () => onRetryInApp().catch(reportAsyncActionFailure));
 }
 
-
-function wireStorageListeners() {
-  const chooseBtn = document.getElementById('btn-choose-folder');
-  if (chooseBtn) chooseBtn.addEventListener('click', () => onChooseFolder(myMountToken));
-  const copyBtn = document.getElementById('btn-copy-path');
-  if (copyBtn) copyBtn.addEventListener('click', () => onCopyPath(myMountToken, copyBtn));
-  // v3.87.1: the typed-path fallback (rendered only after a picker failure).
-  const typedInput = document.getElementById('typed-folder-input');
-  const typedUse = document.getElementById('typed-folder-use');
-  const submitTyped = () => onUseTypedFolder(typedInput ? typedInput.value : '', myMountToken);
-  if (typedUse) typedUse.addEventListener('click', submitTyped);
-  if (typedInput) {
-    typedInput.addEventListener('input', () => { state.typedFolderValue = typedInput.value; });
-    typedInput.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') submitTyped(); });
-  }
-
-}
 
 // ── Actions ───────────────────────────────────────────────────────────────
 // Every action below follows the SAME gating rule (see the file-header
@@ -3948,86 +3742,6 @@ async function onSaveDefaultDomain(value, token) {
   }
 }
 
-
-/** PURE. A folder route's `warnings: [{code, message}]` as one sentence run, or null. */
-function folderWarningText(body) {
-  const list = body && Array.isArray(body.warnings) ? body.warnings : [];
-  const words = list.map((w) => (w && typeof w.message === 'string' ? w.message.trim() : '')).filter(Boolean).slice(0, 5);
-  return words.length ? words.join(' ') : null;
-}
-
-async function onChooseFolder(token) {
-  // Opens a native, BLOCKING Finder dialog via osascript on the server's
-  // machine. Deliberately not exercised by automated browser verification
-  // for this view (see this session's report) — it's a real OS-level
-  // picker, not something a headless click can drive or safely dismiss.
-  state.pickingFolder = true;
-  render(token);
-  try {
-    const res = await fetch('/api/config/pick-folder', { method: 'POST' });
-    const data = await res.json();
-    if (!isCurrentMount(token)) return;
-    if (data.cancelled) { /* user hit Cancel in Finder — nothing to do */ }
-    // v3.87.1: a picker failure is shown INLINE with the typed-path fallback
-    // (renderTypedFolderFallback), never by replacing the block — the old
-    // `configError` route hid the path row and every control with it.
-    else if (data.error) {
-      state.folderPickError = [plainError(data), data.hint].filter((x) => typeof x === 'string' && x.trim()).join(' ');
-      state.folderPickReason = typeof data.reason === 'string' ? data.reason : null;
-      rememberErrorDetail(state.folderPickError, errorDetailOf(plainError(data)));
-      state.typedFolderError = null;
-    }
-    else { state.folderPickError = null; state.folderPickReason = null; state.folderWarning = folderWarningText(data); await loadConfig(token); }
-  } catch (err) {
-    if (isCurrentMount(token)) { state.folderPickError = plainError(err); state.folderPickReason = null; state.typedFolderError = null; }
-  } finally {
-    if (isCurrentMount(token)) { state.pickingFolder = false; render(token); }
-  }
-}
-
-/** v3.87.1 — use a typed folder path, through the EXISTING POST /api/config/domains-path. */
-async function onUseTypedFolder(typed, token) {
-  if (state.typedFolderBusy) return;
-  const value = typeof typed === 'string' ? typed : '';
-  state.typedFolderValue = value;
-  if (!value.trim()) {
-    state.typedFolderError = 'Paste the full path of your knowledge folder first.';
-    render(token);
-    return;
-  }
-  state.typedFolderBusy = true;
-  state.typedFolderError = null;
-  render(token);
-  try {
-    const res = await fetch('/api/config/domains-path', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: value }),
-    });
-    let data = null;
-    try { data = await res.json(); } catch { /* non-JSON error page */ }
-    if (!isCurrentMount(token)) return;
-    if (!res.ok) {
-      state.typedFolderError = plainError(data, { status: res.status });
-      return;
-    }
-    state.folderPickError = null;
-    state.folderPickReason = null;
-    state.folderWarning = folderWarningText(data);
-    state.typedFolderValue = '';
-    await loadConfig(token);
-  } catch (err) {
-    if (isCurrentMount(token)) state.typedFolderError = plainError(err);
-  } finally {
-    if (isCurrentMount(token)) { state.typedFolderBusy = false; render(token); }
-  }
-}
-
-async function onCopyPath(token, btn) {
-  if (!state.config) return;
-  // D10: the pressed button answers ("Copied ✓" / "Couldn’t copy"), no repaint.
-  await copyPress(btn, state.config.domainsPath);
-}
 
 // ── TEST SEAM (v4.6.0) ─────────────────────────────────────────────────────
 // scripts/test-settings-behaviour.js imports this module in Node and mounts

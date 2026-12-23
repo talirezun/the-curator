@@ -218,9 +218,7 @@
 /* ── Main header ──────────────────────────────────────────────────────── */
 
 .dm-path-eyebrow {
-  font: var(--type-eyebrow);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-2);
   margin-bottom: 6px;
 }
@@ -440,7 +438,9 @@
    block's zero gap into it, the --space-12 it hands the section after it),
    but it has no summary row, so the body's missing top padding comes back
    here — the same --space-7 as its sides and bottom. */
-.dm-sources > .dm-fold-body { padding-top: var(--space-7); }
+/* v4.24.0: Add's own card is the frame; the panel around it has none. */
+.dm-fold.dm-sources { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.dm-sources > .dm-fold-body { padding: 0; }
 /* ④ SHARED BRAIN, THE SAME MOVE (v3.65.3): no summary row, so the body's
    top padding comes back the same way. */
 .dm-shared > .dm-fold-body { padding-top: var(--space-7); }
@@ -910,9 +910,7 @@
 .dm-lc-label {
   display: block;
   margin: 14px 0 5px;
-  font-size: var(--text-xs);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
+  font-size: var(--text-sm);
   color: var(--text-2);
 }
 .dm-lc-optional { text-transform: none; letter-spacing: 0; }

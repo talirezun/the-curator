@@ -26,6 +26,7 @@ const ok = (c, name, d) => { if (c) { pass++; console.log('  ✓ ' + name); } el
 const ALLOWED = {
   'next/shared/model-chooser.css .mdl-wait-line': 'the list of models is being read, or a second answer is awaited: replaced by what arrives, or by the sentence that it did not',
   'next/shared/model-chooser.css .mdl-runs .is-now': 'the one reply of a model test that is running; the test ends or is stopped',
+  'next/views/home/first/first.css .pf-state.is-working .pf-mk::after': 'waiting for the agent that was just connected to read; it ends with its first read, or by itself after STOP_AFTER_MS (setup/proof/model.js)',
   'next/shared/marker.css .kit-mk.is-running .kit-mk-spin': 'a check or a save in flight: the word beside it ends in …',
   'next/shared/status.css .kit-chip-working .kit-chip-mark': 'a Shared Brain action or a settings check in flight',
   'next/shared/progress-ring.css .pring-orbit': 'an ingest, an answer or a download in progress (a slow fade under reduced motion)',
@@ -39,6 +40,9 @@ const ALLOWED = {
   'next/shared/live-steps.css .is-hv > .kl-run.is-going': 'the same, on a route that turns with the width',
   'next/shared/live-steps.css .is-hv > .kl-run.is-coming': 'the same, towards here',
   'next/shared/live-steps.css .kl-share s.is-doing': 'live-steps: the domain being prepared for the phone',
+  'next/views/home/pictures/pictures.css .hm-pc-link-node.is-busy::after': 'a backup in progress (Pro’s Home): the box of the backup, as a place breathes on Backup',
+  'next/shell.css p[aria-busy="true"]': 'a reading on its way: the line leaves with the answer (v4.24.0)',
+  'next/shared/skeleton.css .kit-sk-block': 'the same, the grey rows',
   'next/shell.css .rail-btn.is-syncing svg': 'a backup in progress',
   'next/views/sync.css .sync-now-icon.is-spinning svg': 'a backup in progress',
   'next/views/chat.css .chat-spinner': 'drawn nowhere; kept because test-next-reduced-motion.js uses it by name',

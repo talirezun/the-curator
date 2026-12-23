@@ -190,11 +190,11 @@ const FIXTURES = [
   ['unnumbered (null), lede, body, fold',
     { num: null, id: 'appearance', title: 'Appearance',
       ledeHtml: 'Light, dark, or whatever the system says.', bodyHtml: '<div>seg</div>',
-      infoKey: 'settings.appearance', noticeHtml: '' }],
+      infoKey: 'settings.map', noticeHtml: '' }],
   ['unnumbered, NO lede — v4.21.0: the ⓘ sits beside the heading',
     { num: null, id: 'syscheck', title: 'System check',
       ledeHtml: '', bodyHtml: '<div>checks</div>',
-      infoKey: 'settings.system-check', noticeHtml: '' }],
+      infoKey: 'settings.trash', noticeHtml: '' }],
   ['numbered, with a notice ABOVE the heading and inside the wrapper',
     { num: 2, id: 'build', title: 'Your AI model',
       ledeHtml: 'One model.', bodyHtml: '<table></table>',
@@ -204,7 +204,7 @@ const FIXTURES = [
       ledeHtml: 'It exists.', bodyHtml: '', infoKey: null, noticeHtml: '' }],
   ['num as a STRING, which the helper stringifies either way',
     { num: '12', id: 'twelve', title: 'Twelve',
-      ledeHtml: 'Twelve.', bodyHtml: '<p>b</p>', infoKey: 'settings.storage', noticeHtml: '' }],
+      ledeHtml: 'Twelve.', bodyHtml: '<p>b</p>', infoKey: 'settings.vault-folder', noticeHtml: '' }],
   // The apostrophe is deliberate. Mutating block.js’s escapeHtml to drop `'`
   // from its character class left §1 GREEN and only §5 red, because no fixture
   // carried one — and §5 compares the copies to each other, not to what the

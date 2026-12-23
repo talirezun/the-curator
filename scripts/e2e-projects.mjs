@@ -198,8 +198,9 @@ try {
 
   // ── the presses of the header ────────────────────────────────────────────
   await page.evaluate(() => { window.__copied = ''; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
-  await press('#prj-copy-continue'); await delay(80);
-  step('Copy “continue” answers on the button and copies the prompt', await page.evaluate(() => document.getElementById('prj-copy-continue').getAttribute('data-prj-flash') === 'Copied ✓' && /exhibit-site/.test(window.__copied)), await page.evaluate(() => window.__copied));
+  await press('#prj-continue'); await delay(2500);
+  step('Continue… asks what should happen and with whom', await page.evaluate(() => /What should happen\?[\s\S]*With whom\?/.test((document.getElementById('reader-root') || {}).innerText || '')));
+  await press('[data-drawer-close]'); await delay(400);
   await press('#prj-task-fix-T-001'); await delay(80);
   step('Copy a reply carries the question to the agent that plans', /May I test on the real kiosk/.test(await page.evaluate(() => window.__copied)));
   await press('#prj-setup');
@@ -234,14 +235,18 @@ try {
   await esc();
   await open(P);
 
-  // ── the Pro switch changes nothing here ──────────────────────────────────
+  // ── Pro: All projects first, and a project with its three tabs (v4.24.0, DECISIONS 25 and 27) ──
   const setPro = (v) => page.evaluate(async (x) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: x }) }); }, v);
-  const words = () => page.evaluate(() => document.querySelector('.prj-page').textContent.replace(/\s+/g, ' ').replace(/\d+ (sec|min|hr) ago|just now/g, ''));
-  const simple = await words();
   await setPro('pro');
-  await page.navigate(origin); await until('Pro', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('.prj-page .lv-goal'), null, 40000); await settled(); await delay(600);
-  step('Pro on: the same page, word for word', (await words()) === simple, simple.slice(0, 300) + ' ||| ' + (await words()).slice(0, 300));
+  await page.navigate(origin); await until('Pro: All projects', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('.ap-page'), null, 40000); await delay(1500);
+  step('Pro on: All projects stands first', await page.evaluate(() => document.getElementById('mem-all-projects').getAttribute('aria-current') !== null));
+  await page.evaluate((p) => [...document.querySelectorAll('#sidebar [data-mem-project]')].find((x) => x.dataset.memProject === p).click(), P);
+  await until('the three tabs', () => document.querySelectorAll('.prj-page [data-kit-tab]').length === 3 && !!document.querySelector('.pp-tab .pp-lanes') && !!document.querySelector('.pp-tab .pp-ways') && !!document.querySelector('.pp-tab .lv'), null, 40000);
+  step('a project in Pro: who builds what, the handoffs over time and how it travels stand in its first tab', true);
+  for (const [tab, sel] of [['agents', '.pp-agents table'], ['read', '.pp-read'], ['now', '.pp-lanes']]) { await press('[data-kit-tab="' + tab + '"]'); await until('the tab ' + tab, (q) => !!document.querySelector('.pp-tab ' + q), sel); step('the tab ' + tab + ' opens by a press', (await page.evaluate(() => document.querySelector('[data-kit-tab][aria-selected=true]').dataset.kitTab)) === tab); }
   await setPro('simple');
+  await page.navigate(origin); await until('Simple again', () => document.documentElement.getAttribute('data-pro') !== 'on' && !!document.querySelector('.prj-page'), null, 40000); await settled();
+  step('Simple again: no tab, no picture of Pro', await page.evaluate(() => !document.querySelector('.prj-page [data-kit-tab], .pp-lanes, .ap-page')));
 
   // ── an address of a tab that is gone ─────────────────────────────────────
   const go = (tab) => page.evaluate(async (d, p, t) => { const { navigate } = await import('/next/app.js'); const { requestProject } = await import('/next/views/memory.js'); navigate('settings'); requestProject(d, p, { needs: true, tab: t }); navigate('memory'); }, D, P, tab);

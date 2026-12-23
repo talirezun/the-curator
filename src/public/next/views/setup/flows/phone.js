@@ -125,7 +125,7 @@ export const PHONE_WORDS = Object.freeze({
   onePress: 'One press',
   keptHere: 'Cloudflare token kept on this computer',
   stopKeeping: 'Stop keeping it',
-  stopLine: '<b>Stop keeping it</b> deletes it here at once, then opens Cloudflare’s page, where you delete the token itself.',
+  stopLine: '<b>Stop keeping it</b> deletes it here at once, then opens Cloudflare’s page, where you delete the Cloudflare token itself.',
   stopped: 'The Cloudflare token is deleted from this computer. On Cloudflare’s page, delete “' + CF_TOKEN_NAME + '” too.',
   keepFailed: 'The Cloudflare token could not be kept on this computer, so the next update asks for one.',
   older: (kept) => 'Your older Cloudflare tokens are no longer needed. On Cloudflare’s page, delete ' + (kept ? 'every “' + CF_TOKEN_NAME + '” but the newest.' : 'each “' + CF_TOKEN_NAME + '”.'),

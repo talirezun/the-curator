@@ -688,13 +688,17 @@ The pre-v3.16.0 behaviour — save an OpenRouter key, *don't* activate — exist
 
 ---
 
+## The test round and the words about a model (v4.24.0)
+
+A quality word, and "may build", stand only for the version that was tested: `src/brain/model-results.json` (ships with the app), matched by OpenRouter `canonical_slug` or Google `nowServes`. A round runs with `node scripts/model-test-round.mjs` (without `--run` it only prints its plan; with it, it costs money and stops before $10 per round id). To pass for building a model must first make all nine plans (9 of 9), then the articles. Replaced results stay in the file's `earlier` list.
+
 ## For developers (release checklist)
 
 When releasing a new version that updates a model default:
 
 1. **Update `DEFAULTS`** in [`src/brain/llm.js`](../src/brain/llm.js).
 2. **Update `FALLBACK_CHAINS`** — put the closest-priced live successor first, and **probe every rung against the live API before shipping** (a chain is untested by definition until it fires). Never add a rung that is older than the primary. Adding the *previous* primary is only right when it is still alive and still cheaper-or-equal.
-   - A costlier rung is fine — it is the last resort — and the cost banner will tell the user.
+   - Since v4.24.0 the app never falls back to a dearer model without asking (`fallbackRungsFor`), so a costlier rung serves only a developer's `LLM_MODEL`. Record the retired model's `lastPrice` in `RETIRED_MODELS`: a dearer successor is asked about, never moved to.
 3. **Add the new model's published price to `MODEL_PRICES_USD_PER_MTOK`** in [`llm.js`](../src/brain/llm.js), for the new default, every new rung, **and every new offerable model**. Without it the fallback degrades to the vaguer `unknown` wording — and an offerable model would show a blank price in the picker. `test-chat-model.js` §5 asserts that **every** `DEFAULTS` + `FALLBACK_CHAINS` + `OFFERABLE_MODELS` id is priced *and* that the table carries nothing beyond them, so both forgetting a price and leaving a dead-weight one fail `npm test` rather than shipping silently.
    - If the price is **promotional**, put the **standard** price here and the discount in `PROMOTIONAL_PRICES` with its expiry. Never write a promotional number into the standard table — see [Promotional prices expire](#promotional-prices-expire--the-app-handles-the-date-itself).
 4. **Add its output ceiling** to `ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS` or `GEMINI_MODEL_MAX_OUTPUT_TOKENS`. Caps are **not** monotonic with recency — look it up, never infer it from a version word.

@@ -5,6 +5,7 @@
 .wk-page { container-type: inline-size; container-name: work; min-width: 0; }
 .wk-page .kit-op-status { font-size: var(--text-md); }
 .wk-cols { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: var(--space-10); align-items: start; margin-top: var(--space-8); }
+.wk-who-where, .wk-moves { grid-column: 1 / -1; min-width: 0; }
 .wk-main, .wk-side { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 
 .wk-bar, .wk-picks { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
@@ -31,7 +32,7 @@
 .wk-grid[data-range="day"] .wk-heads span { font-size: var(--text-xs); color: var(--text-3); white-space: nowrap; }
 .wk-grid[data-range="day"] .wk-heads span:first-child { grid-column: 2; }
 
-.wk-projects, .wk-saves { list-style: none; margin: 0; padding: 0; }
+.wk-projects { list-style: none; margin: 0; padding: 0; }
 .wk-project { border-top: 1px solid var(--border-subtle); padding: var(--space-4) 0; min-height: 3.5rem; }
 .wk-name { padding: 0 var(--space-6) 0 var(--space-7); min-width: 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-3); }
 .wk-name strong { display: block; font-size: var(--text-base); font-weight: var(--weight-semibold); color: var(--text); overflow-wrap: anywhere; }
@@ -60,25 +61,45 @@
 .wk-swatch i { width: 9px; height: 16px; }
 .wk-others { margin: 0; padding: 0 var(--space-7) var(--space-5); font-size: var(--text-sm); color: var(--text-3); }
 
-/* ── The headlines of one day ─────────────────────────────────────────── */
+/* ── The chosen day, in the same card ─────────────────────────────────────────── */
 .wk-list-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-7); border-bottom: 1px solid var(--border); }
 .wk-list-head h2 { margin: 0 var(--space-3) 0 0; font: var(--weight-semibold) var(--text-base)/var(--leading-snug) var(--font-sans); color: var(--text); }
 .wk-list-head h2:focus { outline: none; }
-.wk-n { margin-left: auto; font-size: var(--text-sm); color: var(--text-3); }
-.wk-save { display: grid; grid-template-columns: 3.25rem 2.5rem minmax(0, 1fr); align-items: center; padding: 0 0 0 var(--space-7); border-top: 1px solid var(--border-subtle); }
-.wk-save:first-child { border-top: 0; }
-.wk-save time { font: var(--weight-regular) var(--text-sm)/1 var(--font-mono); color: var(--text-2); }
-.wk-save .kit-row { padding: var(--space-4) var(--space-7) var(--space-4) 0; border-top: 0; }
-.wk-save .kit-row-text { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); align-items: baseline; gap: var(--space-6); }
-.wk-save .kit-row-meta { order: -1; color: var(--text-2); }
-.wk-save .kit-row-title { font-size: var(--text-md); }
-.wk-save.is-other .kit-ho-mono { background: var(--text); border-color: var(--text); color: var(--surface); }
-.wk-only { font-size: var(--text-sm); color: var(--text-3); white-space: nowrap; }
+.wk-day { border-top: 1px solid var(--border); }
+.wk-lines { list-style: none; margin: 0; padding: 0; }
+/* One line per project, one line high: project · who · when · its newest headline · how many. All of it is one press. */
+.wk-line { position: relative; display: grid; grid-template-columns: var(--wk-name) minmax(0, 13.5rem) 3rem minmax(0, 1fr); align-items: center; min-width: 0; font-size: var(--text-sm); color: var(--text-2); }
+.wk-line + .wk-line { border-top: 1px solid var(--border-subtle); }
+.wk-line:hover { background: var(--mat-row-hover); }
+.wk-line strong { padding: 0 var(--space-6) 0 var(--space-7); font-weight: var(--weight-semibold); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-line strong span { font-weight: var(--weight-regular); color: var(--text-3); }
+.wk-who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.wk-who > span:last-child:not(:first-child) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-line time { font: var(--weight-regular) var(--text-sm)/1 var(--font-mono); text-align: right; }
+.wk-line .kit-row { position: static; border-top: 0; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6); flex-wrap: nowrap; background: none; }
+.wk-line .kit-row-title { font-size: var(--text-sm); font-weight: var(--weight-regular); }
+.wk-line .kit-row-chev { display: none; }
+.wk-line.is-other .kit-ho-mono { background: var(--text); border-color: var(--text); color: var(--surface); }
+
+.wk-main { grid-row: span 2; }
+.wk-since { min-width: 0; }
+.wk-since-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.wk-since-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-left: var(--space-6); }
+.wk-since-list li + li { border-top: 1px solid var(--border-subtle); }
+.wk-since-list .kit-row { border-top: 0; padding: var(--space-4) var(--space-5); }
+.wk-since .wk-others { padding: var(--space-3) 0 0; }
+
+.wk-saves-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.wk-saves-head .hm-sec-head, .wk-said { margin: 0; }
+.wk-said { color: var(--text-2); font: var(--type-body-sm); }
 
 /* A narrow page: what needs you comes first, as on every Home. */
 @container work (max-width: 819px) {
   .wk-cols { grid-template-columns: minmax(0, 1fr); }
+  .wk-main { grid-row: auto; }
   .wk-side { order: -1; }
+  /* What needs you comes first and grows when it is read: until then nothing stands under it that it would push down. */
+  .wk-cols.is-reading > :not(.wk-side) { display: none; }
 }
 @container work (max-width: 599px) {
   .wk-heads, .wk-project { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -98,10 +119,7 @@
   .wk-grid[data-range="month"] .kit-tab-label { visibility: hidden; }
   .wk-grid[data-range="month"] .kit-tab:nth-child(7n + 1) .kit-tab-label { visibility: visible; }
   .wk-grid[data-range="month"] .kit-tab[aria-selected="true"] .kit-tab-label { visibility: visible; }
-  .wk-save { grid-template-columns: 3rem 2.25rem minmax(0, 1fr); padding-left: var(--space-5); align-items: start; }
-  .wk-save time { padding-top: var(--space-6); }
-  .wk-who { padding-top: var(--space-4); }
-  .wk-save .kit-row { flex-wrap: nowrap; padding-right: var(--space-5); }
-  .wk-save .kit-row-text { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
-  .wk-save .kit-row-meta { order: 0; color: var(--text-3); }
+  .wk-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; padding: var(--space-3) var(--space-4) 0; }
+  .wk-line strong { padding: 0 var(--space-4) 0 0; }
+  .wk-line .kit-row { grid-column: 1 / -1; padding: 0; }
 }

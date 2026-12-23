@@ -1,7 +1,7 @@
 // views/projects/all/wire.js — ALL PROJECTS on screen (v4.24.0). The host (views/memory.js) mounts it, only in Pro:
 //
 //   const page = mountAllProjects({ token, open(domain, project, o) });   // o: { task } | { needs: true, task }
-//   page.look(force?)   the host's own poll, focus and CHANGED call this: there is no timer and no listener on time here
+//   page.look(force?)   the host's own poll, focus and CHANGED call this; between them the change marks do (shared/live-marks.js)
 //   page.stop()         on teardown, or when a project is opened
 //
 // THE GLIDE (the owner's yes, 2026-12-23): on opening, every sign stands where this person last saw it and moves to where
@@ -10,9 +10,9 @@
 import { patchMain, setMain, isCurrentMount, openReader, reportAsyncMountFailure } from '../../../app.js';
 import { copyPress } from '../../../shared/copy.js';
 import { isHidden } from '../../../shared/while-visible.js';
+import { followLive } from '../../../shared/live-marks.js';
 import { drawerContent } from '../../../shared/drawer.js';
 import { renderMarkdown } from '../../../shared/markdown.js';
-import { continuePrompt } from '../model.js';
 import { tasksModel, taskDrawerParts } from '../tasks.js';
 import { openTaskPr, reducedMotion, tasksPath, pullCheckPath, readTasksAnswer } from '../tasks-wire.js';
 import { pageModel, lookOf } from './model.js';
@@ -130,7 +130,6 @@ export function mountAllProjects({ token, open }) {
     if (act === 'project') open(d, p, id ? { needs: true, task: id } : undefined);
     else if (act === 'task') openTask(d, p, id, b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'pr') openTaskPr(b.getAttribute('data-href') || '');
-    else if (act === 'copy') copyPress(b, continuePrompt(d, p));
     else if (act === 'replay') glide().catch(() => {});
     else if (act === 'again') look(true);
     else if (act === 'team') { const t = model && model.plans.find((x) => x.team); if (t) open(t.domain, t.project); }
@@ -161,10 +160,12 @@ export function mountAllProjects({ token, open }) {
 
   paint();
   look(true);
+  // An agent asked, saved or changed a task on this computer: read at once (shared/live-marks.js, as on Home and a project).
+  const unfollow = followLive((c) => (c.asks || c.writes ? look(true) : null));
   return {
     look,
     /** The window came back: GitHub may be asked again, once. */
     back() { asked = false; return look(Date.now() - readAt > 2000); },
-    stop() { stopped = true; play++; },
+    stop() { stopped = true; play++; unfollow(); },
   };
 }

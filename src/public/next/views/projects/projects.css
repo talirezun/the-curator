@@ -21,6 +21,7 @@
 
 /* The last handoff, in the agent's own words. */
 .prj-last-card { padding: var(--space-6) var(--space-8); display: grid; gap: var(--space-4); }
+.prj-last-title { margin: 0; color: var(--text); font: var(--weight-semibold) var(--text-lg)/1.4 var(--font-sans); overflow-wrap: anywhere; }
 .prj-last-by { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-3); }
 /* The text takes the whole card (v4.24.0; it stopped at 72ch, two thirds of it): the page's own width is its limit. */
 .prj-last-text { margin: 0; color: var(--text); font: var(--type-body); overflow-wrap: anywhere; }

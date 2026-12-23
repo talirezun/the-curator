@@ -33,7 +33,7 @@ const tick = async (n = 12) => { for (let i = 0; i < n; i++) await new Promise((
 
 // The shell and the Projects view are stand-ins: what they tell the panel is what the suite drives.
 const APP = `export const navigate = (v) => { globalThis.__nav.push(v); }; export const afterViewMount = () => {}; export const requestDomain = () => {}; export const requestDomainFold = () => {};
-export const ADD_SOURCES_FOLD = 'x'; export const requestSettingsSection = () => {}; export const currentMountToken = () => 1; export const closeReader = () => {};
+export const ADD_SOURCES_FOLD = 'x'; export const requestSettingsSection = () => {}; export const currentMountToken = () => 1; export const closeReader = () => {}; export const openReader = () => 1; export const isCurrentReader = () => true;
 export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
 const MEM = `export const VIEWED_PROJECT = 'curator:viewed-project'; export const viewedProject = () => globalThis.__viewed; export const requestProject = () => {};`;
 register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ const own = c.parentURL && c.parentURL.includes("/src/public/next/");'
@@ -302,7 +302,7 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
   const checking = overviewOf(); const it = checking.sections[1].items.find((i) => /ticket-search/.test(i.id)); it.state = 'checking'; it.needs = null;
   await fresh({ ov: checking });
   const wordOf = (n) => text(rowBtn(n).parentNode);
-  ok(dock().hidden && /Not checked here|Ready/.test(wordOf('ticket-search')) && SU.setupLeftNow().projects.find((l) => l.project === 'ticket-search').word === 'Not checked here' && later.length === 1, 'the app has just started, Setup is closed: the project is not checked yet, and ONE more reading is due', [wordOf('ticket-search'), later.length]);
+  ok(dock().hidden && !/Not checked|Needs you/.test(wordOf('ticket-search')) && !/data-state="unknown"/.test(rowBtn('ticket-search').parentNode.innerHTML) && SU.setupLeftNow().projects.find((l) => l.project === 'ticket-search').word === 'Not checked here' && later.length === 1, 'the app has just started, Setup is closed: the project is not checked yet, and ONE more reading is due', [wordOf('ticket-search'), later.length]);
   const done = overviewOf(); done.sections[1].items.find((i) => /ticket-search/.test(i.id)).needs = [{ cls: 'instructions' }]; done.sections[1].items.find((i) => /ticket-search/.test(i.id)).state = 'needs-you';
   world.ov = done; later.shift()(); await tick(); paint();
   ok(dock().hidden && /Needs you/.test(wordOf('ticket-search')) && later.length === 0, '★ the check is done: the list says Needs you without a reload, and nothing more is asked', [wordOf('ticket-search'), later.length]);
@@ -314,7 +314,7 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
 {
   const T = (line) => DRS.statusTarget('early-computing', 'x', line);
   ok(T({ word: 'Ready', markKind: 'ready' }) === null && T({ word: 'Not checked here', markKind: 'unknown' }) === null, 'Ready and “Not checked here” lead nowhere: plain');
-  ok(['Not committed yet', 'Not pushed yet'].every((w) => { const t = T({ word: w, markKind: 'needs-you' }); return t.item === 'project:early-computing/x' && !t.left && !t.flow; }) && commitState, '★ P1: “Not committed yet” and “Not pushed yet” → THAT project’s own page in Setup');
+  ok(['Not sent yet', 'Not saved in git yet'].every((w) => { const t = T({ word: w, markKind: 'needs-you' }); return t.item === 'project:early-computing/x' && !t.left && !t.flow; }) && commitState, '★ P1: “Not sent yet” and “Not saved in git yet” → THAT project’s own page in Setup');
   const same = ['folder', 'instructions'].every((c) => JSON.stringify({ ...DRS.projectTarget('early-computing', 'x', c), keepWork: true }) === JSON.stringify(T(c === 'folder' ? { word: 'Folder not set' } : { word: 'Update available', counted: true })));
   ok(same, 'the target IS the project page’s own (projectTarget), so every door lands in one place');
 }

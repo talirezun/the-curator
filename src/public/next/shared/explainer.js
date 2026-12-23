@@ -9,7 +9,7 @@
  *
  *   head    the ⓘ glyph + the thing's name, as the screen names it
  *   lead    one plain sentence (≤ 20 words)
- *   visual  optional, exactly one of: frame · flow · meter · table · steps
+ *   visual  optional, exactly one of: frame · meter · table · steps
  *   points  0–3, one icon each (≤ 12 words each)
  *   foot    an optional "Try" sentence, and ONE link card to the user guide
  *
@@ -119,7 +119,7 @@ export const GLYPHS = Object.freeze({
 });
 
 /** The five visual types a copy entry may ask for. */
-export const VISUAL_TYPES = Object.freeze(['frame', 'flow', 'meter', 'table', 'steps']);
+export const VISUAL_TYPES = Object.freeze(['frame', 'meter', 'table', 'steps']);
 
 /** Framing node ids, in their one order. */
 export const FRAME_NODES = Object.freeze(FRAMING.nodes.map((n) => n.id));
@@ -178,14 +178,6 @@ function renderFrame(here) {
     '<p class="xp-well-cap">' + glyph('folder', 13) + escapeHtml(FRAMING.caption) + '</p>' +
     '<ol class="xp-nodes" aria-label="How The Curator fits together">' + nodes + '</ol>' +
   '</div>';
-}
-
-function renderFlow(v) {
-  return '<div class="xp-well">' +
-    (v.caption ? '<p class="xp-well-cap">' + escapeHtml(v.caption) + '</p>' : '') +
-    '<ol class="xp-flow"' + (v.caption ? '' : ' aria-label="In order"') + '>' +
-      v.steps.map((s) => '<li>' + inline(s) + '</li>').join('') +
-    '</ol></div>';
 }
 
 function renderSteps(v) {
@@ -252,7 +244,6 @@ function renderVisual(v, here, title) {
   if (!v) return '';
   switch (v.type) {
     case 'frame': return renderFrame(here);
-    case 'flow': return renderFlow(v);
     case 'meter': return renderMeter();
     case 'table': return renderTable(v, title);
     case 'steps': return renderSteps(v);

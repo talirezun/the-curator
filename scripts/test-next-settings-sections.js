@@ -98,7 +98,7 @@ function section(t) { console.log('\n[1m' + t + '[0m'); }
 // v3.89.0: Settings › MCP bridge left the block pattern for the section kit;
 // its shape is held by scripts/test-next-page-contract.js and its behaviour by
 // scripts/test-next-mcp-bridge-page.js, so it is no longer measured here.
-const SECTION_RENDERERS = ['renderStorage', 'renderGeneral'];
+const SECTION_RENDERERS = ['renderGeneral'];
 
 // ── Extraction: brace-matched, loud on desync ─────────────────────────────
 // The same matcher test-next-ui-polish.js and test-next-mcp-wizard.js use. A
@@ -143,7 +143,7 @@ function stripComments(s) {
 const code = stripComments(src);
 // A stripper that over-reaches deletes the thing under test and every guard
 // below passes vacuously. Pin that it did not.
-for (const needle of ['function renderGeneral(', 'function renderStorage(', 'settings-job-lede']) {
+for (const needle of ['function renderGeneral(', 'settings-job-lede']) {
   if (!code.includes(needle)) throw new Error(`stripComments over-reached: "${needle}" is gone`);
 }
 
@@ -175,7 +175,6 @@ const REAL = [
   // v3.71.1: UPDATE_RECOVERY_INFO(_INSTALLER) are gone (the recovery ⓘ is an
   // explainer key now); the two footnote consts renderHealthLimits and
   // renderMcp print VISIBLY are lifted real instead.
-  constSource(/const MCP_DOMAIN_CONSEQUENCE =[\s\S]*?;\n/, 'MCP_DOMAIN_CONSEQUENCE'),
   constSource(/const BACKGROUND_MODE_LABELS = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS'),
   extractFunction(src, 'settingsBlock'),
   // (v3.71.1: `infoMark` is gone from settings.js; the REAL explainer kit is
@@ -189,11 +188,9 @@ const REAL = [
   // v4.21.0: the menu bar's facts, its switch and what stands under the card; the update row's marks.
   constSource(/const BACKGROUND_MODE_WORDS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_WORDS_WIN32'),
   constSource(/const BACKGROUND_MODE_LABELS_WIN32 = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS_WIN32'),
-  constSource(/const MENU_BAR_FAIL_NOTE = '[^\n]*';/, 'MENU_BAR_FAIL_NOTE'),
   constSource(/const UPDATE_MARK = Object\.freeze\(\{[\s\S]*?\n\}\);/, 'UPDATE_MARK'),
   extractFunction(src, 'backgroundModeFacts'),
   extractFunction(src, 'switchHtml'),
-  extractFunction(src, 'renderBackgroundModeAfter'),
   // ── BLOCK ③'s CHAIN, LIFTED REAL ───────────────────────────────────────
   // `renderMcp` calls `renderToolMap`, which calls the rest. Every one is
   // lifted rather than stubbed because G3 measures the lede block ③ paints
@@ -511,7 +508,7 @@ function visibleWords(fragment) {
         `"${label}": "${words.slice(0, 6).join(' ')}…" is ${words.length} visible words (4..13)`);
     }
   }
-  ok(modeLedes >= 9,
+  ok(modeLedes >= 6,
     `CONTROL: ${modeLedes} section headings rendered across the three install modes — a mode rendering none would make the check above vacuous`);
 }
 
@@ -583,7 +580,7 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
         : `${name}: nothing but the lede and its ⓘ fold sits between each heading and its body`);
   }
   // v3.89.0: 8 → 6 for the same reason.
-  ok(gapsSeen >= 4, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
+  ok(gapsSeen >= 3, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
 
   // POSITIVE CONTROL. A detector that can never say "loose" is the same green
   // as a clean page. Inject the exact shape the rule forbids — a bare
@@ -592,24 +589,13 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
   // two Shared Brain surfaces used for precisely this, so it is the shape a
   // regression would actually take.
   {
-    const clean = run('renderStorage', baseState());
+    const clean = run('renderHealthLimits', baseState());
     ok(looseInGap(blockGaps(clean)[0]) === '', 'CONTROL: the real block reads clean…');
     const dirty = clean.replace('<div class="settings-block-body">',
       '<p class="settings-hint-text">A sentence nobody decided to put anywhere.</p><div class="settings-block-body">');
     const caught = looseInGap(blockGaps(dirty)[0]);
     ok(caught.includes('nobody decided'),
       '…and CONFIRMED RED: an injected loose paragraph in that same gap IS reported');
-  }
-  // …and the ⓘ fold, which sits in the same gap legitimately, is NOT reported.
-  // v3.71.1: renderHealthLimits lost its block ⓘ (the section header's
-  // `settings.health` explainer carries it), so the fold control moved to the
-  // Vault folder block, which still has one.
-  {
-    const withFold = run('renderStorage', baseState());
-    ok(/class="settings-block-info"/.test(withFold),
-      'CONTROL: renderStorage really emits an ⓘ fold in the gap under test');
-    ok(looseInGap(blockGaps(withFold)[0]) === '',
-      '…and the detector does not mistake that fold for a loose sentence');
   }
 }
 
@@ -650,36 +636,15 @@ function insideHiddenContainer(html, marker) {
   return hiddenDepths.length > 0;
 }
 {
-  // ── GENERAL: THE MENU BAR FAILURE-MODE NOTE ─────────────────────────
-  // Three separate things can swallow a newly-enabled menu bar icon on a
-  // modern Mac — the notch, a menu bar organiser, the menu bar items
-  // permission — and macOS gives an app no way to find out which, so the
-  // control says so itself. That is a FINDING about the thing the user just
-  // switched on, not an explanation of it, and the NEUTRAL half of the same
-  // control's old 58-word paragraph is precisely what moved under the
-  // Appearance ⓘ when General was converted. Those two halves parted company
-  // in one edit; nothing stopped the next such edit taking this half with it.
-  const NEEDLE = 'If the icon does not appear';
+  // ── GENERAL: WHAT TO DO WHEN THE MENU BAR ICON IS MISSING ───────────
+  // Until v4.24.0 this stood in sight as a warning. The app is never told that
+  // the icon is missing, so it is help (owner's yes, 2026-12-23): the row's ⓘ.
+  // What the app KNOWS went wrong (the switch was not saved) stays in sight.
+  const NEEDLE = 'Bartender or Ice';
   const html = run('renderGeneral', baseState());
-  ok(html.includes(NEEDLE),
-    'renderGeneral: with the menu bar icon ON, the failure-mode note is rendered');
-  // NAMED, not '…and it is NOT inside a fold' like the two above it: three
-  // identically-worded lines in one section mean the one that goes red cannot
-  // be read without counting which of the three it was.
-  ok(insideHiddenContainer(html, NEEDLE) === false,
-    'renderGeneral: …and that note is NOT inside any hidden container or ⓘ fold panel');
-  // Two controls, because this marker can go green for two wrong reasons: a
-  // detector that never reports "inside", and a sentence that is not there at
-  // all in the state being measured.
-  // v3.71.1: the Appearance ⓘ is the `settings.appearance` explainer; its
-  // Text size point reads "scales every word".
-  const FOLDED = 'scales every word';
-  ok(html.includes(FOLDED) && insideHiddenContainer(html, FOLDED) === true,
-    'CONTROL: the Text size explanation IS inside the Appearance ⓘ fold — so the detector can tell the two apart');
-  const off = baseState();
-  off.config = { ...off.config, backgroundMode: 'window' };
-  ok(!run('renderGeneral', off).includes(NEEDLE),
-    'CONTROL: with the icon OFF the note is absent — so the assertion above is about the ON state, not about the string existing somewhere');
+  ok(html.includes(NEEDLE) && insideHiddenContainer(html, NEEDLE) === true, 'renderGeneral: where a missing menu bar icon may be is the row\u2019s ⓘ');
+  const failed = run('renderGeneral', { ...baseState(), backgroundModeError: 'Not saved: the file is locked.' });
+  ok(failed.includes('the file is locked') && insideHiddenContainer(failed, 'the file is locked') === false, 'renderGeneral: …and a switch that was not saved is said in sight');
 
   // ── THE COMPLEMENT: WHAT MOVED INTO A FOLD IS REALLY IN IT (v3.58.0) ───
   //
@@ -735,52 +700,6 @@ section('G5  Every <details> in this view carries a data- hook');
     unhooked.length
       ? `<details> with no data- hook (render() cannot restore it after a repaint):\n      ${unhooked.join('\n      ')}`
       : 'every <details> carries a data- attribute, so render()\'s capture/restore can key on it');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('v3.65.3  The Vault folder ⓘ is one paragraph, not four rows  (EXECUTED)');
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// The ⓘ panel is a one-column GRID (shared/text.css), so bare text beside an
-// inline element becomes rows of its own: "…in Obsidian with" / the italic
-// "Open folder as vault" / the rest / the link. The maintainer's "divided on
-// three rows" on Knowledge base. The panel's CHILDREN are read off the real
-// render: the prose must sit inside ONE <p>, with only a trailing link beside it.
-{
-  // v3.71.1: the panel is no longer hand-written prose but the
-  // `settings.vault-folder` explainer, whose structure (one <p> lead, one
-  // <ul> of points) settles the grid-row defect by construction. So assert
-  // the panel IS that explainer, byte for byte, under the unchanged id.
-  const html = run('renderStorage', baseState());
-  const want = explainerMark('settings-block-info-storage-folder', 'settings.vault-folder').panel;
-  ok(want.includes(explainerHtml('settings.vault-folder')) && html.includes(want),
-    'the Vault folder ⓘ panel IS the settings.vault-folder explainer, byte-equal, id unchanged');
-  ok(html.includes('id="settings-block-info-storage-folder"')
-     && html.includes('aria-label="' + EXPLAINERS['settings.vault-folder'].label + '"'),
-    '…named by the explainer label (dumb cross-check on the raw markup)');
-  ok(/Open folder as vault/.test(html), '…and the Obsidian step still reaches the reader');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// V1 (v4.21.0) — KNOWLEDGE FOLDER IS ONE ROW; THE DOMAIN LIST LEFT
-// ═══════════════════════════════════════════════════════════════════════════
-// Retired by name (owner-approved redesign, 2026-12-20; Your brain lists every
-// domain with its pages): "one line per domain, largest first, an unreadable
-// one last", "pages against the LARGEST domain", "★ each bar wears ITS OWN
-// domain's RECORDED identity tone", "...and the dot beside it is the SAME
-// recorded slot", "a domain with no recorded slot carries NO dot", "a domain
-// with 0 pages prints 0", "a domain whose stats could not be read SAYS so",
-// "NEVER red", "every bar names its denominator", "the monitor sits INSIDE the
-// Vault folder block's body", "a failed read is said, not blank".
-{
-  const state = { ...baseState(), vaultDomainsError: null, vaultDomains: [
-    { slug: 'business', pageCount: 50 }, { slug: 'posts', pageCount: 687 }, { slug: 'research', pageCount: 0 },
-  ] };
-  const html = run('renderStorage', state);
-  ok(/class="kit-row[ "]/.test(html) && /3 domains · 737 pages, listed in Your brain/.test(html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')),
-    'the folder is ONE kit row whose meta says how many domains and pages, and where they are listed');
-  ok(!/cur-mon-line|cur-depth-bar|settings-vault-domains/.test(html), 'and no per-domain list is drawn');
-  ok(!/function renderVaultDomains/.test(code), 'renderVaultDomains is gone from settings.js');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

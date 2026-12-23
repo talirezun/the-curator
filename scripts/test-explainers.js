@@ -177,13 +177,12 @@ export function lintEntry(e) {
       });
       if (v.head && (!Array.isArray(v.head) || v.head.length !== (rows[0] || []).length)) p.push('table head does not match its columns');
       (v.head || []).forEach((h) => { total += words(h); });
-    } else if (v.type === 'steps' || v.type === 'flow') {
+    } else if (v.type === 'steps') {
       const s = v.steps || [];
       const [lo, hi] = v.type === 'steps' ? [2, 5] : [2, 4];
       if (s.length < lo || s.length > hi) p.push(v.type + ' has ' + s.length + ' items (' + lo + '–' + hi + ')');
       s.forEach((x) => {
         if (v.type === 'steps' && words(x) > 10) p.push('step "' + x + '" is ' + words(x) + ' words (cap 10)');
-        if (v.type === 'flow' && !SCREEN.has(x)) p.push('flow chip "' + x + '" is not a screen word');
         total += words(x);
       });
     } else if (v.type === 'frame') {
@@ -212,14 +211,12 @@ const REQUIRED = [
   'context.page', 'context.overview', 'context.documents', 'context.memory', 'context.knowledge',
   'context.session-start', 'context.drafting-request', 
   'domains.page', 'domains.page-mirror', 'chat.page', 'domains.pages',
-  'domains.health', 'settings.general', 'shared.page',
+  'domains.health', 'shared.page',
   // v3.71.1 — the remaining ⓘ (REPORT-v3711-copy.md has the location each replaces)
   'domains.overview', 'ingest.page', 'domains.projects',
   'domains.new-project',
   'domains.shared-brain',
-  'settings.providers', 'settings.build', 'settings.update', 'settings.update-recovery',
-  'settings.update-recovery-installer', 'settings.appearance', 'settings.system-check',
-  'settings.mcp', 'settings.health', 'settings.storage', 'settings.vault-folder',
+  'settings.build', 'settings.update-recovery', 'settings.update-recovery-installer', 'settings.vault-folder', 'settings.menu-bar', 'settings.tray',
   'settings.trash',
   'team.who-wrote', 'team.send', 'domains.health-ai', 'domains.health-checks',   // Team's brain and Home (2026-12-02)
   'shared.enable', 'shared.token-check', 'shared.wizard-repo', 'shared.wizard-token',
@@ -235,7 +232,7 @@ const REQUIRED = [
   // v4.11.1 (Team's brain, pictures t3 and t6): Combine's ⓘ and the Pro table's Sends ⓘ.
   'team.combine', 'team.sends', 'team.pages-sent', 'team.start-join',
   // v4.12.0 "computers" (CONTRACT §9)
-  'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.work', 'projects.set-up-later',
+  'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.work', 'projects.over-time', 'home.presence', 'home.other-computer', 'home.other-person', 'projects.set-up-later',
   // Amendment 7 (Map layers, package K): the Layers panel's ⓘ — leads are model.js LAYER_TIPS verbatim.
   'map.layers', 'map.layer-titles', 'map.layer-links', 'map.layer-read', 'map.layer-earlier', 'map.layer-domains', 'map.layer-shapes',
   'map.layer-most-linked', 'map.connect-free', 'map.layer-orphans', 'map.layer-recent', 'map.type-summaries', 'map.type-entities', 'map.type-concepts', 'map.type-others',

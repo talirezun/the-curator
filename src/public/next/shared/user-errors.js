@@ -114,7 +114,7 @@ export const USER_MESSAGES = Object.freeze({
   'files-missing': (c) =>
     `The Curator couldn't find ${c && c.name ? c.name : 'a file it needs'}. It may have been moved, renamed or deleted outside ` +
     `The Curator, or not yet downloaded from iCloud or Dropbox. Check that it's still there, then try again. ` +
-    `If you moved your knowledge folder, choose its new location in Settings › Knowledge folder.`,
+    `If you moved your knowledge folder, choose its new location in Setup › Start.`,
   'files-exists': (c) =>
     `Something called ${c && c.name ? c.name : 'that'} already exists there. Choose a different name, or move the existing one first.`,
   'files-busy': (c) =>
@@ -123,7 +123,7 @@ export const USER_MESSAGES = Object.freeze({
     `A file name is too long for this computer. Use a shorter name, then try again.`,
   'files-read-only-disk': (c) =>
     `The disk holding ${c && c.name ? c.name : 'this file'} is read-only, so The Curator couldn't save to it. ` +
-    `If your knowledge folder is on that disk, choose a folder on a writable disk in Settings › Knowledge folder.`,
+    `If your knowledge folder is on that disk, choose a folder on a writable disk in Setup › Start.`,
   'files-wrong-kind': (c) =>
     `The Curator expected a folder but found a file, or the other way round${named(c)}. Something may have been renamed ` +
     `outside The Curator. Check that name, then try again.`,
@@ -178,7 +178,7 @@ export const USER_MESSAGES = Object.freeze({
   'server-outdated': () =>
     `The Curator was updated, but the previous version is still running. Quit The Curator and open it again.`,
   'request-failed': () =>
-    `The Curator couldn't finish that. Try again. If it keeps failing, use Run system check in Settings › General.`,
+    `The Curator couldn't finish that. Try again. If it keeps failing, use Run the check in Settings › General.`,
 });
 
 /** klass → the stable `code` a body carries. Today every code IS its klass. */

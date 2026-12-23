@@ -278,10 +278,18 @@ try {
   // v4.19.1: a project's page in Setup lists every agent harness here (a cut after six rows hid two of five without a word).
   const IT = await import('../src/public/next/views/setup/items.js');
   const row = (id, state, words) => ({ id, state, words: { simple: words, pro: words } });
-  const agents = ['Claude app', 'Claude Code (terminal)', 'Codex', 'Antigravity', 'OpenCode'];
+  const agents = ['Claude app', 'Claude Code', 'Codex', 'Antigravity', 'OpenCode'];
   const ans = (extra = []) => ({ ok: true, id: 'project:exhibit/exhibit-site', kind: 'project', title: { simple: 'exhibit-site', pro: 'exhibit-site' }, actions: [], rows: [row('folder', 'ready', 'Project folder set'),
     row('file:CLAUDE.md', 'ready', 'Curator section up to date'), row('file:AGENTS.md', 'ready', 'Curator section up to date'), ...agents.map((a, i) => row('harness:h' + i, i === 4 ? 'off' : 'ready', a + ' · x')), ...extra] });
   const { projectParts } = await import('../src/public/next/views/setup/wide.js');
+  // v4.24.0: "Prepare the folder" has its door on the project, in the folder's own row; a folder that is set keeps Change….
+  {
+    const tgt = { section: 'agents-brain', item: 'project:exhibit/exhibit-site', flow: 'folder', args: { domain: 'exhibit', project: 'exhibit-site' } };
+    const a = ans(); a.rows[0] = { ...row('folder', 'needs-you', 'Choose the project’s folder'), act: { words: { simple: 'Set the folder…', pro: 'Set the folder…' }, target: tgt } };
+    const presses = IT.drillModel(a).rows.filter((r) => r.act);
+    ok(presses.length === 1 && presses[0].id === 'folder' && presses[0].act.words === 'Prepare the folder…' && presses[0].act.target.flow === 'prepare' && presses[0].act.target.args.project === 'exhibit-site', 'no folder: one row, one press, “Prepare the folder…”', presses.map((r) => r.act));
+    ok(IT.drillModel(ans()).rows[0].act.target.flow === 'folder', 'a folder that is set: Change… opens the folder step only');
+  }
   const line = { key: 'project:exhibit/exhibit-site', kind: 'project', word: 'Ready' };
   for (const pro of [false, true]) {
     const of = (extra) => projectParts(IT.drillModel(ans(extra), { pro }), line, null, pro).map((f) => f.title);

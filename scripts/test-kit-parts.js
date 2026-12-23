@@ -35,7 +35,7 @@ import { parse } from './test-helpers/kit-dom.js';
 import { statusChip, STATUS_KINDS, STATUS_WORDS } from '../src/public/next/shared/status.js';
 import { notice, NOTICE_TONES, __resetNoticeWarnings } from '../src/public/next/shared/notice.js';
 import { row, wireRows } from '../src/public/next/shared/row.js';
-import { tabs, segmented, wireTabs, wireSegmented, tabPanelAttrs, nextIndex } from '../src/public/next/shared/tabs.js';
+import { tabs, segmented, wireTabs, patchTabs, wireSegmented, tabPanelAttrs, nextIndex } from '../src/public/next/shared/tabs.js';
 import { table, wireTable, sortRows, nextSort } from '../src/public/next/shared/table.js';
 import { objectPage } from '../src/public/next/shared/object-page.js';
 import { checklist, CHECKLIST_STATES, CHECKLIST_LEADS, CHECKLIST_PAIR, ROUTE_KEYS } from '../src/public/next/shared/checklist.js';
@@ -252,6 +252,18 @@ section('§5  TABS and SEGMENTED');
   ok(ts.map((t) => t.getAttribute('aria-selected') + t.getAttribute('tabindex')).join(',') === 'false-1,true0,false-1', 'ROVING: only the selected tab is in the tab order');
   ok(four.querySelector('[data-kit-tab="history"] .kit-tab-count').textContent === '1,045', 'a tab count is a fmtCount figure');
   ok(tabPanelAttrs('p', 'agents') === ' role="tabpanel" id="p-panel-agents" aria-labelledby="p-tab-agents" tabindex="0"', 'the panel attributes match the tab');
+  // v4.24.0: the one tab bar. State, need, sign; the same tabs patched in place.
+  const LIVE = [{ id: 'a', label: 'Handoffs', icon: 'handoff', state: '3 min ago' }, { id: 'b', label: 'Agents', icon: 'agents', need: 2, needWord: 'need you', stateHtml: '<b>2</b> of 4' }];
+  const bar = parse(tabs({ id: 'l', label: 'P', items: LIVE, active: 'a', brain: 'agents' }));
+  const barEl = bar.querySelector('[role="tablist"]');
+  ok(barEl.classList.contains('kit-tabs-live') && barEl.getAttribute('data-brain') === 'agents' && !list.classList.contains('kit-tabs-live') && list.classList.contains('kit-tabs-bar'), 'a state makes the bar live (equal widths); names alone keep their own widths');
+  ok(bar.querySelectorAll('.kit-tab-state').map((e) => e.textContent).join('|') === '3 min ago|2 of 4' && /kit-count-need/.test(tabs({ id: 'l', items: LIVE })) && (tabs({ id: 'l', items: LIVE }).match(/<svg/g) || []).length === 2, 'each tab: its sign, its state, ◆ only where something needs you');
+  ok(/&lt;i&gt;/.test(tabs({ id: 'l', items: [{ id: 'a', label: 'A', state: '<i>' }] })), 'a state is escaped (stateHtml is the trusted form)');
+  ok(!/kit-tabs-bar|kit-tabs-live/.test(tabs({ id: 'l', plain: true, items: LIVE })), 'plain: names only, no bar and no plate');
+  const kept = bar.querySelectorAll('[role="tab"]');
+  ok(patchTabs(bar, { id: 'l', items: [{ ...LIVE[0], state: 'just now' }, { ...LIVE[1], need: 0 }] }) === true && bar.querySelectorAll('[role="tab"]').every((t, i) => t === kept[i])
+    && kept[0].querySelector('.kit-tab-state').textContent === 'just now' && !kept[1].querySelector('.kit-count-need') && kept[0].getAttribute('aria-selected') === 'true', 'patchTabs: a new state, a need that is gone; the same nodes, the same tab chosen');
+  ok(patchTabs(bar, { id: 'l', items: LIVE.slice(0, 1) }) === false && patchTabs(bar, { id: 'l', items: [LIVE[1], LIVE[0]] }) === false && patchTabs(bar, { id: 'zz', items: LIVE }) === false && patchTabs(bar, { id: 'l', items: LIVE.map(({ id, label }) => ({ id, label })) }) === false, 'patchTabs refuses other tabs: the caller paints the strip again');
   const changes = [];
   wireTabs(strip, (id) => changes.push(id));
   const key = (el, k) => el.dispatch('keydown', { key: k });
@@ -408,9 +420,9 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   // owns. The only exceptions are named: bands.css's three `[data-brain]`
   // rules (the accent's one switch, which set custom properties only).
   const OWNS = {
-    'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
+    'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row', 'kit-set'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
     'table.css': ['kit-table', 'kit-th', 'kit-tr', 'kit-td', 'kit-num', 'kit-wide'], 'object-page.css': ['kit-op'], 'checklist.css': ['kit-cl'],
-    'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip', 'kit-copy'],   // v4.17.1 (D10, approved A31 style 9): the copy face
+    'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic', 'kit-all', 'kit-find'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip', 'kit-copy'],   // v4.17.1 (D10, approved A31 style 9): the copy face
     'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],
     'bands.css': ['kit-brain', 'kit-band', 'kit-rail', 'kit-home'],
     'drawer.css': ['kit-drawer'],
@@ -458,7 +470,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     const uses = [...stripCss(read('shared/' + f)).matchAll(/var\(\s*(--(?:brain|st-)[a-z-]*)\s*(,[^)]*)?\)/g)];
     ok(uses.every((u) => u[2] && /var\(--[a-z]/.test(u[2])), 'shared/' + f + ': every kit v2 token it reads falls back to a v1 token', uses.map((u) => u[0]).join(' '));
   }
-  ok(/background:\s*var\(--brain,\s*var\(--accent\)\)/.test(stripCss(read('shared/tabs.css'))), 'tabs.css: the active tab line is the brain accent, falling back to --accent on every shipped page');
+  ok(/border:\s*1px solid var\(--brain-line, var\(--accent-border\)\)/.test(stripCss(read('shared/tabs.css'))), 'tabs.css: the plate wears its brain’s colour, else the app’s violet');
   // V1 GOLDENS: objectPage / row / statusChip, rendered from the v4.9.0 modules
   // (d7374dc) and stored verbatim in scripts/fixtures/kit-v1/goldens.json —
   // the doc's "byte-identical to v1 without the v2 fields" is what this proves.
@@ -477,9 +489,11 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   const others = walk('.').filter((r) => !KIT_CSS.includes(path.basename(r)) || !r.startsWith('shared'));
   // Pro's Home lines the kit's day tabs up with its boxes, column by column (v4.23.0): its sheet alone may place
   // kit parts, and only inside its own page (every such selector starts at a wk- class).
-  const WORK = path.join('views', 'home', 'work', 'work.css');
+  // v4.24.0: so do the sheets of Pro's pictures, each inside its own parts.
+  const PLACES = new Map([[path.join('views', 'home', 'work', 'work.css'), /^\.wk-/], [path.join('views', 'home', 'pictures', 'pictures.css'), /^\.hm-/], [path.join('views', 'projects', 'pictures', 'pictures.css'), /^\.pp-/],
+    [path.join('views', 'projects', 'all', 'all.css'), /^\.ap-/]]);
   const kitSel = (r) => [...stripCss(read(r)).matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => x.trim()).filter((x) => /\.kit-[a-z]/.test(x));
-  const leak = others.filter((r) => (r === WORK ? kitSel(r).some((x) => !/^\.wk-/.test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
+  const leak = others.filter((r) => (PLACES.has(r) ? kitSel(r).some((x) => !PLACES.get(r).test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
   ok(leak.length === 0, 'no other stylesheet defines a `kit-` rule (Pro’s Home places them inside its own page only)', leak.join(','));
   const index = read('index.html');
   ok(KIT_CSS.every((f) => index.includes('<link rel="stylesheet" href="/next/shared/' + f + '">')), 'index.html links every kit sheet');

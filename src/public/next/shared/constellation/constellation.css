@@ -135,10 +135,9 @@
 .cst-wait-title { font-size: var(--text-base); line-height: 22px; font-weight: var(--weight-semibold); color: var(--cst-ink); }
 .cst-wait-line { font-size: var(--text-sm); line-height: 20px; }
 .cst-wait .btn { margin-top: var(--space-2); }
-.cst-wait-mark { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--cst-ink-2); animation: cst-wait-breathe 1.6s ease-in-out infinite var(--loop); }
+.cst-wait-mark { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--cst-ink-2); animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
 /* waiting for something else (an ingest) can take hours: the mark stands still */
 .cst-wait[data-wait="queued"] .cst-wait-mark { animation: none; }
-@keyframes cst-wait-breathe { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .cst-wait-mark { animation: none; } }
 .cst[data-waiting] .cst-still { visibility: hidden; }
 

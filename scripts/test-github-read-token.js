@@ -202,7 +202,7 @@ section('§7  settings.js onEnter — lands on the requested section, once');
     else if (setSrc[i] === '}') { depth--; if (depth === 0) { i++; break; } }
   }
   const onEnterBody = setSrc.slice(from, i);
-  const SECTIONS = [['general', 'General'], ['providers', 'Providers'], ['storage', 'Knowledge folder'], ['mcp', 'MCP'], ['health', 'Health']];
+  const SECTIONS = [['general', 'General'], ['providers', 'Providers'], ['trash', 'Trash'], ['mcp', 'MCP'], ['health', 'Health']];
   function drive(pending) {
     const rec = { renders: [], loads: [] };
     let slot = pending;
@@ -239,9 +239,9 @@ section('§7  settings.js onEnter — lands on the requested section, once');
     v.onEnter(7);
     return { rec, state: v.state, left: slot };
   }
-  let d = drive('storage');
-  eq(d.rec.renders[0], 'storage', 'EXECUTED: a pending "storage" request → the FIRST paint is Knowledge folder');
-  ok(d.rec.loads.includes('storage'), '…and its data is loaded directly, not left to the idle prefetch');
+  let d = drive('trash');
+  eq(d.rec.renders[0], 'trash', 'EXECUTED: a pending "trash" request → the FIRST paint is Trash');
+  ok(d.rec.loads.includes('trash'), '…and its data is loaded directly, not left to the idle prefetch');
   eq(d.left, null, '…and the request was consumed');
   d = drive(null);
   eq(d.rec.renders[0], 'general', 'no request → the default section, as always');
@@ -256,7 +256,7 @@ section('§8  Settings holds no GitHub token any more (v4.20.0, F66)');
     .filter((f) => /gh-token|ghToken|(?<!test-)github-read-token|stg-gh/i.test(read(f)));
   eq(left, [], 'no block, no field, no route: the token is entered in Setup › GitHub access');
   const l = SETTINGS_MODEL.landingTab('github-token', null);
-  eq([l.tab, l.setup], ['storage', 'github'], 'the old door opens Setup › GitHub access');
+  eq([l.tab, l.setup], ['general', 'github'], 'the old door opens Setup › GitHub access');
   const express = (await import('express')).default;
   const app = express(); app.use('/api/config', (await import('../src/routes/config.js')).default);
   const server = await new Promise((res) => { const x = app.listen(0, '127.0.0.1', () => res(x)); });

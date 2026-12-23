@@ -1144,7 +1144,7 @@ export async function pickFolderHandler(_req, res, deps = null) {
       const { status, body } = capabilityRefusal('folderPickerStyle', 'open a folder picker', {
         folderPickerStyle: caps.folderPickerStyle,
         hint: 'Type or paste the full path to your knowledge folder instead — ' +
-              'Settings › Knowledge folder accepts one directly.',
+              'Setup › Start accepts one directly.',
       });
       return res.status(status).json(body);
     }

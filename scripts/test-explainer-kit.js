@@ -224,7 +224,7 @@ for (const k of keys) {
 // ═════════════════════════════════════════════════════════════════════════
 section('§4  THE FIVE VISUALS');
 
-ok(VISUAL_TYPES.join(' ') === 'frame flow meter table steps', 'exactly five visual types');
+ok(VISUAL_TYPES.join(' ') === 'frame meter table steps', 'exactly four visual types (flow left with its last use, v4.24.0)');
 {
   const h = explainerHtml('context.memory');
   ok(/<table class="xp-tbl"><caption class="xp-sr">Who writes what<\/caption>/.test(h), 'table: a real <table> with a visually-hidden caption');
@@ -232,11 +232,6 @@ ok(VISUAL_TYPES.join(' ') === 'frame flow meter table steps', 'exactly five visu
     '…column headers scope=col, row names scope=row');
   ok(/data-col="Who writes it"/.test(h), '…each cell carries its column name for the stacked narrow layout');
   ok(/<span class="xp-who"><svg[^>]*>.*?<\/svg>you<\/span>/.test(h), '…and a cell may carry an icon beside its words');
-}
-{
-  const h = explainerHtml('settings.general');
-  ok(/<ol class="xp-flow">(<li>[^<]+<\/li>){3}<\/ol>/.test(h) && !/→/.test(visibleText(h.slice(h.indexOf('xp-flow')))),
-    'flow: an <ol> of chips; the arrows are CSS, not text');
 }
 {
   const h = explainerHtml('context.session-start');
@@ -333,9 +328,8 @@ section('§8  THE STYLESHEET');
   }
   ok(/\.xp\s*\{[^}]*container-type:\s*inline-size/.test(css), 'the explainer is a size container…');
   const narrow = (css.match(/@container \(max-width: 560px\) \{([\s\S]*)\}\s*$/) || [])[1] || '';
-  ok(['.xp-nodes', '.xp-pts', '.xp-foot', '.xp-flow', '.xp-tbl'].every((s) => narrow.includes(s)),
-    '…and under 560px of ITS OWN width the frame, points, foot, flow and table all re-lay (568px app check)');
-  ok(/\.xp-flow li \+ li::before \{ content: "↓"/.test(narrow), '…the flow\'s arrows turn downward');
+  ok(['.xp-nodes', '.xp-pts', '.xp-foot', '.xp-tbl'].every((s) => narrow.includes(s)),
+    '…and under 560px of ITS OWN width the frame, points, foot and table all re-lay (568px app check)');
   ok(!/overflow-x:\s*(auto|scroll)/.test(css) && /overflow-wrap:\s*anywhere/.test(css), 'no horizontal scroll: nothing scrolls sideways, long words wrap');
   ok(!/@keyframes|animation:/.test(css), 'no motion inside the explainer (the panel\'s entrance stays text.css\'s)');
   {

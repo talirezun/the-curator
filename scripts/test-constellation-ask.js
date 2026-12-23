@@ -637,9 +637,10 @@ section('§7 SETTINGS › GENERAL — "Map beside Ask"');
 {
   const at = new Date().toISOString();
   const auto = SET.mapSettingBodyHtml({ mode: 'auto', tier: { level: 'light', at } });
-  ok(/Auto is drawing it Light on this computer/.test(words(auto)) && /kit-mk-ready/.test(auto), '★ one ✓ line says what Auto is doing here');
-  ok(/Auto is drawing it Light · still drawing on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: { level: 'still', at } }))), 'and when it drew the still drawing');
-  ok([null, 'still'].every((tier) => /Auto draws the full map while this computer keeps up/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier })))), '★ nothing measured, or only what v4.21 stored: the full map');
+  const slow = 'Drawn simpler now: this computer was slow';
+  ok(words(auto).includes(slow) && !/kit-mk-/.test(auto), '★ Auto that stepped down says so; a choice has no mark (v4.24.0)');
+  ok(words(SET.mapSettingBodyHtml({ mode: 'full', tier: { level: 'soft', at } })).includes(slow) && words(SET.mapSettingBodyHtml({ mode: 'light', tier: { level: 'still', at } })).includes(slow), 'and so do Full and Light when this computer was too slow for them');
+  ok([null, 'still'].every((tier) => /The full map, a simpler one while this computer is slow/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier })))), '★ nothing measured, or only what v4.21 stored: what Auto does');
   // v4.21.0 (owner-approved redesign): ONE kit row. The CHOSEN choice's line (what it
   // looks like and costs the computer) stays on screen; the four-row table is the
   // row's ⓘ (settings.map). Retired by name: "the line for Auto/Full/Light/Off is drawn".
@@ -651,7 +652,7 @@ section('§7 SETTINGS › GENERAL — "Map beside Ask"');
   ok(!vis(auto).includes(SET.MAP_CHOICES[1].line), '…and not the other choices\' lines (they are the ⓘ)');
   ok(/data-tx-info="stg-map-info"/.test(auto) && /class="kit-row[ "]/.test(auto), 'the map is one kit row with its ⓘ');
   ok(/role="radiogroup"/.test(auto) && (auto.match(/role="radio"/g) || []).length === 4, 'the four choices are one kit segmented control');
-  ok(/Off on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'off' }))), 'Off says so');
+  ok(/No map/.test(words(SET.mapSettingBodyHtml({ mode: 'off' }))), 'Off says so');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

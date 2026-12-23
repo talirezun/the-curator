@@ -49,12 +49,17 @@
 }
 .kit-row-meta {
   font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
-  color: var(--text-3);
+  color: var(--text-2);
   font-variant-numeric: var(--numeric-tabular);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* `under: true` (v4.24.0): a setting that belongs to the row above it ("Hide the
+   Dock icon"): the same text edge, its own control at the right, no line between. */
+.kit-row-under { min-height: 0; padding-top: 0; border-top: 0; }
+.kit-row-under .kit-row-title { font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-2); }
 
 /* `metaHtml` (kit v2, 2026-12-02): a meta line of kit tags (a page's kind,
    a Source's original file) on one line, the tags keeping their own box. */
@@ -106,7 +111,7 @@
 .kit-row-ctl { display: inline-flex; align-items: center; gap: var(--space-4); }
 .kit-row-title-line { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .kit-row-title-line .kit-row-title { min-width: 0; }
-.kit-row-title-line > :not(.kit-row-title) { flex: none; position: relative; z-index: 1; }
+.kit-row-title-line > :not(.kit-row-title) { flex: none; position: relative; z-index: 1; margin-block: -4px; }   /* the ⓘ never makes its row taller */
 .kit-row-chev {
   flex: none;
   color: var(--text-faint);
@@ -121,6 +126,8 @@
   .kit-row-ic + .kit-row-text { flex-basis: calc(100% - 28px - var(--space-6)); }   /* the tile stands beside its words, not on a line of its own (v4.24.0) */
   .kit-row-status { margin-left: auto; }
   .kit-row-ctl { margin-left: auto; flex-wrap: wrap; }
+  /* A switch is small: it stays beside its name (v4.24.0). */
+  .kit-row:has(> .kit-row-ctl > [role="switch"]) { flex-wrap: nowrap; }
   /* G12 (p2): a row with no chip or action keeps its chevron at the right
      edge when it wraps, never alone at the left under the text. */
   .kit-row-text + .kit-row-chev { margin-left: auto; }
@@ -143,3 +150,7 @@
 .kit-row-meta-end .kit-row-text { flex-direction: row; align-items: baseline; gap: var(--space-4); }
 .kit-row-meta-end .kit-row-title { flex: 1 1 auto; min-width: 0; }
 .kit-row-meta-end .kit-row-meta { flex: none; margin-left: auto; white-space: nowrap; }
+
+/* One setting (v4.24.0): its row, then whatever belongs to it (help, a result, an error), on the row's own text edge. */
+.kit-set > :not(.kit-row):not(:empty) { margin: 0 var(--space-8) var(--space-6); }
+.kit-set > .kit-row { border-top: 0; }

@@ -113,7 +113,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Action chip | The one look of every press that fixes or updates something (v4.21.0): an amber ◆, the action in a word, and ›, for example **◆ Set folder ›**, **◆ Update ›**, **◆ Connect ›**. An empty ring means only "not yet". | a ✕ or an empty ring for something you can do |
 | Claude & ChatGPT | The Setup row, with a phone sign: Claude and ChatGPT reading your brain, read only, through a small server on your own Cloudflare account (v4.21.0; named “Phone & web” until v4.21.0). It is the last row of Setup's **Agents** block. | "Phone & web" (retired in v4.21.0, WP8 W21); "cloud brain"; "hosted Curator"; "mobile app" |
 | Your server | The small server on your own Cloudflare account. Its name in Claude and ChatGPT is **My Curator Cloud MCP** (v4.22.0; the connection on your computer stays **My Curator**). | "our server"; "the cloud" |
-| Cloudflare token | The token you make on Cloudflare's own page (pre-filled by Create the Cloudflare token) so The Curator can create, update or remove your server. Used for one press and never kept. | a bare "token" for it |
+| Cloudflare token | The token you make on Cloudflare's own page (pre-filled by Create the Cloudflare token) so The Curator can create, update or remove your server. Kept on this computer when you leave **Keep it on this computer** ticked, so an update is one press; never backed up. **Stop keeping it** deletes the copy | a bare "token" for it |
 | Pairing code | The 8-digit code The Curator shows (Show a code) to sign Claude or ChatGPT in to your server. Works once, for 10 minutes. | "password"; "PIN" |
 | as of backup ‹time› | How fresh an answer from Claude or ChatGPT on your phone or the web is: the backup it was read from, with the computer that made it. | "live"; "synced" (for the phone) |
 | System check | The app's own read-only self-test, in Settings | "Connection test"; "Setup check" |
@@ -129,6 +129,11 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Scope | The name a handoff is saved under. A technical word: the MCP, the skills and *saved under* in Every save only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
 | Session | One run of an agent in a harness. Only this meaning. | "Recent sessions"; "Next session"; "Session start" (for a handoff or a list) |
 | Continue | A harness carrying on from a handoff: "Can continue", "Continue in Codex" | "Resumes"; "Ready to resume"; "picks it up" |
+| Continue… | The button that asks what should happen and with whom, then types the words or copies them. You press Enter in the agent; The Curator never starts one | "Copy continue"; "Launch" |
+| All projects | The first page of Agents' brain with Pro on: every project, each open task with its stops | "Control room" (inside only) |
+| Planned · Built · Checked · Merged | The four stops of a task on All projects | — |
+| Last sign of life | When an agent last read or saved. What it does in between, the app cannot see | "Online"; "Active" |
+| Not sent yet | A project's files are on this computer only ("Not saved in git yet" where the project is not on GitHub) | "Not committed yet"; "Not pushed yet" |
 | Computer | One physical computer. The app says "this computer" everywhere, never "this Mac" (it runs on macOS, Windows and Linux). | "machine" (on screen); "this Mac" |
 | Copy of The Curator | One install on one computer. Technical text says "install". | "Another Curator install"; "two installs" |
 | In use now · open now · used | Whether a harness is active | — |
@@ -137,7 +142,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Needs you | Things waiting for you | — |
 | Not now · back in 3 days | Snoozing an optional need | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
-| Pro · Simple | **Pro** is a switch for Home: it shows the work of all your agents over time. Off has no name on screen ("Simple" in docs: Home shows your knowledge and the next thing to do). Every other screen is one version. The switch says "Pro: Home shows the work of all your agents over time. Free." | "upgrade"; "unlock"; "Pro feature"; "Pro view" |
+| Pro · Simple | **Pro** is one switch: it shows how everything is connected and what is happening, in live pictures you can press (Home, All projects, a project's three tabs, the model and thoughts in Ask). Off has no name on screen ("Simple" in docs: what needs you, a box to ask, carry on). A warning, a cost or a need is in both | "Pro mode"; "Turn on Pro"; "More in Pro" |
 | Carry on | Home's three ways back: the last conversation, the last project, the last source added | — |
 | Changed hands | Two saves of a project, one after the other, by another agent or on another computer (Pro's Home) | — |
 | Headline only | A save whose full text has been replaced by newer ones; its one line stays | — |

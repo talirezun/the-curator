@@ -197,11 +197,19 @@ section('§4b the lane switch drops the kept presence answer (second review 5)')
   const { appendFileSync } = await import('node:fs');
   appendFileSync(logPath, more.map((x) => JSON.stringify(x)).join('\n') + '\n');
   if (typeof __clearUsageCache === 'function') __clearUsageCache();
+  // v4.24.0 (live-marks.js): the kept answer ends when an agent asked, so a picture shows it within seconds.
+  const asked = await c2('GET', '/api/presence');
+  ok(!used(before.body) && used(asked.body), '★ an agent that just asked is in the very next answer, inside the minute', JSON.stringify(asked.body.here.map((h) => h.id)));
+  // The same mark (size and time) over other words: only an answer that is really read again can see the difference.
+  const { readFileSync, writeFileSync, statSync, utimesSync } = await import('node:fs');
+  const st = statSync(logPath); const said = readFileSync(logPath, 'utf8');
+  writeFileSync(logPath, said.replaceAll('"client":"opencode"', '"client":"openkode"')); utimesSync(logPath, st.atime, st.mtime);
+  if (typeof __clearUsageCache === 'function') __clearUsageCache();
   const stale = await c2('GET', '/api/presence');
-  ok(!used(before.body) && !used(stale.body), 'control: a second read inside the minute is the kept answer', JSON.stringify(stale.body.here.map((h) => h.id)));
+  ok(used(stale.body) && Math.round(statSync(logPath).mtimeMs) === Math.round(st.mtimeMs), 'control: a second read inside the minute, nothing asked, is the kept answer', JSON.stringify(stale.body.here.map((h) => h.id)));
   const press = await c2('POST', '/api/sync/lane', { on: false });
   const fresh = await c2('GET', '/api/presence');
-  ok(press.status === 200 && used(fresh.body), '★ the lane press drops the kept answer: Home shows the new state at once', JSON.stringify([press.status, fresh.body.here.map((h) => h.id)]));
+  ok(press.status === 200 && !used(fresh.body), '★ the lane press drops the kept answer: Home shows the new state at once', JSON.stringify([press.status, fresh.body.here.map((h) => h.id)]));
   await new Promise((rs) => srv2.close(rs));
 }
 

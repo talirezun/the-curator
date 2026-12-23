@@ -154,18 +154,16 @@ section('§4 the rows (b1 · b2)');
   ok(JSON.stringify(ids(s.rowsHtml)) === '["originals","connection"]', 'safe: no Changes row at 0; originals, then Connection', ids(s.rowsHtml).join(','));
   ok(JSON.stringify(ids(render(NEEDY()).rowsHtml)) === '["originals","connection"]' && /data-syn-act="open-changes"[^>]*>14 to send</.test(render(NEEDY()).picture), 'with changes: the picture’s "14 to send" opens them; no row says it again');
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
-  ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
+  ok(/data-kit-row-open="originals"/.test(s.rowsHtml) && !/See which files/.test(s.rowsHtml), 'the originals row opens its panel: one way in (v4.24.0)');
   // H9 (fix round 2): a plain verdict on the row, and ONE at the drawer's top.
   ok(/412 MB · a lost disk loses them/.test(text(s.rowsHtml)), 'H9: the originals row says how much and what a lost disk means', text(s.rowsHtml));
   const od = SM.originalsDrawerModel(FX.originals, { thisName: 'Mac mini' });
   ok(od && od.verdict === 'Only on Mac mini — a lost disk loses them.', 'H9: the drawer opens on one verdict', od && od.verdict);
   ok(/syn-dr-counts/.test(SP.originalsDrawerBody(od, '')) && !/garbled/i.test(SP.originalsDrawerBody(od, '')), 'H9: the drawer body says the counts and offers no garbled-names fix (it is Health’s)');
   // v4.23.0: the branch and the folder's path are the connection panel's, not the row's.
-  ok(/Connection you\/my-brain/.test(text(s.rowsHtml)) && /GitHub token works/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row: repo, GitHub token works — no path, no branch', text(s.rowsHtml));
+  ok(/Connection you\/my-brain/.test(text(s.rowsHtml)) && !/GitHub token/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row: the repository; the token only when it fails (v4.24.0), no path, no branch', text(s.rowsHtml));
   const cf = SM.connectionFacts(s.f).find((x) => x.k === 'This folder');
   ok(cf && /~\/Curator\/domains/.test(cf.v) && /can’t change while connected/.test(cf.v), 'the connection drawer says the folder’s path', cf && cf.v);
-  const cb = SP.connectionDrawerBody(SM.connectionFacts(s.f), false, 'Show in Finder');
-  ok(/data-syn-act="reveal-folder"/.test(cb) && /Show in Finder/.test(cb), 'the connection drawer opens the folder with Show in Finder (H4)');
   ok(!/Everything here is on GitHub|Up · this computer|Down · GitHub/.test(s.html), 'the retired Up/Down rows are gone (no prose blocks)');
 }
 
@@ -232,9 +230,9 @@ section('§8 the drawers (b4 · b5)');
   const facts = SM.connectionFacts(f);
   ok(facts.map((x) => x.k).join(',') === 'Repository,Branch,This folder,On GitHub,Your computers' && /Mac mini · MacBook Pro/.test(facts[4].v), 'b5 facts: Repository · Branch · This folder · On GitHub · Your computers', facts.map((x) => x.k).join(','));
   const soon = new Date(Date.now() + 243 * 864e5).toISOString();
-  const cb = SP.connectionDrawerBody(facts, false, '', null, SM.tokenFact({ token: 'works', tokenEndsAt: soon }));
-  ok(/works · 8 months left · on this computer only/.test(text(cb)) && !/does not (tell|say)/.test(text(cb)), 'the token\'s one line: that it works and how long, never "GitHub does not tell"', text(cb));
-  ok(/Open GitHub access/.test(cb) && !/Replace GitHub token/.test(cb) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /data-explainer|kit-info|syn-undo-info/.test(cb), 'b5: one door to the token and the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
+  const cb = SP.connectionDrawerBody(facts, SM.tokenFact({ token: 'works', tokenEndsAt: soon }));
+  ok(/works · 8 months left · on this computer only/.test(text(cb)) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /syn-undo-info/.test(cb), 'b5: the facts, the token that works, the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
+  ok(/Open GitHub access/.test(SP.connectionDrawerBody(facts, SM.tokenFact({ token: 'refused' }))), 'a refused token: said, with its one door');
   // G4: no git words on the Simple page (rows, headline, needs) — the ⓘ
   // panels (<div class="xp" data-explainer>, opened on demand) are left out.
   const noXp = (html) => {
@@ -415,7 +413,6 @@ section('§12 a paused automatic backup says WHY on the page, in Simple (audit A
     ok(text(html).includes('Automatic backup paused — ' + WHY) && /d\/wiki\/l3\.md/.test(text(html)), '★ the Automatic backup row says the refusal’s own sentence, with the file', text(html).slice(0, 300));
     ok(/kit-row-wrap-meta/.test(html), '★ …and its meta line wraps in full (never ellipsised)');
   }
-  ok(text(SP.autoBackupGroupHtml({ ...m, title: SM.AUTO_BACKUP_WORDS.title }, false)).includes(WHY), '★ …and the switch’s drawer says it too');
   const plain = SM.autoBackupModel({ enabled: true, paused: 'needs-you-deletions', last: null }, NOW);
   ok(plain.sub === SM.AUTO_BACKUP_WORDS.paused, 'CONTROL: a pause with no sentence keeps the short line', plain.sub);
 }

@@ -129,7 +129,10 @@ export async function openHome(s, { pollMs = 4000, maxPolls = 15 } = {}) {
 /** The timers of an open, visible window: [every ms, what it asks]. */
 /** Read from the view itself, so the gate asks as often as the app does. */
 const PRESENCE_EVERY_MS = Number(/export const PRESENCE_EVERY_MS = ([0-9_]+);/.exec(readFileSync(path.join(RW.REPO, 'src/public/next/views/home.js'), 'utf8'))[1].replace(/_/g, ''));
+/** Pro's Home and project only (shared/live-marks.js); the gate counts the dearer of the two levels. */
+const LOOK_MS = Number(/export const LOOK_MS = ([0-9_]+);/.exec(readFileSync(path.join(RW.REPO, 'src/public/next/shared/live-marks.js'), 'utf8'))[1].replace(/_/g, ''));
 export const HOME_POLLS = [
+  [LOOK_MS, (s) => s.get('/api/presence/marks')],
   [PRESENCE_EVERY_MS, (s) => s.get('/api/presence')],
   [60_000, (s) => s.get('/api/sync/status')],                 // app.js SYNC_BADGE_REFRESH_MS
   [600_000, (s) => s.get('/api/sync/remote-status')],         // app.js SYNC_REMOTE_REFRESH_MS

@@ -14,8 +14,8 @@
 //
 // ── WHAT EACH ROW SAYS, AND WHERE IT COMES FROM ──────────────────────────
 // Every fact is the SERVER's (GET /api/trash, src/brain/trash-items.js): what
-// the entry is, where it goes back to, when it was deleted (from the folder's
-// own UTC stamp), what it held and its size. A row that cannot be restored as
+// the entry is, whose it was, when it was deleted, what it held and its size;
+// where it goes back to ends the heading's ⓘ (trashPathsHtml). A row that cannot be restored as
 // it stands says WHY in words, unfolded (v3.16.1: a warning is never behind a
 // chevron) — the name is taken now, the domain or project it belonged to is
 // gone, or its origin cannot be read.
@@ -32,6 +32,11 @@
 
 import { formatAge } from '../shared/age.js';
 import { fmtSize } from '../shared/format.js';
+import { row } from '../shared/row.js';
+import { allButton, found, searchField } from '../shared/short-list.js';
+
+/** How many items stand on the page before "All n". */
+const FIRST_ITEMS = 6;
 // v3.99.2: an error sentence the host made with net.js's plainError carries its
 // technical detail; errorDetailHtml prints it under the sentence (visible,
 // muted, selectable). net.js is DOM-free, so this module still imports in Node.
@@ -59,13 +64,6 @@ export function formatBytes(n) {
   return fmtSize(n);
 }
 
-/** "2026-09-25 16:04 UTC" from an ISO instant. */
-function utcStamp(iso) {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return null;
-  return new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-}
-
 /** What an entry held, in words. Only facts the server counted. */
 export function trashContainsText(e) {
   const c = e && e.contains && typeof e.contains === 'object' ? e.contains : {};
@@ -87,18 +85,13 @@ export function trashContainsText(e) {
   return parts.join(' · ');
 }
 
-/** The entry's title words: the name, and for a handoff or project its owner. */
-function titleHtml(e) {
-  const name = e.name || e.id;
-  let owner = '';
-  if (e.kind === 'projects' && e.domain) owner = ' <span class="trash-owner">in ' + escapeHtml(e.domain) + '</span>';
-  if (e.kind === 'scopes' && e.domain) {
-    owner = ' <span class="trash-owner">in ' + escapeHtml(e.isDefaultProject || e.project === e.domain
-      ? e.domain : e.domain + ' / ' + e.project) + '</span>';
-  }
-  const display = e.kind === 'domains' && e.displayName && e.displayName !== name
-    ? ' <span class="trash-owner">' + escapeHtml(e.displayName) + '</span>' : '';
-  return '<span class="trash-name">' + escapeHtml(name) + '</span>' + display + owner;
+/** "Project in articles" — the kind, and whose it was. */
+function kindWords(e) {
+  const noun = TRASH_NOUN[e.kind] || e.kind;
+  const owner = e.kind === 'projects' ? e.domain
+    : e.kind === 'scopes' && e.domain ? (e.isDefaultProject || e.project === e.domain ? e.domain : e.domain + ' / ' + e.project)
+      : e.kind === 'domains' && e.displayName && e.displayName !== (e.name || e.id) ? '“' + e.displayName + '”' : '';
+  return noun.charAt(0).toUpperCase() + noun.slice(1) + (owner ? (e.kind === 'domains' ? ' ' : ' in ') + owner : '');
 }
 
 /** The word the Delete-forever card asks for: the name, or the id when unknown. */
@@ -173,9 +166,7 @@ export function trashRowHtml(e, opts = {}) {
   const action = opts.action && opts.action.kind === e.kind && opts.action.id === e.id ? opts.action : null;
   const t = Date.parse(e.deletedAt);
   const age = Number.isFinite(t) ? formatAge(Math.max(0, Math.round((nowMs - t) / 1000))) : null;
-  const stamp = utcStamp(e.deletedAt);
-  const when = age ? 'deleted ' + age + (stamp ? ' (' + stamp + ')' : '') : (stamp ? 'deleted ' + stamp : 'deletion time unknown');
-  const contains = trashContainsText(e);
+  const meta = [kindWords(e), age ? 'deleted ' + age : 'deletion time unknown', trashContainsText(e)].filter(Boolean).join(' · ');
 
   const plan = trashRestorePlan(e);
   const busyDomain = typeof opts.writeBusy === 'function' && e.domain ? opts.writeBusy(e.domain) : null;
@@ -192,24 +183,17 @@ export function trashRowHtml(e, opts = {}) {
     ? '<div class="trash-error" role="alert"><strong>Not restored.</strong> ' + escapeHtml(action.error) + errorDetailHtml(action.error) + '</div>' : '';
 
   return (
-    '<li class="trash-row" data-trash-kind="' + escapeHtml(e.kind) + '" data-trash-id="' + escapeHtml(e.id) + '">' +
-      '<div class="trash-row-line">' +
-        '<div class="trash-row-main">' +
-          '<div class="trash-row-title"><span class="trash-kind">' + escapeHtml(TRASH_NOUN[e.kind] || e.kind) + '</span> ' +
-            titleHtml(e) + '</div>' +
-          '<div class="trash-row-meta">' + escapeHtml(when) + '</div>' +
-          (contains ? '<div class="trash-row-meta">' + escapeHtml(contains) + '</div>' : '') +
-        '</div>' +
-        '<div class="trash-row-acts">' +
-          (plan || e.status === 'exists'
-            ? '<button type="button" class="btn btn-ghost btn-xs trash-restore" data-trash-restore' +
+    '<li class="trash-row kit-set" data-trash-kind="' + escapeHtml(e.kind) + '" data-trash-id="' + escapeHtml(e.id) + '">' +
+      row({
+        title: e.name || e.id, meta, wrapMeta: true,
+        control: (plan || e.status === 'exists'
+            ? '<button type="button" class="btn btn-secondary btn-xs trash-restore" data-trash-restore' +
               (restoreDisabled ? ' disabled' : '') + '>' + escapeHtml(restoring ? 'Restoring…' : (plan ? plan.label : 'Restore')) + '</button>'
             : '') +
           '<button type="button" class="row-act trash-forever" data-trash-delete aria-label="' +
             escapeHtml('Delete ' + trashConfirmWord(e) + ' forever') + '"' + (anyBusy ? ' disabled' : '') + '>' +
-            (opts.trashIconHtml || '') + '</button>' +
-        '</div>' +
-      '</div>' +
+            (opts.trashIconHtml || '') + '</button>',
+      }) +
       status + busyNote + restoreErr +
       (action && action.mode === 'delete' ? deleteCardHtml(e, action) : '') +
     '</li>'
@@ -218,7 +202,7 @@ export function trashRowHtml(e, opts = {}) {
 
 /**
  * THE SECTION BODY. `ts`:
- *   { data: GET /api/trash payload | null, error, action, outcome }
+ *   { data: GET /api/trash payload | null, error, action, outcome, all?, find? }
  * `opts` as trashRowHtml, plus `loadingHtml` for the not-yet-loaded state.
  */
 export function trashSectionHtml(ts, opts = {}) {
@@ -232,18 +216,16 @@ export function trashSectionHtml(ts, opts = {}) {
   }
   if (!t.data) return outcome + (opts.loadingHtml || '');
   const entries = Array.isArray(t.data.entries) ? t.data.entries : [];
-  const syncLine = '<div class="trash-note">The trash is on this computer only and is never backed up. ' +
-    (t.data.syncConfigured
-      ? 'A restore puts the folder back where it was, and your next backup carries it to GitHub and your other computers.'
-      : 'A restore puts the folder back where it was.') + '</div>';
-  if (!entries.length) {
-    return outcome + '<div class="trash-empty">Nothing in the trash.</div>' + syncLine;
-  }
+  if (!entries.length) return outcome + '<div class="stg-card trash-empty">Nothing in the trash.</div>';
+  // Short (v4.24.0): the newest few, and "All n ›"; whole, under a search field. An item whose card is open is always there.
+  const many = entries.length > FIRST_ITEMS + 2;
+  const acting = (e) => !!t.action && t.action.kind === e.kind && t.action.id === e.id;
+  const list = !many ? entries : t.all ? entries.filter((e) => acting(e) || found([e.name || e.id, e.displayName, kindWords(e)].join(' '), t.find)) : entries.filter((e, i) => i < FIRST_ITEMS || acting(e));
   return outcome +
-    '<ul class="trash-list" aria-label="' + escapeHtml(plural(entries.length, 'item', 'items') + ' in the trash') + '">' +
-      entries.map((e) => trashRowHtml(e, { ...opts, action: t.action })).join('') +
-    '</ul>' +
-    syncLine;
+    (many && t.all ? searchField({ id: 'trash-find', label: 'Find in the trash', value: t.find || '' }) : '') +
+    '<div class="stg-card"><ul class="trash-list" aria-label="' + escapeHtml(plural(entries.length, 'item', 'items') + ' in the trash') + '">' +
+      list.map((e) => trashRowHtml(e, { ...opts, action: t.action })).join('') +
+    '</ul>' + (many && !t.all ? allButton(entries.length, { id: 'trash-all', what: 'in the trash' }) : '') + (list.length ? '' : '<p class="trash-empty">Nothing in the trash has these words.</p>') + '</div>';
 }
 
 /** Where the trash is and where each item goes back to: precise text, for the page's ⓘ (views/settings.js). '' while it is empty or unread. */
@@ -251,10 +233,9 @@ export function trashPathsHtml(data) {
   const { trashDir, entries } = data || {};
   const list = Array.isArray(entries) ? entries : [];
   if (!list.length) return '';
-  const back = list.filter((e) => e.restoreTo);
-  return '<div class="trash-folder"><b>Folder paths</b>' +
+  return '<div class="trash-folder"><b>Where each one goes back to</b>' +
     (trashDir ? '<div>Trash: <code class="mono">' + escapeHtml(trashDir) + '</code></div>' : '') +
-    back.map((e) => '<div>' + escapeHtml((e.name || e.id) + ' → ') + '<code class="mono">' + escapeHtml(e.restoreTo) + '</code></div>').join('') + '</div>';
+    list.map((e) => '<div>' + escapeHtml(e.name || e.id) + (e.restoreTo ? ' → <code class="mono">' + escapeHtml(e.restoreTo) + '</code>' : '') + '</div>').join('') + '</div>';
 }
 
 /** The outcome sentence after a restore, from the SERVER's answer. */

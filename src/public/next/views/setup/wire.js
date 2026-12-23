@@ -51,6 +51,10 @@ import { setupFigure, shouldAutoOpen, planModel, allItems, OVERVIEW_POLL_MS, ove
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
 import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../../shared/words.js';
+import { softIn } from '../../shared/row-motion.js';
+import { askForFolder, folderSaid } from './flows/knowledge-folder.js';
+import { nameBeside, placeSign, setPlaces } from '../../shared/agent-place.js';
+import { mountProofs } from './proof/wire.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
 import { listProjects } from './flows/connect.js';
 import { continuePrompt } from '../projects/model.js';
@@ -83,6 +87,7 @@ const S = {
   view: null,                 // { notice?, outcome? }: what was said about the layer's page on screen
   flow: null,                 // { id, mod, st, target, parent, was }
   filter: {}, keyWhere: false,
+  folder: null,               // v4.24.0: what "Change…" of the knowledge folder answered: { busy } | { error, backup }
   returnFocusTo: null, scrollY: null,
   // v4.17.1 (package UI, A31): the two levels.
   page: null,                 // null = level 1 (wide: What is left) · {kind:'left'} · {kind:'item', key} · {kind:'fixall'} · {kind:'recent'} · {kind:'section', section}
@@ -339,7 +344,7 @@ async function readOverviewOnce(o) {
   try {
     const j = await getJson(BASE + '/overview' + (S.ui.agentsOnly ? '?agentsOnly=1' : ''));
     if (my !== readSeq) return S.overview;
-    if (j && j.ok !== false && Array.isArray(j.sections)) { S.overview = j; S.failed = false; } else if (!S.overview) S.failed = true;
+    if (j && j.ok !== false && Array.isArray(j.sections)) { S.overview = j; setPlaces(j.places); S.failed = false; } else if (!S.overview) S.failed = true;
   } catch { if (my === readSeq && !S.overview) S.failed = true; }
   S.loading = false;
   await refreshPlan(!!(o && o.plan)).catch(() => {});
@@ -451,7 +456,7 @@ export function closeSetup(o) {
   S.open = false; S.view = null;
   // The outcome lines live while Setup is open; after that, Undo is in Recent changes.
   S.page = null; S.card = null; S.done = []; S.need = null; S.lane = null; S.land = null; S.away = false;
-  S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; S.grab = false; S.arrival = null;
+  S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; delete S.filter.recent; S.grab = false; S.arrival = null;
   paintForm();   // before the focus goes back: nothing in an inert page can take it
   d.hidden = true;
   d.innerHTML = '';
@@ -1042,7 +1047,7 @@ async function openLine(key, o) {
   S.card = null; S.view = null; S.dm = null; S.settling = false; S.land = null;
   if (S.need && S.need.key !== k) S.need = null;
   // What else is left (the narrow form's line under its card), and Recent changes.
-  if (k === 'left' || k === 'recent') { S.page = { kind: k }; S.runs = null; render(); focusId('su-level-back'); return; }
+  if (k === 'left' || k === 'recent') { delete S.filter.recent; S.page = { kind: k }; S.runs = null; render(); focusId('su-level-back'); return; }
   S.page = { kind: 'item', key: k };
   S.dmAsking = k;
   // Picture 09: an agent Setup cannot connect by itself — its entry is read now, so the copy press writes at once.
@@ -1440,7 +1445,7 @@ function needView(line) {
   const name = line ? line.title : n.key.split(/[:/]/).pop();
   const own = { folder: n.cls === 'copy' ? 'Another copy of ' + name + ' is on this computer.' : name + ' has no folder on this computer yet.', instructions: name + ': its agent instructions', skills: name + ': its Curator skills' };
   const d = n.doneId ? S.done.find((x) => x.id === n.doneId) : null;
-  const done = d && d.kind === 'ready' ? { id: d.id, text: d.text, undo: d.runIds.length > 0 } : null;
+  const done = d && d.kind === 'ready' ? { id: d.id, text: d.text, undo: d.runIds.length > 0, ...(d.agent ? { proof: String(d.agent).replace(/^harness:/, '') } : {}) } : null;
   const settled = !done && needFlowOpen() && typeof S.flow.mod.settled === 'function' && S.flow.mod.settled(S.flow.st) === true;
   const unset = n.flow === 'folder' && n.cls !== 'copy' && !n.title;
   const ended = { folder: n.cls === 'copy' ? name + '’s folder is chosen. The other copy is not asked about again.' : name + '’s folder is set.', instructions: name + ': its agent instructions are up to date.', skills: name + ': its Curator skills are up to date.' };
@@ -1508,15 +1513,36 @@ function composePanel() {
     const card = nextCard(m, { seen: S.seen ? [S.seen] : [] });
     const open = !!card && S.card === card.key;
     return frame(1, heldHtml(S.held) + levelOneHtml({ done: withTry(S.done), rest: restWords(m, card), tree: tree(), recent: m.projects.length > 0 || m.agents.some((l) => l.connected || l.removed),
-      card: card ? cardHtml(card, { id: 'su-card', open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : '' }));
+      card: card ? cardHtml(card, { id: 'su-card', here: hereName(), open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : '' }));
   }
   const p = pageNow(m, place);
   // An outcome stands at its own branch, and all of this visit's under What is left.
-  const done = place.row === 'left' ? withTry(S.done) : doneLines().filter((d) => !d.at || d.at === place.row);
+  const done = place.row === 'left' ? withTry(S.done) : withTry(doneLines()).filter((d) => !d.at || d.at === place.row);
   if (S.form) {
-    return widePanelHtml(m, { checking, tree: tree(), title: p.title, sub: p.sub, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body, tech: p.tech });
+    return widePanelHtml(m, { checking, tree: tree(), title: p.title, sub: p.sub, sign: p.sign, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body, tech: p.tech });
   }
-  return frame(2, crumbHtml(p.title) + heldHtml(S.held) + doneLinesHtml(done) + p.body + endHtml(p.door, place.row, p.tech));
+  return frame(2, crumbHtml(p.title, p.sign) + heldHtml(S.held) + doneLinesHtml(done) + p.body + endHtml(p.door, place.row, p.tech));
+}
+
+/** Does the box "See that it works" stand on this agent's page now (an outcome of this visit, or the need it came for)? */
+const proofOn = (line) => withTry(doneLines()).some((d) => d.proof === line.harness && (!d.at || d.at === line.key));
+
+/** "Change…" of the knowledge folder (v4.24.0): the picker at once; a refusal is said in its row; without a picker its step opens. */
+async function changeFolder() {
+  if (S.folder && S.folder.busy) return;
+  S.folder = { busy: true }; render();
+  const a = await askForFolder((url, body) => sendJson('POST', url, body));
+  S.folder = null;
+  if (a.kind === 'set') {
+    S.done.unshift({ id: 'd' + (++doneSeq), text: folderSaid(a), kind: a.warning ? 'error' : 'ready', runIds: [], at: 'layer:start' });
+    changed({ section: 'get-started', item: 'knowledge-folder' });
+  } else if (a.backup || (a.kind === 'refused' && a.error.pro === '')) S.folder = { error: a.error, backup: a.backup };
+  else if (a.kind === 'refused') {
+    await go(setupTarget({ section: 'get-started', item: 'knowledge-folder', flow: 'knowledge-folder' }));
+    if (S.flow && S.flow.id === 'knowledge-folder') S.flow.st.error = a.error;
+  }
+  render();
+  focusId('su-folder-change') || focusId('su-folder-backup') || focusId('su-kfolder-path');
 }
 
 /** The open step's markup. */
@@ -1524,6 +1550,9 @@ function flowNow() {
   if (!S.flow) return undefined;
   try { return S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } return liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
 }
+
+/** This computer's name, or '' while nobody named it. */
+const hereName = () => { const c = S.overview && S.overview.computer; return c && c.named !== false && c.name ? c.name : ''; };
 
 /** The page the panel is on, the same in both forms: { title, sub, door, menu, body, tech }. */
 function pageNow(m, place) {
@@ -1533,7 +1562,7 @@ function pageNow(m, place) {
   const line = m.projects.concat(m.agents).find((l) => l.key === place.row) || null;
   const item = line ? m.items.find((i) => i.key === line.key) || null : null;
   const need = needView(line);
-  const card = { open: S.card, flowHtml: S.card && f && !step ? flowNow() : undefined, flow: f ? f.id : '' };
+  const card = { here: hereName(), open: S.card, flowHtml: S.card && f && !step ? flowNow() : undefined, flow: f ? f.id : '' };
   const door = place.kid && !line ? '' : line || !isOne(place.row) ? doorWords(place.row) : '';
   const page = (title, body, o) => Object.assign({ title, body, sub: '', door, menu: '' }, o);
   // A step under a project or an agent says whose it is: "billing-export · Project folder".
@@ -1543,14 +1572,14 @@ function pageNow(m, place) {
     // Wide has no crumb: Back stands beside the step's main button. Claude & ChatGPT's first step is its row's own page.
     const back = S.form && (step.id !== 'phone' || !!step.mod.back(step.st, ctxNow()));
     const html = needFlowOpen() && need ? needCardHtml(need, { flowHtml: flowNow(), flow: step.id }) : S.form ? wideFlowHtml(step.id, flowNow(), back) : stepFrame(step.id, flowNow());
-    return page(title, S.form || pg.kind !== 'section' ? html : sectionPageHtml(pg.section, 'flow', html), { sub, ...(S.form ? {} : { door: '' }) });
+    return page(title, S.form || pg.kind !== 'section' ? html : sectionPageHtml(pg.section, 'flow', html), { sub, ...(step.id === 'phone' ? { sign: placeSign('phone', { size: 18 }) } : {}), ...(S.form ? {} : { door: '' }) });
   }
-  if (pg.kind === 'recent') return page(LEVEL_TEXT.recent, S.runs === null ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentRowsHtml(S.runs));
+  if (pg.kind === 'recent') return page(LEVEL_TEXT.recent, S.runs === null ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : recentRowsHtml(S.runs, null, { all: true, find: S.filter.recent || '' }));
   if (pg.kind === 'left' || pg.kind === 'fixall') return page(TREE_WORDS.left, leftHtml(m, Object.assign(card, { settling: S.settling, done: S.done, seen: S.seen ? [S.seen] : [], runs: S.runs })));
   if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
-    return page(TREE_WORDS.commit, it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2' })
-      : liveLine('su-card-s', 'Nothing is waiting to be committed or pushed.', 'status', ' data-never-pro'));
+    return page(TREE_WORDS.commit, it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2', here: hereName() })
+      : liveLine('su-card-s', 'Everything is sent.', 'status', ' data-never-pro'));
   }
   if (pg.kind === 'item') {
     const ans = line && S.dm && S.dm.key === line.key ? S.dm.ans : null;
@@ -1560,14 +1589,14 @@ function pageNow(m, place) {
       const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
       return page(line.title, projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) })), { menu: menuFor('setup-name')(line.key, true), tech: techLines(x.dm) });
     }
-    if (line) return page(line.title, agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item })), { tech: techLines(x.dm) });
+    if (line) return page(nameBeside(line.title), agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item, proofHere: proofOn(line) })), { tech: techLines(x.dm), sign: placeSign(line.harness, { size: 18 }) });
     // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
     if (need && !/^project:/.test(pg.key)) return page(need.title, needCardHtml(need, card), { door: '' });
     // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
     return page(/^harness:/.test(pg.key) ? labelOfHarness(pg.key.slice(8)) : pg.key.split('/').pop(), S.checking || again ? '<p class="su-card-s" aria-busy="true">Reading…</p>' : liveLine('su-card-s', 'That is no longer listed on this computer.', 'status', ' data-never-pro'), { door: '' });
   }
   const layer = LAYER_OF[pg.section];
-  const body = layer === 'start' ? startHtml(m, S.overview, { keyWhere: S.keyWhere }) : layer === 'github' ? githubHtml(S.overview, { ans: S.lane, rows: githubRows() })
+  const body = layer === 'start' ? startHtml(m, S.overview, { keyWhere: S.keyWhere, folder: S.folder }) : layer === 'github' ? githubHtml(S.overview, { ans: S.lane, rows: githubRows() })
     : layer === 'team' ? teamHtml(m, S.overview) : pg.section === 'connect' ? connectHtml(m) : noProjectsHtml();
   return page(layer ? LAYER_TITLES[layer] : pg.section === 'connect' ? TREE_WORDS.connectTitle : LEVEL_TEXT.projects, sectionPageHtml(pg.section, 'list', saidHtml(S.view) + body), { tech: layer === 'github' ? tokenDetailsHtml(githubRows()) : '' });
 }
@@ -1575,7 +1604,7 @@ function pageNow(m, place) {
 /** This visit's outcome lines, less the one the need's own card says. */
 const doneLines = () => (S.need && S.need.doneId && S.page && S.page.key === S.need.key ? S.done.filter((d) => d.id !== S.need.doneId || d.kind !== 'ready') : S.done);
 /** v4.22.0 (C1 F4): "Codex connected" says what comes next until it has asked The Curator something (the overview's `tryIt`); then it is only connected. */
-const withTry = (list) => list.map((d) => { const it = d.agent && d.kind === 'ready' ? (findItem(S.overview, d.agent) || {}).item : null; return it && it.tryIt ? Object.assign({}, d, { text: d.text + '. ' + it.tryIt.text }) : d; });
+const withTry = (list) => list.map((d) => (d.agent && d.kind === 'ready' ? Object.assign({}, d, { proof: String(d.agent).replace(/^harness:/, '') }) : d));
 /**
  * Narrow becomes wide, or wide narrow: the open step is the SAME piece of the
  * page in both, so it is moved, not drawn again. What was typed in it (a token
@@ -1603,6 +1632,7 @@ let pendingFocus = null;
 function render() {
   const d = dock();
   if (!d || !S.open) return;
+  queueMicrotask(mountProofs);
   syncPreview();
   ensureBranch();
   const active = document.activeElement;
@@ -1653,6 +1683,8 @@ function render() {
   // The row of the place, and after a turn the open step, are in sight.
   const show = S.moved && S.form ? el0(rowId(S.row)) : turned && S.flow && !S.form ? d.querySelector('.su-flow') : null;
   if (show && typeof show.scrollIntoView === 'function') show.scrollIntoView({ block: 'nearest' });
+  // Another page of Setup comes in softly, as a tab's panel does.
+  if (S.moved) softIn(S.form ? d.querySelector('.su-dw') : d.querySelector('.su-body'));
   S.moved = false;
   // v4.21.1: what the press answered (common.js TELL) is in sight, once, when it is new.
   const told = [...d.querySelectorAll('.su-flow [data-su-tell]')].map((t) => t.getAttribute('data-su-tell') || t.textContent).join('\n');
@@ -1767,6 +1799,11 @@ function onPress(e) {
       openComputerNameDrawer({ returnFocusTo: el.id, token: currentMountToken(), onSaved: () => { refreshSetup().catch(() => {}); } });
       return;
     }
+    case 'open-backup': pageDoor({ page: 'backup' }); return;
+    case 'folder-show': sendJson('POST', '/api/sync/folder/reveal', {}).catch(() => null).then((j) => { if (!j || j.ok !== true) { S.folder = { error: { simple: (j && j.error) || 'The folder could not be opened.' } }; render(); } }); return;
+    // The overview never carries a whole path, so it is asked for at the press.
+    case 'folder-copy': getJson('/api/config').catch(() => null).then((j) => copyPress(el, j && typeof j.domainsPath === 'string' ? j.domainsPath : '')); return;
+    case 'folder-change': changeFolder(); return;
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
     case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); const to = setupTarget(t); if (to.need) S.need = needOfTarget(to); go(to); } return; }
     case 'agents-only':
@@ -1927,7 +1964,7 @@ export function __resetSetup() {
   S.wide = false; S.aside = false; S.open = false; paintForm(); S.seen = ''; S.dm = null; S.dmAsking = null; S.shut = {}; S.treeFocus = null; S.row = null; S.chosen = null; S.arrival = null; S.settling = false; S.backing = false; S.need = null;
   S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false };
   S.page = null; S.card = null; S.done = []; S.lane = null; S.laneAsking = false; S.land = null; S.away = false; S.orch = null; S.team = null; S.runs = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
-  S.view = null; S.filter = {}; S.keyWhere = false; S.returnFocusTo = null; S.scrollY = null;
+  S.view = null; S.filter = {}; S.keyWhere = false; S.folder = null; S.returnFocusTo = null; S.scrollY = null;
   subs.clear(); bound = false;
   if (askTimer) clearTimeout(askTimer); askTimer = null; asked = 0;
 }

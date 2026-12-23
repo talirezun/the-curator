@@ -180,5 +180,8 @@ export async function runSyncJob(kind, fn, { describeError, record = true } = {}
   }
 }
 
+/** One word that changes whenever a job (or the phone's copy) starts or ends; no content (brain/live-marks.js). */
+export function syncJobMark() { return `${_seq}${_running ? 'r' : ''}${_phoneRun ? 'p' : ''}`; }
+
 /** Test seam: forget every job. */
 export function __resetSyncJobForTest() { _running = null; _last = null; _phone = null; if (_phoneRun) _phoneRun.stop(); _phoneRun = null; }

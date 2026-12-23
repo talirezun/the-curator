@@ -27,6 +27,7 @@ export const actOf = (id, label, target, kind) => ({ id, label, kind: kind || 's
 const MARK_SAYS = Object.freeze({ ready: 'Ready', off: 'Not yet', 'needs-you': 'Needs you', error: 'Failed', update: 'Update available', waiting: 'Waiting', unknown: 'Not checked here' });
 /**
  * One part: mark · name · quiet words · at most one small action.
+ * `sign`: where an agent lives (shared/agent-place.js), after its name.
  * `kind` null draws no mark (a thing with no state); `subHtml` and `html` are trusted HTML; `all`: a line of its own.
  */
 export function partHtml(p) {
@@ -35,7 +36,7 @@ export function partHtml(p) {
   // The mark in words, for a screen reader: the caller's, or the kind's own where no quiet words say it.
   const word = p.word || (sub ? '' : MARK_SAYS[p.kind] || '');
   return '<div class="su-part' + (p.all ? ' is-all' : '') + '"' + never + '>' + (p.kind === null ? '' : markerShape(p.kind || 'info', 16)) +
-    '<span class="su-li-text"><span class="su-li-t">' + esc(p.title) + '</span>' + (word ? '<span class="visually-hidden">, ' + esc(word) + '</span>' : '') + (sub ? '<span class="su-li-s">' + sub + '</span>' : '') + '</span>' +
+    '<span class="su-li-text">' + (p.sign ? '<span class="su-li-line"><span class="su-li-t">' + esc(p.title) + '</span>' + p.sign + '</span>' : '<span class="su-li-t">' + esc(p.title) + '</span>') + (word ? '<span class="visually-hidden">, ' + esc(word) + '</span>' : '') + (sub ? '<span class="su-li-s">' + sub + '</span>' : '') + '</span>' +
     (p.html || (p.act ? namedButton({ kind: p.act.kind, size: 'sm', label: p.act.label, id: p.act.id, asks: p.act.asks === true, attrs: p.act.attrs }, p.title) : '')) + '</div>';
 }
 export const partsHtml = (parts) => (parts.length ? '<div class="su-parts">' + parts.map(partHtml).join('') + '</div>' : '');

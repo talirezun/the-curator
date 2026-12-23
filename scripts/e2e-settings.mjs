@@ -96,7 +96,7 @@ const origin = `http://localhost:${port}`;
 for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
 
 // v4.17.0 (owner A8): four tabs — the Agents tab is Setup › Connect your AI agent.
-const TABS = ['general', 'providers', 'storage', 'trash'];
+const TABS = ['general', 'providers', 'trash'];
 
 let browser = null;
 let conn = null;
@@ -200,8 +200,8 @@ try {
       guide: !!document.getElementById('stg-guide-btn') || /Show Setup/.test(document.getElementById('view-root').textContent),
       own: !!document.querySelector('#view-root [data-theme-choice], #view-root #settings-pro-switch'),
     }));
-    step('one object page: the title, four tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
-    step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your knowledge builds on .+\(Google\)\./.test(h.sentence), h.sentence);
+    step('one object page: the title, three tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
+    step('nothing needs the person: no line under the title (v4.24.0)', h.sentence === '', h.sentence);
     step('no sidebar (the tabs are the navigation)', h.sidebar === 'none', h.sidebar);
     step('no Show Setup, no theme control and no Pro switch of its own (v4.17.0: the rail holds each, once)', !h.guide && !h.own);
   }
@@ -272,13 +272,13 @@ try {
     await pressPro();
   }
   await pressTab('trash');
-  const pathsSeen = () => page.evaluate(() => { const d = document.querySelector('.stg-head .trash-folder'); return !!d && d.getClientRects().length > 0 && /Folder paths/.test(d.innerText) && /domains\//.test(d.innerText); });
+  const pathsSeen = () => page.evaluate(() => { const d = document.querySelector('[data-stg-panel="trash"] .trash-folder'); return !!d && d.getClientRects().length > 0 && /Where each one goes back to/.test(d.innerText) && /domains\//.test(d.innerText); });
   step('Trash: no folder path on the page', !(await pathsSeen()) && !/domains\//.test(await page.evaluate(() => document.querySelector('[data-stg-panel="trash"]').innerText)));
-  await press('#stg-why-trash-btn');
+  await press('[data-tx-info="settings-block-info-trash"]');
   await delay(300);
   step('…one press on its ⓘ says the trash folder and where each thing goes back to', await pathsSeen());
   await shot('trash-info-open-1440-dark');
-  await press('#stg-why-trash-btn');
+  await press('[data-tx-info="settings-block-info-trash"]');
 
   // Ask's own pick is said on its line, and the list opened from it shows the same
   {
@@ -379,7 +379,8 @@ try {
   }
 
   // ── 6. Choose folder refused while Sync is connected (simulated) ───────
-  await pressTab('storage');
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'get-started' } })));
+  await until('Setup › Start', () => !!document.getElementById('su-folder-change'));
   {
     await page.evaluate(() => {
       const real = window.fetch;
@@ -388,14 +389,14 @@ try {
         ? Promise.resolve(new Response(JSON.stringify({ ok: false, reason: 'sync-connected', error: 'The knowledge folder can’t change while Backup is connected. Disconnect Sync first, then choose the folder.' }), { status: 400, headers: { 'content-type': 'application/json' } }))
         : real(u, o));
     });
-    await press('#btn-choose-folder');
-    await until('the refusal', () => /while Backup is connected/.test(document.getElementById('view-root').innerText), null, 10000);
+    await press('#su-folder-change');
+    await until('the refusal', () => /while Backup is connected/.test(document.getElementById('setup-dock').innerText), null, 10000);
     await delay(300);
-    step('Choose folder refused while Backup is connected: the refusal and Open Backup, in Simple', await page.evaluate(() => !!document.querySelector('[data-stg-act="open-sync"]')));
+    step('Change… refused while Backup is connected (v4.24.0: in Setup › Start): the refusal and Open Backup in its row', await page.evaluate(() => !!document.getElementById('su-folder-backup')));
     step('…focus not on <body>', await notBody(), await activeId());
     await shot('simple-storage-sync-refusal');
     await page.evaluate(() => { window.fetch = window.__realFetch; });
-    step('the folder sentence is in Simple; no GitHub token here (v4.20.0, Setup › GitHub access)', /\d+ domains? · [\d,]+ pages?/.test(await text()) && !/GitHub read-only token|GitHub token/.test(await text()) && await page.evaluate(() => !document.querySelector('#view-root input[type="password"]')));
+    await page.evaluate(() => document.querySelector('[data-su-act="dismiss"]').click()); await delay(400);
   }
 
   // ── 6b. v4.20.0 (F66): the old door `github-token` opens Setup › GitHub access ──
@@ -464,7 +465,7 @@ try {
     // view, is where focus must land ON the anchor.)
     step('…and focus is not on <body> or the panel', await notBody(), await activeId());
     step('the Software update row states where you are, beside Check for updates (screen review 3)',
-      /Not checked yet · running v\d|You’re up to date · running v\d/.test(await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent || '')),
+      /You have v\d/.test(await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent || '')),
       await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent));
     // A REAL door from another view (audit M5): Domain › Add's "Change model".
     // (Pro is off: until package ask's one version of Add is merged, "· Change" may still be Pro's there.)
@@ -537,9 +538,9 @@ try {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await delay(1500);
-    step('…and once the menu closes, the deferred paint lands (the late trash reading is on screen: 2 things)', await page.evaluate(() => {
-      const h = document.querySelector('.kit-op-status'); return !!h && /2 things in the trash/.test(h.textContent); }),
-      await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+    step('…and once the menu closes, the deferred paint lands (the late trash reading is on its tab: 2)', await page.evaluate(() => {
+      const h = document.querySelector('[data-kit-tab="trash"] .kit-tab-count'); return !!h && h.textContent === '2'; }),
+      await page.evaluate(() => document.querySelector('.stg-head').innerText));
     await page.evaluate(() => { window.fetch = window.__realFetch; });
   }
 
@@ -576,8 +577,8 @@ try {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await delay(1500);
-    step('…and once it closes, what they read is painted (the header names the version)', /v\d+\.\d+\.\d+/.test(await page.evaluate(() => document.querySelector('.kit-op-status').textContent)),
-      await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+    step('…and once it closes, what they read is painted (the providers are drawn)', await page.evaluate(() => !!document.querySelector('[data-stg-providers]')),
+      await page.evaluate(() => document.querySelector('.stg-head').innerText));
     await page.evaluate(() => { window.fetch = window.__realFetch; });
   }
 
@@ -617,7 +618,7 @@ try {
   await page.setViewport(1440, 1000, 1);
   await setTheme('light');
   await delay(400);
-  for (const t of ['general', 'providers', 'storage']) { await pressTab(t); await shot('simple-' + t + '-1440-light'); }
+  for (const t of ['general', 'providers']) { await pressTab(t); await shot('simple-' + t + '-1440-light'); }
   await pressTab('providers');
   await setTheme('dark');
 

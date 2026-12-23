@@ -147,7 +147,6 @@ section('§1  The prefetch warms every OTHER section, once, in idle time');
 const SECTIONS_FIXTURE = [
   ['general', 'General', 'hint'],
   ['providers', 'Providers & keys', 'hint'],
-  ['storage', 'Knowledge base', 'hint'],
   // v4.17.0: no `mcp` (the Agents tab is Setup's).
   ['health', 'Health & scan limits', 'hint'],
 ];
@@ -216,7 +215,7 @@ function prefetchHarness({ section: current = 'general', tokenOk = () => true } 
   ok(h.calls.length === 2,
     `the prefetch fires exactly two loads from the General landing (got ${h.calls.length}: ${names.join(', ')})`);
   ok(JSON.stringify(names) === JSON.stringify(['loadAiHealth', 'loadKeys']),
-    'and they are the two the landing section did NOT already warm — storage shares loadConfig with general (v4.17.0: no Agents load)');
+    'and they are the two the landing section did NOT already warm');
   ok(h.calls.every((c) => c.token === 7), 'every load is passed the mount token it was started under');
   // v4.6.0 final round: a prefetch is nobody's press, so what it reads is
   // painted by renderIdle (deferred while a listbox is open or a field has
@@ -282,15 +281,14 @@ section('§2  One request per endpoint — the click path joins the prefetch');
   resolveIt();
   await a;
 
-  // The two sections that share an endpoint share the in-flight entry too.
+  // Two asks for one section share the in-flight entry (v4.24.0: Knowledge folder, which shared General’s endpoint, is Setup’s).
   fired = 0;
   const S2 = build(['startSectionLoad', 'sectionLoaderFor'],
     Object.assign({}, deps, { sectionLoads: new Map(), state: { section: 'general', keys: null, mcp: null, aiHealth: null, config: null } }),
     'startSectionLoad', 'sectionLoaderFor');
   const g = S2.startSectionLoad('general', 1);
-  const st = S2.startSectionLoad('storage', 1);
-  ok(fired === 1, `general and storage share GET /api/config and therefore share ONE request (fired ${fired})`);
-  ok(g === st, 'joined by LOADER identity, not by section name');
+  const g2 = S2.startSectionLoad('general', 1);
+  ok(fired === 1 && g === g2, `asked twice while it is read: ONE request (fired ${fired})`);
 }
 {
   // …and a section whose data is already in state asks for nothing.
@@ -335,7 +333,6 @@ function mainHarness(initialState) {
     state,
     pendingListboxes: [],
     SECTION_TITLES: { general: 'General', providers: 'Providers & keys', mcp: 'MCP bridge', health: 'Health', storage: 'Knowledge base' },
-    SECTION_INFO: {},
     renderViewHeader: (o) => '<header>' + escapeHtml(o.title) + '</header>',
     renderGeneral: () => '<div class="g">' + escapeHtml(String(state.probe || '')) + '</div>',
     renderProviders: () => '<div class="p"></div>',
@@ -348,11 +345,10 @@ function mainHarness(initialState) {
     // v4.6.0: the object page — its tab composers and header are stood in
     // for (their output is test-settings-behaviour.js's); what is measured
     // here is renderMain's own write-or-skip.
-    SETTINGS_SECTIONS: [['general'], ['providers'], ['storage'], ['trash']],
+    SETTINGS_SECTIONS: [['general'], ['providers'], ['trash']],
     settingsPro: () => false,
     renderGeneralTab: () => '<div class="g">' + escapeHtml(String(state.probe || '')) + '</div>',
     renderAiTab: () => '<div class="p"></div>',
-    renderFolderTab: () => '<div class="s"></div>',
     renderTrash: () => '<div class="t"></div>',
     renderQuietLine: () => '',
     quietLine: () => '',

@@ -283,17 +283,13 @@ mac:
       arch:
         - arm64
         - x64
-  # ── CERTIFICATE SIGNING IS NOT CONFIGURED, AND THAT IS THE POINT ──────────
-  # Apple Developer enrolment, the Developer ID certificate, the hardened
-  # runtime, the entitlements file and notarization are ALL out of scope here.
-  # Nothing in this file references a certificate, a team, an Apple ID or an
-  # app-specific password, and NO SUCH VALUE MAY EVER BE WRITTEN INTO THIS
-  # FILE — the repository is public.
+  # ── WITHOUT A CERTIFICATE, WHICH IS HOW IT SHIPS ─────────────────────────
+  # Nothing here references a certificate, a team, an Apple ID or a password, and NO SUCH VALUE MAY EVER BE
+  # WRITTEN INTO THIS FILE: the repository is public.
   #
-  # When signing does land, it arrives as GitHub Actions secrets consumed by
-  # electron-builder's own environment variables (CSC_LINK, CSC_KEY_PASSWORD,
-  # APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID) — set in the
-  # workflow from `secrets.*`, never committed, and never echoed.
+  # Signing and notarisation are ready beside this file, in signing/ (v4.24.0), and switched off: only when all the
+  # GitHub secrets named in signing/plan.mjs exist does the workflow run signing/build.mjs, whose config is THIS
+  # file plus signing/electron-builder.signed.mjs. How to turn it on: signing/README.md.
   #
   # THE BUILD IS NOT UNSIGNED, AND THAT WORD USED TO SIT HERE. What ships is
   # AD-HOC signed, by the `afterPack` hook at the top of this file: an Electron
@@ -312,19 +308,19 @@ mac:
   # discovery. Measured, not assumed — see the afterPack block above.
   identity: null
 
-  # ── Hardened runtime + entitlements: WRITTEN NOW, INERT UNTIL SIGNING ─────
-  # STILL INERT, BUT NOT FOR THE REASON THIS COMMENT USED TO GIVE. It said
-  # "`identity: null` above means nothing is signed"; something IS signed now.
-  # Entitlements and the hardened runtime are applied at codesign time, and the
-  # ad-hoc `codesign` call in lib/adhoc-sign.mjs deliberately passes NEITHER —
-  # no entitlements file, and no `--options runtime`, because the hardened
-  # runtime without `disable-library-validation` stops an ad-hoc bundle loading
-  # its own frameworks at all. So these three keys still have no effect on what
-  # ships, and gain one the day a Developer ID lands. It is here because
-  # the entitlement that matters is one whose absence fails SILENTLY on the
-  # first screen an existing user sees — see the long note in
-  # build/entitlements.mac.plist. Deciding it after the first signed build is
-  # how it gets missed.
+  # ── Hardened runtime + entitlements: read by the SIGNED build only ────────
+  # With `identity: null` electron-builder signs nothing, and the ad-hoc signature of lib/adhoc-sign.mjs passes
+  # neither: the hardened runtime without a team stops the app loading its own frameworks. So these three keys
+  # change nothing in what ships today.
+  #
+  # The entitlements are ONE key, allow-jit (V8 compiles JavaScript while it runs; the app and its helpers need
+  # it). Tried on 2026-12-23 with signing/dry-run.mjs. Left out, with the reason:
+  #   allow-unsigned-executable-memory   Electron needed it before version 12
+  #   allow-dyld-environment-variables   for DYLD_* variables; ELECTRON_RUN_AS_NODE is not one of them
+  #   automation.apple-events            the app sends no Apple Event to another app: `choose folder` runs inside
+  #                                      osascript, and `open` is not an Apple Event of ours
+  # The file must stay plain ASCII (Apple: "must be ASCII-encoded"; else the notary service refuses it, or the app
+  # does not start). It used to hold drawn boxes. So the reasons stand here, and test-desktop-signing.js looks.
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
@@ -382,8 +378,8 @@ dmg:
 #                   ZIP while releases publish .dmg, and electron-updater reads
 #                   `latest-mac.yml`, which electron-builder emits only when
 #                   `publish` is set — and ours is `null`, below.
-# afterSign:      no notarization hook (paid enrolment). The afterSign line at
-#                 the top is the Windows exe check, a no-op on a Mac build.
+# afterSign:      the line at the top is the Windows exe check, a no-op on a Mac
+#                 build. Notarisation belongs to the signed build (signing/).
 # electronFuses:  NOT SET, and it must stay that way: the RunAsNode fuse has to
 #                 stay ON for the MCP bridge (ELECTRON_RUN_AS_NODE=1), and on
 #                 the Mac flipping any fuse after afterPack would invalidate the
@@ -408,11 +404,10 @@ publish: null
 #  such value may ever be written into this public file. Windows therefore
 #  shows "Windows protected your PC" on the first install (More info → Run
 #  anyway). `signAndEditExecutable: true` still lets electron-builder write the
-#  icon and the version into the exe (resedit, no certificate involved). When
-#  signing arrives (Azure Trusted Signing), it comes in through GitHub secrets
-#  and electron-builder's own variables, never this file — and see the MinGit
-#  note below first: electron-builder signs every .exe it copies, which would
-#  change MinGit's files and trip the afterPack check.
+#  icon and the version into the exe (resedit, no certificate involved). The
+#  signed build (Azure Artifact Signing) is ready in signing/ and switched off,
+#  like the Mac's. It leaves MinGit's files out: electron-builder signs every
+#  .exe it copies, which would change them and trip the afterPack check.
 # ═════════════════════════════════════════════════════════════════════════════
 win:
   # Generated from images/applet.icns by build/make-win-icons.mjs (committed;

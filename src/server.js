@@ -30,6 +30,8 @@ import teamRouter, { settleAfterCheck } from './routes/team.js';
 import glanceRouter from './routes/glance.js';
 import workRouter from './routes/work.js';
 import allProjectsRouter from './routes/all-projects.js';
+import continueRouter from './routes/continue.js';
+import agentProofRouter from './routes/agent-proof.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -152,6 +154,8 @@ const PORT = process.env.PORT || 3333;
 // static files and every guard. Two spellings of one rule: `frame-ancestors`
 // is what today's browsers read, X-Frame-Options what older ones know. The
 // policy names nothing else on purpose: this is not a content policy.
+// "Continue…" needs it too: a page that lays an invisible frame over its own
+// button would borrow the person's press, and that press carries our Origin.
 app.use((_req, res, next) => {
   res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
   res.setHeader('X-Frame-Options', 'DENY');
@@ -299,6 +303,10 @@ app.use('/api/team', teamRouter);
 app.use('/api/glance', glanceRouter);
 app.use('/api/work', workRouter);
 app.use('/api/all-projects', allProjectsRouter);
+// v4.24.0: "Continue…". Its one POST opens another program, so it asks for the app's own Origin AND a ticket only the app's page can read.
+app.use('/api/continue', continueRouter);
+// v4.24.0: did the agent that was just connected read the brain? Read from the usage log; writes nothing.
+app.use('/api/agent-proof', agentProofRouter);
 // Get updates can bring what a Team project needs: when one ends, the app's one
 // travel tick looks at once instead of at its next turn.
 app.use('/api/sharedbrain', (req, res, next) => {

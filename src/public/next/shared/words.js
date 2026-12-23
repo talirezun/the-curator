@@ -45,6 +45,7 @@ export const SAVE = 'save';
 // running on this computer; "in use now" = it called in the last 10 minutes;
 // "used ‹age›" = its last call.
 export const OPEN_NOW = 'open now';
+export const SET_UP_LATER = 'Set up later';
 export const IN_USE_NOW = 'in use now';
 /** Followed by an age ("used 3 days ago"). */
 export const USED = 'used';
@@ -339,6 +340,7 @@ export const WAITS_TO_ACCEPT = (person) => 'waits for ' + cleanName(person) + ' 
 export const WAITS_FOR = (person) => 'waits for ' + cleanName(person);
 /** Amendment O1: what GitHub has not confirmed is not followed. Quiet, never a warning. */
 export const WAITING_FOR_GITHUB = 'waiting for GitHub to confirm';
+export const LAST_CHECK_HOW = 'If The Curator is closed there, its changes come when it opens.';
 /** Words that never appear in Simple (§1.2 last line). */
 export const NEVER_IN_SIMPLE = Object.freeze(['Held back', 'held back', 'orchestrator', 'Orchestrator', 'activity', 'scope', 'branch', 'pushed']);
 
@@ -528,6 +530,10 @@ export const HOME_WORDS = Object.freeze({
   newerSavedTitle: (n) => n + (n === 1 ? ' computer' : ' computers') + ' saved newer handoffs',
   newerSavedDetail: (projects) => projectsRow(projects) + ' · Back up now brings them here',
   usedBy: (project) => 'used by your ' + projectPlain(project),
+  // v4.24.0: Pro's "Who is working where" is back (v4.22.0's words).
+  teamBoxDetail: 'your team’s tasks come and go here',
+  teamBoxChecked: (age) => 'checked ' + (age || 'earlier'),
+  unnamedHint: OPEN_TO_NAME_IT,
   foundJoin: (owner, project) => cleanName(owner) + ' works on the ' + projectQ(project) + ' with this team · Join…',
 });
 
@@ -942,6 +948,17 @@ export const HOME_U3 = Object.freeze({
   peopleWork: (n, names) => n + ' people work on ' + HOME_U3.onProjects(names),
   /** The one-project sentence is HOME_WORDS.usedBy; this one takes several. */
   usedBy: (names) => (names.length === 1 ? HOME_WORDS.usedBy(names[0]) : 'used by your ' + lowerProjects(names)),
+  nodeStopped: 'not kept in step right now',
+  /** Home's first sentence (v4.19.0, picture 01): where the agents are. Counts only; never "working". */
+  where: Object.freeze({
+    unknown: 'Where your agents are is not known yet',
+    none: 'No agent here yet',
+    notThere: (c) => 'none seen on your other ' + (c === 1 ? 'computer' : 'computers'),
+    there: (n, c) => n + ' on your other ' + (c === 1 ? 'computer' : 'computers'),
+    here: (n, k) => (k === 1 ? 'One agent' : n + ' agents') + ' here',
+    noHere: 'No agent here',
+    people: (n) => 'and ' + n + ' other ' + (n === 1 || n === 'one' ? 'person' : 'people') + ' on your Team projects',
+  }),
   newerFrom: (n) => 'newer handoffs from ' + n + (n === 1 ? ' computer' : ' computers'),
 });
 /** Team's brain › one Shared Brain › Projects: who reads it, and the Team projects to join. */

@@ -67,7 +67,7 @@ section('§1 the door');
   ok(t.valid && t.flow === 'orchestrate' && t.section === 'orchestrate' && t.args.project === 'ticket-search', 'target.js: orchestrate {domain, project} is a valid door', t);
   ok(TG.sectionOfItem('orchestrate:work/ticket-search') === 'orchestrate' && TG.sectionOfItem('orchestrate:../x') === null, 'the item grammar orchestrate:<domain>/<project> (and nothing else)');
   ok(!TG.setupTarget({ flow: 'orchestrate', args: { domain: 'work' } }).valid, 'CONTROL: a missing project falls back to the section');
-  ok(FLOWS.orchestrate === O.flow && O.flow.title === 'Orchestrate this project', 'the flow is registered under its id, titled by the glossary word');
+  ok(FLOWS.orchestrate === (await import('../src/public/next/views/setup/flows/orchestrate-start.js')).flow && O.flow.title === 'Orchestrate this project', 'the flow is registered under its id, titled by the glossary word');
   const off = SM.orchestrateLine('work', 'ticket-search', { tasks: FX('tasks-off.json') });
   ok(off && off.title === 'Orchestrate this project' && off.word === 'Off' && /4 agents use it/.test(off.sub), 'the project page line: "Orchestrate this project · Off" (picture 02a)', off);
   ok(SM.orchestrateLine('work', 'ticket-search', { tasks: FX('tasks-on.json') }).word === 'On', 'on: the same line says On');

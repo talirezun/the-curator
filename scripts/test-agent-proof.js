@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+/** test-agent-proof.js (v4.24.0): the proof after connecting an agent (src/brain/agent-proof.js, views/setup/proof). */
+import { mkdtempSync, rmSync } from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+let failed = 0; let n = 0; const ok = (c, what) => { n++; if (!c) { failed++; console.log('  ✗ ' + what); } };
+const base = mkdtempSync(path.join(os.tmpdir(), 'cur-proof-')); process.env.CURATOR_TEST_USER_DATA_DIR = base;
+const { proofFrom } = await import('../src/brain/agent-proof.js');
+const { proofLine, proofHtml, SENTENCE, lookIn } = await import('../src/public/next/views/setup/proof/model.js');
+const t0 = Date.parse('2026-12-23T15:00:00Z'); const at = (s) => new Date(t0 + s * 1000).toISOString();
+const A = 'aaaaaaaaaaaa'; const B = 'bbbbbbbbbbbb';
+const log = (tool, s, o = {}) => ({ ts: at(s), tool, ok: true, sid: A, ...o });
+const hello = [{ ts: at(1), ev: 'session', sid: A, client: 'codex' }, { ts: at(1), ev: 'session', sid: B, client: 'claude-code', app: 'claude-code' }];
+const ask = (rows, harness = 'codex') => proofFrom([...hello, ...rows], { harness, since: t0, connected: ['claude-code'] });
+ok(ask([]).state === 'nothing', 'nothing called: nothing');
+ok(ask([log('list_domains', 5)]).state === 'called', 'list_domains alone is "connected", not "read"');
+const r = ask([log('list_domains', 5), log('search_wiki', 9, { domain: 'articles' })]);
+ok(r.state === 'read' && r.domain === 'articles' && r.at === at(9), 'a search is a reading, with its domain and time');
+ok(ask([log('search_wiki', -5)]).state === 'nothing', 'a reading before the press proves nothing');
+ok(ask([log('search_wiki', 5, { sid: B })]).state === 'nothing', 'another agent’s reading is not this one’s');
+const self = ask([log('search_wiki', 5, { via: 'self-test' })]); ok(self.state === 'nothing' && !self.someoneElse, 'the app’s own self-test proves nothing');
+ok(ask([log('search_wiki', 5, { ok: false })]).state === 'refused', 'a call that failed is said');
+ok(ask([log('save_working_state', 5)]).state === 'called', 'a save is not a reading');
+const un = proofFrom([log('search_wiki', 5, { sid: 'cccccccccccc' })], { harness: 'codex', since: t0 });
+ok(un.state === 'nothing' && un.someoneElse === true, 'a call without a name is said, never credited');
+ok(/^Waiting for Codex/.test(proofLine(null, 'Codex').text) && /Nothing came/.test(proofLine({ state: 'nothing' }, 'Codex', { ended: true }).text), 'waiting, then honest when nothing came');
+for (const s of ['nothing', 'called', 'refused', 'unread']) ok(proofLine({ state: s, at: at(1) }, 'Codex').kind !== 'ready' && !/just read/.test(proofLine({ state: s }, 'Codex').text), s + ' is never a success');
+ok(/Codex just read the domain articles/.test(proofLine(r, 'Codex', { now: t0 + 12000 }).text), 'read: who and what');
+ok(proofHtml({ harness: 'codex', label: '<b>', proof: null }).includes('&lt;b&gt;') && proofHtml({ harness: 'codex', label: 'x' }).includes(SENTENCE), 'the sentence; names escaped');
+ok(lookIn(0) >= 2000 && lookIn(200000) > lookIn(0), 'looks less often later');
+rmSync(base, { recursive: true, force: true });
+console.log((failed ? '✗ ' : '✓ ') + 'test-agent-proof: ' + (n - failed) + ' passed, ' + failed + ' failed'); process.exit(failed ? 1 : 0);

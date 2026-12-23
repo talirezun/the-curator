@@ -418,8 +418,9 @@ It builds and it runs. It is still not a shippable product.
   `quit` branch was exercised end to end (⌘Q with `safeToQuit: true` exits
   cleanly); the `ask` branches have only ever been exercised as pure
   functions.
-- **No signing.** No Apple Developer enrolment, no Developer ID certificate, no
-  hardened runtime, no entitlements. `mac.identity: null` forces an explicitly
+- **No signing yet.** The signed build is ready beside this one and switched off
+  ([signing/README.md](signing/README.md)); it needs certificates.
+- **In the build of today:** no Developer ID certificate, no hardened runtime. `mac.identity: null` forces an explicitly
   unsigned build so electron-builder cannot silently produce a locally-signed
   artifact that runs on exactly one Mac.
 - **No notarization.** Requires paid enrolment. There is no `afterSign` hook.
@@ -928,6 +929,10 @@ Both arms are asserted in `scripts/test-desktop-update-macos.js`; the first is
 the control that stops the second being vacuous.
 
 ### What changes the day a Developer ID exists
+
+Signing and notarising themselves are prepared: [signing/README.md](signing/README.md)
+(the entitlements are `allow-jit` alone; the older plan below with more of them is
+superseded). What is left of this section is the move to `electron-updater`.
 
 Everything, and that is why the surface is two functions. Enrol; set
 `mac.identity`; add a `zip` target beside `dmg`; set `publish: github` so

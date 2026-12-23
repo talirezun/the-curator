@@ -9,12 +9,6 @@
 .dmp-head { min-width: 0; }
 /* The tab strip sits under the "Goes to" line, outside the article. */
 .dmp-tabs { margin: var(--space-12) 0 var(--space-12); }
-/* The health marker beside the state line. */
-.dmp-state-mark { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); }
-/* The five states' colours (shared/marker.css's): amber ONLY for needs-you. */
-.dmp-state-mark[data-state="needs-you"] { color: var(--st-need); }
-.dmp-state-mark[data-state="ready"] { color: var(--st-done); }
-.dmp-state-mark[data-state="off"] { color: var(--st-off); }
 
 /* "Goes to" (B-3): one line of link chips under the state line. */
 .dmp-goes {
@@ -26,10 +20,8 @@
 }
 .dmp-goes-label {
   margin-right: var(--space-2);
-  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
+  color: var(--text-2);
 }
 .dmp-goes-link {
   appearance: none;
@@ -80,10 +72,8 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0 0 var(--space-5);
-  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-3);
+  font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
+  color: var(--text-2);
 }
 .dmp-sub { margin: var(--space-4) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
 
@@ -119,11 +109,12 @@
 .dmp-stack { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .dmp-card {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface);
   overflow: hidden;
 }
 .dmp-list { display: block; }
+.dmp-lens { display: inline-flex; align-items: center; gap: var(--space-3); }
 .dmp-lede {
   display: flex;
   align-items: baseline;

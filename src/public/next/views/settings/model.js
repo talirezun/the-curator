@@ -9,7 +9,7 @@
 // ── THE PAGE (P5-D1) ────────────────────────────────────────────────────────
 // ONE object page: kicker "Settings", the title, ONE status sentence, the
 // tab strip
-//   General · AI model & keys · Knowledge folder · Trash
+//   General · AI model & keys · Trash
 // with NO sidebar: there is one object, so the tabs are the navigation.
 // v4.17.0 (owner A8, "pages show, Setup does"): Settings keeps PREFERENCES
 // only. The Agents tab left (connecting an agent harness or a chat app is
@@ -18,14 +18,14 @@
 // lands on General and opens Setup › Connect (`setup` below).
 //
 // ── THE TAB IDS ARE THE OLD SECTION IDS ─────────────────────────────────────
-// `general`, `providers`, `storage`, `trash` (`mcp` retired in v4.17.0). Fifty-odd suites, the
+// `general`, `providers`, `trash` (`mcp` retired in v4.17.0, `storage` in v4.24.0). Fifty-odd suites, the
 // section loaders and every door in the app (Health's refusal link, Projects'
 // "Settings › …" links, ai-run's "Change model", onboarding) speak these ids,
 // so the tab keeps the id and only its LABEL changes. The one section that is
 // gone as a place, `health` (Health & scan limits), resolves to the AI tab's
 // Spending limits (P5-D2) through SECTION_ALIASES below.
 
-import { fmtCount, fmtPages } from '../../shared/format.js';
+import { fmtCount } from '../../shared/format.js';
 
 /** The tab strip's id prefix (DOM ids `stt-tab-<id>`, `stt-panel-<id>`). */
 export const SETTINGS_TABS_ID = 'stt';
@@ -34,10 +34,9 @@ export const SETTINGS_TABS_ID = 'stt';
  *  person returns to it), and `views/settings.js` SETTINGS_SECTIONS is built
  *  from it, so `SETTINGS_SECTIONS[0]` still decides the landing tab. */
 export const SETTINGS_TABS = Object.freeze([
-  Object.freeze({ id: 'general', label: 'General', hint: 'Updates, appearance, system check' }),
-  Object.freeze({ id: 'providers', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
-  Object.freeze({ id: 'storage', label: 'Knowledge folder', hint: 'Where your domains live, GitHub token' }),
-  Object.freeze({ id: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
+  Object.freeze({ id: 'general', icon: 'gear', label: 'General', hint: 'Updates, appearance, system check' }),
+  Object.freeze({ id: 'providers', icon: 'spark', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
+  Object.freeze({ id: 'trash', icon: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
 ]);
 export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
 
@@ -50,8 +49,8 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  *   providers · ai                     → AI model & keys
  *   model · keys                       → AI model & keys › Your AI model (#stg-model) · Providers (#stg-keys)
  *   health · limits                    → AI model & keys › Spending limits (P5-D2)
- *   storage · folder                   → Knowledge folder
- *   github-token                       → Knowledge folder, and Setup › GitHub access opens (v4.20.0)
+ *   storage · folder                   → General, and Setup › Start opens (v4.24.0)
+ *   github-token                       → General, and Setup › GitHub access opens (v4.20.0)
  *   mcp · agents                       → General, and Setup › Connect opens (v4.17.0)
  *   trash                              → Trash
  *
@@ -66,9 +65,10 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   keys: Object.freeze({ tab: 'providers', anchor: 'stg-keys' }),
   health: Object.freeze({ tab: 'providers', anchor: 'stg-spending' }),
   limits: Object.freeze({ tab: 'providers', anchor: 'stg-spending' }),
-  storage: Object.freeze({ tab: 'storage', anchor: null }),
-  folder: Object.freeze({ tab: 'storage', anchor: null }),
-  'github-token': Object.freeze({ tab: 'storage', anchor: null, setup: 'github' }),
+  // v4.24.0: the knowledge folder's one home is Setup › Start.
+  storage: Object.freeze({ tab: 'general', anchor: null, setup: 'get-started' }),
+  folder: Object.freeze({ tab: 'general', anchor: null, setup: 'get-started' }),
+  'github-token': Object.freeze({ tab: 'general', anchor: null, setup: 'github' }),
   // v4.17.0: the Agents tab is Setup now.
   mcp: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
   agents: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
@@ -99,7 +99,7 @@ export function landingTab(asked, remembered) {
 export function settingsTabItems(o) {
   const opts = o || {};
   return SETTINGS_TABS.map((t) => {
-    const item = { id: t.id, label: t.label };
+    const item = { id: t.id, icon: t.icon, label: t.label };
     if (t.id === 'trash' && Number.isInteger(opts.trashCount) && opts.trashCount > 0) item.count = opts.trashCount;
     return item;
   });
@@ -107,15 +107,10 @@ export function settingsTabItems(o) {
 
 /** One sentence per tab, said once at the top of its panel. */
 
-// ── THE STATUS SENTENCE ─────────────────────────────────────────────────────
+// ── THE LINE UNDER THE TITLE (v4.24.0) ──────────────────────────────────────
 //
-// "Up to date — v4.5.0. Your wiki builds on Flash Lite 3.5 (Gemini).
-//  3 things in the trash." (v4.17.0: the agents clause left with the Agents tab.)
-//
-// Composed ONLY from what the page already read; a clause it cannot know is
-// left out, never guessed (P5-D1). The update clause reads the verdict the
-// Software update row draws (views/settings.js classifyUpdate), so the two
-// can never disagree; with no check yet it states the running version alone.
+// Only what needs the person: an update that waits, no key, a model that does
+// not answer. The version, the model and the trash stand in their rows, once.
 
 function vee(v) {
   const s = typeof v === 'string' ? v.trim() : '';
@@ -123,10 +118,9 @@ function vee(v) {
   return s.charAt(0) === 'v' ? s : 'v' + s;
 }
 
-/** The update clause, from { version, verdict } (verdict = classifyUpdate's). */
+/** The update clause: only while an update waits for the person. */
 export function updateClause(o) {
   const x = o || {};
-  const running = vee(x.version);
   const v = x.verdict && typeof x.verdict === 'object' ? x.verdict : null;
   const kind = v ? v.kind : 'idle';
   if (kind === 'restart-required') {
@@ -135,15 +129,12 @@ export function updateClause(o) {
   }
   if (kind === 'available') {
     const latest = vee(v.latest);
-    return latest ? 'Update available — ' + latest + (running ? ' (you have ' + running + ').' : '.') : 'An update is available.';
+    return latest ? latest + ' of The Curator is ready to install.' : 'An update is ready to install.';
   }
-  if (kind === 'current' && running) return 'Up to date — ' + running + '.';
-  if (kind === 'local-ahead' && running) return 'Newer than the published version — ' + running + '.';
-  if (running) return 'The Curator ' + running + '.';
   return '';
 }
 
-/** The model clause, from { noKey, modelLabel, providerName, fellBackTo }. */
+/** The model clause, from { noKey, modelLabel, providerName, fellBackTo }: only a model that needs the person. */
 export function modelClause(o) {
   const x = o || {};
   if (x.noKey === true) return 'Add an API key to build your knowledge.';
@@ -153,20 +144,13 @@ export function modelClause(o) {
   const fb = typeof x.fellBackTo === 'string' && x.fellBackTo.trim() ? x.fellBackTo.trim() : '';
   if (x.gone === true) return label + prov + ' is gone: choose the model that builds your knowledge.';
   if (fb) return 'Your knowledge builds on ' + fb + ' for now — ' + label + prov + ' is not answering.';
-  return 'Your knowledge builds on ' + label + prov + '.';
+  return '';
 }
 
-/** The trash clause (nothing said when it is empty or unknown). */
-export function trashClause(n) {
-  if (!Number.isInteger(n) || n <= 0) return '';
-  return (n === 1 ? '1 thing' : fmtCount(n) + ' things') + ' in the trash.';
-}
-
-/** The ONE status sentence (it may be several short clauses; never a list). */
+/** The line under the title: '' unless something needs the person (v4.24.0). */
 export function settingsStatusSentence(o) {
   const x = o || {};
-  return [updateClause(x.update), modelClause(x.model), trashClause(x.trashCount)]
-    .filter(Boolean).join(' ');
+  return [updateClause(x.update), modelClause(x.model)].filter(Boolean).join(' ');
 }
 
 // ── THE SPENDING LIMITS ──────────────────────────────────────────────────────
@@ -193,23 +177,6 @@ export function limitWords(ai) {
   return out;
 }
 
-
-// ── KNOWLEDGE FOLDER ────────────────────────────────────────────────────────
-
-/** "4 domains · 5,202 pages" from the vault list (null when not read). */
-export function folderSentence(domains) {
-  if (!Array.isArray(domains)) return '';
-  const n = domains.length;
-  let pages = 0;
-  let known = true;
-  for (const d of domains) {
-    const p = d && Number.isFinite(d.pageCount) ? d.pageCount : (d && Number.isFinite(d.pages) ? d.pages : null);
-    if (p === null) { known = false; continue; }
-    pages += p;
-  }
-  const head = n === 1 ? '1 domain' : fmtCount(n) + ' domains';
-  return n > 0 && known ? head + ' · ' + fmtPages(pages) : head;
-}
 
 // ── GENERAL › SYSTEM CHECK ──────────────────────────────────────────────────
 
@@ -245,38 +212,32 @@ export function installFactsLine(o) {
   return parts.join(' · ');
 }
 
-// ── GENERAL › SOFTWARE UPDATE'S STATE LINE (screen review item 3) ───────────
+// ── GENERAL › SOFTWARE UPDATE'S LINE AND STATE ──────────────────────────────
 //
-// The row states where you are, in both modes, beside Check for updates:
-//   ready      "You’re up to date · running v4.5.0 · checked 2 min ago"
-//   (none)     "Not checked yet · running v4.5.0"
-//   needs-you  "Update available — v4.6.0 · running v4.5.0"
-//   needs-you  "Restart needed to finish the update to v4.6.0"
-//   ready      "Newer than the published version · running v4.6.0"
-//   error      "Couldn’t check for updates · running v4.5.0"
-//   working    "Checking…"
-// `verdict` is views/settings.js classifyUpdate's; `checkedAgo` is the age
-// words of the last check ('' when unknown). The boxes under the row keep
-// every detail, action and warning; this line never replaces one of them.
+// The line says what you have; the state, at the right, is there only when a
+// check said something (v4.24.0: "Not checked" is no state). `verdict` is
+// views/settings.js classifyUpdate's, `checkedAgo` the age words of the last
+// check. The boxes under the row keep every detail, action and warning.
+//   → { kind: null | 'ready' | 'needs-you' | 'error' | 'unknown' | 'working', words }
 export function updateStateLine(o) {
   const x = o || {};
   const running = vee(x.version);
-  const run = running ? 'running ' + running : '';
+  const have = running ? 'You have ' + running : '';
   const join = (...p) => p.filter(Boolean).join(' · ');
-  if (x.checking) return { kind: 'working', words: 'Checking…' };
+  if (x.checking) return { kind: 'working', words: have };
   const v = x.verdict && typeof x.verdict === 'object' ? x.verdict : { kind: 'idle' };
   const ago = typeof x.checkedAgo === 'string' && x.checkedAgo ? 'checked ' + x.checkedAgo : '';
   if (v.kind === 'restart-required') {
     const disk = vee(v.onDisk);
     return { kind: 'needs-you', words: 'Restart needed to finish the update' + (disk ? ' to ' + disk : '') };
   }
-  if (v.kind === 'error') return { kind: 'error', words: join('Couldn’t check for updates', run) };
+  if (v.kind === 'error') return { kind: 'error', words: have };
   if (v.kind === 'available') {
     const latest = vee(v.latest);
-    return { kind: 'needs-you', words: join('Update available' + (latest && latest !== running ? ' — ' + latest : ''), run) };
+    return { kind: 'needs-you', words: join(latest && latest !== running ? latest + ' is ready' : 'An update is ready', have ? 'you have ' + running : '') };
   }
-  if (v.kind === 'current') return { kind: 'ready', words: join('You’re up to date', run, ago) };
-  if (v.kind === 'local-ahead') return { kind: 'ready', words: join('Newer than the published version', run, ago) };
-  if (v.kind === 'no-release' || v.kind === 'unknown-version') return { kind: 'unknown', words: join('Couldn’t compare with the published build', run, ago) };
-  return { kind: null, words: join('Not checked yet', run) };
+  if (v.kind === 'current') return { kind: 'ready', words: join(have, ago) };
+  if (v.kind === 'local-ahead') return { kind: 'ready', words: join(have, 'newer than the published version', ago) };
+  if (v.kind === 'no-release' || v.kind === 'unknown-version') return { kind: 'unknown', words: join(have, 'could not be compared with the published one', ago) };
+  return { kind: null, words: have };
 }
