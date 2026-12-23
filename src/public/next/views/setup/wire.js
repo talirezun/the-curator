@@ -1796,6 +1796,8 @@ function onPress(e) {
     }
     case 'open-backup': pageDoor({ page: 'backup' }); return;
     case 'folder-show': sendJson('POST', '/api/sync/folder/reveal', {}).catch(() => null).then((j) => { if (!j || j.ok !== true) { S.folder = { error: { simple: (j && j.error) || 'The folder could not be opened.' } }; render(); } }); return;
+    // The overview never carries a whole path, so it is asked for at the press.
+    case 'folder-copy': getJson('/api/config').catch(() => null).then((j) => copyPress(el, j && typeof j.domainsPath === 'string' ? j.domainsPath : '')); return;
     case 'folder-change': changeFolder(); return;
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
     case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); const to = setupTarget(t); if (to.need) S.need = needOfTarget(to); go(to); } return; }

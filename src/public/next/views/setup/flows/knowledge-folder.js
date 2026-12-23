@@ -12,7 +12,7 @@ import { browserPlatform } from '../../../shared/platform.js';
 import { esc, refusalHtml, fieldHtml, mainActs } from './common.js';
 
 export const PATH_ID = 'su-kfolder-path';
-export const FOLDER_WORDS = Object.freeze({ title: 'Knowledge folder', change: 'Change…', show: browserPlatform() === 'win32' ? 'Show in Explorer' : 'Show in Finder', waiting: 'Waiting for your choice…',
+export const FOLDER_WORDS = Object.freeze({ title: 'Knowledge folder', change: 'Change…', copy: 'Copy the path', show: browserPlatform() === 'win32' ? 'Show in Explorer' : 'Show in Finder', waiting: 'Waiting for your choice…',
   moves: 'The Curator moves nothing: the files in the old folder stay where they are.' });
 
 const refused = (j) => ({ simple: j ? [j.error, j.hint].filter((x) => typeof x === 'string' && x.trim()).join(' ') || (j.words && j.words.simple) || 'The folder was not changed.' : 'The Curator did not answer. The folder was not changed.', pro: (j && j.reason) || '', detail: j && j.detail, code: j && j.code });

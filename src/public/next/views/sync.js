@@ -1455,8 +1455,9 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow) {
     content = drawerContent({
       kicker: 'Backup · connection',
       title: 'Connected to ' + f.repo,
-      ...(t.kind === 'error' ? { marker: { kind: 'error', word: 'Refused' }, line: t.word + (t.when ? ' · ' + t.when : '') } : {}),
-      body: SP.connectionDrawerBody(SM.connectionFacts(f), t.kind === 'error' ? SM.tokenFact(f) : ''),
+      marker: { kind: t.kind, word: t.kind === 'ready' ? 'Works' : t.kind === 'error' ? 'Refused' : 'Unknown' },
+      line: t.word + (t.when ? ' · ' + t.when : ''),
+      body: SP.connectionDrawerBody(SM.connectionFacts(f), SM.tokenFact(f)),
       footer: { start: [{ kind: 'destructive', label: 'Disconnect', asks: true, id: 'syn-dr-disconnect', attrs: { 'data-syn-dr': 'disconnect' } }] },
       returnFocusTo: back,
     });

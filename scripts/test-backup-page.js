@@ -230,8 +230,8 @@ section('§8 the drawers (b4 · b5)');
   const facts = SM.connectionFacts(f);
   ok(facts.map((x) => x.k).join(',') === 'Repository,Branch,This folder,On GitHub,Your computers' && /Mac mini · MacBook Pro/.test(facts[4].v), 'b5 facts: Repository · Branch · This folder · On GitHub · Your computers', facts.map((x) => x.k).join(','));
   const soon = new Date(Date.now() + 243 * 864e5).toISOString();
-  const cb = SP.connectionDrawerBody(facts, '');
-  ok(!/GitHub token/.test(text(cb)) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /syn-undo-info/.test(cb), 'b5: the facts and the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
+  const cb = SP.connectionDrawerBody(facts, SM.tokenFact({ token: 'works', tokenEndsAt: soon }));
+  ok(/works · 8 months left · on this computer only/.test(text(cb)) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /syn-undo-info/.test(cb), 'b5: the facts, the token that works, the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
   ok(/Open GitHub access/.test(SP.connectionDrawerBody(facts, SM.tokenFact({ token: 'refused' }))), 'a refused token: said, with its one door');
   // G4: no git words on the Simple page (rows, headline, needs) — the ⓘ
   // panels (<div class="xp" data-explainer>, opened on demand) are left out.

@@ -60,6 +60,7 @@ function folderPart(where, f) {
   return { kind: 'ready', title: FOLDER_WORDS.title, sign: infoTip({ id: 'su-folder-info', key: 'settings.vault-folder' }), subHtml: '<span class="su-path">' + esc(where) + '</span>' + (x.error ? liveLine('su-said', esc(x.error.simple), 'alert', ' data-never-pro') : ''),
     html: '<span class="su-part-acts">' + (x.backup ? b({ label: 'Open Backup', id: 'su-folder-backup', attrs: { 'data-su-act': 'open-backup' } })
       : b({ label: x.busy ? FOLDER_WORDS.waiting : FOLDER_WORDS.change, id: 'su-folder-change', disabled: x.busy === true, attrs: { 'data-su-act': 'folder-change' } })) +
+      b({ kind: 'quiet', label: FOLDER_WORDS.copy, id: 'su-folder-copy', attrs: { 'data-su-act': 'folder-copy' } }) +
       (can ? b({ kind: 'quiet', label: FOLDER_WORDS.show, id: 'su-folder-show', attrs: { 'data-su-act': 'folder-show' } }) : '') + '</span>' };
 }
 

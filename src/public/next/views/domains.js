@@ -4290,6 +4290,7 @@ function domainPageItems(domain, readonly) {
     readonly,
     counts: {
       pages: typeof domain.pageCount === 'number' ? domain.pageCount : null,
+      sources: domain.pageCounts ? domain.pageCounts.summaries : null,   // one summary page per source read
       lastAdded: domain.lastIngestDate,
       // Health's ◆ N: the "choices waiting" figure Wiki health owns
       // (healthCountFor); null or 0 draws no badge.

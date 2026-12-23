@@ -14,8 +14,8 @@
 //
 // ── WHAT EACH ROW SAYS, AND WHERE IT COMES FROM ──────────────────────────
 // Every fact is the SERVER's (GET /api/trash, src/brain/trash-items.js): what
-// the entry is, whose it was, when it was deleted and its size; what it held and
-// where it goes back to end the heading's ⓘ (trashPathsHtml). A row that cannot be restored as
+// the entry is, whose it was, when it was deleted, what it held and its size;
+// where it goes back to ends the heading's ⓘ (trashPathsHtml). A row that cannot be restored as
 // it stands says WHY in words, unfolded (v3.16.1: a warning is never behind a
 // chevron) — the name is taken now, the domain or project it belonged to is
 // gone, or its origin cannot be read.
@@ -166,7 +166,7 @@ export function trashRowHtml(e, opts = {}) {
   const action = opts.action && opts.action.kind === e.kind && opts.action.id === e.id ? opts.action : null;
   const t = Date.parse(e.deletedAt);
   const age = Number.isFinite(t) ? formatAge(Math.max(0, Math.round((nowMs - t) / 1000))) : null;
-  const meta = [kindWords(e), age ? 'deleted ' + age : 'deletion time unknown', formatBytes(e.bytes)].filter(Boolean).join(' · ');
+  const meta = [kindWords(e), age ? 'deleted ' + age : 'deletion time unknown', trashContainsText(e)].filter(Boolean).join(' · ');
 
   const plan = trashRestorePlan(e);
   const busyDomain = typeof opts.writeBusy === 'function' && e.domain ? opts.writeBusy(e.domain) : null;
@@ -185,7 +185,7 @@ export function trashRowHtml(e, opts = {}) {
   return (
     '<li class="trash-row kit-set" data-trash-kind="' + escapeHtml(e.kind) + '" data-trash-id="' + escapeHtml(e.id) + '">' +
       row({
-        title: e.name || e.id, meta,
+        title: e.name || e.id, meta, wrapMeta: true,
         control: (plan || e.status === 'exists'
             ? '<button type="button" class="btn btn-secondary btn-xs trash-restore" data-trash-restore' +
               (restoreDisabled ? ' disabled' : '') + '>' + escapeHtml(restoring ? 'Restoring…' : (plan ? plan.label : 'Restore')) + '</button>'
@@ -228,14 +228,14 @@ export function trashSectionHtml(ts, opts = {}) {
     '</ul>' + (many && !t.all ? allButton(entries.length, { id: 'trash-all', what: 'in the trash' }) : '') + (list.length ? '' : '<p class="trash-empty">Nothing in the trash has these words.</p>') + '</div>';
 }
 
-/** Where the trash is, what each item holds and where it goes back to: precise text, for the page's ⓘ (views/settings.js). '' while it is empty or unread. */
+/** Where the trash is and where each item goes back to: precise text, for the page's ⓘ (views/settings.js). '' while it is empty or unread. */
 export function trashPathsHtml(data) {
   const { trashDir, entries } = data || {};
   const list = Array.isArray(entries) ? entries : [];
   if (!list.length) return '';
-  return '<div class="trash-folder"><b>What each one holds, and where it goes back to</b>' +
+  return '<div class="trash-folder"><b>Where each one goes back to</b>' +
     (trashDir ? '<div>Trash: <code class="mono">' + escapeHtml(trashDir) + '</code></div>' : '') +
-    list.map((e) => '<div>' + escapeHtml([e.name || e.id, trashContainsText(e)].filter(Boolean).join(' · ')) + (e.restoreTo ? ' → <code class="mono">' + escapeHtml(e.restoreTo) + '</code>' : '') + '</div>').join('') + '</div>';
+    list.map((e) => '<div>' + escapeHtml(e.name || e.id) + (e.restoreTo ? ' → <code class="mono">' + escapeHtml(e.restoreTo) + '</code>' : '') + '</div>').join('') + '</div>';
 }
 
 /** The outcome sentence after a restore, from the SERVER's answer. */

@@ -69,6 +69,8 @@ export const ALLOW = [
   { word: 'Token', in: /Token name:|Create (Custom )?Token/, file: /^views\/setup\/flows\/phone\.js$/, why: 'the labels on GitHub’s and Cloudflare’s own pages that the person is told to read or press (“Token name”, “Create Custom Token”, “Create Token”)' },
   { word: 'Token', in: /Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro), the glossary’s “Token (model)”' },
   // — legal terms —
+  { word: 'Contributor', in: /retains copyright/, why: 'the legal name of the data-handling term a Shared Brain admin chooses' },
+  { word: 'Contributors', in: /copyright/, why: 'the legal text of the data-handling terms (glossary: contributor only in legal text)' },
   { word: 'contributor', in: /retains copyright/, why: 'the legal name of the data-handling term' },
   { word: 'contributors', in: /keep copyright/, why: 'the legal name of the data-handling term' },
   { word: 'collective', in: /collective\/&lt;this&gt;/, why: 'the repository folder name a Shared Brain uses on GitHub' },

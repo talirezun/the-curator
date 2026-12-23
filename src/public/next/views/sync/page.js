@@ -359,10 +359,10 @@ export function originalsDrawerBody(d, garbledHtml) {
 const autoSwitchHtml = (on, busy) => '<button type="button" role="switch" class="cur-switch" id="syn-auto-switch" data-syn-act="auto-toggle" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="Automatic backup"'
   + (busy ? ' aria-disabled="true"' : '') + '><span class="cur-switch-knob"></span></button>';
 
-/** The connection drawer's body (b5): the facts and the no-undo note; the token's door only when it is refused. */
-export function connectionDrawerBody(facts, refused) {
+/** The connection drawer's body (b5): the facts, the token (how it stands, its one door) and the no-undo note. */
+export function connectionDrawerBody(facts, token) {
   return drawerFacts(facts)
-    + (refused ? drawerGroup({ label: 'GitHub token', rows: [{ icon: 'key', title: 'For this backup', sub: refused,
+    + (token ? drawerGroup({ label: 'GitHub token', rows: [{ icon: 'key', title: 'For this backup', sub: token,
       action: { kind: 'secondary', label: OPEN_ACCESS, attrs: { 'data-setup-door': JSON.stringify(TOKEN_DOOR) } } }] }) : '')
     // G4: how to roll a backup back is the ⓘ's (backup.page), never prose here.
     + drawerNote('The Curator can’t undo a backup.', infoTip({ id: 'syn-undo-info', key: 'backup.page' }));

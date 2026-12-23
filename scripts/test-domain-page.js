@@ -51,6 +51,7 @@ section('§1 the tabs');
   ok(JSON.stringify(mirror.map((t) => t.id)) === '["pages","health"]', 'a read-only copy has no Add tab (ingest refuses a read-only copy)');
   ok(plain.find((t) => t.id === 'add').panelId === 'dm-sources-fold', 'Add controls the hosted Add a source panel by its own id');
   ok(plain.find((t) => t.id === 'pages').state === '3,527 pages' && plain.find((t) => t.id === 'pages').count === undefined, 'Pages says its page count under its name, once (v4.24.0)');
+  ok(M.domainTabItems({ counts: { pages: 23, sources: 4 } }).find((t) => t.id === 'pages').state === '23 pages from 4 sources', '…and from how many sources');
   ok(plain.find((t) => t.id === 'add').state === 'Last source yesterday' && M.domainTabItems({ counts: { pages: 0 } })[0].state === 'No source yet', 'Add says when the last source came');
   const hs = (c) => M.domainTabItems({ counts: { pages: 3, ...c } }, NOW).find((t) => t.id === 'health').state;
   ok(hs({ choices: 1, mark: M.healthMark({ n: 1 }), checks: '8 checks, 7 clear' }) === '8 checks, 7 clear' && hs({ choices: 2, mark: M.healthMark({ n: 2, stale: true }) }) === '2 choices wait at the last check'

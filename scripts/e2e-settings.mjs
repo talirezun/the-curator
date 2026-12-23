@@ -302,7 +302,7 @@ try {
   await delay(300);
   step('…and shut again the page is as short as before', Math.abs(await page.evaluate(() => document.querySelector('[data-stg-panel]').getBoundingClientRect().height) - closedH) < 3, closedH);
   await pressTab('trash');
-  const pathsSeen = () => page.evaluate(() => { const d = document.querySelector('[data-stg-panel="trash"] .trash-folder'); return !!d && d.getClientRects().length > 0 && /What each one holds/.test(d.innerText) && /domains\//.test(d.innerText); });
+  const pathsSeen = () => page.evaluate(() => { const d = document.querySelector('[data-stg-panel="trash"] .trash-folder'); return !!d && d.getClientRects().length > 0 && /Where each one goes back to/.test(d.innerText) && /domains\//.test(d.innerText); });
   step('Trash: no folder path on the page', !(await pathsSeen()) && !/domains\//.test(await page.evaluate(() => document.querySelector('[data-stg-panel="trash"]').innerText)));
   await press('[data-tx-info="settings-block-info-trash"]');
   await delay(300);

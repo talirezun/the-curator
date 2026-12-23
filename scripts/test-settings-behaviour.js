@@ -251,7 +251,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
     const tS = await paint('trash', false);
     const panel = panelOf(tS);
     const at = tS.indexOf('id="settings-block-info-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('settings-block-body', at));
-    ok(/^[^>]* hidden/.test(tip) && /What each one holds, and where it goes back to/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel.slice(panel.indexOf('settings-block-body')))),
+    ok(/^[^>]* hidden/.test(tip) && /Where each one goes back to/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel.slice(panel.indexOf('settings-block-body')))),
       'Trash: the folder paths end the tab\'s ⓘ (closed until pressed), none on the page', words(panel).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
   }

@@ -271,8 +271,8 @@ try {
   await until('the connection drawer', () => /Connected to/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 10000);
   await delay(400);
   const cd = await words('#reader-root');
-  step('D: the facts · the no-undo note · Disconnect… bottom left; nothing about a token that works (v4.24.0)',
-    /Repository/.test(cd) && !/GitHub token/.test(cd) && /can’t undo a backup/.test(cd) && await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-foot-start [data-syn-dr="disconnect"]')), cd.slice(0, 300));
+  step('D: the facts · the no-undo note · Disconnect… bottom left; the GitHub token and its one door',
+    /Repository/.test(cd) && /GitHub token/.test(cd) && /on this computer only/.test(cd) && /Open GitHub access/.test(cd) && /can’t undo a backup/.test(cd) && await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-foot-start [data-syn-dr="disconnect"]')), cd.slice(0, 300));
   await shot('b5-connection-drawer');
   await key('Escape', 'Escape', 27); await delay(400);
   // v4.13.0 (N-5, §6-4): the ONE automatic-backup switch, in its row (v4.24.0) — off by default, a real press turns it on.

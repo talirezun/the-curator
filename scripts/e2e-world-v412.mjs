@@ -281,7 +281,7 @@ try {
   await until('the connection drawer', () => /Connected to/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000);
   await delay(600);
   const b5 = await words('#reader-root');
-  step('b5 G4: "can’t undo a backup"; nothing about a token that works, no git client prose', !/GitHub token/.test(b5) && /can’t undo a backup/.test(b5) && !/git client/i.test(b5), b5.slice(0, 400));
+  step('b5 G4: GitHub token works; "can’t undo a backup"; no git client prose', /GitHub token works/.test(b5) && /can’t undo a backup/.test(b5) && !/git client/i.test(b5), b5.slice(0, 400));
   step('b5 H4: the folder has its row; with no path recorded it is “your knowledge folder”, never “not recorded yet”; Show in Finder is Setup › Start’s (v4.24.0)', /This folder\s*your knowledge folder/.test(b5) && !/not recorded yet/.test(b5) && !/\/var\/folders|\/Users\//.test(b5) && !/Show in Finder/.test(b5), b5.slice(0, 400));
   await shot('b5-connection-drawer', { keepScroll: true });
   await esc();
