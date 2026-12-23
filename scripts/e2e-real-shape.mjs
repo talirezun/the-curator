@@ -46,11 +46,14 @@ mkdirSync(path.join(dirs.domains, D, 'wiki', 'concepts'), { recursive: true });
 WW.writeLongProject(dirs.domains, Date.now(), { here: HERE });
 WW.writePair(dirs.domains, { domain: D, project: NAMELESS, scope: 'claude-code', machine: HERE, saves: [{ at: Date.now() - 5 * WW.HOUR, harness: 'Claude Code', headline: 'Second hall measured' }] });
 const section = composeProjectSection({ domain: D, project: P });
-const g = (...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: dirs.code, stdio: 'pipe' });
+let when = '';
+const g = (...a) => execFileSync('git', ['-c', 'user.name=Ana', '-c', 'user.email=ana@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: dirs.code, stdio: 'pipe', env: { ...process.env, ...(when ? { GIT_AUTHOR_DATE: when, GIT_COMMITTER_DATE: when } : {}) } });
 g('init', '-q', '-b', 'main');
 for (const f of ['AGENTS.md', 'CLAUDE.md']) writeFileSync(path.join(dirs.code, f), '# Exhibit\n\n' + section + '\n');
 writeFileSync(path.join(dirs.code, '.curator-project'), D + '/' + P + '\n');
-g('add', '.'); g('commit', '-qm', 'Instructions');
+// Committed a week apart, as real ones are: two different routes, two rows that say them.
+when = new Date(Date.now() - 8 * 86400e3).toISOString(); g('add', 'AGENTS.md', '.curator-project'); g('commit', '-qm', 'Instructions');
+when = new Date(Date.now() - 2 * WW.HOUR).toISOString(); g('add', '.'); g('commit', '-qm', 'Instructions for Claude');
 writeFileSync(path.join(dirs.userdata, '.curator-config.json'), JSON.stringify({ computerName: 'Studio Mac', uiDetail: 'pro', projectRepos: { [D + '/' + P]: dirs.code } }), { mode: 0o600 });
 const sumOf = (dir) => { const h = createHash('sha256'); const walk = (p) => { for (const n of readdirSync(p).sort()) { const f = path.join(p, n); if (statSync(f).isDirectory()) walk(f); else h.update(f).update(readFileSync(f)); } }; walk(dir); return h.digest('hex'); };
 
@@ -83,6 +86,7 @@ try {
     const last = await page.evaluate(() => { const c = document.querySelector('.prj-last-card'); const cs = getComputedStyle(c); const room = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); const t = document.querySelector('.prj-last-text'); return { room: Math.round(room), text: Math.round(t.getBoundingClientRect().width) }; });
     step('the last handoff takes its whole card', last.text >= last.room - 1, last);
     await good('the project page', '#main'); await shot('page-' + w);
+    if (w > 600) step('a long project name is read whole beside its state', await page.evaluate(() => { const l = [...document.querySelectorAll('#sidebar .cur-sb-name')]; return l.some((x) => /redesign/.test(x.textContent)) && l.every((x) => x.scrollWidth <= x.clientWidth + 1); }));
     await press('#prj-open-agents'); await until('the file rows', () => /AGENTS\.md/.test((document.querySelector('#prj-agents-reads') || {}).textContent || '') && /changed/.test(document.querySelector('#prj-agents-reads').textContent));
     const rows = await page.evaluate(() => [...document.querySelectorAll('#prj-agents-reads .kit-row')].filter((r) => /AGENTS|CLAUDE/.test(r.textContent)).map((r) => ({ h: Math.round(r.getBoundingClientRect().height), text: r.textContent.replace(/\s+/g, ' ') })));
     step('AGENTS.md and CLAUDE.md are rows of normal height', rows.length === 2 && rows.every((r) => r.h <= (w === 375 ? 110 : 90) && /read by/.test(r.text)), rows);
@@ -97,6 +101,15 @@ try {
     step('opening it wrote nothing', sumOf(path.join(dirs.domains, D, 'state')) === before);
     await good('Setup › Orchestrate', '#setup-dock'); await shot('orchestrate-' + w);
   }
+
+  console.log('\na file that is not committed');
+  writeFileSync(path.join(dirs.code, 'CLAUDE.md'), readFileSync(path.join(dirs.code, 'CLAUDE.md'), 'utf8') + '\nOne more line.\n');
+  await page.setViewport(900, 1000, 1); await fresh(); await press('#prj-open-agents'); await press('#prj-check-again');
+  await until('its route', () => /not committed yet/.test((document.querySelector('#prj-agents-reads') || {}).textContent || ''));
+  const own = await page.evaluate(() => { const r = [...document.querySelectorAll('#prj-agents-reads .kit-row')].find((x) => /CLAUDE/.test(x.textContent)); return { h: Math.round(r.getBoundingClientRect().height), text: r.textContent.replace(/\s+/g, ' ') }; });
+  step('it says so on its own row, in full, in a row of normal height', own.h <= 110 && /won’t get it/.test(own.text), own);
+  await good('… and', '#reader-root .reader-panel'); await shot('uncommitted-900');
+  g('add', '.'); g('commit', '-qm', 'One more line');
 
   console.log('\nevery press');
   await page.setViewport(1440, 1000, 1);
