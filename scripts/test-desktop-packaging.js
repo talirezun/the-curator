@@ -662,7 +662,9 @@ section('§9  Credential hygiene');
                    path.join(DESKTOP, 'package.json'),
                    path.join(DESKTOP, 'electron-builder.yml'),
                    path.join(DESKTOP, 'README.md'),
-                   path.join(DESKTOP, 'build', 'entitlements.mac.plist')]
+                   path.join(DESKTOP, 'build', 'entitlements.mac.plist'),
+                   ...['plan.mjs', 'electron-builder.signed.mjs', 'build.mjs', 'dry-run.mjs', 'README.md'].map((f) => path.join(DESKTOP, 'signing', f)),
+                   path.join(ROOT, 'scripts', 'check-signing.mjs')]
     .filter((f) => f !== path.join(__dirname, 'test-desktop-packaging.js'));
   ok(scanned.length >= 8, `scanning ${scanned.length} added files for credential shapes (anti-vacuity)`);
   {
@@ -701,15 +703,17 @@ section('§9  Credential hygiene');
   ok(CRED.some(([re]) => re.test('Developer ID Application: Someone (ABCDE12345)')),
      'CONTROL — the credential scanner fires on a planted signing identity');
 
-  // Every secret the workflow names must be a `${{ secrets.NAME }}` reference,
-  // never a value. Today there are none, and that is asserted rather than
-  // assumed, so the day one is added it is added as a reference.
-  const wf = read(DMG_WORKFLOW);
-  const secretRefs = [...wf.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]);
-  const uncommented = stripYamlComments(wf);
-  eq([...uncommented.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]), [],
-     'the DMG workflow consumes ZERO secrets today (they appear only in comments as names)');
-  ok(secretRefs.length > 0, 'CONTROL — secret NAMES are documented in comments, so the matcher is live');
+  // Every secret the workflow names must be a `${{ secrets.NAME }}` reference, never a value, and only the names
+  // of desktop/signing/plan.mjs (v4.24.0). WHERE each one is read, and that the build without them is the old one,
+  // is test-desktop-signing.js's.
+  const { MAC_SECRETS, WIN_SECRETS } = await import('../desktop/signing/plan.mjs');
+  const known = [...Object.keys(MAC_SECRETS), ...Object.keys(WIN_SECRETS)];
+  const uncommented = stripYamlComments(read(DMG_WORKFLOW));
+  const named = [...new Set([...uncommented.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]))];
+  eq(named.filter((n) => !known.includes(n)), [], 'the DMG workflow reads no secret but those signing/plan.mjs names');
+  eq(known.filter((n) => !named.includes(n)), [], '...and every one of them');
+  ok(uncommented.split('\n').filter((l) => /secrets\./.test(l)).every((l) => /^\s+[A-Z_]+: \$\{\{ secrets\.[A-Z0-9_]+( != '')? \}\}$/.test(l)),
+     'every secret is read as an env value of one step, never inside a command line');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1533,10 +1537,9 @@ section('§10 main.js source scan, and what is NOT enforced');
       GitHub behaviour, asserted from documentation rather than measured. The
       durable fix is \`--workflow test.yml\` in scripts/release.js's watchCi,
       which is outside this change's scope.
-    · Whether \`osascript ... choose folder\` needs the apple-events
-      entitlement under a hardened runtime is INFERRED, not measured. The
-      entitlement is granted defensively.
-    · Signing, notarization, electron-updater, the app icon, and first-launch
+    · That the signed app gets by with allow-jit alone was tried with an ad hoc
+      signature (desktop/signing/dry-run.mjs), not with a certificate.
+    · Signing and notarization with a real certificate, electron-updater, the app icon, and first-launch
       adoption of an existing repo install are all out of scope and absent.
       The built .app carries only the linker's ad-hoc signature
       (TeamIdentifier not set), so \`spctl\` rejects it and another Mac needs

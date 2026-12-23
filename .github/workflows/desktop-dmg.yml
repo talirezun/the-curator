@@ -148,6 +148,8 @@ jobs:
       buildable: ${{ steps.check.outputs.buildable }}
       release: ${{ steps.kind.outputs.release }}
       version: ${{ steps.kind.outputs.version }}
+      mac_signing: ${{ steps.signing.outputs.mac_signing }}
+      win_signing: ${{ steps.signing.outputs.win_signing }}
     steps:
       - uses: actions/checkout@v5
       # RELEASE or REHEARSAL (header, section 4). `release` is true only for a
@@ -175,6 +177,26 @@ jobs:
               echo "The Windows jobs build and check version ${root_version} (package.json)."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Certificates: OFF until the secrets named in desktop/signing/plan.mjs exist. This job learns only WHETHER
+      # each one has a value, never the value. All of a system's names, or none: some of them stops the release,
+      # so it can never go out unsigned because one was forgotten. Off, every step below is as it always was.
+      - name: Are there certificates?
+        id: signing
+        env:
+          HAS_CSC_LINK: ${{ secrets.CSC_LINK != '' }}
+          HAS_CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD != '' }}
+          HAS_APPLE_ID: ${{ secrets.APPLE_ID != '' }}
+          HAS_APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD != '' }}
+          HAS_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
+          HAS_AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID != '' }}
+          HAS_AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID != '' }}
+          HAS_AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET != '' }}
+          HAS_AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT != '' }}
+          HAS_AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT != '' }}
+          HAS_AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE != '' }}
+          HAS_CURATOR_PUBLISHER: ${{ secrets.CURATOR_PUBLISHER != '' }}
+        run: node desktop/signing/plan.mjs
+
       - id: check
         run: |
           if [ -f desktop/package-lock.json ]; then
@@ -243,22 +265,15 @@ jobs:
       #
       # NO SIGNING OR NOTARIZATION CREDENTIALS APPEAR IN THIS FILE, and none
       # may ever be written here as a literal — this repository is PUBLIC.
-      # When signing lands it arrives as GitHub Actions secrets consumed by
-      # electron-builder's own environment variables, referenced by NAME only:
-      #
-      #     CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
-      #     CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-      #     APPLE_ID: ${{ secrets.APPLE_ID }}
-      #     APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-      #     APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      #
-      # Those secrets do not exist yet, and adding them is a decision for the
-      # packaging release, not a step someone copies out of a comment.
+      # The signed build is the step after this one. It takes the secrets by
+      # NAME, and runs instead of this step only when all of them exist
+      # (desktop/signing/README.md).
       #
       # The version comes from the git tag: desktop/package.json is pinned at
       # 0.0.0 on purpose so no one can ship a DMG whose version was hand-typed
       # and drifted from the release it claims to be.
       - name: Build DMG (ad-hoc signed, no Developer ID)
+        if: needs.gate.outputs.mac_signing != 'on'
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -269,6 +284,18 @@ jobs:
             --config electron-builder.yml \
             --config.extraMetadata.version="$VERSION" \
             --publish never
+
+      # Only with certificates: sign, notarise, staple and check, one command (desktop/signing/build.mjs).
+      - name: Build the DMGs signed and notarised by Apple
+        if: needs.gate.outputs.mac_signing == 'on'
+        working-directory: desktop
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: node signing/build.mjs
 
       # ── 1. THE RENAME, AND THE CHECK THAT IT WORKED ──────────────────────
       #
@@ -452,6 +479,44 @@ jobs:
           node scripts/release-downloads.js body --version "${TAG#v}" --out "$RUNNER_TEMP/release-body.md" --release-json "$RUNNER_TEMP/release-assets.json" --tags "$RUNNER_TEMP/tags.txt"
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release-body.md"
 
+  # A rehearsal tag (v4.25.0-signtest.1) with Apple's certificate there: build, sign, notarise and check, and keep
+  # the two DMGs for a try by hand. Publishes nothing. Without the certificate this job never runs.
+  mac-signing-rehearsal:
+    name: Rehearse the signed Mac build
+    needs: gate
+    if: needs.gate.outputs.buildable == 'true' && needs.gate.outputs.release != 'true' && needs.gate.outputs.mac_signing == 'on'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install app runtime dependencies (repo root)
+        run: npm ci --omit=dev
+
+      - name: Install Electron toolchain (desktop/)
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build the DMGs signed and notarised by Apple
+        working-directory: desktop
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: node signing/build.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-curator-signed-dmg-${{ github.ref_name }}
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
   # ═════════════════════════════════════════════════════════════════════════
   #  WINDOWS (header, section 4). Nothing above this line depends on anything
   #  below it.
@@ -505,10 +570,24 @@ jobs:
       # package.json on a rehearsal); afterPack refuses a version that differs
       # from package.json, and afterSign reads it back out of the exe.
       - name: Build the Windows installer (not signed)
+        if: needs.gate.outputs.win_signing != 'on'
         working-directory: desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx --no-install electron-builder --win --config electron-builder.yml "--config.extraMetadata.version=$env:VERSION" --publish never
+
+      - name: Build the Windows installer signed (Azure Artifact Signing)
+        if: needs.gate.outputs.win_signing == 'on'
+        working-directory: desktop
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          CURATOR_PUBLISHER: ${{ secrets.CURATOR_PUBLISHER }}
+        run: node signing/build.mjs
 
       - name: Check the installer's name against the updater's own matchers
         id: names
