@@ -3471,7 +3471,8 @@ function prjOverTime(read, panel) {
 let prjTimeKeys = new Map();
 
 let prjLive = null;       // home/pictures/live.js: a backup that goes, seen in How it travels
-function prjStopLive() { if (prjLive) { prjLive.stop(); prjLive = null; } }
+let prjNews = null;       // projects/pictures/news.js: what came since the last paint comes in softly
+function prjStopLive() { prjNews = null; if (prjLive) { prjLive.stop(); prjLive = null; } }
 
 /** What the pictures need beside the page's own model. */
 function prjProInput(read, m, s) {
@@ -3505,6 +3506,7 @@ async function prjLookAgain(changed, token) {
 function prjFollowLive(token) {
   if (prjLive) return;
   prjLive = { stop() {}, view: () => null };
+  import('./projects/pictures/news.js').then((mod) => { if (prjLive && isCurrentMount(token)) prjNews = mod.createNews(); }, () => {});
   import('./home/pictures/live.js').then((mod) => { if (isPro() && isCurrentMount(token)) prjLive = mod.watchLive(() => { if (isCurrentMount(token) && prjTab() === 'now') render(token, 'idle'); }, (c) => prjLookAgain(c, token)); else prjLive = null; }, () => { prjLive = null; });
 }
 /** Once per page element: the tabs, the time shown, the parts of the start, a sign of the time line. */
@@ -5592,7 +5594,7 @@ function wireProjects(token) {
   const more = document.getElementById('mem-more-idle');
   if (more && !more.__prjBound) { more.__prjBound = true; more.addEventListener('click', () => { state.sidebarAllIdle = true; const next = document.querySelectorAll('#sidebar [data-mem-project]'); const at = next.length; render(token); const row = document.querySelectorAll('#sidebar [data-mem-project]')[at]; if (row) row.focus(); }); }
   const page = document.querySelector('.prj-page');
-  if (page && prjPictures && isPro()) prjFollowLive(token);
+  if (page && prjPictures && isPro()) { prjFollowLive(token); if (prjNews) prjNews.after(page, [state.activeDomain, state.activeProject, prjTab(), prjDays(), !!prjPanel().at].join('/')); }
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
   prjWirePro(page, token);

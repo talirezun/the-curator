@@ -249,7 +249,7 @@ export const MARKER_WORDS = Object.freeze({
     'Backing up…', 'Being refreshed…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Not connected in the terminal', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
+  'off': Object.freeze(['Off', 'Not set up', 'Set up later', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Not connected in the terminal', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',
     // v4.18.0 (contract §1.1): task states — nothing started / stopped on purpose.
     // 'To do' has ONE meaning (a task state); Setup still says 'Needs you'.
     'To do', 'Canceled',

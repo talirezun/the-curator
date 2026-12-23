@@ -8,7 +8,7 @@
  *     heading, no wire through a card it does not lead to, nothing scrolls sideways
  *   C a backup that goes (its steps given by hand): the runner on its wire only while its step travels, as on Backup;
  *     nothing at rest is animated; reduced motion stands still
- *   D left alone the pictures ask nothing; Default never loads them
+ *   D left alone the pictures ask only for the change marks (shared/live-marks.js); Default never loads them
  *
  *   node scripts/e2e-home-pictures.mjs [--shots <dir>]
  */
@@ -157,7 +157,7 @@ try {
   await open(); await delay(1500);
   await page.evaluate(() => { window.__asked.length = 0; }); await delay(6000);
   const asked = await page.evaluate(() => window.__asked.filter((u) => !/^\/api\/(sync|version)/.test(u)));
-  step('left alone, the pictures ask nothing', !asked.length, asked);
+  step('left alone, the pictures ask for nothing but the change marks', asked.every((u) => /\/api\/presence\/marks$/.test(String(u && u.url || u))), asked);
   const errs = await page.evaluate(() => window.__err);
   step('no error on the page', !errs.length, errs);
   await open('off');

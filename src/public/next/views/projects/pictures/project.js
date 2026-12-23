@@ -34,14 +34,14 @@ export function computerLineHtml(c) {
   const n = 1 + (Array.isArray(c.others) ? c.others.filter((o) => o && o.name).length : 0);
   return '<p class="pp-here">' + icon('computer', { size: 14 }) + '<span>This computer: <strong>' + esc(name) + '</strong></span>'
     + linkButton({ label: RENAME, id: 'prj-rename-computer', attrs: { 'data-pp-act': 'rename', 'aria-haspopup': 'dialog', 'aria-label': RENAME + ' this computer: ' + name } })
-    + (n > 1 ? linkButton({ label: fmtCount(n) + ' computers ›', id: 'prj-computers', attrs: { 'data-pp-act': 'computers', 'aria-label': fmtCount(n) + ' computers: open Backup' } }) : '') + '</p>';
+    + (n > 1 ? linkButton({ label: fmtCount(n) + ' computers', id: 'prj-computers', attrs: { 'data-pp-act': 'computers', 'aria-label': fmtCount(n) + ' computers: open Backup' } }) : '') + '</p>';
 }
 
 /** Which tab answers a need: an agent's own setup stands in its row; what they read, there; anything else is this project's. */
 function placed(m, x) {
   const plan = !!(m.tasks && m.tasks.on === true);
   const drawn = new Set(!plan && !m.rail && m.last ? (x.picks || []).filter((p) => p.kind === 'needs-you' && p.door).map((p) => p.id) : []);
-  const inTable = new Set(((x.agents && x.agents.grid && x.agents.grid.rows) || []).filter((r) => r.cells && r.cells.here && r.cells.here.kind === 'needs-you' && r.cells.here.door).map((r) => r.id));
+  const inTable = new Set(((x.agents && x.agents.grid && x.agents.grid.rows) || []).filter((r) => r.cells && r.cells.here && r.cells.here.kind === 'needs-you').map((r) => r.id));
   const read = []; const now = [];
   // Said once: in the agent's row of the picture it stands in, and in the table of the tab Agents.
   for (const n of needsOf(m)) { if (/^kit:/.test(String(n && n.id))) read.push(n); else if (n && n.tool && drawn.has(n.tool) && inTable.has(n.tool)) continue; else now.push(n); }

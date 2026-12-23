@@ -119,8 +119,8 @@ const pageOf = (m, x) => PG.projectPage({ title: 'p', domain: 'work', project: '
 {
   const c = { thisComputer: { name: 'Studio <Mac>' }, others: [{ name: 'Mac mini' }, { name: '' }, { name: 'PC' }] };
   const h = PJ.computerLineHtml(c);
-  ok(/This computer: <strong>Studio &lt;Mac&gt;<\/strong>/.test(h) && /data-pp-act="rename"/.test(h) && />3 computers ›</.test(h) && /data-pp-act="computers"/.test(h), '★ under the title: this computer, Rename, and how many there are, a press to Backup');
-  ok(!/computers ›/.test(PJ.computerLineHtml({ thisComputer: c.thisComputer, others: [] })) && PJ.computerLineHtml(null) === '', 'one computer: no number; not read: nothing');
+  ok(/This computer: <strong>Studio &lt;Mac&gt;<\/strong>/.test(h) && /data-pp-act="rename"/.test(h) && />3 computers</.test(h) && /data-pp-act="computers"/.test(h), '★ under the title: this computer, Rename, and how many there are, a press to Backup');
+  ok(!/\d computers/.test(PJ.computerLineHtml({ thisComputer: c.thisComputer, others: [] })) && PJ.computerLineHtml(null) === '', 'one computer: no number; not read: nothing');
 }
 {
   for (const [tab, must] of [['now', ['The last handoff', 'Who can continue on this computer', 'Handoffs, last 7 days', 'How it travels', 'Earlier work (49)', 'Every save']], ['agents', ['Which agent can continue here', 'On this project, here', 'What they follow', 'Instruction files', 'Skills']], ['read', ['What an agent gets at its start', 'Brief', 'your standing instructions, 3 words', '≈ 7.6k', 'Only when needed', 'left for the work', 'Change window or budget…', 'Edit the brief']]]) {
@@ -150,6 +150,20 @@ section('§6 hostile');
   const es = savesAnswer('day'); es.saves[0].headline = '"><img src=x>'; es.saves[0].label = '<b>evil';
   const h = B.whoBuildsHtml(panelOf(evil)) + OT.overTimeHtml({ model: OT.overTimeModel(null, { ...side, machineName: () => '<i>pc', saves: es }) }) + TR.howItTravelsHtml({ ...way, here: { name: '<img src=y>' } }, { domain: 'd', project: 'p' }) + C.whoCanContinueHtml({ last: { ...last, headline: '<img src=z>' }, picks });
   ok(!/<img|<script|<b>evil|<i>pc/.test(h), '★ titles, headlines, names of agents and computers are text');
+}
+section('§6 what is new comes in softly, once');
+{
+  const { createNews } = await import(V + 'pictures/news.js');
+  const box = (text) => ({ textContent: text });
+  const page = (o) => ({ querySelectorAll: (sel) => (sel === '.pp-dot' ? (o.dots || []).map(([id, t]) => ({ id, parentElement: box(t) })) : /kit-ho-title/.test(sel) ? [box(o.title)]
+    : /data-task\]/.test(sel) ? (o.tasks || []).map(([t, st]) => ({ dataset: { task: t, taskState: st } })) : /kit-tab-state/.test(sel) ? [{ textContent: o.tab, closest: () => ({ dataset: { kitTab: 'now' } }) }]
+    : sel === '.pp-sign.is-live' ? (o.live || []).map((t) => ({ textContent: t, closest: () => null })) : []) });
+  const seen = []; let alive = 0; const nw = createNews({ show: (el) => seen.push(el.textContent || el.dataset.task), alive: () => { alive++; } });
+  const base = { dots: [['prj-save-a', 'CA11']], title: 'One', tasks: [['T-001', 'in-progress']], tab: 'Last one 3 min ago' };
+  ok(nw.after(page(base), 'k') === 0 && nw.after(page({ ...base, tab: 'Last one 4 min ago' }), 'k') === 0, 'the first paint, and a minute that passed, are no news');
+  ok(nw.after(page({ ...base, dots: [['prj-save-a', 'CA12'], ['prj-save-b', 'CX1']], title: 'Two', tasks: [['T-001', 'merged']], live: ['CX'] }), 'k') === 4 && seen.join() === 'CA12,CX1,Two,T-001' && alive === 1, '★ a save, its number, the headline and a task’s state come in; an agent in use breathes', [seen, alive]);
+  ok(nw.after(page({ ...base, title: 'Else' }), 'other') === 0, 'another project, tab or range is no news');
+  nw.reset(); nw.after(page({ ...base, tab: '2 of 4 checking…' }), 'k'); ok(nw.after(page({ ...base, tab: '2 of 4 can continue' }), 'k') === 0, 'a check that ended is no news');
 }
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

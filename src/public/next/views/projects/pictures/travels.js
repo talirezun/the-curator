@@ -14,7 +14,10 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const arr = (v) => (Array.isArray(v) ? v : []);
 const said = (w) => (typeof w === 'string' ? w : w && typeof w === 'object' ? str(w.simple) || str(w.pro) : '');
-const ICON = { curator: 'curator', git: 'git', here: 'computer' };
+const ICON = { curator: 'curator', backup: 'sync', git: 'git', here: 'computer' };
+/** The server's names of what travels, in the words of this page. */
+const WORD = { foundations: 'documents', Tasks: 'plan' };
+const carried = (l) => arr(l.carries).map((w) => WORD[w] || w).join(', ');
 /** What arrived longer ago than this has made its journey before the page was opened. */
 const NEWS_MS = 2 * 60 * 1000;
 
@@ -51,12 +54,13 @@ export function howItTravelsHtml(m, o = {}) {
     const run = live && live.run ? live.run : !broken && Number.isFinite(at) && now - at < NEWS_MS ? { icon: 'handoff', how: 'there', n: at } : undefined;
     const line = l.route === 'here' ? '<span class="pp-line is-here"></span>'
       : '<span class="pp-line">' + routeHtml({ id: 'pp-way-' + (l.id || l.route), dir: 'h', state: broken ? 'bad' : off ? 'dim' : l.route === 'git' ? '' : 'lit', run }) + (str(l.through) ? '<em>' + esc(l.through) + '</em>' : '') + '</span>';
-    const right = live && live.words ? live.words : words || (l.moved && said(l.moved.what) ? said(l.moved.what) + (Number.isFinite(at) ? ', ' + (fmtAgeSkew(l.moved.at, now) || '') : '') : l.route === 'here' ? 'stays here' : '');
-    return '<li class="pp-way" data-lane="' + esc(l.id || l.route) + '" data-state="' + (broken ? 'broken' : off ? 'off' : 'ok') + '">' + optionButton({ cls: 'pp-way-b', id: 'prj-way-' + (l.id || l.route), extra: goes(l, o) + ' aria-label="' + esc([title, arr(l.carries).join(', '), right].filter(Boolean).join(': ') + (l.route === 'git' && !l.fix ? '. See what the agents follow' : '. Open it in Setup')) + '"', inner: ''
-      + '<span class="pp-way-n">' + icon(ICON[l.route], { size: 15 }) + '<span><strong>' + esc(title) + '</strong><small>' + esc(arr(l.carries).join(', ')) + '</small></span></span>' + line
+    const right = live && live.words ? live.words : words || (l.moved && said(l.moved.what) ? said(l.moved.what) + (Number.isFinite(at) ? ', ' + (fmtAgeSkew(l.moved.at, now) || '') : '') : l.route === 'here' ? 'stays here' : l.route === 'git' ? 'by you or your agent' : '');
+    return '<li class="pp-way" data-lane="' + esc(l.id || l.route) + '" data-state="' + (broken ? 'broken' : off ? 'off' : 'ok') + '">' + optionButton({ cls: 'pp-way-b', id: 'prj-way-' + (l.id || l.route), extra: goes(l, o) + ' aria-label="' + esc([title, carried(l), right].filter(Boolean).join(': ') + (l.route === 'git' && !l.fix ? '. See what the agents follow' : '. Open it in Setup')) + '"', inner: ''
+      + '<span class="pp-way-n">' + icon(ICON[l.id] || ICON[l.route], { size: 15 }) + '<span><strong>' + esc(title) + '</strong><small>' + esc(carried(l)) + '</small></span></span>' + line
       + '<span class="pp-way-s">' + (broken ? '<i class="kit-lane-need" aria-hidden="true"></i>' : '') + esc(right) + '</span>' }) + '</li>';
   };
-  const note = said(m.appClosedNote);
+  // The other computers' ages stand under their names: the note's first sentence only.
+  const note = (/^[^.]+\./.exec(said(m.appClosedNote)) || [''])[0];
   return '<section class="pp-travel" aria-labelledby="prj-travel-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-travel-h">How it travels</h2></div><div class="prj-card pp-ways">'
     + '<div class="pp-pcs">' + pc(m.here, false) + '<span class="pp-pcs-r">' + arr(m.others).map((c) => pc(c, true)).join('') + '</span></div><ul>' + arr(m.lanes).map(way).join('') + '</ul>' + (note ? '<p class="prj-sub">' + esc(note) + '</p>' : '') + '</div></section>';
 }

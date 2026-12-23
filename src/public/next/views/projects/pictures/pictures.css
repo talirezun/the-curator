@@ -42,7 +42,7 @@
 .pp-lane-n { display: flex; flex-direction: column; min-width: 0; padding-right: var(--space-5); overflow-wrap: anywhere; }
 .pp-lane-n strong { color: var(--text); font-weight: var(--weight-semibold); }
 .pp-lane-n small { color: var(--text-3); font: var(--type-body-sm); }
-.pp-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-height: 56px; }
+.pp-cell { position: relative; align-self: start; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); min-height: 56px; }
 .pp-cell::before { content: ""; position: absolute; left: 0; right: 0; top: 17px; border-top: 1px dashed var(--border-strong); }
 .pp-dot { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--surface-raised); color: var(--text); font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono); cursor: pointer; transition: border-color var(--t-state); }
 .pp-dot:hover { border-color: var(--brain, var(--accent)); }
