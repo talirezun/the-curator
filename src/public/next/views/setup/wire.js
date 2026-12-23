@@ -51,6 +51,7 @@ import { setupFigure, shouldAutoOpen, planModel, allItems, OVERVIEW_POLL_MS, ove
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
 import { TEAM_SETUP, SKILLS_BOTH_NOW, refusalWords as plainRefusal } from '../../shared/words.js';
+import { softIn } from '../../shared/row-motion.js';
 import { askForFolder, folderSaid } from './flows/knowledge-folder.js';
 import { nameBeside, placeSign, setPlaces } from '../../shared/agent-place.js';
 import { FLOWS, pageDoorOf, PAGE_DOOR_FLOWS, LANE_CARD } from './flows/index.js';
@@ -1677,6 +1678,8 @@ function render() {
   // The row of the place, and after a turn the open step, are in sight.
   const show = S.moved && S.form ? el0(rowId(S.row)) : turned && S.flow && !S.form ? d.querySelector('.su-flow') : null;
   if (show && typeof show.scrollIntoView === 'function') show.scrollIntoView({ block: 'nearest' });
+  // Another page of Setup comes in softly, as a tab's panel does.
+  if (S.moved) softIn(S.form ? d.querySelector('.su-dw') : d.querySelector('.su-body'));
   S.moved = false;
   // v4.21.1: what the press answered (common.js TELL) is in sight, once, when it is new.
   const told = [...d.querySelectorAll('.su-flow [data-su-tell]')].map((t) => t.getAttribute('data-su-tell') || t.textContent).join('\n');

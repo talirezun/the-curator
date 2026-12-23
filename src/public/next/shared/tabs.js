@@ -52,7 +52,7 @@
 import { fmtCount } from './format.js';
 import { icon } from './icons.js';
 import { count as countMark } from './labels.js';
-import { reducedMotion, tokenMs, tokenEase } from './row-motion.js';
+import { reducedMotion, softIn, tokenMs, tokenEase } from './row-motion.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -209,10 +209,7 @@ const plate = {
   },
   /** The part below comes in softly, once, after the page drew it. */
   arrive(btn) {
-    const panel = glide && typeof document !== 'undefined' && document.getElementById ? document.getElementById(btn.getAttribute('aria-controls')) : null;
-    if (!canMove(panel)) return;
-    const ms = tokenMs('--dur-slow', 240);
-    if (ms > 0) panel.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: ms, easing: tokenEase() });
+    if (glide && typeof document !== 'undefined' && document.getElementById) softIn(document.getElementById(btn.getAttribute('aria-controls')));
   },
   /** A strip that was painted again while its plate was on the way. */
   resume(root) {
