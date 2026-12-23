@@ -20,9 +20,15 @@
  * Mutations (restore by file copy, shasum): MAP_CAPS.computerCards 2 → 9; the taken-door filter in
  * page.js removed; a harness's live word put on the harnesses node; PRESENCE_CAPS.rows 4 → 99.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+// An empty user-data folder of its own, BEFORE the app's modules load: §6 reads the phone settings, and in a
+// checkout somebody works in that was the person's real file (v4.22.0's release stopped on it).
+const { removeOnExit } = createRequire(import.meta.url)('./test-helpers/own-temp.cjs');
+process.env.CURATOR_TEST_USER_DATA_DIR = removeOnExit(mkdtempSync(path.join(tmpdir(), 'curator-home-map-')));
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MM = await import('../src/public/next/views/home/map-model.js');
 const { mapHtml } = await import('../src/public/next/views/home/map.js');
