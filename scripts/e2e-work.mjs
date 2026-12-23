@@ -195,6 +195,28 @@ try {
     await page.evaluate(() => { window.__work.disposeWork(); window.dispatchEvent(new Event('focus')); document.dispatchEvent(new CustomEvent('curator:changed')); }); await delay(600);
     step('a page that left asks nothing', (await asked()) === a0);
   }
+  else {
+    // On Home itself: every reading of the app, not only this page's.
+    await page.evaluate(() => { const of = window.fetch; window.__all = []; window.fetch = (u, o) => { const m = (o && o.method) || 'GET'; if (m === 'GET') window.__all.push(new URL(String(u && u.url ? u.url : u), location.href).pathname + new URL(String(u && u.url ? u.url : u), location.href).search); return of(u, o); }; });
+    const all = () => page.evaluate(() => { const l = window.__all; window.__all = []; return l; });
+    // The rail asks for Backup's state by itself at every focus (app.js, as before); it is not Home's.
+    const twice = (l) => l.filter((u, i) => !u.startsWith('/api/sync/') && l.indexOf(u) !== i);
+    await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new CustomEvent('curator:changed')); setTimeout(() => window.dispatchEvent(new Event('focus')), 60); }); await delay(2500);
+    let l = await all();
+    step('Home and this page together: coming back asks each thing once', l.filter((u) => u.startsWith('/api/work')).length === 1 && !twice(l).length, { twice: twice(l), l });
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); }); await delay(2500);
+    l = await all();
+    step('…and nothing at all while the window is hidden', !l.length, l);
+    await page.evaluate(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); }); await delay(1500); await all();
+    for (let i = 0; i < 3; i++) { await pressAt('#rail-pro-switch'); await until('Default Home', () => !!document.querySelector('.hm-page') && !document.querySelector('.wk-page')); await delay(700); if (i < 2) { await pressAt('#rail-pro-switch'); await until('Pro Home', () => !!document.querySelector('.wk-page') && !document.querySelector('.hm-page')); await delay(700); } }
+    await all();
+    await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new CustomEvent('curator:changed')); }); await delay(2000);
+    l = await all();
+    const left = await page.evaluate(() => ({ work: document.querySelectorAll('.wk-page, [data-wk-act], #wk-range').length, menus: document.querySelectorAll('.lb-menu, .lb-list').length, homes: document.querySelectorAll('.hm-page').length }));
+    step('Pro switched on and off three times leaves nothing behind: no part of its page, no reading of its own, one Home', !left.work && !left.menus && left.homes === 1 && !l.some((u) => u.startsWith('/api/work')) && !twice(l).length, { left, twice: twice(l), l });
+    await pressAt('#rail-pro-switch'); await until('Pro Home', () => !!document.querySelector('.wk-page')); await delay(900);
+    step('and on again it is there with one reading', (await all()).filter((u) => u.startsWith('/api/work')).length === 1);
+  }
   const git = await (await fetch(N.origin + '/api/diagnostics/spawns')).json();
   step('no git was started by the save history', !JSON.stringify(git).includes('work-history'), git);
   const T = await world('thin'); kids.push(T.child);

@@ -83,7 +83,7 @@ export function dayHtml(d, { all = false } = {}) {
   const first = d.range === 'day' ? d.firstDay : d.days[0];
   const n = d.list.total;
   return '<section class="wk-card wk-list" id="wk-day-panel"' + (d.range === 'day' ? ' aria-labelledby="wk-day-h"' : tabPanelAttrs('wk-day', d.day).replace(/ id="[^"]*"/, '')) + '>'
-    + '<header class="wk-list-head"><h2 id="wk-day-h">' + esc(WM.dayWords(d.day)) + '</h2>' + step(-1, '‹', 'The day before', d.day <= first) + step(1, '›', 'The day after', d.day >= d.today)
+    + '<header class="wk-list-head"><h2 id="wk-day-h" tabindex="-1">' + esc(WM.dayWords(d.day)) + '</h2>' + step(-1, '‹', 'The day before', d.day <= first) + step(1, '›', 'The day after', d.day >= d.today)
     + '<span class="wk-n">' + (!n ? '' : shown.length < n ? fmtCount(shown.length) + ' of ' + WM.saves(n) : WM.saves(n)) + '</span></header>'
     + (n ? '<ul class="wk-saves">' + shown.map(saveHtml).join('') + '</ul>' : '<p class="wk-empty">No saves on this day.</p>')
     + (shown.length < list.length ? '<p class="wk-more">' + button({ kind: 'quiet', size: 'sm', label: 'Show ' + (list.length < n ? 'the newest ' : 'all ') + WM.saves(list.length), id: 'wk-all', attrs: { 'data-wk-act': 'all' } }) + '</p>' : '') + '</section>';
