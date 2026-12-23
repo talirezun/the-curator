@@ -138,13 +138,13 @@ function indexDriftSentence(drift) {
   const what = missing
     ? `index.md is missing ${missing} page${missing === 1 ? '' : 's'}${stale ? ` and has ${stale} row${stale === 1 ? '' : 's'} for pages that no longer exist` : ''}`
     : `index.md has ${stale} row${stale === 1 ? '' : 's'} for pages that no longer exist`;
-  return ` ${what} — the user rebuilds it in the app (Domains › Wiki health › Rebuild index, previewed first); ` +
+  return ` ${what} — the user rebuilds it in the app (Your brain › the domain › Health › Rebuild index, previewed first); ` +
     `it cannot be fixed over MCP. Until then use get_index with view: "pages" for a complete page list.`;
 }
 
 /** The app-only refusal sentence, shared by error and report. */
 const INDEX_DRIFT_APP_ONLY =
-  'Rebuilding index.md is done by the user in the app (Domains › Wiki health › Rebuild index), which previews ' +
+  'Rebuilding index.md is done by the user in the app (Your brain › the domain › Health › Rebuild index), which previews ' +
   'the change before writing. It is not fixable over MCP.';
 
 // ── fix_wiki_issue ───────────────────────────────────────────────────────────

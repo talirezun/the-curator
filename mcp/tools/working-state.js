@@ -2085,7 +2085,7 @@ function fitTeamText(out) {
       for (const t of (o.agents || []).flatMap((a) => a.tasks || [])) if (t.reviewed && over() > 0) { delete t.reviewed; trimmed.push(`${t.id} reviewed`); }
     }
   }
-  if (trimmed.length) o.trimmed = { note: 'Cut so this reply fits. Your person sees all of it on the Tasks tab in The Curator.', what: [...new Set(trimmed)].slice(0, 40) };
+  if (trimmed.length) o.trimmed = { note: 'Cut so this reply fits. Your person sees all of it on the project’s page in The Curator.', what: [...new Set(trimmed)].slice(0, 40) };
 }
 
 /** The Team project's clause of `report`: The Curator's own words, with ids, counts and GitHub logins only. */
