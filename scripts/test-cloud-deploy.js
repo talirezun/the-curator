@@ -456,7 +456,7 @@ section('§6  remove leaves nothing');
   ok(gitCalls.some((a) => a.join(' ') === 'update-ref -d refs/heads/curator-cloud'), 'and its local ref');
   ok(!existsSync(paths.getCloudAdminSecretPath()) && !existsSync(paths.getCloudPublishedPath()), 'this computer: no key, no publish record');
   ok(CC.readCloudSettings().on === false && CC.cloudPublishEnabled() === false && CC.cloudNodeState().setUp === false, 'settings say off (a newer file wins on every computer)');
-  ok(r.byHand.map((x) => x.id).join() === 'github-token,claude,chatgpt' && r.byHand.every((x) => /^https:\/\//.test(x.link)), 'three links for what only the person can do (ChatGPT too, WP8 W20)');
+  ok(r.byHand.map((x) => x.id).join() === 'github-token,cloudflare-token,claude,chatgpt' && r.byHand.every((x) => /^https:\/\//.test(x.link)), 'four links for what only the person can do (ChatGPT too, WP8 W20; the Cloudflare tokens, v4.24.0)');
   // Partial: the branch cannot be deleted now.
   reset();
   await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });

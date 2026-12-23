@@ -47,10 +47,11 @@ function stub() {
   const address = 'https://curator-a1b2c3.example.workers.dev/mcp';
   window.fetch = async (u, i = {}) => {
     const p = new URL(typeof u === 'string' ? u : u.url, location.href).pathname;
-    if (p === '/api/cloud/status') return J({ ok: true, setUp: X.setUp, before: { backup: true, onGitHub: true, backedUp: true }, readToken: true, domainsHere: ['early-computing'], domains: ['early-computing'], adminHere: true, address, tokenLink: '', running: X.running ? { kind: X.kind || 'deploy', steps: X.running } : null, last: null });
+    if (p === '/api/cloud/status') return J({ ok: true, setUp: X.setUp, before: { backup: true, onGitHub: true, backedUp: true }, readToken: true, domainsHere: ['early-computing'], domains: ['early-computing'], adminHere: true, address, tokenLink: '', tokenKept: X.kept || null, updateAvailable: X.older === true, worker: 'curator-a1b2c3', deployedVersion: '5', deployedAt: '2026-12-20T09:42:00Z', running: X.running ? { kind: X.kind || 'deploy', steps: X.running } : null, last: null });
     if (p === '/api/cloud/check') { X.checks = (X.checks || 0) + 1; return J({ ok: true, version: '5', ...(X.server || {}), asOf: new Date().toISOString(), lastAskedAt: X.asked, codeActive: X.codeActive !== false, apps: X.apps }); }
     if (p === '/api/cloud/deploy') { X.posts++; const out = await new Promise((r) => { X.hold = r; }); X.running = null; if (out.address) X.setUp = true; return J(out, out.ok ? 200 : 422); }
-    if (p === '/api/cloud/update') { const out = await new Promise((r) => { X.hold = r; }); X.running = null; return J(out); }
+    if (p === '/api/cloud/forget-token') { X.kept = null; return J({ ok: true }); }
+    if (p === '/api/cloud/update') { X.posts++; const out = await new Promise((r) => { X.hold = r; }); X.running = null; return J(out); }
     if (p === '/api/cloud/pairing-code') return J({ ok: true, code: '48217730', expiresAt: new Date(Date.now() + 6e5).toISOString() });
     if (p === '/api/github-access/refresh') return J({ ok: true, rows: [{ id: 'phone', kind: 'phone', saved: true, state: 'ok', owner: 'demo', repos: [] }] });
     return real(u, i);
@@ -185,17 +186,56 @@ try {
     await X(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'claude-code' } }))); await delay(400);
     await X(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'phone', flow: 'phone' } })));
     await press('su-ph-update'); await type('su-ph-cf-token', CF); await press('su-ph-update-go');
-    await X(() => { window.__x.running = ['token', 'account', 'upload', 'secrets', 'check'].map((id) => ({ id, words: id === 'check' ? 'Checking that it answers' : id, state: id === 'check' ? 'doing' : 'done', ...(id === 'check' ? { tries: 4, asking: false, switching: true } : {}) })); });
-    await until('the words', () => /still switching over/.test((document.querySelector('.su-ph-progress') || {}).textContent || ''));
-    const g = await X(() => { const a = [...document.querySelectorAll('#su-ph-cf-3 .su-gs-then')].pop().getBoundingClientRect(); const l = document.querySelector('.su-ph-progress'); l.scrollIntoView({ block: 'center' }); const b = l.getBoundingClientRect(); const a2 = [...document.querySelectorAll('#su-ph-cf-3 .su-gs-then')].pop().getBoundingClientRect(); return { gap: Math.round(b.top - a2.bottom), h: a.height, side: document.documentElement.scrollWidth <= innerWidth }; });
-    step('the text of step 3 keeps its space to the line below it', g.gap >= 12 && g.side, g); await shot(pic + '-waiting');
+    const up = (n, state, extra) => X(([a, b, c]) => { window.__x.running = ['token', 'account', 'upload', 'secrets', 'check'].map((id, i) => ({ id, state: i < a ? 'done' : i === a ? b : 'waiting', ...(i === a ? c : {}) })); }, [n, state, extra || {}]);
+    await up(2, 'doing'); await line('Sending the new version'); await delay(400);
+    let g = await X(motion);
+    step('the new version travels, only the server is made new, the words are in sight', g.runners === 1 && g.running >= 2 && fits(g) && await X(() => document.querySelectorAll('.kl-layer.is-done').length === 3 && document.querySelectorAll('.kl-layer.is-doing').length === 1), g); await shot(pic + '-sending');
+    await up(4, 'doing', { tries: 4, asking: false, switching: true });
+    await line('still switching over'); await delay(300);
+    g = await X(motion);
+    step('Cloudflare switches over: said, and between two askings nothing travels', g.runners === 0 && fits(g), g); await shot(pic + '-waiting');
     await X(() => { window.__x.server = { version: '4', switching: true, updateAvailable: false }; window.__x.hold({ ok: true, pending: true, words: 'w', fix: 'f', steps: [] }); });
     await has('su-ph-recheck'); await delay(300); await shot(pic + '-pending');
     const q = await X(() => { const f = document.querySelector('#setup-dock .su-flow'); return { text: /has not switched over to it yet; nothing is wrong/.test(f.textContent), red: !!f.querySelector('[role="alert"], .su-refusal'), upd: !!document.getElementById('su-ph-update') }; });
     step('not switched yet: in words, no red, no Update beside Check again', q.text && !q.red && !q.upd, q);
     const n = await X(() => window.__x.checks); await X(() => { window.__x.server = null; }); await press('su-ph-recheck');
-    await until('updated', () => /Your server is updated/.test(document.querySelector('#setup-dock .su-flow').textContent));
+    await until('updated', () => /Your server is up to date and answers/.test(document.querySelector('#setup-dock .su-flow').textContent));
     step('Check again asks once and says it is updated', await X((c) => window.__x.checks === c + 1 && !document.getElementById('su-ph-recheck'), n)); 
+  }
+
+  // v4.24.0: the Cloudflare token is kept on this computer: the card, ONE press, the picture, done; and the way out.
+  for (const [name, w, h, big, theme] of [['docked, light', 1440, 900, false, 'light'], ['docked, dark', 1440, 900, false, 'dark'], ['wide, light', 1440, 900, true, 'light'], ['375 px, dark', 375, 812, false, 'dark']]) {
+    console.log('\nAn update in one press: ' + name); const pic = 'one-press-' + name.replace(/[^a-z0-9]+/g, '-');
+    await page.setViewport(w, h, 2);
+    const first = async (kept) => {
+      await start(true); await X((t) => { document.documentElement.setAttribute('data-theme', t); }, theme);
+      await X((k) => { Object.assign(window.__x, { kept: k ? { since: '2026-12-23T10:00:00.000Z' } : null, older: true, kind: 'update', server: { version: '4', updateAvailable: true }, asked: new Date().toISOString() }); window.__x.apps.claude = { signedInAt: new Date(Date.now() - 6e4).toISOString(), askedAt: new Date().toISOString() }; window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; }, kept);
+      await wide(big);
+      await X(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'claude-code' } }))); await delay(400);
+      await X(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'phone', flow: 'phone' } })));
+      await has('su-ph-update'); await until('the answer', () => /Your server answers/.test(document.querySelector('#setup-dock .su-flow').textContent)); await delay(300);
+    };
+    const flat = () => X(() => { const f = document.querySelector('#setup-dock .su-flow'); const b = f.getBoundingClientRect(); return { side: document.documentElement.scrollWidth <= innerWidth, cut: [...f.querySelectorAll('.su-ph-new, .su-ph-addr, .su-ph-keep')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > b.right + 1 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.textContent.slice(0, 40)) }; });
+    // The first time: the form, with the tick.
+    await first(false); await shot(pic + '-0-none-kept'); await press('su-ph-update'); await type('su-ph-cf-token', CF); await delay(200);
+    let f = await flat(); step('the paste step with its tick: nothing cut', f.side && !f.cut.length && await X(() => document.getElementById('su-ph-keep-token').checked), f);
+    await X(() => document.getElementById('su-ph-keep-token').scrollIntoView({ block: 'center' })); await shot(pic + '-1-form');
+    await press('su-ph-keep-token'); await delay(200);
+    step('a real press on the tick takes it off, and the words follow', await X(() => !document.getElementById('su-ph-keep-token').checked && /so will the next one/.test(document.querySelector('#setup-dock .su-flow').textContent)), null);
+    // Every time after.
+    await first(true); f = await flat();
+    step('the card, the rows and the way out: nothing cut', f.side && !f.cut.length && await X(() => /Your server has a newer version/.test(document.querySelector('.su-ph-new').textContent) && !!document.getElementById('su-ph-forget')), f); await shot(pic + '-2-card');
+    const p0 = await X(() => window.__x.posts);
+    await press('su-ph-update'); await line('Starting');
+    await X(() => { window.__x.running = ['token', 'account', 'upload', 'secrets', 'check'].map((id, i) => ({ id, state: i < 2 ? 'done' : i === 2 ? 'doing' : 'waiting' })); });
+    await line('Sending the new version'); await delay(400);
+    const m = await X(motion);
+    step('one press: the picture is in sight and moves, with no form', m.seen && m.runners === 1 && fits(m) && await X((n) => window.__x.posts === n + 1 && !document.getElementById('su-ph-cf-token'), p0), m); await shot(pic + '-3-moving');
+    await X(() => { window.__x.server = null; window.__x.older = false; window.__x.running = null; window.__x.hold({ ok: true, version: '5', tokenKept: true, steps: ['token', 'account', 'upload', 'secrets', 'check'].map((id) => ({ id, state: 'done', ...(id === 'check' ? { tries: 2 } : {}) })) }); });
+    await until('done', () => /Your server is up to date and answers/.test(document.querySelector('#setup-dock .su-flow').textContent)); await delay(300);
+    f = await flat(); step('done: up to date, no card, nothing cut', f.side && !f.cut.length && await X(() => !document.querySelector('.su-ph-new') && !document.querySelector('.kl-live')), f); await shot(pic + '-4-done');
+    await press('su-ph-forget'); await until('deleted', () => /is deleted from this computer/.test(document.querySelector('#setup-dock .su-flow').textContent));
+    step('Stop keeping it: said, the row gone, Cloudflare’s page opened', await X(() => !document.getElementById('su-ph-forget') && window.__opened.join() === 'https://dash.cloudflare.com/profile/api-tokens'), await X(() => window.__opened)); await shot(pic + '-5-stopped');
   }
 
   // AN OUTCOME IS NEVER HIDDEN (v4.21.1): e2e-setup-outcome asks it of step 2, Update and Remove; step 3 is a picture, so it is asked here.

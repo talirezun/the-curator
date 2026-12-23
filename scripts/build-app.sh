@@ -22,8 +22,14 @@ property projectPath : "${INSTALL_DIR}"
 property nodeBin : "${NODE_PATH}"
 
 on doStart()
+    -- Make port 3333 free: only an earlier server of THIS install is ended, never another program
     try
-        do shell script "lsof -ti :3333 | xargs kill -9 2>/dev/null"
+        do shell script "/bin/bash " & quoted form of (projectPath & "/scripts/free-port.sh") & " 3333 " & quoted form of projectPath
+    on error msg number n
+        if n is 3 then
+            display dialog "The Curator could not start." & return & return & msg buttons {"OK"} default button 1 with icon stop
+            return
+        end if
     end try
     delay 0.5
     do shell script "export PATH=\"/usr/local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:\$PATH\"; cd " & quoted form of projectPath & " && nohup " & quoted form of nodeBin & " src/server.js >> /tmp/the-curator.log 2>&1 &"

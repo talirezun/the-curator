@@ -101,8 +101,8 @@ const PROBE = (file) => `
     appSupportWinNoEnv: p.getAppSupportDir({ ...W, env: {} }),
     logs: p.getLogsDir(), logsWin: p.getLogsDir(W), launcher: p.getMcpLauncherDir(),
     joined: p.userDataPath('a', 'b'), app: p.appPath('x', 'y'),
-    // v4.21.0 added '.cloud-admin.json' (Phone & web) on purpose; test-paths.js pins the full list.
-    creds: p.getCredentialFiles().filter((c) => c.rel !== '.cloud-admin.json'),
+    // v4.21.0 added '.cloud-admin.json' (Phone & web) and v4.24.0 '.cloud-token.json' on purpose; test-paths.js pins the full list.
+    creds: p.getCredentialFiles().filter((c) => c.rel !== '.cloud-admin.json' && c.rel !== '.cloud-token.json'),
     consts: [p.APP_SUPPORT_DIR_NAME, p.APP_LOGS_DIR_NAME, p.BUNDLE_MARKER_FILE, p.WINDOWS_APP_DIR_NAME],
   };
   for (const k of ['getCuratorConfigFile','getSyncConfigFile','getSyncGitDir','getSharedBrainConfigFile',

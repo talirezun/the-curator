@@ -1057,6 +1057,15 @@ export function getCloudAdminSecretPath() {
 }
 
 /**
+ * v4.24.0: the Cloudflare token of that server, when the person lets this
+ * computer keep it (an update is then one press). 0600, atomic, in the startup
+ * sweep. OUTSIDE `domains/`, never synced. Pure resolver.
+ */
+export function getCloudTokenPath() {
+  return userDataPath('.cloud-token.json');
+}
+
+/**
  * What this computer last published to the `curator-cloud` branch (the time of
  * the backup the index was built from). No secret. OUTSIDE `domains/`, this
  * computer only. Pure resolver.
@@ -1092,6 +1101,8 @@ export function getCredentialFiles() {
     { rel: '.knowledge-git/config',    abs: hostPath().join(getSyncGitDir(), 'config') },
     // v4.21.0 (Phone & web): the admin secret of this person's Cloudflare server.
     { rel: '.cloud-admin.json',        abs: getCloudAdminSecretPath() },
+    // v4.24.0: the Cloudflare token it keeps for the updates of that server.
+    { rel: '.cloud-token.json',        abs: getCloudTokenPath() },
     // The kept copies of a damaged settings file (v4.1.2, candidate audit N5):
     // `<file>.unreadable-<sha:12>` (config.js / sharedbrain-config.js
     // keepDamagedCopy) is a BYTE copy, so it holds the same keys and tokens.

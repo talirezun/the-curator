@@ -6,6 +6,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 
+import { labelOthersText } from '../shared-label.js';
 import { listDomainsDefinition,    listDomainsHandler }    from './domains.js';
 import { getIndexDefinition,       getIndexHandler }       from './index-tool.js';
 import { searchWikiDefinition,     searchWikiHandler }     from './search.js';
@@ -253,6 +254,7 @@ export function registerTools(server, storage) {
     let response;
     try {
       result = await tool.handler(args || {}, storage);
+      result = await labelOthersText(name, args, result);   // v4.24.0: whose words these are
       const text = enforceSizeLimit(name, result);
       response = { content: [{ type: 'text', text }] };
     } catch (err) {
