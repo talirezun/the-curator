@@ -198,8 +198,9 @@ try {
 
   // ── the presses of the header ────────────────────────────────────────────
   await page.evaluate(() => { window.__copied = ''; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
-  await press('#prj-copy-continue'); await delay(80);
-  step('Copy “continue” answers on the button and copies the prompt', await page.evaluate(() => document.getElementById('prj-copy-continue').getAttribute('data-prj-flash') === 'Copied ✓' && /exhibit-site/.test(window.__copied)), await page.evaluate(() => window.__copied));
+  await press('#prj-continue'); await delay(2500);
+  step('Continue… asks what should happen and with whom', await page.evaluate(() => /What should happen\?[\s\S]*With whom\?/.test((document.getElementById('reader-root') || {}).innerText || '')));
+  await press('[data-drawer-close]'); await delay(400);
   await press('#prj-task-fix-T-001'); await delay(80);
   step('Copy a reply carries the question to the agent that plans', /May I test on the real kiosk/.test(await page.evaluate(() => window.__copied)));
   await press('#prj-setup');

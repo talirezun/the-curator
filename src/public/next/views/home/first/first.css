@@ -1,0 +1,41 @@
+/* views/home/first: the first ten minutes (v4.24.0), and views/setup/proof: "See that it works". */
+.ft { margin: 0 0 24px; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); container-type: inline-size; }
+.ft-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ft-head h2 { margin: 0; font: 600 var(--text-lg)/1.3 var(--font-sans); color: var(--text); outline: none; }
+.ft-steps { display: grid; gap: 14px; margin: 14px 0 0; padding: 0; list-style: none; }
+.ft-step { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; }
+.ft-n { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border-strong); border-radius: 50%; font: 600 var(--text-sm)/1 var(--font-sans); color: var(--text-3); }
+.ft-step.is-now .ft-n { border-color: var(--accent); color: var(--accent); }
+.ft-step.is-done .ft-n { border-color: transparent; }
+.ft-body { display: grid; gap: 10px; min-width: 0; }
+.ft-body h3 { margin: 2px 0 0; font: 500 var(--text-md)/1.4 var(--font-sans); color: var(--text-2); }
+.ft-step.is-now h3 { font-weight: 600; color: var(--text); }
+.ft-body h3 small { font: var(--type-caption); color: var(--text-2); }
+.ft-line, .ft-links, .ft-hint{ margin: 0; line-height: 1.5; color: var(--text-2); }
+.ft-links small, .ft-hint { font: var(--type-caption); color: var(--text-2); }
+.ft-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ft-in { flex: 1 1 260px; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: 400 var(--text-md)/1 var(--font-sans); }
+.ft-in:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.ft-file { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ft-read { display: grid; gap: 6px; color: var(--text-2); }
+.ft-read progress { width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--surface-sunken); accent-color: var(--accent); }
+.ft-read progress::-webkit-progress-bar { background: var(--surface-sunken); }
+.ft-read progress::-webkit-progress-value { background: var(--accent); transition: width var(--dur-slower) var(--ease-out); }
+.ft-pages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ft-pages li { display: inline-flex; align-items: center; gap: 7px; padding: 3px 14px 3px 0; color: var(--text); }
+.ft-pages li svg { color: var(--accent); }
+.ft-pages li small { font: var(--type-caption); color: var(--text-2); }
+.ft-pages li.is-new { animation: ft-in var(--dur-slower) var(--ease-out); }
+.ft-q { flex: 1 1 260px; padding: 9px 12px; border-radius: var(--radius-md); background: var(--surface-sunken); color: var(--text); }
+@keyframes ft-in { from { opacity: 0; transform: translateX(-14px); } }
+
+.pf { display: grid; gap: 8px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.pf-h { margin: 0; font: 600 var(--text-md)/1.35 var(--font-sans); color: var(--text); }
+.pf-how, .pf-state { margin: 0; color: var(--text-2); }
+.pf-say { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sunken); }
+.pf-say q { flex: 1 1 auto; min-width: 0; color: var(--text); }
+.pf-state { display: flex; align-items: center; gap: 8px; }
+.pf-mk { position: relative; display: inline-grid; flex: none; border-radius: 50%; }
+.pf-state.is-working .pf-mk::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: var(--accent-tint-strong); animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
+.pf-state.is-ready { color: var(--text); font-weight: 600; animation: ft-in var(--dur-slower) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .ft-pages li.is-new, .pf-state.is-ready { animation: none; } .pf-state.is-working .pf-mk::after { animation: none; } }

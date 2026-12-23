@@ -12,7 +12,6 @@ import { copyPress } from '../../../shared/copy.js';
 import { isHidden } from '../../../shared/while-visible.js';
 import { drawerContent } from '../../../shared/drawer.js';
 import { renderMarkdown } from '../../../shared/markdown.js';
-import { continuePrompt } from '../model.js';
 import { tasksModel, taskDrawerParts } from '../tasks.js';
 import { openTaskPr, reducedMotion, tasksPath, pullCheckPath, readTasksAnswer } from '../tasks-wire.js';
 import { pageModel, lookOf } from './model.js';
@@ -130,7 +129,6 @@ export function mountAllProjects({ token, open }) {
     if (act === 'project') open(d, p, id ? { needs: true, task: id } : undefined);
     else if (act === 'task') openTask(d, p, id, b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'pr') openTaskPr(b.getAttribute('data-href') || '');
-    else if (act === 'copy') copyPress(b, continuePrompt(d, p));
     else if (act === 'replay') glide().catch(() => {});
     else if (act === 'again') look(true);
     else if (act === 'team') { const t = model && model.plans.find((x) => x.team); if (t) open(t.domain, t.project); }

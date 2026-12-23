@@ -19,6 +19,7 @@ import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { setupDoor, needSaid } from '../projects/doors.js';
 import { BRAIN_NAMES, needsCount, homeClearLine, NOT_NOW, LEVEL_TITLES, askerOf, unreadLine } from './model.js';
 import { CITES_MAX } from './carry.js';
+import { firstHost, needsBeside } from './first/page.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -225,7 +226,7 @@ function helloHtml() {
 export function homePageHtml(m) {
   return '<div class="hm-page">' + objectPage({
     title: 'Home', statusSentence: m.sentence || '',
-    body: '<div class="hm-body">' + nowHtml(m) + askHtml(m.ask) + carryHtml(m.carry) + (m.hello ? helloHtml() : '') + laterHtml(m) + '</div>',
+    body: '<div class="hm-body">' + (m.first ? firstHost() + needsBeside(m, nowHtml) : nowHtml(m)) + askHtml(m.ask) + carryHtml(m.carry) + (m.hello && !m.first ? helloHtml() : '') + laterHtml(m) + '</div>',
     after: footHtml(m),
   }) + '</div>';
 }

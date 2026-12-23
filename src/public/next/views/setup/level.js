@@ -16,6 +16,7 @@
 
 import { button } from '../../shared/button.js';
 import { notSentHtml } from './net.js';
+import { proofSlot } from './proof/model.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
@@ -109,7 +110,7 @@ export function doneLinesHtml(done) {
     markerShape(d.kind === 'error' ? 'error' : d.kind === 'undone' ? 'off' : 'ready', 14) + '<span>' + esc(d.text) + '</span>' +
     (d.runIds && d.runIds.length && d.kind !== 'undone'
       ? button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(d.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': d.id } }) : ''),
-    'status', ' data-su-done="' + esc(d.id) + '" data-never-pro')).join('');
+    'status', ' data-su-done="' + esc(d.id) + '" data-never-pro') + (d.proof ? proofSlot(d.proof) : '')).join('');
 }
 
 /** v4.19.0 (F18): why a press on another project's status left the panel where it is. The wire moves focus onto it, so a screen reader reads it at once. */
@@ -271,7 +272,7 @@ export function needCardHtml(n, x) {
     '<p class="su-card-k">' + (over ? marker('ready', { word: 'Done' }) : marker(n.markKind, { word: n.word })) + '</p>' +
     '<p class="su-card-t" id="su-need" tabindex="-1">' + esc(over && n.ended ? n.ended : n.title) + '</p>' +
     (n.done ? liveLine('su-card-ok', markerShape('ready', 14) + '<span>' + esc(n.done.text) + '</span>', 'status') +
-        (n.done.undo ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(n.done.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': n.done.id } }) + '</div>' : '')
+        (n.done.undo ? '<div class="su-card-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo-' + idOf(n.done.id), attrs: { 'data-su-act': 'undo-done', 'data-su-value': n.done.id } }) + '</div>' : '') + (n.done.proof ? proofSlot(n.done.proof) : '')
       : (over || !line ? '' : '<p class="su-card-s">' + esc(line) + '</p>') +
         (open ? '<div class="su-flow su-card-flow" data-su-flow="' + esc(x.flow || '') + '">' + x.flowHtml + '</div>'
           : '<div class="su-card-acts">' + button({ kind: 'primary', label: n.act.verb, asks: true, id: 'su-card-2-go', attrs: { 'data-su-act': 'need-open', 'data-su-value': n.key } }) + '</div>')) +

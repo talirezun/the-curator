@@ -70,6 +70,7 @@ export const FLOW_ARGS = Object.freeze({
   // v4.17.0 review M4: put back one of Setup's runs (the harness item's runs row).
   undo: { args: { runId: 'run', harness: 'harness' }, req: ['runId'] },
   // v4.18.0 (contract §7): "Orchestrate this project" — who plans, who builds.
+  prepare: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
   orchestrate: { args: { domain: 'slug', project: 'slug' }, req: ['domain', 'project'] },
   // v4.18.0 (P8b): Remove from this computer — opened only by the agent's own Setup item.
   remove: { args: { harness: 'harness' }, req: ['harness'] },
@@ -96,7 +97,7 @@ export const FLOW_SECTION = Object.freeze({
   'first-source': 'your-brain', 'chat-app': 'connect', 'api-key': 'get-started', 'knowledge-folder': 'get-started',
   'new-domain': 'your-brain', 'new-project': 'agents-brain', 'sb-join': 'team', 'sb-start': 'team', 'sb-invite': 'team',
   'sb-rotate': 'team', 'sb-leave': 'team', 'backup-disconnect': 'backup', 'github-token': 'github',
-  undo: 'connect', orchestrate: 'orchestrate', remove: 'connect', lane: 'backup',
+  undo: 'connect', orchestrate: 'orchestrate', prepare: 'agents-brain', remove: 'connect', lane: 'backup',
   team: 'agents-brain', 'team-join': 'team', 'team-leave': 'agents-brain', phone: 'connect',
 });
 

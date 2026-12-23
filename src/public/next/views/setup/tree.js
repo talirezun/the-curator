@@ -43,7 +43,7 @@ export const SECTION_OF = Object.freeze({ start: 'get-started', github: 'backup'
 const LOOK = Object.freeze({ start: { icon: 'key', brain: 'you' }, github: { icon: 'git', brain: '' }, team: { icon: 'team', brain: 'team' }, agents: { icon: 'agents', brain: 'agents' }, projects: { icon: 'project', brain: 'agents' } });
 
 /** What a flow without a title of its own is called as the page's title. */
-const FLOW_TITLES = Object.freeze({ folder: 'Project folder', skills: 'Curator skills', instructions: 'Agent instructions',
+const FLOW_TITLES = Object.freeze({ folder: 'Project folder', prepare: 'Prepare the folder', skills: 'Curator skills', instructions: 'Agent instructions',
   remove: LEVEL_TEXT.remove, lane: KEEP_COMPUTERS_IN_STEP, 'fix-all': LEVEL_TEXT.fixAll, 'backup-connect': 'Connect Backup', connect: 'Connect an agent harness',
   harness: 'Connect an agent harness', custom: 'Connect an agent harness', extension: 'Connect an agent harness', 'chat-app': AI_APPS.connect, undo: 'Undo' });
 export function flowTitle(f) {
