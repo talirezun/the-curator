@@ -150,33 +150,32 @@ These are status messages during the adding itself (not part of the report banne
 
 ## 16. Settings
 
-**Settings has four tabs: General · AI model & keys · Knowledge folder · Trash.** It holds preferences only. Nothing is connected here; [Setup](#5-first-run--the-setup-panel) does that.
+**Settings has three tabs: General · AI model & keys · Trash.** It holds preferences only. Nothing is connected here; [Setup](#5-first-run--the-setup-panel) does that, and the [knowledge folder](#knowledge-folder--where-your-domains-live) is in Setup too.
 
 <a id="every-section-is-the-same-shape"></a><a id="the-page-is-four-numbered-steps"></a>
 
 ### The page — one sentence and four tabs
 
-**Settings** is the gear at the bottom of the rail (**⌘,** in the Mac app). One sentence at the top says how this install stands: *"Up to date — v4.19.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash."* It may also say that an update waits, that an API key is missing, or that another model answers in place of yours.
+**Settings** is the gear at the bottom of the rail (**⌘,** in the Mac app). Each tab says its state under its name. A line under the title appears only when something needs you: an update that is ready, a missing API key, a model that does not answer.
 
 | Tab | What you find there |
 |---|---|
-| **General** | Updates, text size, the menu bar icon, the map, the domain your agents write to by default, the system check |
-| **AI model & keys** | Your API keys, the model that builds your knowledge, what Ask costs, spending limits |
-| **Knowledge folder** | Where your domains live |
+| **General** | **This app** (update, system check), text size, the menu bar icon, the map, the default domain |
+| **AI model & keys** | Your keys, the model that builds your wiki and the one that answers, spending |
 | **Trash** | What you deleted, until you restore it or delete it forever |
 
-Every tab has the same shape: a short heading for each part, and one card of rows under it. A row is a name, one line of detail, and one control at its right: a switch, a choice of a few options, a list, or a button. The **ⓘ** beside **Settings** says what the open tab is for, and an **ⓘ** beside a heading or a row explains that part. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
-
-**Settings is one version, the same for everyone** (the Pro switch changes Home only). The rarer things are in closed folds: **All models and spending limits** (AI model & keys) and **Every check** (General). Warnings, costs and results are always in sight.
+The ⓘ beside a heading or row explains that part. The page opens on the tab you used last.
 
 ### General — updates, appearance, Pro and the system check
 
 | Row | What it does |
 |---|---|
-| **This app › Software update** | Which version runs and whether a newer one exists, with **Check for updates**. While an update waits, the row shows only its install button. Its **ⓘ** is **Going back to an earlier version**. The end of its ⓘ says this install's facts (kind, version on disk and running, where updates come from) |
-| **Appearance** | **Text size**, **Map beside Ask** (**Auto · Full · Light · Off**, [§9](#how-much-the-map-draws-on-this-computer); its **ⓘ** says what each costs the computer) and **Menu bar icon** (**Tray icon** on Windows) |
-| **Agents › Default domain for agents** | [Below](#default-domain-for-writes) |
-| **Checks › System check** | **Run system check**, with its result under the row |
+| **This app › Software update** | *You have v4.24.0*, with **Check for updates**; a state appears only after a check. Its ⓘ is **Going back to an earlier version** |
+| **This app › System check** | **Run the check**, with its result under the row |
+| **Appearance** | **Text size**, **Map beside Ask** ([§9](#how-much-the-map-draws-on-this-computer)), **Menu bar icon** (**Tray icon** on Windows) and **Hide the Dock icon** |
+| **Default domain** | [Below](#default-domain-for-writes) |
+
+**Map beside Ask** choices: **Auto** (the full map, a simpler one while this computer is slow), **Full** (moves in 3D, uses the graphics card), **Light** (simpler, without glow), **Off** (no map).
 
 #### Appearance
 
@@ -191,7 +190,7 @@ The light and dark theme and **Pro** are on the rail. **Rename this computer** o
 
 It answers *is the app itself set up correctly?*, and when something fails, whether the cause is your setup or your AI provider.
 
-- **Run system check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. The row shows a summary and every check that failed or needs you; the fold **Every check** lists all of them.
+- **Run the check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. The row shows a summary and every check that failed or needs you; the fold **Every check** lists all of them.
 - **Verify AI connection** is on **AI model & keys**, under your keys: it makes one tiny paid call to your provider and asks first, with the price. It then says which model answered and how fast, or the exact error. That tells a wrong key from a provider that is down.
 
 > **Mac app:** the **Git** row says *Not required by this build* and does not warn when `git` is missing, but **Backup needs it**. If Backup fails on a computer that never had developer tools, look there first ([§18](#18-troubleshooting)).
@@ -372,11 +371,11 @@ A comparison estimates its cost first. **Over the ceiling it does not start, and
 
 ### Knowledge folder — where your domains live
 
-One row with the path, **Copy** and **Choose folder**, and how many domains and pages are in it (**Your brain** lists them, so this tab does not). Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph.
+It is in **Setup › Start**, not in Settings. The row shows the path, with **Change…** (your computer's own folder picker opens at once), **Copy the path** and **Show in Finder** (**Show in Explorer** on Windows). Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph. If no picker can open, Setup's **Knowledge folder** step takes a pasted path.
 
 **Choosing another folder only points The Curator at it.** Nothing is copied or moved; move the folder yourself in Finder or Explorer first. It works at once, without a restart.
 
-**You cannot change it** while something is being written to your wiki, or **while Backup is connected**: Backup keeps one folder. To change it, open **Backup**, press **Disconnect**, change the folder and connect again. If the folder changed in some other way, Backup stops before it sends anything and names the folder it belongs to.
+**You cannot change it** while something is being written to your wiki, or **while Backup is connected**: Backup keeps one folder. The row then says so and offers **Open Backup**: disconnect there, change the folder and connect again. If the folder changed in some other way, Backup stops before it sends anything and names the folder it belongs to.
 
 | | Where it starts |
 |---|---|
@@ -384,7 +383,7 @@ One row with the path, **Copy** and **Choose folder**, and how many domains and 
 | **The Windows app** | `%LOCALAPPDATA%\TheCurator\App\domains` |
 | **The browser install** | your install folder, e.g. `~/the-curator/domains` |
 
-- **If no folder window opens**, a field appears: paste the full path and press **Use this folder**.
+- **If no folder window opens**, paste the full path in Setup's **Knowledge folder** step.
 - **On Windows** the folder is checked against Windows' own rules (OneDrive, Controlled folder access, long paths, reserved names, network drives). A refusal says what is wrong; what to do is in [windows-app.md](windows-app.md#choosing-a-folder) and [errors.md](errors.md#choosing-a-folder-on-windows).
 - **Your brain** has the same action, **Use existing folder**, while it has no domain.
 
@@ -990,7 +989,7 @@ Download `v3.31.0` or later.
 
 That is the expected first-launch state, not a fault. The app never goes looking for a
 wiki you already have; it starts empty and waits for you to say where yours is. Go to
-**Settings › Knowledge folder** and point it at your existing `domains/` folder — everything
+**Setup › Start › Knowledge folder** and point it at your existing `domains/` folder — everything
 appears at once. [§3b](#moving-an-existing-wiki-into-the-app) has the three-step path.
 
 **"The Curator is already running" when I open it**
@@ -1056,7 +1055,7 @@ A settings file is damaged: it is not valid JSON (often a hand edit with a missi
 
 | File | What it holds | Start fresh forgets |
 |---|---|---|
-| `.curator-config.json` (settings file) | Your API keys, where your knowledge folder is, your other choices | All of those: set your keys again, and point Settings › Knowledge folder at your folder again. The folder itself and its pages are not touched |
+| `.curator-config.json` (settings file) | Your API keys, where your knowledge folder is, your other choices | All of those: set your keys again, and point Setup › Start › Knowledge folder at your folder again. The folder itself and its pages are not touched |
 | `.sharedbrain-config.json` (Shared Brain connections file) | Your Shared Brain connections and their tokens | Every connection: join each Shared Brain again. Your wiki pages and read-only copy domains are not touched |
 
 Two ways out: **fix the file by hand** (open it in a text editor and correct the JSON; the banner clears when you come back to the window), or press **Start fresh** on the banner and confirm. Start fresh moves the damaged file aside (the kept copy stays) and the next save starts a new, empty one. If the banner says the app *can't open* the file, there is no Start fresh: check the file's permissions in The Curator's data folder, then quit The Curator and open it again. **System check** shows the same state in its settings-files row. In the browser install the data folder is the `the-curator` folder; for the apps see [mac-app.md](mac-app.md) and [windows-app.md](windows-app.md).

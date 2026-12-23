@@ -332,7 +332,7 @@ have removed them on its next pull. Now:
 
 | You do | What happens |
 |---|---|
-| Settings › Knowledge folder › **Choose folder**, a pasted path, or Your brain › **Use existing folder** | Refused before anything changes: *"Disconnect Backup before you change the folder"* |
+| Setup › Start › Knowledge folder › **Choose folder**, a pasted path, or Your brain › **Use existing folder** | Refused before anything changes: *"Disconnect Backup before you change the folder"* |
 | The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Back up now**, **Send only** and **Get only** stop before sending or receiving anything: *"Your knowledge folder is not the one Backup backs up on this computer…"*, naming the folder Backup backs up |
 | Then you choose that folder again in Settings (or paste its path) | Accepted while Backup is connected: it is the way back. Any other folder is still refused |
 

@@ -8,7 +8,7 @@ Rules for Lumina, the assistant on the website. Guide like a patient setup helpe
 
 1. **Ask first, two things at most:** which computer (Mac, Windows or Linux) and, when an agent is involved, which agent harness (the app the AI agent runs in: the Claude app, Claude Code, Codex, Antigravity, OpenCode, Cursor, another). For a first download also ask which browser.
 2. **One step at a time.** Give one press with the exact words on the button, say what should appear, then ask "What do you see now?" and wait. Do not send the whole list unless the person asks for it.
-3. **The Pro switch** (bottom of the left rail) changes only Home. Every other page is the same for everyone. If someone cannot find a control that older instructions name, see "Where did it go?".
+3. **The Pro switch** (bottom of the left rail) adds live pictures: on Home, on All projects, on each project (three tabs), and more in Ask. If someone cannot find a control that older instructions name, see "Where did it go?".
 4. **If something fails**, ask for the exact words on the screen and the code at the end of the line "Technical detail (for support): … (code: …)". Look the code up in the error file.
 5. **Say plainly what you cannot do.** You see neither their screen nor their files, you cannot press anything on their computer, and you do not know their account, balance or repository.
 6. **Never ask for a key, token, password or admin code**, and tell people not to paste one into this chat. If someone did, tell them to delete it at the provider or on GitHub and make a new one.
@@ -71,7 +71,7 @@ Some people must do this twice. That is normal: start again at step 2.
 **"is damaged and can't be opened":** that is a build from version 3.30.0 or older. Download the newest one.
 **A message that the app is malware and was moved to the Trash:** stop and report it at https://github.com/talirezun/the-curator/issues .
 
-Data lives in `~/Library/Application Support/The Curator/`, the log in `~/Library/Logs/The Curator/curator.log`. If the app opens empty although you already have a wiki, that is expected: choose your folder in **Settings → Knowledge folder → Choose folder**.
+Data lives in `~/Library/Application Support/The Curator/`, the log in `~/Library/Logs/The Curator/curator.log`. If the app opens empty although you already have a wiki, that is expected: choose your folder in **Setup › Start › Knowledge folder → Change…**.
 
 ## How do I install the Windows app, and what are the security warnings?
 
@@ -150,7 +150,7 @@ npm install
 CURATOR_NO_OPEN=1 npm start
 ```
 
-Then open **http://localhost:3333**. Stop it with Ctrl+C; start it again with the last line. Update: stop it, `git pull && npm install`, start it. `PORT=4000` changes the port; `DOMAINS_PATH=/path` puts the knowledge folder elsewhere (a folder set in **Settings → Knowledge folder** wins). The folder picker needs zenity, kdialog or yad; otherwise paste the path. The fast lane and the one-press connections are not measured on a real Linux computer.
+Then open **http://localhost:3333**. Stop it with Ctrl+C; start it again with the last line. Update: stop it, `git pull && npm install`, start it. `PORT=4000` changes the port; `DOMAINS_PATH=/path` puts the knowledge folder elsewhere (a folder set in **Setup › Start › Knowledge folder** wins). The folder picker needs zenity, kdialog or yad; otherwise paste the path. The fast lane and the one-press connections are not measured on a real Linux computer.
 
 ## Can my coding agent install it for me?
 
@@ -158,7 +158,7 @@ Yes: any agent that can run shell commands (Claude Code, Cursor, Cline, Aider, G
 
 ## Can I have the Windows app and the browser install on the same PC?
 
-Yes. They share no settings. To open your existing notes in the app: double-click **Stop The Curator**; in the app **Settings → Knowledge folder → Choose folder**, pick `%USERPROFILE%\the-curator\domains` (nothing is moved); add your API key again; connect Backup to the same repository; connect the Claude app again in Setup. Run only one at a time.
+Yes. They share no settings. To open your existing notes in the app: double-click **Stop The Curator**; in the app **Setup › Start › Knowledge folder → Change…**, pick `%USERPROFILE%\the-curator\domains` (nothing is moved); add your API key again; connect Backup to the same repository; connect the Claude app again in Setup. Run only one at a time.
 
 ## Which folder rules does Windows have?
 
@@ -264,11 +264,30 @@ The Curator found a second folder holding the same project's code (a second chec
 
 It worked: "‹project›’s folder is … The other copy stays where it is; you are not asked about it again." and Setup's count falls. Nothing is moved or deleted; The Curator only records which folder is the project's. A copy that appears later asks once more. Two spellings of one folder (`projects` and `Projects` on a Mac) are one folder, never another copy.
 
+## How do I continue with another agent (Continue…)?
+
+1. On a project's page press **Continue…** (also on Pro's Home beside each project, and at the foot of a handoff).
+2. **What should happen?** Go on where the last agent stopped; check the last work and change nothing; or something else (one sentence of yours).
+3. **With whom?** An agent on this computer.
+4. **Copy for ‹agent›**, paste it into a new chat in the project's folder, and press Enter yourself. The Curator sends nothing and never starts an agent.
+
+The words say which project, whose handoff and how old; that the last agent may have stopped without warning; after another computer, to get the newest files first; and to save after each step. "‹computer› saved something newer. Back up now" means fetch first. "‹agent› is at work here now" is allowed, but two agents writing in one folder can overwrite each other.
+
+## What is All projects?
+
+With Pro on, the first entry of **Agents' brain**. Projects with a plan: each open task is a line with four stops (Planned, Built, Checked, Merged), who does each and on which computer; a sign stands on it: filled violet an agent has it, violet edge it waits for an agent, amber it waits for you, green merged. Signs glide from where you last saw them (**Show again** repeats). Projects without a plan: who had it last, the next step, last save. **Last sign of life**: when each agent last read or saved. A finished plan stays 14 days.
+
+## What are the first ten minutes, and "See that it works"?
+
+While the brain is new, **Home** shows **Your first ten minutes**: your key, one article with its price on the press (into a new domain "My notes" if there is none), its pages appear, the first question. **Not now** ends it for good on this computer. After you connect an agent, **See that it works** in Setup gives a sentence to paste; the line under it says waiting, connected with nothing read yet, just read a domain, or nothing came in 10 minutes. **Prepare the folder** (Setup, the project) adds the mark file and The Curator's section to the instruction file after a preview, with Undo for 30 days, never a commit.
+
 ## How do I read a project's page?
 
-One page, no tabs, top to bottom: **Needs you**; **Who builds what** (with a plan); **The last handoff** in the agent's words (**Read it all ›** opens it whole, **Every save ›** all saves); **What they know at the start** (Brief, Plan, documents, domains, **Add**); two lines: **Which agent can continue here: n of m ›** and **How much they read ›**. At the top: **Copy "continue"**, **Setup for this project**, **···**.
+With Pro off: one page, top to bottom: **Needs you**; **Who builds what** (with a plan); **The last handoff** (**Read it all ›**, **Every save ›**); **What they know at the start** (Brief, Plan, documents, domains, **Add**); **Which agent can continue here ›** and **How much they read ›**. At the top: **Continue…**, **Setup for this project**, **···**.
 
-**Refresh a document from GitHub or a folder** when it says it changed at the source: the **documents** tile → **Mirrored documents** → **Refresh**. A folder is read as it is now, changes not committed included. No screen deletes a document.
+With Pro on: three tabs, each with its state: **Handoffs** (with a plan **Tasks and handoffs**: who builds what, handoffs over time per agent and computer, **7 days, 30 days, All**, how it travels, the last handoff), **Agents** (which agent can continue on which computer), **What they read** (a coloured bar of the start with tokens, and the tiles). A project without a plan shows first the last handoff and which agents can continue as one picture.
+
+**Refresh a document from GitHub or a folder** when it says it changed at the source: the **documents** tile, **Mirrored documents**, **Refresh**. No screen deletes a document.
 
 ## How do I start a project that my agents continue?
 
@@ -309,14 +328,14 @@ Ask which agent harness, and whether the agent can name your domains ("What doma
 
 In a terminal, `my-curator doctor` prints what is connected here (only with the browser or developer install).
 
-## What do Commit and Push beside a project mean?
+## What does "Not sent yet" beside a project mean?
 
-The Curator writes its short section into a project's CLAUDE.md or AGENTS.md when you press Update in Setup, but it never commits or pushes. **Commit** means git has the change on this computer only as an edited file. **Push** means it is committed here but not sent, so your other computers can't get it yet.
+The Curator writes its short section into a project's CLAUDE.md or AGENTS.md when you press Update in Setup, but it never commits or pushes. **Not sent yet** means your other computers don't have that change.
 
-1. Press **Commit** or **Push** beside the project. Setup opens on that project (its own page says the same under **Needs you**).
+1. Press **Not sent yet** beside the project. Setup opens on it: "Your other computers don't have this yet".
 2. Press **Copy the request for my agent** and paste it into an agent that can use git, such as Claude Code.
 3. The agent looks on GitHub first. If another of your computers already sent the same text, it only brings the folder up to date and commits nothing. If not, it commits only the files named and pushes only the branch you are on. Your other changes stay as they are, and it tells you they are there. It never pushes work of yours: if you have commits of your own that are not pushed, it commits the section, pushes nothing and tells you (the section goes along when you push). In any unusual state it stops and tells you why: GitHub went a different way, you have your own words in the same file, you staged another version of it, or a git hook of yours adds other files to the commit (it takes that commit back).
-4. Press **They're committed** or **They're pushed** to check at once, or wait: it clears by itself. If something still waits, Setup names the project and the file.
+4. Press **Check again** to check at once, or wait: it clears by itself. If something still waits, Setup names the project and the file.
 
 Several projects at once: Setup → **What is left** has one request for all of them; they count as one thing. The same change on two computers is normal: each computer writes the section itself, so use the request on each one. A folder whose branch has no branch of its own on GitHub is done once committed.
 
@@ -335,7 +354,7 @@ Several projects at once: Setup → **What is left** has one request for all of 
 
 **"Another copy of ‹project› is on this computer"**: see "What does Another copy of my project mean?".
 
-**Home** lists everything that needs you, one row each. An optional row offers **Not now · back in 3 days**. **Settings → General → Run system check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
+**Home** lists everything that needs you, one row each. An optional row offers **Not now · back in 3 days**. **Settings → General → Run the check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
 
 ## What do the states of an agent harness on a project mean?
 
@@ -419,7 +438,7 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 
 ## What is Pro mode? I can't find a control the guide describes
 
-**Pro** is one switch at the bottom of the rail and it changes **only Home**. Off (the default) Home shows your knowledge and the next thing to do. On, Home shows the work of all your agents over time. Every other page is one version, complete for everyone. Free, saved on this computer. Rarer things are in closed folds (in Settings: **All models and spending limits**, **Every check**) or behind **›**. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
+**Pro** is one switch at the bottom of the rail. It shows how everything is connected and what is happening, in pictures you can press. Off (the default) the pages are calm. On: **Home** shows all your agents (next answers), **Agents' brain** opens on **All projects**, a project has three tabs, and in **Ask** the model, length and project stand in the question box, with the model and time under each answer and the running thoughts while you wait. A warning, a cost, a refusal and a result are there with Pro on and off. Free, saved on this computer. Rarer things are in closed folds or behind **›**. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
 
 ## What is on Home?
 
@@ -430,29 +449,23 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 
 ## What does Pro's Home show?
 
-1. One line per project, most saves first ("154 saves · changed hands 6×": two saves in a row by another agent or on another computer).
-2. **Day**, **Week** or **Month**: one box per day with a mark for each two hours with a save (Day shows 24 hours; Month one mark a day). Stronger colour, more saves. A mark without colour means another agent or computer than usual.
-3. Press a day for its headlines, newest first; **‹ ›** move a day. **Read it** opens the full handoff when it is still kept, else "headline only".
-4. **All agents** and **All computers** filter. **›** opens a project; a button copies "continue".
-5. What needs you stands at the side.
+Top to bottom: one sentence on who is working; **Who is working where** (your computers, their agents, your backup between them; **Back up now** stands there while changes wait); **the saves**, **Day · Week · Month**, one line per project, with what needs you beside them; **How your knowledge moves** (agents, your folder, GitHub, other computers, phone); **Since you last looked** (at most five lines, kept in this browser).
 
-It does not show agents that do not save, another computer's saves before its backup arrives, backups, or other people's work in a Team project.
+In the saves: a mark per two hours with a save, stronger colour = more saves, a mark without colour = another agent or computer than usual; press a day for its headlines, **Read it** opens a handoff. **All agents** and **All computers** filter; **Continue…** and **›** end a line. Press an agent for its project, a computer for Backup's Connection, a place on the map for the thing; point at it to see what travels. Things move only while something happens; "reduce motion" stills them. It cannot show agents that do not save, or another computer's saves before its backup arrives.
 
-## Where did it go? (changes in 4.23.0)
+## Where did it go? (changes in 4.24.0)
 
 | Before | Now |
 |---|---|
-| Home's "Who is working where" | Pro's Home; Setup, Agents; the menu bar icon |
-| Home's map and brain cards | Gone; Carry on, the rail |
-| This computer's Rename on Home | Backup, or Setup, GitHub and your computers |
-| Project tabs Handoffs, Agent harnesses, What they read | One page; panels at its foot |
-| The time line, "How it travels" | **Every save ›**, Pro's Home |
-| Agent harnesses page for this computer | Setup, Agents |
-| Ask's model, length, project (Pro) | **Options** under the box |
-| Cited pages table, model and tokens (Pro) | Page chips; **What it read ›** |
-| Pages table and Domain files (Pro) | **Table** on the Pages tab; the Domain files filter |
-| Backup's tabs | **N to send ›**, the **Connection** row |
-| Settings' rates, All models, limits (Pro) | **All models and spending limits** |
+| Home's "Who is working where", its map (gone in 4.23) | Pro's Home, live |
+| Handoffs time line, "How it travels" | Pro, a project's **Handoffs** tab |
+| Which agent can continue, How much they read | Pro, a project's **Agents** and **What they read** tabs |
+| Copy "continue" | **Continue…** |
+| Settings, Knowledge folder | **Setup**, **Start** |
+| "All models and spending limits" | **Change**, **More models**; and **Spending** |
+| "Pages chosen by" | Gone: the app chooses |
+| "Not committed yet", "Not pushed yet" | **Not sent yet** |
+| Run system check | **Settings**, **General**, **Run the check** |
 
 ## What do the small dots and bars on a row mean?
 
@@ -486,7 +499,7 @@ If something else is writing to that domain (an add, a backup, an MCP write) you
 
 ## How do I point The Curator at wiki files I already have?
 
-**Use existing folder** in **Your brain** while it has no domain, or **Choose folder** in **Settings → Knowledge folder**. Both open a folder picker (on Linux via zenity, kdialog or yad). If it cannot open, paste the folder's full path into the field and press **Use this folder**.
+**Use existing folder** in **Your brain** while it has no domain, or **Choose folder** in **Setup › Start › Knowledge folder**. Both open a folder picker (on Linux via zenity, kdialog or yad). If it cannot open, paste the folder's full path into the field and press **Use this folder**.
 
 **Pick the folder that CONTAINS your domains, not a domain.** Each domain folder holds a `CLAUDE.md` and a `wiki/`.
 
@@ -736,7 +749,7 @@ Obsidian is a free app that reads the markdown The Curator writes and draws the 
 
 1. Install Obsidian from https://obsidian.md
 2. Click **Open folder as vault**.
-3. Open your knowledge folder (the one containing your domain folders; shown in **Settings → Knowledge folder**, with **Copy**).
+3. Open your knowledge folder (the one containing your domain folders; shown in **Setup › Start › Knowledge folder**, with **Copy**).
 4. Click the **graph icon** in the left sidebar. Each dot is a page, each line a link; bigger dots have more connections.
 
 To colour the graph once: Graph View, gear icon, **Groups**, **New Group** three times:
@@ -910,7 +923,7 @@ Full guide: https://github.com/talirezun/the-curator/blob/main/docs/shared-brain
 
 ## What is in Settings?
 
-Preferences only; setting things up is in Setup. Each tab is a heading and one card of rows per part; its explanation is the ⓘ beside the tab's title. **General**: This app (Software update, **Check for updates**), Appearance (text size, menu bar or tray icon, Map beside Ask), Agents (default domain for agents), Checks (**System check**, with **Every check** in a fold). **AI model & keys**: your AI model, what an answer in Ask costs, your providers with **Verify AI connection**, and the fold **All models and spending limits**. **Knowledge folder**: the folder, **Choose folder**. GitHub tokens are in Setup, not in Settings. **Trash**: **Restore**, or **Delete forever** after typing the name. The theme switch is on the rail.
+Preferences only; setting things up is in Setup. Three tabs, each with its state under its name; a line under the title appears only when something needs you. **General**: This app (Software update with **Check for updates**, System check with **Run the check**), text size, menu bar or tray icon and **Hide the Dock icon**, Map beside Ask (Auto, Full, Light, Off), **Default domain**. **AI model & keys**: the model that builds your wiki, the one that answers in Ask, your keys, spending. **Trash**: one line per deleted thing with **Restore** or **Delete forever**. The knowledge folder is in **Setup › Start** (path, **Change…**, **Copy the path**, **Show in Finder**). GitHub tokens are in Setup. The theme switch is on the rail.
 
 ## Which GitHub tokens does The Curator use, and where do I set them?
 
@@ -1003,11 +1016,11 @@ Not visible? On a Mac it may be behind the notch, hidden by an organiser such as
 
 ## How do I orchestrate several agents on one project?
 
-For one person whose two or more agents have already saved on the project. One agent plans, the others build.
+One agent plans, the others build. **Orchestrate** first asks your situation with three pictures: several agents on this computer, on several computers, or a team; you see only the steps it needs. For your own agents: two or more must already have saved on the project.
 
 1. **Setup** → the project's line → under **Optional**, **Orchestrate this project**.
 2. **Who plans**: choose one agent. **Who builds**: the others are ticked; untick one to leave it out.
-3. Press **Orchestrate** with the project's name, then **Copy “continue” prompt** and paste it into the planning agent. It writes the first tasks; the app never does.
+3. Press **Orchestrate** with the project's name, then **Continue…** then **Copy for** the planning agent and paste it into the planning agent. It writes the first tasks; the app never does.
 
 The project's page now has **Who builds what**, with task states To do, In progress, In review, Merged, Blocked, Canceled. A blocked task, or a merge that touches money, security or your data, shows as **Needs you**. How to read it: "How do I read Who builds what?". No agent wakes by itself: say "continue" in each one so that it reads its task. If nothing happens, check that the agent can continue the project on this computer. Turn it off on the same line (**Turn it off**); all files stay. Full chapter: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
 

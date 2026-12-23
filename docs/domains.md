@@ -101,7 +101,7 @@ If you want a custom schema beyond what the templates offer, you can create a do
 > `domains` inside the checkout.** A source install defaults to `<project>/domains`;
 > the packaged Mac app defaults to
 > `~/Library/Application Support/The Curator/domains`; and either can be pointed
-> anywhere. **Settings › Knowledge folder** shows the real path and offers a **Copy**
+> anywhere. **Setup › Start › Knowledge folder** shows the real path and offers a **Copy**
 > button — `cd` there first, or these commands will create an orphan `domains/`
 > wherever your shell happens to be.
 

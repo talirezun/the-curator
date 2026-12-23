@@ -278,7 +278,7 @@ setup check, the agents' working state and the `my-curator` command line).
 
 ## Choosing a folder
 
-The knowledge folder is set in **Settings › Knowledge folder → Choose folder** (Windows' own folder
+The knowledge folder is set in **Setup › Start › Knowledge folder → Change…** (Windows' own folder
 dialog), or by pasting a path. The app checks the folder before it uses it, and says in words what
 is wrong. Every message is in [the error catalogue → Choosing a folder on Windows](errors.md#choosing-a-folder-on-windows).
 
@@ -326,7 +326,7 @@ from each other.
 **To use the knowledge you already have in the app:**
 
 1. Double-click **Stop The Curator (browser)**, so the browser install is not running.
-2. Open the app. In **Settings › Knowledge folder → Choose folder**, pick `%USERPROFILE%\the-curator\domains`.
+2. Open the app. In **Setup › Start › Knowledge folder → Change…**, pick `%USERPROFILE%\the-curator\domains`.
    Nothing is copied or moved: the app now works on the same files.
 3. Paste your API key again in **Settings › AI model & keys** (keys are never copied between installs).
 4. If you used Backup: connect Backup in the app to the **same** repository, with a GitHub

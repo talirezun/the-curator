@@ -43,6 +43,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { setTimeout as delay } from 'timers/promises';
 
+import { writeWeek, HERE, THERE } from './test-helpers/work-world.mjs';
 import { findBrowser, launchBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 
@@ -92,130 +93,68 @@ const inPage = {
 // ── the shots ──────────────────────────────────────────────────────────────
 //
 // session: 'keys' = fake Gemini + Anthropic keys; 'nokeys' = none at all.
-// themes:  both for the images the README shows as a light/dark <picture>.
+// themes:  both for the images a page shows as a light/dark <picture>.
+// pro:     the Pro switch is on for this shot.
+
+const BOTH = ['light', 'dark'];
+const click = (page, sel) => page.evaluate((x) => { const e = document.querySelector(x); if (!e) return false; e.click(); return true; }, sel);
+async function waitSel(page, sel, tries = 120) {
+  for (let i = 0; i < tries; i++) { if (await page.evaluate((x) => !!document.querySelector(x), sel)) return; await delay(100); }
+  throw new Error(`timed out waiting for ${sel}`);
+}
+async function openProject(page) {
+  await waitSel(page, '[data-mem-project="exhibit-site"]');
+  await click(page, '[data-mem-project="exhibit-site"]');
+  await waitSel(page, '#prj-continue');
+  await delay(2500);
+}
+const proTab = (n) => async (page) => {
+  await openProject(page);
+  await page.evaluate((i) => { const t = document.querySelectorAll('[data-kit-tabs="prj"] [data-kit-tab]'); if (t[i]) t[i].click(); }, n);
+  await delay(2500);
+};
 
 const SHOTS = [
-  { name: 'chat', file: 'curator-chat', themes: ['light', 'dark'], h: 1000, view: 'chat',
+  { name: 'ask', file: 'curator-ask', themes: BOTH, h: 900, w: 1440, view: 'chat',
     async go(page) {
       await waitText(page, 'What linked the Analytical Engine');
-      await page.evaluate(() => {
-        const t = 'What linked the Analytical Engine';
-        const el = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent.trim().startsWith(t));
-        el.click();
-      });
+      await page.evaluate(() => [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim().startsWith('What linked the Analytical Engine')).click());
       await waitText(page, "Babbage's half");
-      await delay(1000);                         // the thread scrolls itself to its end once it has rendered
-      await page.evaluate(() => {
-        for (const el of document.querySelectorAll('*')) {
-          if (el.scrollTop > 0 && el.innerText.includes("Babbage's half")) el.scrollTop = 0;
-        }
-        window.scrollTo(0, 0);
-      });
+      await delay(800);
+      await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /show (on )?the map/i.test(x.textContent)); if (b) b.click(); });
+      await delay(3500);
     } },
-  { name: 'domains', file: 'curator-domains', themes: ['light', 'dark'], h: 1000, view: 'domains',
-    async go(page) { await waitText(page, 'OVERVIEW'); await waitText(page, 'Missing backlinks'); } },
-  { name: 'ingest', file: 'curator-ingest', themes: ['light'], h: 1000, view: 'domains',
+  { name: 'home', file: 'curator-home', themes: BOTH, h: 760, w: 1280, view: 'home',
+    async go(page) { await waitSel(page, '.hm-page .hm-body'); await delay(2000); } },
+  { name: 'pro-home', file: 'curator-pro-home', themes: BOTH, h: 1620, w: 1280, view: 'home', pro: true,
+    async go(page) { await waitSel(page, '.hm-map-sec'); await waitSel(page, '.wk-boxes'); await delay(9000); } },
+  { name: 'all-projects', file: 'curator-all-projects', themes: BOTH, h: 1100, w: 1440, view: 'memory', pro: true,
+    async go(page) { await waitText(page, 'Last sign of life'); await delay(3000); } },
+  { name: 'project-tasks', file: 'curator-project-tasks', themes: BOTH, h: 1100, w: 1440, view: 'memory', pro: true, go: proTab(0) },
+  { name: 'project-agents', file: 'curator-project-agents', themes: ['dark'], h: 1100, w: 1440, view: 'memory', pro: true, go: proTab(1) },
+  { name: 'project-read', file: 'curator-project-read', themes: ['dark'], h: 1100, w: 1440, view: 'memory', pro: true, go: proTab(2) },
+  { name: 'project', file: 'curator-projects-page', themes: ['light'], h: 1100, w: 1440, view: 'memory', go: openProject },
+  { name: 'continue', file: 'curator-continue', themes: ['light'], h: 900, w: 1440, view: 'memory',
+    async go(page) { await openProject(page); await click(page, '#prj-continue'); await delay(2000); } },
+  { name: 'setup', file: 'curator-setup', themes: ['light'], h: 900, w: 1440, view: 'home',
+    async go(page) { await waitSel(page, '.hm-page .hm-body'); await click(page, '#rail-setup'); await delay(5000); } },
+  { name: 'settings-models', file: 'curator-providers-keys', themes: BOTH, h: 900, w: 1280, view: 'settings',
+    async go(page) { await click(page, '[data-kit-tab="providers"]'); await delay(3000); } },
+  { name: 'settings-general', file: 'curator-settings-general', themes: ['light'], h: 900, w: 1280, view: 'settings',
+    async go(page) { await click(page, '[data-kit-tab="general"]'); await waitText(page, 'System check'); await delay(1500); } },
+  { name: 'your-brain', file: 'curator-your-brain', themes: BOTH, h: 900, w: 1280, view: 'domains',
+    async go(page) { await delay(3000); await click(page, '[data-kit-tab="pages"]'); await delay(2000); } },
+  { name: 'ingest', file: 'curator-ingest', themes: ['light'], h: 900, w: 1280, view: 'domains',
     async go(page, ws) {
+      await delay(2000); await click(page, '[data-kit-tab="add"]');
       await waitText(page, 'Drop a source here');
       await setFiles(page, 'input[type=file]', ws.ingestFiles);
-      await waitText(page, 'Estimated');
-      await delay(800);
-      await page.evaluate(() => {
-        const el = [...document.querySelectorAll('*')].filter(e => e.textContent.trim().startsWith('Batch ingest')).pop();
-        el.setAttribute('data-shot-anchor', '');
-      });
-      await page.evaluate(inPage.scrollTo, '[data-shot-anchor]', 70);
+      await delay(2500);
     } },
-  { name: 'agent-memory', file: 'curator-agent-memory', themes: ['light', 'dark'], h: 1150, view: 'memory',
-    async go(page) {
-      await waitText(page, 'Handoffs');
-      await page.evaluate(inPage.openFold, 'Handoffs');
-      await waitText(page, 'Checklist run once');
-      await waitText(page, 'reply');          // the SESSION START tile arrives last
-    } },
-  { name: 'agent-memory-reader', file: 'curator-agent-memory-reader', themes: ['light'], h: 900, view: 'memory',
-    async go(page) {
-      await waitText(page, 'Handoffs');
-      await page.evaluate(inPage.openFold, 'Handoffs');
-      await waitText(page, 'Checklist run once');
-      await page.evaluate(() => {
-        const r = [...document.querySelectorAll('tr.mem-ws-row')].find(x => x.innerText.trim().startsWith('main'));
-        r.querySelector('td:nth-child(2)').click();
-      });
-      await waitText(page, 'Previous handoff by');
-    } },
-  { name: 'capture-meter', file: 'curator-capture-meter', themes: ['light'], h: 900, view: 'memory',
-    async go(page) {
-      await waitText(page, 'Agent connections');
-      await page.evaluate(inPage.openFold, 'Agent connections');
-      await delay(600);
-      await page.evaluate(() => {
-        const s = [...document.querySelectorAll('summary')].find(x => x.innerText.trim().startsWith('Agent connections'));
-        s.setAttribute('data-shot-anchor', '');
-      });
-      await delay(1200);
-      await page.evaluate(inPage.scrollTo, '[data-shot-anchor]', 140);
-    } },
-  { name: 'sync', file: 'curator-sync', themes: ['light'], h: 640, view: 'sync',
-    async go(page) { await waitText(page, 'github.com/example/my-brain'); await waitText(page, 'local changes'); } },
-  { name: 'providers-keys', file: 'curator-providers-keys', themes: ['light', 'dark'], h: 1000, session: 'nokeys', view: 'settings',
-    async go(page) { await page.evaluate(inPage.settings, 'providers'); await waitText(page, 'Connect a provider'); } },
-  { name: 'model-picker', file: 'curator-model-picker', themes: ['light'], h: 1000, view: 'settings',
-    async go(page) {
-      await page.evaluate(inPage.settings, 'providers');
-      await waitText(page, 'every model that can build your wiki');
-      await page.evaluate(() => document.querySelector('summary.build-change-summary').click());
-      await waitText(page, 'Use this');
-      await page.evaluate(inPage.scrollTo, 'summary.build-change-summary', 24);
-    } },
-  { name: 'settings-general', file: 'curator-settings-general', themes: ['light'], h: 900, view: 'settings',
-    async go(page) { await page.evaluate(inPage.settings, 'general'); await waitText(page, 'System check'); } },
-  { name: 'health-limits', file: 'curator-health-limits', themes: ['light'], h: 640, view: 'settings',
-    async go(page) { await page.evaluate(inPage.settings, 'health'); await waitText(page, 'candidate pairs'); } },
-  { name: 'mcp-bridge', file: 'curator-mcp-bridge', themes: ['light'], h: 1000, view: 'settings',
-    async before(origin) {
-      // Exactly what Settings › MCP bridge's Install does — into the FAKE home:
-      // plan (the preview) → a single-use token → apply. (v4.1.2: the old
-      // POST /api/mcp/write-config was removed; /api/mcp/install is the one writer.)
-      const post = async (url, body) => {
-        const r = await fetch(`${origin}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', origin }, body: JSON.stringify(body) });
-        const text = await r.text();
-        let json = null; try { json = JSON.parse(text); } catch { /* reported below */ }
-        if (!r.ok || !json) throw new Error(`${url} refused: ${r.status} ${text}`);
-        return json;
-      };
-      const plan = await post('/api/mcp/install/plan', { action: 'install', ids: ['claude-desktop'] });
-      const refused = (plan.items || []).filter((i) => i.refused);
-      if (!plan.token || refused.length) throw new Error(`install plan refused: ${JSON.stringify(refused.map((i) => i.refused))}`);
-      const applied = await post('/api/mcp/install/apply', { token: plan.token });
-      if (applied.ok === false) throw new Error(`install apply failed: ${JSON.stringify(applied)}`);
-    },
-    async go(page) {
-      // "Tool map" left the page in v3.90.0; wait for the row the install above connected.
-      await page.evaluate(inPage.settings, 'mcp');
-      await waitText(page, 'Claude Desktop');
-      for (let i = 0; i < 100; i++) {
-        if (await page.evaluate(() => document.querySelector('#mcpi-rows [data-mcpi-tool="claude-desktop"]')?.dataset.mcpiStatus === 'connected')) return;
-        await delay(100);
-      }
-      throw new Error('timed out waiting for Claude Desktop to read as connected');
-    } },
-  { name: 'settings-trash', file: 'curator-settings-trash', themes: ['light'], h: 760, view: 'settings',
-    async go(page) { await page.evaluate(inPage.settings, 'trash'); await waitText(page, 'old-drafts'); } },
-  { name: 'shared-brain', file: 'curator-shared-brain', themes: ['light'], h: 640, view: 'domains',
-    async go(page) {
-      await waitText(page, 'Open Shared Brain');
-      await page.evaluate(inPage.clickText, 'button', 'Open Shared Brain');
-      await waitText(page, 'TEAM');
-    } },
-  { name: 'getting-started', file: 'curator-getting-started', themes: ['light'], h: 860, session: 'nokeys', view: 'settings', onboarding: true,
-    async go(page) {
-      // Settings › General › "Show setup guide" re-opens the panel on demand.
-      await page.evaluate(inPage.settings, 'general');
-      await waitText(page, 'Show setup guide');
-      await page.evaluate(inPage.clickText, 'button', 'Show setup guide');
-      await waitText(page, 'Getting started');
-    } },
+  { name: 'sync', file: 'curator-sync', themes: ['light'], h: 760, w: 1280, view: 'sync',
+    async go(page) { await delay(4000); } },
+  { name: 'first-ten', file: 'curator-first-ten', themes: ['light'], h: 900, w: 1280, view: 'home', session: 'nokeys', first: true,
+    async go(page) { await waitText(page, 'first ten minutes'); await delay(1500); } },
 ];
 
 // ── plumbing ───────────────────────────────────────────────────────────────
@@ -308,6 +247,20 @@ function makeWorkspace() {
     cwd: REPO_ROOT, stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
   });
+  // The invented week of saves on four projects, two computers, one of them with a plan
+  // (the same world scripts/e2e-home-pictures.mjs draws).
+  rmSync(path.join(ws.domains, 'early-computing', 'state'), { recursive: true, force: true });
+  writeFileSync(path.join(ws.userData, '.curator-install-id'), 'aa11bb\n', { mode: 0o600 });
+  writeFileSync(path.join(ws.userData, '.curator-machine-id'), HERE + '\n', { mode: 0o600 });
+  const NOW = Date.now();
+  writeWeek(ws.domains, NOW, 'normal');
+  const P = 'exhibit-site';
+  const stateDir = path.join(ws.domains, 'projects', 'state', P);
+  const planAt = NOW - 3 * 3600e3;
+  writeFileSync(path.join(stateDir, 'claude-code', HERE, 'SPEC.md'), `---\ncurator-spec: 1\nproject: ${P}\nversion: 1\norchestrator: claude-code/${HERE}\nagents: claude-code/${HERE}\nsaved: ${new Date(planAt).toISOString()}\n---\n# Spec: Exhibit site\n\n## Goal\n\nThe exhibit site runs on the kiosk without the internet for the opening week.\n\n## Tasks\n\n- [ ] T-001 Offline test on the kiosk | status: blocked | by: antigravity/${HERE} | note: May I test on the real kiosk on Thursday?\n- [ ] T-002 Captions for the eleven machines | status: in-progress | by: claude-code/${THERE}\n- [ ] T-003 Large type for the wall panel | status: todo | by: antigravity/${HERE} | needs: T-001\n- [x] T-004 Picture licences | status: merged | by: opencode/${THERE}\n`);
+  writeFileSync(path.join(stateDir, 'project.json'), JSON.stringify({ version: 1, knowledgeDomains: ['early-computing'], orchestration: { v: 1, on: true, orchestrator: { scope: 'claude-code', machine: HERE }, excluded: [], since: new Date(planAt).toISOString(), by: HERE, version: 1 } }));
+  writeFileSync(path.join(ws.userData, '.mcp-usage.jsonl'), [{ ev: 'session', client: 'claude-code', app: 'claude-code' }, { tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 9, project: P }]
+    .map((o) => JSON.stringify({ ts: new Date(NOW - 60e3).toISOString(), ...o, sid: '5e5520000001' })).join('\n') + '\n');
   // Two small sources for the Ingest shot (staged, never ingested).
   const src = path.join(base, 'sources');
   mkdirSync(src);
@@ -323,25 +276,28 @@ function makeWorkspace() {
 async function capture(conn, server, ws, shot, theme, forbidden) {
   const page = await CdpPage.create(conn);
   try {
-    await page.setViewport(1280, shot.h, SCALE);
+    await page.setViewport(shot.w || 1280, shot.h, SCALE);
+    await fetch(`${server.origin}/api/config/ui-detail`, { method: 'POST', headers: { 'content-type': 'application/json', origin: server.origin }, body: JSON.stringify({ uiDetail: shot.pro ? 'pro' : 'simple' }) });
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
     await page.send('DOM.enable');
     await page.navigate(`${server.origin}/api/version`);
-    await page.evaluate((t, v, onboarding) => {
+    await page.evaluate((t, v, onboarding, pro, first) => {
       localStorage.clear(); sessionStorage.clear();
+      localStorage.setItem('curator-next-pro', pro ? 'on' : 'off');
+      if (!first) localStorage.setItem('curator-next-first-ten-v1', JSON.stringify({ done: true }));
       localStorage.setItem('curator-next-theme', t);
       localStorage.setItem('curator-next-view', v);
       localStorage.setItem('curator-next-chat-domain', 'early-computing');
       if (!onboarding) localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
       sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1');
-    }, theme, shot.view, !!shot.onboarding);
+    }, theme, shot.view, !!shot.onboarding, !!shot.pro, !!shot.first);
     await page.navigate(server.origin);
     for (let i = 0; i < 80 && !(await page.evaluate(() => !!window.__curatorBooted)); i++) await delay(100);
     await page.evaluate((t) => { document.documentElement.setAttribute('data-theme', t); }, theme);
     await page.evaluate(inPage.clickRail, shot.view);
     await shot.go(page, ws);
     await page.evaluate(() => document.fonts && document.fonts.ready.then(() => true));
-    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1279, y: shot.h - 1 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (shot.w || 1280) - 1, y: shot.h - 1 });
     await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
     await delay(900);
 
@@ -384,7 +340,7 @@ async function main() {
       try {
         for (const shot of group) {
           if (shot.before) await shot.before(server.origin);
-          for (const theme of shot.themes) await capture(conn, server, ws, shot, theme, forbidden);
+          for (const theme of shot.themes) await capture(conn, server, ws, shot, theme, forbidden).catch((e) => console.log(`  ✗ ${shot.name} ${theme}: ${e.message}`));
         }
       } finally {
         await server.close();

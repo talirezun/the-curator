@@ -48,12 +48,13 @@ Each row links straight to that section.
 | 4. Get your API key (Gemini, Claude or OpenRouter) | Obtaining and pasting a key | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter |
 | 5. First run: the Setup panel | What the first launch shows | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5-first-run--the-setup-panel |
 | 5d. What is new in v4.21.0 | Claude & ChatGPT, Claude Code in the terminal, Home's map, the Agent harnesses tab, the action chip, Settings | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5d-step-by-step-what-is-new-in-v4210 |
+| 5g. What is new in v4.24.0 | Live pictures in Pro, All projects, Continue…, where things are now | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5g-step-by-step-what-is-new-in-v4240 |
 | 5f. What is new in v4.23.0 | Two levels, the new Home, one page per project, Where did it go | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5f-step-by-step-what-is-new-in-v4230 |
 | 15c. Your brain on your phone (Claude & ChatGPT) | Every step with pictures: the two tokens, claude.ai and chatgpt.com, the pairing code, refusals, Update, Remove | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt |
 | 6. Starting and quitting | Launching, closing, restarting the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6-starting-and-quitting |
 | 6b. The menu bar icon (Mac app) | The optional macOS menu bar readout | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6b-the-menu-bar-icon-mac-app |
 | 7. Finding your way around | The left rail and screens | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7-finding-your-way-around |
-| 7. Projects: what the screen shows | A project's one page: needs, last handoff, what agents know at the start | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows |
+| 7. Projects: what the screen shows | A project's page: needs, last handoff, what agents know at the start | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows |
 | 7c. Pro | The Pro switch changes Home only: all agents' work over time | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro |
 | 8. Add a source | Adding a PDF or article | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#8-add-a-source |
 | 8. What add keeps from a document full of numbers or technical detail | Key Facts, the one-time re-reading, model choice, limits, domain or Foundations | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail |
