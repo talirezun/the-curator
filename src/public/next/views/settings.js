@@ -279,7 +279,7 @@ import { tickAges } from '../shared/age-ticker.js';
 // See renderInAppUpdate() for the full argument.
 import { progressRingHtml } from '../shared/progress-ring.js';
 // Constellation (CN-10): General's "Map beside Ask" section, this computer only.
-import { mapSettingBodyHtml, wireMapSetting, MAP_SETTING_TITLE, MAP_SETTING_LEDE } from './settings/map-setting.js';
+import { mapSettingBodyHtml, wireMapSetting } from './settings/map-setting.js';
 // The update's phase vocabulary, ring mapping and byte formatting. Shared with
 // `views/update-window.js` — the small window the menu-bar update path opens —
 // so the two surfaces cannot word one operation differently. See that module's
