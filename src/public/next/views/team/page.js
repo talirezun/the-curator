@@ -305,6 +305,8 @@ function projectsHtml(rows) {
     actionHtml: r.join ? setupDoor(r.join.target, { id: 'tb-join-' + r.key, label: r.join.label }) : '' })).join('') + '</div>');
 }
 
+const personDoor = (r) => '<button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button>';
+
 function peopleHtml(p, pro) {
   if (p.state === 'loading') {
     return '<div class="tb-card tb-sk" aria-busy="true"><span class="visually-hidden">Reading who wrote it…</span>' + skeletonRows(3) + '</div>';
@@ -331,7 +333,7 @@ function peopleHtml(p, pro) {
       '<td class="tb-td tb-num" data-label="Sends">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
       '<td class="tb-td" data-label="Last sent">' + esc(r.lastText) + '</td>' +
       '<td class="tb-td" data-label="First sent">' + esc(r.firstText) + '</td>' +
-      '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></td></tr>').join('');
+      '<td class="tb-td tb-td-chev">' + personDoor(r) + '</td></tr>').join('');
     return '<div class="tb-card tb-table-wrap"><table class="tb-table tb-people-table" aria-label="Who wrote it">' + head + '<tbody>' + body + '</tbody></table></div>' + asOf;
   }
   return '<div class="tb-card"><p class="tb-people-key">Pages sent · Share of pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</p>' + rows.map((r) => '<div class="tb-row tb-person">' +
@@ -339,7 +341,7 @@ function peopleHtml(p, pro) {
     '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.display) + '</span>' + (r.since ? '<span class="tb-row-line">' + esc(r.since) + '</span>' : '') + '</span>' +
     '<span class="tb-person-share"><span class="tb-share-words">' + fmtCount(r.pages) + (r.pages === 1 ? ' page sent' : ' pages sent') + (r.share === null ? '' : ' · ' + r.share + '%') + '</span>' + shareBar(r.share) + '</span>' +
     '<span class="tb-row-line tb-person-sent">' + esc(r.sentText) + '</span>' +
-    '<button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></div>').join('') + '</div>' + asOf;
+    '' + personDoor(r) + '</div>').join('') + '</div>' + asOf;
 }
 
 function shareBar(pct) {
