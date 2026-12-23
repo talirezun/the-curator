@@ -1,0 +1,37 @@
+/* views/projects/continue: the panel "Continue" (v4.24.0). Kit parts carry the look; this is only their order. */
+.ct { display: grid; gap: 14px; container-type: inline-size; }
+.ct-what { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ct-what legend, .ct-h { margin: 0 0 6px; padding: 0; font: 600 var(--text-md)/1.35 var(--font-sans); color: var(--text-2); }
+.ct-h { margin: 0 0 -6px; }
+.ct-pick { display: flex; align-items: center; gap: 10px; min-height: 32px; color: var(--text); cursor: pointer; }
+.ct-pick input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.ct-pick:has(:checked) { font-weight: 600; }
+.ct-own { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: 400 var(--text-md)/1.5 var(--font-sans); resize: vertical; }
+.ct-own:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.ct-who { display: grid; gap: 8px; }
+.ct-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.ct-txt { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.ct-txt b { font: 600 var(--text-md)/1.3 var(--font-sans); color: var(--text); }
+.ct-txt small { font: var(--type-caption); color: var(--text-2); }
+.ct-row .btn { flex: none; }
+@container (max-width: 340px) { .ct-row { flex-wrap: wrap; } .ct-row .btn { margin-left: 40px; } }
+.ct-foot { margin: 0; font: var(--type-caption); line-height: 1.5; color: var(--text-2); }
+.ct-foot + .ct-foot { margin-top: 4px; }
+.ct-said:empty { display: none; }
+.ct-said-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--text); animation: ct-in var(--dur-slow) var(--ease-out); }
+.ct-said-mk { display: inline-flex; }
+@keyframes ct-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .ct-said-in { animation: none; } }
+
+/* Setup › Orchestrate, "Where do yours work?": three small pictures (views/setup/flows/orchestrate-start.js). */
+.os-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.os-opt { display: grid; justify-items: start; align-content: start; gap: 6px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: left; }
+.os-opt:hover { border-color: var(--border-strong); }
+.os-opt b, .os-opt span { flex: none; }
+.os-pic { display: block; max-width: 100%; margin-bottom: 4px; }
+.os-pc { fill: none; stroke: var(--text-3); stroke-width: 1.6; }
+.os-line { fill: none; stroke: var(--border-strong); stroke-width: 1.6; stroke-linecap: round; }
+.os-plans { fill: var(--accent); }
+.os-builds { fill: var(--surface); stroke: var(--accent); stroke-width: 1.8; }
+.os-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.os-step > span { flex: 1 1 260px; }
