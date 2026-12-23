@@ -14,10 +14,10 @@
  *       title warning (once), "Why?" through the one ⓘ mechanism
  *   §4  row — the whole row is the target (one open control per row), the
  *       action never opens it, Space on the link form, no nested control
- *   §5  tabs + segmented — roving tabindex and arrows/Home/End, aria, Pro
- *       tabs drawn only with Pro on, 2–4 choices, no Pro-only choice
+ *   §5  tabs + segmented — roving tabindex and arrows/Home/End, aria,
+ *       2–4 choices
  *   §6  data table — sorting (numbers, text, nulls last, stable), aria-sort
- *       on the sorted head only, Pro columns, right-aligned tabular numbers,
+ *       on the sorted head only, right-aligned tabular numbers,
  *       a row opens (but not from another control), the stacked labels
  *   §7  the fold rule — `cur-fold` is the one fold: no kit part emits a
  *       <details> or a fold class of its own
@@ -35,13 +35,12 @@ import { parse } from './test-helpers/kit-dom.js';
 import { statusChip, STATUS_KINDS, STATUS_WORDS } from '../src/public/next/shared/status.js';
 import { notice, NOTICE_TONES, __resetNoticeWarnings } from '../src/public/next/shared/notice.js';
 import { row, wireRows } from '../src/public/next/shared/row.js';
-import { tabs, segmented, wireTabs, wireSegmented, tabPanelAttrs, activeTab, nextIndex } from '../src/public/next/shared/tabs.js';
+import { tabs, segmented, wireTabs, wireSegmented, tabPanelAttrs, nextIndex } from '../src/public/next/shared/tabs.js';
 import { table, wireTable, sortRows, nextSort } from '../src/public/next/shared/table.js';
 import { objectPage } from '../src/public/next/shared/object-page.js';
 import { checklist, CHECKLIST_STATES, CHECKLIST_LEADS, CHECKLIST_PAIR, ROUTE_KEYS } from '../src/public/next/shared/checklist.js';
 import * as VERBS from '../src/public/next/shared/verbs.js';
 import { explainerHtml } from '../src/public/next/shared/explainer.js';
-import { __setProEnv, __resetPro, setPro } from '../src/public/next/shared/pro.js';
 import { kitPageAllowed } from '../src/routes/kit-page.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -241,32 +240,30 @@ section('§4  ROW — the whole row is the target');
 section('§5  TABS and SEGMENTED');
 {
   const ITEMS = [{ id: 'now', label: 'Now' }, { id: 'agents', label: 'Agents', count: 3 }, { id: 'kit', label: 'Starting kit' },
-    { id: 'history', label: 'History', count: 1045, pro: true }];
-  const simple = parse(tabs({ id: 'p', label: 'Project', items: ITEMS, active: 'agents', pro: false }));
-  const proOn = parse(tabs({ id: 'p', label: 'Project', items: ITEMS, active: 'history', pro: true }));
-  ok(simple.querySelectorAll('[role="tab"]').length === 3 && proOn.querySelectorAll('[role="tab"]').length === 4, 'a Pro tab is DRAWN only with Pro on (3 vs 4)');
-  ok(!tabs({ id: 'p', items: ITEMS, active: 'now', pro: false }).includes('History'), '…absent, not CSS-hidden, while Pro is off');
-  ok(activeTab(ITEMS, 'history', false) === 'now' && activeTab(ITEMS, 'history', true) === 'history', 'a Pro tab active while Pro is off falls back to the first tab');
-  const list = simple.querySelector('[role="tablist"]');
+    { id: 'history', label: 'History', count: 1045 }];
+  const strip = parse(tabs({ id: 'p', label: 'Project', items: ITEMS.slice(0, 3), active: 'agents' }));
+  const four = parse(tabs({ id: 'p', label: 'Project', items: ITEMS, active: 'no-such-tab' }));
+  ok(four.querySelectorAll('[role="tab"]').length === 4 && four.querySelector('[aria-selected="true"]').getAttribute('data-kit-tab') === 'now', 'an active id that names no tab falls back to the first');
+  const list = strip.querySelector('[role="tablist"]');
   ok(list.getAttribute('aria-label') === 'Project', 'role="tablist" with its name');
-  const ts = simple.querySelectorAll('[role="tab"]');
+  const ts = strip.querySelectorAll('[role="tab"]');
   ok(ts.every((t) => t.getAttribute('aria-controls') === 'p-panel-' + t.getAttribute('data-kit-tab') && t.getAttribute('id') === 'p-tab-' + t.getAttribute('data-kit-tab')),
     'every tab controls its panel by id');
   ok(ts.map((t) => t.getAttribute('aria-selected') + t.getAttribute('tabindex')).join(',') === 'false-1,true0,false-1', 'ROVING: only the selected tab is in the tab order');
-  ok(proOn.querySelector('[data-kit-tab="history"] .kit-tab-count').textContent === '1,045', 'a tab count is a fmtCount figure');
+  ok(four.querySelector('[data-kit-tab="history"] .kit-tab-count').textContent === '1,045', 'a tab count is a fmtCount figure');
   ok(tabPanelAttrs('p', 'agents') === ' role="tabpanel" id="p-panel-agents" aria-labelledby="p-tab-agents" tabindex="0"', 'the panel attributes match the tab');
   const changes = [];
-  wireTabs(simple, (id) => changes.push(id));
+  wireTabs(strip, (id) => changes.push(id));
   const key = (el, k) => el.dispatch('keydown', { key: k });
   ts[1].focus(); key(ts[1], 'ArrowRight');
-  ok(simple.doc.activeElement === ts[2] && ts[2].getAttribute('aria-selected') === 'true' && ts[2].getAttribute('tabindex') === '0'
+  ok(strip.doc.activeElement === ts[2] && ts[2].getAttribute('aria-selected') === 'true' && ts[2].getAttribute('tabindex') === '0'
      && ts[1].getAttribute('tabindex') === '-1' && changes[0] === 'kit', 'ArrowRight moves focus AND selection (automatic activation)');
   key(ts[2], 'ArrowRight');
-  ok(simple.doc.activeElement === ts[0] && changes[1] === 'now', 'ArrowRight from the last WRAPS to the first');
+  ok(strip.doc.activeElement === ts[0] && changes[1] === 'now', 'ArrowRight from the last WRAPS to the first');
   key(ts[0], 'ArrowLeft');
-  ok(simple.doc.activeElement === ts[2], 'ArrowLeft from the first wraps to the last');
-  key(ts[2], 'Home'); ok(simple.doc.activeElement === ts[0], 'Home → first');
-  key(ts[0], 'End'); ok(simple.doc.activeElement === ts[2], 'End → last');
+  ok(strip.doc.activeElement === ts[2], 'ArrowLeft from the first wraps to the last');
+  key(ts[2], 'Home'); ok(strip.doc.activeElement === ts[0], 'Home → first');
+  key(ts[0], 'End'); ok(strip.doc.activeElement === ts[2], 'End → last');
   const before = changes.length;
   const e = key(ts[2], 'a');
   ok(changes.length === before && !e.defaultPrevented, 'another key is left alone');
@@ -276,7 +273,6 @@ section('§5  TABS and SEGMENTED');
 
   throws(() => segmented({ id: 's', items: [{ id: 'a', label: 'A' }] }), 'segmented: one choice THROWS');
   throws(() => segmented({ id: 's', items: 'abcde'.split('').map((c) => ({ id: c, label: c })) }), 'segmented: five choices THROW (use the listbox)');
-  throws(() => segmented({ id: 's', items: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B', pro: true }] }), 'segmented: a Pro-only choice THROWS');
   const seg = parse(segmented({ id: 's', label: 'Window', items: [{ id: 'auto', label: 'Automatic' }, { id: '200k', label: '200k' }, { id: '1m', label: '1M' }], active: '200k' }));
   ok(seg.querySelector('[role="radiogroup"]').getAttribute('aria-label') === 'Window', 'role="radiogroup", named');
   const rs = seg.querySelectorAll('[role="radio"]');
@@ -285,21 +281,13 @@ section('§5  TABS and SEGMENTED');
   wireSegmented(seg, (id) => segChanges.push(id));
   rs[1].focus(); key(rs[1], 'ArrowRight');
   ok(seg.doc.activeElement === rs[2] && rs[2].getAttribute('aria-checked') === 'true' && segChanges[0] === '1m', 'arrows move and select');
-
-  // Pro default: tabs() reads shared/pro.js when not told.
-  __resetPro(); __setProEnv({ fetch: async (u, init) => { const b = init && init.body ? JSON.parse(init.body) : { uiDetail: 'simple' }; return { ok: true, status: 200, json: async () => ({ uiDetail: b.uiDetail }) }; }, document: null, localStorage: null, toast: () => null });
-  await setPro(true);
-  ok(parse(tabs({ id: 'p', items: ITEMS, active: 'now' })).querySelectorAll('[role="tab"]').length === 4, 'with no `pro` option the strip follows shared/pro.js (on → 4)');
-  await setPro(false);
-  ok(parse(tabs({ id: 'p', items: ITEMS, active: 'now' })).querySelectorAll('[role="tab"]').length === 3, '…(off → 3)');
-  __resetPro(); __setProEnv(null);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§6  DATA TABLE');
 {
   const COLS = [{ id: 'name', label: 'Name', sort: true }, { id: 'size', label: 'Size', numeric: true, sort: true },
-    { id: 'model', label: 'Model', pro: true }, { id: 'note', label: 'Note' }];
+    { id: 'model', label: 'Model' }, { id: 'note', label: 'Note' }];
   const ROWS = [
     { id: 'a', cells: { name: 'beta', size: { text: '2 KB', sort: 2048 }, model: 'm1', note: '<b>x</b>' } },
     { id: 'b', cells: { name: 'alpha', size: { text: '10 KB', sort: 10240 }, model: 'm2' } },
@@ -322,11 +310,10 @@ section('§6  DATA TABLE');
   ok(JSON.stringify(nextSort(null, 'size', COLS)) === '{"id":"size","dir":"desc"}' && JSON.stringify(nextSort(null, 'name', COLS)) === '{"id":"name","dir":"asc"}'
      && JSON.stringify(nextSort({ id: 'size', dir: 'desc' }, 'size', COLS)) === '{"id":"size","dir":"asc"}',
     'nextSort: numbers start largest-first, text A–Z, a second press flips');
-  const html = table({ id: 't1', columns: COLS, rows: ROWS, sortBy: { id: 'size', dir: 'desc' }, opens: true, pro: false });
+  const html = table({ id: 't1', columns: COLS, rows: ROWS, sortBy: { id: 'size', dir: 'desc' }, opens: true });
   const d = parse(html);
   const ths = d.querySelectorAll('th');
-  ok(ths.length === 3 && !html.includes('Model') && !html.includes('m1'), 'a Pro column is DRAWN only with Pro on (head and cells)');
-  ok(parse(table({ id: 't1', columns: COLS, rows: ROWS, pro: true })).querySelectorAll('th').length === 4, '…and drawn with it');
+  ok(ths.length === 4, 'every column is drawn');
   ok(ths[1].getAttribute('aria-sort') === 'descending' && !ths[0].hasAttribute('aria-sort') && !ths[2].hasAttribute('aria-sort'),
     'aria-sort on the SORTED head only');
   ok(ths[0].querySelector('button[data-kit-sort="name"]') && !ths[2].querySelector('button'), 'a sortable head is a button; the others are text');
@@ -375,8 +362,8 @@ const KIT_CSS = ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css',
   'marker.css', 'button.css', 'viz.css', 'bands.css',
   // kit v2 (release 6.1): the drawer
   'drawer.css',
-  // kit v2 additions (Projects round 3, P7): the handoff, the steps table, the diff, the skeletons
-  'handoff.css', 'steps-table.css', 'diff.css', 'skeleton.css',
+  // kit v2 additions (Projects round 3, P7): the handoff, the diff, the skeletons
+  'handoff.css',  'diff.css', 'skeleton.css',
   // v4.11 (harness setup, D1/D2): the two Connect drawers' pick step
   'harness-pick.css',
   // v4.17.0 (package K): the route mark and the "how it travels" view
@@ -424,10 +411,10 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
     'table.css': ['kit-table', 'kit-th', 'kit-tr', 'kit-td', 'kit-num', 'kit-wide'], 'object-page.css': ['kit-op'], 'checklist.css': ['kit-cl'],
     'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip', 'kit-copy'],   // v4.17.1 (D10, approved A31 style 9): the copy face
-    'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-relay', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],
+    'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],
     'bands.css': ['kit-brain', 'kit-band', 'kit-rail', 'kit-home'],
     'drawer.css': ['kit-drawer'],
-    'handoff.css': ['kit-ho'], 'steps-table.css': ['kit-st', 'kit-files', 'kit-file'], 'diff.css': ['kit-diff'], 'skeleton.css': ['kit-sk'],
+    'handoff.css': ['kit-ho'], 'diff.css': ['kit-diff'], 'skeleton.css': ['kit-sk'],
     'harness-pick.css': ['kit-pick'],
     'route-mark.css': ['kit-route'], 'travel.css': ['kit-travel', 'kit-lane'],
   };
@@ -566,22 +553,6 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
     ok(BTN.costText(paid) === want && seg && seg[1] === wantHtml && html.includes('data-kit-cost="' + wantHtml + '"'),
       'D1: ' + JSON.stringify(paid) + ' reads "' + want + '" on the button and in data-kit-cost', html);
   }
-}
-
-// v4.12.0 (n2): THE RELAY'S LANE GUTTER is measured to the longest name,
-// capped at 160 px with "…" and the full name in the label's <title>.
-{
-  const V = await import('../src/public/next/shared/viz.js');
-  const short = V.relayGutter([{ name: 'Mac mini', sub: 'this computer' }, { name: 'MacBook Pro' }], 900);
-  const long40 = 'A forty-character computer name for test';
-  const long = V.relayGutter([{ name: long40 }], 900);
-  ok(short.width >= 132 && short.width <= 160 && short.nameChars >= 'MacBook Pro'.length && short.subChars >= 'this computer'.length, 'relay gutter: the n2 names and sub-lines fit uncut (' + short.width + ' px)', short);
-  ok(long.width === 160 && long.nameChars < long40.length, 'relay gutter: a 40-char name widens it to the 160 px cap', long);
-  ok(V.relayGutter([{ name: long40 }], 400).width === 104, 'relay gutter: 104 px on a phone');
-  const now = Date.parse('2026-12-04T09:00:00Z');
-  const svg = V.relay({ label: 'Saves', lanes: [{ id: 'here', name: long40 }], saves: [{ lane: 'here', at: now - 3600000, harness: 'CC', harnessName: 'Claude Code', latest: true }], from: now - 7 * 86400000, now, width: 900 });
-  ok(svg.includes('<title>' + long40 + '</title>') && svg.includes('…'), 'relay: the cut name carries "…" and its full name in <title>');
-  ok(/x1="160"/.test(svg), 'relay: the lane line starts at the measured gutter (160), not a fixed 132');
 }
 
 console.log('\n' + '─'.repeat(60));

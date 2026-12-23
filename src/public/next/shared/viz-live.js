@@ -53,12 +53,6 @@ export function lerp(a, b, x) { return a + (b - a) * x; }
 /** Is a span still running at t? Pure. */
 export function spanRunning(t0, dur, t) { return dur > 0 && t >= t0 && t < t0 + dur; }
 
-/** Does this computer ask for reduced motion? The media query only (L-10). */
-export function prefersReducedMotion(win) {
-  const w = win || (typeof window !== 'undefined' ? window : null);
-  try { return !!(w && w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
-}
-
 /**
  * createDriver({ onFrame(t, dt) → boolean, reducedMotion?, win?, doc?, now? })
  * → { wake(ms), sleep(), isAwake, reduced, frames, destroy() }

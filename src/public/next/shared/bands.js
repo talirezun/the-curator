@@ -12,7 +12,7 @@
  *   4 CONTENT    tabs → sections → one card of rows
  *   5 RECORD     history, folded (the one fold, shared/section.js cur-fold),
  *                dashed, always last. Then the QUIET LINE: the plain-markdown
- *                path with the markdown (or git) glyph, and "More in Pro".
+ *                path with the markdown (or git) glyph, and at most one note.
  *
  *   glanceBand({ visual, figures?, eyebrow?, aside? })     visual: ONE shared/viz.js output
  *               eyebrow  { label, info? } — the visual's small caps name and
@@ -29,10 +29,9 @@
  *                                        or two, THROWS. No items → '' (the
  *                                        band is not drawn).
  *   recordBand({ label, count?, bodyHtml }) folded, closed, cur-fold.
- *   quietLine({ path, kind?, proHint? })  kind 'markdown' (default) | 'git'.
- *                                        `proHint` is TRUSTED HTML (the view's
- *                                        "More in Pro ›" link, composed from
- *                                        kit parts — never typed text).
+ *   quietLine({ path, kind?, noteHtml? }) kind 'markdown' (default) | 'git'.
+ *                                        `noteHtml` is TRUSTED HTML, composed
+ *                                        from kit parts — never typed text.
  *   pageBands({ brain?, place, title, info?, sentence, actions?, more?,
  *               glance?, needs?, tabs?, content?, record?, quiet? })
  *                                        the whole page, on shared/object-page.js.
@@ -162,7 +161,7 @@ export function quietLine(o) {
   return '<p class="kit-band-quiet"><span class="kit-band-md">' + icon(kind, { size: 15 }) +
     '<span class="visually-hidden">' + (kind === 'git' ? 'Git repository: ' : 'Plain markdown: ') + '</span>' +
     '<code>' + escapeHtml(path) + '</code></span>' +
-    (typeof opts.proHint === 'string' && opts.proHint ? '<span class="kit-band-pro">' + opts.proHint + '</span>' : '') + '</p>';
+    (typeof opts.noteHtml === 'string' && opts.noteHtml ? '<span class="kit-band-note">' + opts.noteHtml + '</span>' : '') + '</p>';
 }
 
 /**

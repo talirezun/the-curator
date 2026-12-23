@@ -1379,121 +1379,6 @@ const DAY = 86400000;
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/**
- * THE RELAY'S DATA (capture route `relay`: every save in the window, journal
- * tails). `o` = { machineName(raw) → display, isHere(raw) → bool, machineWord, now }.
- *
- *   lanes    one per COMPUTER, by display name (two spellings of one
- *            computer share a name, so they share a lane); this computer first.
- *   saves    every save; a save under ANOTHER name (`wrongScope`, judged by
- *            the server per save with the Saved check's rule) is drawn off the
- *            line with an amber ◆ — EXCEPT the newest save of all: the next
- *            session opens the newest note whatever its name, so
- *            drawing it outside the chain would be false (its needs-you row
- *            still says it went under another name).
- *   partial  a journal read only from its tail, or the cap: "at least".
- * Returns null when there is no save to draw.
- */
-export function relayModel(relay, o = {}) {
-  const r = relay && Array.isArray(relay.saves) ? relay : null;
-  if (!r || !r.saves.length) return null;
-  const now = Number.isFinite(o.now) ? o.now : Date.now();
-  const nameOf = typeof o.machineName === 'function' ? o.machineName : (x) => x;
-  const here = typeof o.isHere === 'function' ? o.isHere : () => false;
-  const word = o.machineWord || 'computer';
-  const list = r.saves.filter((s) => s && isStr(s.machine) && Number.isFinite(Date.parse(s.at)))
-    .map((s) => ({ ...s, ms: Date.parse(s.at) }))
-    .sort((a, b) => b.ms - a.ms);
-  if (!list.length) return null;
-  const laneId = (s) => (here(s.machine) ? 'here' : 'm:' + String(nameOf(s.machine) || s.machine));
-  const lanes = [];
-  const seen = new Set();
-  const hereLane = list.some((s) => here(s.machine));
-  // v4.12.0 (n2): lanes named by the computer's friendly name — "Mac mini"
-  // over "this computer" — when GET /api/computers answered (`o.hereName`).
-  if (hereLane) { lanes.push(isStr(o.hereName) ? { id: 'here', name: o.hereName, sub: 'this computer' } : { id: 'here', name: 'This ' + word }); seen.add('here'); }
-  for (const s of list) {
-    const id = laneId(s);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    lanes.push({ id, name: String(nameOf(s.machine) || s.machine) });
-  }
-  // Fix round 2 (H1): another computer with a newer save on GitHub, not here
-  // yet, says so under its lane's name ("1 newer save waiting"); one with no
-  // save in the window gets its lane for it. `o.waiting` = [{name, count}].
-  for (const w of Array.isArray(o.waiting) ? o.waiting : []) {
-    if (!w || !isStr(w.name) || !(w.count > 0)) continue;
-    const sub = w.count === 1 ? '1 newer handoff waiting' : fmtCount(w.count) + ' newer handoffs waiting';
-    const ln = lanes.find((l) => l.id === 'm:' + w.name);
-    if (ln) { ln.sub = sub; ln.waiting = w.count; } else lanes.push({ id: 'm:' + w.name, name: w.name, sub, waiting: w.count });
-  }
-  const newest = list[0];
-  // Amber is needs-you ONLY (P6-V6): a save under another name is drawn off
-  // the line only while it is still that harness's NEWEST save (the Saved
-  // check's own judgement, the one the needs-you band says). An older one,
-  // since followed by a save under its own name, needs nothing: it sits on
-  // the line like any other save.
-  const newestOfTool = new Map();
-  for (const s of list) if (isStr(s.tool) && !newestOfTool.has(s.tool)) newestOfTool.set(s.tool, s);
-  const saves = list.slice().reverse().map((s) => {
-    const name = isStr(s.label) ? s.label : (isStr(s.tool) ? s.tool : 'An agent harness');
-    const outside = s.wrongScope === true && s !== newest && newestOfTool.get(s.tool) === s;
-    return {
-      lane: laneId(s),
-      at: s.ms,
-      harness: monogram(s.tool, name),
-      harnessName: name,
-      ...(outside ? { outside: true, note: 'handoffs of “' + s.scope + '”' } : {}),
-    };
-  });
-  const since = Date.parse(r.since);
-  const oldest = list[list.length - 1].ms;
-  const from = Math.min(Number.isFinite(since) ? since : oldest, oldest);
-  // Two notes under saves close in time would print over each other: the
-  // note is kept on the first of a crowd (every outside save still carries
-  // its amber mark, and the text alternative names each one).
-  let lastNoted = -Infinity;
-  const span = Math.max(1, now - from);
-  for (const s of saves) {
-    if (!s.outside) continue;
-    if ((s.at - lastNoted) / span < 0.16) delete s.note;
-    else lastNoted = s.at;
-  }
-  const days = Number.isInteger(r.windowDays) ? r.windowDays : 7;
-  const inWindow = Number.isFinite(since) && oldest >= since;
-  const ticks = [];
-  if (inWindow || now - from <= (days + 1) * DAY) {
-    // Inside the window: a weekday mark per day.
-    const d0 = new Date(from);
-    let t = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1).getTime();
-    while (t < now - DAY / 4 && ticks.length < 8) {
-      ticks.push({ at: t, label: WEEKDAY[new Date(t).getDay()] });
-      t += DAY;
-    }
-  } else {
-    // m1 (audit 2026-12-01): an idle project's newest save is older than the
-    // window, so the line spans weeks — weekday names one day apart printed
-    // over each other, and named days weeks ago wrongly. Only the save's own
-    // date is marked (and "now").
-    const d = new Date(from);
-    ticks.push({ at: from, label: d.getDate() + ' ' + MONTH[d.getMonth()] });
-  }
-  ticks.push({ at: now, label: 'now' });
-  return {
-    label: inWindow ? 'The relay · last ' + days + ' days' : 'The relay · the newest save',
-    lanes,
-    saves,
-    from,
-    now,
-    ticks,
-    next: { label: 'next agent' },
-    partial: r.partial === true,
-    newest: { harness: isStr(newest.label) ? newest.label : (newest.tool || 'An agent harness'), at: newest.at,
-      machine: newest.machine, here: here(newest.machine), wrongScope: newest.wrongScope === true, scope: newest.scope },
-    outside: saves.filter((s) => s.outside).length,
-  };
-}
-
 /** A harness's kind → the word its marker says on this page. */
 export function kindWord(kind, connected) {
   if (kind === 'ready') return 'Can continue';
@@ -2136,14 +2021,6 @@ export function harnessPicks(data, o = {}) {
     };
   });
 }
-
-/** P7-7 — the steps table's four checks: the columns ARE the legend. */
-export const STEP_COLUMNS = Object.freeze([
-  Object.freeze({ id: 'connected', label: 'Connected', sub: 'its settings file' }),
-  Object.freeze({ id: 'curator', label: 'Knows The Curator', sub: 'skills folder' }),
-  Object.freeze({ id: 'project', label: 'Knows this project', sub: 'its instruction file' }),
-  Object.freeze({ id: 'saved', label: 'Last read or save', sub: 'of this project, here' }),
-]);
 
 /**
  * v4.21.0 (owner H4): an instruction file's state as a MARKER — the same words as a

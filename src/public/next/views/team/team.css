@@ -76,7 +76,6 @@
 .tb-td-act { text-align: right; white-space: nowrap; }
 .tb-tr-under .tb-td { border-top: 0; padding-top: 0; }
 .tb-none { color: var(--text-3); }
-.tb-num { text-align: right; font-variant-numeric: tabular-nums; }
 .tb-chev-btn {
   background: none; border: 0; padding: var(--space-2); border-radius: var(--radius-sm);
   color: var(--text-3); cursor: pointer; display: inline-flex;

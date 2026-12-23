@@ -29,7 +29,7 @@
  *       never a word, 1–3 sentences (more THROWS).
  *   §7  icons — every icon is from the set (unknown THROWS); every glyph a v2
  *       part emits is tagged from the set.
- *   §8  the seven visuals — each emits a text alternative carrying EVERY fact
+ *   §8  the visuals — each emits a text alternative carrying EVERY fact
  *       of its input (numbers and words), its picture aria-hidden; bad data
  *       THROWS; "not known" is said, never drawn as 0; the readiness grid's
  *       truth rule for another computer.
@@ -49,8 +49,7 @@
  * pill's ◆ really amber; §5 the protocol-relative href, the real `disabled`,
  * no information-worded button or link; §6 infoTip's words from the explainer
  * deck; §7 the icon set as an exact list with meanings; §8 the grid's one
- * `here` and Resumes rule, flow's "not known", the relay's whole text and its
- * window, the bars' visible floor, stackBar's purity; §9 the fix beats a
+ * `here` and Resumes rule, flow's "not known", the bars' visible floor, stackBar's purity; §9 the fix beats a
  * primary in the content, a raw glance counted, a page with no brain.
  */
 
@@ -64,7 +63,7 @@ import { button, iconButton, linkButton, infoTip, costText, tipText, BUTTON_KIND
 import { EXPLAINERS } from '../src/public/next/shared/explainers.js';
 import { icon, iconBody, ICON_NAMES, ICON_MEANS, isIcon } from '../src/public/next/shared/icons.js';
 import { BRAINS, BRAIN_IDS, brainTile, brainKicker, brainRail } from '../src/public/next/shared/brains.js';
-import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram, cellState, singular, VIZ_KINDS, STACK_TONES, STEPS_MAX, STEP_STATES, RAIL_KINDS } from '../src/public/next/shared/viz.js';
+import { healthRing, activityBars, stackBar, stepsRail, readinessGrid, flowDiagram, cellState, singular, VIZ_KINDS, STACK_TONES, STEPS_MAX, STEP_STATES, RAIL_KINDS } from '../src/public/next/shared/viz.js';
 import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount, GLANCE_MAX_FIGURES } from '../src/public/next/shared/bands.js';
 import { row } from '../src/public/next/shared/row.js';
 import { placeKitTip, KIT_TIP_MARGIN } from '../src/public/next/shared/text.js';
@@ -172,8 +171,6 @@ function amberLeaks(css) {
   const fl = (waiting) => flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A', brain: 'you' }, { id: 'b', col: 1, row: 0, title: 'B', brain: 'team' }], edges: [{ from: 'a', to: 'b', verb: 'feeds', waiting, what: 'to send' }] });
   ok(!NEED_RE.test(fl(0)) && NEED_RE.test(fl(4)), 'flow: an edge is amber only when something waits on you');
   const NOW = Date.parse('2026-12-01T12:00:00Z');
-  const rl = (outside) => relay({ now: NOW, lanes: [{ id: 'm', name: 'Mac' }], saves: [{ lane: 'm', at: NOW - 3600e3, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'm', at: NOW - 60e3, harness: 'AG', harnessName: 'Antigravity', outside }] });
-  ok(!NEED_RE.test(rl(false)) && NEED_RE.test(rl(true)), 'relay: amber only for a save outside the chain');
   // V-1 (a): ◆ means needs you and nothing else — it is NEVER on a rail, in any kind, in any state.
   for (const st of STEP_STATES) ok(!NEED_RE.test(stepsRail({ kind: st === 'todo' ? 'preview' : 'todo', steps: [{ label: 'a', state: st }] })), 'steps rail: a "' + st + '" step is never amber');
   ok(!NEED_RE.test(stepsRail({ kind: 'wizard', steps: [{ label: 'a', state: 'done' }, { label: 'b', state: 'now' }, { label: 'c', state: 'todo' }] })), 'steps rail: a wizard is never amber');
@@ -284,14 +281,14 @@ const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || ''));
       'data-brain="' + id + '" wears --brain-' + id + ' (accent, tint and line)', got.map((g) => g && g.value).join(', '));
   }
   // m9: the wide pictures are never scaled down (their words would shrink below the ramp); they scroll in their figure.
-  for (const k of ['relay', 'flow']) {
+  for (const k of ['flow']) {
     const mw = cascade(['shared/viz.css'], [{ tag: 'figure', cls: ['kit-viz', 'kit-viz-' + k] }, { tag: 'svg', cls: ['kit-viz-svg'] }], 'max-width');
     const ox = cascade(['shared/viz.css'], [{ tag: 'figure', cls: ['kit-viz', 'kit-viz-' + k] }], 'overflow-x');
     ok(mw && mw.value === 'none' && ox && ox.value === 'auto', k + ': its picture keeps 1:1 size (max-width: none) and scrolls inside its figure', (mw && mw.value) + ' / ' + (ox && ox.value));
   }
   const ringSvg = cascade(['shared/viz.css'], [{ tag: 'figure', cls: ['kit-viz', 'kit-viz-ring'] }, { tag: 'svg', cls: ['kit-viz-svg'] }], 'max-width');
   ok(ringSvg && ringSvg.value === '100%', 'control: a small picture still fits its cell (max-width: 100%)');
-  // Words drawn inside a picture measure ≥ 4.5:1 on --surface in BOTH themes (m9: the relay's day labels).
+  // Words drawn inside a picture measure ≥ 4.5:1 on --surface in BOTH themes.
   for (const cls of ['kit-viz-t-fig', 'kit-viz-t-cap', 'kit-viz-t-name', 'kit-viz-t-tick', 'kit-viz-t-mono', 'kit-viz-need-text']) {
     const c = cascade(['shared/viz.css'], [{ tag: 'text', cls: [cls] }], 'fill');
     const tok = c && tokenOf(c.value);
@@ -494,7 +491,7 @@ section('§7  ICONS — one set, closed');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§8  THE SEVEN VISUALS — every fact is also text');
+section('§8  THE VISUALS — every fact is also text');
 const NOW = Date.parse('2026-12-01T12:00:00Z');
 const H = 3600e3, D = 24 * H;
 const GRID = {
@@ -510,12 +507,11 @@ const GRID = {
     ring: healthRing({ healthy: 17, free: 4, choice: 2 }),
     bars: activityBars({ unit: 'saves', buckets: [{ label: 'Mon', n: 2 }, { label: 'Tue', n: null }, { label: 'today', n: 5 }] }),
     stack: stackBar({ unit: 'pages', parts: [{ label: 'Entities', value: 12, tone: 'entity' }, { label: 'Concepts', value: 7, tone: 'concept' }] }),
-    relay: relay({ now: NOW, lanes: [{ id: 'mac', name: 'This Mac' }], saves: [{ lane: 'mac', at: NOW - 8 * 60e3, harness: 'CC', harnessName: 'Claude Code' }] }),
     steps: stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'now' }] }),
     grid: readinessGrid(GRID),
     flow: flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'Early Computing', brain: 'you' }], edges: [] }),
   };
-  ok(JSON.stringify(Object.keys(all)) === JSON.stringify(VIZ_KINDS), 'the seven, by name');
+  ok(JSON.stringify(Object.keys(all)) === JSON.stringify(VIZ_KINDS), 'each of them, by name');
   for (const k of VIZ_KINDS) {
     const d = parse(all[k]);
     const root = d.querySelector('[data-viz="' + k + '"]');
@@ -581,173 +577,6 @@ const GRID = {
   ok(/Brief: ≈50k tokens \(25%\)\. ?Of ≈200k tokens; ≈150k tokens left\./.test(altText(stackBar({ unit: 'tokens', total: 200000, parts: [{ label: 'Brief', value: 50000, tone: 'brain' }] }))), 'stack: a budget says each part, the whole and what is left');
   throws(() => stackBar({ parts: [{ label: 'x', value: 1, tone: 'amber' }] }), 'stack: an unknown tone THROWS (' + STACK_TONES.join(', ') + ')');
   throws(() => stackBar({ total: 1, parts: [{ label: 'x', value: 2, tone: 'done' }] }), 'stack: parts over the total THROW');
-  // 4 · relay
-  const relayFull = relay({ now: NOW, lanes: [{ id: 'mac', name: 'This Mac' }, { id: 'mini', name: 'Studio Mini' }], saves: [
-    { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
-    { lane: 'mini', at: NOW - 2 * D, harness: 'CX', harnessName: 'Codex' },
-    { lane: 'mini', at: NOW - D, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'handoffs of “main”' },
-    { lane: 'mac', at: NOW - 8 * 60e3, harness: 'CC', harnessName: 'Claude Code' }], next: { label: 'next session' } });
-  const rt = altText(relayFull);
-  // RE-POINTED (6.1 fix round, S2): a note never "resumes" (that is a
-  // harness's state on a computer); the latest is the note the next session opens.
-  ok(/Latest save: Claude Code on This Mac, 8 min ago — the handoff the next agent continues from\./.test(rt) && !/resumes/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said — the handoff the next agent continues from', rt);
-  ok(/3 saves in the chain/.test(rt) && /Codex on Studio Mini, 2 days ago/.test(rt) && /Claude Code on This Mac, 3 days ago/.test(rt), 'relay: every save in the chain, with harness, computer and age');
-  ok(/Needs you: Antigravity on Studio Mini saved outside the chain, 1 day ago \(handoffs of “main”\)/.test(rt), 'relay: the save outside the chain is said as needs-you with why');
-  ok(/At least 1 save/.test(altText(relay({ now: NOW, partial: true, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - H, harness: 'CC', harnessName: 'Claude Code' }] }))), 'relay: a partial read says "at least"');
-  ok(/starts fresh/.test(altText(relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [] }))), 'relay: no save yet is said');
-  throws(() => relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'x', at: NOW, harness: 'CC', harnessName: 'C' }] }), 'relay: a save on an unknown lane THROWS');
-  throws(() => relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW, harness: 'CLAUDE', harnessName: 'C' }] }), 'relay: a monogram over 3 letters THROWS');
-  throws(() => relay({ lanes: [{ id: 'm', name: 'M' }], saves: [] }), 'relay: no `now` THROWS');
-  // S1 / F1 (audit 2026-12-01): THE RELAY'S GEOMETRY, read off the generated
-  // SVG. An off-chain save is drawn OFF its lane's line, never under or over
-  // another node, and no caption prints over another — for a save under
-  // another name 1 minute, 1 hour and 1 day before the latest, on ONE
-  // computer (the common case) and at a phone's width.
-  {
-    const geom = (html) => {
-      const svg = (/<svg[\s\S]*?<\/svg>/.exec(html) || [''])[0];
-      const nodes = [...svg.matchAll(/<circle class="kit-relay-save([^"]*)" cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"/g)]
-        .map((m) => ({ out: /kit-viz-need/.test(m[1]), latest: /is-latest/.test(m[1]), x: +m[2], y: +m[3], r: +m[4] }));
-      const lines = [...svg.matchAll(/<line class="kit-relay-lane"[^>]* y1="([-\d.]+)"/g)].map((m) => +m[1]);
-      const caps = [...svg.matchAll(/<text class="kit-viz-t-(cap|tick)([^"]*)" x="([-\d.]+)" y="([-\d.]+)"(?: text-anchor="(\w+)")?>([^<]*)<\/text>/g)].map((m) => {
-        const tw = m[6].replace(/&[a-z#0-9]+;/g, '_').length * (m[1] === 'tick' ? 6.6 : 6.4);
-        const x = +m[3]; const y = +m[4]; const a = m[5] || 'start';
-        const x0 = a === 'end' ? x - tw : a === 'middle' ? x - tw / 2 : x;
-        return { t: m[6], x0, x1: x0 + tw, y0: y - 10, y1: y + 3 };
-      });
-      return { nodes, lines, caps };
-    };
-    const faults = [];
-    for (const width of [660, 480]) {
-      for (const [gap, name] of [[60e3, '1 minute'], [3600e3, '1 hour'], [D, '1 day']]) {
-        const latestAt = NOW - 8 * 60e3;
-        const html = relay({ now: NOW, width, from: NOW - 7 * D, lanes: [{ id: 'mac', name: 'This Mac' }], next: { label: 'next session' },
-          ticks: [{ at: NOW - 5 * D, label: 'Wed' }, { at: NOW - 3 * D, label: 'Fri' }, { at: NOW, label: 'now' }], saves: [
-            { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
-            { lane: 'mac', at: latestAt - gap - 4 * 3600e3, harness: 'AG', harnessName: 'Antigravity' },
-            { lane: 'mac', at: latestAt - gap, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'handoffs of “main”' },
-            { lane: 'mac', at: latestAt, harness: 'CC', harnessName: 'Claude Code' }] });
-        const g = geom(html);
-        const tag = width + ' px, ' + name + ' before the latest: ';
-        const out = g.nodes.filter((n) => n.out);
-        if (out.length !== 1) faults.push(tag + 'the off-chain node is not drawn (' + out.length + ')');
-        for (const n of out) if (g.lines.some((y) => Math.abs(y - n.y) < n.r + 2)) faults.push(tag + 'the off-chain node sits ON a lane\'s line');
-        for (let i = 0; i < g.nodes.length; i++) for (let j = i + 1; j < g.nodes.length; j++) {
-          const a = g.nodes[i]; const b = g.nodes[j];
-          if (Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) faults.push(tag + 'two nodes cover each other ' + JSON.stringify([a, b]));
-        }
-        for (let i = 0; i < g.caps.length; i++) for (let j = i + 1; j < g.caps.length; j++) {
-          const a = g.caps[i]; const b = g.caps[j];
-          if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) faults.push(tag + 'captions "' + a.t + '" and "' + b.t + '" print over each other');
-        }
-        if (!g.caps.some((c) => /handoffs of/.test(c.t))) faults.push(tag + 'the note under the off-chain save is not drawn');
-      }
-    }
-    ok(faults.length === 0, 'relay geometry: an off-chain save is OFF the line, no node covers another, no caption prints over another (1 min / 1 hr / 1 day before the latest; 660 and 480 px)', faults.join('\n'));
-    // A crowd of off-chain saves (two harnesses under another name an hour
-    // apart): the nodes stand apart, no note prints over another, and the
-    // text alternative still says both.
-    const two = relay({ now: NOW, width: 660, from: NOW - 7 * D, lanes: [{ id: 'mac', name: 'This Mac' }], next: { label: 'next session' }, saves: [
-      { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
-      { lane: 'mac', at: NOW - 3 * 3600e3, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'handoffs of “main”' },
-      { lane: 'mac', at: NOW - 2 * 3600e3, harness: 'CX', harnessName: 'Codex', outside: true, note: 'handoffs of “antigravity”' },
-      { lane: 'mac', at: NOW - 10 * 60e3, harness: 'CC', harnessName: 'Claude Code' }] });
-    const g2 = geom(two);
-    const over = [];
-    for (let i = 0; i < g2.caps.length; i++) for (let j = i + 1; j < g2.caps.length; j++) {
-      const a = g2.caps[i]; const b = g2.caps[j];
-      if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) over.push(a.t + ' / ' + b.t);
-    }
-    const near = g2.nodes.filter((n) => n.out);
-    ok(over.length === 0 && near.length === 2 && Math.abs(near[0].x - near[1].x) >= near[0].r + near[1].r
-      && /handoffs of “main”/.test(altText(two)) && /handoffs of “antigravity”/.test(altText(two)),
-      'relay: two off-chain saves an hour apart stand apart; no note prints over another; the text says both', over.join(' | ') + ' ' + JSON.stringify(near));
-    // R1 (re-audit 2026-12-02): A BURST OF SAVES. Agents save every few
-    // minutes; on a 7-day line a node is hours wide. Read off the generated
-    // SVG, for 3, 5 and 13 saves inside an hour, 30 in a day and a realistic
-    // week of 18, at 660 and 480 px: no node covers another; the latest is
-    // drawn at its own time and is the rightmost; read right to left, the
-    // nodes hold the saves newest to oldest (x order is time order); a count
-    // node ("×k") holds k saves and the text alternative names each of them;
-    // the nodes hold every save exactly once, and the text lists every save.
-    {
-      const burst = (mins, width) => {
-        const saves = mins.map((m, i) => ({ lane: 'mac', at: NOW - m * 60e3, harness: 'S' + String(i).padStart(2, '0'), harnessName: 'H' + String(i).padStart(2, '0') }));
-        const html = relay({ now: NOW, width, from: NOW - 7 * D, lanes: [{ id: 'mac', name: 'This Mac' }], next: { label: 'next session' },
-          ticks: [{ at: NOW - 5 * D, label: 'Wed' }, { at: NOW, label: 'now' }], saves });
-        const svg = (/<svg[\s\S]*?<\/svg>/.exec(html) || [''])[0];
-        const nodes = [...svg.matchAll(/<circle class="kit-relay-save([^"]*)" cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"[^>]*?(?: data-count="(\d+)")?\/>\s*<text[^>]*>([^<]*)<\/text>/g)]
-          .map((m) => ({ latest: /is-latest/.test(m[1]), count: /kit-relay-count/.test(m[1]), x: +m[2], y: +m[3], r: +m[4], k: m[5] ? +m[5] : 1, label: m[6] }));
-        const facts = [...parse(html).querySelectorAll('.kit-viz-facts li')].map((li) => li.textContent);
-        const countFacts = facts.filter((t) => /^Drawn as one node marked/.test(t));
-        return { mins, saves, html, nodes, facts, countFacts };
-      };
-      const faults = [];
-      const worlds = [['3 in an hour', [5, 25, 45]], ['5 in an hour', [3, 15, 27, 39, 51]],
-        ['13 in an hour', Array.from({ length: 13 }, (_, i) => 2 + i * 4.5)], ['30 in a day', Array.from({ length: 30 }, (_, i) => 5 + i * 47)],
-        ['a week of 18', [8, 40, 95, 300, 1500, 1520, 1560, 2900, 2930, 4300, 4310, 4340, 4400, 5800, 7200, 7230, 8600, 9900]]];
-      let counted = 0;
-      for (const width of [660, 480]) {
-        for (const [name, mins] of worlds) {
-          const b = burst(mins, width);
-          const tag = width + ' px, ' + name + ': ';
-          const N = mins.length;
-          for (let i = 0; i < b.nodes.length; i++) for (let j = i + 1; j < b.nodes.length; j++) {
-            const p = b.nodes[i]; const q = b.nodes[j];
-            if (Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r) faults.push(tag + 'two nodes cover each other ' + JSON.stringify([p, q]));
-          }
-          const lat = b.nodes.filter((n) => n.latest);
-          const pwid = width - (width < 560 ? 104 : 132) - 110;
-          const natLatest = (width < 560 ? 104 : 132) + ((7 * D - Math.min(...mins) * 60e3) / (7 * D)) * pwid;
-          if (lat.length !== 1 || Math.abs(lat[0].x - natLatest) > 0.5) faults.push(tag + 'the latest is not drawn at its own time');
-          if (b.nodes.some((n) => n.x > lat[0].x)) faults.push(tag + 'a node is drawn right of the latest');
-          // No save drawn on its own sits more than about a day (or one node's
-          // width, whichever is more) left of its time: the rest go into a count.
-          const L0 = width < 560 ? 104 : 132; const dayPx = pwid / 7;
-          for (const n of b.nodes.filter((q) => !q.count && !q.latest)) {
-            const i = +n.label.slice(1); const nat = L0 + ((7 * D - mins[i] * 60e3) / (7 * D)) * pwid;
-            if (nat - n.x > Math.max(dayPx, 40) + 0.5) faults.push(tag + 'save ' + i + ' is drawn ' + Math.round(nat - n.x) + ' px left of its time (a day is ' + Math.round(dayPx) + ' px)');
-          }
-          // The saves each node holds, read right to left.
-          const counts = b.nodes.filter((n) => n.count);
-          if (counts.length !== b.countFacts.length) { faults.push(tag + counts.length + ' count nodes, ' + b.countFacts.length + ' count facts'); continue; }
-          let ci = 0;
-          const held = b.nodes.map((n) => {
-            if (!n.count) return { x: n.x, ids: [+n.label.slice(1)] };
-            const fact = b.countFacts[ci++];
-            const ids = [...fact.matchAll(/H(\d\d) 1\b/g)].map((m) => +m[1]);
-            if (n.label !== '×' + n.k) faults.push(tag + 'a count node reads "' + n.label + '" for ' + n.k + ' saves');
-            if (!fact.includes('“×' + n.k + '”') || !fact.includes(n.k + ' saves') || ids.length !== n.k) faults.push(tag + 'the text does not name the count node\'s ' + n.k + ' saves: ' + fact);
-            if (!/from .+ to .+/.test(fact)) faults.push(tag + 'the count node\'s span is not said: ' + fact);
-            counted++;
-            return { x: n.x, ids };
-          }).sort((p, q) => q.x - p.x);
-          const order = held.flatMap((hh) => hh.ids.sort((p, q) => p - q));
-          const want = mins.map((_, i) => i); // index 0 is the newest
-          if (JSON.stringify(order) !== JSON.stringify(want)) faults.push(tag + 'right to left the nodes do not hold the saves newest to oldest, each once: ' + JSON.stringify(order));
-          if (b.nodes.reduce((a, n) => a + n.k, 0) !== N) faults.push(tag + 'the nodes hold ' + b.nodes.reduce((a, n) => a + n.k, 0) + ' saves, not ' + N);
-          const listed = b.facts.filter((t) => /^H\d\d on This Mac, /.test(t)).length;
-          if (listed !== N || !b.facts.some((t) => t.startsWith(N + ' saves in the chain'))) faults.push(tag + 'the text lists ' + listed + ' of ' + N + ' saves');
-        }
-      }
-      ok(faults.length === 0 && counted >= 8, 'relay burst (R1): 3, 5, 13 saves in an hour, 30 in a day, a week of 18, at 660 and 480 px — no node covers another, the latest at its time and rightmost, x order is time order, count nodes sum to every save and the text names each (' + counted + ' count nodes)', faults.slice(0, 8).join('\n'));
-      // The latest at the very start of its line (every save at one instant):
-      // the time line starts a node in, so the count still has room on its left.
-      const same = relay({ now: NOW, width: 480, lanes: [{ id: 'mac', name: 'This Mac' }], saves: [0, 1, 2, 3].map((i) => ({ lane: 'mac', at: NOW - 6 * H, harness: 'CC', harnessName: 'Claude Code' })) });
-      const sx = [...same.matchAll(/<circle class="kit-relay-save([^"]*)" cx="([-\d.]+)"[^>]*?(?: data-count="(\d+)")?\/>/g)].map((m) => ({ x: +m[2], k: m[3] ? +m[3] : 1 }));
-      ok(sx.length === 2 && sx.every((n) => n.x >= 104) && Math.abs(sx[0].x - sx[1].x) >= 27 && sx[0].k + sx[1].k === 4,
-        'relay burst (R1): four saves at one instant at the line\'s start — the latest and a "×3" both on the line, apart', JSON.stringify(sx));
-    }
-    // A save ahead of this computer's clock is drawn at "now", never over the "next" node (m11).
-    const ahead = geom(relay({ now: NOW, width: 660, lanes: [{ id: 'm', name: 'M' }], next: { label: 'next session' }, saves: [
-      { lane: 'm', at: NOW - D, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'm', at: NOW + D, harness: 'CX', harnessName: 'Codex' }] }));
-    ok(ahead.nodes.every((n) => n.x <= 660 - 110 + 0.5), 'relay: a save dated ahead of this computer\'s clock is drawn at "now", never right of it (m11)', JSON.stringify(ahead.nodes));
-    // Time marks never print over each other: a crowd of day marks on a narrow figure keeps "now".
-    const crowd = geom(relay({ now: NOW, width: 480, from: NOW - 30 * D, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 6 * D, harness: 'CC', harnessName: 'C' }],
-      ticks: Array.from({ length: 8 }, (_, i) => ({ at: NOW - (8 - i) * D, label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'][i] })).concat([{ at: NOW, label: 'now' }]) }));
-    const ticks = crowd.caps.filter((c) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|now)$/.test(c.t));
-    ok(ticks.some((c) => c.t === 'now') && ticks.every((a, i) => ticks.every((b, j) => i === j || !(a.x0 < b.x1 && b.x0 < a.x1))), 'relay: time marks that would touch are left out, "now" kept', ticks.map((c) => c.t).join());
-  }
   // 5 · steps
   const st = text(stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'now' }, { label: 'Combine', state: 'todo' }, { label: 'Get updates', state: 'working' }] }));
   ok(/Step 1 of 4, Send: done/.test(st) && /Step 2 of 4, Invite: you are here/.test(st) && /Step 3 of 4, Combine: to do/.test(st) && /Get updates: working/.test(st), 'steps: each step says its place, label and state in words', st);
@@ -854,16 +683,6 @@ const GRID = {
   ok(stackBar(sb) === stackBar(sb), 'stack: the same data draws byte-identical markup (no module counter)');
   ok(stackBar(sb) !== stackBar({ ...sb, parts: [{ label: 'Brief', value: 2200, tone: 'brain' }] }), 'control: different data draws different markup');
   throws(() => stackBar({ unit: 'toString', parts: [{ label: 'x', value: 1, tone: 'done' }] }), 'stack: a prototype key is not a unit');
-  // 4 · relay (m3): the text says everything drawn; the window holds every save.
-  const rlx = relay({ now: NOW, lanes: [{ id: 'mac', name: 'This Mac', sub: 'studio-laptop' }, { id: 'mini', name: 'Studio Mini' }],
-    saves: [{ lane: 'mac', at: NOW - 2 * H, harness: 'CC', harnessName: 'Claude Code' }],
-    ticks: [{ at: NOW - D, label: 'Mon' }, { at: NOW, label: 'today' }], next: { label: 'next session' }, from: NOW - 2 * D });
-  const rxt = altText(rlx);
-  ok(/Lane This Mac \(studio-laptop\): 1 save\./.test(rxt) && /Lane Studio Mini: no save\./.test(rxt), 'relay: each lane is said with its sub line, and a lane with no save is named', rxt);
-  ok(/Time marks: Mon, today\./.test(rxt) && /Next: next session\./.test(rxt), 'relay: the time marks and the "next" label are in the text');
-  throws(() => relay({ now: NOW, from: NOW - D, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' }] }), 'relay: a save older than `from` THROWS (never drawn at a negative x)');
-  const xs = [...relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 3 * D, harness: 'CC', harnessName: 'C' }, { lane: 'm', at: NOW - D, harness: 'AG', harnessName: 'A', outside: true }] }).matchAll(/ c?x="(-?[\d.]+)"/g)].map((m) => Number(m[1]));
-  ok(xs.length > 0 && xs.every((x) => x >= 0), 'relay: without `from`, nothing is drawn left of the figure');
   // 6 · grid (F2): one `here`, strict boolean; Resumes only when nothing is off.
   const g2 = (computers, cell) => () => readinessGrid({ computers, harnesses: [{ id: 'h', name: 'H' }], cells: { h: Object.fromEntries(computers.map((c) => [c.id, cell])) } });
   const ALL = { connected: 'done', skills: 'done', project: 'done', saved: 'done' };
@@ -1029,13 +848,6 @@ section('§10  THE HOSTILE-STRING BATTERY — every text and attribute input, ev
     'bars bucket label': () => activityBars(fig({ unit: 'saves', buckets: [{ label: P, n: 1 }] })),
     'stack label': () => stackBar(fig({ label: P, parts: [{ label: 'x', value: 1, tone: 'done' }] })),
     'stack part label': () => stackBar(fig({ parts: [{ label: P, value: 1, tone: 'done' }] })),
-    'relay label': () => relay(fig({ label: P, now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [] })),
-    'relay lane name': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: P }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C' }] })),
-    'relay lane sub': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M', sub: P }], saves: [] })),
-    'relay harness name (text alternative)': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: P }] })),
-    'relay note': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C', outside: true, note: P }] })),
-    'relay tick label': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C' }], ticks: [{ at: NOWb, label: P }] })),
-    'relay next label': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C' }], next: { label: P } })),
     'steps label (aria-label)': () => stepsRail({ label: P, steps: [{ label: 'x', state: 'todo' }] }),
     'step label': () => stepsRail({ steps: [{ label: P, state: 'done' }] }),
     'step sub': () => stepsRail({ steps: [{ label: 'x', state: 'done', sub: P }] }),
@@ -1233,11 +1045,11 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
 {
   const W = await import('../src/public/next/shared/words.js');
   const want = {
-    HANDOFF: 'handoff', LATEST_HANDOFF: 'Latest handoff', HANDOFFS_TAB: 'Handoffs', HANDOFFS_WEEK: 'Handoffs · last 7 days',
-    OLDER_HANDOFFS: 'Older handoffs', EARLIER_WORK: 'Earlier work', EVERY_SAVE: 'Every save', SAVE: 'save', OPEN_NOW: 'open now', IN_USE_NOW: 'in use now',
-    USED: 'used', SET_UP_LATER: 'Set up later', NOT_NOW: 'Not now · back in 3 days',
+    HANDOFF: 'handoff', LATEST_HANDOFF: 'Latest handoff',
+    EARLIER_WORK: 'Earlier work', EVERY_SAVE: 'Every save', SAVE: 'save', OPEN_NOW: 'open now', IN_USE_NOW: 'in use now',
+    USED: 'used', NOT_NOW: 'Not now · back in 3 days',
     AUTO_BACKUP: 'Back up automatically while The Curator is open · every 15 min · sends only',
-    WHO_CAN_CONTINUE: 'Who can continue on this computer', ASK_AGENT_DRAFT: 'Ask your agent to draft them',
+    ASK_AGENT_DRAFT: 'Ask your agent to draft them',
     FIT_TO_BUDGET: 'Fit them to the budget', ADD_A_DOCUMENT: 'Add a document…', ADD_A_BRAIN: 'Add a brain…',
     BRAINS_ROW: 'Your brain and Team’s brain', FOUNDATIONAL: 'Foundations',
   };

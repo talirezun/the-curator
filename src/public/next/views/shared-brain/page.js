@@ -31,9 +31,6 @@ import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { statusChip } from '../../shared/status.js';
 
-/** The parts of this tab that are today's views/shared.js markup, placed as is. */
-export const EMBEDDED_FLOWS = Object.freeze(['replaceTokenHtml', 'revokePanelHtml', 'revokeOutcomeHtml', 'detailHtml']);
-
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]

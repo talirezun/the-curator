@@ -1016,19 +1016,6 @@ const E = {
     ],
     guide: { key: 'computers.name', heading: 'Backup across computers' },
   },
-  // v4.12.1 (N-7, owner 2026-12-05): a check this computer cannot make —
-  // Pro's steps-table cell is the marker "can’t check here" and this ⓘ; the
-  // harness's own reason (where its skills live) is the tip's `detail`.
-  'projects.cant-check': {
-    label: 'Why it can’t be checked here',
-    title: 'Can’t check here',
-    lead: 'The Curator cannot read this on this computer, so the cell shows neither ✓ nor ◆.',
-    points: [
-      { icon: 'agent', text: 'The agent harness keeps it somewhere The Curator does not read.' },
-      { icon: 'computer', text: 'A save from here still proves the harness picks the project up.' },
-    ],
-    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
-  },
   // v4.13.0 (owner T1): "Connected · entry not found" — a harness that
   // reached The Curator from this computer with no settings entry The Curator
   // checks. v4.17.1 (owner A32): only while it called within 3 days; then

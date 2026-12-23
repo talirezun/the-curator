@@ -1334,46 +1334,6 @@ section('§R2 projectRelaySaves — the capture route\'s relay (window, newest k
   ok(RM.projectRelaySaves(idx([{ scope: 'claude-code', machine: 'm', saveTimes: [NOW], saveHarnesses: [42] }]), NOW).saves[0].label === null, 'a harness label that is not a string is not invented');
 }
 
-section('§R3 relayModel — lanes per computer, the newest save on the line, partial says "at least"');
-{
-  const NOW = Date.now();
-  const H = 3600e3;
-  const mk = (saves, extra = {}) => ({ windowDays: 7, since: new Date(NOW - 7 * 86400e3).toISOString(), partial: false, saves, ...extra });
-  const sv = (h, machine, tool, label, scope, wrong) => ({ at: new Date(NOW - h * H).toISOString(), machine, tool, label, scope: scope || tool, wrongScope: !!wrong });
-  const o = { machineName: (x) => (x === 'studio-mac-2' ? 'studio-mac' : x), isHere: (x) => x === 'mac-a', machineWord: 'Mac', now: NOW };
-  const r = M.relayModel(mk([sv(1, 'studio-mac', 'opencode', 'OpenCode'), sv(30, 'mac-a', 'claude-code', 'Claude Code'), sv(50, 'studio-mac-2', 'cursor', 'Cursor')]), o);
-  ok(r.lanes[0].id === 'here' && r.lanes[0].name === 'This Mac', 'THIS computer\'s lane is first, even when its newest save is older', JSON.stringify(r.lanes));
-  ok(r.lanes.length === 2 && r.lanes[1].name === 'studio-mac', 'one lane per computer by display name: two spellings of one computer share a lane', JSON.stringify(r.lanes));
-  ok(r.saves.length === 3 && r.saves.every((s) => /^[A-Z0-9]{1,3}$/.test(s.harness) && s.harnessName), 'every save is drawn, with its monogram and name');
-  ok(r.newest.harness === 'OpenCode' && r.newest.here === false, 'the newest save is named (whom the next harness resumes from)');
-  // wrongScope: off the line, EXCEPT the newest save of all.
-  const w = M.relayModel(mk([sv(1, 'mac-a', 'antigravity', 'Antigravity', 'main', true), sv(5, 'mac-a', 'claude-code', 'Claude Code', 'antigravity', true), sv(9, 'mac-a', 'claude-code', 'Claude Code')]), o);
-  const byAt = w.saves.slice().sort((a, b) => b.at - a.at);
-  ok(!byAt[0].outside, 'the NEWEST save is on the line even under another name (the next harness resumes from it)', JSON.stringify(byAt[0]));
-  ok(byAt[1].outside === true && /handoffs of “antigravity”/.test(byAt[1].note || ''), 'an older save under another name is drawn OFF the line, with what it was saved as', JSON.stringify(byAt[1]));
-  ok(!byAt[2].outside && w.outside === 1, 'an own-name save stays on the line; one save is outside', w.outside);
-  ok(w.newest.wrongScope === true && w.newest.scope === 'main', '…and the newest\'s wrong name is still recorded (its needs-you row says so)');
-  // 6.1 final (amber is needs-you ONLY, P6-V6): a save under another name that
-  // its harness has since FOLLOWED with an own-name save needs nothing now —
-  // it stays on the line, no amber.
-  const healed = M.relayModel(mk([sv(1, 'mac-a', 'claude-code', 'Claude Code'), sv(3, 'mac-a', 'antigravity', 'Antigravity'), sv(6, 'mac-a', 'antigravity', 'Antigravity', 'main', true)]), o);
-  ok(healed.outside === 0 && healed.saves.every((s) => !s.outside), 'an OLD wrong-name save, since followed by an own-name save of that harness, is on the line (no amber)', JSON.stringify(healed.saves));
-  // partial and the window
-  const p = M.relayModel(mk([sv(2, 'mac-a', 'claude-code', 'Claude Code')], { partial: true }), o);
-  ok(p.partial === true && /at least/i.test(words(VZ.relay({ label: 'x', lanes: p.lanes, saves: p.saves, now: p.now, from: p.from, ticks: p.ticks, next: p.next, partial: p.partial }))), 'a partial read is drawn as "at least"');
-  ok(p.from <= Math.min(...p.saves.map((s) => s.at)) && p.from === Date.parse(mk([]).since), 'the time line starts at the window (never after the oldest save)');
-  const old = M.relayModel({ windowDays: 7, since: new Date(NOW - 7 * 86400e3).toISOString(), partial: false, saves: [sv(30 * 24, 'mac-a', 'claude-code', 'Claude Code')] }, o);
-  ok(old.from <= old.saves[0].at && /the newest save/.test(old.label), 'the newest save outside the window: from ≤ its time, and the label says so (not "last 7 days")', old.label);
-  ok(/last 7 days/.test(r.label), 'CONTROL: saves inside the window: "last 7 days"');
-  ok(M.relayModel(mk([]), o) === null && M.relayModel(null, o) === null && M.relayModel(mk([{ at: 'nope', machine: 'm' }]), o) === null, 'no save to draw: null (the steps rail stands there)');
-  // A REAL relay picture from the model never throws, and says what it draws.
-  // RETIRED BY NAME (round 3, P7-6): 'the relay glance carries "Who resumes
-  // from it" beside the picture' — the relay moved to History (and Pro's Next
-  // session); who picks it up is the handoff picture's right half.
-  // v4.13.0: relayFigure draws the TIMELINE (every dot a press), from handoffsTimeline.
-  void w;
-}
-
 section('§R4 gridModel — this computer agrees with agentKind; another computer only what a save proves (17 real payloads)');
 {
   const bad = []; const badOther = []; let cells = 0; let others = 0;
@@ -1695,14 +1655,6 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const other = [...html.matchAll(/<td class="kit-grid-cell[^"]*"[^>]*>[\s\S]*?<\/td>/g)].map((m) => m[0]).slice(1);
     ok(other.some((td) => /Saved/.test(words(td)) && /ago/.test(words(td))) && !other.some((td) => /Can continue/.test(words(td))),
       '…and the grid says "Saved ‹age›" there, never "Can continue" (saved-only-elsewhere)', other.map(words).join(' | '));
-  }
-  // m1 — an idle project's relay marks only the save's own date and "now".
-  {
-    const NOW1 = Date.now();
-    const r = M.relayModel({ windowDays: 7, since: new Date(NOW1 - 7 * 86400e3).toISOString(), partial: false,
-      saves: [{ at: new Date(NOW1 - 30 * 86400e3).toISOString(), machine: 'mac-a', tool: 'claude-code', label: 'Claude Code', scope: 'claude-code', wrongScope: false }] },
-    { machineName: (x) => x, isHere: () => true, machineWord: 'Mac', now: NOW1 });
-    ok(r.ticks.length === 2 && /^\d{1,2} [A-Z][a-z]{2}$/.test(r.ticks[0].label) && r.ticks[1].label === 'now', 'm1: beyond the window, the marks are the save\'s date and "now" — never weekday names a day apart', JSON.stringify(r.ticks));
   }
   // m2 — one band that cannot be drawn never takes the page.
   {

@@ -339,7 +339,6 @@
 .syn-out::after { content: ""; position: absolute; left: -21px; top: -11px; height: calc(100% + 12px); border-left: 2px solid var(--border-strong); }
 .syn-out:last-child::after { height: calc(50% + 12px); }
 .syn-out.is-wait::before { border-top-style: dashed; border-color: var(--st-wait); }
-.syn-out.is-lit::before { border-color: var(--st-done); }
 .syn-out.is-bad::before { border-color: var(--st-fail); }
 .syn-out.is-dim::before { border-top-style: dotted; border-color: var(--st-off); }
 

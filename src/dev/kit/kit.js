@@ -45,7 +45,7 @@ function figures() {
   ];
   return H('1 · Figure — shared/format.js', 'One divisor (' + SIZE_DIVISOR + '), one rounding, en-US separators.') +
     card(table({
-      id: 'kit-fig', pro: true,
+      id: 'kit-fig',
       columns: [{ id: 'call', label: 'Call' }, { id: 'out', label: 'Writes', align: 'right' }],
       rows: rowsF.map(([a, b], i) => ({ id: 'f' + i, cells: { call: { html: '<code>' + esc(a) + '</code>', sort: a }, out: b } })),
     }));
@@ -84,13 +84,12 @@ function rows(theme) {
 
 const TAB_ITEMS = [
   { id: 'now', label: 'Now' }, { id: 'agents', label: 'Agents', count: 3 }, { id: 'kit', label: 'Foundations' },
-  { id: 'history', label: 'History', count: 45, pro: true }, { id: 'budget', label: 'Budget', pro: true }, { id: 'computers', label: 'Computers', count: 2, pro: true },
+  { id: 'history', label: 'History', count: 45 },
 ];
 
 function pickers(theme) {
-  return H('5 · Tabs and Segmented — shared/tabs.js', 'Roving focus: ←/→, Home, End. Pro tabs are drawn only with Pro on.') +
-    card('<p class="kit-demo-cap">Simple</p>' + tabs({ id: 'kit-t-s-' + theme, label: 'Project', items: TAB_ITEMS, active: 'now', pro: false }) +
-      '<p class="kit-demo-cap">Pro</p>' + tabs({ id: 'kit-t-p-' + theme, label: 'Project', items: TAB_ITEMS, active: 'history', pro: true }) +
+  return H('5 · Tabs and Segmented — shared/tabs.js', 'Roving focus: ←/→, Home, End.') +
+    card(tabs({ id: 'kit-t-s-' + theme, label: 'Project', items: TAB_ITEMS, active: 'now' }) +
       '<p class="kit-demo-cap">Segmented (2–4 choices)</p>' +
       segmented({ id: 'kit-seg-' + theme, label: 'Context window', items: [{ id: 'auto', label: 'Automatic' }, { id: '200k', label: '200k' }, { id: '1m', label: '1M' }], active: 'auto' }));
 }
@@ -105,9 +104,9 @@ const SAVE_COLS = [
   { id: 'head', label: 'Headline', sort: true },
   { id: 'when', label: 'Saved', sort: true, numeric: true },
   { id: 'harness', label: 'Harness', sort: true },
-  { id: 'stream', label: 'Scope', sort: true, pro: true },
-  { id: 'model', label: 'Model', pro: true },
-  { id: 'size', label: 'Size', sort: true, numeric: true, pro: true },
+  { id: 'stream', label: 'Scope', sort: true },
+  { id: 'model', label: 'Model' },
+  { id: 'size', label: 'Size', sort: true, numeric: true },
 ];
 function saveRows() {
   return SAVES.map((s) => ({ id: s.id, cells: {
@@ -116,13 +115,12 @@ function saveRows() {
   } }));
 }
 const tableState = {};
-function savesTable(id, pro) {
-  return table({ id, pro, opens: true, caption: pro ? 'Pro: every column' : 'Simple: three columns', columns: SAVE_COLS, rows: saveRows(), sortBy: tableState[id] || { id: 'when', dir: 'desc' } });
+function savesTable(id) {
+  return table({ id, opens: true, caption: 'Saves', columns: SAVE_COLS, rows: saveRows(), sortBy: tableState[id] || { id: 'when', dir: 'desc' } });
 }
 function tables(theme) {
   return H('6 · Data table — shared/table.js', 'Sortable heads (aria-sort), numbers right-aligned in tabular figures, rows open the reader; stacks below 900 px.') +
-    card('<div data-kit-demo-table="' + theme + '-s">' + savesTable('kit-tb-s-' + theme, false) + '</div>') +
-    card('<div data-kit-demo-table="' + theme + '-p">' + savesTable('kit-tb-p-' + theme, true) + '</div>');
+    card('<div data-kit-demo-table="' + theme + '-s">' + savesTable('kit-tb-s-' + theme) + '</div>');
 }
 
 function fold() {
@@ -148,7 +146,7 @@ function page(theme) {
       statusSentence: 'Claude Code saved a note 27 minutes ago on this computer. Antigravity needs one step from you.',
       primaryAction: '<button type="button" class="btn btn-primary">' + esc(CONNECT) + ' an agent</button>',
       moreMenu: '<button type="button" class="btn btn-secondary" aria-label="More">···</button>',
-      tabs: tabs({ id, label: 'my-app', items: TAB_ITEMS, active: 'agents', pro: false }),
+      tabs: tabs({ id, label: 'my-app', items: TAB_ITEMS, active: 'agents' }),
       body,
     }) + '<p class="kit-demo-cap">Verbs: ' + [CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN].map(esc).join(' · ') + '</p>');
 }

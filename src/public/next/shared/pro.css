@@ -1,55 +1,21 @@
-/* ── Pro mode (v4.2) — shared/pro.js owns the state ──────────────────────────
-   ONE rule hides every piece of Pro-only markup while Pro is not on. It keys
-   on `html:not([data-pro="on"])`, not on `[data-pro="off"]`, so a page whose
-   attribute was never set (pro.js failed to load) shows the SIMPLE view — the
-   direction that hides no warning, because nothing a user needs is ever
-   behind `data-detail="pro"` (scripts/test-pro-guard.js). `display: none`
-   also takes the parts out of the accessibility tree and the tab order. */
-html:not([data-pro="on"]) [data-detail="pro"] { display: none !important; }
-
-/* The quiet door, "More in Pro: … ›" (moreInProLine). It is the LAST line of
-   the section it qualifies, is never an accent and never a warning, and goes
-   away once Pro is on — the detail it pointed at is then on screen. */
-.pro-more {
-  margin: var(--space-4) 0 0;
-}
-html[data-pro="on"] .pro-more { display: none !important; }
-.pro-more-btn { color: var(--text-2); }
-
-/* The anchor pro.js focuses after a door press, so focus never lands on
-   <body> when the pressed door disappears. Programmatic focus on a section is
-   not a control's focus: no ring. */
-[data-pro-focus]:focus { outline: none; }
-
-/* The Undo pro.js adds to the "Pro is on" toast (shared/toast.js draws text
-   only). Sits under the title, left-aligned with it. */
-.pro-undo-btn { margin-top: var(--space-2); align-self: flex-start; }
+/* ── Pro (v4.2; since v4.23.0 only Home has two levels) ──────────────────────
+   shared/pro.js owns the state and sets <html data-pro="on|off">. This file
+   dresses the switch and the rail; it hides nothing and marks nothing. */
 
 /* ══ PRO COMES ALIVE (owner, 2026-11-26) ══════════════════════════════════
-   Four refinements that exist ONLY while Pro is on: every rule below is
+   Three refinements that exist ONLY while Pro is on: every rule below is
    scoped to `html[data-pro="on"]` (scripts/test-pro-mode.js §5 holds that).
    Colour stays reserved for domain identity, so the light here is the brand
    violet ramp and the accent's own glow/border/tint tokens — gradients and
    light, never a new flat hue. Nothing here changes a box's size: halos are
-   box-shadows, the hairlines are a pseudo-element and a background layer, the
-   label keeps its glyphs — so toggling Pro moves nothing.
-
-   Gradient text contrast (AA, 4.5:1 at the caption's 11px), every stop
-   measured against the rail plane AND its hover overlay:
-     dark  --violet-300 #BCA6FF 8.74 / 7.96 · --violet-400 #9D80F8 5.99 / 5.45
-     light --violet-600 #6538E0 6.15 / 5.43 · --violet-800 #3A1B82 11.84 / 10.47 */
+   box-shadows, the hairline is a pseudo-element — so toggling Pro moves nothing.
+ */
 :root {
-  --pro-ink-a:   var(--violet-300);
-  --pro-ink-b:   var(--violet-400);
   --pro-track-a: var(--violet-400);
   --pro-track-b: var(--violet-700);
-  --pro-ink:     linear-gradient(100deg, var(--pro-ink-a), var(--pro-ink-b));
   --pro-track:   linear-gradient(100deg, var(--pro-track-a), var(--pro-track-b));
-  --pro-hair:    linear-gradient(180deg, transparent, var(--accent-border) 30%, var(--accent-border) 70%, transparent);
 }
 [data-theme="light"] {
-  --pro-ink-a:   var(--violet-600);
-  --pro-ink-b:   var(--violet-800);
   --pro-track-a: var(--violet-500);
   --pro-track-b: var(--violet-800);
 }
@@ -79,57 +45,7 @@ html[data-pro="on"] .rail::after {
   pointer-events: none;
 }
 
-/* 3 · PRO DETAILS, MARKED — every revealed `data-detail="pro"` element gets a
-   faint gradient hairline on its left edge (a background LAYER, so its own
-   background colour, padding and size are untouched), and a tiny "PRO" label
-   after its heading when it has one: a fold's label, a first-child h2–h6 —
-   matched by STRUCTURE — or any heading the view marks with proMarkAttr()
-   (`data-pro-mark`), never by a kit class name, since shared/section.css
-   alone styles the kit (test-next-section-kit.js); this only adds a ::after
-   mark. Controls are left alone (their gloss is their face). The
-   label's alt text is empty, so a screen reader does not read "PRO". Never on
-   a warning: the guard (scripts/test-pro-guard.js) forbids a Pro-only one.
-   `data-pro-drawn` (proDrawnAttr(), v4.2.0 fix) marks the same way a part a
-   view DRAWS only while Pro is on (isPro() + re-render) — never hidden by CSS,
-   so its warnings are held by the guard's parity rule against the simple
-   render instead. */
-html[data-pro="on"] [data-detail="pro"]:not(button, input, select, textarea, a, .btn),
-html[data-pro="on"] [data-pro-drawn]:not(button, input, select, textarea, a, .btn) {
-  background-image: var(--pro-hair);
-  background-repeat: no-repeat;
-  background-size: 1px 100%;
-  background-position: left top;
-}
-html[data-pro="on"] [data-detail="pro"] > summary > span:first-of-type::after,
-html[data-pro="on"] [data-detail="pro"] [data-pro-mark]::after,
-html[data-pro="on"] [data-detail="pro"] > :is(h2, h3, h4, h5, h6):first-child::after,
-html[data-pro="on"] [data-pro-drawn] > summary > span:first-of-type::after,
-html[data-pro="on"] [data-pro-drawn] [data-pro-mark]::after {
-  content: "PRO" / "";
-  display: inline-block;
-  margin-left: var(--space-3);
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
-  box-shadow: inset 0 0 0 1px var(--accent-border);
-  font: var(--weight-semibold) var(--text-2xs)/1.2 var(--font-mono);
-  letter-spacing: var(--track-eyebrow);
-  color: var(--accent-text);
-  vertical-align: middle;
-}
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  html[data-pro="on"] [data-detail="pro"] > summary > span:first-of-type::after,
-  html[data-pro="on"] [data-detail="pro"] [data-pro-mark]::after,
-  html[data-pro="on"] [data-detail="pro"] > :is(h2, h3, h4, h5, h6):first-child::after,
-  html[data-pro="on"] [data-pro-drawn] > summary > span:first-of-type::after,
-  html[data-pro="on"] [data-pro-drawn] [data-pro-mark]::after {
-    background: var(--pro-ink);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-}
-
-/* 4 · THE SWITCH-ON MOMENT — one light shimmer down the rail, once, when a
+/* 3 · THE SWITCH-ON MOMENT — one light shimmer down the rail, once, when a
    press turns Pro on (pro.js sets <html data-pro-shimmer> for one run). A
    band of the accent's tint travels top to bottom inside the rail's own box;
    background-position, so nothing escapes the rail and nothing reflows. */

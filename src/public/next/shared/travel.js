@@ -5,7 +5,6 @@
  * `GET /api/setup/connect/travel` (contract §3.6).
  *
  *   travelHtml(model, { pro?, now? }) → HTML
- *   wireTravel(root, onFix)           → the broken lane's "Fix in Setup" door
  *
  * RULES (each one has a measured guard in scripts/test-travel-view.js):
  *  · MOTION ONLY FROM A REAL EVENT. A lane draws its moving dot only when its
@@ -31,7 +30,7 @@
  *  · Both layouts carry the same facts: Pro swaps in the Pro words of the
  *    header and of a moved event; nothing else is Pro-only.
  *
- * DOM-free (returns a string); wireTravel needs a DOM node. Escape-first.
+ * DOM-free (returns a string). Escape-first.
  */
 
 import { icon } from './icons.js';
@@ -112,7 +111,7 @@ function laneHtml(l, pro, now, i) {
     const text = fixable ? status.replace(FIX_SUFFIX, '') : status;
     problem = '<p class="kit-lane-problem' + (broken ? ' is-broken' : '') + '" data-travel-problem="' + (broken ? 'broken' : off ? 'off' : 'note') + '"' + (broken ? ' role="status"' : '') + '>' +
       (broken ? '<span class="kit-lane-need" aria-hidden="true"></span>' : '') + '<span>' + escapeHtml(text) + '</span>' +
-      (fixable ? ' · ' + linkButton({ label: 'Fix in Setup', attrs: { 'data-travel-fix': JSON.stringify(l.fix), 'data-travel-lane': String(i) } }) : '') + '</p>';
+      (fixable ? ' · ' + linkButton({ label: 'Fix in Setup', attrs: { 'data-setup-door': JSON.stringify(l.fix), 'data-travel-lane': String(i) } }) : '') + '</p>';
   }
   const movedLine = m && !broken && (words(m.what, pro))
     ? '<p class="kit-lane-moved" data-travel-moved-words="1"><span>' + escapeHtml(words(m.what, pro)) + '</span>' +
@@ -146,25 +145,4 @@ export function travelHtml(model, o = {}) {
     lanes.map((l, i) => laneHtml(l, pro, now, i)).join('') +
     '<p class="kit-travel-note" data-travel-closed-note="1">' + escapeHtml(note) + '</p>' +
   '</section>';
-}
-
-/** THE SAME ANSWER IN ONE LINE (v4.20.0): the first way's own words, and whether any way is broken (then the picture is drawn, never this line). */
-export function travelLine(model, o = {}) {
-  const lanes = (model && Array.isArray(model.lanes) ? model.lanes : []).filter((l) => l && typeof l === 'object');
-  const first = lanes.find((l) => l.route !== 'here' && l.state !== 'off') || null;
-  const said = first && first.words ? words(first.words, o.pro === true) : '';
-  const title = first ? laneTitle(first, o.pro === true) : '';
-  return { broken: lanes.some((l) => l.state === 'broken'), words: said ? (said.toLowerCase().indexOf(title.toLowerCase()) === 0 ? said : title + ' · ' + said) : 'How it travels' };
-}
-
-/** Wire the view's one control: a broken lane's "Fix in Setup" door. @param {ParentNode} root @param {(target: *) => void} onFix */
-export function wireTravel(root, onFix) {
-  if (!root || typeof root.addEventListener !== 'function') return;
-  root.addEventListener('click', (e) => {
-    const b = e.target && e.target.closest ? e.target.closest('[data-travel-fix]') : null;
-    if (!b) return;
-    let target = null;
-    try { target = JSON.parse(b.getAttribute('data-travel-fix')); } catch (_) { target = null; }
-    if (target && typeof onFix === 'function') onFix(target);
-  });
 }

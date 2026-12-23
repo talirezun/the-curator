@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from './test-helpers/kit-dom.js';
 import { routeOf } from '../src/public/next/shared/route.js';
 import { routeMarkHtml, routeLegendHtml, ROUTE_MARK_ROUTES } from '../src/public/next/shared/route-mark.js';
-import { travelHtml, wireTravel, APP_CLOSED_DEFAULT } from '../src/public/next/shared/travel.js';
+import { travelHtml, APP_CLOSED_DEFAULT } from '../src/public/next/shared/travel.js';
 import { marker, MARKER_WORDS, MARKER_KINDS, NEEDS_REASONS, setStrictVocab } from '../src/public/next/shared/status.js';
 import { ICON_NAMES, ICON_MEANS } from '../src/public/next/shared/icons.js';
 
@@ -140,11 +140,11 @@ section('§2  TRAVEL — motion only from a real event; honest; neutral');
   ok(!db.querySelector('.kit-lane-pulse') && !db.querySelector('[data-travel-moved-words]'), 'a broken lane never moves, even if a stale `moved` arrives');
   const prob = db.querySelector('[data-travel-problem="broken"]');
   ok(prob && prob.querySelector('.kit-lane-need') && /GitHub token refused/.test(prob.textContent) && prob.getAttribute('role') === 'status', 'a broken lane says it: ◆ + the words (never colour alone)');
-  const doors = db.querySelectorAll('[data-travel-fix]');
+  const doors = db.querySelectorAll('[data-setup-door]');
   ok(doors.length === 1 && doors[0].textContent.trim().startsWith('Fix in Setup'), 'exactly ONE door: "Fix in Setup"');
   ok((prob.textContent.match(/Fix in Setup/g) || []).length === 1, 'the door\'s name is not said twice');
-  const got = []; wireTravel(db, (t) => got.push(t)); doors[0].click();
-  ok(got.length === 1 && got[0].flow === 'backup-token' && got[0].section === 'backup', 'pressing it hands the lane\'s SetupTarget to the page', got);
+  const target = JSON.parse(doors[0].getAttribute('data-setup-door'));
+  ok(target.flow === 'backup-token' && target.section === 'backup', 'it carries the lane\'s SetupTarget for the app\'s one door listener (views/projects/door-wire.js)', target);
   ok(/refused the saved GitHub token/.test(drawn(broken, { pro: true }).textContent), 'Pro says the longer words');
   // Not connected.
   const off = JSON.parse(JSON.stringify(two)); off.lanes[0] = { route: 'curator', through: 'GitHub', carries: ['brief'], state: 'off', moved: null, words: { simple: 'Backup is not connected · nothing travels between computers yet', pro: 'x' } };

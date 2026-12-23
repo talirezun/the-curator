@@ -15,7 +15,7 @@
  *   §5  destroy: listeners gone, no frame after
  *   §6  the pure timing helpers (ease, span, lerp, the vocabulary)
  */
-import { createDriver, ease, span, lerp, spanRunning, MOTION, prefersReducedMotion } from '../src/public/next/shared/viz-live.js';
+import { createDriver, ease, span, lerp, spanRunning, MOTION } from '../src/public/next/shared/viz-live.js';
 
 let passed = 0; let failed = 0;
 function ok(cond, name, detail) {
@@ -107,7 +107,6 @@ console.log('§4 reduced motion');
   ok(d.reduced === false, 'read live (the setting changed while open)');
   const forced = make(world({ reduce: false }), () => false, { reducedMotion: true });
   ok(forced.reduced === true, 'the host\'s explicit flag (it read the same media query) wins');
-  ok(prefersReducedMotion({ matchMedia: () => ({ matches: true }) }) === true && prefersReducedMotion({}) === false, 'prefersReducedMotion');
 }
 
 console.log('§5 destroy');

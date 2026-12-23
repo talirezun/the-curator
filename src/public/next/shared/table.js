@@ -4,14 +4,14 @@
  * One table for "a list of records to compare": 9 table families in the
  * 2026-11-27 inventory (mem-ws-table, fnd-table, browse-table, …) become this.
  *
- *   table({ id, caption?, columns, rows, sortBy?, opens?, pro? }) → HTML
+ *   table({ id, caption?, columns, rows, sortBy?, opens? }) → HTML
  *
- *   columns  [{ id, label, sub?, align?: 'left'|'right', numeric?, sort?, pro? }]
+ *   columns  [{ id, label, sub?, align?: 'left'|'right', numeric?, sort? }]
  *            `sub`: a quiet second line under the head (e.g. the route a
  *            check travels by); a stacked card's label says it after a ·
  *            `wide`: the column keeps room to read a sentence (min 15em)
  *   compact  true: tighter cells, top-aligned, the small type — a wide
- *            table of words (Pro's Agents table) fits its column
+ *            table of words fits its column
  *   line     true (opt-in; Ask's Sources, Amendment 6): one-line rows at EVERY
  *            width — the table never stacks into cards, the first column
  *            takes the room left and its text ends in an ellipsis, so the
@@ -20,10 +20,6 @@
  *            `numeric` right-aligns the column in tabular figures (and sorts it
  *            as numbers); `align: 'right'` alone right-aligns text.
  *            `sort: true` makes the head a button (wireTable → onSort).
- *            `pro: true` columns are DRAWN only while Pro is on (defaults to
- *            shared/pro.js isPro()). The never-hide rule of shared/tabs.js
- *            applies: a warning, cost, refusal or outcome is never a Pro-only
- *            column.
  *   rows     [{ id, cells: { [columnId]: cell } }] where a cell is a string,
  *            a number (written with fmtCount), or
  *            { text?, html?, sort? } — `html` is TRUSTED kit markup (a status
@@ -43,7 +39,6 @@
  * DOM-free at import; wireTable() touches only the root it is given.
  */
 
-import { isPro } from './pro.js';
 import { fmtCount } from './format.js';
 
 function escapeHtml(s) {
@@ -52,12 +47,6 @@ function escapeHtml(s) {
   ));
 }
 const ID_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
-
-/** The columns this mode draws. */
-export function drawnColumns(columns, pro) {
-  const on = pro === undefined ? isPro() : !!pro;
-  return (Array.isArray(columns) ? columns : []).filter((c) => c && (!c.pro || on));
-}
 
 function cellParts(cell) {
   if (cell === null || cell === undefined) return { html: '', sort: null };
@@ -120,7 +109,7 @@ function sortGlyph(state) {
 export function table(o) {
   const opts = o || {};
   if (typeof opts.id !== 'string' || !ID_RE.test(opts.id)) throw new Error('table: a valid id is required');
-  const cols = drawnColumns(opts.columns, opts.pro);
+  const cols = (Array.isArray(opts.columns) ? opts.columns : []).filter(Boolean);
   if (!cols.length) throw new Error('table: no columns to draw');
   for (const c of cols) if (!ID_RE.test(String(c.id))) throw new Error('table: bad column id "' + c.id + '"');
   const sortBy = opts.sortBy && cols.some((c) => c.id === opts.sortBy.id && c.sort) ? opts.sortBy : null;

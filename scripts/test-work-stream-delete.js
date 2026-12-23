@@ -395,7 +395,6 @@ try {
       ok('...and no sentence names ONE agent\'s notes', !/[A-Z][a-z]+(?: [A-Z][a-z]+)?’s notes/.test(shared), (shared.match(/.{30}’s notes.{20}/) || [''])[0]);
       ok('the question is the same with or without a preview (never "Delete <agent>’s notes")',
         V.wsDeleteQuestion({ scope: 'main', who: 'Antigravity' }) === 'Delete the handoffs of “main”?');
-      ok('the press says the same: "Delete the handoffs of “main”…"', V.wsDeleteLabel('main') === 'Delete the handoffs of “main”…');
       ok('who saved them: one agent, one computer', V.wsDeleteSavedBy([{ machine: 'x-aaaaaa', isThisMachine: true, harnessLabel: 'Cursor' }], 'this Mac') === 'Saved by Cursor (this Mac).');
       ok('...the same agent on two copies of one computer is said once', V.wsDeleteSavedBy([{ machine: 'a', isThisMachine: true, harness: 'codex' }, { machine: 'a', isThisMachine: true, harness: 'codex' }], 'this Mac') === 'Saved by codex (this Mac).');
       ok('...three are listed with commas and "and"; a copy with no agent named says "an agent"',
@@ -484,12 +483,12 @@ try {
     const card = (scope, readonly = false) => {
       const newest = scope === null ? null : { scope, machine: 'm', headline: 'T', harnessLabel: 'Claude Code', writtenAt: new Date().toISOString() };
       const f = new Function('state', 'newestScope', 'prjSeconds', 'prjNewestDetail', 'splitHandoffPreamble', 'renderMarkdown',
-        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'wsDeleteLabel', 'wsDeleteDrawerLabel', 'LATEST_HANDOFF', 'DELETE_HANDOFF', 'isPro', 'savedNotedLine', 'prjMonoOf', 'setupFor', 'clockAheadNote',
+        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'LATEST_HANDOFF', 'DELETE_HANDOFF', 'isPro', 'savedNotedLine', 'prjMonoOf', 'setupFor', 'clockAheadNote',
         noteDrawerSrc + '\nreturn noteDrawer;');
       const fn = f({ projectRead: { scopes: newest ? [newest] : [], readonly }, detail: null, wsDelete: null },
         (s) => s[0] || null, () => 60, () => ({ current: { present: true, text: '## Where things stand\nb' }, journal: { entries: [] } }),
         (t) => ({ headline: 'T', body: t }), (md) => '<p>' + md + '</p>',
-        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WSD.wsDeleteLabel, WSD.wsDeleteDrawerLabel, WORDS13.LATEST_HANDOFF, DELETE_HANDOFF_LIT, () => false, PM.savedNotedLine, () => 'CC', () => null, () => '');
+        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WORDS13.LATEST_HANDOFF, DELETE_HANDOFF_LIT, () => false, PM.savedNotedLine, () => 'CC', () => null, () => '');
       const c = fn();
       return c ? D.drawerMarkup(c) : '';
     };

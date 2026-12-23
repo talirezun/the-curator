@@ -11,7 +11,7 @@ import { tag, count, filterChip } from '/next/shared/labels.js';
 import { button, iconButton, linkButton, infoTip } from '/next/shared/button.js';
 import { icon, ICON_NAMES, ICON_MEANS } from '/next/shared/icons.js';
 import { BRAINS, BRAIN_IDS, brainTile, brainRail } from '/next/shared/brains.js';
-import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram } from '/next/shared/viz.js';
+import { healthRing, activityBars, stackBar, stepsRail, readinessGrid, flowDiagram } from '/next/shared/viz.js';
 import { pageBands, glanceBand, needsBand, recordBand, quietLine } from '/next/shared/bands.js';
 import { row } from '/next/shared/row.js';
 import { tabs, tabPanelAttrs } from '/next/shared/tabs.js';
@@ -121,20 +121,6 @@ function icons() {
   return card('Icons · 24 grid · 1.6 stroke', '<div class="k2-icons">' + ICON_NAMES.map((n) => '<span class="k2-icon">' + icon(n, { size: 20 }) + '<small>' + esc(ICON_MEANS[n]) + '</small></span>').join('') + '</div>', true);
 }
 
-const RELAY = {
-  now: NOW, from: NOW - 6 * D, label: 'Saves on exhibit-site, this week',
-  lanes: [{ id: 'mac', name: 'This Mac', sub: 'studio-laptop' }, { id: 'mini', name: 'Studio Mini', sub: 'office' }],
-  ticks: [{ at: NOW - 5 * D, label: 'Wed' }, { at: NOW - 3 * D, label: 'Fri' }, { at: NOW - D, label: 'Sun' }, { at: NOW, label: 'now' }],
-  saves: [
-    { lane: 'mac', at: NOW - 5.6 * D, harness: 'CC', harnessName: 'Claude Code' },
-    { lane: 'mini', at: NOW - 4.6 * D, harness: 'CX', harnessName: 'Codex' },
-    { lane: 'mac', at: NOW - 3.4 * D, harness: 'CC', harnessName: 'Claude Code' },
-    { lane: 'mini', at: NOW - 1.9 * D, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
-    { lane: 'mini', at: NOW - 1.2 * D, harness: 'CX', harnessName: 'Codex' },
-    { lane: 'mac', at: NOW - 8 * 60e3, harness: 'CC', harnessName: 'Claude Code' },
-  ],
-  next: { label: 'next session' },
-};
 const GRID = {
   label: 'Agent harnesses on each computer',
   computers: [{ id: 'mac', name: 'This Mac', here: true }, { id: 'mini', name: 'Studio Mini', here: false }],
@@ -162,7 +148,7 @@ function visuals(theme) {
   const bars = '<div data-brain="you">' + activityBars({ label: 'Sources added per day, last 10 days', unit: 'ingests', buckets: [0, 1, 0, 2, 4, 1, 0, 2, null, 3].map((n, i) => ({ label: i === 9 ? 'today' : (9 - i) + ' days ago', n })) }) + '</div>';
   const stack = stackBar({ label: 'What Early Computing holds', unit: 'pages', parts: [{ label: 'Entities', value: 12, tone: 'entity' }, { label: 'Concepts', value: 7, tone: 'concept' }, { label: 'Summaries', value: 4, tone: 'summary' }] }) +
     '<div class="k2-gap">' + stackBar({ label: 'What every harness gets at start', unit: 'tokens', total: 200000, parts: [{ label: 'Brief', value: 2100, tone: 'brain' }, { label: 'Latest handoff', value: 6400, tone: 'neutral' }, { label: 'Read first', value: 14800, tone: 'off' }] }) + '</div>';
-  return card('Seven visual components · one per glance band',
+  return card('Six visual components · one per glance band',
     '<div class="k2-vizgrid">' +
       cell('1 · Health ring', 'pages fine / free / choice', '<div class="k2-row">' + ring + minis + '</div>') +
       cell('2 · Activity strip', 'rhythm, staleness (a dashed bar = not known)', bars) +
@@ -171,7 +157,6 @@ function visuals(theme) {
         '<div class="k2-gap">' + flowDiagram({ label: 'When the count cannot be read', nodes: FLOW.nodes.slice(0, 2), edges: [{ ...FLOW.edges[0], waiting: null }] }) + '</div>') +
     '</div>' +
     '<div class="k2-vizgrid k2-vizgrid-2">' +
-      cell('4 · Relay', 'handoffs across harnesses × computers', '<div data-brain="agents">' + relay(RELAY) + '</div>') +
       cell('5 · Steps rail', 'one part, three kinds — the step now is a ring; ◆ never on a rail',
         '<p class="k2-note">To-do — every step at full contrast</p>' +
         '<div data-brain="team">' + stepsRail({ label: 'Invite someone', steps: [{ label: 'Add them on GitHub', state: 'done' }, { label: 'Send them the code', state: 'now' }, { label: 'They join', state: 'todo' }] }) + '</div>' +
@@ -182,7 +167,7 @@ function visuals(theme) {
     '</div>' +
     cell('6 · Readiness grid', 'harness × computer — another computer shows only what a save proves', readinessGrid(GRID)) +
     '<details class="k2-alt"><summary>The text every visual carries (shown with showText)</summary>' +
-      healthRing({ healthy: 17, free: 4, choice: 2, showText: true }) + relay({ ...RELAY, width: 560, showText: true }) + flowDiagram({ ...FLOW, showText: true }) +
+      healthRing({ healthy: 17, free: 4, choice: 2, showText: true }) + flowDiagram({ ...FLOW, showText: true }) +
     '</details>', true);
 }
 
@@ -200,12 +185,12 @@ function page(theme) {
     sentence: 'Claude Code saved 8 minutes ago on this computer. Antigravity needs one step from you.',
     actions: button({ kind: 'secondary', label: 'Connect an agent harness', icon: 'plus' }),
     more: iconButton({ icon: 'more', label: 'More' }),
-    glance: glanceBand({ visual: relay({ ...RELAY, width: 620 }), figures: [{ label: 'Saves this week', value: 6 }, { label: 'Computers', value: 2 }] }),
+    glance: glanceBand({ visual: stackBar({ label: 'Tasks', unit: 'tasks', parts: [{ label: 'Done', value: 4, tone: 'done' }, { label: 'To do', value: 2, tone: 'neutral' }] }), figures: [{ label: 'Saves this week', value: 6 }, { label: 'Computers', value: 2 }] }),
     needs: needsBand({ items: [{ icon: 'harness', reason: 'Antigravity saved under another name', detail: 'Its save on Studio Mini is outside the chain, so the next harness will not resume from it.', fix: button({ kind: 'primary', size: 'sm', label: 'Fix it', asks: true }) }] }),
-    tabs: tabs({ id: tabId, label: 'exhibit-site', items: [{ id: 'now', label: 'Now' }, { id: 'harnesses', label: 'Agent harnesses', count: 3 }, { id: 'kit', label: 'Foundations' }], active: 'harnesses', pro: false }),
+    tabs: tabs({ id: tabId, label: 'exhibit-site', items: [{ id: 'now', label: 'Now' }, { id: 'harnesses', label: 'Agent harnesses', count: 3 }, { id: 'kit', label: 'Foundations' }], active: 'harnesses' }),
     content,
     record: recordBand({ label: 'History', count: 45, bodyHtml: renderFoldItem({ main: '8 min ago', meta: 'Claude Code · Checkout flow: tests green' }) }),
-    quiet: quietLine({ path: 'domains/work/state/projects/exhibit-site/', proHint: 'More in Pro: every save, by computer' }),
+    quiet: quietLine({ path: 'domains/work/state/projects/exhibit-site/' }),
   });
   return card('The five bands, assembled · the rail (Home · three brains · Backup · Settings)',
     '<div class="k2-shell">' + brainRail({ active: 'agents', counts: { home: count(3, { need: true }), sync: count(12) } }) + '<div class="k2-main">' + bands + '</div></div>', true);

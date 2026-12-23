@@ -15,8 +15,7 @@
  *
  * "IN STEP" NEEDS AN ARRIVAL. Nothing arrived yet → never "kept in step".
  * The lane cannot tell "off" from "nothing to send": a computer that is off
- * does not look fine (no mark, its last change grows old); the ⓘ says so
- * (LAST_CHECK_HOW).
+ * does not look fine (no mark, its last change grows old).
  *
  * Input
  *   lane:      { on, backupConnected?, trouble?, sentAt?, checkedAt?, arrivedAt?|arrived?, openSince? }

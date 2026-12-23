@@ -6,18 +6,16 @@
  * radiogroups, lens chips and browse tabs. From phase 2 on a view switches
  * between panels with tabs() and between 2–4 settings with segmented().
  *
- * ── tabs({ id, label, items, active, pro? }) → HTML ───────────────────────
+ * ── tabs({ id, label, items, active }) → HTML ───────────────────────
  *   id      a stable prefix: the tab of item `x` is `<id>-tab-x`, its panel
  *           `<id>-panel-x` (tabPanelAttrs() writes the panel's attributes).
  *   label   the tablist's accessible name.
- *   items   [{ id, label, count?, pro?, panelId? }] — `count` is a figure
+ *   items   [{ id, label, count?, panelId? }] — `count` is a figure
  *           (fmtCount). `panelId` (phase 3) names a panel that already has
  *           a DOM id of its own — a hosted section the view must not rename —
  *           and becomes the tab's aria-controls; default `<id>-panel-<item>`.
- *   active  the selected item's id. If it names nothing drawn (a Pro tab
- *           while Pro is off, or a typo) the first drawn tab is selected and
- *           activeTab() tells the view which.
- *   pro     whether Pro is on; defaults to shared/pro.js isPro().
+ *   active  the selected item's id. If it names no tab, the first one is
+ *           selected.
  *
  * ARIA: role="tablist" > role="tab" buttons, aria-selected, aria-controls,
  * ROVING tabindex (only the selected tab is in the tab order). wireTabs()
@@ -25,27 +23,15 @@
  * WAI-ARIA "automatic activation" model, right for panels the view already
  * holds in memory.
  *
- * ── PRO TABS, AND THE LINE THEY MAY NOT CROSS (owner decision D1) ──────────
- * A tab with `pro: true` is DRAWN only while Pro is on (layouts may differ
- * between Simple and Pro: "two layouts, one model"). It is not CSS-hidden; it
- * is absent, so it is out of the roving order and the accessibility tree.
- * NOTHING ON THE NEVER-HIDE LIST MAY LIVE ONLY IN A PRO TAB: a warning, a
- * cost, a refusal, a confirm, the outcome of a press, or anything needed to
- * finish a task must also be reachable with Pro off (scripts/test-pro-guard.js
- * holds that line for views; a Pro tab is Pro-only markup like any other).
- * A view re-renders its tabs on shared/pro.js onProChange.
- *
  * ── segmented({ id, label, items, active }) → HTML ──────────────────────────
  * 2–4 choices of ONE setting (fewer or more THROWS: one choice is a label,
  * five is a menu — use listbox.js). role="radiogroup" > role="radio" buttons,
  * aria-checked, roving tabindex; wireSegmented() moves and selects with the
- * arrow keys, Home and End. Never Pro-only items: a setting's choices are the
- * same in both modes.
+ * arrow keys, Home and End.
  *
  * DOM-free at import; the wire functions touch only the root they are given.
  */
 
-import { isPro } from './pro.js';
 import { fmtCount } from './format.js';
 
 function escapeHtml(s) {
@@ -63,31 +49,18 @@ function checkId(what, v) {
   return v;
 }
 
-/** The items a tab strip DRAWS for this mode. */
-export function drawnTabs(items, pro) {
-  const on = pro === undefined ? isPro() : !!pro;
-  return (Array.isArray(items) ? items : []).filter((t) => t && (!t.pro || on));
-}
-
-/** The id the strip will show as selected. */
-export function activeTab(items, active, pro) {
-  const drawn = drawnTabs(items, pro);
-  if (drawn.some((t) => t.id === active)) return active;
-  return drawn.length ? drawn[0].id : null;
-}
-
 export function tabs(o) {
   const opts = o || {};
   const id = checkId('tabs', opts.id);
-  const drawn = drawnTabs(opts.items, opts.pro);
+  const drawn = (Array.isArray(opts.items) ? opts.items : []).filter(Boolean);
   if (!drawn.length) return '';
-  const sel = activeTab(opts.items, opts.active, opts.pro);
+  const sel = drawn.some((t) => t.id === opts.active) ? opts.active : drawn[0].id;
   const btns = drawn.map((t) => {
     const tid = checkId('tabs item', t.id);
     const on = tid === sel;
     const count = t.count === undefined || t.count === null ? null : fmtCount(t.count);
     const controls = typeof t.panelId === 'string' && ID_RE.test(t.panelId) ? t.panelId : id + '-panel-' + tid;
-    return '<button type="button" role="tab" class="kit-tab' + (on ? ' is-active' : '') + (t.pro ? ' kit-tab-pro' : '') + '"' +
+    return '<button type="button" role="tab" class="kit-tab' + (on ? ' is-active' : '') + '"' +
       ' id="' + id + '-tab-' + tid + '" aria-controls="' + controls + '"' +
       ' aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"' +
       ' data-kit-tab="' + tid + '">' +
@@ -168,7 +141,6 @@ export function segmented(o) {
   if (items.length < 2 || items.length > 4) {
     throw new Error('segmented: 2–4 choices (got ' + items.length + '); use shared/listbox.js for more');
   }
-  if (items.some((t) => t && t.pro)) throw new Error('segmented: a choice is never Pro-only');
   const sel = items.some((t) => t.id === opts.active) ? opts.active : items[0].id;
   const btns = items.map((t) => {
     const tid = checkId('segmented item', t.id);

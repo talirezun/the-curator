@@ -220,7 +220,7 @@ export function homePageHtml(m) {
   return '<div class="hm-page">' + objectPage({
     title: 'Home', statusSentence: m.sentence || '',
     body: '<div class="hm-body">' + nowHtml(m) + askHtml(m.ask) + carryHtml(m.carry) + (m.hello ? helloHtml() : '') + laterHtml(m) + '</div>',
-    after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown', proHint: note }),
+    after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown', noteHtml: note }),
   }) + '</div>';
 }
 

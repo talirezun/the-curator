@@ -237,7 +237,6 @@ const REQUIRED = [
   'team.combine', 'team.sends', 'team.pages-sent', 'team.start-join',
   // v4.12.0 "computers" (CONTRACT §9)
   'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.work', 'projects.set-up-later',
-  'projects.cant-check',
   // Amendment 7 (Map layers, package K): the Layers panel's ⓘ — leads are model.js LAYER_TIPS verbatim.
   'map.layers', 'map.layer-titles', 'map.layer-links', 'map.layer-read', 'map.layer-earlier', 'map.layer-domains', 'map.layer-shapes',
   'map.layer-most-linked', 'map.connect-free', 'map.layer-orphans', 'map.layer-recent', 'map.type-summaries', 'map.type-entities', 'map.type-concepts', 'map.type-others',

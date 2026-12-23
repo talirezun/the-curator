@@ -124,7 +124,7 @@ export function byDomainTable(rows, dotOf, sortBy) {
   if (!rows) return '<p class="syn-quiet" aria-busy="true">Counting the changes by domain…</p>';
   if (!rows.length) return '<p class="syn-quiet">Nothing waits in either direction.</p>';
   return table({
-    id: 'syn-domains', caption: 'By domain', columns: DOMAIN_COLUMNS, pro: true, sortBy: sortBy || null,
+    id: 'syn-domains', caption: 'By domain', columns: DOMAIN_COLUMNS, sortBy: sortBy || null,
     rows: rows.map((r) => {
       const dot = typeof dotOf === 'function' ? dotOf(r.domain) : '';
       return {
@@ -146,7 +146,7 @@ export function filesRegion(fr, shownLine, sortBy, state) {
   const body = fr.rows.length
     ? table({
       // Named by the "Files" heading above its filter, not a second caption.
-      id: 'syn-files', columns: FILE_COLUMNS, pro: true, sortBy: sortBy || null,
+      id: 'syn-files', columns: FILE_COLUMNS, sortBy: sortBy || null,
       rows: fr.rows.map((r, i) => ({ id: 'f' + i, cells: { path: { html: '<span class="syn-path">' + esc(r.path) + '</span>', sort: r.path }, change: r.change, domain: r.domain } })),
     })
     : '<p class="syn-quiet">' + (fr.listed ? 'No file matches that filter.' : 'Nothing in this direction.') + '</p>';

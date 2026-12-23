@@ -168,10 +168,6 @@ console.log('\n§7 H1 a newer handoff waiting on GitHub · H5 friendly names onl
     // never the raw host name' — Pro's steps table has no per-computer column
     // now; the grid's column heads keep H5 (friendlyGroupName, pinned above).
   } else ok(false, 'fixture saved-both.json has another computer and a harness');
-  const relay = { saves: [{ machine: 'sams-mac-mini-7b2c90', at: PRES.now, tool: 'codex', label: 'Codex' }], since: new Date(NOW - 7 * 864e5).toISOString(), windowDays: 7 };
-  const r = M.relayModel(relay, { machineName: (x) => x, isHere: () => true, hereName: 'Mac mini', now: NOW, waiting: [{ name: 'MacBook Pro', count: 1 }] });
-  const lane = r.lanes.find((l) => l.name === 'MacBook Pro');
-  ok(lane && lane.sub === '1 newer handoff waiting' && lane.waiting === 1, 'H1: n2 — MacBook Pro’s lane says "1 newer handoff waiting" (its lane added when it has no save in the window)', r.lanes);
 }
 
 // ── §8 fix round 2 (H7): "How notes work" is two short sentences ─────────

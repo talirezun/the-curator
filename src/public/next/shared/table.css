@@ -55,7 +55,7 @@
   color: var(--text-3);
 }
 @media (max-width: 900px) { .kit-table .kit-th-sub { display: none; } }
-/* `compact` (a wide table of words, Pro's Agents table — audit M6 of the
+/* `compact` (a wide table of words — audit M6 of the
    Agents setup round): tighter cells, top-aligned, the small type, so ten
    columns fit a 1440 px window; a `wide` column keeps room for a sentence. */
 @media (min-width: 901px) {

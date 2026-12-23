@@ -63,7 +63,6 @@ import path from 'node:path';
 import './test-helpers/format-globals.js';
 import * as SM from '../src/public/next/views/sync/model.js';
 import * as SP from '../src/public/next/views/sync/page.js';
-import { activeTab } from '../src/public/next/shared/tabs.js';
 import { domainIdentityClass } from '../src/public/next/shared/sidebar.js';
 import { livePicture } from '../src/public/next/views/sync/live.js';
 import { isCatalogueCode } from '../src/public/next/shared/user-errors.js';
@@ -177,8 +176,8 @@ const sandboxSrc =
   `let state = freshState();\n` +
   `return { state, renderConfigured, freshState };\n`;
 
-const sandbox = new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'livePicture', 'isCatalogueCode', sandboxSrc)(
-  SM, SP, activeTab, domainIdentityClass, livePicture, isCatalogueCode);
+const sandbox = new Function('SM', 'SP', 'domainIdentityClass', 'livePicture', 'isCatalogueCode', sandboxSrc)(
+  SM, SP, domainIdentityClass, livePicture, isCatalogueCode);
 const { state, renderConfigured, freshState } = sandbox;
 
 // A minimal, realistic `status` payload — the same shape GET /api/sync/status

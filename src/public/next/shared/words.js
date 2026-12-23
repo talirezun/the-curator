@@ -34,10 +34,6 @@ export const setupHeldWords = (name) => 'Setup' + (name ? ' for “' + name + '�
 export { CLAUDE_TERMINAL as CLAUDE_CODE_TERMINAL } from './agent-name.js';
 export const HANDOFF = 'handoff';
 export const LATEST_HANDOFF = 'Latest handoff';
-/** Agents' brain tab (was "Next session"). */
-export const HANDOFFS_TAB = 'Handoffs';
-export const HANDOFFS_WEEK = 'Handoffs · last 7 days';
-export const OLDER_HANDOFFS = 'Older handoffs';
 // §A (integrator, 2026-12-06, the cold gate on v4.13.0): "older" has ONE meaning —
 // a save REPLACED by a later save of the same stream (its headline kept). The
 // list of other streams' latest handoffs (each kept in full) is "Earlier work".
@@ -52,7 +48,6 @@ export const OPEN_NOW = 'open now';
 export const IN_USE_NOW = 'in use now';
 /** Followed by an age ("used 3 days ago"). */
 export const USED = 'used';
-export const SET_UP_LATER = 'Set up later';
 
 /** Snooze — optional needs only, this computer only. */
 export const NOT_NOW = 'Not now · back in 3 days';
@@ -63,7 +58,6 @@ export const SNOOZED = (n, day) => n + ' snoozed · back ' + day;
 export const AS_OF_BACKUP = (age) => 'as of its backup ' + age;
 export const AUTO_BACKUP = 'Back up automatically while The Curator is open · every 15 min · sends only';
 
-export const WHO_CAN_CONTINUE = 'Who can continue on this computer';
 export const ASK_AGENT_DRAFT = 'Ask your agent to draft them';
 export const FIT_TO_BUDGET = 'Fit them to the budget';
 export const ADD_A_DOCUMENT = 'Add a document…';
@@ -126,7 +120,6 @@ export const SPEC = 'Spec';
 /** v4.21.1 (P9, P10): the Spec's name on a screen, Simple and Pro; Pro adds the file (`SPEC.md · version N`). */
 export const PLAN_ROW = 'Plan';
 export const READ_WHOLE_PLAN = 'Read the whole plan';
-export const TASKS = 'Tasks';
 export const ORCHESTRATOR = 'Orchestrator';
 export const WORKER = 'Worker';
 export const ORCHESTRATE_THIS_PROJECT = 'Orchestrate this project';
@@ -346,7 +339,6 @@ export const WAITS_TO_ACCEPT = (person) => 'waits for ' + cleanName(person) + ' 
 export const WAITS_FOR = (person) => 'waits for ' + cleanName(person);
 /** Amendment O1: what GitHub has not confirmed is not followed. Quiet, never a warning. */
 export const WAITING_FOR_GITHUB = 'waiting for GitHub to confirm';
-export const LAST_CHECK_HOW = 'If The Curator is closed there, its changes come when it opens.';
 /** Words that never appear in Simple (§1.2 last line). */
 export const NEVER_IN_SIMPLE = Object.freeze(['Held back', 'held back', 'orchestrator', 'Orchestrator', 'activity', 'scope', 'branch', 'pushed']);
 

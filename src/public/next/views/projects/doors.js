@@ -118,11 +118,6 @@ export function stateFix(word, subject) {
   return null;
 }
 
-/** THE SHARED PART: a marker with its door — the state and where it leads, one control. A plain fact is the plain marker. */
-export function fixMarker(kind, word, subject, o) {
-  return stateDoor(marker(kind, word === undefined ? undefined : { word }), stateFix(word, subject), { word, ...(o || {}) });
-}
-
 /** The header's target: the project's own item in Setup (s07). */
 export function projectSetupTarget(domain, project) {
   return { section: 'agents-brain', item: projectItemId(domain, project) };

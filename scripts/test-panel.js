@@ -238,9 +238,6 @@ section('§7b F39, F40: the table of Agent harnesses');
   ok(PN.roleWords(r, 'claude-code') === 'Plans on this computer' && PN.roleWords(r, 'antigravity') === 'Builds on Mac mini' && PN.roleWords(r, 'cursor') === '' && PN.roleWords({ on: false }, 'codex') === '', 'who plans, who builds, and on which computer');
   const app = soloAnswer('day'); app.orchestration.agents[0].name = 'Claude app · MacBook Pro';
   ok(PN.roleWords(app, 'claude-desktop', ['claude-desktop', 'claude-code']) === 'Plans on this computer' && PN.roleWords(app, 'claude-code', ['claude-desktop', 'claude-code']) === '', 'the Claude app’s role stands on its own row');
-  const css = readFileSync(path.join(ROOT, 'src/public/next/shared/steps-table.css'), 'utf8');
-  // v4.21.0 (owner H4): two checks in the table, so the card begins at 760 px — still by the width of its place, never the window's.
-  ok(/container: kitst \/ inline-size/.test(css) && /@container kitst \(max-width: 760px\)/.test(css) && !/@media \(max-width: (1000|760)px\)/.test(css), 'the table becomes cards by the width of its place');
 }
 
 section('§8 the way of a finished task');

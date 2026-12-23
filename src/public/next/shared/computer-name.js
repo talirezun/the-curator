@@ -72,12 +72,6 @@ export function thisComputerLine(o) {
     (tail ? '<span class="cn-line-tail">' + tail + '</span>' : '') + '</p>';
 }
 
-/**
- * v4.19.0: the line's PLACE, as tall as the line, while the reading is out. The tabs stand under it: drawn without it
- * and pushed down 29 px when the name arrived, they slid away under a press (measured on every load of a project).
- */
-export const THIS_COMPUTER_PLACE = '<p class="cn-line" aria-hidden="true"><span class="cn-line-hold">\u00a0</span></p>';
-
 /** The hint under the field: where the suggested name came from (this computer only). */
 export function nameHint(tc) {
   const t = tc || {};

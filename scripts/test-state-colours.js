@@ -31,7 +31,6 @@ const ok = (c, m, d) => { if (c) { pass++; console.log('  ✓ ' + m); } else { f
 const S = await import('../src/public/next/shared/status.js');
 const P = await import('../src/public/next/views/projects/page.js');
 const B = await import('../src/public/next/shared/brains.js');
-const { stepsTable } = await import('../src/public/next/shared/steps-table.js');
 const css = readFileSync(path.join(ROOT, 'src/public/next/shared/marker.css'), 'utf8');
 
 console.log('§1 marker.css follows the table');
@@ -58,18 +57,15 @@ ok(S.actionLabel('Folder not set') === 'Set folder' && S.actionLabel('Update ava
 console.log('§3 one colour for the chip');
 ok(/\.kit-mk-need-act\s*\{[^}]*color:\s*var\(--st-need\)/.test(css), 'the chip is the needs-you amber');
 
-console.log('§4 the Agent harnesses tab');
-const table = stepsTable({ id: 't', columns: [{ id: 'connected', label: 'Connected' }], rows: [
-  { name: 'Claude Code', cells: { connected: { kind: 'off', text: 'not connected', door: DOOR } }, end: { kind: 'off', word: 'Not connected in the terminal', door: DOOR } },
-  { name: 'Claude app', cells: { connected: { kind: 'ready' } }, end: { kind: 'needs-you', word: 'Folder not set', door: DOOR } }] });
+console.log('§4 the panel of a project’s agent harnesses');
 const reads = P.readsSectionHtml({ machineWord: 'computer', files: [{ name: 'AGENTS.md', kind: 'needs-you', word: 'old', door: DOOR, readers: ['Codex'] }, { name: 'CLAUDE.md', kind: 'ready', word: 'current', readers: ['Claude app'] }],
   skills: [{ id: 'g', folder: '~/.gemini/config/skills', meta: 'read by Antigravity · v4.19.0 here · v4.20.0 available', kind: 'update', word: 'Update available', door: DOOR }] });
-for (const [name, html] of [['table', table], ['Instructions and skills', reads]]) {
+for (const [name, html] of [['Instructions and skills', reads]]) {
   const doors = html.match(/<button[^>]*data-setup-door[\s\S]*?<\/button>/g) || [];
   ok(doors.length >= 2, name + ': its presses are drawn (' + doors.length + ')');
   ok(doors.every((d) => /kit-mk-need-act/.test(d) && !/kit-mk-(off|update|unknown|ready)\b/.test(d)), name + ': every press is the ◆ action chip, never a ring or an arrow', doors);
 }
-ok(/>Connect</.test(table) && />Set folder</.test(table) && />Update</.test(reads), 'each chip says its action (Connect, Set folder, Update)');
+ok(/>Update</.test(reads), 'the chip says its action (Update)');
 ok(/>Up to date</.test(reads) && !/>current</.test(reads), 'a file that holds says "Up to date", never "current"');
 
 

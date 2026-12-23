@@ -52,7 +52,6 @@ const ITEMS = await import('../src/public/next/views/setup/items.js');
 const TGT = await import('../src/public/next/views/setup/target.js');
 const SKILLS = await import('../src/public/next/views/setup/flows/skills.js');
 const ST = await import('../src/public/next/shared/status.js');
-const { stepsTable } = await import('../src/public/next/shared/steps-table.js');
 // v4.21.0 (owner H4): the file chips are retired; the files and skills folders are rows of readsSectionHtml.
 const reads = (o) => P.readsSectionHtml({ machineWord: 'Mac', files: [], skills: [], ...o });
 
@@ -250,11 +249,9 @@ section('§3 strict throws; the running app degrades to the neutral marker and s
     ['statusChip, an unknown kind', () => ST.statusChip('fine')],
     ['statusChip, a word of another kind', () => ST.statusChip('off', { label: 'Ready' })],
     ['readsSectionHtml, a skills folder of an unknown kind', () => reads({ skills: [{ id: 'a', folder: '~/a', kind: 'fine', word: 'x' }] })],
-    ['stepsTable, an unknown end kind', () => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: {}, end: { kind: 'fine' } }] })],
   ];
   for (const [n, fn] of bad) { let t = false; try { fn(); } catch { t = true; } ok(t, 'STRICT: ' + n + ' THROWS'); }
   { const h = tryHtml(() => reads({ files: [{ name: 'A.md', kind: 'update', word: 'Update available · still works' }] })); ok(/data-state="update"/.test(h) && /Update available/.test(h) && !/THROW/.test(h), 'an optional file update is drawn (the optional-update mark, "Update available")', h.slice(0, 300)); }
-  ok(/data-state="waiting"/.test(tryHtml(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'waiting', text: 'older' } }, end: { kind: 'waiting', word: 'Waiting' } }] }))), 'a "waiting" table cell and outcome are drawn');
   { let h = ''; try { h = ST.marker('off', { word: 'Folder not set' }); } catch (e) { h = String(e.message); } ok(/Folder not set/.test(h) && /data-state="off"/.test(h), '"Folder not set" is a word of off', h); }
 
   // LENIENT: never throws, logs, draws unknown with the word.
@@ -270,9 +267,7 @@ section('§3 strict throws; the running app degrades to the neutral marker and s
     ok(/data-status="unknown"/.test(ST.statusChip('fine')) && /kit-mk-unknown/.test(ST.markerShape('fine')), 'LENIENT: the chip and the shape degrade to unknown');
     const chips = reads({ skills: [{ id: 'a', folder: '~/a', kind: 'fine', word: 'odd' }] });
     ok(/data-state="unknown"/.test(chips) && /odd/.test(chips), 'LENIENT: a skills row of an unknown kind draws unknown');
-    const tbl = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'fine', text: 'odd' } }, end: { kind: 'fine', word: 'Odd end' } }] });
-    ok(/data-state="unknown"/.test(tbl) && /Odd end/.test(tbl), 'LENIENT: a table cell and outcome of an unknown kind draw unknown');
-    ok(logged.length >= 6 && logged.every((l) => /\[vocabulary\]/.test(l)), 'LENIENT: every fault went to console.error, tagged', logged.length);
+    ok(logged.length >= 5 && logged.every((l) => /\[vocabulary\]/.test(l)), 'LENIENT: every fault went to console.error, tagged', logged.length);
   } finally { console.error = realError; ST.setStrictVocab(null); }
   ok(ST.isStrictVocab() === true, 'the default (node, tests) is strict again after a lenient block');
   // The in-app default: a browser is lenient unless the flag is set.

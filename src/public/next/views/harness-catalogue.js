@@ -45,10 +45,5 @@ export function loadCatalogue(o = {}) {
   return inflight;
 }
 
-/** Start the read early (hover / focus of a door). Fire-and-forget. */
-export function prefetchCatalogue() {
-  if (!cache && !inflight) loadCatalogue().catch(() => {});
-}
-
 /** TEST-ONLY: forget the cache. */
 export function __resetCatalogue() { cache = null; inflight = null; listeners.clear(); }

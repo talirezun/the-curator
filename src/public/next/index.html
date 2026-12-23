@@ -161,9 +161,8 @@
      not have to touch this file. -->
 <link rel="stylesheet" href="/next/shared/switch.css">
 
-<!-- shared/pro.css — the app-wide Pro switch (v4.2). One rule hides every
-     `data-detail="pro"` element while <html data-pro> is not "on", plus the
-     quiet "More in Pro" door. The state is shared/pro.js's; app.js calls its
+<!-- shared/pro.css — the app-wide Pro switch (v4.2) and the rail while it is
+     on. The state is shared/pro.js's; app.js calls its
      initPro() at the top of boot(), before the first paint. Linked here
      because scripts/test-css-tokens.js §5 discovers /next stylesheets only
      from this file's <link> tags. -->
@@ -361,7 +360,6 @@
      picture, the steps table and file chips, the colourless diff, and the
      skeletons shaped like the content. -->
 <link rel="stylesheet" href="/next/shared/handoff.css">
-<link rel="stylesheet" href="/next/shared/steps-table.css">
 <link rel="stylesheet" href="/next/shared/diff.css">
 <link rel="stylesheet" href="/next/shared/skeleton.css">
 <!-- v4.11 (harness setup, D1/D2): "Which do you use?" — the two Connect drawers' pick step. -->

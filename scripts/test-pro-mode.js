@@ -16,9 +16,9 @@
  *       await — the "before first paint" property), fail-safe OFF, reconciles
  *       with the server, a press made while the read is in flight wins;
  *       setPro posts exactly the contract body, notifies once, reverts and
- *       toasts on failure; onProChange unsubscribes; proAttr and
- *       moreInProLine markup; the delegated switch and door clicks.
- *   §4  the wiring a browser runs: pro.css's one rule, index.html links it,
+ *       toasts on failure; onProChange unsubscribes; the delegated
+ *       switch clicks.
+ *   §4  the wiring a browser runs: pro.css hides nothing, index.html links it,
  *       boot() calls initPro() before it paints anything, the rail draws the
  *       switch directly above Settings, Settings › General draws the same one.
  *
@@ -290,7 +290,6 @@ function makeEnv({ mirror, lsThrows = false, fetchImpl, reduced = false } = {}) 
     addEventListener: (type, fn) => listeners.push({ type, fn }),
     createElement: (tag) => fakeEl(tag),
   };
-  toastBody.querySelector = (sel) => toastBody.children.find((c) => sel === '[data-pro-undo]' && c.hasAttribute('data-pro-undo')) || null;
   const calls = [];
   const env = {
     document: doc,
@@ -402,10 +401,6 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   }
 
   // 3g — markup.
-  ok(P.proAttr() === ' data-detail="pro"', "proAttr() is exactly ' data-detail=\"pro\"'");
-  const door = P.moreInProLine('every check per <harness>');
-  ok(/data-pro-more/.test(door) && /More in Pro: every check per &lt;harness&gt;/.test(door) && !/<harness>/.test(door), 'moreInProLine names what is behind it, escaped', door);
-  ok(/class="btn btn-ghost btn-xs pro-more-btn"/.test(door) && /<p class="pro-more">/.test(door), 'the door is a quiet ghost button in a .pro-more line');
   P.__resetPro(); P.__setProEnv({});
   const s0 = P.proSwitchHtml({ id: 'x-sw' });
   ok(/role="switch"/.test(s0) && /aria-checked="false"/.test(s0) && /aria-label="Pro"/.test(s0) && /class="cur-switch"/.test(s0) && /<span class="cur-switch-knob"><\/span>/.test(s0),
@@ -413,7 +408,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   ok(s0.includes('title="' + P.PRO_TOOLTIP + '"') && s0.includes('aria-description="' + P.PRO_TOOLTIP + '"') && P.PRO_TOOLTIP === 'Pro: Home shows the work of all your agents over time. Free.', 'its tooltip and accessible description are the v4.15.1 sentence (a free view, never a plan)');
   ok(!/id="/.test(P.proSwitchHtml({ id: '"><script>' })), 'an unsafe id is dropped, never interpolated');
 
-  // 3h — the delegated clicks: a switch toggles, a door turns Pro on with Undo.
+  // 3h — the delegated clicks: a switch toggles.
   E = makeEnv({ fetchImpl: async (u, i) => json(200, { uiDetail: i.method === 'POST' ? JSON.parse(i.body).uiDetail : 'simple' }) });
   await P.initPro();
   ok(E.listeners.filter((l) => l.type === 'click').length === 1, 'initPro installs ONE delegated click listener');
@@ -436,25 +431,13 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   const disabled = fakeEl('button', { 'data-pro-switch': '', disabled: '' });
   E.click(disabled); await tick();
   ok(P.isPro() === false, 'a disabled switch does nothing');
-  const section1 = fakeEl('section', { id: 'sec-a' });
-  const line = fakeEl('p', {}, section1);
-  const btn = fakeEl('button', { 'data-pro-more': '' }, line);
-  doc.activeElement = btn;
-  E.click(btn); await tick(); await tick();
-  ok(P.isPro() === true, 'the "More in Pro" door turns Pro on');
-  ok(E.toasts.some((t) => t.key === 'pro-mode-on' && t.title === 'Pro is on'), 'and shows the toast "Pro is on"');
-  const undo = E.toastBody.children.find((c) => c.hasAttribute('data-pro-undo'));
-  ok(undo && undo.textContent === 'Undo' && undo.getAttribute('type') === 'button', 'the toast carries a real Undo button');
-  ok(doc.activeElement === section1 && section1.getAttribute('tabindex') === '-1', 'focus moves to the section the door closed (never left on body)');
-  E.click(undo); await tick(); await tick();
-  ok(P.isPro() === false && !E.toasts.some((t) => t.key === 'pro-mode-on'), 'Undo turns Pro off and closes the toast');
 }
 
 // ════════════════════════════════════════════════════════════════════════
 section('§4 the wiring a browser runs');
 {
   const css = readFileSync(path.join(ROOT, 'src/public/next/shared/pro.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  ok(/html:not\(\[data-pro="on"\]\) \[data-detail="pro"\] \{ display: none !important; \}/.test(css), 'pro.css holds the contract rule verbatim');
+  ok(!/data-detail|pro-more|data-pro-drawn|display: none !important/.test(css), 'pro.css hides nothing and marks nothing: every screen but Home has one version');
   const html = readFileSync(path.join(ROOT, 'src/public/next/index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   ok(/<link rel="stylesheet" href="\/next\/shared\/pro\.css">/.test(html), 'index.html links shared/pro.css');
 
@@ -582,8 +565,7 @@ section('§5 Pro comes alive — only while on, from tokens, readable, once, nev
   const notVars = rules.filter((r) => !/^:root$|^\[data-theme="light"\]$/.test(r.sel));
   const unscoped = notVars.flatMap((r) => r.sel.split(/,(?![^(]*\))/).map((s) => s.trim()))
     .filter((s) => !s.startsWith('html[data-pro="on"]'));
-  // Floor 9 (was 10): the dead `.rail-pro .rail-cap` gradient rule was removed in v4.15.0 (no element carries .rail-pro).
-  ok(notVars.length >= 9 && !unscoped.length, `every one of ${notVars.length} refinement rules is scoped to html[data-pro="on"] — they exist only while Pro is on`, unscoped.join(' | '));
+  ok(notVars.length >= 5 && !unscoped.length, `every one of ${notVars.length} refinement rules is scoped to html[data-pro="on"] — they exist only while Pro is on`, unscoped.join(' | '));
   const literals = rules.map((r) => r.decl).join('\n').match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(/g) || [];
   ok(!literals.length, 'no colour literal: every hue is a brand-ramp or accent token (colour stays domain identity)', literals.join(' '));
   const hueVars = [...rules.map((r) => r.decl).join('\n').matchAll(/var\(--([a-z0-9-]+)\)/g)].map((x) => x[1])
@@ -592,26 +574,9 @@ section('§5 Pro comes alive — only while on, from tokens, readable, once, nev
   const reduce = /@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*html\[data-pro="on"\]\[data-pro-shimmer\] \.rail::before \{[^}]*animation: none/.exec(css);
   ok(!!reduce, 'under prefers-reduced-motion the shimmer is animation: none (a second guard beside pro.js)');
   ok(/html\[data-pro="on"\]\[data-pro-shimmer\] \.rail::before \{[^}]*animation: pro-rail-shimmer [^;]*\b1;/.test(css), 'the shimmer runs exactly once (iteration count 1)');
-  const layout = rules.filter((r) => /\[data-pro-switch\]|\.rail-cap|\.rail::after|\[data-detail="pro"\]:not/.test(r.sel))
+  const layout = rules.filter((r) => /\[data-pro-switch\]|\.rail-cap|\.rail::after/.test(r.sel))
     .filter((r) => /(^|;)\s*(width|height|padding|margin|border(-width)?|font-size|font-weight|letter-spacing|display)\s*:/.test(r.decl) && !/::after/.test(r.sel));
-  ok(!layout.length, 'the switch, its label and the detail hairline change no box size (no layout shift)', layout.map((r) => r.sel).join(' | '));
-
-  // 5c — contrast of the gradient label, every stop, both themes (AA 4.5:1 at 11px).
-  const tok = readFileSync(path.join(ROOT, 'src/public/next/tokens/color.css'), 'utf8');
-  const hex = (name) => { const x = new RegExp('--' + name + ':\\s*(#[0-9A-Fa-f]{6})').exec(tok); return x && x[1]; };
-  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const stop = (block, v) => { const x = new RegExp(block + '\\s*\\{[^}]*--' + v + ':\\s*var\\(--([a-z0-9-]+)\\)').exec(alive); return x && x[1]; };
-  // The rail plane (material.css's opaque fallback), plus the hover overlay composited on it.
-  const PLANES = { dark: ['#14141E', '#1D1D2A'], light: ['#F7F7FA', '#E9E9EF'] };
-  for (const [theme, block] of [['dark', ':root'], ['light', '\\[data-theme="light"\\]']]) {
-    for (const v of ['pro-ink-a', 'pro-ink-b']) {
-      const name = stop(block, v), h = name && hex(name);
-      const worst = h ? Math.min(...PLANES[theme].map((p) => ratio(h, p))) : 0;
-      ok(worst >= 4.5, `${theme}: the "Pro" label's ${v} (--${name} ${h}) is ${worst.toFixed(2)}:1 on the rail and its hover — AA for 11px text`);
-    }
-  }
-  ok(ratio('#7C5AF5', '#14141E') < 4.5, 'CONTROL: the contrast check can fail (--violet-500 on the dark rail is under 4.5:1)');
+  ok(!layout.length, 'the switch and its label change no box size (no layout shift)', layout.map((r) => r.sel).join(' | '));
 
   // 5d — the decorative circle is gone.
   const shell = readFileSync(path.join(ROOT, 'src/public/next/shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

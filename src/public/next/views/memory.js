@@ -1491,22 +1491,6 @@ function maybeLoadComputers(token, force) {
 }
 
 /**
- * "This computer: ‹name› · Rename · N computers" (C-1) — shared/computer-name.js
- * draws it and owns its drawer (e1); imported statically since the v4.12.0
- * integration (the lazy load of the package build is retired).
- */
-export function thisComputerLineHtml(computers, idPrefix, showCount) {
-  if (!computers || computers.ok !== true || !computers.thisComputer) return '';
-  return thisComputerLine({ computers, idPrefix, showCount });
-}
-export function wireThisComputerLineIn(root, onSaved, token) {
-  if (!root) return;
-  // The mount token is what lets the shell open the drawer (guardMountToken);
-  // without it Rename was a dead button (audit M1).
-  wireThisComputerLine(root, { onSaved, token });
-}
-
-/**
  * THE REQUEST, IF THERE IS ONE, AND ONLY ONCE.
  *
  * Clearing here — at the READ, not at the use — is what makes the staleness

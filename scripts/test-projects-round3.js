@@ -40,7 +40,6 @@ import * as SS from '../src/public/next/views/setup-step.js';
 import { NEEDS_REASONS, MARKER_WORDS, UNSEEN_WORD, marker } from '../src/public/next/shared/status.js';
 import { primaryCount, tabbedPage, needsHome } from '../src/public/next/shared/bands.js';
 import { wordDiff } from '../src/public/next/shared/diff.js';
-import { stepsTable } from '../src/public/next/shared/steps-table.js';
 import { handoff } from '../src/public/next/shared/handoff.js';
 import { button } from '../src/public/next/shared/button.js';
 import { createRequire as __cr } from 'node:module';
@@ -261,11 +260,6 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   ok(wrong && wrong.kind === 'off', 'A4 (grid): another computer’s save under another name is NEUTRAL, with "under the name “…”" in Pro', JSON.stringify(gp.rows.map((r) => r.cells.c0)));
   const gs = M.harnessGrid(JSON.parse(readFileSync(path.join(FX, 'saved-both.json'), 'utf8')), { ...MW, pro: true });
   ok(gs.rows.some((r) => r.cells.c0 && r.cells.c0.kind === 'ready'), 'A4 control (grid): its own-name save there is ✓');
-  // A8: a cell's second line is escaped.
-  const h = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { project: { kind: 'needs-you', text: '<i>old</i>', line: '<img src=x onerror=alert(1)>' } }, end: { kind: 'needs-you', word: 'Instructions old' } }] });
-  ok(!/<img|<i>old/.test(h) && /&lt;img/.test(h) && /&lt;i&gt;old/.test(h), 'A8: a cell’s word and its second line are escaped');
-  ok(/kit-st-word">&lt;i&gt;old&lt;\/i&gt;<\/span><span class="visually-hidden"> \(Needs you\)<\/span>/.test(h), 'm13: a cell with a word also says its state to a screen reader');
-  ok(/<table role="table"/.test(h) && /<tr role="row"/.test(h) && /role="rowheader"/.test(h), 'm13: the table keeps its roles when it stacks as cards');
   // M3: on an OLD block the file-side runs are never "yours".
   const oldDiff = { added: [{ text: 'get_working_state', after: '' }, { text: 'scope "main",', after: '' }, { text: 'my team uses Linear', after: '' }], missing: [{ text: 'get_project_context', after: '' }], addedRuns: 3, missingRuns: 1 };
   const o = wordDiff({ diff: oldDiff, old: true });
@@ -341,18 +335,6 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   ok(!/won’t until/.test(sent) && sent.split('. ').length <= 2, 'the header sentence is one short line (no "won’t until a step from you")', sent);
 }
 {
-  // R-c: the relay as the app now draws it (460 · 480 · 820 px, no chain line):
-  // every node inside the figure, the newest last, no curve.
-  const R = await import('../src/public/next/shared/viz.js');
-  const now = Date.now();
-  const saves = Array.from({ length: 9 }, (_, i) => ({ lane: i % 3 ? 'here' : 'm:studio', at: now - (i + 1) * 9 * 3600e3, harness: i % 2 ? 'CC' : 'CX', harnessName: i % 2 ? 'Claude Code' : 'Codex' }));
-  for (const w of [460, 480, 820]) {
-    const h = R.relay({ label: 'Saves', width: w, lanes: [{ id: 'here', name: 'This Mac' }, { id: 'm:studio', name: 'Studio Mini' }], saves, now, chainLine: false, next: { label: 'next session' } });
-    const xs = [...h.matchAll(/<circle class="kit-relay-save[^"]*" cx="([\d.]+)"/g)].map((m) => Number(m[1]));
-    const latest = Number((/<circle class="kit-relay-save is-latest" cx="([\d.]+)"/.exec(h) || [])[1]);
-    ok(xs.length > 0 && xs.every((x) => x >= 0 && x <= w) && latest === Math.max(...xs), 'R-c: at ' + w + ' px every node is inside the figure and the latest is the rightmost', JSON.stringify([w, Math.min(...xs), Math.max(...xs), latest]));
-    ok(!/class="kit-relay-line"/.test(h), 'R-c: at ' + w + ' px no curve is drawn between computers (gate #5)');
-  }
   // R-d: with no folder, the drawer's instructions line offers "Set the folder…" (what it draws).
   const fd = JSON.parse(readFileSync(path.join(FX, 'folder-not-set.json'), 'utf8'));
   for (const t of fd.tools) {

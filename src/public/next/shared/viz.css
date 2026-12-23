@@ -1,28 +1,20 @@
-/* shared/viz.css — kit v2 (phase 6, release 6.0): the SEVEN VISUAL
+/* shared/viz.css — kit v2 (phase 6, release 6.0): the VISUAL
    COMPONENTS (shared/viz.js). Owns `kit-viz`, `kit-ring`, `kit-bar`,
-   `kit-stack`, `kit-relay`, `kit-steps`, `kit-grid`, `kit-pip` and `kit-flow`.
+   `kit-stack`, `kit-steps`, `kit-grid`, `kit-pip` and `kit-flow`.
 
    Colour is never decoration here: teal = done, amber = NEEDS YOU (every rule
    that takes --st-need / --status-attn* names `need` in its selector), grey =
-   off or not known, the brain accent = chrome only (the newest bar, the relay
-   line, a brain container). The words beside each picture carry every fact;
+   off or not known, the brain accent = chrome only (the newest bar, a
+   brain container). The words beside each picture carry every fact;
    the picture is aria-hidden. */
 
 .kit-viz { margin: 0; min-width: 0; }
 .kit-viz-svg { display: block; overflow: visible; max-width: 100%; height: auto; }
-/* The two wide pictures are NEVER scaled down: scaling a 720 px relay to a
-   375 px phone shrank its words to about half the app's smallest size. They
-   keep their 1:1 size (the type ramp reaches their words) and scroll inside
-   their own figure instead; the page never scrolls sideways. */
-.kit-viz-relay, .kit-viz-flow { overflow-x: auto; }
-.kit-viz-relay .kit-viz-svg, .kit-viz-flow .kit-viz-svg { max-width: none; }
-/* F2 (audit 2026-12-01): a relay wider than its cell starts at its NEWEST
-   end — the latest save, the "next" node and any amber mark are what the
-   picture is for. The figure scrolls right-to-left; its contents read
-   left-to-right, and a relay that fits sits at the left. */
-.kit-viz-relay { direction: rtl; }
-.kit-viz-relay > * { direction: ltr; }
-.kit-viz-relay .kit-viz-svg { margin-left: 0; margin-right: auto; }
+/* A wide picture is NEVER scaled down: on a 375 px phone its words would
+   shrink to about half the app's smallest size. It keeps its 1:1 size and
+   scrolls inside its own figure; the page never scrolls sideways. */
+.kit-viz-flow { overflow-x: auto; }
+.kit-viz-flow .kit-viz-svg { max-width: none; }
 .kit-viz-alt.is-shown { margin-top: var(--space-4); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); color: var(--text-2); }
 .kit-viz-alt-title { display: block; font-weight: var(--weight-semibold); color: var(--text); }
 .kit-viz-facts { margin: var(--space-1) 0 0; padding-left: var(--space-8); }
@@ -90,37 +82,6 @@
 .kit-stack-sw.kit-stack-neutral { background: var(--text-3); }
 .kit-stack-sw.kit-stack-brain-soft { background: var(--brain, var(--accent)); opacity: 0.62; }
 .kit-stack-sw.kit-stack-brain-dim { background: var(--brain, var(--accent)); opacity: 0.36; }
-
-/* 4 · relay */
-.kit-relay-lane { stroke: var(--border); }
-.kit-relay-line { stroke: var(--brain-line, var(--accent-border)); }
-.kit-relay-next { stroke: var(--brain, var(--accent)); }
-.kit-relay-next-t { fill: var(--brain, var(--accent)); }
-.kit-relay-halo { fill: var(--brain-tint, var(--accent-tint)); }
-.kit-relay-save { fill: var(--surface-raised); stroke: var(--border-strong); }
-.kit-relay-save.is-latest { stroke: var(--brain, var(--accent)); }
-.kit-relay-save.kit-viz-need { stroke: var(--st-need); }
-/* v4.13.0 (F6): the relay's press targets — a real button over each node
-   (the SVG is aria-hidden), placed in the SVG's own pixels. */
-.kit-relay-box { position: relative; }
-.kit-relay-box > .kit-viz-svg { position: relative; }
-.kit-relay-hits { position: absolute; inset: 0; pointer-events: none; }
-.kit-relay-hit {
-  position: absolute; pointer-events: auto; padding: 0; margin: 0;
-  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
-}
-.kit-relay-hit:hover { box-shadow: 0 0 0 2px var(--brain-line, var(--accent-border)); }
-.kit-relay-hit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
-.kit-relay-hit[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
-/* v4.20.0: a merge GitHub reports; an earlier moment (its line, what came after it steps back, the part before history began). */
-.kit-relay-save.is-done { stroke: var(--st-done); }
-.kit-relay-check { fill: none; stroke: var(--st-done); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.kit-relay-moment { stroke: var(--brain, var(--accent)); stroke-width: 2.4; }
-.kit-relay-moment-t { fill: var(--brain, var(--accent)); font: var(--weight-semibold) var(--text-sm)/1 var(--font-sans); }
-.kit-relay-hatch { stroke: var(--border-strong); stroke-width: 2; }
-.kit-relay .is-after { opacity: 0.28; }
-.kit-relay.is-mono .kit-relay-cap { paint-order: stroke; stroke: var(--surface-raised); stroke-width: 4px; fill: var(--text-2); font-family: var(--font-mono); font-weight: var(--weight-semibold); }
-.kit-relay-now { stroke: var(--brain, var(--accent)); opacity: 0.7; }
 
 /* 5 · steps rail — ONE part (v4.11.1, V-1 a). It draws its OWN box, so a
    caller never wraps it in a card. The step now is a ring in the brain's
