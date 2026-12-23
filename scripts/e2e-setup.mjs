@@ -449,20 +449,21 @@ try {
     await shot('v4171-02-level1');
     if (await tryPress('A1: a project line is pressable', rowSel)) {
       const lv2 = await until('the project\'s page at level 2', () => { const d = document.getElementById('setup-dock'); const go = document.getElementById('su-row-folder'); return d.querySelector('.su-panel').getAttribute('data-su-level') === '2' && go ? { crumb: (d.querySelector('.su-crumb-t') || {}).textContent, part: go.closest('.su-part').textContent, go: go.firstChild.textContent.trim(), back: !!document.getElementById('su-level-back'), primaries: d.querySelectorAll('.btn-primary').length } : null; }, null, 15000).catch(() => null);
-      step('A31 ★ the project opens its own page at level 2: Back · exhibit-site, its folder "Not set", "Set the folder…"; a folder is no need, so no card', !!lv2 && lv2.back && lv2.crumb === 'exhibit-site' && /Not set/.test(lv2.part) && /^Set the folder…/.test(lv2.go) && lv2.primaries === 0, JSON.stringify(lv2));
+      step('A31 ★ the project opens its own page at level 2: Back · exhibit-site, its folder "Not set", one press "Prepare the folder…" (v4.24.0); a folder is no need, so no card', !!lv2 && lv2.back && lv2.crumb === 'exhibit-site' && /Not set/.test(lv2.part) && /^Prepare the folder…/.test(lv2.go) && lv2.primaries === 0, JSON.stringify(lv2));
       await shot('v4171-04b-item');
       if (lv2 && lv2.go) {
         await pressAt('#su-row-folder');
-        const fl = await until('the folder flow', () => !!document.querySelector('#setup-dock .su-flow[data-su-flow="folder"]') && !document.querySelector('#setup-dock [aria-busy="true"]'), null, 10000).catch(() => false);
-        step('A12 ★ "Set the folder…" opens the folder step IN the card (Choose… / paste), no drawer on the page', fl && !(await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) && await page.evaluate(() => /Choose (another|the) folder…/.test(document.getElementById('setup-dock').textContent) && /Paste a path instead/.test(document.getElementById('setup-dock').textContent)));
+        const fl = await until('the folder flow', () => !!document.querySelector('#setup-dock .su-flow[data-su-flow="prepare"] #su-folder-path') && !document.querySelector('#setup-dock [aria-busy="true"]'), null, 10000).catch(() => false);
+        step('A12 ★ "Prepare the folder…" begins with the folder step IN the card (Choose… / paste), no drawer on the page', fl && !(await page.evaluate(() => !!document.querySelector('#reader-root #fd-path'))) && await page.evaluate(() => /Choose (another|the) folder…/.test(document.getElementById('setup-dock').textContent) && /Paste a path instead/.test(document.getElementById('setup-dock').textContent)));
         await shot('v4170-s02-folder');
         const dir = path.join(W.ws.home, 'code', 'exhibit-site'); mkdirSync(dir, { recursive: true });
         await pressAt('#setup-dock details[data-fold-key="su-folder-paste"] > summary');
         await pressAt('#su-folder-path');
         await page.send('Input.insertText', { text: dir });
         await pressAt('#su-folder-typed');
-        const out = await until('the outcome line', () => { const l = document.querySelector('#setup-dock [data-su-done]'); return l ? l.textContent.replace(/\s+/g, ' ').trim() : null; }, null, 15000).catch(() => '');
-        step('s03 ★ the folder is set, said as an outcome line ("Folder set: …")', /^Folder set: .*exhibit-site\.$/.test((out || '').trim()), out);
+        // v4.24.0: the folder is set and the second step stands there at once: what its agents need in it, one press.
+        const out = await until('the files step', () => { const f = document.querySelector('#setup-dock .su-flow[data-su-flow="prepare"]'); const t = f ? f.textContent.replace(/\s+/g, ' ').trim() : ''; return /The folder: /.test(t) && !f.querySelector('[aria-busy="true"]') ? t : null; }, null, 15000).catch(() => '');
+        step('s03 ★ the folder is set and said, and the files its agents need come next in the same card', /The folder: \S*exhibit-site/.test(out || '') && /Prepare the folder/.test(out || ''), (out || '').slice(0, 400));
         await shot('v4170-s03-folder-set');
       }
     }
