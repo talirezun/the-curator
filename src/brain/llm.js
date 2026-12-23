@@ -47,6 +47,7 @@ import {
 import { readFileSync } from 'fs';
 import { thinkingAllowance } from '../public/next/shared/answer-price.js';
 import { userDataPath } from './paths.js';
+import { agreedPrice, keepAgreedPrice } from './agreed-prices.js';
 import { writeFileAtomicSync } from './atomic-write.js';
 // The absolute-path scrubber, from its own LEAF module. Deliberately not from
 // ingest-queue.js, where it used to live: that module imports THIS one, so the
@@ -1822,11 +1823,21 @@ export const DEFAULT_CHANGES = Object.freeze({
   }),
 });
 
+/** The id whose model really answers under this name today (Google sends some old names to a newer model). */
+function servedAs(modelId) {
+  const r = resultRecord(modelId);
+  return r && typeof r.nowServes === 'string' && r.nowServes ? r.nowServes : modelId;
+}
+
 /** Did this model pass a build test at some time, ours or the person's, on whatever version? */
 function oncePassed(provider, modelId) {
   const r = resultRecord(modelId);
   if (r && ((r.build && r.build.passed === true) || (Array.isArray(r.earlier) && r.earlier.some((e) => e && e.build && e.build.passed === true)))) return true;
-  return provider === 'openrouter' && isPassingRecord(getLocalQualification(modelId));
+  // Hand-measured, and its maker answers the name with another version now (servedAs).
+  const entry = findOfferableModel(provider, modelId);
+  if (entry && entry.suitability !== 'chat-only') return true;
+  // The person's own test, also a later one that failed: a model could only be CHOSEN after a pass.
+  return provider === 'openrouter' && !!getLocalQualification(modelId);
 }
 
 /** The successor a retired id migrates to, or null (not retired / successor not offered). */
@@ -4580,6 +4591,9 @@ export function isBuildLaneModel(provider, modelId) {
   // CRITICAL's shape, and there is a standing offline guard against it.
   const entry = findOfferableModel(provider, modelId);
   if (entry === null) return false;
+  // v4.24.0 (money audit F5): a name its maker answers with another model may build only when THAT model may.
+  const served = servedAs(modelId);
+  if (served !== modelId) return resultRecord(served)?.nowServes ? false : isBuildLaneModel(provider, served);
   // CLAUSE 1 — the hand-measured lane, BYTE-UNCHANGED. This test is deliberately
   // NOT widened: `suitability !== 'chat-only'` still means exactly what it meant
   // before, and the two layers that stop a FETCHED entry ever satisfying it
@@ -5892,6 +5906,10 @@ export function normalizeOpenRouterUsage(usage) {
     cachedReadTokens: cached,
     cacheWriteTokens: num(pd.cache_write_tokens),
     reasoningTokens:  num(cd.reasoning_tokens),
+    // OpenRouter's own figure for this call, only when it gives one. With a person's own maker key
+    // behind OpenRouter, `cost` is the fee and the maker's share stands beside it.
+    ...(typeof u.cost === 'number' && Number.isFinite(u.cost) && u.cost >= 0
+      ? { reportedUsd: u.cost + (u.is_byok === true ? num(obj(u.cost_details).upstream_inference_cost) : 0) } : {}),
   };
 }
 
@@ -6176,7 +6194,7 @@ function undispatchableProviderMessage(provider) {
 }
 
 let _callGuard = null;
-/** Scripts only: { open({provider, model, promptChars, maxTokens}) → { close(usage|null) } }, or null. open() throws to refuse the call. */
+/** Scripts only: { open({provider, model, promptChars, promptBytes, maxTokens}) → { close(usage|null, error|null) } }, or null. open() throws to refuse the call. */
 export function __setCallGuard(guard) { _callGuard = guard || null; }
 
 /**
@@ -6198,12 +6216,13 @@ async function callProvider(provider, model, systemPrompt, userPrompt, maxTokens
   // v4.24.0: the test round's money guard (scripts/model-round/guard.mjs). It may refuse BEFORE anything
   // is sent, and it is told what every call used. Never set in the app.
   if (_callGuard && opts.guarded !== true) {
-    const ticket = _callGuard.open({ provider, model, promptChars: String(systemPrompt || '').length + String(userPrompt || '').length, maxTokens });
-    let used = null;
+    const all = String(systemPrompt || '') + String(userPrompt || '');
+    const ticket = _callGuard.open({ provider, model, promptChars: all.length, promptBytes: Buffer.byteLength(all, 'utf8'), maxTokens });
+    let used = null; let failed = null;
     try {
       return await callProvider(provider, model, systemPrompt, userPrompt, maxTokens, responseFormat, { ...opts, guarded: true,
         onUsage: (u) => { used = u; if (typeof opts.onUsage === 'function') opts.onUsage(u); } });
-    } finally { ticket.close(used); }
+    } catch (err) { failed = err; throw err; } finally { ticket.close(used, failed); }
   }
   // v3.3.x: null unless the caller threaded one through generateText.
   const signal = opts.signal || null;
@@ -6380,6 +6399,29 @@ export function openRouterCallLimits(modelId) {
   return { maxPrice: { input: price.input, output: price.output }, noStorage: noStorageOf(modelId) === true };
 }
 
+/**
+ * ── A PRICE THAT ROSE WAITS FOR A PRESS (v4.24.0, money audit F1) ────────────
+ * The list may be read again at any moment; a run that was started at one price must not go on
+ * at a higher one. → { id, was, now } while OpenRouter's price of this model is above the one the
+ * person agreed to (its first use, or their last yes), else null. callOpenRouter refuses such a
+ * call before it is sent: the queue, Health, Team's brain, the MCP and every retry alike.
+ */
+export function openRouterPriceHold(modelId) {
+  const now = isFreeModel(modelId) ? null : getModelPrice(modelId);
+  const was = now ? agreedPrice(modelId) : null;
+  return was && (now.input > was.input || now.output > was.output) ? { id: modelId, was, now: { input: now.input, output: now.output } } : null;
+}
+/** The press that shows the new price. `shown` must still be the price of the list, or nothing is kept. → true when agreed. */
+export function agreeToOpenRouterPrice(modelId, shown = null) {
+  const now = isOfferableModel('openrouter', modelId) && !isFreeModel(modelId) ? getModelPrice(modelId) : null;
+  if (!now) return false;
+  if (shown && !(shown.input >= now.input && shown.output >= now.output)) return false;
+  return keepAgreedPrice(modelId, now);
+}
+let _priceReading = null;
+/** The reading of the list that a refused call started, so a screen can wait for the new price. Never rejects. */
+export function openRouterPriceReading() { return _priceReading || Promise.resolve(); }
+
 async function callOpenRouter(model, systemPrompt, userPrompt, maxTokens, responseFormat, opts, signal, emit = null) {
   const apiKey = getEffectiveKey('openrouter');
   if (!apiKey) {
@@ -6407,6 +6449,16 @@ async function callOpenRouter(model, systemPrompt, userPrompt, maxTokens, respon
   const params = { model, systemPrompt, userPrompt, maxTokens, responseFormat, signal };
   const limits = openRouterCallLimits(model);
   if (limits) params.limits = limits;
+  if (limits && !_openrouterAdapterFactory) {
+    if (openRouterPriceHold(model)) {
+      const e = new Error(`⚠ OpenRouter now asks more for "${String(model).replace(/[\r\n]+/g, ' ').slice(0, 80)}" than the price you agreed to. Nothing was spent, and nothing goes on at the new price by itself. ` +
+        'Look at the new price under Settings › AI model & keys: agree to it there, or choose another model.');
+      e.code = 'OPENROUTER_PRICE_CEILING'; e.curatorPriceRose = true;
+      e.curatorDeterministic = true; // no retry, and no walk to another model
+      throw e;
+    }
+    if (!agreedPrice(model)) keepAgreedPrice(model, limits.maxPrice);
+  }
   if (emit) {
     params.stream = true;
     // `emit` already normalises `type` to exactly 'content' | 'reasoning' and
@@ -6422,7 +6474,9 @@ async function callOpenRouter(model, systemPrompt, userPrompt, maxTokens, respon
   } catch (err) {
     // The price moved since the list was read: read it again (free), so the next press shows the new one.
     if (err && err.code === 'OPENROUTER_PRICE_CEILING' && !_openrouterAdapterFactory) {
-      syncOpenRouterCatalogue({ timeoutMs: 20_000 }).catch(() => {});
+      // What was refused is the most that was agreed to: a price that comes back higher waits for a yes.
+      if (limits) keepAgreedPrice(model, limits.maxPrice);
+      _priceReading = syncOpenRouterCatalogue({ timeoutMs: 20_000 }).then(() => {}, () => {});
     }
     throw err;
   }
@@ -6699,7 +6753,8 @@ function fallbackRungsFor(provider, headModel) {
   // LLM_MODEL has no price here and keeps the whole chain.
   if (!isFreeModel(headModel)) {
     if (process.env.LLM_MODEL === headModel) return rungs;
-    return rungs.filter((id) => compareModelCost(headModel, id) === 'similar');
+    // Nor onto a name that a model nobody tested for building answers now (money audit F5).
+    return rungs.filter((id) => compareModelCost(headModel, id) === 'similar' && (servedAs(id) === id || isBuildLaneModel(provider, id)));
   }
   const free = rungs.filter(id => isFreeModel(id));
   if (free.length !== rungs.length) {

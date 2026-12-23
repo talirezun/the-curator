@@ -7,6 +7,8 @@
  *   §3 the checks: which models are hidden, each with its reason; the one in use stays
  *   §4 one price for one answer / one article, never below the figure; a rise said ahead and after
  *   §5 words only from a test of the version that answers now
+ *   §7 the money audit of 2026-12-23: a raised price waits for a press (call, retry, queue, MCP file), a version
+ *      nobody tested is said once with a tested one beside it, a name answered by another model builds only when that may
  *   §6 the app chooses the pages' model alone; a new person with only an Anthropic key starts on Haiku 5.5
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +16,7 @@ import path from 'node:path';
 import express from 'express';
 import { startHarness } from './test-helpers/pinned-harness.mjs';
 
-const net = { calls: [], refuse: null, listed: true, zdrDown: false, prices: {} };
+const net = { usage: null, calls: [], refuse: null, listed: true, zdrDown: false, prices: {} };
 const SOLAR = 'upstage/solar-pro4', GLM = 'z-ai/glm-5.3-flash';
 const NOW_S = Math.floor(Date.now() / 1000);
 const rec = (id, name, o = {}) => ({ id, canonical_slug: o.slug || id + '-20260901', name, created: NOW_S - (o.days || 60) * 86400, context_length: 262144,
@@ -22,7 +24,7 @@ const rec = (id, name, o = {}) => ({ id, canonical_slug: o.slug || id + '-202609
   top_provider: { context_length: o.ctx || 262144, max_completion_tokens: 65536 }, supported_parameters: ['max_tokens', 'response_format', 'structured_outputs', 'temperature'], expiration_date: o.ends || null });
 const host = (id, i, o, more = {}) => ({ model_id: id, pricing: { prompt: i.toFixed(12), completion: o.toFixed(12) }, context_length: 262144, max_completion_tokens: 65536, supported_parameters: ['max_tokens', 'response_format'], status: 0, service_tier: null, tag: 'x', ...more });
 const RECORDS = () => [
-  rec(SOLAR, 'Upstage: Solar Pro 4', { in: '0.00000015', outPrice: '0.0000006', slug: SOLAR + '-20260810' }), rec(GLM, 'Z.ai: GLM 5.3 Flash', { in: '0.000000075', outPrice: '0.00000025', slug: GLM + '-20260826' }),
+  rec(SOLAR, 'Upstage: Solar Pro 4', { in: (net.prices.solar || ['0.00000015'])[0], outPrice: (net.prices.solar || [0, '0.0000006'])[1], slug: SOLAR + '-20260810' }), rec(GLM, 'Z.ai: GLM 5.3 Flash', { in: '0.000000075', outPrice: '0.00000025', slug: GLM + '-20260826' }),
   rec('a/good', 'Alpha: Good One', { in: net.prices.good || '0.0000001', outPrice: '0.0000004' }), rec('a/keeps', 'Alpha: Keeps Text'), rec('a/small', 'Alpha: Small Host'), rec('a/old', 'Alpha: Old One', { days: 500 }),
   rec('a/paint', 'Alpha: Painter', { out: ['text', 'image'] }), rec('a/copy:nitro', 'Alpha: Copy'), rec('a/ends', 'Alpha: Ending', { ends: new Date(Date.now() + 9 * 86400e3).toISOString().slice(0, 10) }),
   rec('z-ai/glm-4.7', 'Z.ai: GLM 4.7'), rec('google/gemini-3.6-flash', 'Google: Gemini 3.6 Flash'), rec('a/nojson', 'Alpha: No JSON'),
@@ -249,7 +251,7 @@ console.log('§5c the test on one\'s own wiki, page to server');
   net.calls.length = 0;
   await T.prepareModelTest({ provider: 'openrouter', id: 'a/good', label: 'Good' }, D);
   const a = T.modelTest();
-  ok(a.phase === 'ask' && a.domain === D && a.of === 9 && /^about \d/.test(a.price || ''), '★ the price of the test comes, for this model and this wiki', J(a));
+  ok(a.phase === 'ask' && a.domain === D && a.of === 9 && /^up to /.test(a.price || ''), '★ the price of the test comes, for this model and this wiki', J(a));
   ok(paid().length === 0, 'asking for the price sends nothing');
   const off = T.onModelTest((x) => { if (x && x.phase === 'running' && x.runs.length >= 1) T.stopModelTest(); });
   await T.startModelTest(); off();
@@ -275,6 +277,95 @@ ok(s && s.id === 'claude-haiku-5-5' && /instead of/.test(s.text), 'but is shown 
 setCfg({ geminiApiKey: 'fixture-gemini-key', activeProvider: 'gemini' });
 await H.post('/config/api-keys', { anthropicApiKey: 'fixture-anthropic-key-4' });
 ok(!cfg().selectedModels, 'an Anthropic key beside another one starts nothing new', J(cfg()));
+
+console.log('§7 a raised price waits for a press');
+{
+  const Q = await import('../src/brain/ingest-queue.js');
+  app.use(express.json()); app.use('/m2', modelsRouter);
+  const agree = async (body) => { const r = await realFetch(`http://127.0.0.1:${srv.address().port}/m2/agree-price`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: J(body) }); return { status: r.status, json: await r.json() }; };
+  const wait = async (f) => { for (let i = 0; i < 200 && !(await f()); i++) await new Promise((r) => setTimeout(r, 25)); };
+  setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: SOLAR } });
+  delete net.prices.solar; net.refuse = null; net.listed = true; await llm.syncOpenRouterCatalogue();
+  await call(SOLAR);
+  const sent = () => paid().map((c) => c.body.provider.max_price.prompt);
+  // the audit's own case: a refusal, the list is read again, the next call
+  net.refuse = [404, 'No endpoints found.']; net.prices.solar = ['0.0000015', '0.000006'];
+  const r1 = await call(SOLAR); await llm.openRouterPriceReading(); net.refuse = null;
+  ok(r1.err.code === 'OPENROUTER_PRICE_CEILING' && llm.getModelPrice(SOLAR).input === 1.5, 'refused at 0.15, and the list says 1.5 now', J([r1.err.message, llm.getModelPrice(SOLAR)]));
+  const r2 = await call(SOLAR);
+  ok(r2.err && r2.err.code === 'OPENROUTER_PRICE_CEILING' && paid().length === 0 && /Nothing was spent/.test(r2.err.message), '★ the next call is not sent at the new price', J([r2.err && r2.err.message, sent()]));
+  net.calls.length = 0; let e = null; try { await llm.generateText('s', 'u', 100, 'json'); } catch (x) { e = x; }
+  ok(e && paid().length === 0, '★ nor by a job that takes the model that builds (Health, Team\'s brain, the MCP share this door), nor by its retries', e && e.message);
+  const l = (await models(`?domain=${D}`)).build.line;
+  ok(l.notice.kind === 'price' && l.notice.agree.input === 1.5 && l.notice.text.includes(l.price) && l.notice.agree.label.includes(l.price), '★ the line shows the new price on the press that agrees to it', J(l.notice));
+  ok((await agree({ id: SOLAR, input: 0.15, output: 0.6 })).status === 409 && (await call(SOLAR)).err, 'a yes to an older price is no yes');
+  ok((await agree({ id: SOLAR, input: 1.5, output: 6 })).status === 200 && !(await call(SOLAR)).err && sent()[0] === 1.5, '★ after the press it goes on, at that price', J(sent()));
+  // the list alone rises (the daily reading), no refusal before
+  net.prices.solar = ['0.000003', '0.000006']; await llm.syncOpenRouterCatalogue();
+  ok((await call(SOLAR)).err && paid().length === 0, '★ the daily reading of the list does not raise the ceiling either');
+  await agree({ id: SOLAR, input: 3, output: 6 });
+  // a batch of three files
+  const files = async () => { const out = []; for (const n of ['a.txt', 'b.txt', 'c.txt']) { const p = path.join(H.UD, n + Math.random()); writeFileSync(p, 'text of ' + n + ' '.repeat(50)); out.push({ originalname: n, name: n, path: p, size: 60 }); } return out; };
+  const done = []; const ingest = async (dom, file, name) => { await llm.generateText('s', 'u', 100); done.push(name); return { title: name, pagesWritten: [], changes: [], warnings: [] }; };
+  const job = await Q.createJob({ domain: D, uploadedFiles: await files(), overwrite: true });
+  const real = globalThis.fetch; let first = true;
+  globalThis.fetch = async (u, i) => { const r = await real(u, i); if (first && String(u).endsWith('/chat/completions')) { first = false; net.refuse = [404, 'No endpoints found.']; net.prices.solar = ['0.000005', '0.000009']; } return r; };
+  net.calls.length = 0;
+  await Q.startOrResumeJob(job.jobId, { ingestFile: ingest });
+  await wait(async () => (await Q.getJob(job.jobId)).status !== 'running');
+  let j = await Q.getJob(job.jobId); net.refuse = null; globalThis.fetch = real;
+  ok(j.status === 'paused' && j.pausedReason === 'price' && done.length === 1 && j.items.filter((i) => i.status === 'pending').length === 2 && sent().every((x) => x === 3), '★ the batch stops at the refusal like at its budget: one file done, none failed, nothing at the new price', J([j.status, j.pausedReason, j.pausedMessage, j.items.map((i) => i.status), sent()]));
+  ok(/costs more than when you started this batch: up to .+ an article, it was .+Resume goes on at the new price/.test(j.pausedMessage), 'and says both prices', j.pausedMessage);
+  await Q.startOrResumeJob(job.jobId, { ingestFile: ingest }); await wait(async () => (await Q.getJob(job.jobId)).status !== 'running');
+  j = await Q.getJob(job.jobId);
+  ok(j.status === 'done' && done.length === 3 && sent().slice(-2).every((x) => x === 5), '★ Resume is the press that agrees', J([j.status, j.pausedMessage, sent()]));
+  // a price that ends at midnight, Google's side (M8)
+  setCfg({ ...KEYS, activeProvider: 'gemini', selectedModels: { gemini: 'gemini-3.6-flash' } });
+  const g = await Q.createJob({ domain: D, uploadedFiles: await files(), overwrite: true }); const now = Date.now; let ran = 0;
+  await Q.startOrResumeJob(g.jobId, { ingestFile: async (d, f, name) => { ran++; Date.now = () => Date.parse('2027-01-01T00:10:00Z'); return { title: name, pagesWritten: [], changes: [], warnings: [] }; } });
+  await wait(async () => (await Q.getJob(g.jobId)).status !== 'running'); Date.now = now;
+  ok(ran === 1 && (await Q.getJob(g.jobId)).pausedReason === 'price', '★ a batch confirmed on 31 December does not go on after midnight at the doubled price', J([ran, (await Q.getJob(g.jobId)).pausedMessage]));
+  await Q.cancelJob?.(g.jobId);
+}
+
+console.log('§8 a version nobody tested is said, and never replaced by itself');
+{
+  net.prices = {}; await llm.syncOpenRouterCatalogue();
+  setCfg({ ...KEYS, activeProvider: 'gemini', selectedModels: { gemini: 'gemini-3.7-flash' } });
+  ok(!llm.isBuildLaneModel('gemini', 'gemini-3.7-flash') && llm.getProviderInfo().model === 'gemini-3.7-flash', '★ Flash 3.7 is answered by 3.8, which nobody tested: it can not be chosen, and in use it stays');
+  ok((await H.post('/config/api-keys/build-model', { provider: 'gemini', model: 'gemini-3.7-flash' })).status === 400, '★ the server refuses to choose it');
+  const l = (await models(`?domain=${D}`)).build.line;
+  ok(l.notice.kind === 'untested' && /Google now answers with Flash 3\.8/.test(l.notice.text) && l.notice.use.provider === 'gemini' && llm.isBuildLaneModel('gemini', l.notice.use.id) && /^up to .+ an article$/.test(l.notice.use.price) && l.word === '', '★ its line says so, with a tested one and its price', J(l));
+  ok(!llm.__testing.fallbackRungsFor('gemini', 'gemini-3.5-flash').includes('gemini-3.7-flash'), '★ no fallback walks to it', J(llm.__testing.fallbackRungsFor('gemini', 'gemini-3.5-flash')));
+  const { renderRunsOn } = await import('../src/public/next/shared/ai-run.js');
+  const N = await import('../src/public/next/shared/model-notice.js');
+  const est = await H.post(`/ingest-queue/${D}/estimate`, { files: [{ name: 'x.md', size: 9000 }] });
+  const html = est.json.runsOn ? renderRunsOn(est.json.runsOn) : J(est);
+  ok(/it is not tested/.test(html) && /data-mdl-tested="gemini\|/.test(html) && /Keep it/.test(html), '★ Add says it too, with the same press', html);
+  const ls = globalThis.localStorage; const box = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) } });
+  await N.pressModelNotice({ getAttribute: (k) => (k === 'data-mdl-keep' ? l.notice.key : null) });
+  ok(N.modelNoticeHtml(l.notice) === '' && N.modelNoticeHtml({ ...l.notice, key: l.notice.key + 'x' }) !== '', '★ said once: "Keep it" ends it for this version, not for the next');
+  if (ls === undefined) delete globalThis.localStorage; else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: ls });
+  const T = JSON.parse(readFileSync(new URL('../src/brain/model-results.json', import.meta.url), 'utf8'));
+  T.models['gemini-3.8-flash'] = { version: 'gemini-3.8-flash', build: { round: 'r', passed: true, facts: 80, seconds: 20 } };
+  MR.__setModelResults(T);
+  ok(llm.isBuildLaneModel('gemini', 'gemini-3.7-flash') && (await models(`?domain=${D}`)).build.line.notice === null, '★ once 3.8 passes, both names are simply tested');
+  T.models['gemini-3.8-flash'].build = { round: 'r', failed: '3 of 9 test plans could not be used' }; MR.__setModelResults(T);
+  const f = (await models(`?domain=${D}`)).build.line;
+  ok(llm.getProviderInfo().model === 'gemini-3.7-flash' && f.notice.kind === 'failed' && /3 of 9 test plans/.test(f.notice.text) && f.notice.use, '★ and when it fails: still not switched, but said', J(f.notice));
+  // the audit's case: an own test on v1, then the list says v2, then our own test of v2 failed
+  setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: 'a/good' } });
+  llm.recordLocalQualification({ modelId: 'a/good', domain: D, measuredAt: '2026-12-23T00:00:00Z', runsCompleted: 9, outcome: 'NO_DEFECT_FOUND', counts: { unrepairable: 0, unusable: 0, failed: 0 }, version: 'a/good-v1' });
+  MR.__setModelResults({ rounds: {}, models: { 'a/good': { version: 'a/good-20260901', build: { round: 'r', failed: '4 of 9 test plans could not be used' } }, 'claude-haiku-5-5': T.models['claude-haiku-5-5'] } });
+  const v = (await models(`?domain=${D}`)).build.line;
+  ok(llm.getProviderInfo().model === 'a/good' && v.notice.kind === 'failed' && v.notice.use, '★ the same for a model one tested oneself', J(v.notice));
+  MR.__setModelResults(null);
+  ok(!JSON.stringify(T.models).includes('never came back'), 'a test that never came back is no failure (F4)');
+  setCfg({ anthropicApiKey: 'x', activeProvider: 'anthropic' });
+  const sug = (await models(`?domain=${D}`)).build.suggestion;
+  ok(sug && !/keeps more/.test(sug.text) && /in our test it kept 88 of 100 facts/.test(sug.text), '★ no comparison nobody measured (F6)', sug && sug.text);
+}
 
 srv.close(); H.close();
 console.log(`\ntest-model-choice: ${pass} passed, ${fail} failed`);

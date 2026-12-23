@@ -79,13 +79,13 @@ const good = (r) => r.outcome === 'COMPLETED' && r.usable === true;
 export function failWords(x) {
   const rec = x.record || {};
   const bad = x.runs.filter((r) => !good(r)).length;
-  if (typeof rec.aborted === 'string' && rec.aborted.startsWith('NOT_MEASURED')) return 'The test could not be finished: ' + (/RATE/.test(rec.aborted) ? 'OpenRouter asked to wait too often.' : 'the model or its host did not answer.') + ' No result was kept.';
+  if (rec.outcome === 'NOT_MEASURED' || (typeof rec.aborted === 'string' && rec.aborted.startsWith('NOT_MEASURED'))) return 'The test could not be finished: ' + (/RATE/.test(rec.aborted || '') || x.runs.some((r) => r.errorClass === 'RATE_LIMITED') ? 'OpenRouter asked to wait too often.' : 'the model or its host did not answer every time.') + ' No result was kept.';
   if (rec.aborted) return 'It used up its whole room for thinking and never got to the answer.';
   return bad + ' of ' + x.runs.length + ' replies could not be used. Such replies become broken or missing pages, so it does not build.';
 }
 export function testBarHtml(x) {
   const cells = [];
-  for (let i = 0; i < x.of; i++) { const r = x.runs[i]; cells.push('<i class="' + (r ? (good(r) ? 'is-good' : 'is-bad') : (i === x.runs.length && x.phase === 'running' ? 'is-now' : '')) + '"></i>'); }
+  for (let i = 0; i < x.of; i++) { const r = x.runs[i]; cells.push('<i class="' + (r ? (good(r) ? 'is-good' : r.outcome === 'NOT_MEASURED' ? '' : 'is-bad') : (i === x.runs.length && x.phase === 'running' ? 'is-now' : '')) + '"></i>'); }
   return '<span class="mdl-runs" role="img" aria-label="' + x.runs.filter(good).length + ' of ' + x.runs.length + ' replies usable, ' + x.of + ' in all">' + cells.join('') + '</span>';
 }
 /** What the test really cost, as the provider said it; a floor when not every reply carried a figure. */
@@ -114,7 +114,7 @@ export function testPanelHtml(x) {
   const paid = spentWords(x);
   const bar = (x.runs.length ? testBarHtml(x) : '') + (paid ? '<p class="mdl-meta">' + esc(paid) + '</p>' : '');
   if (x.phase === 'passed') return '<div class="mdl-test" aria-live="polite"><p><b>' + n + ' passed.</b> All ' + x.of + ' replies can be used' + (x.domain ? ', on “' + esc(x.domain) + '”' : '') + '.</p>' + bar + '<p class="mdl-meta">A screen, not a guarantee: ' + x.of + ' clean replies still allow about ' + Math.round(300 / Math.max(1, x.of)) + '% to fail.</p>' + '<div class="mdl-acts">' + button({ kind: 'primary', size: 'md', label: 'Use ' + x.row.label + ' for building', attrs: { 'data-mt-use': '1' } }) + back + '</div></div>';
-  const head = x.phase === 'failed' ? '<b>' + n + ' did not pass.</b> ' + esc(failWords(x)) : x.phase === 'stopped' ? '<b>Stopped.</b> No result was kept; what ran so far was billed.' : '<b>The test did not finish.</b> ' + esc(x.error);
+  const head = x.phase === 'failed' ? '<b>' + n + ((x.record || {}).outcome === 'NOT_MEASURED' ? ' was not measured' : ' did not pass') + '.</b> ' + esc(failWords(x)) : x.phase === 'stopped' ? '<b>Stopped.</b> No result was kept; what ran so far was billed.' : '<b>The test did not finish.</b> ' + esc(x.error);
   return '<div class="mdl-test" aria-live="polite"><p>' + head + '</p>' + bar + '<div class="mdl-acts">' + back + '</div></div>';
 }
 export const __testing = { set: (v) => { t = v; } };

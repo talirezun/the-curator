@@ -6,7 +6,7 @@ import { promisify } from 'util';
 import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
-import { TEST_RUN, moneyWords } from '../brain/model-choice.js';
+import { moneyWords } from '../brain/model-choice.js';
 import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 import { getDomainsDir } from '../brain/config.js';
@@ -2630,6 +2630,7 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
       });
     }
     const stored = setSelectedModel(provider, clearing ? '' : model);
+    if (provider === 'openrouter' && !clearing) llmModule.agreeToOpenRouterPrice?.(model);
     let info = null;
     try { info = getProviderInfo(); } catch {}
     res.json({
@@ -2765,6 +2766,7 @@ router.post('/api-keys/build-model', guardConcurrent('change the AI model'), (re
 
     const providerBefore = getActiveProvider();
     const stored = setSelectedModel(provider, model);      // write 1 — see order note
+    if (provider === 'openrouter') llmModule.agreeToOpenRouterPrice?.(model); // the line that was pressed shows today's price
     const activeAfter = provider === providerBefore
       ? providerBefore
       : setActiveProvider(provider, { canActivate: providerCanBuild });  // write 2
@@ -3381,13 +3383,13 @@ router.get('/openrouter/qualify/estimate', async (req, res) => {
     ? llmModule.getModelPrice(pre.modelId) : null;
 
   const estimate = estimateQualification({ prompt, runs, modelId: pre.modelId, isFree, price });
-  // v4.24.0: the figure on the button. What comes back is not known, so it is counted at what the tested models sent (model-choice.js).
-  const usdAbout = price ? (estimate.totalInputTokens * price.input + runs * TEST_RUN.outputTokens * price.output) / 1e6 : null;
+  // v4.24.0: the figure on the button is the MOST it can cost: the whole room for every answer, a thinking model fills it.
+  const usdUpTo = price ? runs * (prompt.promptChars / 3 * price.input + prompt.maxTokens * price.output) / 1e6 : null;
   res.json({
     ok: true,
     ...estimate,
-    usdAbout,
-    priceWords: usdAbout === null ? null : 'about ' + moneyWords(usdAbout),
+    usdUpTo,
+    priceWords: usdUpTo === null ? null : 'up to ' + moneyWords(usdUpTo),
     domain: pre.domain,
     sourceName: prompt.sourceName,
     indexChars: prompt.indexChars,
@@ -3518,8 +3520,9 @@ router.post('/openrouter/qualify', guardConcurrent('test a model on your knowled
     // three runs running. That is exactly the defect this feature exists to
     // catch, and refusing to persist it would throw away the finding.
     let stored = null;
-    const measuredNothing = typeof record.aborted === 'string'
-      && record.aborted.startsWith('NOT_MEASURED_');
+    // v4.24.0: nor a test in which a reply never came (a rate limit, a timeout): outcome NOT_MEASURED.
+    const measuredNothing = record.outcome === 'NOT_MEASURED' || (typeof record.aborted === 'string'
+      && record.aborted.startsWith('NOT_MEASURED_'));
     if (!record.cancelled && !measuredNothing) {
       stored = storeQualification(record);
     }

@@ -16,6 +16,8 @@ import { openModelChooser, fetchModels } from '../../shared/model-chooser.js';
 import { onModelTest } from '../../shared/model-test.js';
 import { setTryOnce } from '../../shared/ask-model.js';
 import { modelsCardHtml } from './models-card.js';
+import { pressModelNotice } from '../../shared/model-notice.js';
+import { onProChange } from '../../shared/pro.js';
 import { limitWords } from './model.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -224,6 +226,11 @@ export function aiTab(h) {
       try { await send('/api/config/api-keys/build-model', { provider, model }, 'The model could not be saved.'); h.keysChanged(); await h.loadKeys(token); await load(true); }
       catch (err) { if (h.current(token)) { S().keysActionError = plainError(err); h.paint(token); } }
     });
+    on('[data-mdl-agree], [data-mdl-tested], [data-mdl-keep]', async (el) => {
+      const token = h.token();
+      try { const how = await pressModelNotice(el); if (how !== 'keep') { h.keysChanged(); await h.loadKeys(token); } await load(true); }
+      catch (err) { if (h.current(token)) { S().keysActionError = plainError(err); h.paint(token); } }
+    });
     on('[data-cancel-replace]', (el) => { closeKey(el.getAttribute('data-cancel-replace')); h.paint(h.token()); });
     on('[data-save-key]', (el) => saveKey(by(el.getAttribute('data-save-key'))));
     on('[data-disconnect]', (el) => { const id = el.getAttribute('data-disconnect'); keyAction(id, () => send('/api/config/api-keys/disconnect', { provider: id }, 'Disconnect failed.')); });
@@ -239,5 +246,6 @@ export function aiTab(h) {
     load().catch(() => {});
   }
   const offTest = onModelTest(() => { if (S().section === 'providers' && h.current(h.token())) h.paintIdle(h.token()); });
-  return { html, wire, load, reading: own, stop: offTest };
+  const offPro = onProChange(() => { if (S().section === 'providers' && h.current(h.token())) h.paintIdle(h.token()); }); // the technical names
+  return { html, wire, load, reading: own, stop: () => { offTest(); if (typeof offPro === 'function') offPro(); } };
 }

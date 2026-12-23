@@ -32,8 +32,8 @@ const DAY = 86_400_000;
 /** A rise is said on the model's own line from 14 days before until 14 days after; in the list always, once it is known. */
 export const RISE_LINE_DAYS = 14;
 const YEAR_DAYS = 365;
-/** What one run of the nine-run test sends and gets back, for the "Test · about" price. */
-export const TEST_RUN = Object.freeze({ runs: 9, inputTokens: 85_000, outputTokens: 6_000 });
+/** What one run of the nine-run test can send and get back at most, for the "Test · up to" price (the room of a plan: ingest.js MULTI_PHASE_OUTLINE_TOKENS). */
+export const TEST_RUN = Object.freeze({ runs: 9, inputTokens: 85_000, outputTokens: 24_576 });
 
 /**
  * The good choices, in the order they are tried. Only the connected, offered and fitting ones
@@ -211,7 +211,7 @@ function rowWire(row, job, ctx) {
     word: job === 'ask' && res.ask && res.ask.word ? res.ask.word : '',
     round, ...(facts ? facts : {}), ...(job === 'ask' && res.ask && isNum(res.ask.right) ? { right: res.ask.right, seconds: res.ask.seconds || null } : {}), note: notes.join(' · '),
     usd: isNum(usd) ? usd : null, price: isNum(usd) ? 'up to ' + moneyWords(usd) : (entry.free === true ? 'free' : 'price not published'),
-    rise: riseOf(row, job, ctx), ...(testUsd !== null ? { testUsd, testPrice: 'about ' + moneyWords(testUsd) } : {}),
+    rise: riseOf(row, job, ctx), ...(testUsd !== null ? { testUsd, testPrice: 'up to ' + moneyWords(testUsd) } : {}),
   };
 }
 
@@ -333,6 +333,7 @@ export function lineOf(job, rows, ctx, ask) {
   if (!cur) return null;
   const row = ctx.offers.find((r) => r.provider === cur.provider && r.entry.id === cur.id) || null;
   const absent = llm.catalogueAbsence(cur.provider, cur.id) === 'missing' && cur.provider === 'openrouter';
+  const hold = cur.provider === 'openrouter' ? llm.openRouterPriceHold(cur.id) : null;
   if (!row && cur.env) {
     const n = nameOf(cur.provider, { id: cur.id, label: cur.id });
     return { ...cur, ...n, by: makerWords(n), word: '', price: 'price not published', usd: null, rise: null, gone: false, notice: job === 'build' ? overruled(cur, n.label) : null };
@@ -355,11 +356,45 @@ export function lineOf(job, rows, ctx, ask) {
   const quiet = !why || /^you have it directly|^Google now answers/.test(why);
   // The model that builds and may not: never silently (a pick kept from an older version, or a test that no longer counts).
   const notBuilding = job === 'build' && !llm.isBuildLaneModel(cur.provider, cur.id);
+  const notice = hold ? priceNotice(job, wire, hold)
+    : (job === 'build' && overruled(cur, wire.label)) || (notBuilding ? untestedNotice(cur, wire, ctx) : null)
+      || (!quiet ? { kind: 'unfit', title: `${wire.label} is no longer one of our choices`, text: `${upper(why)}. It still ${job === 'build' ? 'builds' : 'answers'} until you change it; new people do not get it.` } : null);
   return { ...wire, ...cur, word: (picked && picked.word) || wire.word || '', gone: false,
     rise: wire.rise && wire.rise.near ? wire.rise : null,
     also: why && /^Google now answers/.test(why) ? why : (job === 'ask' && /lacked one figure$/.test(wire.note) ? wire.note : ''),
-    notice: (job === 'build' && overruled(cur, wire.label)) || (!quiet || notBuilding ? { kind: 'unfit', title: `${wire.label} is no longer one of our choices`,
-      text: `${upper((!quiet && why) || (/changed this model after/.test(wire.note) ? wire.note : '') || 'It has not passed a test for building')}. It still ${job === 'build' ? 'builds' : 'answers'} until you change it; new people do not get it.` } : null) };
+    notice };
+}
+
+/** OpenRouter raised the price of the model in use: nothing goes on at it until this is pressed (llm.js openRouterPriceHold). */
+function priceNotice(job, wire, hold) {
+  const unit = job === 'build' ? 'an article' : 'an answer';
+  const was = isNum(wire.usd) ? wire.usd / Math.max(hold.now.input / (hold.was.input || hold.now.input || 1), hold.now.output / (hold.was.output || hold.now.output || 1), 1) : null;
+  return { kind: 'price', title: `${wire.label} costs more now. Nothing goes on until you agree`,
+    text: `OpenRouter raised its price: ${wire.price} ${unit}${was !== null ? `, it was ${moneyWords(was)}` : ''}. Agree, or press Change for another model.`,
+    agree: { id: hold.id, input: hold.now.input, output: hold.now.output, label: `Go on, ${wire.price} ${unit}` } };
+}
+
+/**
+ * The model that builds is one nobody tested in the version that answers now, or one that failed (owner,
+ * decision 6: it stays, the app never switches by itself). Said once: `key` lets the browser remember "Keep it",
+ * then `quiet` stays on the line. `use`: a tested one, with its price on the press.
+ */
+function untestedNotice(cur, wire, ctx) {
+  const f = cur.provider === 'openrouter' ? llm.openRouterFacts(cur.id) : null;
+  const version = (f && f.version) || null;
+  const failed = buildFailure(cur.id, version);
+  const res = currentResult(cur.id, version);
+  const now = /now answers with (.+?)(;|$)/.exec(res.why || '');
+  const mine = /^your test of .+could not be used$/.test(wire.note) ? wire.note : '';
+  const cause = failed ? `our test${now ? ` of ${now[1]}, which Google now answers with,` : ''} failed: ${failed}`
+    : mine || (now ? `Google now answers with ${now[1]}, and that one is not tested for building` : /changed this model after/.test(wire.note) ? wire.note : 'no test for building passed on the version that answers now');
+  const good = ctx.picks.build.filter((r) => r.id !== cur.id && r.usd !== null);
+  const use = good.find((r) => r.provider === cur.provider) || good[0] || null;
+  return { kind: failed || mine ? 'failed' : 'untested', key: ['build', cur.id, now ? now[1] : version || '', failed || mine ? 'failed' : 'untested'].join('|'),
+    title: failed || mine ? `${wire.label} builds your wiki, and it failed a test` : `${wire.label} builds your wiki, and it is not tested`,
+    text: `${upper(cause)}. Broken pages would stay. It still builds until you change it.`,
+    quiet: failed || mine ? 'failed a test for building' : 'not tested for building',
+    ...(use ? { use: { provider: use.provider, id: use.id, label: use.label, price: `${use.price} an article` } } : {}) };
 }
 const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -368,7 +403,7 @@ function suggestionFor(line, rows) {
   if (!line || line.gone || line.provider !== 'anthropic' || line.id !== 'claude-haiku-4-5' || getSelectedModel('anthropic')) return null;
   const r = rows.find((x) => x.id === 'claude-haiku-5-5');
   return r && r.usd !== null && line.usd !== null && r.usd < line.usd
-    ? { provider: r.provider, id: r.id, label: r.label, text: `${r.label} keeps more facts and costs ${r.price} an article instead of ${line.price}.` } : null;
+    ? { provider: r.provider, id: r.id, label: r.label, text: `${r.label} costs ${r.price} an article instead of ${line.price}${isNum(r.facts) ? `; in our test it kept ${r.facts} of 100 facts` : ''}.` } : null;
 }
 
 /**
@@ -422,6 +457,12 @@ export function modelChoices(o) {
     out[job] = payload;
   }
   return out;
+}
+
+/** What Add has to say about the model that builds, or null: the same notice as in Settings. */
+export function buildNotice(article) {
+  const l = modelChoices({ job: 'build', article }).build.line;
+  return l && l.notice && ['price', 'untested', 'failed'].includes(l.notice.kind) ? l.notice : null;
 }
 
 export const __testing = { GOOD, goodChoices, riseOf, twinOf, currentOf, RULE_WORDS };

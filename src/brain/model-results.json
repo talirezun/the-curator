@@ -38,10 +38,6 @@
     "minimax/minimax-m3": {
       "version": null,
       "build": { "round": "plan-2026-08-27", "failed": "wrote broken pages in 9 of 9 tests" }
-    },
-    "deepseek/deepseek-v4-flash-0731": {
-      "version": null,
-      "build": { "round": "plan-2026-08-27", "failed": "one of 2 tests never came back" }
     }
   }
 }

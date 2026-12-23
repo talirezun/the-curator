@@ -207,7 +207,8 @@ import {
 } from './ingest.js';
 import { hashRawSource } from './raw-store.js';
 import { EXISTING_FACTS_MAX_CHARS, EXISTING_FACTS_MAX_PAGES } from './existing-facts.js';
-import { getProviderInfo, answeringModel, getModelPrice, resolveModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall, cacheRatesFor } from './llm.js';
+import { getProviderInfo, answeringModel, getModelPrice, resolveModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall, cacheRatesFor, openRouterPriceHold, openRouterPriceReading, agreeToOpenRouterPrice } from './llm.js';
+import { moneyWords } from '../public/next/shared/format-usd.js';
 import { scanWiki } from './health.js';
 
 const { buildPrompt, buildOutlinePrompt, buildBatchPromptParts, TEXT_CAP } = ingestTesting;
@@ -1802,6 +1803,7 @@ async function createJobInner({ domain, uploadedFiles, overwrite = false, budget
     failReason: null,          // additive beyond the drafted schema — see report
     overwrite: !!overwrite,
     budgetUsd: requestedBudget,
+    agreed: ratesNow(),        // v4.24.0: the price of the press. A dearer one pauses the batch (priceRise).
     spentUsd: 0,
     // ── TWO FLAGS, BECAUSE THERE ARE TWO WAYS TO BE INEXACT ──────────────
     // These were ONE flag, and it meant two contradictory things at once:
@@ -2279,8 +2281,43 @@ async function settleJob(jobId, patch) {
   return job;
 }
 
+// ── THE PRICE OF THE PRESS (v4.24.0, money audit F1 and M8) ──────────────────
+// A batch runs for hours: OpenRouter may raise a price meanwhile, or a promotion ends at midnight. It keeps
+// the rates it was confirmed at; when the same model costs more, it pauses BEFORE the next file and says the
+// new price. Only the press on Resume, under that price, goes on. Another model is the person's own press.
+function ratesNow() {
+  try {
+    const { provider, model } = getProviderInfo();
+    const p = isFreeModel(model) ? { input: 0, output: 0 } : getModelPrice(model);
+    return p ? { provider, model, input: p.input, output: p.output } : null;
+  } catch { return null; }
+}
+const dearer = (now, was) => now.input > was.input || now.output > was.output;
+/** null, or { now, was, message }: what this batch's model costs now, and what it was confirmed at. */
+async function priceRise(job) {
+  const now = ratesNow();
+  if (!now) return null;
+  const hold = now.provider === 'openrouter' ? openRouterPriceHold(now.model) : null;
+  const kept = job.agreed && job.agreed.model === now.model ? job.agreed : null;
+  const was = kept && dearer(now, kept) ? kept : hold ? hold.was : null;
+  if (!was) return null;
+  let words = `$${now.input} in and $${now.output} out for a million tokens, it was $${was.input} and $${was.output}`;
+  try {
+    const usd = (await typicalArticleCosts(job.domain))(now.model);
+    const times = Math.max(now.input / (was.input || now.input), now.output / (was.output || now.output));
+    if (usd && Number.isFinite(times)) words = `up to ${moneyWords(usd)} an article, it was ${moneyWords(usd / times)}`;
+  } catch { /* the rates say it too */ }
+  return { now, was, message: `${now.model} costs more than when you started this batch: ${words}. Resume goes on at the new price.` };
+}
+
 async function settleAsPaused(jobId, reason, message) {
   return settleJob(jobId, { status: 'paused', pausedReason: reason, pausedMessage: message });
+}
+
+async function pauseForPrice(jobId, rise) {
+  const j = await getJob(jobId);
+  if (j) { j.risen = rise.now; await writeJob(j); } // the price the message shows: Resume agrees to this one, to no other
+  return settleAsPaused(jobId, 'price', rise.message);
 }
 
 async function settleAsCancelled(jobId) {
@@ -2602,6 +2639,24 @@ async function processItemInner(jobId, itemIdx, ingestFileImpl) {
     // the batch again on every Resume. See TRANSIENT_PATTERNS.
     const transient = classifyTransientError(err, { ignore: item.name });
 
+    // OpenRouter turned the call down at our price limit: like the budget stop, the WHOLE batch waits.
+    // The list is being read again; the next file would otherwise go out at whatever it says then.
+    if (err && err.code === 'OPENROUTER_PRICE_CEILING') {
+      const j = await getJob(jobId);
+      const it = j && j.items.find(i => i.idx === itemIdx);
+      if (it) {
+        it.status = 'pending'; it.startedAt = null; it.attempts = Math.max(0, it.attempts - 1);
+        j.spentUsd = round6((j.spentUsd || 0) + chargePartialSpend(j, it, itemUsage.totals));
+        j.currentIndex = null;
+        await writeJob(j);
+      }
+      await openRouterPriceReading();
+      const rise = j ? await priceRise(j) : null;
+      if (rise) await pauseForPrice(jobId, rise);
+      else await settleAsPaused(jobId, 'price', scrubPaths(String(err.message)));
+      return {};
+    }
+
     if (transient) {
       // A RATE LIMIT / SERVICE-UNAVAILABLE ERROR PAUSES THE WHOLE BATCH — IT
       // DOES NOT FAIL THE ITEM. llm.js has already exhausted its own 429/503
@@ -2733,6 +2788,9 @@ async function runWorkerLoop(jobId, ingestFileImpl, workerToken) {
         break;
       }
 
+      const rise = await priceRise(job);
+      if (rise) { await pauseForPrice(jobId, rise); break; }
+
       const outcome = await processItem(jobId, nextItem.idx, ingestFileImpl);
 
       if (outcome && outcome.harnessError) {
@@ -2843,6 +2901,13 @@ export async function startOrResumeJob(jobId, opts = {}) {
       return failed || job;
     }
 
+    // The press under the message with the new price is the yes to it. Risen again since then = the loop pauses again.
+    const now = ratesNow();
+    if (job.pausedReason === 'price' && job.risen && now && job.risen.model === now.model && !dearer(now, job.risen)) {
+      job.agreed = now;
+      if (now.provider === 'openrouter') agreeToOpenRouterPrice(now.model, job.risen);
+    } else if (now && (!job.agreed || job.agreed.model !== now.model)) job.agreed = now;
+    job.risen = null;
     job.status = 'running';
     job.pausedReason = null;
     job.pausedMessage = null;

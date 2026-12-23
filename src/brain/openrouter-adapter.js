@@ -1249,7 +1249,7 @@ export class OpenRouterAdapter {
     };
     // v4.24.0: THE PRICE SHOWN IS THE CEILING. OpenRouter runs no call when no host is at or
     // under it (dollars per million tokens), so a dearer host is a failed call, never a dearer bill.
-    if (limits && limits.maxPrice && limits.maxPrice.input > 0 && limits.maxPrice.output > 0) {
+    if (limits && limits.maxPrice && limits.maxPrice.input >= 0 && limits.maxPrice.output >= 0 && limits.maxPrice.input + limits.maxPrice.output > 0) {
       body.provider.max_price = { prompt: limits.maxPrice.input, completion: limits.maxPrice.output };
     }
     // Only hosts on the no-storage list, for a model that has one.
@@ -1765,7 +1765,7 @@ export class OpenRouterAdapter {
     const e = new OpenRouterError('OPENROUTER_PRICE_CEILING', hosts === null
       ? `⚠ OpenRouter did not answer with "${shown}" at the price shown, and could not say why. Nothing was spent. Try again in a minute, or choose another model.`
       : `⚠ No host offers "${shown}" at the price shown${limits.noStorage ? ' without keeping your text' : ''} right now. Nothing was spent. ` +
-        'The Curator is reading the prices again: look at the new price in a moment, or choose another model.');
+        'It can be the price, or a host that is down. The Curator is reading the prices again: look in a moment, or choose another model.');
     e.curatorDeterministic = true; // no retry, and no walk to another model
     e.httpStatus = res.status;
     throw e;

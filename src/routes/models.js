@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { modelChoices, dayWords } from '../brain/model-choice.js';
+import { modelChoices, buildNotice, dayWords } from '../brain/model-choice.js';
 import { typicalArticleCosts } from '../brain/ingest-queue.js';
 import { domainNeedsPlanning } from '../brain/chat-cards.js';
 import { listDomains, wikiPath } from '../brain/files.js';
-import { getOpenRouterCatalogueMeta } from '../brain/llm.js';
+import { getOpenRouterCatalogueMeta, agreeToOpenRouterPrice } from '../brain/llm.js';
 import { maybeAutoSyncOpenRouter } from './config.js';
 import { scrubPaths } from '../brain/scrub-paths.js';
 import { readdir } from 'fs/promises';
@@ -69,6 +69,19 @@ router.get('/', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: `The models could not be read: ${scrubPaths(String((err && err.message) || err))}` });
   }
+});
+
+/** Add's line says the same as Settings about the model that builds. Never throws: a price line is not lost for it. */
+export async function addNotice(domain) {
+  try { return buildNotice((await pricing(domain)).article); } catch (err) { console.error(`[models] the notice could not be read: ${scrubPaths(String((err && err.message) || err))}`); return null; }
+}
+
+/** The press that shows a raised OpenRouter price. It counts only for the price that was on it. */
+router.post('/agree-price', (req, res) => {
+  const { id, input, output } = req.body || {};
+  if (typeof id !== 'string' || !/^[\w.:~/-]{1,160}$/.test(id) || !Number.isFinite(input) || !Number.isFinite(output)) return res.status(400).json({ error: 'A model and the price that was shown are needed.' });
+  if (!agreeToOpenRouterPrice(id, { input, output })) return res.status(409).json({ error: 'The price has changed again. Nothing was agreed to: look at the new one.' });
+  return res.json({ ok: true });
 });
 
 export default router;

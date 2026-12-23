@@ -9,7 +9,7 @@
  *   §5 a crash and a restart: the ledger on the disk goes on, finished parts are not paid twice, a damaged one stops everything
  */
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { createGuard, readLedger, ROUND_MAX_USD, RoundLimit } from './model-round/guard.mjs';
@@ -36,8 +36,23 @@ console.log('§1 the ledger');
   ok(Math.abs(g.state().spent - 0.02) < 1e-9 && g.state().reserved < 1e-9, 'the real usage replaces the reservation');
   g.open(call).close(null);
   ok(Math.abs(g.state().spent - 0.42) < 1e-9, '★ no usage came back: counted at its dearest, never as free', g.state().spent);
-  const t = g.open(call); t.close({ usd: 0.1 }); t.close({ usd: 0.1 });
-  ok(Math.abs(g.state().spent - 0.52) < 1e-9, 'a call is counted once');
+  let z0 = null; try { g.open(call); } catch (x) { z0 = x; } ok(z0 && z0.scope === 'round' && /did not say what it used/.test(z0.message), '★ and a reply without usage ends the round');
+  { const h = createGuard({ limitUsd: 1, rates, price }); h.begin('a', ['a']); const t = h.open(call); t.close({ usd: 0.1 }); t.close({ usd: 0.1 }); ok(Math.abs(h.state().spent - 0.1) < 1e-9, 'a call is counted once');
+    h.open(call).close({ usd: 0.1, reportedUsd: 0.3 }); ok(Math.abs(h.state().spent - 0.4) < 1e-9, '★ the provider says it cost more than our price: the dearer counts');
+    h.open(call).close({ usd: 0.1, reportedUsd: 0.01 }); ok(Math.abs(h.state().spent - 0.5) < 1e-9, 'and says less: ours counts');
+    h.open(call).close(null, Object.assign(new Error('x'), { status: 429 })); ok(Math.abs(h.state().spent - 0.5) < 1e-9 && h.unanswered() === 1, 'a refusal (429) costs nothing and is remembered as unanswered');
+    h.open(call).close({ usd: 0.1 }); ok(h.unanswered() === 0, 'until the same text gets its reply'); }
+  {
+    // The audit's own case: $0.40 a call at the room we send, one reply of $3 (it writes 290,000 tokens, its published most).
+    const most = () => 290_000; const h = createGuard({ limitUsd: 10, rates, price, most }); h.begin('a', ['a']); let dear = false; let n = 0; let stop = null;
+    for (;;) { let t; try { t = h.open(call); } catch (x) { stop = x; break; } n++; const s = h.state().spent; if (!dear && s + 0.4 > 6) { dear = true; t.close({ usd: 3 }); } else t.close({ usd: 0.4 }); }
+    ok(dear && stop.scope === 'round' && h.state().spent <= 10 && h.state().spent > 8, '★ $8.80 that became $11.80: now the dearest reply there can be still ends inside $10', J(h.state()));
+    let worst = 0; for (let at = 0; at < 22; at++) { const k = createGuard({ limitUsd: 10, rates, price, most }); k.begin('a', ['a']); for (let i = 0; ; i++) { let t; try { t = k.open(call); } catch { break; } t.close({ usd: i === at ? 3 : 0.4 }); } worst = Math.max(worst, k.state().spent); }
+    ok(worst <= 10, '★ whichever call it is', worst);
+    const b = createGuard({ limitUsd: 10, rates, price, most }); b.begin('a', ['a']); b.open(call).close({ usd: 3.9 }); let x = null; try { b.open(call); } catch (y) { x = y; }
+    ok(x && x.scope === 'round' && /more than the .* possible/.test(x.message), '★ a reply dearer than possible: our figures are wrong, the round ends', x && x.message);
+    const c = createGuard({ limitUsd: 10, rates, price, most: () => null }); c.begin('a', ['a']); let y = null; try { c.open(call); } catch (q) { y = q; } ok(y && y.scope === 'round', 'no longest answer known: no call');
+  }
   for (const m of ['b', 'unpriced']) { let x = null; try { g.open({ ...call, model: m }); } catch (y) { x = y; } ok(x && x.code === 'ROUND_LIMIT', `not made: ${m === 'b' ? 'a model that is not part of this step' : 'a model without a price'}`); }
   const p = createGuard({ limitUsd: 5, perModelUsd: 0.5, rates, price }); p.begin('a', ['a']); p.open(call).close({ usd: 0.3 });
   let y = null; try { p.open(call); } catch (z) { y = z; } ok(y && y.scope === 'model', 'one model cannot use up the round');
@@ -52,7 +67,7 @@ ok(!factsKept([{ figure: '30', keys: ['Helm'] }], ['Helm paid 130 crowns, then 3
 
 // ── Fixed replies ──
 const GOOD = 'upstage/solar-pro4', BAD = 'z-ai/glm-5.3-flash';
-const net = { paid: [], usage: { prompt_tokens: 9000, completion_tokens: 800 }, drop: false };
+const net = { mode: '', paid: [], usage: { prompt_tokens: 9000, completion_tokens: 800 }, drop: false };
 const real = globalThis.fetch;
 const json = (s, o) => new Response(J(o), { status: s, headers: { 'content-type': 'application/json' } });
 const rec = (id, i, o) => ({ id, canonical_slug: id + '-v1', name: id, created: Math.floor(Date.now() / 1000) - 86400, context_length: 500000, architecture: { input_modalities: ['text'], output_modalities: ['text'] }, pricing: { prompt: i, completion: o }, top_provider: { context_length: 500000, max_completion_tokens: 131072 }, supported_parameters: ['max_tokens', 'response_format', 'temperature'] });
@@ -77,6 +92,8 @@ const fetchImpl = async (url, init) => {
   const body = JSON.parse(init.body);
   net.paid.push(body.model);
   if (net.drop) throw new TypeError('fetch failed');
+  if (net.mode === 'limited' && net.paid.length > 3) return json(429, { error: { message: 'slow down', code: 429 } });
+  if (net.mode === 'one' && net.paid.length > 9 && !body.response_format) return json(400, { error: { message: 'host down', code: 400 } });
   return json(200, { id: 'x', model: body.model, choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: reply(body) } }], usage: net.usage });
 };
 globalThis.fetch = fetchImpl;
@@ -115,6 +132,19 @@ console.log('§3 the hard stop');
   let e = null; try { await round({ limitUsd: 10.5 }); } catch (x) { e = x; }
   ok(e && /at most \$10/.test(e.message) && net.paid.length === 0, '★ more than $10 is refused, nothing sent', e && e.message);
 }
+console.log('§3b not measured is not failed');
+{
+  net.usage = { prompt_tokens: 9000, completion_tokens: 800 };
+  const only = [{ id: GOOD }]; const file = path.join(TMP, 'f4.json');
+  writeFileSync(file, J({ version: 1, rounds: {}, models: {} }));
+  const sleepy = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => sleepy(f, Math.min(ms, 5), ...a);
+  net.mode = 'limited'; const r = await round({ models: only, out: file }); net.mode = ''; globalThis.setTimeout = sleepy;
+  const t = JSON.parse(readFileSync(file, 'utf8')).models[GOOD] || {};
+  ok(!t.build && !t.ask && /plan: not finished, not measured: 3 of 9 replies came back/.test(said.join('\n')), '★ three good plans, then rate limits: no result, never "6 of 9 could not be used"', J([t, said, r.guard]));
+  net.mode = 'one'; await round({ models: only, out: file }); net.mode = '';
+  const u = JSON.parse(readFileSync(file, 'utf8')).models[GOOD];
+  ok(u.build.passed === true && !u.ask && /ask: not finished/.test(said.join('\n')), '★ questions whose replies never came: the building result stays, Ask has none', J([u, said]));
+}
 console.log('§5 a crash and a restart');
 {
   // A process that dies between sending and the reply: the real thing, killed.
@@ -150,6 +180,24 @@ console.log('§5 a crash and a restart');
   appendFileSync(led, J({ k: 'open', n: 9999, for: 'x', model: 'x', worst: 9.4 }) + '\n');
   const three = await round({ ledger: led, models: [{ id: BAD.replace('z-ai/glm-5.3-flash', 'upstage/solar-pro4') }, { id: BAD, x: 1 }], fresh: true });
   ok(net.paid.length === 0 && three.guard.spent > 9.4, '★ a ledger that is nearly full: no further call', J(three.guard));
+}
+{
+  // Two starts at the same moment, both see a lock whose process is gone.
+  const led = path.join(TMP, 'race.jsonl');
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  const src = `import { createGuard, LEDGER_DIR } from ${J(new URL('./model-round/guard.mjs', import.meta.url).href)};
+    const at = Number(process.argv[1]); while (Date.now() < at);
+    try { const g = createGuard({ limitUsd: 10, rates: () => ({ input: 1, output: 10 }), price: (m, u) => u.usd, ledger: ${J(led)} }); console.log('HAS'); setTimeout(() => {}, 400); } catch (e) { console.log('NO ' + e.message); }`;
+  let twice = 0; let none = 0;
+  for (let i = 0; i < 12; i++) {
+    writeFileSync(led + '.lock', String(dead)); rmSync(led + '.lock.take', { force: true });
+    const at = Date.now() + 350;
+    const outs = await Promise.all([0, 1, 2].map(() => new Promise((res) => { const c = spawn(process.execPath, ['--input-type=module', '-e', src, String(at)]); let o = ''; c.stdout.on('data', (d) => { o += d; }); c.on('close', () => res(o)); })));
+    const has = outs.filter((o) => /HAS/.test(o)).length; if (has > 1) twice++; if (has === 0) none++;
+  }
+  ok(twice === 0 && none === 0, '★ three starts at once over a dead lock, twelve times: exactly one runs', J([twice, none]));
+  const home = spawnSync(process.execPath, ['--input-type=module', '-e', `import { LEDGER_DIR } from ${J(new URL('./model-round/guard.mjs', import.meta.url).href)}; console.log(LEDGER_DIR);`], { encoding: 'utf8', env: { ...process.env, HOME: '/nowhere' } }).stdout.trim();
+  ok(home === path.join(os.userInfo().homedir, '.curator-model-round'), '★ another HOME is not another ledger', home);
 }
 console.error = quiet; console.warn = w; globalThis.fetch = real;
 console.log(`\ntest-model-round: ${pass} passed, ${fail} failed`);

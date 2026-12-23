@@ -2,7 +2,8 @@
 // Pure markup from GET /api/models; ai-tab.js reads it and wires the presses.
 import { button } from '../../shared/button.js';
 import { notice } from '../../shared/notice.js';
-import { riseHtml, noticeHtml, waitingHtml, priceHtml } from '../../shared/model-chooser.js';
+import { riseHtml, noticeHtml, waitingHtml, priceHtml, idHtml } from '../../shared/model-chooser.js';
+import { isTold } from '../../shared/model-notice.js';
 import { modelTest, testBarHtml } from '../../shared/model-test.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,12 +19,12 @@ export function modelLineHtml(job, line, keys) {
   if (!line && keys && keys.length) return '<div class="mdl-line" data-stg-line="' + job + '"><span class="mdl-line-text"><span class="mdl-line-job">' + j.title + '</span><span class="mdl-meta">Your key works, but none of its models has passed a test for building yet</span></span>' + change + '</div>';
   if (!line) return '<div class="mdl-line" data-stg-line="' + job + '"><span class="mdl-line-text"><span class="mdl-line-job">' + j.title + '</span><span class="mdl-meta">Add a key below, then a model is chosen for you</span></span></div>';
   const facts = [esc(line.by), line.word ? esc(line.word.charAt(0).toLowerCase() + line.word.slice(1)) : '',
-    job === 'ask' && line.follows ? 'the model that builds your wiki' : '', esc(line.also || '')].filter(Boolean).join(' · ');
+    job === 'ask' && line.follows ? 'the model that builds your wiki' : '', esc(line.also || ''), isTold(line.notice) ? esc(line.notice.quiet) : ''].filter(Boolean).join(' · ');
   return '<div class="mdl-line" data-stg-line="' + job + '">' +
       '<span class="mdl-line-text"><span class="mdl-line-job">' + j.title + '</span>' +
-        '<span class="mdl-meta"><b>' + esc(line.label) + '</b> · ' + facts + '</span>' + riseHtml(line.rise) + '</span>' +
+        '<span class="mdl-meta"><b>' + esc(line.label) + '</b> · ' + facts + '</span>' + idHtml(line.id) + riseHtml(line.rise) + '</span>' +
       priceHtml(line.price, j.unit) + change +
-    '</div>' + (line.notice ? '<div class="mdl-line-notice">' + noticeHtml(line) + '</div>' : '');
+    '</div>' + (noticeHtml(line) ? '<div class="mdl-line-notice">' + noticeHtml(line) + '</div>' : '');
 }
 
 /** What is being tested right now, or the outcome nobody has looked at yet. */

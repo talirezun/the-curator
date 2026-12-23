@@ -4965,6 +4965,7 @@ function renderQueueOutcomeBanner(job, facts) {
 function queuePausedCopy(job) {
   const copy = pausedReasonCopy(job && job.pausedReason);
   const limit = job && job.consecutiveFailureLimit;
+  if (job && job.pausedReason === 'price') return { title: 'Paused: the price changed', body: 'Files that are done stay done.' }; // the message carries both prices
   if (job && job.pausedReason === 'consecutive_failures' && typeof limit === 'number' && Number.isInteger(limit) && limit > 0) {
     return { title: 'Paused — ' + limit + ' files failed in a row', body: copy.body };
   }

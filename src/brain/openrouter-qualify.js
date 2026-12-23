@@ -732,7 +732,7 @@ export function summariseRuns(rows, meta = {}) {
   else if (typeof aborted === 'string' && aborted.startsWith('NOT_MEASURED_')) outcome = 'NOT_MEASURED';
   else if (aborted) outcome = 'DEFECT_OBSERVED';
   else if (unrepairable > 0 || unusable > 0 || failed > 0) outcome = 'DEFECT_OBSERVED';
-  else if (completed.length === 0) outcome = 'NOT_MEASURED';
+  else if (completed.length === 0 || notMeasured > 0) outcome = 'NOT_MEASURED'; // clean so far, but not every run came back
   else outcome = 'NO_DEFECT_FOUND';
 
   return {
@@ -787,7 +787,9 @@ function defaultCallModel(apiKey, timeoutMs) {
     Number.isFinite(timeoutMs) ? { apiKey, timeoutMs } : { apiKey },
   );
   // v4.24.0: the test runs under the price shown and on the no-storage hosts, like every other call.
-  return args => adapter.createChatCompletion({ ...args, limits: openRouterCallLimits(args.model) });
+  // Read ONCE: all nine calls run at the price of the press, also when the list is read again meanwhile.
+  let limits = null; let read = false;
+  return args => { if (!read) { limits = openRouterCallLimits(args.model); read = true; } return adapter.createChatCompletion({ ...args, limits }); };
 }
 
 /**
@@ -906,7 +908,9 @@ export async function qualifyModel(o) {
       const e = classifyProbeError(err);
       row = {
         run,
-        outcome: e.errorClass === 'RATE_LIMITED' ? 'NOT_MEASURED' : 'FAILED',
+        // No reply came back = nothing was measured (money audit F4): a rate limit, a timeout, a host that is
+        // down, the price limit. FAILED is only a reply the model did give and that could not be used.
+        outcome: err && err.curatorModelReply === true ? 'FAILED' : 'NOT_MEASURED',
         latencyMs: now() - t0,
         resolvedModel: null, finishReason: null,
         parseClass: null, usable: false, pageCount: null, textLen: 0, parseError: null,

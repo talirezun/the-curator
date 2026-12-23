@@ -20,6 +20,8 @@ import { notice } from './notice.js';
 import { segmented, wireSegmented } from './tabs.js';
 import { drawerContent } from './drawer.js';
 import { readAskModel, writeAskModel } from './ask-model.js';
+import { modelNoticeHtml, pressModelNotice } from './model-notice.js';
+import { isPro } from './pro.js';
 import { modelTest, startModelTest, stopModelTest, prepareModelTest, onModelTest, clearModelTest, testPanelHtml } from './model-test.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +57,7 @@ export function modelRowHtml(r, o) {
   const meta = [r.by, x.more && /^(answers not compared yet|not tested for building|facts not counted yet)$/.test(r.note || '') ? '' : r.note].filter(Boolean).map(esc).join(' · ');
   const inner = '<span class="mdl-dot" aria-hidden="true"></span>' +
     '<span class="mdl-text"><span class="mdl-name">' + esc(r.label) + ' ' + word + '</span>' + factsHtml(r) +
-      '<span class="mdl-meta">' + meta + '</span>' + riseHtml(r.rise) + '</span>' +
+      '<span class="mdl-meta">' + meta + '</span>' + idHtml(r.id) + riseHtml(r.rise) + '</span>' +
     (usable ? priceHtml(r.price, w.unit) : '');
   const main = usable
     ? '<button type="button" class="mdl-pick" role="radio" aria-checked="' + (x.on ? 'true' : 'false') + '" data-mdl-use="' + esc(keyOf(r)) + '"' + (x.busy ? ' disabled' : '') + '>' + inner + '</button>'
@@ -102,8 +104,11 @@ export function firstSightHtml(d, s) {
     '<p class="mdl-foot">' + esc(footText(d, s.job)) + '</p>';
 }
 export function noticeHtml(line) {
-  if (!line || !line.notice) return '';
-  return notice({ tone: 'attention', title: line.notice.title, line: line.notice.text });
+  return line && line.notice ? modelNoticeHtml(line.notice) : '';
+}
+/** The exact technical name, in Pro (owner, decision 29). */
+export function idHtml(id) {
+  return id && isPro() ? '<code class="mdl-id">' + esc(id) + '</code>' : '';
 }
 
 const words = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9.]+/g, ' ').trim().split(' ').filter(Boolean);
@@ -233,6 +238,12 @@ export async function openModelChooser(o) {
     const b = e.target.closest('button');
     if (!b || !live()) return;
     const a = (n) => b.getAttribute(n);
+    const said = pressModelNotice(b);
+    if (said) {
+      said.then((how) => { if (how !== 'keep' && typeof opts.onPick === 'function' && how === 'use') { const [p, id] = a('data-mdl-tested').split('|'); done(find(p + '|' + id) || { provider: p, id, label: id, price: '' }); return; } s.data = null; load(); },
+        (err) => { s.error = err.message; if (live()) paint(); });
+      return;
+    }
     if (b.hasAttribute('data-mdl-more')) { s.view = 'more'; s.error = ''; paint('#mdl-q'); }
     else if (b.hasAttribute('data-mdl-back')) { s.view = 'first'; s.q = ''; paint('[data-mdl-more]'); }
     else if (b.hasAttribute('data-mdl-all')) { s.all = true; paintList(); }

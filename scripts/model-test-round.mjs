@@ -8,12 +8,14 @@
  *   --keys <file>      a .curator-config.json with the three saved keys. Read only; copied into a private folder
  *                      that is deleted at the end. Keys in the environment work as well.
  *   --limit <usd>      a LOWER limit than $10. A higher one is refused.
- *   --per-model <usd>  the most one model may use (default: $1.60)
+ *   --per-model <usd>  the most one model may use (default: $2.50)
  *   --only a,b         some of the models
  *   --out <file>       the results file (default: src/brain/model-results.json, which ships with the app)
  *
- * THE LEDGER: ~/.curator-model-round/<ROUND_ID>.jsonl, one line before and one after every call. The $10 are for the
- * whole round, not for one start: started again, it goes on from what the file says and skips what is finished.
+ * THE LEDGER: .curator-model-round/<ROUND_ID>.jsonl in the user's own folder (whatever $HOME says), one line before
+ * and one after every call. The $10 are for the whole round, not for one start: started again, it goes on from what
+ * the file says and skips what is finished. Deleting that file or changing ROUND_ID is a new $10: only with a new yes.
+ * NOT MEASURED is not FAILED: a rate limit, a timeout or a broken line in a part means that part has no result.
  *
  * For each model, in this order, each part only while the money lasts:
  *   plan      the plan of one article, nine times: every reply must be one the app can use
@@ -27,7 +29,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createGuard, RoundLimit, ROUND_MAX_USD } from './model-round/guard.mjs';
+import { createGuard, RoundLimit, ROUND_MAX_USD, LEDGER_DIR } from './model-round/guard.mjs';
 import { ARTICLES, articleText, writeWorld, questions, factsKept, answerRight } from './model-round/world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,6 +43,8 @@ export const ROUND = Object.freeze([
   { id: 'z-ai/glm-5.3-flash' }, { id: 'upstage/solar-pro4' }, { id: 'qwen/qwen4-35b-a3b' }, { id: 'deepseek/deepseek-v4.1-flash-1214' },
   { id: 'mistralai/mistral-5-flash' }, { id: 'nvidia/nemotron-3.5-super-vl' }, { id: 'meta/muse-ember-1.1' }, { id: 'tencent/hy4-flash' }, { id: 'upstage/solar-mini-4-5' },
 ]);
+/** Clean plans alone are not a wiki: fewer facts than this and a model does not build for everybody. */
+export const FACTS_TO_BUILD = 25;
 export const PARTS = Object.freeze({ plan: 9, articles: ARTICLES.length, ask: 20 });
 
 /**
@@ -80,6 +84,15 @@ export async function testRound(o) {
     const rates = (id) => { const p = llm.getModelPrice(id); if (!p) return null; const t = llm.priceTierFor(id); return t ? t.above : p; };
     const price = (id, u) => llm.priceUsageUsd(id, { calls: 1, inputTokens: u.inputTokens || 0, outputTokens: u.outputTokens || 0, cachedReadTokens: u.cachedReadTokens || 0, cacheWriteTokens: u.cacheWriteTokens || 0 });
 
+    // The most one reply of a model can hold, thinking included. Google: its answer room, and once more for thinking.
+    const longest = new Map();
+    if (has.openrouter) {
+      const list = await (o.fetchImpl || globalThis.fetch)('https://openrouter.ai/api/v1/models', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30_000) }).then((r) => r.json());
+      for (const r of list.data || []) longest.set(r.id, Math.max(Number(r.top_provider && r.top_provider.max_completion_tokens) || Number(r.context_length) || 0, 0) || null);
+    }
+    const T = llm.__testing;
+    const most = (id) => (id.includes('/') ? longest.get(id) || null : T.ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS[id] || (T.GEMINI_MODEL_MAX_OUTPUT_TOKENS[id] ? 2 * T.GEMINI_MODEL_MAX_OUTPUT_TOKENS[id] : null));
+
     // ── What it is expected to cost: the same arithmetic as the app's own estimates ──
     writeWorld(dom, 'round');
     const article = await typicalArticleCosts('round');
@@ -98,7 +111,7 @@ export async function testRound(o) {
 
     // ── The round ──
     if (!o.ledger) throw new Error('A round needs its ledger file. Nothing was sent.');
-    guard = createGuard({ limitUsd: o.limitUsd, perModelUsd: o.perModelUsd, rates, price, ledger: o.ledger });
+    guard = createGuard({ limitUsd: o.limitUsd, perModelUsd: o.perModelUsd, rates, price, most, ledger: o.ledger });
     llm.__setCallGuard(guard);
     const kept = new Map(guard.notes.filter((x) => x.part).map((x) => [x.id + '|' + x.part + '|' + x.version, x.value]));
     const first = guard.notes.find((x) => x.day);
@@ -120,9 +133,11 @@ export async function testRound(o) {
         const key = m.id + '|' + name + '|' + res.version;
         if (kept.has(key)) { res[name] = kept.get(key); say(`  ${name}: ${res[name].words} (finished before)`); return; }
         if (stopped) return;
-        try { res[name] = await fn(); guard.note({ id: m.id, part: name, version: res.version, value: res[name] }); say(`  ${name}: ${res[name].words} · $${guard.state().byModel[m.id].toFixed(3)} so far`); }
+        guard.forget();
+        try { res[name] = await fn(); if (guard.unanswered()) { delete res[name]; throw new Error(`not measured: ${guard.unanswered()} call(s) never got a reply (a rate limit, a timeout or a host that is down)`); } guard.note({ id: m.id, part: name, version: res.version, value: res[name] }); say(`  ${name}: ${res[name].words} · $${guard.state().byModel[m.id].toFixed(3)} so far`); }
         catch (err) {
           if (err instanceof RoundLimit || (err && err.code === 'ROUND_LIMIT')) { say(`  ${name}: ${err.message}`); if (err.scope === 'round') stopped = err.message; }
+          else if (guard.state().ended) { stopped = 'The round has ended: ' + guard.state().ended; say(`  ${name}: ${stopped}`); }
           else say(`  ${name}: not finished, ${String((err && err.message) || err).split('\n')[0].slice(0, 200)}`);
         }
       };
@@ -132,13 +147,21 @@ export async function testRound(o) {
       const guarded = async (fn) => { const refused = guard.state().refused; const v = await fn(); if (guard.state().refused > refused) throw limitHit || new RoundLimit('A call was not made: the limit is near.', 'model'); return v; };
       await part('plan', async () => {
         const { record, runs } = await Q.qualifyModel({ modelId: m.call, domain: 'round', prompt, runs: PARTS.plan, spacingMs: o.spacingMs ?? 500, timeoutMs: 240_000,
-          callModel: async (a) => { let usage = null; try { return { text: await llm.generateText(a.systemPrompt, a.userPrompt, a.maxTokens, 'json', null, { provider: m.provider, model: m.call, noFallback: true, signal: a.signal, onUsage: (u) => { usage = u; } }), model: m.call, usage }; } catch (e) { if (e.code === 'ROUND_LIMIT') limitHit = e; throw e; } } });
+          callModel: async (a) => { let usage = null; try { return { text: await llm.generateText(a.systemPrompt, a.userPrompt, a.maxTokens, 'json', null, { provider: m.provider, model: m.call, noFallback: true, signal: a.signal, onUsage: (u) => { usage = u; } }), model: m.call, usage }; } catch (e) {
+            if (e.code === 'ROUND_LIMIT') limitHit = e;
+            // Used up its whole room: that is a reply of the model, and one the app cannot use.
+            else if (usage && /output token limit/i.test(String(e && e.message))) return { text: '', model: m.call, finishReason: 'length', usage: { completion_tokens: usage.outputTokens, completion_tokens_details: { reasoning_tokens: usage.reasoningTokens } } };
+            throw e;
+          } } });
         if (limitHit) throw limitHit;
-        if (runs.length < PARTS.plan && !record.aborted) throw new Error('fewer runs than asked');
-        const ok = runs.filter((r) => r.outcome === 'COMPLETED' && r.usable).length;
-        return { ok, of: PARTS.plan, words: `${ok} of ${PARTS.plan} plans can be used` };
+        // Only replies that came back say something about the model (money audit F4).
+        const back = runs.filter((r) => r.outcome === 'COMPLETED');
+        if (back.length < PARTS.plan && !(record.aborted && !String(record.aborted).startsWith('NOT_MEASURED'))) throw new Error(`not measured: ${back.length} of ${PARTS.plan} replies came back${record.aborted ? ' (' + record.aborted + ')' : ''}`);
+        guard.forget();
+        const ok = back.filter((r) => r.usable).length;
+        return { ok, of: back.length, words: `${ok} of ${back.length} plans can be used` };
       });
-      if (res.plan && res.plan.ok === PARTS.plan) await part('articles', () => guarded(async () => {
+      if (res.plan && res.plan.ok === PARTS.plan && res.plan.of === PARTS.plan) await part('articles', () => guarded(async () => {
         let kept = 0; let all = 0; let ms = 0;
         for (const a of ARTICLES) {
           const file = path.join(work, a.name); writeFileSync(file, articleText(a));
@@ -190,8 +213,12 @@ export function writeResults(out, results, day) {
     const move = (part) => { if (old[part] && old[part].round !== (part === 'build' ? bId : aId)) next.earlier = [...(old.earlier || []), { version: old.version, [part]: old[part] }]; };
     const failedPlan = r.plan && r.plan.ok < r.plan.of;
     if (failedPlan) { move('build'); next.build = { round: bId, plans: r.plan.ok, failed: `${r.plan.of - r.plan.ok} of ${r.plan.of} test plans could not be used` }; }
-    else if (r.plan && r.articles) { move('build'); next.build = { round: bId, plans: r.plan.ok, passed: true, facts: r.articles.facts, seconds: r.articles.seconds }; }
+    else if (r.plan && r.articles) {
+      move('build');
+      next.build = { round: bId, plans: r.plan.ok, ...(r.articles.facts >= FACTS_TO_BUILD ? { passed: true } : { failed: `kept only ${r.articles.facts} of 100 facts` }), facts: r.articles.facts, seconds: r.articles.seconds };
+    } else if (old.build && old.version !== next.version) { move('build'); delete next.build; } // a result stays with the version it was measured on
     if (r.ask) { move('ask'); next.ask = { round: aId, questions: r.ask.questions, right: r.ask.right, honest: r.ask.honest, seconds: r.ask.seconds }; }
+    else if (old.ask && old.version !== next.version) { move('ask'); delete next.ask; }
     t.models[r.id] = next;
   }
   // "Most right answers" is one model's word, and only when no other shares the first place.
@@ -209,7 +236,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : null; };
   const flag = (n) => process.argv.includes('--' + n);
   const limit = arg('limit') ? Number(arg('limit')) : ROUND_MAX_USD;
-  const per = arg('per-model') ? Number(arg('per-model')) : 1.6;
+  const per = arg('per-model') ? Number(arg('per-model')) : 2.5;
   if (!(limit > 0) || limit > ROUND_MAX_USD || !(per > 0)) { console.error(`The limit is at most $${ROUND_MAX_USD}.`); process.exit(2); }
   const kf = arg('keys');
   let saved = {};
@@ -219,6 +246,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!Object.keys(keys).length) { console.error('No key. Give --keys <file>.'); process.exit(2); }
   const only = arg('only') ? arg('only').split(',') : null;
   testRound({ keys, limitUsd: limit, perModelUsd: per, run: flag('run'), out: arg('out') || path.join(ROOT, 'src/brain/model-results.json'),
-    ledger: path.join(os.homedir(), '.curator-model-round', ROUND_ID + '.jsonl'), models: only ? ROUND.filter((m) => only.includes(m.id)) : ROUND })
+    ledger: path.join(LEDGER_DIR, ROUND_ID + '.jsonl'), models: only ? ROUND.filter((m) => only.includes(m.id)) : ROUND })
     .then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
 }

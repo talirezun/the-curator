@@ -34,6 +34,7 @@ import {
 } from '../brain/ingest-queue.js';
 import { listDomains } from '../brain/files.js';
 import { describeRun } from '../brain/ai-run.js';
+import { addNotice } from './models.js';
 
 const router = Router();
 
@@ -186,7 +187,11 @@ router.post('/estimate', async (req, res) => {
     // already in raw/ (which the batch will skip) is priced at $0. Absent, it is priced.
     const result = await estimateIngestQueueCost(domain, files,
       typeof overwrite === 'boolean' ? { overwrite } : {});
-    res.json({ ...result, runsOn: ingestRunsOn(result) });
+    // v4.24.0: Add says what Settings says about the model that builds (untested, failed, dearer).
+    const runsOn = ingestRunsOn(result);
+    const said = await addNotice(domain);
+    if (said) runsOn.notice = said;
+    res.json({ ...result, runsOn });
   } catch (err) {
     console.error('[ingest-queue] estimate error:', err);
     sendError(res, err, 'Failed to estimate cost.');

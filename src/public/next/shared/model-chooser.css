@@ -21,6 +21,7 @@ button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset
 .is-on .mdl-word { background: var(--surface-raised); }
 .mdl-word.is-quiet { background: var(--surface-active); color: var(--text-2); }
 .mdl-meta { margin: 0; font: var(--weight-regular) var(--text-xs)/1.45 var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
+.mdl-id { font: var(--weight-regular) var(--text-2xs)/1.45 var(--font-mono); color: var(--text-2); overflow-wrap: anywhere; user-select: text; }
 .mdl-rise { font: var(--weight-semibold) var(--text-xs)/1.45 var(--font-sans); color: var(--attention-text); }
 [data-theme="light"] .mdl-rise { color: var(--summary-700); } /* small words: the light amber is under 4.5 to 1 */
 .mdl-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-3); font: var(--weight-regular) var(--text-xs)/1.45 var(--font-sans); color: var(--text-2); }
