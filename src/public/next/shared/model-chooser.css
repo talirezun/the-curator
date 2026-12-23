@@ -92,3 +92,12 @@ button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset
 .mdl-try-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5); }
 @media (prefers-reduced-motion: reduce) { .mdl-view, .mdl-try, .mdl-wait-line, .mdl-runs .is-now { animation: none; } }
 @container (max-width: 420px) { .mdl-row { flex-wrap: wrap; padding-bottom: var(--space-1); } .mdl-row > .mdl-act { width: 100%; padding: 0 0 var(--space-5) 44px; text-align: left; } }
+
+/* Settings › AI model & keys: one group, one card, one edge. */
+.stg-ai-group { display: grid; gap: var(--space-5); margin-top: var(--space-10); }
+.stg-ai-group:focus { outline: none; }
+.stg-ai-h { margin: 0; font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); color: var(--text); }
+.stg-ai-note { display: flex; align-items: center; gap: var(--space-3); }
+.stg-key-open { display: grid; gap: var(--space-4); padding: var(--space-6) var(--space-8); }
+.stg-key-field { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+.stg-key-field .mdl-q { flex: 1 1 240px; }

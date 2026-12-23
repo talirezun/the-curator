@@ -64,8 +64,8 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   ai: Object.freeze({ tab: 'providers', anchor: null }),
   model: Object.freeze({ tab: 'providers', anchor: 'stg-model' }),
   keys: Object.freeze({ tab: 'providers', anchor: 'stg-keys' }),
-  health: Object.freeze({ tab: 'providers', anchor: 'stg-limits' }),
-  limits: Object.freeze({ tab: 'providers', anchor: 'stg-limits' }),
+  health: Object.freeze({ tab: 'providers', anchor: 'stg-spending' }),
+  limits: Object.freeze({ tab: 'providers', anchor: 'stg-spending' }),
   storage: Object.freeze({ tab: 'storage', anchor: null }),
   folder: Object.freeze({ tab: 'storage', anchor: null }),
   'github-token': Object.freeze({ tab: 'storage', anchor: null, setup: 'github' }),
@@ -151,6 +151,7 @@ export function modelClause(o) {
   if (!label) return '';
   const prov = typeof x.providerName === 'string' && x.providerName.trim() ? ' (' + x.providerName.trim() + ')' : '';
   const fb = typeof x.fellBackTo === 'string' && x.fellBackTo.trim() ? x.fellBackTo.trim() : '';
+  if (x.gone === true) return label + prov + ' is gone: choose the model that builds your knowledge.';
   if (fb) return 'Your knowledge builds on ' + fb + ' for now — ' + label + prov + ' is not answering.';
   return 'Your knowledge builds on ' + label + prov + '.';
 }
