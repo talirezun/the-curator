@@ -823,12 +823,12 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 
 #### After a change: commit or push
 
-- **Changes to commit.** After instruction files change in a git repository, ONE row says *‹projects› have changes to commit*. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row. *(Since v4.21.0 the row is read from git each time: it goes by itself once the work is done, or the project is deleted; **They're committed** asks git again at once.)*
+- **Not sent yet.** After instruction files change in a git repository, ONE row says the projects your other computers do not have yet. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row. *(Since v4.21.0 the row is read from git each time: it goes by itself once the work is done, or the project is deleted; **They're committed** asks git again at once.)*
 - **Commit or push, project by project** *(v4.21.1)*. A project whose files wait shows a small amber button in the projects list: **Commit** (changed, not committed yet) or **Push** (committed, but not pushed, so your other computers can't get it). Press it and Setup opens on that project, with a request for that project's folder only. The project's own page says the same under **Needs you**. When several projects wait, **What is left** has one request for all of them, and they count as one thing.
   1. Press **Commit** or **Push** beside the project.
   2. Press **Copy the request for my agent** and paste it into an agent that can use git.
   3. The agent looks on GitHub first. If another of your computers already sent the same text, it only brings your folder up to date and commits nothing. If not, it commits only the files named and pushes only the branch you are on. Your other changes stay as they are, and it tells you they are there. It never pushes work of yours: if you have commits of your own that are not pushed, it commits the section, pushes nothing and tells you (the section goes along when you push). In any unusual state it stops and tells you why: GitHub went a different way, you have your own words in the same file, you staged another version of it, or a git hook of yours adds other files to the commit (it takes that commit back).
-  4. Press **They're committed** (or **They're pushed**), or just wait. If something still waits, Setup says which project and which file. Where the branch you are on has no branch of its own on GitHub, committed is enough.
+  4. Press **Check again**, or just wait. If something still waits, Setup says which project and which file. Where the branch you are on has no branch of its own on GitHub, committed is enough.
 
 #### Undo, Home and Agents' brain
 
@@ -919,7 +919,8 @@ The old token stays until GitHub has confirmed that the new one does its job. If
 | **Light / Dark** | A sun and a moon | Switches the theme |
 | **Settings** | The cog | Opens Settings |
 
-### Connect your AI agent, in three steps
+<a id="connect-your-ai-agent-in-three-steps"></a>
+### Connect an agent, in three steps
 
 Setup walks it: **which harness and what for** (Knowledge · Build a project · Join a team), **preview what will change** and who does each part (**Connect it for me** or **Let my agent do it**), then **watch the checklist** until it turns green. The steps, the four automatic harnesses and Custom, the operating-system matrix, the instruction-file rule, skills, the Claude app and a second computer are in [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), and nowhere else.
 
