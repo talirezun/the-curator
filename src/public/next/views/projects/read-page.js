@@ -112,7 +112,7 @@ export function startPickerCfg(d, busy) {
 /**
  * FOUNDATIONAL DOCUMENTS (N-16): the table (Document · At start · size ·
  * Updated), each row opening that document; "Fit them to the budget" as a
- * preview you apply. o = { rows, readonly, busySlug, fit, fitBusy, fitError, applyBusy, manifestError, notices }.
+ * preview you apply; Refresh for what is mirrored (refresh, refreshBusy, refreshFailed). o = { rows, readonly, busySlug, fit, fitBusy, fitError, applyBusy, manifestError, notices }.
  */
 export function documentsBody(o) {
   const out = [notices(o.notices)];
@@ -130,6 +130,15 @@ export function documentsBody(o) {
         size: { text: d.size, sort: d.sizeSort }, updated: { text: d.updated, sort: d.updatedSort },
       } })),
     }));
+  }
+  if (!o.readonly && o.refresh) {
+    const r = o.refresh;
+    out.push(drawerSection({ label: 'Mirrored documents', id: 'rd-refresh-sec', body:
+      '<p class="rd-line">Agents read the copy kept here. Refresh reads the documents again from where they come from.</p>'
+      + (r.changed ? notice({ tone: 'attention', title: fmtCount(r.changed) + (r.changed === 1 ? ' document has' : ' documents have') + ' changed at the source.', line: 'Agents still read the older copy.' }) : '')
+      + r.sources.map((s) => '<p class="rd-line" data-rd-source="' + esc(s.id) + '"><strong>' + esc(s.title) + '</strong> · ' + esc(s.meta) + '</p>').join('')
+      + (o.refreshFailed || []).map((line) => notice({ tone: 'error', title: 'Not refreshed.', line: String(line) })).join('')
+      + '<div class="rd-acts">' + button({ kind: 'secondary', size: 'sm', label: o.refreshBusy ? 'Refreshing…' : 'Refresh', id: 'rd-refresh', disabled: !!o.refreshBusy, attrs: { 'data-rd-act': 'refresh' } }) + '</div>' }));
   }
   if (!o.readonly && o.rows.length) {
     const fit = o.fit;

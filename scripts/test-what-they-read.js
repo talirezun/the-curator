@@ -153,6 +153,22 @@ console.log('§5 Fit them to the budget');
   ok('nothing to change: no Apply, it says so', none.count === 0 && !/fit-apply/.test(P.documentsBody({ rows: [], fit: none })) && /Already fits/.test(none.line));
 }
 
+console.log('§5b Refresh: the mirrored documents, read again from where they come from');
+{
+  const doc = (slug, group, freshness) => ({ slug, title: slug, bytes: 10, freshness, source: { kind: 'repo', group, path: slug } });
+  const read = { foundations: { present: true, documents: [doc('a.md', 's1', 'stale'), doc('b.md', 's1', 'fresh'), doc('c.md', 's2', 'unchecked')],
+    sources: [{ id: 's1', kind: 'folder', label: 'shop <b>', reachableHere: true, documentCount: 2, lastRefreshAt: new Date(NOW - 7200000).toISOString() },
+      { id: 's2', kind: 'github', remote: { owner: 'acme', repo: 'docs' }, documentCount: 1 }] } };
+  const m = M.refreshModel(read, { now: NOW });
+  ok('every source is named, with its age; the changed ones are counted', m.sources.length === 2 && m.changed === 1 && /refreshed 2 h/.test(m.sources[0].meta) && m.sources[1].title === 'GitHub acme/docs' && /not checked/.test(m.sources[1].meta), m);
+  const h = P.documentsBody({ rows: M.docRowsModel(read, { now: NOW }), refresh: m });
+  ok('ONE Refresh, and that agents still read the older copy', (h.match(/data-rd-act="refresh"/g) || []).length === 1 && /1 document has changed at the source\..*Agents still read the older copy\./.test(visible(h)) && !/shop <b>/.test(h), visible(h));
+  ok('nothing mirrored, a list that cannot be read, a read-only project: no Refresh', M.refreshModel(READ, { now: NOW }) === null && M.refreshModel({ foundations: { ...read.foundations, manifestError: 'x' } }, {}) === null
+    && !/data-rd-act="refresh"/.test(P.documentsBody({ rows: M.docRowsModel(read, { now: NOW }), refresh: m, readonly: true })));
+  ok('a source that failed is named on the panel, and the button waits while it runs', /docs was not refreshed and is unchanged/.test(visible(P.documentsBody({ rows: [], refresh: m, refreshFailed: ['docs was not refreshed and is unchanged.'] })))
+    && /<button[^>]*id="rd-refresh"[^>]*>/.exec(P.documentsBody({ rows: [], refresh: m, refreshBusy: true }))[0].includes('disabled'));
+}
+
 console.log('§6 a refusal and an outcome are said where they happened');
 {
   const v = (h) => visible(h);

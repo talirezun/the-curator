@@ -318,6 +318,33 @@ try {
   await esc();
   await drawerGone();
 
+  // ═══ 5b · Refresh: a mirrored document that changed at its source is read again (v4.23.0) ═══
+  {
+    const src = path.join(base, 'linked-docs'); const src2 = path.join(base, 'linked-more');
+    mkdirSync(src); mkdirSync(src2);
+    writeFileSync(path.join(src, 'release.md'), '# Release\n\nFirst text.\n');
+    writeFileSync(path.join(src2, 'rooms.md'), '# Rooms\n\nThree rooms.\n');
+    for (const [root, file] of [[src, 'release.md'], [src2, 'rooms.md']]) await api(MEM + '/foundations/add-local', { method: 'POST', body: JSON.stringify({ root, files: [{ path: file }], mode: 'mirror' }) });
+    writeFileSync(path.join(src, 'release.md'), '# Release\n\nSecond text.\n');
+    await delay(2200);
+    await pressAt('#rd-row-documents');
+    await until('the changed document', () => /1 document has changed at the source/.test((document.getElementById('rd-refresh-sec') || {}).textContent || ''), null, 15000);
+    step('a mirrored document that changed at its source is said, both sources are named', await page.evaluate(() => document.querySelectorAll('#reader-root [data-rd-source]').length === 2));
+    await shot('r5-refresh');
+    rmSync(src2, { recursive: true, force: true });
+    await pressAt('#rd-refresh');
+    await until('the outcome', () => /Refreshed:/.test((document.querySelector('#reader-root .kit-drawer') || {}).textContent || ''), null, 15000);
+    await delay(600);
+    const text = (await api(MEM + '/foundations/release.md')).text;
+    step('Refresh reads it again through the existing route: the copy agents get is the new text', /Second text\./.test(text), text);
+    const said = await page.evaluate(() => ({ t: document.querySelector('#reader-root .kit-drawer').textContent, dis: document.getElementById('rd-refresh').disabled, focusInside: !!document.activeElement && document.activeElement !== document.body }));
+    step('the outcome is said on the panel, the button is ready again, focus is not lost', /1 re-copied/.test(said.t) && !said.dis && said.focusInside && !/changed at the source/.test(said.t), JSON.stringify(said).slice(0, 900));
+    const rooms = await api(MEM + '/foundations/rooms.md');
+    step('the source that is gone kept its copy, and the panel says so', /Three rooms/.test(rooms.text || '') && /no longer at the source|not refreshed and is unchanged/.test(said.t), said.t.slice(-600));
+    await shot('r5-refreshed');
+    await esc(); await drawerGone();
+  }
+
   // ═══ 6 · Your brain and Team’s brain: Add a brain… lists the Shared Brain mirror ═══
   await pressAt('#rd-row-add');
   await until('Add', () => !!document.querySelector('#reader-root #rd-brain-add'));

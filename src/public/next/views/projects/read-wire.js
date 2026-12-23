@@ -22,6 +22,7 @@
  *   brief            PATCH /api/memory/:d/projects/:p {brief}   (MAX_BRIEF_BYTES unchanged)
  *   a document       PUT   …/foundations/:slug {text, title?}; PATCH {atStart}
  *   add documents    POST  …/foundations/add-local | add-remote (shared/foundations-add.js)
+ *   refresh          POST  …/foundations/refresh {}               (reads the mirrored ones again)
  *   fit to budget    POST  /api/reading-plan/:d/:p/suggest {arm:'free'} (proposes, never writes)
  *                    POST  …/session-start/preview {plan}           (the "if applied" figure)
  *                    then one PATCH {atStart} per change, on Apply
@@ -39,6 +40,7 @@ import {
   doorsFor, freshAddPanel, renderAddPanel, listUrl, buildAddCommit, readCommitResponse, outcomeToast,
   listBlockedReason, commitBlockedReason, countLine, budgetWarning, alreadyAdded, commitWord,
 } from '../../shared/foundations-add.js';
+import { sourcesOf, refreshOutcome } from '../../shared/foundations-sources.js';
 import { pickFolder, failText, remoteRefusalText, slugForFilename, roleForBasename, MAX_FOUNDATION_BYTES, FOUNDATION_SLUG_RE } from '../../shared/foundations-init.js';
 import { plainError } from '../../shared/net.js';
 import { notice } from '../../shared/notice.js';
@@ -47,7 +49,7 @@ import { writeClipboard, markCopied } from '../../shared/copy.js';
 // as the old tab's sections did — the words come by key, never as free text.
 import { infoTip } from '../../shared/button.js';
 import {
-  ownPartLine, pictureModel, tilesModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
+  ownPartLine, pictureModel, tilesModel, docRowsModel, refreshModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
   windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_LABEL, WINDOW_CHOICES, shareOptions,
   FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, ASK_AGENT_DRAFT,
 } from './read-model.js';
@@ -323,13 +325,14 @@ export function mountWhatTheyRead(el, ctx) {
   function openDocuments(keep) {
     const prev = keep ? docState() : {};
     const rows = docRowsModel(S.read, { now: Date.now() });
-    const st = { fit: prev.fit || null, fitBusy: false, fitError: prev.fitError || null, applyBusy: false, applyError: prev.applyError || null, busySlug: null };
+    const st = { fit: prev.fit || null, fitBusy: false, fitError: prev.fitError || null, applyBusy: false, applyError: prev.applyError || null, busySlug: null,
+      refreshBusy: !!prev.refreshBusy, refreshFailed: prev.refreshFailed || null };
     const f = S.read && S.read.foundations;
     show(drawer('documents', {
       kicker: 'foundations', title: FOUNDATIONAL,
       infoHtml: infoTip({ id: 'rd-docs-info', key: 'context.documents' }),
       line: rows.length ? rows.length + (rows.length === 1 ? ' document' : ' documents') + ' · Always read ones are counted in the picture; the rest are read only when an agent asks' : 'None yet',
-      body: documentsBody({ rows, readonly: readonly(), ...st, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
+      body: documentsBody({ rows, refresh: refreshModel(S.read, { now: Date.now() }), readonly: readonly(), ...st, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
       footer: { end: readonly() ? [] : [{ kind: 'secondary', label: ADD_A_DOCUMENT, attrs: { 'data-rd-dr': 'doc-add' } }] },
     }), 'documents', st);
     for (const d of rows) {
@@ -340,6 +343,21 @@ export function mountWhatTheyRead(el, ctx) {
   async function setStart(slug, atStart) {
     const r = await write('PATCH', base + '/foundations/' + enc(slug), { atStart });
     if (!r.ok) { said('error', 'Not changed: ' + r.error); openDocuments(true); }
+  }
+  /** Read every mirrored document again from its source. A source that fails is left as it was, and is named. */
+  async function refreshMirrors() {
+    if (docState().refreshBusy) return;
+    docState().refreshBusy = true; docState().refreshFailed = null;
+    openDocuments(true);
+    const r = await write('POST', base + '/foundations/refresh', {}, { defer: true });
+    if (S.destroyed) return;
+    if (docState().kind) {
+      const out = r.ok ? refreshOutcome(r.data, sourcesOf(S.read && S.read.foundations)) : { said: [], failed: [r.error] };
+      docState().refreshBusy = false;
+      docState().refreshFailed = out.failed.length ? out.failed : null;
+      if (out.said.length) said('ready', 'Refreshed: ' + out.said.join(', ') + '.');
+    }
+    await afterWrite();
   }
   async function fitPropose() {
     const st = docState();
@@ -718,6 +736,7 @@ export function mountWhatTheyRead(el, ctx) {
     const act = t.closest('[data-rd-act]');
     if (act) {
       const a = act.getAttribute('data-rd-act');
+      if (a === 'refresh') return refreshMirrors();
       if (a === 'fit') return fitPropose();
       if (a === 'fit-apply') return fitApply();
       if (a === 'fit-discard') { const st = docState(); st.fit = null; st.applyError = null; return openDocuments(true); }

@@ -22,6 +22,7 @@ import { formatTokens } from '../../shared/bucket.js';
 // Agents' brain; shared/bucket.js's meter keeps its pinned v3.70.0 words.
 const overWindowSentence = (over) => 'Over the window by ≈' + formatTokens(over) + ' tokens when an agent harness starts.';
 import { wordsOfTokens } from './model.js';
+import { sourcesOf, sourcesStripModel } from '../../shared/foundations-sources.js';
 import { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT, PLAN_ROW } from '../../shared/words.js';
 
 export { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT };
@@ -269,6 +270,22 @@ export function docRowsModel(read, o = {}) {
       mirrored: !written,
     };
   });
+}
+
+/**
+ * THE SOURCES THE MIRRORED DOCUMENTS COME FROM (a folder, a repository), and how many of them
+ * are known to have changed there. null when nothing is mirrored: a written or copied document
+ * has nothing to be read again from.
+ */
+export function refreshModel(read, o = {}) {
+  const f = read && read.foundations;
+  if (!f || f.manifestError) return null;
+  const m = sourcesStripModel(sourcesOf(f), Number.isFinite(o.now) ? o.now : 0);
+  if (!m.groups.length) return null;
+  return {
+    sources: m.groups.map((g) => ({ id: g.id, title: g.kindWord + ' ' + g.label, meta: g.meta.join(' · ') })),
+    changed: docsOf(read).filter((d) => d.freshness === 'stale').length,
+  };
 }
 
 /** "Fit them to the budget" — the proposal as rows, and what changes. */
