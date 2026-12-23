@@ -2647,7 +2647,7 @@ Open Ask with the **Ask** button on Home, **Ask ‹domain›** on a domain's pag
 Ask is **the same for everyone**; the Pro switch changes nothing on it.
 
 1. **Choose the domain** under the box.
-2. **Press Options** to choose the **model**, the **answer length** (Short, Balanced, Long) and a **project**. What you changed stands on the button, for example *Options · Long · project my-app*, so nothing runs on a setting you cannot see. **Esc** shuts it. At the foot of Options one line says which model answers and how much of this conversation goes with the next question.
+2. **Press Options** to choose the **model**, the **answer length** (Short, Balanced, Long) and a **project**. What you changed stands on the button, for example *Options · Long*. With [Pro](#7c-simple-and-pro) on they stand in the question box, and the model and time stand under each answer. **Try once** asks two models the same question side by side; the second answer costs what its line says and is not saved.
 3. **Type and press Ask** (or **Cmd/Ctrl + Enter**). The price is on the button.
 4. **Read the answer.** Under it: the cited pages as small numbered chips (press one to open the page); a line when pages were left out for space; then **Copy**, **Ask again…**, **Show on the map**, **What it read ›** and the cost. The model's name stands under an answer only when another model answered than the one Ask is set to.
 
@@ -2675,7 +2675,7 @@ When a wiki is too big to read whole (more than 50 pages, or more than 60,000 ch
   step 1 fails ─────────────────► matching words, and the answer says so
 ```
 
-- **Which model chooses.** A **planning model**: Gemini 3.7 Flash or Claude Haiku 5.5, for whichever provider answers you. On OpenRouter your Ask model chooses them itself, unless you pick another. Your answer stays on the model you chose. If the model that chooses is no longer offered, your Ask model takes over, and the answer says so under **What it read ›**. **Settings › AI model & keys**, says *Pages chosen by ‹model›*: on the page when it is your own pick (or your pick moved on to its successor), and under **All models and spending limits** when the app chose. You can change it there.
+- **Which model chooses.** The app picks a planning model for the provider that answers you (on OpenRouter, your own Ask model chooses).
 - **Your newest writing, a month, a year.** For *"my latest five articles"* or *"what did I write in October?"* the app itself picks the sources by date and always reads them.
 - **While it runs** you see **Choosing pages…**, then *Reading 12 pages…*.
 - **The cost** is the total and its two parts: *Cost $0.0018 (choosing pages $0.0009 · answer $0.0009)*.
@@ -2684,7 +2684,7 @@ When a wiki is too big to read whole (more than 50 pages, or more than 60,000 ch
 
 ### Which model answers Ask
 
-The default is *Gemini 3.5 Flash Lite*, and the app never changes your model without asking. The **Model** picker (in **Options**) marks the ones that suit Ask with **Recommended for Ask**:
+The app never changes your model without asking. The **Model** list is the one in Settings ([§16b](#16b-choosing-your-ai-model)): a model we compared says what it is good at.
 
 | Model | Recommended | What to expect |
 |---|---|---|
@@ -2764,7 +2764,7 @@ The question box has the **domain**, **Options** and **Ask**.
 - **Domain.** A conversation stays in the domain it began in. Picking another one starts a new conversation there. An empty conversation can still change. The list's domain filter only filters the list, with one exception: **New conversation** starts in the domain the filter shows.
 - **Project** (in Options): see above.
 - **Short · Balanced · Long** (in Options): see [below](#answer-length--short--balanced--long).
-- **Model** (in Options): each row has its price per 1M tokens and one plain line. What the marks mean: [§16b](#16b-choosing-your-ai-model).
+- **Model** (in Options): one price per answer. [§16b](#16b-choosing-your-ai-model).
 
 `Cmd + Enter` (Mac) or `Ctrl + Enter` (Windows) sends. You cannot attach a file here; add it in the domain's **Add** tab.
 
