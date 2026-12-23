@@ -202,6 +202,9 @@ section('§6 the page');
     const h = WP.workPageHtml({ data: await see({ range }), range, needsHtml: '', now: NOW });
     ok(controlsOf(h).length > 6 && !screenFaults(h).length, `${range}: one control for one action`, screenFaults(h));
   }
+  const kept = await ws.readHandoffAt('projects', { project: 'exhibit-site', scope: 'claude-code', machine: ME, at: new Date(at(28, 14)).toISOString() });
+  ok(/Saved: 2026-/.test(kept.text) && WM.handoffText(kept.text) === '## Where things stand\nTEXT OF two\n', 'the reader leaves out the store’s own lines (raw time, machine), and nothing else', WM.handoffText(kept.text));
+  ok(WM.handoffText('# Mine\n\nwritten by hand') === '# Mine\n\nwritten by hand', 'a text that begins otherwise stays whole');
   const hostile = JSON.parse(JSON.stringify(d));
   hostile.rows[0].project = '<img src=x onerror=1>'; hostile.list.saves[0].headline = '<script>x</script>'; hostile.computers[1].name = '"><b>'; hostile.others[0].name = '<i>';
   const h2 = WP.workPageHtml({ data: hostile, range: 'week', needsHtml: '' });

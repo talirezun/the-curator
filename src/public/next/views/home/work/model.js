@@ -73,7 +73,7 @@ export function projectRow(r, d, now = Date.now()) {
   return {
     key: r.domain + '/' + r.project, domain: r.domain, project: r.project, two,
     line: (r.saves ? saves(r.saves) : 'no save ' + (d.range === 'day' ? 'on this day' : 'in these days'))
-      + (r.changes ? ' · changed hands ' + fmtCount(r.changes) + '×' : ''),
+      + (r.changes ? ' · changed\u00a0hands\u00a0' + fmtCount(r.changes) + '×' : ''),
     boxes, using, spoken: spoken.length ? 'Saves: ' + spoken.join(', ') : 'No saves',
   };
 }
@@ -86,6 +86,14 @@ export function saveLine(s, i) {
     : s.headline || 'Saved without a headline';
   return { i, time: timeWords(s.at), who, mono: monogram(s.agentId, who), other: !!s.other, title, full: !!s.full,
     where: s.here ? '' : s.computer, project: s.project };
+}
+
+/**
+ * The handoff's own text without the lines the store writes above it (its title, the headline, and the machine, the
+ * scope and the raw time): the panel's head already says them in words. A text with another beginning stays whole.
+ */
+export function handoffText(text) {
+  return String(text || '').replace(/^# [^\n]*\n+(?:> [^\n]*\n+)?_[^\n]*\bSaved: [^\n]*_[ \t]*(?:\n+|$)/, '');
 }
 
 /** What this page cannot know, said: [{ tone, title, line }]. */

@@ -34,19 +34,19 @@
 .wk-name { padding: 0 var(--space-6) 0 var(--space-7); min-width: 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-3); }
 .wk-name strong { display: block; font-size: var(--text-base); font-weight: var(--weight-semibold); color: var(--text); overflow-wrap: anywhere; }
 .wk-name span { display: block; }
-.wk-box { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; height: 30px; padding: 3px; border-radius: var(--radius-sm); background: var(--surface-inset); }
+.wk-box { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; height: 30px; padding: 3px; border-radius: var(--radius-sm); background: var(--surface-hover); }
 .wk-grid[data-range="month"] .wk-box, .wk-grid[data-range="day"] .wk-box { padding: 2px; }
 .wk-box[data-wk-day] { cursor: pointer; }
 .wk-box[data-wk-day]:hover { background: var(--surface-active); }
 .wk-box.is-on { box-shadow: 0 0 0 2px var(--accent); }
 .wk-box i, .wk-swatch i { border-radius: 2px; }
-/* The shade says how many, the dark mark who: whole when another hand made them all, the lower half when some. */
+/* The shade says how many, the mark without colour (black on light, white on dark) who: whole when another hand made them all, the lower half when some. */
 .wk-v1 { --wk-shade: 30%; }
 .wk-v2 { --wk-shade: 52%; }
 .wk-v3 { --wk-shade: 76%; }
 .wk-v4 { --wk-shade: 100%; }
-.wk-v1, .wk-v2, .wk-v3, .wk-v4 { background: color-mix(in srgb, var(--brain-agents) var(--wk-shade), var(--surface-inset)); }
-.wk-v1.is-part, .wk-v2.is-part, .wk-v3.is-part, .wk-v4.is-part { background: linear-gradient(to top, var(--text) 50%, color-mix(in srgb, var(--brain-agents) var(--wk-shade), var(--surface-inset)) 50%); }
+.wk-v1, .wk-v2, .wk-v3, .wk-v4 { background: color-mix(in srgb, var(--brain-agents) var(--wk-shade), var(--surface-hover)); }
+.wk-v1.is-part, .wk-v2.is-part, .wk-v3.is-part, .wk-v4.is-part { background: linear-gradient(to top, var(--text) 50%, color-mix(in srgb, var(--brain-agents) var(--wk-shade), var(--surface-hover)) 50%); }
 .wk-v1.is-all, .wk-v2.is-all, .wk-v3.is-all, .wk-v4.is-all { background: var(--text); }
 
 .wk-end { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: 0 var(--space-4); min-width: 0; }

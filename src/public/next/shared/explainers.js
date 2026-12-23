@@ -900,9 +900,9 @@ const E = {
   'home.work': {
     label: 'About this page',
     title: 'What your agents did',
-    lead: 'Every save of your agents. Dark means another agent or computer; an agent that never saves is not seen.',
+    lead: 'Your agents\u2019 saves. A mark without colour is another agent or computer; agents that never save are not seen.',
     points: [
-      { icon: 'agent', text: 'Dark: not the one that saves this project most.' },
+      { icon: 'agent', text: 'Without colour: not the one that saves this project most.' },
       { icon: 'computer', text: 'Another computer\u2019s saves arrive with its backup.' },
       { icon: 'file', text: 'Only the newest two handoffs of each agent keep their full text.' },
     ],

@@ -44,6 +44,8 @@ const HEADLINES = ['Captions for the last two machines are written', 'The wall p
 /** The week of a picture, ending at `now`: 'normal' (four projects, busy) or 'thin' (three, quiet). */
 export function writeWeek(domains, now, kind = 'normal') {
   const D = 'projects';
+  // The rhythm of a day ends in the evening: before nine, the week is the one that ended yesterday.
+  if (new Date(now).getHours() < 21) { const d = new Date(now); now = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 21).getTime(); }
   const at = (back, h, m = 0) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, h, m).getTime(); };
   const run = (back, from, to, every, off = 0) => { const out = []; for (let t = at(back, from, off); t < at(back, to); t += every * 60000) if (t <= now) out.push(t); return out; };
   const put = (project, scope, machine, times) => { if (times.length) writePair(domains, { domain: D, project, scope, machine, saves: times.map((t, i) => ({ at: t, headline: HEADLINES[(i + project.length) % HEADLINES.length] })) }); };

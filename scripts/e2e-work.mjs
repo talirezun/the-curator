@@ -43,8 +43,8 @@ async function world(kind) {
   writeFileSync(path.join(ud, '.curator-install-id'), 'aa11bb\n'); writeFileSync(path.join(ud, '.curator-machine-id'), HERE + '\n');
   writeFileSync(path.join(ud, '.curator-config.json'), JSON.stringify({ uiDetail: 'pro', computerName: 'Studio Mac' }), { mode: 0o600 });
   writeWeek(domains, NOW, kind);
-  const call = (extra) => JSON.stringify({ ts: new Date(NOW - 60e3).toISOString(), sid: 'one', ...extra }) + '\n';
-  writeFileSync(path.join(ud, '.mcp-usage.jsonl'), call({ ev: 'session', client: 'claude-code', app: 'claude-code', pid: 1 }) + call({ tool: 'get_project_context', ok: true, domain: 'projects', project: 'exhibit-site' }));
+  const call = (extra) => JSON.stringify({ ts: new Date(NOW - 60e3).toISOString(), ...extra, sid: '5e5520000001' }) + '\n';
+  writeFileSync(path.join(ud, '.mcp-usage.jsonl'), call({ ev: 'session', client: 'claude-code', app: 'claude-code' }) + call({ tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 9, project: 'exhibit-site' }));
   const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
   const env = { ...process.env, PORT: String(port), CURATOR_NO_OPEN: '1', CURATOR_TEST_USER_DATA_DIR: ud, CURATOR_TEST_DOMAINS_DIR: domains, CURATOR_TEST_SETUP_HOME: home, HOME: home, DOTENV_CONFIG_PATH: path.join(dir, 'none') };
   for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
@@ -77,7 +77,7 @@ try {
       await page.evaluate(async () => {
         const root = document.getElementById('view-root');
         document.querySelectorAll('#model-retirement-banner').forEach((x) => x.remove());
-        root.innerHTML = '<div id="alone"></div>'; window.__went = [];
+        root.innerHTML = '<div class="main-inner"><div id="alone"></div></div>'; window.__went = [];
         const row = (t, d, b, lv) => '<li class="hm-need" data-level="' + lv + '"><span class="hm-need-text"><span class="hm-need-title">' + t + '</span><span class="hm-need-detail">' + d + '</span></span><span class="hm-need-fix"><button type="button" class="btn btn-xs btn-secondary kit-btn">' + b + '</button></span></li>';
         window.__needs = '<section class="hm-needs hm-lvl hm-lvl-amber"><h2 class="hm-sec-head">Needs you <span class="hm-lvl-count">2</span></h2><ul class="hm-needs-list">' + row('“May I test on the real kiosk on Thursday?”', 'Project exhibit-site · Antigravity asks you', 'Review…', 'amber') + row('Travel MacBook saved newer handoffs', 'Projects exhibit-site and star-atlas · Back up now brings them here', 'Back up now', 'amber') + '</ul></section>'
           + '<section class="hm-needs hm-lvl hm-lvl-grey"><h2 class="hm-sec-head">When you have time <span class="hm-lvl-count">1</span></h2><ul class="hm-needs-list">' + row('Project exhibit-site', 'Update available · agent instructions', 'Fix in Setup', 'grey') + '</ul></section>';
@@ -128,7 +128,8 @@ try {
   await delay(200); s = await seen();
   step('a press on a box lists that day', s.n.includes(listed.list.total + ' save'), [s, listed.list.total]);
   await page.evaluate((d) => document.querySelector('[data-kit-tab="' + d + '"]').focus(), other);
-  await page.pressKey('ArrowRight'); await delay(400);
+  for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  await delay(400);
   s = await seen();
   step('the arrow keys go from day to day, focus on the day', s.focus === 'wk-day-tab-' + api.days[4], s);
   for (let i = 0; i < 2; i++) { await pressAt('#wk-step-on'); await delay(400); }

@@ -188,7 +188,7 @@ async function readSave(btn, s) {
   if (!text) { showToast({ key: 'wk-read', tone: 'attention', title: 'The full text is no longer kept', lines: ['The agent has saved again since. The project’s page has its latest handoff.'] }); lookAgain(); return; }
   openReader(drawerContent({
     brain: 'agents', kicker: 'Handoff', title: line.title, line: line.who + ' on ' + s.computer + ' · project ' + s.project + ' · ' + WM.momentWords(s.at),
-    body: (j.previous ? drawerNote('A newer handoff has replaced this one.') : '') + (j.truncated ? drawerNote('This handoff is longer than The Curator shows. Its end is missing here.') : '') + '<div class="kit-drawer-prose">' + renderMarkdown(text) + '</div>',
+    body: (j.previous ? drawerNote('A newer handoff has replaced this one.') : '') + (j.truncated ? drawerNote('This handoff is longer than The Curator shows. Its end is missing here.') : '') + '<div class="kit-drawer-prose">' + renderMarkdown(WM.handoffText(text)) + '</div>',
     returnFocusTo: btn.id,
   }), token);
 }
