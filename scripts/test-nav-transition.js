@@ -945,6 +945,7 @@ section('§5 Projects opens the kept project before the index read returns');
     const calls = [];
     let release = null;
     let indexReply = { projects: [{ domain: 'd', project: 'p', lastWriteAt: '2026-11-01' }], domainsScanned: 1, error: null };
+    let allWanted = false;   // v4.24.0: All projects is not asked for here (Pro's first page, e2e-all-projects)
     function loadDomainList() { return Promise.resolve(); }
     function fetchIndex() { return new Promise((r) => { release = () => r(indexReply); }); }
     function isCurrentMount() { return true; } function reportAsyncMountFailure(t, e) { calls.push('fail:' + e); }
@@ -1098,6 +1099,7 @@ function dropperOf(src, label) {
     const calls = [];
     let release = null; let want = null;
     let indexReply = { projects: [{ domain: 'd', project: 'p', lastWriteAt: '2026-11-01' }, { domain: 'd', project: 'q', lastWriteAt: '2026-10-01' }], domainsScanned: 1, error: null };
+    let allWanted = false;   // v4.24.0: All projects is not asked for here (Pro's first page, e2e-all-projects)
     function loadDomainList() { return Promise.resolve(); }
     function fetchIndex() { return new Promise((r) => { release = () => r(indexReply); }); }
     function isCurrentMount() { return true; } function reportAsyncMountFailure(t, e) { calls.push('fail:' + e); }

@@ -176,7 +176,7 @@ section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs 
   const calls = [];
   const live = { live: true };
   const mk = (painted, liveEl) => new Function('state', 'renderProjectsPage', 'activeKey', 'document', 'patchMain', 'setMain', 'prjLedger', 'gatedLoader', 'renderStatus', 'renderNoProjects', 'supportOf', 'loadGate',
-    'let prjPaintedKey = ' + JSON.stringify(painted) + ';\n' + body + '\nreturn { renderMain, get key() { return prjPaintedKey; } };')(
+    'let allWanted = false; let prjPaintedKey = ' + JSON.stringify(painted) + ';\n' + body + '\nreturn { renderMain, get key() { return prjPaintedKey; } };')(
     { activeProject: 'tidepool' }, () => '<div class="prj-page">x</div>', () => 'work/tidepool',
     { querySelector: () => liveEl }, (h) => calls.push('patch'), (h) => calls.push('set'), { begin() {}, end() {} }, () => '', () => '', () => '', () => '', null);
   const first = mk(null, null); first.renderMain(1);

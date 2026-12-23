@@ -153,9 +153,14 @@ property projectPath : "${INSTALL_DIR}"
 property nodeBin : "${NODE_PATH}"
 
 on doStart()
-    -- Kill anything on port 3333 first (prevents EADDRINUSE)
+    -- Make port 3333 free: only an earlier server of THIS install is ended, never another program
     try
-        do shell script "lsof -ti :3333 | xargs kill -9 2>/dev/null"
+        do shell script "/bin/bash " & quoted form of (projectPath & "/scripts/free-port.sh") & " 3333 " & quoted form of projectPath
+    on error msg number n
+        if n is 3 then
+            display dialog "The Curator could not start." & return & return & msg buttons {"OK"} default button 1 with icon stop
+            return
+        end if
     end try
     delay 0.5
     -- Start the server — use absolute node path (do shell script has no user PATH)
@@ -248,8 +253,14 @@ echo ""
 echo -e "  ${BLUE}Starting The Curator...${NC}"
 cd "${INSTALL_DIR}"
 # Use the absolute node binary we resolved earlier; AppleScript's bare PATH
-# would otherwise not find it. Kill any stale server first to prevent EADDRINUSE.
-lsof -ti :3333 | xargs kill -9 2>/dev/null || true
+# would otherwise not find it. An earlier server of this install is ended first;
+# another program on the port is never touched (scripts/free-port.sh).
+FREE=0
+bash "${INSTALL_DIR}/scripts/free-port.sh" 3333 "${INSTALL_DIR}" || FREE=$?
+if [[ $FREE -eq 3 ]]; then
+  echo "  The Curator is installed. Close that program, then open The Curator from ${INSTALL_DIR}."
+  exit 0
+fi
 nohup "${NODE_PATH}" src/server.js >> /tmp/the-curator.log 2>&1 &
 
 # Wait for server to be ready

@@ -37,14 +37,14 @@ export function teamTasks(o = {}) {
   ];
   const counts = { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0 };
   for (const t of tasks) counts[t.state]++;
-  const agent = (id, name, presence, min, role, harness, lab) => ({ agent: id, name, harness, computer: name.split(' · ')[1], here: true, role, lab, presence, lastSaved: ago(min) });
+  const agent = (id, name, presence, min, role, harness, lab) => ({ agent: id, name, harness, computer: name.split(' · ')[1], here: true, role, lab, presence, lastSaved: ago(min), names: [id] });
   const agents = ben ? [agent(CX, 'Codex · ThinkPad', 'in-use-now', 3, 'worker', 'codex', 'OpenAI'), agent(CB, 'Claude Code · ThinkPad', 'used', 190, 'worker', 'claude-code', 'Anthropic')]
     : [agent(CC, 'Claude Code · MacBook Pro', 'in-use-now', 2, 'orchestrator', 'claude-code', 'Anthropic'), agent(OC, 'OpenCode · Mac mini', 'used', 9, 'worker', 'opencode', null)];
   const person = (p, login, min, owner, ag) => ({ person: p.person, name: p.name, asOf: ago(min), confirmation: 'confirmed', login, here: p.here, state: 'joined', owner, agents: ag.map(([id, label, computer]) => ({ id, label, computer, lastSaved: ago(min) })), computers: [...new Set(ag.map((x) => x[2]))].map((name) => ({ name, asOf: ago(min) })) });
   const asked = ben ? [{ task: 'T-009', kind: 'build', title: 'Highlight matches', note: note9, goal, text: '9'.repeat(64), state: o.t9 === 'accepted' ? 'accepted' : 'waiting', again: false, removed: o.removed || [], at: null, from: plan }] : [];
   return {
     ok: true, on: true,
-    orchestration: { orchestrator: { agent: ben ? 'u100:claude-code@' + KEY : CC, name: anaAgent('Claude Code', 'MacBook Pro'), here: !ben }, agents, version: 0, source: 'team', warnings: [] },
+    orchestration: { orchestrator: { agent: ben ? 'u100:claude-code@' + KEY : CC, name: anaAgent('Claude Code', 'MacBook Pro'), here: !ben }, agents, excluded: [], version: 0, source: 'team', warnings: [] },
     spec: { present: true, version: 14, saved: ago(2), by: anaAgent('Claude Code', 'MacBook Pro'), route: { route: 'curator', via: ben ? 'team' : 'local', from: ben ? 'Ana Kos' : null, at: ago(2) }, title: 'Search', goal, decisions: '', warnings: [], sha256: 'f'.repeat(64), from: plan },
     tasks, counts, needsYou: tasks.filter((t) => t.needsYou).map((t) => t.id), github: { ask: true },
     team: {

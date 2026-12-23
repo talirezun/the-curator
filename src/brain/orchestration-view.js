@@ -19,6 +19,7 @@ import { agentNames, knownComputerFiles } from './computers.js';
 import { saveNames } from './save-names.js';
 import { normaliseHarness } from './harness-names.js';
 import { agentName } from '../public/next/shared/agent-name.js';
+import { agentRows } from '../public/next/shared/agent-rows.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName, getProjectRepo } from './config.js';
 import { prOf, splitFrontMatter, SPEC_MAX_BYTES } from './spec.js';
@@ -113,6 +114,9 @@ export async function projectGitHub(domain, project) {
  * GET /api/memory/:domain/:project/tasks — CONTRACT-v4180 §6, exact shape.
  * On:  { ok, on: true, orchestration, spec, tasks, counts, needsYou }
  * Off: { ok, on: false, eligible, agents }
+ * v4.24.0: `agents` holds ONE row per real agent and computer (shared/agent-rows.js), never one per save name;
+ * a row's `names` are all its `<save name>/<machine>` and `excluded` (on only) is the stored list, so a plan, a task
+ * or a tick under an old name is found again and kept.
  */
 export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const tb = withPulls(await ws.readTaskBoard(domain, project), domain, project);
@@ -134,7 +138,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     };
   };
   if (!orch.on) {
-    const agents = tb.agents.map(agentRow);
+    const agents = agentRows(tb.agents.map(agentRow));
     return {
       ok: true, on: false, eligible: agents.length >= 2, agents,
       // The record's version (0 when never set): Setup sends it back as `expect`.
@@ -190,7 +194,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     ok: true, on: true,
     orchestration: {
       orchestrator: { agent: orch.orchestrator, name: o.name || orch.orchestrator, here: !!o.here },
-      agents: tb.agents.map(agentRow),
+      agents: agentRows(tb.agents.map(agentRow), orch),
+      excluded: orch.excluded,
       version: orch.version,
       source: orch.source,
       ...(orch.notice ? { notice: orch.notice } : {}),

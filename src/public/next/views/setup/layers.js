@@ -61,7 +61,7 @@ export function startHtml(m, ov, x) {
   const folder = need('knowledge-folder');
   const fold = itemsOf(sec(ov, 'get-started')).find((i) => i.id === 'knowledge-folder');
   return partsHtml([
-    key ? { kind: 'needs-you', title: 'API key', sub: 'Lets The Curator read your sources and answer you', act: act(key, 'su-start-key') }
+    key ? { kind: 'needs-you', title: 'API key', sub: key.why || 'Lets The Curator read your sources and answer you', act: act(key, 'su-start-key') }
       : { kind: only ? 'off' : 'ready', title: 'API key', sub: only ? 'Not needed: you only use agents' : (kit && Array.isArray(kit.names) && kit.names.length ? joinList(kit.names) : 'Set on this computer'),
         act: only ? { id: 'su-agents-only', label: LAYER_WORDS.agentsOnlyUndo, kind: 'secondary', attrs: { 'data-su-act': 'agents-only', 'aria-pressed': 'true' } } : null },
     dom ? { kind: 'needs-you', title: doms.length ? 'First source' : 'First domain', sub: dom.detail, act: act(dom, 'su-start-domain') }

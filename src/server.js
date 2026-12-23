@@ -1,5 +1,7 @@
+import './brain/drop-shell-keys.js';   // before dotenv: an AI key inherited from the shell is not one the person gave the app
 import 'dotenv/config';
 import express from 'express';
+import { serverLine } from './brain/shell-keys.js';
 import path from 'path';
 import { readFileSync, chmodSync, existsSync, openSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -27,6 +29,7 @@ import needsRouter from './routes/needs.js';
 import teamRouter, { settleAfterCheck } from './routes/team.js';
 import glanceRouter from './routes/glance.js';
 import workRouter from './routes/work.js';
+import allProjectsRouter from './routes/all-projects.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -65,6 +68,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Audit I F-1 (v4.17.0): on Windows, never let a bare program name (git, npm,
 // explorer) be found in a spawn's cwd — a project folder could hold git.exe.
 closeCwdExeLookup();
+if (serverLine()) console.error(serverLine());
 // APP_ROOT is the CODE root (read-only in a packaged .app). Used for the
 // restart spawn and as its cwd. User-data paths come from paths.js instead.
 const PROJECT_ROOT = APP_ROOT;
@@ -142,6 +146,17 @@ recoverIngestQueueOnBoot()
 
 const app = express();
 const PORT = process.env.PORT || 3333;
+
+// v4.24.0: The Curator is a page of its own and is never shown inside another
+// one. On EVERY reply (page, file, refusal, /api), so it stands before the
+// static files and every guard. Two spellings of one rule: `frame-ancestors`
+// is what today's browsers read, X-Frame-Options what older ones know. The
+// policy names nothing else on purpose: this is not a content policy.
+app.use((_req, res, next) => {
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
 
 // No /api reply is ever kept by a browser: they carry the person's own text
 // (wiki pages, projects, chats), and a browser's disk cache is outside the
@@ -283,6 +298,7 @@ app.use('/api/needs', needsRouter);
 app.use('/api/team', teamRouter);
 app.use('/api/glance', glanceRouter);
 app.use('/api/work', workRouter);
+app.use('/api/all-projects', allProjectsRouter);
 // Get updates can bring what a Team project needs: when one ends, the app's one
 // travel tick looks at once instead of at its next turn.
 app.use('/api/sharedbrain', (req, res, next) => {

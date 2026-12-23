@@ -32,6 +32,7 @@ import { ORCHESTRATOR, WAITS_FOR } from '../../shared/words.js';
 import { tag } from '../../shared/labels.js';
 import { monogram } from './model.js';
 import { atWords } from './moments.js';
+import { namesOf, rowOfAgent } from '../../shared/agent-rows.js';
 import { teamModel, whoLine, reviewLine, teamExtras, teamLineHtml, teamNoticesHtml, teamTaskExtras } from './team.js';
 import { panelModel, panelHtml, bandHtml, reviewFacts } from './panel.js';
 
@@ -96,14 +97,17 @@ export function tasksSentence(resp) {
   if (tm) return tm.sentence;
   const o = resp && resp.orchestration ? resp.orchestration : null;
   if (!o || !o.orchestrator) return '';
-  const n = arr(o.agents).filter((a) => a && a.role !== 'orchestrator' && a.agent !== o.orchestrator.agent && a.role !== 'excluded').length;
+  // One row per agent and computer: the row that plans also builds when another of its save names has a task.
+  const plans = (a) => a.role === 'orchestrator' || a.agent === o.orchestrator.agent;
+  const builds = (a) => (plans(a) ? arr(resp.tasks).some((t) => t && t.byAgent !== o.orchestrator.agent && namesOf(a).includes(t.byAgent)) : a.role !== 'excluded');
+  const n = arr(o.agents).filter((a) => a && builds(a)).length;
   return 'Orchestrated: one agent plans' + (n ? ', ' + (n === 1 ? 'one builds' : fmtCount(n) + ' build') : '') + '.';
 }
 
-/** An agent of the route's roster by its `<scope>/<machine>`. */
+/** An agent of the route's roster by any of its `<scope>/<machine>` (a row stands for all its save names). */
 function agentOf(resp, id) {
   const o = resp && resp.orchestration;
-  return arr(o && o.agents).find((a) => a && a.agent === id) || null;
+  return rowOfAgent(arr(o && o.agents), id);
 }
 
 /** A task's assignee monogram (from its harness when the roster names it). */
@@ -416,7 +420,7 @@ export function taskDrawerParts(m, id, o = {}) {
   // The agent's card: who wrote the latest handoff; without one, who has the task.
   const h = o.handoff || (t.handoff ? { headline: t.handoff.headline, when: t.handoff.saved, who: t.handoff.name, agent: t.handoff.agent } : null);
   const writer = h && str(h.who) ? h.who : by;
-  const other = !!(h && str(h.who) && str(t.by) && h.agent && t.byAgent && h.agent !== t.byAgent);
+  const other = !!(h && str(h.who) && str(t.by) && h.agent && t.byAgent && h.agent !== t.byAgent && !(agentOf(o.resp, t.byAgent) && agentOf(o.resp, t.byAgent) === agentOf(o.resp, h.agent)));
   const wa = agentOf(o.resp, h && h.agent ? h.agent : t.byAgent);
   const [who, place] = twoHalves(writer);
   const where = wa && wa.here ? 'this computer' : place;

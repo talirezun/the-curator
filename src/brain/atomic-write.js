@@ -206,16 +206,18 @@ export async function writeFileAtomic(targetPath, content, opts = 'utf8') {
   if (recorder) await recorder.beforeWrite(targetPath);
   const tmpPath = nextTmpName(targetPath);
   let written = false;
+  const first = mode === undefined ? 0o666 : mode;   // v4.24.0: a secret is owner-only from its first byte, not only after the chmod
   try {
     // `writeFile` to a fresh temp path — no existing content to merge with.
     if (Buffer.isBuffer(content)) {
-      await writeFile(tmpPath, content);
+      await writeFile(tmpPath, content, { mode: first });
     } else {
-      await writeFile(tmpPath, content, encoding);
+      await writeFile(tmpPath, content, { encoding, mode: first });
     }
     written = true;
     // Tighten permissions BEFORE the file becomes visible at its final path.
-    // Done as an explicit chmod (not the writeFile mode option) so it isn't
+    // Done as an explicit chmod too (the mode at creation can only be narrowed
+    // by the umask, never widened) so it isn't
     // subject to the process umask — credential files MUST end up 0600.
     if (mode !== undefined) await chmod(tmpPath, mode);
     // POSIX rename is atomic. If targetPath already exists as a regular
@@ -253,11 +255,12 @@ export function writeFileAtomicSync(targetPath, content, opts = 'utf8') {
   }
   const tmpPath = nextTmpName(targetPath);
   let written = false;
+  const first = mode === undefined ? 0o666 : mode;   // v4.24.0: a secret is owner-only from its first byte, not only after the chmod
   try {
     if (Buffer.isBuffer(content)) {
-      writeFileSync(tmpPath, content);
+      writeFileSync(tmpPath, content, { mode: first });
     } else {
-      writeFileSync(tmpPath, content, encoding);
+      writeFileSync(tmpPath, content, { encoding, mode: first });
     }
     written = true;
     // See writeFileAtomic — explicit chmod so umask can't loosen 0600.

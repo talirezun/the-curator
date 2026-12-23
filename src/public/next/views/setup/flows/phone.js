@@ -21,8 +21,11 @@
 // an address or the page; they are read at the press (api.value) and sent in a
 // request's body. The GitHub token is the row "Claude & ChatGPT" of GitHub access
 // (the same check and save, POST /api/github-access/check and PUT
-// /api/github-access/phone: one place per token). The Cloudflare token is used
-// for one call and not kept: its field is emptied when the call has answered.
+// /api/github-access/phone: one place per token). The Cloudflare token's field is
+// emptied when the call has answered; the server keeps it on this computer only
+// with the tick "Keep it on this computer" (v4.24.0; cloud-deploy.js). The page
+// never sees a kept token: `status.tokenKept` says only since when. With it an
+// update is ONE press, shown as the same live picture as the set-up.
 //
 // Nothing is asked of the server until the person opens the row (POST
 // /api/cloud/check), and there is no timer: while a deploy, update or removal
@@ -35,7 +38,7 @@
 // meanwhile finds both again (status `running` and `last`).
 
 import { button, linkButton, infoTip } from '../../../shared/button.js';
-import { markerShape, stateDoor } from '../../../shared/status.js';
+import { markerShape } from '../../../shared/status.js';
 import { stepsRail } from '../../../shared/viz.js';
 import { fmtAge } from '../../../shared/format.js';
 import { notice } from '../../../shared/notice.js';
@@ -70,6 +73,7 @@ export const LINKS = Object.freeze({
   signup: 'https://dash.cloudflare.com/sign-up',
   workers: 'https://dash.cloudflare.com/?to=/:account/workers-and-pages',
   githubTokens: 'https://github.com/settings/personal-access-tokens',
+  cfTokens: 'https://dash.cloudflare.com/profile/api-tokens',
 });
 const CF_LINK_RE = /^https:\/\/dash\.cloudflare\.com\/profile\/api-tokens\?/;
 
@@ -87,7 +91,7 @@ export const PHONE_WORDS = Object.freeze({
   noDomain: 'Tick at least one domain.',
   ghSaved: 'Saved in GitHub access as “Claude & ChatGPT”',
   ghLead: 'A GitHub token that can only read your Backup repository. It is kept in GitHub access, row “Claude & ChatGPT”.',
-  cfLead: 'The Curator creates your server on your own free Cloudflare account. The Cloudflare token is used once and not kept.',
+  cfLead: 'The Curator creates your server on your own free Cloudflare account, with a Cloudflare token from you.',
   cfSignup: 'No Cloudflare account?',
   cfSignupLink: 'Sign up free (email only)',
   // C1 §3: a new account has no workers.dev address, and Cloudflare tells us only once we hold a token. So it is said first.
@@ -102,12 +106,30 @@ export const PHONE_WORDS = Object.freeze({
   // Step 3, the picture (v4.22.0).
   picture: 'Creating your server',
   starting: 'Starting',
-  once: 'Cloudflare token pasted. It is used once and not kept.',
+  // v4.24.0: the tick under the pasted token, and what it says while the picture stands there.
+  keep: 'Keep it on this computer',
+  keepLine: 'Then the next update is one press. Whoever steals it could change your server and other Workers in that Cloudflare account.',
+  keepAdvice: 'Do you run other things in that Cloudflare account? Then create one of its own for The Curator.',
+  once: (keep) => (keep ? 'Cloudflare token pasted. It stays on this computer, for updates in one press.' : 'Cloudflare token pasted. It is used once and not kept.'),
   slow: (n) => 'Cloudflare needs a minute or two for a new address. Asked ' + n + ' times.',
   // v4.23.0: the old server still answers after the new one was sent. Waiting, never a fault.
   switching: 'Cloudflare is still switching over to your new server. Nothing is wrong; it can take a few minutes.',
   notSwitched: 'Your new server was sent. Cloudflare has not switched over to it yet; nothing is wrong.',
-  updated: 'Your server is updated.',
+  upToDate: 'Your server is up to date and answers',
+  // The picture of an update (v4.24.0).
+  updating: 'Updating your server',
+  staysIn: 'Your apps stay signed in, and the address stays the same.',
+  lostUpdate: 'The Curator did not answer, so it is not known whether your server was updated. Close Setup and open it again to see.',
+  // "Updates": the kept token and the way out.
+  updates: 'Updates',
+  onePress: 'One press',
+  keptHere: 'Cloudflare token kept on this computer',
+  stopKeeping: 'Stop keeping it',
+  stopLine: '<b>Stop keeping it</b> deletes it here at once, then opens Cloudflare’s page, where you delete the token itself.',
+  stopped: 'The Cloudflare token is deleted from this computer. On Cloudflare’s page, delete “' + CF_TOKEN_NAME + '” too.',
+  keepFailed: 'The Cloudflare token could not be kept on this computer, so the next update asks for one.',
+  older: (kept) => 'Your older Cloudflare tokens are no longer needed. On Cloudflare’s page, delete ' + (kept ? 'every “' + CF_TOKEN_NAME + '” but the newest.' : 'each “' + CF_TOKEN_NAME + '”.'),
+  openTokens: 'Open Cloudflare tokens',
   clean: 'Nothing was left on your Cloudflare account.',
   leftBehind: (w) => 'Not everything could be taken away again: in Cloudflare, delete what is named ' + w + '.',
   next: 'Next: add it to Claude or ChatGPT.',
@@ -152,8 +174,12 @@ export const PHONE_WORDS = Object.freeze({
   domainsSave: 'Save and send the index',
   domainsSent: 'Saved. Your phone now reads the domains ticked here.',
   update: 'Update',
-  updateAvail: 'Update available',
-  updateLead: 'A newer version of your server is in this copy of The Curator. Sending it needs a fresh Cloudflare token from the same filled-in page; the server keeps its keys.',
+  newer: 'Your server has a newer version',
+  updateGo: 'Update my server',
+  halfMinute: 'About half a minute. Your apps stay signed in.',
+  needsToken: 'It needs a Cloudflare token from you. Your apps stay signed in.',
+  elsewhere: (name) => 'Update it on ' + (name || 'the computer that keeps its Cloudflare token') + ' with one press, or paste a Cloudflare token here.',
+  updateLead: (keep) => (keep ? 'One last time with a Cloudflare token. Afterwards an update is one press.' : 'This update needs a Cloudflare token, and so will the next one.'),
   // This computer has no key to the server: another one shows the codes. `move` = the way to change that.
   move: 'Show codes here instead',
   moveUpdate: 'Update also moves the codes to this computer.',
@@ -163,13 +189,13 @@ export const PHONE_WORDS = Object.freeze({
   remove: 'Remove Claude & ChatGPT',
   removeAsk: 'Remove',
   removeLead: 'Remove takes your server away. Claude and ChatGPT then read nothing.',
-  removeByHand: 'Afterwards, three things only you can do: delete the GitHub token, and remove My Curator Cloud MCP from Claude and from ChatGPT. The next page has a button for each.',
+  removeByHand: 'Afterwards, four things only you can do: delete the GitHub token and the Cloudflare token, and remove My Curator Cloud MCP from Claude and from ChatGPT. The next page has a button for each.',
   // W19: why a new Cloudflare token, said once, as a part of the steps.
-  removeEyebrow: 'A new Cloudflare token deletes the server',
-  removeWhy: 'The Cloudflare token that created your server was used once and not kept, for your safety. Deleting it needs a new one from the same filled-in page.',
+  removeEyebrow: 'A Cloudflare token deletes the server',
+  removeWhy: 'No Cloudflare token is kept on this computer. Deleting your server needs one from the same filled-in page.',
   removeRest: 'Remove the rest',
   removed: 'Claude & ChatGPT is removed.',
-  byHand: 'Three things only you can do',
+  byHand: 'Four things only you can do',
 });
 
 const PERMS_DEFAULT = Object.freeze(['Workers Scripts · Edit', 'Workers KV Storage · Edit', 'Account Settings · Read']);
@@ -247,7 +273,13 @@ const codeHere = (st, which) => !!st.code && (st.code.for || '') === which;
 const pairButton = (st, which, label) => button({ kind: 'secondary', size: 'sm', label: codeHere(st, which) && st.code.ok !== false ? PHONE_WORDS.pairNew : label,
   id: 'su-ph-pair' + (which ? '-' + which : ''), disabled: st.codeBusy, attrs: act('ph-pair', which) });
 
-/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label; `first` = what must exist before the token (set-up only); `folded`: the picture stands in their place, so they have no row of their own. */
+/** The person's answer to "may this computer keep it?": ticked unless they untick it (owner, 2026-12-23). */
+const keepBox = (st) => '<label class="su-ph-keep"><input type="checkbox" class="cur-check" id="su-ph-keep-token" data-su-act="ph-keep-token"' + (st.keep ? ' checked' : '') + (st.busy ? ' disabled' : '') + '>' +
+  '<span><b>' + esc(PHONE_WORDS.keep) + '</b><small>' + esc(PHONE_WORDS.keepLine) + '</small></span></label>';
+/** Why the form is here although a token was kept: Cloudflare refused it. Said first, above the steps that repair it. */
+const whyHtml = (st) => (st.why ? refusalHtml({ simple: st.why }) : '');
+
+/** The Cloudflare token's steps: open the filled-in page, what is filled in, what you do, paste; then the row. `verb` = the one primary, `verb.name` its idle label, `verb.keeps` the tick; `first` = what must exist before the token (set-up only); `folded`: the picture stands in their place, so they have no row of their own. */
 function cfStepsHtml(st, verb, why, first, folded) {
   const s = st.status || {};
   const perms = Array.isArray(s.permissions) && s.permissions.length ? s.permissions : PERMS_DEFAULT;
@@ -262,11 +294,11 @@ function cfStepsHtml(st, verb, why, first, folded) {
     '<li id="su-ph-cf-2"><span class="su-gs-n">2</span><p class="su-gs-t">On Cloudflare, you do</p><p class="su-gs-then">Press <b>Continue to summary</b>, then <b>Create Token</b>, then <b>Copy</b>.</p></li>' +
     '<li id="su-ph-cf-3"><span class="su-gs-n">3</span><p class="su-gs-t">Paste it here</p>' +
       fieldHtml({ id: CF_FIELD, label: 'Cloudflare token', secret: true, busy, placeholder: 'Paste the Cloudflare token' }).replace('<label class="cn-label"', '<label class="visually-hidden"') +
-      (st.cfShape === false ? liveLine('su-gs-why', esc(PHONE_WORDS.cfShape), 'alert', ' data-never-pro') : '<p class="su-gs-then">' + looks + '</p>') + '</li></ol>';
+      (st.cfShape === false ? liveLine('su-gs-why', esc(PHONE_WORDS.cfShape), 'alert', ' data-never-pro') : '<p class="su-gs-then">' + looks + '</p>') + (verb.keeps ? keepBox(st) + (first ? '<p class="su-gs-then">' + esc(PHONE_WORDS.keepAdvice) + '</p>' : '') : '') + '</li></ol>';
   const accounts = Array.isArray(st.accounts) && st.accounts.length ? '<div class="su-pick" role="radiogroup" aria-label="' + esc(PHONE_WORDS.account) + '"><p class="su-ph">' + esc(PHONE_WORDS.account) + '</p>' +
     st.accounts.map((a) => button({ kind: 'secondary', size: 'sm', label: (a.name || 'Account') + (st.account === a.id ? ' ✓' : ''), id: 'su-ph-acc-' + a.id, attrs: act('ph-account', a.id) })).join('') + '</div>' : '';
   if (folded) return steps;
-  const go = Object.assign({}, verb); delete go.name;
+  const go = Object.assign({}, verb); delete go.name; delete go.keeps;
   return steps + accounts + progressHtml(st.steps) + (st.error ? refusalHtml(st.error, false) : '') +
     mainActs({ ...go, disabled: busy || st.cfShape !== true || (Array.isArray(st.accounts) && st.accounts.length > 0 && !st.account) });
 }
@@ -319,13 +351,17 @@ const LAYERS = [['address', 'Address', 'globe'], ['secrets', 'Keys', 'key'], ['u
 /** The sentence of each step while it runs. */
 export const DOING = Object.freeze({ token: 'Cloudflare is checking the Cloudflare token', account: 'Finding your Cloudflare account', storage: 'Making room for sign-ins', upload: 'Sending your server to Cloudflare',
   secrets: 'Giving your server its keys', address: 'Switching on its address', check: 'Asking your server if it is there', index: 'Sending the copy your phone reads to GitHub' });
+/** The same steps where they say something else in an update: the server stands, only its program is replaced. */
+export const DOING_UPDATE = Object.freeze({ upload: 'Sending the new version to Cloudflare', secrets: 'Leaving its keys and your sign-ins as they are', check: 'Asking your server for its new version' });
+const doing = (id, kind) => (kind === 'update' && DOING_UPDATE[id]) || DOING[id];
+const KINDS = Object.freeze({ deploy: Object.keys(DOING), update: ['token', 'account', 'upload', 'secrets', 'check'] });
 /** What travels while a step runs. */
 const CARRY = { token: 'key', account: 'ask', storage: 'storage', upload: 'server', secrets: 'key', address: 'globe' };
 /** Codes that a new Cloudflare token repairs. */
 const TOKEN_CODES = ['cf-shape', 'cf-token-refused', 'cf-token-inactive', 'cf-permission', 'cf-no-account', 'cf-other-account'];
 
 /** The line under the picture: { state, words, more }. Pure. */
-export function liveLineOf(steps, end) {
+export function liveLineOf(steps, end, kind = 'deploy') {
   const e = end || null;
   if (e && e.ok) return { state: 'done', words: PHONE_WORDS.answers, more: PHONE_WORDS.next };
   if (e && e.pending) return { state: 'still', words: e.words, more: e.fix };
@@ -335,8 +371,8 @@ export function liveLineOf(steps, end) {
   }
   // Between a step's end and what comes next its own sentence stays.
   const s = steps.find((x) => x.state === 'doing') || steps.filter((x) => x.state !== 'waiting').pop();
-  if (!s) return { state: 'doing', words: PHONE_WORDS.starting + '…', more: '' };
-  return { state: 'doing', words: DOING[s.id] + '…', more: s.id !== 'check' ? '' : s.switching ? PHONE_WORDS.switching : s.tries > 1 ? PHONE_WORDS.slow(s.tries) : '' };
+  if (!s) return { state: 'doing', words: PHONE_WORDS.starting + '…', more: kind === 'update' ? PHONE_WORDS.staysIn : '' };
+  return { state: 'doing', words: doing(s.id, kind) + '…', more: s.id !== 'check' ? (kind === 'update' ? PHONE_WORDS.staysIn : '') : s.switching ? PHONE_WORDS.switching : s.tries > 1 ? PHONE_WORDS.slow(s.tries) : '' };
 }
 /** Step 3 while it works, and how it ended: this computer, your Cloudflare filling from the bottom up, your copy on GitHub. Pure. */
 export function buildPicture(steps, end) {
@@ -360,6 +396,27 @@ export function buildPicture(steps, end) {
     steps: steps.map((s) => ({ words: DOING[s.id] || s.words || s.id, state: s.state })),
   });
 }
+/**
+ * An update while it works, and where it stopped: the same places, but everything that stands there stays (address, keys,
+ * sign-ins, the copy on GitHub) and only the server is made new. Pure.
+ */
+export function updatePicture(steps, end) {
+  const of = (id) => steps.find((x) => x.id === id) || { state: 'waiting' };
+  const at = (steps.find((x) => x.state === 'doing') || {}).id || '';
+  const q = of('check');
+  const run = at === 'check' ? (q.answered ? { icon: 'tick', how: 'back', n: q.tries } : q.asking ? { icon: 'ask', how: 'there', n: q.tries } : null) : at === 'upload' ? { icon: 'server', how: 'going' } : at === 'token' ? { icon: 'key', how: 'going' } : at === 'account' ? { icon: 'ask', how: 'going' } : null;
+  const is = (id, states) => states.includes(of(id).state);
+  const layer = { address: 'done', storage: 'done', secrets: is('secrets', ['doing', 'failed']) ? of('secrets').state : 'done', upload: of('upload').state };
+  return liveSteps({
+    label: PHONE_WORDS.updating, attrs: TELL + '="live"',
+    stage: place({ icon: 'computer', name: 'This computer', at: 'pc' }) +
+      route({ id: 'su-ph-r1', dir: 'h', at: 'r1', state: is('check', ['done']) ? 'lit' : '', run }) +
+      stack({ icon: 'cloud', name: 'Your Cloudflare', open: true, state: ['token', 'account', 'check'].some((id) => is(id, ['failed'])) ? 'bad' : ['token', 'account'].includes(at) ? 'on' : '', layers: LAYERS.map(([id, name, ic]) => ({ icon: ic, name, state: layer[id] })) }) +
+      route({ id: 'su-ph-r2', dir: 'v', at: 'r2', state: 'lit' }) + place({ icon: 'git', name: 'GitHub', sub: 'your copy', at: 'gh' }) + route({ id: 'su-ph-r3', dir: 'h', at: 'r3', state: 'lit' }),
+    line: Object.assign({ id: 'su-ph-line' }, liveLineOf(steps, end, 'update')),
+    steps: steps.map((s) => ({ words: doing(s.id, 'update') || s.words || s.id, state: s.state })),
+  });
+}
 /** The one button under a picture that stands still. */
 function endActs(st) {
   const e = st.end;
@@ -368,7 +425,7 @@ function endActs(st) {
   if (e.again === 'index') return mainActs({ label: PHONE_WORDS.sendAgain, id: 'su-ph-again', attrs: act('ph-send') }, null, [{ kind: 'secondary', label: 'Continue', id: 'su-ph-next-3', attrs: act('ph-next') }]);
   if (e.again === 'check') return mainActs({ label: PHONE_WORDS.again, id: 'su-ph-again', attrs: act('ph-again') });
   if (TOKEN_CODES.includes(e.code)) return mainActs({ label: PHONE_WORDS.newToken, id: 'su-ph-again', attrs: act('ph-form') });
-  return mainActs({ label: PHONE_WORDS.retry, id: 'su-ph-again', attrs: act('ph-deploy') }, null, e.code === 'cf-no-subdomain' ? [ext(PHONE_WORDS.cfWorkersLink, 'workers', 'su-ph-workers-2')] : []);
+  return mainActs({ label: PHONE_WORDS.retry, id: 'su-ph-again', attrs: act(st.kind === 'update' ? 'ph-update-go' : 'ph-deploy') }, null, e.code === 'cf-no-subdomain' ? [ext(PHONE_WORDS.cfWorkersLink, 'workers', 'su-ph-workers-2')] : []);
 }
 
 /**
@@ -380,8 +437,8 @@ function step3(st) {
   const first = line(PHONE_WORDS.cfSignup, PHONE_WORDS.cfSignupLink, 'su-ph-signup', 'signup', '.') +
     line(PHONE_WORDS.cfWorkers, PHONE_WORDS.cfWorkersLink, 'su-ph-workers', 'workers', PHONE_WORDS.cfWorkersThen);
   const on = !!st.live;
-  const form = '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy') }, '', first, on);
-  return (on ? buildPicture(st.live, st.end) + (st.end ? endActs(st) : '<p class="kl-note">' + markerShape('ready', 14) + '<span>' + esc(PHONE_WORDS.once) + '</span></p>') : '') +
+  const form = '<p class="su-lead">' + esc(PHONE_WORDS.cfLead) + '</p>' + cfStepsHtml(st, { name: PHONE_WORDS.deploy, label: PHONE_WORDS.deploy, id: 'su-ph-deploy', attrs: act('ph-deploy'), keeps: true }, '', first, on);
+  return (on ? buildPicture(st.live, st.end) + (st.end ? endActs(st) : '<p class="kl-note">' + markerShape('ready', 14) + '<span>' + esc(PHONE_WORDS.once(st.keep)) + '</span></p>') : '') +
     '<div id="su-ph-form"' + (on ? ' hidden' : '') + '>' + form + '</div>';
 }
 
@@ -449,6 +506,28 @@ function step4(st) {
 }
 
 /**
+ * Update, and "Show codes here" (the same call). With a kept token there is nothing to fill in; without one the steps of the
+ * Cloudflare token. While it works the picture stands in their place, and a pasted token stays in its hidden field for a second try.
+ */
+function updateHtml(st) {
+  const go = st.moving ? PHONE_WORDS.moveGo : PHONE_WORDS.updateGo;
+  const lead = '<p class="su-lead">' + esc(st.moving ? PHONE_WORDS.moveLead : PHONE_WORDS.updateLead(st.keep)) + '</p>';
+  const verb = { name: go, label: go, id: 'su-ph-update-go', attrs: act('ph-update-go') };
+  const picture = st.live ? updatePicture(st.live, st.end) + (st.end ? endActs(st) : '') : '';
+  if (kept(st)) return picture || lead + (st.error ? refusalHtml(st.error, false) : '') + mainActs({ label: go, id: verb.id, attrs: verb.attrs });
+  return picture + '<div id="su-ph-form"' + (picture ? ' hidden' : '') + '>' + whyHtml(st) + lead + cfStepsHtml(st, { ...verb, keeps: true }, '', '', !!picture) + '</div>';
+}
+/** Is a Cloudflare token kept on this computer (never the token itself)? */
+const kept = (st) => !!(st.status && st.status.tokenKept) && !(st.page === 'remove' && st.mustPaste);
+/** "Your server has a newer version": one card, one button. With a kept token the press IS the update. */
+function newerCard(st, keyless, second) {
+  const s = st.status || {};
+  const line = kept(st) ? PHONE_WORDS.halfMinute : s.updatesOn ? PHONE_WORDS.elsewhere(s.updatesOnName) : PHONE_WORDS.needsToken;
+  return '<div class="su-ph-new" data-never-pro><h4>' + esc(PHONE_WORDS.newer) + '</h4><p>' + esc(line + (keyless ? ' ' + PHONE_WORDS.moveUpdate : '')) + '</p>' +
+    button({ kind: second ? 'secondary' : 'primary', label: PHONE_WORDS.updateGo, id: 'su-ph-update', disabled: st.busy, attrs: act(kept(st) ? 'ph-update-go' : 'ph-update') }) + '</div>';
+}
+
+/**
  * The row's page once it is set up (W17): the server line, ONE framed list (Address, Apps + Add an app, Reads + Change),
  * the code when asked, then ONE action row: [Show a code] [Sign out every app] [Remove…] (a destructive
  * outline, never `quiet`). Which app has signed in is the server's own answer (v4.22.0); an older one cannot say it.
@@ -458,19 +537,14 @@ function connectedHtml(st) {
   const s = st.status || {};
   if (st.page === 'remove') return removeHtml(st);
   if (st.page === 'domains') return domainsEditHtml(st);
-  if (st.page === 'update') {
-    // Opened again while it is being sent: what happens now, and no form.
-    if (st.watching) return progressHtml(st.steps);
-    const go = st.moving ? PHONE_WORDS.moveGo : 'Update my server';
-    return '<p class="su-lead">' + esc(st.moving ? PHONE_WORDS.moveLead : PHONE_WORDS.updateLead) + '</p>' + cfStepsHtml(st, { name: go, label: st.busy ? 'Sending…' : go, id: 'su-ph-update-go', attrs: act('ph-update-go') });
-  }
+  if (st.page === 'update') return updateHtml(st);
   const c = st.check;
   const asOf = c && c.ok && c.asOf ? c.asOf : null;
   const keyless = !st.checking && !!c && c.ok === false && (c.code === 'no-admin' || c.code === 'admin-refused');
   const sw = isSwitching(c);
   const lost = !!c && c.ok === false && !keyless && !sw && !st.checking;
   const recheck = sw || lost || st.recheck ? { label: PHONE_WORDS.again, id: 'su-ph-recheck', disabled: st.checking, attrs: act('ph-recheck') } : null;
-  const head = !c || st.checking ? 'Asking your server…' : sw ? PHONE_WORDS.notSwitched : keyless ? c.words + ' ' + c.fix : c.ok === false ? 'Your server did not answer' : PHONE_WORDS.answers + (asOf ? ' · as of backup ' + hhmm(asOf) : '') + (c.lastAskedAt ? ' · last asked ' + (fmtAge(c.lastAskedAt) || '') : '');
+  const head = !c || st.checking ? 'Asking your server…' : sw ? PHONE_WORDS.notSwitched : keyless ? c.words + ' ' + c.fix : c.ok === false ? 'Your server did not answer' : (st.fresh ? PHONE_WORDS.upToDate : PHONE_WORDS.answers) + (asOf ? ' · as of backup ' + hhmm(asOf) : '') + (c.lastAskedAt ? ' · last asked ' + (fmtAge(c.lastAskedAt) || '') : '');
   const upd = (c && c.ok && c.updateAvailable) || s.updateAvailable === true;
   const facts = techText([s.worker, s.deployedVersion ? 'version ' + s.deployedVersion : '', s.deployedAt ? 'sent ' + dayOf(s.deployedAt) : '', Array.isArray(s.domains) ? 'domains: ' + s.domains.join(', ') : ''].filter(Boolean).join(' · '));
   const reads = Array.isArray(s.domains) && s.domains.length
@@ -479,11 +553,14 @@ function connectedHtml(st) {
   const apps = c && c.ok && !st.checking ? kv(PHONE_WORDS.apps, c.apps ? APP_IDS.map((id) => APPS[id].name + ' ' + APP_SUB[appState(st, id)]).join(' · ') : 'not known', button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.addApp, id: 'su-ph-apps', attrs: act('ph-apps') }), true) : '';
   return liveLine('su-outcome', markerShape(!c || st.checking ? 'working' : sw ? 'waiting' : keyless ? 'info' : c.ok === false ? 'error' : 'ready', 16) + '<span>' + esc(head) + '</span>', 'status', ' data-never-pro') + facts +
     (lost ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
-    // The one status rule (shared/status.js): something the person can do is the action chip, ◆ · Update · ›.
-    (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.' + (keyless ? ' ' + esc(PHONE_WORDS.moveUpdate) : '') + '</span></p>' : '') +
+    // The approved picture (2026-12-23): a card with its one button, not a chip in a line.
+    (upd ? newerCard(st, keyless, !!recheck) : '') +
     (c && c.ok && c.signInsClosed === true && !(st.code && st.code.ok) ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.signInsClosed) + '</p>' : '') +
-    '<div class="su-ph-addrs">' + kv('Address', s.address || '', copyB('address')) + apps + reads + '</div>' + codeBox(st) +
-    (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') + (st.error ? refusalHtml(st.error, false) : '') +
+    '<div class="su-ph-addrs">' + kv('Address', s.address || '', copyB('address')) + apps + reads +
+      (kept(st) ? kv(PHONE_WORDS.updates, '<b>' + esc(PHONE_WORDS.onePress) + '</b><small>' + esc(PHONE_WORDS.keptHere) + '</small>', button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.stopKeeping, id: 'su-ph-forget', disabled: st.busy, attrs: act('ph-forget') }), true) : '') + '</div>' +
+    (kept(st) ? '<p class="su-line">' + PHONE_WORDS.stopLine + '</p>' : '') + codeBox(st) +
+    (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') +
+    (st.older ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.older(kept(st))) + '</p>' + stepActs(ext(PHONE_WORDS.openTokens, 'cfTokens', 'su-ph-cf-tokens')) : '') + (st.error ? refusalHtml(st.error, false) : '') +
     mainActs(recheck, null, [
       // Without the key, a code and a sign-out can only be refused: the one repair stands there instead (never beside Update, which does it too).
       ...(keyless ? (upd || s.appOlder ? [] : [{ kind: 'secondary', label: PHONE_WORDS.move, id: 'su-ph-move', attrs: act('ph-move') }]) : [
@@ -498,12 +575,13 @@ export const REMOVE_EFFECTS = Object.freeze([
   { id: 'server', words: 'Your server on Cloudflare is deleted.' },
   { id: 'storage', words: 'Its sign-in storage is deleted.' },
   { id: 'branch', words: 'The hidden index branch on GitHub is deleted.' },
-  { id: 'local', words: 'This computer forgot the server and its key.' },
+  { id: 'local', words: 'This computer forgot the server and its keys.' },
   { id: 'token', words: 'This computer forgot the Claude & ChatGPT GitHub token.' },
 ]);
 /** What only the person can do after a Remove: one row each, with the page that does it (W20: ChatGPT too). */
 export const BY_HAND = Object.freeze([
   { id: 'github', app: 'GitHub', words: 'Delete the GitHub token “' + GH_TOKEN_NAME + '”.', open: 'Open GitHub tokens', link: 'github-tokens' },
+  { id: 'cloudflare', app: 'Cloudflare', words: 'Delete each Cloudflare token “' + CF_TOKEN_NAME + '”.', open: PHONE_WORDS.openTokens, link: 'cfTokens' },
   { id: 'claude', app: 'Claude', words: 'Settings › Connectors › My Curator Cloud MCP (or the name you gave it) › Remove.', open: 'Open claude.ai', link: 'claude' },
   { id: 'chatgpt', app: 'ChatGPT', words: 'Settings › Plugins › My Curator Cloud MCP (or the name you gave it) › Remove.', open: 'Open chatgpt.com', link: 'chatgpt' },
 ]);
@@ -514,6 +592,7 @@ function removeLeftHtml(st) {
   return liveLine('su-line', markerShape('needs-you', 14) + ' <span>' + esc(s.removeLeftWords || 'Claude & ChatGPT is removed, but one part is left.') + '</span>', 'status', ' data-never-pro') +
     (st.error ? refusalHtml(st.error, false) : '') + restButton(st);
 }
+const removeAgain = (st) => progressHtml(st.steps) + (st.error ? refusalHtml(st.error, false) : '') + mainActs({ label: st.busy ? 'Removing…' : 'Remove again', id: 'su-ph-remove-go', disabled: st.busy, attrs: act('ph-remove-go') });
 function removeHtml(st) {
   const r = st.removed;
   if (r) {
@@ -526,13 +605,15 @@ function removeHtml(st) {
         BY_HAND.map((h) => kv(h.app, esc(h.words), ext(h.open, h.link, 'su-ph-byhand-' + h.id), true)).join('') + '</div>' +
       (r.ok ? mainActs({ label: 'Done', id: 'su-ph-removed', attrs: act('ph-removed') })
         // AUDIT421 I2: the server is gone, only the index branch is left: no Cloudflare token is needed.
-        : Array.isArray(r.left) && r.left.length ? restButton(st) : cfStepsHtml(st, { name: 'Remove again', label: st.busy ? 'Removing…' : 'Remove again', id: 'su-ph-remove-go', attrs: act('ph-remove-go') }));
+        : Array.isArray(r.left) && r.left.length ? restButton(st) : kept(st) ? removeAgain(st) : whyHtml(st) + cfStepsHtml(st, { name: 'Remove again', label: st.busy ? 'Removing…' : 'Remove again', id: 'su-ph-remove-go', attrs: act('ph-remove-go') }));
   }
   return '<p class="su-lead" data-never-pro>' + esc(PHONE_WORDS.removeLead) + '</p><ul class="su-steps" data-never-pro>' +
     REMOVE_EFFECTS.map((e) => '<li>' + markerShape('off', 16) + '<span>' + esc(e.words.replace(/ is deleted\.$/, ' will be deleted.').replace(/^This computer forgot/, 'This computer forgets')) + '</span></li>').join('') +
     '<li>' + markerShape('info', 16) + '<span>' + esc(PHONE_WORDS.removeByHand) + '</span></li></ul>' +
-    '<h4 class="su-eyebrow">' + esc(PHONE_WORDS.removeEyebrow) + '</h4>' +
-    cfStepsHtml(st, { kind: 'destructive', solid: true, inConfirm: true, name: PHONE_WORDS.remove, label: st.busy ? 'Removing…' : PHONE_WORDS.remove, id: 'su-ph-remove-go', attrs: act('ph-remove-go') }, PHONE_WORDS.removeWhy);
+    // The kept token does it: this page is the one question, and nothing has to be pasted.
+    (kept(st) ? progressHtml(st.steps) + (st.error ? refusalHtml(st.error, false) : '') + mainActs({ kind: 'destructive', solid: true, inConfirm: true, label: st.busy ? 'Removing…' : PHONE_WORDS.remove, id: 'su-ph-remove-go', disabled: st.busy, attrs: act('ph-remove-go') })
+      : '<h4 class="su-eyebrow">' + esc(PHONE_WORDS.removeEyebrow) + '</h4>' + whyHtml(st) +
+    cfStepsHtml(st, { kind: 'destructive', solid: true, inConfirm: true, name: PHONE_WORDS.remove, label: st.busy ? 'Removing…' : PHONE_WORDS.remove, id: 'su-ph-remove-go', attrs: act('ph-remove-go') }, st.mustPaste ? '' : PHONE_WORDS.removeWhy));
 }
 
 // ── The flow ─────────────────────────────────────────────────────────────
@@ -546,6 +627,7 @@ const notSent = (j) => (j && j.cloudIndex && j.cloudIndex.ok === false && j.clou
 const readGap = (steps, ms) => ((steps || []).some((s) => s.state === 'doing' && s.switching) ? 3000 : ms);
 const dropCode = (st) => { clearTimeout(st.codeTimer); st.code = null; };
 const cfReset = (st) => { st.cfShape = null; st.accounts = null; st.account = null; st.steps = null; };
+const words = (j) => [j.words, j.fix].filter(Boolean).join(' ');
 
 export const flow = {
   id: 'phone',
@@ -556,7 +638,7 @@ export const flow = {
   init() {
     return { status: null, step: 1, domains: [], gh: { row: null, see: null, checking: false, shape: false, seq: 0, timer: null, busy: false, error: null, replace: false },
       cfShape: null, accounts: null, account: null, steps: null, busy: false, error: null, check: null, checking: false, code: null, codeBusy: false, page: null, removed: null, said: '', address: '', seq: 0,
-      live: null, end: null, watching: false, recheck: false, pick: 'claude', waitsFor: null, latest: null, move: null, moveN: 0, looked: false, looking: false, lookedAt: 0, onBack: null, codeTimer: null };
+      live: null, end: null, kind: 'deploy', keep: true, mustPaste: false, why: '', fresh: false, older: false, recheck: false, pick: 'claude', waitsFor: null, latest: null, move: null, moveN: 0, looked: false, looking: false, lookedAt: 0, onBack: null, codeTimer: null };
   },
   async load(st, api) {
     const j = await api.get('/api/cloud/status').catch(() => null);
@@ -571,7 +653,7 @@ export const flow = {
       if (over && api.isCurrent(st) && st.end && st.end.pending) await this.goOn(st, api, 'check');
       return;
     }
-    if (st.status.ok && st.status.running && st.status.running.kind === 'update') { await this.watchUpdate(st, api); return; }
+    if (st.status.ok && st.status.running && st.status.running.kind === 'update') { await this.follow(st, api, null, 'update'); return; }
     api.render();
     if (st.status.setUp) await this.ask(st, api);
     // Set up, and no app has ever signed in or asked: the set-up goes on where it was left.
@@ -579,13 +661,13 @@ export const flow = {
     if (api.isCurrent(st) && c && c.ok && !c.switching && c.apps && !c.apps.claude && !c.apps.chatgpt && !c.lastAskedAt && st.step === 1 && !st.page) { st.step = 4; api.render(); }
   },
   /**
-   * Step 3 while the server is made: read its steps, show them one after the other, then say how it ended.
+   * While the server is made (step 3) or updated: read its steps, show them one after the other, then say how it ended.
    * `post`: the press's own answer (a promise), or null when another page or an earlier panel pressed.
    */
-  async follow(st, api, post) {
-    st.busy = true; st.error = null; st.end = null; st.step = 3;
-    st.live = Object.keys(DOING).map((id) => ({ id, state: 'waiting' }));
-    unseen = true;
+  async follow(st, api, post, kind = 'deploy') {
+    st.busy = true; st.error = null; st.end = null; st.kind = kind; st.said = ''; st.why = ''; st.older = false; st.fresh = false;
+    if (kind === 'deploy') { st.step = 3; unseen = true; } else st.page = 'update';
+    st.live = KINDS[kind].map((id) => ({ id, state: 'waiting' }));
     api.render(); api.focus('su-ph-line');
     const seq = ++st.seq;
     const on = () => st.seq === seq && api.isCurrent(st);
@@ -594,39 +676,64 @@ export const flow = {
     let mine = post;
     if (post) post.then((j) => { if (j) out = j; else mine = null; });
     let gap = 120;
+    let missed = 0;
     while (!out && on()) {
       await Promise.race([new Promise((r) => setTimeout(r, gap)), ...(mine ? [mine] : [])]);
       gap = 700;
       if (out || !on()) break;
       const s = await api.get('/api/cloud/status').catch(() => null);
       if (out || !on()) break;
-      if (!s || !s.ok) { if (!mine) out = { ok: false, words: PHONE_WORDS.lost, fix: '' }; continue; }
-      if (s.running && s.running.kind === 'deploy') { p.push(s.running.steps); gap = readGap(s.running.steps, gap); }
-      else if (!mine) out = s.last || { ok: false, words: PHONE_WORDS.lost, fix: '' };
+      if (!s || !s.ok) { if (!mine && ++missed >= 3) out = { ok: false, lost: true, words: kind === 'deploy' ? PHONE_WORDS.lost : PHONE_WORDS.lostUpdate, fix: '' }; continue; }
+      missed = 0;
+      if (s.running && s.running.kind === kind) { p.push(s.running.steps); gap = readGap(s.running.steps, gap); }
+      // An update that ended unseen: the server itself is asked how it is.
+      else if (!mine) out = kind === 'update' ? { watched: true } : s.last || { ok: false, words: PHONE_WORDS.lost, fix: '' };
     }
     if (!on()) { p.stop(); return; }
     if (Array.isArray(out.steps)) p.push(out.steps);
     await p.done();
     if (!on()) return;
+    if (kind === 'update') { await this.updated(st, api, out); return; }
     unseen = false;
     await this.ended(st, api, out);
   },
-  /** An update that runs, pressed in another window or before the panel was closed: its steps, then how the server is. */
-  async watchUpdate(st, api) {
-    st.page = 'update'; st.watching = true; st.busy = true;
-    const seq = ++st.seq;
-    let s = st.status;
-    for (let missed = 0; missed < 3;) {
-      if (s && s.ok) { missed = 0; st.status = s; if (!s.running || s.running.kind !== 'update') break; st.steps = s.running.steps; } else missed++;
-      api.render();
-      await new Promise((r) => setTimeout(r, readGap(st.steps, 900)));
-      if (st.seq !== seq || !api.isCurrent(st)) return;
-      s = await api.get('/api/cloud/status').catch(() => null);
-      if (st.seq !== seq || !api.isCurrent(st)) return;
+  /** How an update ended: on the row's page when it was sent, else where it stopped, with the way on. */
+  async updated(st, api, out) {
+    st.busy = false;
+    if (out.watched || out.ok || out.code === 'not-answering') {
+      // Sent: the token has done its work, whatever answers now. The row's page says which, and has Check again.
+      const pasted = !!api.value(CF_FIELD);
+      api.clear(CF_FIELD); cfReset(st); st.live = st.end = null; st.page = null;
+      const good = out.ok === true && !out.pending;
+      st.fresh = good && !st.moving;
+      st.said = [good && st.moving ? PHONE_WORDS.moved : '', pasted && st.keep && out.tokenKept === false ? PHONE_WORDS.keepFailed : '', notSent(out).trim()].filter(Boolean).join(' ');
+      st.older = pasted;
+      const s = await api.get('/api/cloud/status').catch(() => null);
+      if (!api.isCurrent(st)) return;
+      if (s && s.ok) st.status = s;
+      api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
+      await this.ask(st, api);
+      if (!api.isCurrent(st)) return;
+      api.render(); api.focus('su-title'); return;
     }
-    st.page = null; st.watching = false; st.busy = false; st.steps = null;
-    api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
-    await this.ask(st, api);
+    if (out.keptEnded || out.code === 'cf-none-kept') { await this.askForToken(st, api, out); return; }
+    if (Array.isArray(out.steps) && out.steps.some((s) => s.state !== 'waiting')) {
+      st.end = { code: out.code, words: out.words, fix: out.fix };
+      api.render(); api.focus('su-ph-again'); return;
+    }
+    // Nothing was begun: the page as it was, with the reason above its button.
+    st.live = null; st.error = { simple: words(out) };
+    if (kept(st) && !st.moving) st.page = null;
+    api.render(); api.focus(st.page ? (kept(st) ? 'su-ph-update-go' : CF_FIELD) : 'su-ph-update');
+  },
+  /** Cloudflare refused the token this computer kept, and it is deleted: the steps for a new one, in the same place, with the reason. */
+  async askForToken(st, api, out) {
+    st.live = st.end = null; st.error = null; cfReset(st); st.why = words(out);
+    if (!st.mustPaste) st.status = { ...st.status, tokenKept: null };
+    const s = await api.get('/api/cloud/status').catch(() => null);
+    if (!api.isCurrent(st)) return;
+    if (s && s.ok) st.status = s;
+    api.render(); api.focus('su-ph-cf-create');
   },
   async ended(st, api, out) {
     const began = Array.isArray(out.steps) && out.steps.some((s) => s.state !== 'waiting');
@@ -746,7 +853,7 @@ export const flow = {
     if (st.status.ok === false) return refusalHtml({ simple: 'Claude & ChatGPT could not be read just now.' });
     if (st.page === 'remove' && st.removed) return removeHtml(st);
     if (!st.status.setUp && Array.isArray(st.status.removeLeft) && st.status.removeLeft.length) return removeLeftHtml(st);
-    if (st.live) return rail(3) + step3(st);
+    if (st.live && st.kind === 'deploy') return rail(3) + step3(st);
     if (st.status.setUp && st.step !== 4) return connectedHtml(st);
     const before = beforeOf(st.status);
     const gloss = '<p class="su-gloss" data-su-gloss>' + esc(PHONE_WORDS.gloss) + '</p>';
@@ -840,23 +947,37 @@ export const flow = {
     }
     // Step 3 and Update / Remove: the Cloudflare token, used for ONE call.
     if (a === 'ph-account') { st.account = v; api.render(); api.focus('su-ph-acc-' + v); return; }
+    if (a === 'ph-keep-token') { st.keep = el.checked === true; api.render(); api.focus('su-ph-keep-token'); return; }
     if (a === 'ph-form') { api.clear(CF_FIELD); cfReset(st); st.live = st.end = null; api.render(); api.focus('su-ph-cf-create'); return; }
     if (a === 'ph-again' || a === 'ph-send') { await this.goOn(st, api, a === 'ph-again' ? 'check' : 'index'); return; }
     if (a === 'ph-deploy') {
       if (st.busy) return;
       let token = String(api.value(CF_FIELD) || '').trim();
       if (!cfShape(token)) { st.live = st.end = null; st.cfShape = token ? false : null; api.render(); api.focus(CF_FIELD); return; }
-      const post = api.post('/api/cloud/deploy', { token, domains: st.domains.slice(), ...(st.account ? { account: st.account } : {}) }).catch(() => null);
+      const post = api.post('/api/cloud/deploy', { token, keep: st.keep, domains: st.domains.slice(), ...(st.account ? { account: st.account } : {}) }).catch(() => null);
       token = '';
       // Another window is making it already: its picture, not a refusal.
       await this.follow(st, api, post.then((j) => (j && j.code === 'busy' ? null : j)));
       return;
     }
-    if (a === 'ph-update-go' || a === 'ph-remove-go') {
+    if (a === 'ph-update-go') {
       if (st.busy) return;
-      let token = String(api.value(CF_FIELD) || '').trim();
-      if (!cfShape(token)) { st.cfShape = false; api.render(); api.focus(CF_FIELD); return; }
-      st.busy = true; st.error = null; st.steps = null; api.render();
+      const own = kept(st);
+      let token = own ? '' : String(api.value(CF_FIELD) || '').trim();
+      if (!own && !cfShape(token)) { st.live = st.end = null; st.cfShape = token ? false : null; api.render(); api.focus(CF_FIELD); return; }
+      if (st.page !== 'update') st.moving = false;   // from the card
+      const post = api.post('/api/cloud/update', own ? {} : { token, keep: st.keep }).catch(() => null);
+      token = '';
+      // Another window sends it already, or the answer was lost on the way: its steps are followed all the same.
+      await this.follow(st, api, post.then((j) => (j && j.code === 'busy' ? null : j)), 'update');
+      return;
+    }
+    if (a === 'ph-remove-go') {
+      if (st.busy) return;
+      const own = kept(st);
+      let token = own ? '' : String(api.value(CF_FIELD) || '').trim();
+      if (!own && !cfShape(token)) { st.cfShape = false; api.render(); api.focus(CF_FIELD); return; }
+      st.busy = true; st.error = null; st.why = ''; st.steps = null; api.render();
       const seq = ++st.seq;
       // The progress line: read only while this call is pending (no timer of its own after it).
       const watch = async () => {
@@ -868,38 +989,34 @@ export const flow = {
         }
       };
       watch();
-      const url = a === 'ph-update-go' ? '/api/cloud/update' : '/api/cloud/remove';
-      const j = await api.post(url, { token }).catch(() => null);
+      const j = await api.post('/api/cloud/remove', own ? {} : { token }).catch(() => null);
       token = '';
       st.busy = false; st.seq++;
       if (!api.isCurrent(st)) return;
-      if (!j && a === 'ph-update-go') {
-        // No answer to the press (a long wait can lose it): is it still running?
-        const s = await api.get('/api/cloud/status').catch(() => null);
-        if (!api.isCurrent(st)) return;
-        if (s && s.ok && s.running && s.running.kind === 'update') { api.clear(CF_FIELD); cfReset(st); st.status = s; await this.watchUpdate(st, api); return; }
-      }
       if (j && Array.isArray(j.steps)) st.steps = j.steps;
-      if (a === 'ph-remove-go') {
-        if (j && (j.ok || j.code === 'remove-partial')) {
-          api.clear(CF_FIELD); cfReset(st);
-          st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left, said: notSent(j).trim() };
-          if (j.ok) { const d = await api.del('/api/github-access/phone').catch(() => null); st.removed.tokenGone = !!(d && d.ok); if (d && Array.isArray(d.rows)) api.github(d.rows); }
-          api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
-          api.render(); api.focus('su-title'); return;
-        }
-      } else if (j && (j.ok || j.code === 'not-answering')) {
-        // Sent: the token has done its work, whatever answers now. The row's page says which, and has Check again.
+      if (j && (j.ok || j.code === 'remove-partial')) {
         api.clear(CF_FIELD); cfReset(st);
-        st.page = null; st.said = ((j.pending || !j.ok ? '' : st.moving ? PHONE_WORDS.moved : PHONE_WORDS.updated) + notSent(j)).trim();
-        const s = await api.get('/api/cloud/status').catch(() => null);
-        if (s && s.ok) st.status = s;
+        st.removed = { ok: j.ok === true, effects: j.effects || [], words: j.words, fix: j.fix, left: j.left, said: notSent(j).trim() };
+        if (j.keptEnded) st.status = { ...st.status, tokenKept: null };
+        if (j.ok) { const d = await api.del('/api/github-access/phone').catch(() => null); st.removed.tokenGone = !!(d && d.ok); if (d && Array.isArray(d.rows)) api.github(d.rows); }
         api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
-        await this.ask(st, api);
         api.render(); api.focus('su-title'); return;
       }
-      st.error = { simple: j && j.words ? j.words + ' ' + (j.fix || '') : 'The Curator did not answer. Nothing was changed.' };
-      api.render(); api.focus(CF_FIELD); return;
+      if (j && (j.keptEnded || j.code === 'cf-none-kept' || j.code === 'cf-paste-needed')) { st.mustPaste = j.code === 'cf-paste-needed'; await this.askForToken(st, api, j); return; }
+      st.error = { simple: j && j.words ? words(j) : 'The Curator did not answer. Nothing was changed.' };
+      api.render(); api.focus(own ? 'su-ph-remove-go' : CF_FIELD); return;
+    }
+    // v4.24.0: "Stop keeping it": gone here at once, then Cloudflare's page, where the token itself is deleted.
+    if (a === 'ph-forget') {
+      if (st.busy) return;
+      st.busy = true; st.error = null; st.said = ''; st.older = false; api.render();
+      const j = await api.post('/api/cloud/forget-token', {}).catch(() => null);
+      const s = await api.get('/api/cloud/status').catch(() => null);
+      st.busy = false;
+      if (!api.isCurrent(st)) return;
+      if (s && s.ok) st.status = s;
+      if (j && j.ok) { st.said = PHONE_WORDS.stopped; api.external(LINKS.cfTokens); } else st.error = { simple: j && j.words ? words(j) : 'The Curator did not answer, so it is not known whether the Cloudflare token was deleted.' };
+      api.render(); api.focus(j && j.ok ? 'su-title' : 'su-ph-forget'); return;
     }
     // Step 4 and the row: a pairing code from the server, said in the person's own time zone.
     // In step 4 it is for one app (`v`: claude or chatgpt) and opens under that app's step; one code at a time.
@@ -930,7 +1047,7 @@ export const flow = {
       await this.ask(st, api);
       st.recheck = false;
       if (!api.isCurrent(st)) return;
-      if (waited && st.check.ok && !isSwitching(st.check) && !st.check.updateAvailable) st.said = PHONE_WORDS.updated;
+      if (waited && st.check.ok && !isSwitching(st.check) && !st.check.updateAvailable) st.fresh = true;
       api.render(); api.focus('su-ph-recheck') || api.focus('su-title'); return;
     }
     if (a === 'ph-look') { await this.look(st, api, true); api.focus('su-ph-look') || api.focus('su-ph-done'); return; }
@@ -944,9 +1061,9 @@ export const flow = {
       else st.error = { simple: j && j.words ? j.words + ' ' + (j.fix || '') : 'The Curator did not answer.' };
       api.render(); api.focus('su-ph-signout'); return;
     }
-    if (a === 'ph-update' || a === 'ph-move') { st.page = 'update'; st.moving = a === 'ph-move'; st.said = ''; st.error = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
-    if (a === 'ph-remove') { st.page = 'remove'; st.moving = false; st.removed = null; st.error = null; st.code = null; cfReset(st); api.render(); api.focus('su-ph-cf-create'); return; }
-    if (a === 'ph-keep') { api.clear(CF_FIELD); cfReset(st); st.page = null; st.error = null; api.render(); api.focus(st.removed ? 'su-title' : st.moving ? 'su-ph-move' : 'su-ph-remove'); return; }
+    if (a === 'ph-update' || a === 'ph-move') { st.page = 'update'; st.moving = a === 'ph-move'; st.said = ''; st.why = ''; st.older = false; st.error = null; cfReset(st); api.render(); api.focus(kept(st) ? 'su-ph-update-go' : 'su-ph-cf-create'); return; }
+    if (a === 'ph-remove') { st.page = 'remove'; st.mustPaste = false; st.moving = false; st.removed = null; st.error = null; st.why = ''; st.older = false; st.code = null; cfReset(st); api.render(); api.focus(kept(st) ? 'su-ph-remove-go' : 'su-ph-cf-create'); return; }
+    if (a === 'ph-keep') { const from = st.removed ? 'su-title' : st.moving ? 'su-ph-move' : st.page === 'update' ? 'su-ph-update' : 'su-ph-remove'; api.clear(CF_FIELD); cfReset(st); st.live = st.end = null; st.why = ''; st.page = null; st.error = null; api.render(); api.focus(from); return; }
     if (a === 'ph-removed') { api.finish({ section: 'connect', outcome: { kind: 'ready', text: PHONE_WORDS.removed } }); }
   },
 };

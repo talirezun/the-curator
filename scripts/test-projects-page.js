@@ -1857,6 +1857,23 @@ section('v4.18.0 the instruction update is said once (Agent harnesses tab)');
   }
 }
 
+// v4.24.0: where the files come from is said once over them; a file with something to know keeps its whole route.
+{
+  const R = await import('../src/public/next/shared/route.js');
+  const now = Date.now();
+  const git = (state, days) => R.routeOf(null, { route: 'git', via: null, at: new Date(now - days * 86400e3).toISOString(), from: null, state, detail: { branch: 'main', commit: 'a1b2c3d' } }, { now });
+  const file = (name, route, readers) => ({ name, kind: 'ready', word: 'Up to date', readers, door: null, route });
+  const read = (files) => P.readsSectionHtml({ files, skills: [], machineWord: 'computer' });
+  const text = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+  const same = read([file('AGENTS.md', git('ok', 7), ['Antigravity', 'Codex', 'OpenCode']), file('CLAUDE.md', git('ok', 1), ['Claude app'])]);
+  ok((text(same).match(/from the project’s repository/g) || []).length === 1 && !/kit-row-meta-tags/.test(same) && !/a1b2c3d/.test(same), 'two files from the repository: said once, no route beside the readers', text(same));
+  ok(/read by Antigravity, Codex, OpenCode · changed 1 week ago/.test(text(same)) && /read by Claude app · changed/.test(text(same)), '… each row: who reads it, when it changed', text(same));
+  const pro = P.readsSectionHtml({ files: [file('AGENTS.md', git('ok', 7), ['Codex']), file('CLAUDE.md', git('ok', 1), ['Claude app'])], skills: [], machineWord: 'computer', pro: true });
+  ok((pro.match(/class="prj-reads-git" title="git main @ a1b2c3d"><span>git main @ a1b2c3d</g) || []).length === 2 && (text(pro).match(/from the project’s repository/g) || []).length === 1 && !/prj-reads-git/.test(same), 'Pro: branch and commit under each file, whole on hover; Default has neither', text(pro));
+  const mixed = read([file('AGENTS.md', git('uncommitted', 0), ['Codex']), file('CLAUDE.md', git('ok', 1), ['Claude app'])]);
+  ok(/read by Codex<\/span><span class="kit-route"/.test(mixed) && /not committed yet · your other computers won’t get it/.test(text(mixed).split('CLAUDE.md')[0].split('AGENTS.md')[1]), '… a file that is not committed says so on its own row, in full', text(mixed));
+}
+
 // v4.18.0: a file line says its state ONCE (never "AGENTS.md · Update available · still works: Update available").
 {
   const html = P.instructionsDrawerBody({ pro: false, files: [{ name: 'AGENTS.md', kind: 'update', word: 'Update available · still works', readers: ['Codex'] }, { name: 'CLAUDE.md', kind: 'needs-you', word: 'old', readers: ['Claude'] }], folder: { display: 'f' } });

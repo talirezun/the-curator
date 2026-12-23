@@ -112,6 +112,7 @@ const HISTORICAL_CREDENTIAL_RELS = [
   '.env',
   '.knowledge-git/config',
   '.cloud-admin.json',          // v4.21.0 (Phone & web): the server's admin secret
+  '.cloud-token.json',          // v4.24.0: the Cloudflare token kept for its updates
 ];
 const creds = paths.getCredentialFiles();
 eq(creds.length, HISTORICAL_CREDENTIAL_RELS.length, 'credential list has the same number of entries as before');

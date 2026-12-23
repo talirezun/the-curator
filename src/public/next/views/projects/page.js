@@ -395,7 +395,7 @@ export function agentsPanel(m) {
   // Route marks (r1): where each fact comes from, said once as a legend.
   if (grid && m.routes === true) out.push(routeLegendHtml());
   if (m.recheckError) out.push(notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }));
-  if (grid) out.push(grid, readsSectionHtml(m));
+  if (grid) { const reads = readsSectionHtml(m); out.push('<div>' + grid + '</div>', reads ? '<section>' + reads + '</section>' : ''); }
   else if (m.state === 'loading') out.push(skeletonBlock(skeletonTable(5, 3), 'Checking this ' + word + '…'));
   else if (m.state === 'error') out.push(notice({ tone: 'error', title: 'Could not check this ' + word + '.', line: m.error || '' }));
   // A8: an empty project says where it is set up — Setup — through the header's door.
@@ -405,6 +405,23 @@ export function agentsPanel(m) {
 }
 
 export const READS_TITLE = 'Instructions and skills';
+/** Where a file comes from when nothing is wrong with it: said once, over the files. */
+const PLAIN_FROM = ['from the project’s repository', 'this computer only'];
+/**
+ * WHERE THE FILES COME FROM (v4.24.0). When every file that comes the plain way comes the same way, that is said once
+ * over the list (`src`) and a row only adds when it changed (`when`). A file with something to know ("not committed yet ·
+ * your other computers won’t get it") keeps its whole route on its own row (`own`), never in the head.
+ */
+function filesFrom(files) {
+  const parts = files.map((f) => String((f.route && f.route.words && f.route.words.simple) || '').split(' · '));
+  const plain = (p) => PLAIN_FROM.includes(p[0]) && p.length <= 2;
+  const srcs = [...new Set(parts.filter(plain).map((p) => p[0]))];
+  const src = srcs.length === 1 ? srcs[0] : '';
+  const shared = (p) => !!src && plain(p) && p[0] === src;
+  // Pro (v4.22.0's row): branch and commit, what route.js adds to its words there. Never on a row's own line in Default.
+  const git = (r) => { const w = (r && r.words) || {}; const s = String(w.simple || ''); const p = String(w.pro || ''); return p.startsWith(s + ' · ') ? p.slice(s.length + 3) : ''; };
+  return { src, git: files.map((f) => git(f.route)), when: parts.map((p) => (shared(p) ? (p[1] || '').replace(/ /g, '\u00a0') : '')), own: files.map((f, i) => (f.route && !shared(parts[i]) ? f.route : null)) };
+}
 /**
  * v4.21.0 (owner H4, design B, approved 2026-12-20) — WHAT THE AGENT HARNESSES
  * READ: this project's instruction files and the skills folders on this
@@ -422,8 +439,7 @@ export function readsSectionHtml(m) {
   const skills = Array.isArray(m.skills) ? m.skills : [];
   if (!files.length && !skills.length) return '';
   const noFolder = files.length > 0 && files.every((f) => f.word === 'folder not set');
-  const routes = files.map((f) => (f.route ? routeMarkHtml(f.route, { pro: true }) : ''));
-  const sameRoute = routes.length > 0 && routes[0] && routes.every((r) => r === routes[0]);
+  const from = filesFrom(files);
   const group = (label, aside) => '<p class="prj-reads-group">' + esc(label) + (aside ? '<span class="prj-reads-aside">' + aside + '</span>' : '') + '</p>';
   const state = (kind, w, door, about, id) => stateDoor(marker(kind, { word: w }), door || null, { word: w, about, id });
   let opened = false;
@@ -432,19 +448,21 @@ export function readsSectionHtml(m) {
       status: state(m.folderNeed ? 'needs-you' : 'off', 'Folder not set', files[0].door, 'Project folder', 'prj-reads-folder') })]
     : files.map((f, i) => {
       const mk = fileMark(f);
-      const meta = [Array.isArray(f.readers) && f.readers.length ? 'read by ' + f.readers.join(', ') : '', mk.note].filter(Boolean).join(' · ');
-      const routeHtml = !sameRoute && routes[i] ? routes[i] : '';
+      const said = [Array.isArray(f.readers) && f.readers.length ? 'read by ' + f.readers.join(', ') : '', from.when[i], mk.note].filter(Boolean);
+      const git = m.pro === true ? from.git[i] : '';
+      const meta = said.join(' · ');
+      const routeHtml = from.own[i] ? routeMarkHtml(from.own[i]) : '';
       const opens = !f.door;
       const first = opens && !opened;
       if (opens) opened = true;
       return row({ id: opens ? 'instructions:' + f.name : 'file:' + f.name, icon: 'page', title: f.name, wrapMeta: true,
-        ...(routeHtml ? { metaHtml: (meta ? esc(meta) + ' · ' : '') + routeHtml } : { meta }),
+        ...(routeHtml || git ? { metaHtml: (meta ? '<span>' + esc(meta) + '</span>' : '') + routeHtml + (git ? '<span class="prj-reads-git" title="' + esc(git) + '"><span>' + esc(git) + '</span></span>' : '') } : { meta }),
         status: state(mk.kind, mk.word, f.door, f.name, 'kit-file-door-' + f.name), opens,
         ...(opens ? { targetId: first ? 'prj-agents-instructions' : 'prj-agents-instructions-' + String(f.name).replace(/[^A-Za-z0-9_-]/g, '-') } : {}) });
     });
   const skillRows = skills.map((s) => row({ id: 'skills:' + s.id, icon: 'folder', title: s.folder, meta: s.meta, wrapMeta: true,
     status: state(s.kind, s.word, s.door, s.folder, 'prj-skills-door-' + s.id) }));
-  const body = (files.length ? group('Instruction files', '· in the project folder' + (sameRoute ? ' ' + routes[0] : '')) + fileRows.join('') : '')
+  const body = (files.length ? group('Instruction files', '· in the project folder' + (from.src ? ', ' + esc(from.src) : '')) + fileRows.join('') : '')
     + (skillRows.length ? group('Skills', '· on this ' + esc(word)) + skillRows.join('') : '');
   return eyebrow(READS_TITLE, { count: (noFolder ? 1 : files.length) + skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }),
     aside: '<span class="prj-sub">one file or folder can serve several agent harnesses</span>' })
