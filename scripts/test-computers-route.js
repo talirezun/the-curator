@@ -281,6 +281,35 @@ section('§6 v4.21.0 (W4 gate fix): only the Claude app connected — an unnamed
   SN.__resetConnectedClaudeRows();
 }
 
+section('§9 how the computers stay in step could not be read: said, never "off" (v4.23.0, lane.unread)');
+{
+  const { spawnSync } = await import('node:child_process');
+  // The real presence reading in its own process; `fn` in `file` throws there.
+  const laneWhen = (file, fn) => {
+    const src = `import { registerHooks } from 'node:module';
+      let hit = !${JSON.stringify(file)};
+      registerHooks({ load(u, c, n) { const r = n(u, c); if (!hit && u.endsWith(${JSON.stringify(file)})) {
+        const was = String(r.source); const now = was.replace(/(export async function ${fn}\\([^]*?\\) \\{\\n)/, '$1throw new Error("not readable");\\n'); hit = now !== was; return { ...r, source: now }; } return r; } });
+      const { __setDomainsDirOverride } = await import(${JSON.stringify(new URL('../src/brain/config.js', import.meta.url).href)});
+      __setDomainsDirOverride(${JSON.stringify(DOM)});
+      const { presencePayload } = await import(${JSON.stringify(new URL('../src/routes/computers.js', import.meta.url).href)});
+      const p = await presencePayload();
+      console.log('LANE ' + JSON.stringify({ hit, ok: p.ok, lane: p.lane })); process.exit(0);`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', src], { encoding: 'utf8', env: process.env, timeout: 60000 });
+    const m = /^LANE (.*)$/m.exec(r.stdout || '');
+    return m ? JSON.parse(m[1]) : { failed: (r.stderr || String(r.error)).slice(0, 400) };
+  };
+  if (typeof (await import('node:module')).registerHooks !== 'function') console.log('  ⊘ this Node cannot replace a module (registerHooks)');
+  else {
+    const fine = laneWhen('', 'none');
+    ok(fine.ok === true && fine.lane.on === false && !('unread' in fine.lane), 'read, and off: no word of a failure', JSON.stringify(fine));
+    for (const [file, fn] of [['/src/brain/lane.js', 'laneContractStatus'], ['/src/brain/orchestration-view.js', 'presenceOrchestration']]) {
+      const bad = laneWhen(file, fn);
+      ok(bad.hit === true && bad.ok === true && bad.lane.unread === true, fn + ' fails: the answer still comes and says unread', JSON.stringify(bad));
+    }
+  }
+}
+
 server.close();
 rmSync(TMP, { recursive: true, force: true });
 console.log(`\ntest-computers-route: ${pass} passed, ${fail} failed`);
