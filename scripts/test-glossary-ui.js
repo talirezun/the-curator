@@ -48,6 +48,7 @@ const section = (t) => console.log('\n' + t);
  * matches nothing fails §4, so the list can only shrink or be justified.
  */
 export const ALLOW = [
+  { word: 'your wiki', in: /your wiki/, file: /^(shared\/model-chooser|shared\/model-test|views\/chat\/try-once|views\/settings\/ai-tab|views\/settings\/models-card)\.js$/, why: 'the owner’s approved pictures 1 to 6 of the model choice (DECISIONS 5, 2026-12-23): "Building your wiki", "Prices for your wiki today"' },
   { word: 'memory', in: /of their memory/, file: /^views\/memory\.js$/, why: 'an agent’s own context window in plain words, as on the owner’s approved picture 3 (v4.23.0): "How much they read: 2% of their memory"' },
   // — "token" ———————————————————————————————————————————————————————————
   { word: 'token', in: /(GitHub|fine-grained|Fine-grained|classic|Classic|GitHub read-only|read-only) token/, why: 'GitHub’s own credential, always named as GitHub’s (glossary D8)' },

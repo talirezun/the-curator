@@ -583,7 +583,7 @@ section('§5e. `catalogueCounts` and `chat` — counted over the population, nev
   // became the default, so on a Gemini-only install every row can build. The
   // filter's exclusion is exercised over a fetched chat-only entry elsewhere
   // (test-openrouter-model-layer.js §4).
-  eq(c.canBuild, c.total, 'every Gemini entry can build, so canBuild === total on a Gemini-only install');
+  eq(c.canBuild, c.total - 1, 'every Gemini entry can build but Flash 3.8 (v4.24.0: Ask only, not tested yet)');
   eq(b.chat.startsOn.provider, 'gemini', 'chat.startsOn names the provider a new thread answers on');
   eq(b.chat.startsOn.model, b.build.model, '…and the same model the engine resolved');
   eq(b.chat.count, c.total, 'chat.count is the whole connected population — chat has no build-lane gate');

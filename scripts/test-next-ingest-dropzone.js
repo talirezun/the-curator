@@ -512,6 +512,7 @@ function loadView(dom) {
       : Promise.resolve({ ok: false, status: 0, json: () => Promise.resolve({}) })),
     FormData: class { append() {} },
     AbortController: class { constructor() { this.signal = {}; } abort() {} },
+    MODEL_PICKED: 'curator:model-picked', moneyWords: (v) => String(v),
     ...sourceTypes,
   };
 

@@ -592,7 +592,7 @@ section('6. DEFECT 2 — one formatter, and the gap that could not be closed');
 // ═══════════════════════════════════════════════════════════════════════
 ok(/^import \{ formatUsdHonest(, formatUsdTypical)? \} from '\.\.\/shared\/format-usd\.js';$/m.test(domainsCode),
    'views/domains.js imports the shared formatter');
-ok(/^import \{ formatUsdHonest \} from '\.\.\/shared\/format-usd\.js';$/m.test(ingestViewCode),
+ok(/^import \{ (moneyWords, )?formatUsdHonest \} from '\.\.\/shared\/format-usd\.js';$/m.test(ingestViewCode),
    'views/ingest.js imports the shared formatter');
 
 // Neither view may re-grow a local 4dp dollar formatter. This is the

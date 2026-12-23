@@ -2694,7 +2694,7 @@ export const OFFERABLE_MODELS = Object.freeze({
       suitability: 'chat-only',
       note:
         'Google\'s newest Flash. Google answers calls for Flash 3.7 with it. PROMOTIONAL PRICE: $0.75/$3.75 per 1M ' +
-        'tokens until 2026-12-31, then $1.50/$7.50 from 2027-01-01. Not yet tested by The Curator, so it answers in Ask and does not build.',
+        'tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01. Not yet tested by The Curator, so it answers in Ask and does not build.',
     }),
     defineOfferableModel('gemini', {
       id: 'gemini-3.7-flash',

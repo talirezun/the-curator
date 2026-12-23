@@ -2374,7 +2374,7 @@ section('19. Promoted measurements — the fields both pickers summarise from');
   // gemini-3.5-flash-lite while it was chat-only; as the default it carries its
   // measured 12-16 (2026-08-26). The absent case stays exercised by latency,
   // which most entries do not record.
-  ok(noPages.length === 1 && noPages[0].id === 'gemini-3.8-flash', `corpus: ${noPages.length} entry with NO page measurement — Flash 3.8 (v4.24.0), offered for Ask only until a test round passes it`);
+  ok(noPages.length === 1 && noPages[0].e.id === 'gemini-3.8-flash', `corpus: ${noPages.length} entry with NO page measurement — Flash 3.8 (v4.24.0), offered for Ask only until a test round passes it`);
   ok(noLatency.length >= 11, `corpus: ${noLatency.length} entries with NO latency — the common case is represented`);
   for (const { e } of ALL) {
     for (const f of ['outlinePagesLow', 'outlinePagesHigh', 'outlinePagesMedian', 'medianLatencyMs']) {

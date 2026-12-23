@@ -291,9 +291,9 @@ function composer(over = {}) {
   ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerOptionsWords().join() === 'Flash 3.7' &&
     /data-kit-cost="≈ \$0\.0019–\$0\.02"/.test(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' })),
     '★ a picked model is said on Options, with ITS price on the Ask button');
-  ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerOptionsWords().join(' · ') === 'Long · project my-app',
+  ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerOptionsWords().join(' · ') === 'Flash Lite 3.5 · Long · project my-app',
     '★ a length and a project that are set are said on Options');
-  ok(composer().composerOptionsWords().length === 0, 'nothing set: Options alone');
+  ok(composer().composerOptionsWords().join() === 'Flash Lite 3.5', 'nothing set: Options still names the model that answers (v4.24.0)');
   ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText() === 'Flash Lite 3.5 is not available · Flash 3.7 answers',
     '★ a build model serving as the FALLBACK is said, both names');
   ok(composer({ availableProviders: [] }).composerQuietText() === 'Add an API key to ask', 'no key: the line says what to do');
@@ -326,7 +326,7 @@ function composer(over = {}) {
   ok(/id="chat-options-btn"[^>]*aria-expanded="false"[^>]*aria-controls="chat-options"[^>]*><span>Options</.test(shut.row), 'Options is a kit button that says it is shut');
   ok(/><span>Options · Flash 3\.7 · Long</.test(pickers(false, ['Flash 3.7', 'Long']).row), '★ what is not at its default is on the button while the panel is shut');
   const open = pickers(true);
-  ok(['model', 'length:balanced', 'project'].every((x) => open.called.includes(x)) && open.panel.hidden === false && /aria-expanded="true"/.test(open.row), '★ open: the model, the length and the project', JSON.stringify(open.called));
+  ok(/id="chat-model-btn"/.test(open.panel.innerHTML) && ['length:balanced', 'project'].every((x) => open.called.includes(x)) && open.panel.hidden === false && /aria-expanded="true"/.test(open.row), '★ open: the model, the length and the project', JSON.stringify(open.called));
   ok(/role="radiogroup"[^>]*>.*>Short<.*>Balanced<.*>Long</.test(open.panel.innerHTML) && /id="chat-next-line">Runs on Flash Lite 3\.5</.test(open.panel.innerHTML), 'the length is a kit segmented, and the line at the foot says what goes with the question');
 }
 
@@ -374,7 +374,7 @@ section('§7 the reasoning stays shut until it is asked for');
     ['reasoningTailText', 'streamSlotHtml', 'streamShapeKey'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn streamSlotHtml(4000);')(esc, (ms) => Math.round(ms / 1000) + 's', () => '<ring>');
   const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: '', reasoningView: 'hidden' };
-  ok(/reasoningView: 'hidden',/.test(stripJs(extract(CHAT, 'sendCurrentMessage'))), 'SOURCE: a turn starts with the reasoning shut');
+  ok(/reasoningView: isPro\(\) \? 'tail' : 'hidden',/.test(stripJs(extract(CHAT, 'sendCurrentMessage'))), 'SOURCE: a turn starts with the reasoning shut; in Pro it runs in sight (v4.24.0, lost/LIST.md)');
   const shut = slot(rec);
   ok(!/First I look/.test(shut) && /Thinking…/.test(shut) && /chat-think-elapsed/.test(shut) && /data-stream-view="tail"[^>]*aria-expanded="false"[^>]*>Show reasoning</.test(shut), '★ shut: the title, the clock and "Show reasoning"');
   ok(/First I look/.test(slot({ ...rec, reasoningView: 'tail' })) && />Show all</.test(slot({ ...rec, reasoningView: 'tail' })), 'one press: the last lines, and "Show all"');
@@ -390,7 +390,8 @@ section('§8 one version: nothing in Ask asks which mode is on; every task has i
   const dir = join(ROOT, 'src/public/next/views');
   const mine = ['chat.js', 'chat-list.js', 'chat.css', 'chat-list.css', ...readdirSync(join(dir, 'chat')).map((f) => 'chat/' + f)];
   const asks = mine.filter((f) => /\bisPro\b|onProChange|shared\/pro\.js|data-pro\b|data-detail|uiDetail/.test(readFileSync(join(dir, f), 'utf8')));
-  ok(asks.length === 0, '★ no file of Ask reads the switch (' + mine.length + ' files)', asks.join(', '));
+  // v4.24.0 (owner): Pro shows model, length and project in the box, model and time under an answer, and the running thoughts.
+  ok(asks.every((f) => ['chat.js', 'chat/answer-parts.js'].includes(f)), '★ only these two files of Ask read the switch (' + mine.length + ' files)', asks.join(', '));
   const sidebar = extract(CHAT, 'renderSidebar');
   ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New conversation and search');
   ok(/data-src-row=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a cited page opens its page (data-src-row)');

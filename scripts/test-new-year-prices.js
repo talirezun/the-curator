@@ -52,7 +52,7 @@ const D = 'big';
 }
 const use = (model) => writeFileSync(path.join(H.UD, '.curator-config.json'), J({ geminiApiKey: 'zz-fake-gemini-key-for-tests', activeProvider: 'gemini', selectedModels: { gemini: model } }));
 
-for (const model of ['gemini-3.7-flash', 'gemini-3.6-flash']) {
+for (const model of ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash']) {
   use(model);
   const at = async (ms) => {
     set = ms;
@@ -72,12 +72,12 @@ for (const model of ['gemini-3.7-flash', 'gemini-3.6-flash']) {
   ok(twice(a.queue, b.queue), `${model}: what the queue charges`, J([a.queue, b.queue]));
 }
 
-// The page-choosing step: Flash Lite answers (its price does not move), Flash 3.7 chooses.
+// The page-choosing step: Flash Lite answers (its price does not move), Flash 3.8 chooses.
 use('gemini-3.5-flash-lite');
 {
   const ask = async (ms) => { set = ms; const r = await H.post(`/chat/${D}`, { message: 'What do my notes say about kilns?' }); return { r, plan: r.json.read && r.json.read.plan, msg: r.json }; };
   const a = await ask(OLD), b = await ask(NEW);
-  ok(a.plan && a.plan.model === 'gemini-3.7-flash' && a.plan.planner === 'planning', 'PRECONDITION: Flash 3.7 chose the pages', J(a.plan || a.r.text.slice(0, 300)));
+  ok(a.plan && a.plan.model === 'gemini-3.8-flash' && a.plan.planner === 'planning', 'PRECONDITION: Flash 3.8 chose the pages', J(a.plan || a.r.text.slice(0, 300)));
   ok(a.plan && Math.abs(a.plan.priced.costUsd - 0.01125) < 1e-9 && Math.abs(b.plan.priced.costUsd - 0.0225) < 1e-9, '★ choosing the pages is booked at the new price', J([a.plan && a.plan.priced, b.plan && b.plan.priced]));
   set = NEW;
   const id = a.msg.conversationId || a.msg.id;
@@ -90,7 +90,7 @@ use('gemini-3.5-flash-lite');
   const open = withDatedPrices((await H.get('/config/api-keys')).json);
   const row = (m) => open.offerable.gemini.find((x) => x.id === m);
   const price = (m) => (u) => answerCostUsd(row(m), 'gemini', u);
-  const step1 = () => { const plan = { planned: true, provider: 'gemini', planEntry: row('gemini-3.7-flash'), planPrice: price('gemini-3.7-flash') };
+  const step1 = () => { const plan = { planned: true, provider: 'gemini', planEntry: row('gemini-3.8-flash'), planPrice: price('gemini-3.8-flash') };
     const both = typicalAnswerRange(row('gemini-3.5-flash-lite'), price('gemini-3.5-flash-lite'), plan), one = typicalAnswerRange(row('gemini-3.5-flash-lite'), price('gemini-3.5-flash-lite'));
     return { choose: both.high - one.high, answer: one.high }; };
   const home = () => askButton(open, {}, { planned: true }).paid.high;

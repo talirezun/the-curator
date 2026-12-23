@@ -87,7 +87,7 @@ export function aiTab(h) {
   function fallbackHtml(fb) {
     if (!fb || !fb.usingModel) return '';
     return kitNotice({ tone: 'attention', title: 'Another model stands in',
-      line: (fb.requestedModel || 'Your model') + ' does not answer, so ' + fb.usingModel + ' does its work. It costs ' + (fb.costTier === 'similar' ? 'the same or less.' : 'more, or its price is not known here.') });
+      line: (fb.requestedModel || 'Your model') + ' does not answer, so ' + fb.usingModel + ' does its work. It costs ' + (fb.costTier === 'similar' ? 'the same or less.' : 'more, or its price is not known here.') + ' It goes back by itself when yours answers again. Check for updates in General.' });
   }
   function spendingHtml() {
     const s = S();
@@ -117,7 +117,7 @@ export function aiTab(h) {
       group('stg-model', 'Your models', modelsCardHtml(own)) +
       group('stg-keys', 'Your keys', activationHtml() + '<div class="stg-card" data-stg-providers>' +
         KEY_ROWS.map((p) => (s.stgKeyOpen === p.id || s.keysBusy === p.id ? keyOpenHtml(p, k, cross) : keyRowHtml(p, k))).join('') + '</div>' +
-        '<p class="mdl-foot stg-ai-note">' + icon('lock', { size: 14 }) + ' ' + esc(lock) + '</p>' + h.verifyHtml()) +
+        '<p class="mdl-foot mdl-lock">' + icon('lock', { size: 14 }) + ' ' + esc(lock) + '</p>' + h.verifyHtml()) +
       (spending ? group('stg-spending', 'Spending', spending) : '');
   }
 

@@ -615,7 +615,7 @@ const E = {
     points: [
       { icon: 'check', text: 'Nothing to set per job: one choice covers them all.' },
       { icon: 'refresh', text: 'A model from another provider makes that provider the active one.' },
-      { icon: 'search', text: '**Ask** is separate: pick any model per message, in the composer.' },
+      { icon: 'search', text: '**Ask** has a model of its own: Options in Ask.' },
     ],
     guide: { key: 'settings.build', heading: 'Your AI model' },
   },

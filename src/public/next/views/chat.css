@@ -923,6 +923,9 @@
 }
 .chat-composer-notice button { flex: none; margin-left: auto; white-space: nowrap; }
 
+/* What stands over the box (a model that is gone, "Try once") has the box's own edges. */
+#chat-composer-notice { max-width: 780px; width: 100%; margin: 0 auto; }
+#chat-composer-notice:not(:empty) { margin-bottom: var(--space-4); }
 .chat-composer {
   max-width: 780px;
   margin: 0 auto;

@@ -42,7 +42,7 @@ import { fileURLToPath } from 'node:url';
 import * as LIST from '../src/public/next/views/chat-list.js';
 import { handedAskLine, priceKey } from '../src/public/next/views/chat/model.js';
 import { identitySlotClass } from '../src/public/next/shared/sidebar.js';
-import { modelMenuFootHtml } from '../src/public/next/shared/model-row.js';
+import { CHOOSER_WORDS } from '../src/public/next/shared/model-chooser.js';
 import { EXPLAINERS } from '../src/public/next/shared/explainers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -478,10 +478,7 @@ section('§6b  A question handed over by Home (v4.23.0): asked once, at the pric
 section('§7  The model pick is said to be remembered');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const foot = modelMenuFootHtml({});
-  ok(/Your pick is remembered for every new conversation on this computer/.test(foot), 'the composer model menu\'s foot line says so');
-  const pts = (EXPLAINERS['settings.chat'].points || []).map((p) => p.text).join(' ');
-  ok(/remembers your pick for every new conversation on this computer/.test(pts), 'the Settings › Ask ⓘ says so');
+  ok(/Kept for every new question on this computer/.test(CHOOSER_WORDS.ask.foot), 'the list\'s foot line says so');
 }
 
 console.log(`\n${'─'.repeat(60)}\nPassed: ${passed}   Failed: ${failed}`);

@@ -5345,7 +5345,7 @@ function composerPrimaryButtonHtml(busy) {
       attrs: { 'data-send-stop': '', 'aria-keyshortcuts': 'Escape', ...(choosing ? { 'data-planning': '' } : {}) },
       ...(choosing ? { title: PLAN_WORDS.choosing } : {}) });
   }
-  let range = nextAnswerPriceRange();
+  let range = goneNow() ? null : nextAnswerPriceRange(); // gone: the press opens the list, it buys nothing
   // "Try once" waits for this question: the second model's price is on the same button.
   if (state.tryNext && Number.isFinite(state.tryNext.usd)) range = { low: range && range.low || 0, high: (range && range.high || 0) + state.tryNext.usd, note: 'Two models answer: your own and ' + state.tryNext.label };
   const paid = range === 'free' ? { usd: 0 }
@@ -5358,7 +5358,7 @@ function composerPrimaryButtonHtml(busy) {
   try {
     if (paid) return button({ kind: 'primary', size: 'md', label: 'Ask', paid, id: 'chat-send-btn', attrs, ...(twoCalls ? { title: range.note } : {}) });
   } catch { /* an unreadable price is said in words below */ }
-  return button({ kind: 'primary', size: 'md', label: known ? 'Ask · price not published' : 'Ask', id: 'chat-send-btn', attrs });
+  return button({ kind: 'primary', size: 'md', label: known && !goneNow() ? 'Ask · price not published' : 'Ask', id: 'chat-send-btn', attrs });
 }
 
 /** While step 1 runs (frames `planning` → `plan`) the Stop button carries the state in place. */
@@ -7579,7 +7579,7 @@ function setOptionsOpen(open) {
 /** What the Options button says besides its name: every option not at its default. */
 function composerOptionsWords() {
   const next = nextAnswerModel();
-  return optionsWords({ modelLabel: next.label, modelPicked: next.picked, style: state.responseStyle, project: state.activeProject || null });
+  return optionsWords({ modelLabel: goneNow() ? 'choose a model' : next.label, modelPicked: next.picked, style: state.responseStyle, project: state.activeProject || null });
 }
 function patchOptionsButton() {
   const btn = document.getElementById('chat-options-btn');

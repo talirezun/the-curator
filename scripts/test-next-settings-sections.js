@@ -199,10 +199,6 @@ const REAL = [
   // lifted rather than stubbed because G3 measures the lede block ③ paints
   // and G3b measures the gap above its body — both of which `settingsBlock`
   // emits from arguments these functions supply.
-  // v3.72.1 (truth audit F7): the scan-limits hint reads the default and its
-  // price off the route; formatTokenCount groups the figure.
-  extractFunction(src, 'scanCeilingHint'),
-  extractFunction(src, 'formatTokenCount'),
 ].join('\n');
 
 // The module's own refusal sentence, read from the source (not retyped here).

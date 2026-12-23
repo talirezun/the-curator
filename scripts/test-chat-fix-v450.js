@@ -363,9 +363,9 @@ section('§M5 the audit\'s unpinned guards');
     // v4.19.1 (a36ed9c1): the line is drawn by chat/page.js quietLineInner (its "add a key" words are a door to Setup).
     P.quietLineInner);
   pick('my-app');
-  ok(label.textContent === 'Options · project my-app', '★ picking a project is said on Options at once (D1)', label.textContent);
+  ok(label.textContent === 'Options · Flash Lite 3.5 · project my-app', '★ picking a project is said on Options at once (D1)', label.textContent);
   pick(null);
-  ok(label.textContent === 'Options', '…and "No project" takes it back out');
+  ok(label.textContent === 'Options · Flash Lite 3.5', '…and "No project" takes it back out');
 
   // (d) the stored `read` is always normalised.
   const dirty = { intent: 'synthesis', pages: 3, pageChars: 900, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: false,
@@ -381,19 +381,8 @@ section('§m the minors');
 // ═════════════════════════════════════════════════════════════════════════
 {
   // 1. a dialog closing falls back to Options, then the composer (the model's picker is drawn only while Options is open).
-  const close = (present) => {
-    const els = {};
-    const doc = { body: { id: 'body' }, activeElement: null, getElementById: (id) => els[id] || null };
-    for (const id of present) els[id] = { id, disabled: false, focus() { doc.activeElement = this; } };
-    const root = { parentNode: { removeChild() {} } };
-    const fn = new Function('document', 'clearTimeout', 'browseState',
-      'let browseUi = browseState; let browseRefreshTimer = null;\n' + extract(CHAT, 'closeBrowseDialog') + '\nreturn closeBrowseDialog;')(doc, () => {}, { root, restoreFocusTo: 'chat-model-lb' });
-    fn();
-    return doc.activeElement && doc.activeElement.id;
-  };
-  ok(close(['chat-input']) === 'chat-input', '★ 1. Ask again → Esc: focus lands on the composer, never <body>');
-  ok(close(['chat-options-btn', 'chat-input']) === 'chat-options-btn', '★ 1. …on Options while it is shut');
-  ok(close(['chat-model-lb', 'chat-options-btn', 'chat-input']) === 'chat-model-lb', '1. …on the Model picker while Options is open');
+  // 1. Ask again → Esc: the list is the shell's drawer now (v4.24.0), which gives focus back to `returnFocusTo`.
+  ok(/again: true,\s*returnFocusTo: 'chat-input'/.test(CHAT), '★ 1. Ask again → Esc: focus goes to the composer, never <body>');
   // 1. the busy paint never drops a focused composer to <body>.
   const busy = (at, on) => {
     const doc = { activeElement: null, body: { id: 'body' } };
