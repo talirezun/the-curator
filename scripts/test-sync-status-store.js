@@ -152,23 +152,29 @@ section('§5 the subscribers and the re-read after a run (fix round 1, audit F3 
 {
   const homeJs = read('src/public/next/views/home.js');
   const syncJs = read('src/public/next/views/sync.js');
+  const HM = await import('../src/public/next/views/home/model.js');
+  // What Home keeps beside the status: which parts were read.
+  const READ = { missing: [], known: ['backup'], projects: [], presence: null };
   // Home's subscriber: a reading someone else asked for repaints Home.
   const H = new Function('HM', `
-    let homeCache = { sync: { configured: true, changesCount: 20 } }; let painted = true; let myToken = 1; const paints = []; let homeNeeds = null;
+    let homeCache = { ...arguments[1], sync: { configured: true, changesCount: 20 } }; let painted = true; let myToken = 1; const paints = []; let homeNeeds = null;
     const isCurrentMount = (t) => t === 1; const setHomeNeedsCount = (n) => { homeNeeds = n; }; const paint = () => { paints.push(homeCache.sync.changesCount); };
+    ${extractFunction(homeJs, 'withSync')}
     ${extractFunction(homeJs, 'onHomeSyncStatus')}
-    return { onHomeSyncStatus, paints, cache: () => homeCache, setPainted: (v) => { painted = v; } };`)({ homeNeeds: () => [] });
+    return { onHomeSyncStatus, paints, cache: () => homeCache, setPainted: (v) => { painted = v; } };`)(HM, READ);
   H.onHomeSyncStatus({ origin: 'rail', ok: true, data: { configured: true, changesCount: 44 } });
   ok(H.cache().sync.changesCount === 44 && H.paints.join() === '44', 'F4: Home repaints from a reading the RAIL asked for (44)', JSON.stringify(H.paints));
   H.onHomeSyncStatus({ origin: 'rail', ok: false, data: null });
   ok(H.cache().sync.changesCount === 44 && H.paints.length === 1, 'a failed reading never repaints Home with nothing');
   // F3: newest wins on Home — its early reading never overwrites a newer store reading.
-  const N = new Function(`
+  const N = new Function('HM', `
     let latest = null; const lastSyncStatus = () => latest;
+    ${extractFunction(homeJs, 'withSync')}
     ${extractFunction(homeJs, 'withNewestSync')}
-    return { withNewestSync, set: (r) => { latest = r; } };`)();
+    return { withNewestSync, set: (r) => { latest = r; } };`)(HM);
   N.set({ ok: true, data: { configured: true, changesCount: 44 }, seq: 9 });
-  ok(N.withNewestSync({ sync: { configured: true, changesCount: 20 }, x: 1 }).sync.changesCount === 44, 'F3: Home takes the store’s newer 44 over its own early 20');
+  ok(N.withNewestSync({ ...READ, missing: ['backup'], sync: { configured: true, changesCount: 20 }, x: 1 }).sync.changesCount === 44, 'F3: Home takes the store’s newer 44 over its own early 20');
+  ok(N.withNewestSync({ ...READ, missing: ['backup', 'team'], sync: null }).missing.join() === 'team', '★ v4.23.0: a status that landed is Backup read: Home no longer says it could not be');
   N.set(null);
   ok(N.withNewestSync({ sync: { configured: true, changesCount: 20 } }).sync.changesCount === 20, 'F3 control: with no store reading, Home keeps its own');
   // Backup's subscriber: the page takes a reading the rail or Home asked for.
