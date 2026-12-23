@@ -76,9 +76,8 @@ try {
   // §5
   const { __setDomainsDirOverride } = await import('../src/brain/config.js'); __setDomainsDirOverride(domains);
   const ws = await import('../src/brain/working-state.js');
-  await ws.saveWorkingState({ domain: 'museum', project: 'exhibit-site', scope: 'claude', harness: 'Claude Code', body: '## Where it stands\nx' }).catch(() => null);
+  await ws.createProject('museum', 'exhibit-site', {});
   const R = await import('../src/routes/continue.js');
-  if (!await ws.projectIsListed('museum', 'exhibit-site')) mkdirSync(path.join(domains, 'museum', 'state', 'exhibit-site'), { recursive: true });
   R.__setContinueFactsForTest(async () => ({ ...facts, folderPath: '/work/exhibit-site' }));
   L.__setAgentLinksForTest({ platform: 'darwin', run: async (file, args) => { ran.push([file, args]); return { ok: true, out: '' }; } }); ran.length = 0;
   const app = express(); app.use(express.json()); app.use('/api/continue', R.default);

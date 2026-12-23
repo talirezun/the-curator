@@ -27,6 +27,7 @@ import teamRouter, { settleAfterCheck } from './routes/team.js';
 import glanceRouter from './routes/glance.js';
 import workRouter from './routes/work.js';
 import continueRouter from './routes/continue.js';
+import agentProofRouter from './routes/agent-proof.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -288,6 +289,8 @@ app.use('/api/glance', glanceRouter);
 app.use('/api/work', workRouter);
 // v4.24.0: "Continue…". Its one POST opens another program, so it asks for the app's own Origin AND a ticket only the app's page can read.
 app.use('/api/continue', continueRouter);
+// v4.24.0: did the agent that was just connected read the brain? Read from the usage log; writes nothing.
+app.use('/api/agent-proof', agentProofRouter);
 // Get updates can bring what a Team project needs: when one ends, the app's one
 // travel tick looks at once instead of at its next turn.
 app.use('/api/sharedbrain', (req, res, next) => {
