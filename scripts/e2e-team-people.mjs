@@ -386,7 +386,7 @@ try {
     // v4.23.0: Home no longer draws who works where; a person's part stands on the project's board.
     await TC.visitProject(page, W, a);
     const asOf = await page.evaluate(() => [...document.querySelectorAll('[id^="prj-person-"]')].map((n) => (n.closest('tr, li, .prj-person') || n).textContent.replace(/\s+/g, ' ')).join(' | '));
-    step('the project says how old Ben’s part is', /Ben Ito/.test(asOf) && /(7 days|1 week|a week) ago/.test(asOf), asOf);
+    step('the project says how old Ben’s part is', /Ben Ito[^|]*(7 days|1 week|a week)/.test(asOf), asOf);
     await snap('12-a-week-later');
     await delay(70_000);
     await W.start(ben);
