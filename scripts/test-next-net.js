@@ -378,29 +378,7 @@ section('§5 the converted views, executed (Settings › Verify AI connection, P
   await v2.onVerifyAiConfirm(1);
   ok(state.live && state.live.ok === false && state.live.error === UNREACHABLE, 'server gone mid-press → the server-unreachable sentence', state.live && state.live.error);
 
-  // Providers & keys › Save, refused by a server with a raw fs error (older server).
-  const save = lift(['readSkippedActivation', 'classifyActivationOutcome', 'markSystemCheckStale', 'onSaveKey'].filter((n) => functionSource(SETTINGS, n)), {
-    ...env,
-    document: { getElementById: () => ({ value: 'sk-ant-FAKE-NOT-REAL-KEY-00000' }) },
-    fetch: async () => new Response(JSON.stringify({ error: "EACCES: permission denied, open '/Users/a/.curator-config.json'" }), { status: 500 }),
-  });
-  state.keysActionError = null;
-  await save.onSaveKey('anthropic', 1);
-  ok(typeof state.keysActionError === 'string' && /didn't let The Curator use a file it needs \(\.curator-config\.json\)/.test(state.keysActionError),
-    'Save key: a raw EACCES becomes the plain sentence, naming only the file', state.keysActionError);
-  ok(/EACCES/.test(errorDetailOf(state.keysActionError)) && !/\/Users\/a/.test(errorDetailOf(state.keysActionError)),
-    '…with the raw text as its detail, home folder removed', errorDetailOf(state.keysActionError));
-  // (renderProviders needs the whole model picker in its sandbox; that suite,
-  // test-next-model-picker.js, runs it with errorDetailHtml injected.)
-  ok(/tx-error-detail/.test(errorDetailHtml(state.keysActionError)), '…which renders as the visible detail line under it');
-  // A deliberate refusal from the route passes through unchanged.
-  const save2 = lift(['readSkippedActivation', 'classifyActivationOutcome', 'markSystemCheckStale', 'onSaveKey'].filter((n) => functionSource(SETTINGS, n)), {
-    ...env,
-    document: { getElementById: () => ({ value: 'x' }) },
-    fetch: async () => new Response(JSON.stringify({ error: 'That does not look like an Anthropic key.' }), { status: 400 }),
-  });
-  await save2.onSaveKey('anthropic', 1);
-  ok(state.keysActionError === 'That does not look like an Anthropic key.', 'Save key: a written refusal passes through unchanged', state.keysActionError);
+  // A refused key save (raw EACCES → the sentence): test-settings-behaviour.js §F, on the real tab (v4.24.0).
 }
 
 section('§ v3.99.2 audit: the browser half');

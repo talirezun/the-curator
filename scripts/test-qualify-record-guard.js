@@ -108,7 +108,7 @@ function ok(cond, label) {
 }
 function section(t) { console.log(`\n${t}`); }
 
-const MODEL = 'z-ai/glm-4.7';
+const MODEL = 'z-ai/glm-9-fixture';
 const spec = (id, over = {}) => Object.assign({
   id, label: id, suitability: 'chat-only', maxOutput: 131072, contextWindow: 204800,
   thinks: false, tokenizerFactor: 1, note: 'admitted from the live catalogue',

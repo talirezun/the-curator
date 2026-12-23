@@ -174,7 +174,7 @@ export function typicalRangeText(range) {
 export function optionsWords(o) {
   const x = o || {};
   const out = [];
-  if (x.modelPicked && x.modelLabel) out.push(x.modelLabel);
+  if (x.modelLabel) out.push(x.modelLabel); // v4.24.0: the button always says which model answers
   if (STYLE_ORDER.includes(x.style) && x.style !== DEFAULT_STYLE) out.push(STYLE_WORDS[x.style]);
   if (typeof x.project === 'string' && x.project) out.push('project ' + x.project);
   return out;

@@ -79,16 +79,14 @@ const escapeHtml = (s) => String(s === undefined || s === null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 // One sandbox over the real settings.js functions this suite drives.
-const FNS = ['browseBandPass', 'formatIsoDay', 'formatSyncedAt', 'formatModelPrice', 'providerLabel',
-  'priceAsOfText', 'livePriceText', 'renderQuickSummary', 'markSystemCheckStale', 'setLiveRunsOn',
+const FNS = ['renderQuickSummary', 'markSystemCheckStale', 'setLiveRunsOn',
   'openLiveConfirm',
-  'onSaveDefaultDomain', 'scanCeilingHint', 'formatTokenCount', 'renderHealthLimits'];
-const CONSTS = ['MODEL_PRICE_BANDS', 'SETTINGS_SECTIONS',
-  'SCAN_LIMIT_REFUSAL'];
+  'onSaveDefaultDomain'];
+const CONSTS = ['SETTINGS_SECTIONS'];
 const state = {};
 const H = { fetches: [], renders: 0, acrossLoads: [], fetchImpl: null };
 const INJECT = {
-  escapeHtml, state, formatPricePerM,
+  escapeHtml, state,
   formatAge: (await import('../src/public/next/shared/age.js')).formatAge,
   formatUsdHonest: (await import('../src/public/next/shared/format-usd.js')).formatUsdHonest,
   icon: (n) => `<i data-icon="${n}"></i>`,
@@ -126,87 +124,6 @@ const body = CONSTS.map((c) => extractConst(settings, c)).join('\n') + '\n' +
 const S = new Function(...names, body)(...names.map((n) => INJECT[n]));
 
 // ─────────────────────────────────────────────────────────────────────────
-section('§1. The price bands are contiguous and say what they measure [F6, tray F3]');
-{
-  const priced = S.MODEL_PRICE_BANDS.filter(([id, , pred]) => pred && id !== 'free');
-  const grid = [0.001, 0.017, 0.1999, 0.2, 0.5, 0.9999, 1, 1.5, 2, 2.9999, 3, 5, 15];
-  const misses = [], doubles = [];
-  for (const input of grid) {
-    const hits = priced.filter(([id]) => S.browseBandPass({ input, free: false }, id)).map(([id]) => id);
-    if (hits.length === 0) misses.push(input);
-    if (hits.length > 1) doubles.push(input + '→' + hits.join('+'));
-  }
-  ok(misses.length === 0, '★ every positive input price lands in a band — $1.50 and $2 included [the "$0.20–$1 · $3 and up" hole reds here]' +
-    (misses.length ? ` — IN NO BAND: ${misses.join(', ')}` : ''));
-  ok(doubles.length === 0, '…and in exactly ONE, so the band counts add up to the total' +
-    (doubles.length ? ` — IN TWO: ${doubles.join(', ')}` : ''));
-  ok(S.MODEL_PRICE_BANDS.some(([id, label]) => id === 'upper' && label === '$1–$3'), 'a "$1–$3" band exists');
-  ok(S.browseBandPass({ input: 2, free: false }, 'upper') && !S.browseBandPass({ input: 2, free: false }, 'high'),
-    'claude-sonnet-5 ($2) is in $1–$3, not in "$3 and up"');
-  ok(/aria-label="Input price per 1M tokens"/.test(settings) && /browse-seg-caption">Input price per 1M tokens</.test(settings),
-    'the band group is labelled "Input price per 1M tokens", visibly and for a screen reader');
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-section('§2. A hand-priced row is dated, and says when OpenRouter\'s list disagrees [F3, F4]');
-{
-  const base = { id: 'upstage/solar-pro4', provider: 'openrouter', input: 0.09, output: 0.36,
-    standardInput: 0.09, standardOutput: 0.36, priceAsOf: '2026-09-25', measuredOn: '2026-08-27' };
-  eq(S.priceAsOfText(base), 'price checked 25 Sep 2026 · measured 27 Aug 2026',
-    '★ the row states the day the price was checked and the day the model was measured [F4]');
-  eq(S.priceAsOfText({ id: 'x', free: true, priceAsOf: '2026-09-25', measuredOn: '' }), '',
-    'a free row claims no price date');
-  eq(S.priceAsOfText({ id: 'fetched/x' }), '', 'a fetched row (no dates) states none');
-
-  eq(S.livePriceText(Object.assign({}, base, { livePriceDiffers: null, livePrice: null })), '',
-    '★ NOT COMPARED says nothing — never "matches"');
-  eq(S.livePriceText(Object.assign({}, base, { livePriceDiffers: false,
-    livePrice: { input: 0.09, output: 0.36, listedAt: '2026-09-25T09:00:00Z' } })), '', 'a matching list says nothing');
-  const upText = S.livePriceText(Object.assign({}, base, { livePriceDiffers: true,
-    livePrice: { input: 0.27, output: 1.08, listedAt: '2026-09-25T09:00:00Z' } }));
-  ok(upText.startsWith('OpenRouter now lists $0.27 in · $1.08 out'), `★ an upward repricing is stated with the live figure — "${upText.slice(0, 60)}…" [F3]`);
-  ok(/estimates use the higher of each/.test(upText), '…and says estimates now use it');
-  const downText = S.livePriceText(Object.assign({}, base, { id: 'z-ai/glm-5.3-flash', input: 0.045, output: 0.14,
-    standardInput: 0.045, standardOutput: 0.14, livePriceDiffers: true,
-    livePrice: { input: 0.03, output: 0.1, listedAt: '2026-09-25T09:00:00Z' } }));
-  ok(/below the checked price/.test(downText) && /until a bill confirms/.test(downText),
-    'a downward headline is stated too, and says it is not used until a bill confirms it');
-  ok(S.formatModelPrice(0.075, 0.25) === '$0.075 in · $0.25 out',
-    '★ Settings prints a rate EXACTLY, with the formatter Chat uses — $0.075, not "$0.08"');
-}
-
-// ─────────────────────────────────────────────────────────────────────────
-section('§3. The scan-limits hint states the default and its price from the route [F7, tray F4]');
-{
-  // The route's real payload: config.js's DEFAULT_AI_HEALTH, priced by the
-  // scan's own describeHealthRun on the model in force (a fixture of that
-  // shape here; test-model-price-truth.js is the brain half).
-  const { DEFAULT_AI_HEALTH } = await import('../src/brain/config.js');
-  const ro = { needsKey: false, modelLabel: 'Flash Lite 2.5', free: false, usdHigh: 0.044 };
-  Object.assign(state, { aiHealthError: null,
-    aiHealth: { costCeilingTokens: 300000, semanticDupeMaxPairs: 500, defaults: { ...DEFAULT_AI_HEALTH }, defaultRunsOn: ro },
-    costCeilingInput: '300000', maxPairsInput: '500', scanLimitsValidationError: null,
-    aiHealthSaving: false, aiHealthSaved: false });
-  const html = S.renderHealthLimits();
-  const grouped = String(DEFAULT_AI_HEALTH.costCeilingTokens).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  ok(html.includes('Default ' + grouped),
-    `★ the default shown IS config.js's DEFAULT_AI_HEALTH (${grouped}) — no second copy [F7: a typed "50,000" reds here]`);
-  ok(!/50,000/.test(html) || DEFAULT_AI_HEALTH.costCeilingTokens === 50000, 'no stale 50,000 survives beside a different constant');
-  ok(html.includes('≈ $0.04 on Flash Lite 2.5, the model that builds your knowledge'),
-    '★ the dollar figure is the route\'s price for the model in force, marked ≈ — never "$0.01 on Gemini Flash Lite"');
-  ok(!/Gemini Flash Lite/.test(html), 'the one-model literal is gone');
-  ok(html.includes('Default ' + DEFAULT_AI_HEALTH.semanticDupeMaxPairs + '.'), 'the pair cap\'s default comes off the same payload');
-  ok(/AI duplicate scan/.test(html) && !/Ask AI scans/.test(html),
-    '★ the lede names the ONE scan the ceiling governs, not every Ask AI scan');
-  ok(/value="300000"/.test(html), 'CONTROL: the value in force (the user\'s own 300,000) is in the input');
-  eq(S.scanCeilingHint({ defaults: DEFAULT_AI_HEALTH, defaultRunsOn: { needsKey: true } }),
-    'Estimated input and output tokens together. Default ' + grouped + '.', 'with no key, the default and no price');
-  ok(/free on X/.test(S.scanCeilingHint({ defaults: DEFAULT_AI_HEALTH, defaultRunsOn: { modelLabel: 'X', free: true } })),
-    'a free build model says free, never $0.00');
-  eq(S.scanCeilingHint({}), 'Estimated input and output tokens together.', 'an older server (no defaults) drops the clause — never guessed');
-}
-
-// ─────────────────────────────────────────────────────────────────────────
 section('§4. The Verify confirm re-reads its model; old check results say they are stale [F8]');
 {
   H.fetches.length = 0;
@@ -231,9 +148,8 @@ section('§4. The Verify confirm re-reads its model; old check results say they 
   const stale = S.renderQuickSummary(state.quick);
   ok(/Checked before your last provider, key or model change/.test(stale),
     '★ after a key / provider / model change the old rows SAY they predate it');
-  for (const fn of ['onSaveKey', 'onDisconnect', 'onSetActive', 'onPickBuildModel']) {
-    ok(/markSystemCheckStale\(\)/.test(extractFunction(settings, fn)), `${fn} marks the check stale on success`);
-  }
+  const tab = readFileSync(new URL('../src/public/next/views/settings/ai-tab.js', import.meta.url), 'utf8');
+  ok(/keysChanged: markSystemCheckStale/.test(settings) && (tab.match(/h\.keysChanged\(\)/g) || []).length === 4, 'a key action, a picked model, a taken suggestion and a press in a model’s notice each mark the check stale (views/settings/ai-tab.js)');
 }
 
 // ─────────────────────────────────────────────────────────────────────────

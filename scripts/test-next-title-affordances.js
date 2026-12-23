@@ -287,13 +287,6 @@ section('§4  THE CONVERTED SITES — named, on top of the class guard');
   const s = sourceOf['settings.js'], d = sourceOf['domains.js'],
         sh = sourceOf['shared.js'], ing = sourceOf['ingest.js'];
 
-  ok('settings: the build-lane chip’s meaning is behind a mark, not on the <span>',
-    s.includes("explainerMark('settings-build-chip-info', 'settings.measured')") &&
-    !/model-badge model-measured ' \+ escapeHtml\(chip\.cls\) \+ '" title=/.test(s));
-  // v3.71.1: the nomodels ⓘ is CUT — the visible span states the consequence
-  // itself, and no mark renders for it.
-  ok('settings: "no models yet" states its consequence as VISIBLE text',
-    s.includes('<span class="mono provider-state provider-state-muted">no models yet — cannot be active</span>'));
   ok('settings: ...and no settings-nomodels-info mark renders any more',
     !stripComments(s).includes('settings-nomodels-info'));
   ok('settings: ...and that reason is no longer a title= on the <span>',

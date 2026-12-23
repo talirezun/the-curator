@@ -80,6 +80,7 @@
  *       painted), and the outer-ring rule survives into the stream.
  */
 
+import './test-helpers/ask-model-globals.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -511,8 +512,9 @@ section('§6  Stop is still the way out of a long wait');
 
   // §6b CLASS SCAN, labelled as one: aborting from anywhere but the Stop
   // handler would turn "navigate away" into "destroy the paid answer".
+  // (v4.24.0: the second one is dropTrial's, which stops the unsaved second answer of "Try once", never a turn.)
   const abortSites = (chatSrc.match(/\.abort\(/g) || []).length;
-  ok(abortSites === 1, `§6b source scan: exactly one \`.abort(\` call site in Ask.js (found ${abortSites})`);
+  ok(abortSites === 2 && /function dropTrial\(\) \{ if \(trialAbort\) \{ trialAbort\.abort\(\);/.test(chatSrc) && (chatSrc.match(/sendAbort\.controller\.abort\(/g) || []).length === 1, `§6b source scan: exactly one call site aborts a turn (found ${abortSites} in all)`);
   ok(/function cancelCurrentSend[\s\S]{0,900}?\.abort\(/.test(chatSrc),
     '§6b source scan: that one call site is inside cancelCurrentSend, the Stop handler');
 }

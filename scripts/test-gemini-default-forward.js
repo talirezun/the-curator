@@ -68,7 +68,8 @@ for (const id of [OLD_LITE, OLD_FLASH]) {
 }
 
 console.log('§3 the chain escalates FORWARD from the default, every rung priced and build-lane');
-const chain = FALLBACK_CHAINS.gemini;
+// What is walked in the app: a name answered by a model nobody tested for building is no rung (v4.24.0, money audit F5).
+const chain = FALLBACK_CHAINS.gemini.filter((id) => id !== 'gemini-3.7-flash' || llm.isBuildLaneModel('gemini', 'gemini-3.8-flash'));
 ok(chain.length >= 1, 'the chain is not empty');
 ok(!chain.includes(NEW_LITE), 'it does not repeat the default');
 ok(!chain.includes('gemini-3.1-flash-lite'), 'the OLDER 3.1 Lite is not a rung (it silently served 2.5 users)');
@@ -79,17 +80,13 @@ for (const id of chain) {
   ok(gen(id) > gen(NEW_LITE), `${id} is a NEWER generation than the default`);
 }
 
-console.log('§4 a stored 2.5 pick moves forward, with a note that names the price');
+console.log('§4 a stored 2.5 pick: the same price moves forward with a note; a dearer one is asked first (v4.24.0, owner decision 8)');
 useConfig({ geminiApiKey: FAKE_G, activeProvider: 'gemini', selectedModels: { gemini: OLD_LITE } });
-ok(llm.getProviderInfo().model === NEW_LITE, 'READ side: before any rewrite, a 2.5 Lite pick resolves to 3.5 Lite');
-let notes = llm.migrateRetiredModelSelections(new Date('2026-11-07T12:00:00Z'));
-ok(notes.length === 1 && notes[0].from === OLD_LITE && notes[0].to === NEW_LITE, 'WRITE side: one migration, 2.5 Lite → 3.5 Lite');
-ok(config.getSelectedModel('gemini') === NEW_LITE, 'the stored pick names the successor');
-ok(/Flash Lite 2\.5/.test(notes[0].text) && /Flash Lite 3\.5/.test(notes[0].text), 'the note names both models');
-ok(notes[0].text.includes('$0.30') && notes[0].text.includes('$2.50') && notes[0].text.includes('$0.10') && notes[0].text.includes('$0.40'),
-  'the note states the new AND the old price — no silent price change');
-ok(config.getModelMigrationNotes().length === 1, 'the note is persisted for the app to show');
-ok(llm.migrateRetiredModelSelections().length === 0, 'idempotent: a second run changes nothing');
+let notes = llm.migrateRetiredModelSelections(new Date('2026-11-07T12:00:00Z')).filter((n) => n.from === OLD_LITE && n.lane === 'build');
+ok(notes.length === 0 && config.getSelectedModel('gemini') === OLD_LITE, '★ 2.5 Lite at $0.10/$0.40 is not moved to 3.5 Lite at $0.30/$2.50');
+ok(llm.getProviderInfo().model === OLD_LITE && llm.modelNeedsAnswer('gemini', OLD_LITE), 'it stands as the model that is gone, until the person chooses');
+let refused = null; try { await llm.generateText('s', 'u', 10); } catch (e) { refused = e; }
+ok(refused && refused.curatorModelGone, '★ and nothing is sent on it', refused && refused.message);
 
 useConfig({ geminiApiKey: FAKE_G, activeProvider: 'gemini', selectedModels: { gemini: OLD_FLASH } });
 notes = llm.migrateRetiredModelSelections();

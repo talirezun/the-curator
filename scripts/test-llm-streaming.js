@@ -266,7 +266,7 @@ section('2. onDelta ABSENT ⇒ the transport is byte-identical (the headline pro
   const rA = await run(__setOpenRouterAdapterFactory, orDouble, { opts: { provider: 'openrouter' } });
   ok(rA.ok, '[UNCHANGED] OpenRouter call succeeds with no onDelta');
   eq(Object.keys(seenParams[0]).sort().join(','),
-    'maxTokens,model,responseFormat,signal,systemPrompt,userPrompt',
+    'limits,maxTokens,model,responseFormat,signal,systemPrompt,userPrompt',
     '[UNCHANGED] adapter params gain NO stream/onDelta keys when not streaming');
   ok(!('stream' in seenParams[0]), '[UNCHANGED] `stream` is absent, not present-and-false');
 
@@ -425,7 +425,7 @@ section('4. COMMIT-AT-FIRST-DELTA — both readers, and the ladders still intact
     const r = await run(__setAnthropicClientFactory, anthropicDouble(() => ({ throws: E404() }), log),
       { opts: { provider: 'anthropic' } });
     ok(!r.ok, 'a 404 on every rung still fails');
-    ok(log.calls.length === 1 + FALLBACK_CHAINS.anthropic.filter(m => m !== log.calls[0].model).length,
+    ok(log.calls.length > 1 && log.calls.length === 1 + __testing.fallbackRungsFor('anthropic', log.calls[0].model).filter(m => m !== log.calls[0].model).length,
       `[UNCHANGED] every rung was tried (${log.calls.length} calls) — the gate is inert without onDelta`);
   }
 }

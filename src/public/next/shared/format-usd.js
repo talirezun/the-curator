@@ -46,6 +46,20 @@
  */
 
 /**
+ * THE ONE PRICE (v4.24.0): the high end of an estimate, in whole cents, rounded UP, so it is
+ * never below the figure behind it: "5 ¢", "$1.67". Read by the server's list of models
+ * (src/brain/model-choice.js) and by Add. null = no figure.
+ */
+export function centsUp(usd) {
+  if (typeof usd !== 'number' || !Number.isFinite(usd) || usd < 0) return null;
+  return Math.max(1, Math.ceil(Math.round(usd * 1e6) / 1e4));
+}
+export function moneyWords(usd) {
+  const c = centsUp(usd);
+  return c === null ? '' : (c < 100 ? c + ' ¢' : '$' + (c / 100).toFixed(2));
+}
+
+/**
  * Render a USD amount honestly.
  *
  * @param {number} n  amount in USD

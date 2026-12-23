@@ -98,7 +98,7 @@ function section(t) { console.log('\n[1m' + t + '[0m'); }
 // v3.89.0: Settings › MCP bridge left the block pattern for the section kit;
 // its shape is held by scripts/test-next-page-contract.js and its behaviour by
 // scripts/test-next-mcp-bridge-page.js, so it is no longer measured here.
-const SECTION_RENDERERS = ['renderHealthLimits', 'renderGeneral'];
+const SECTION_RENDERERS = ['renderGeneral'];
 
 // ── Extraction: brace-matched, loud on desync ─────────────────────────────
 // The same matcher test-next-ui-polish.js and test-next-mcp-wizard.js use. A
@@ -175,7 +175,6 @@ const REAL = [
   // v3.71.1: UPDATE_RECOVERY_INFO(_INSTALLER) are gone (the recovery ⓘ is an
   // explainer key now); the two footnote consts renderHealthLimits and
   // renderMcp print VISIBLY are lifted real instead.
-  constSource(/const SCAN_LIMIT_REFUSAL =[\s\S]*?;\n/, 'SCAN_LIMIT_REFUSAL'),
   constSource(/const BACKGROUND_MODE_LABELS = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS'),
   extractFunction(src, 'settingsBlock'),
   // (v3.71.1: `infoMark` is gone from settings.js; the REAL explainer kit is
@@ -197,15 +196,9 @@ const REAL = [
   // lifted rather than stubbed because G3 measures the lede block ③ paints
   // and G3b measures the gap above its body — both of which `settingsBlock`
   // emits from arguments these functions supply.
-  // v3.72.1 (truth audit F7): the scan-limits hint reads the default and its
-  // price off the route; formatTokenCount groups the figure.
-  extractFunction(src, 'scanCeilingHint'),
-  extractFunction(src, 'formatTokenCount'),
 ].join('\n');
 
 // The module's own refusal sentence, read from the source (not retyped here).
-const SCAN_LIMIT_REFUSAL_REAL = new Function(
-  constSource(/const SCAN_LIMIT_REFUSAL =[\s\S]*?;\n/, 'SCAN_LIMIT_REFUSAL') + 'return SCAN_LIMIT_REFUSAL;')();
 
 const { formatUsdHonest: FORMAT_USD_HONEST } = await import('../src/public/next/shared/format-usd.js');
 
@@ -415,7 +408,7 @@ section('G2  No inline style positions or spaces anything in this view');
 {
   const allInline = (code.match(/style="/g) || []).length;
   const providerDots = (code.match(/class="provider-dot" style="background:/g) || []).length;
-  ok(providerDots >= 3, `CONTROL: the provider-dot colour sites are still there (${providerDots} found)`);
+  ok(code.length > 50000, 'CONTROL: the page\'s source was read'); // v4.24.0: the provider dots went with the old list, so the count is zero on both sides
   ok(allInline === providerDots,
     `every inline style in views/settings.js is a provider-dot colour: ${allInline} style=" vs ${providerDots} dots`);
   const spacing = [];
@@ -474,8 +467,7 @@ function visibleWords(fragment) {
     const ledes = ledesOf(html);
     // v4.21.0 (owner-approved redesign): General and Knowledge folder are a heading
     // and one card of rows — no lede (what it said is the heading's ⓘ or a row's meta).
-    if (name === 'renderHealthLimits') ok(ledes.length >= 1, `${name}() emits at least one .settings-block-lede (${ledes.length})`);
-    else ok(ledes.length === 0 && /class="settings-job-title"/.test(html), `${name}() emits headings and no lede (v4.21.0) (${ledes.length})`);
+    ok(ledes.length === 0 && /class="settings-job-title"/.test(html), `${name}() emits headings and no lede (v4.21.0) (${ledes.length})`);
     for (const l of ledes) {
       const words = visibleWords(l);
       total += 1;
@@ -495,7 +487,7 @@ function visibleWords(fragment) {
   // it is a block that no longer says what it is for. This number must not
   // fall when the ceiling does.
   // v3.89.0: 8 → 6, the MCP page's blocks left this pattern (exactly what it counted).
-  ok(total >= 1, `CONTROL: ${total} lede(s) measured (Spending limits keeps its one; a collapse to 0 would pass everything)`);
+  ok(total === 0, `v4.24.0: the last block with a lede (Spending limits) is one row now: ${total} lede(s)`);
 
   // …AND THE UPDATE LEDE IN ALL THREE INSTALL MODES. See INSTALL_MODES above.
   let modeLedes = 0;
@@ -588,7 +580,8 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
         : `${name}: nothing but the lede and its ⓘ fold sits between each heading and its body`);
   }
   // v3.89.0: 8 → 6 for the same reason.
-  ok(gapsSeen >= 3, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
+  // v4.24.0: 2. The AI tab has its own parts (settings/ai-tab.js), the folder lives in Setup.
+  ok(gapsSeen >= 2, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
 
   // POSITIVE CONTROL. A detector that can never say "loose" is the same green
   // as a clean page. Inject the exact shape the rule forbids — a bare
@@ -597,7 +590,7 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
   // two Shared Brain surfaces used for precisely this, so it is the shape a
   // regression would actually take.
   {
-    const clean = run('renderHealthLimits', baseState());
+    const clean = run('renderGeneral', baseState());
     ok(looseInGap(blockGaps(clean)[0]) === '', 'CONTROL: the real block reads clean…');
     const dirty = clean.replace('<div class="settings-block-body">',
       '<p class="settings-hint-text">A sentence nobody decided to put anywhere.</p><div class="settings-block-body">');
@@ -642,24 +635,6 @@ function insideHiddenContainer(html, marker) {
     }
   }
   return hiddenDepths.length > 0;
-}
-{
-  const bad = baseState();
-  bad.scanLimitsValidationError = 'Cost ceiling must be a whole number above 0.';
-  const html = run('renderHealthLimits', bad);
-  ok(html.includes('settings-inline-error'), 'renderHealthLimits: a rejected value renders .settings-inline-error');
-  ok(html.includes('must be a whole number'), '…carrying the reason, verbatim');
-  ok(insideHiddenContainer(html, 'settings-inline-error') === false,
-    '…and it is NOT inside any hidden container or ⓘ fold panel');
-  // v3.71.1: THE REFUSAL ITSELF is a statement, not an explanation, so it
-  // left the ⓘ and renders visibly in the block body — and the block has no ⓘ.
-  const REFUSAL = SCAN_LIMIT_REFUSAL_REAL;
-  ok(REFUSAL.length > 20 && html.includes(REFUSAL),
-    'renderHealthLimits: the scan-limit refusal sentence (SCAN_LIMIT_REFUSAL) renders in the body');
-  ok(insideHiddenContainer(html, 'estimates its cost first') === false,
-    '…and it is NOT inside any hidden container or ⓘ fold panel');
-  ok(!/settings-block-info-health-limits|class="settings-block-info"/.test(html),
-    'renderHealthLimits: the block carries NO ⓘ (the section header\u2019s explainer covers it)');
 }
 {
   // ── GENERAL: WHAT TO DO WHEN THE MENU BAR ICON IS MISSING ───────────
@@ -721,7 +696,7 @@ section('G5  Every <details> in this view carries a data- hook');
       unhooked.push(code.slice(m.index, m.index + 70).replace(/\n/g, ' '));
     }
   }
-  ok(found >= 7, `CONTROL: ${found} <details> emitted in views/settings.js (a collapse to 0 would pass vacuously)`);
+  ok(found === 0, `v4.24.0: no fold is written by hand in views/settings.js any more (${found}); a new one needs its hook checked here again`);
   ok(unhooked.length === 0,
     unhooked.length
       ? `<details> with no data- hook (render() cannot restore it after a repaint):\n      ${unhooked.join('\n      ')}`

@@ -94,6 +94,7 @@ docs/apple-developer-enrolment.md
 # (v3.0.16) and the ingest queue (v3.3.0) — each time because a new runtime
 # file was created next to tracked source and nothing excluded it.
 .openrouter-catalogue.json
+.openrouter-agreed-prices.json
 .openrouter-qualifications.json
 
 # Per-installation machine identity (v3.17.0, working state). Same repo-mode

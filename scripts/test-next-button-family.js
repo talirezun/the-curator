@@ -482,7 +482,8 @@ section('§10  ONE LABEL, ONE TIER — Cancel');
    scope by construction rather than by an exception. */
 {
   const cancels = BUTTONS.filter((b) => />Cancel$/.test(b.slice));
-  ok(cancels.length >= 15,
+  ok(cancels.length >= 13, // v4.24.0: Settings' key field draws its Cancel through the kit (views/settings/ai-tab.js)
+   
     `CONTROL: ${cancels.length} buttons whose literal visible label is exactly "Cancel"`);
   /* ONE RECORDED EXCEPTION, with its owner. views/memory.js is not this
      pass's file (a parallel agent owns it) and its brief-editor Cancel is

@@ -24,6 +24,8 @@ const ok = (c, name, d) => { if (c) { pass++; console.log('  ✓ ' + name); } el
 
 // May turn without end, because something ends it. A STATE never belongs here.
 const ALLOWED = {
+  'next/shared/model-chooser.css .mdl-wait-line': 'the list of models is being read, or a second answer is awaited: replaced by what arrives, or by the sentence that it did not',
+  'next/shared/model-chooser.css .mdl-runs .is-now': 'the one reply of a model test that is running; the test ends or is stopped',
   'next/views/home/first/first.css .pf-state.is-working .pf-mk::after': 'waiting for the agent that was just connected to read; it ends with its first read, or by itself after STOP_AFTER_MS (setup/proof/model.js)',
   'next/shared/marker.css .kit-mk.is-running .kit-mk-spin': 'a check or a save in flight: the word beside it ends in …',
   'next/shared/status.css .kit-chip-working .kit-chip-mark': 'a Shared Brain action or a settings check in flight',

@@ -1357,7 +1357,8 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // this computer. Exempted below on /ui-detail's axis: no write path reads it.
     // 27 -> 24 (v4.20.0, F66): PUT, DELETE and the test of /github-read-token are gone; tokens have their own
     // router, src/routes/github-access.js (every request that acts needs the app's own Origin; its gates: test-github-access.js §6).
-    expectedMutatingCount: 24,
+    // 24 -> 23 (v4.24.0): POST /api-keys/planning-model is gone, the app chooses that model alone.
+    expectedMutatingCount: 23,
     guardClasses: [{
       name: 'concurrency',
       // /update guards itself with a direct hasActiveWrites() check (it also

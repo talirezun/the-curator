@@ -224,20 +224,13 @@ section('§6 the planning model');
     const price = llm.getModelPrice(id);
     ok(price && Number.isFinite(price.input) && Number.isFinite(price.output), `${p}'s planning default is priced from the registry`);
   }
-  ok(J(llm.planningModelFor('gemini', null)) === J({ provider: 'gemini', model: 'gemini-3.7-flash', source: 'default' }), 'Gemini: Flash 3.7 by default');
-  ok(llm.planningModelFor('gemini', 'gemini-3.5-flash').model === 'gemini-3.5-flash' && llm.planningModelFor('gemini', 'gemini-3.5-flash').source === 'picked', 'a pick of Flash 3.5 (non-Lite) is honoured');
-  ok(llm.planningModelFor('openrouter', 'z-ai/glm-5.3-flash').model === 'z-ai/glm-5.3-flash', 'a pick of GLM 5.3 on OpenRouter is honoured');
-  ok(J(llm.planningModelFor('gemini', 'gemini-2.5-flash')) === J({ provider: 'gemini', model: 'gemini-3.5-flash-lite', source: 'moved' }), '★ a retired pick moves FORWARD to its successor');
-  ok(llm.planningModelFor('gemini', 'not-a-model').source === 'default', 'an unknown pick: the default');
-  ok(llm.planningModelFor('nope', null) === null, 'an unknown provider: none (the answer model plans)');
+  ok(J(llm.planningModelFor('gemini')) === J({ provider: 'gemini', model: 'gemini-3.8-flash', source: 'default' }), 'Gemini: Flash 3.8 (what Google answers Flash 3.7 with)');
+  ok(llm.planningModelFor('nope') === null && llm.planningModelFor('openrouter') === null, 'an unknown provider, or one without a measured planner: none (the answer model plans)');
   ok(llm.isLightAnswerModel('gemini-3.5-flash-lite') && !llm.isLightAnswerModel('gemini-3.7-flash') && !llm.isLightAnswerModel('claude-sonnet-5-5'), '★ the light tier: Flash Lite in, the stronger models out');
-  // the pick is stored per provider and cleared back to the default
+  // v4.24.0 (owner decision 6): the app chooses alone; an old stored pick changes nothing (test-model-choice.js §6)
   config.setPlanningModelPick('anthropic', 'claude-sonnet-5-5');
-  ok(llm.planningModelFor('anthropic').model === 'claude-sonnet-5-5', 'a stored pick is read');
+  ok(llm.planningModelFor('anthropic').model === 'claude-haiku-5-5', '★ a stored pick of an older version is not used');
   config.setPlanningModelPick('anthropic', null);
-  ok(llm.planningModelFor('anthropic').model === 'claude-haiku-5-5' && !('planningModels' in JSON.parse((await import('node:fs')).readFileSync(path.join(H.UD, '.curator-config.json'), 'utf8'))), 'cleared: the default, and no key left in the file');
-  const r = await H.post('/config/api-keys/planning-model', { provider: 'anthropic', model: 'not-a-model' });
-  ok(r.status === 400 && !r.text.includes('not-a-model'), 'the route refuses an unknown id without echoing it', r.text);
   const g = await H.get('/config/api-keys');
   ok(g.json && g.json.planning && g.json.planning.anthropic && g.json.planning.anthropic.model === 'claude-haiku-5-5' && g.json.planning.gemini === null && J(g.json.lightModels) === J(llm.LIGHT_ANSWER_MODELS),
     'GET api-keys: the planning model of each keyed provider, the light tier', J(g.json && { planning: g.json.planning, light: g.json.lightModels }));

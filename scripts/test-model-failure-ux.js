@@ -67,6 +67,7 @@
  *     the sanity bound and falls to the unchanged 60 s default (asserted below).
  */
 
+import './test-helpers/ask-model-globals.js';
 import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
