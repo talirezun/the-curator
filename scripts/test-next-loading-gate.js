@@ -446,8 +446,6 @@ const EXEMPT = [
     why: 'the review desk\'s pane, while the comparison it just asked for is read: a slot of a fixed height, so it moves nothing, and Merge stays shut under it' },
   { file: 'views/health-family.js', needle: "ctx.loading ? 'Loading…'",
     why: 'the line above a family\'s list while its facts are read: its slot is reserved, and no page can be pressed under it' },
-  { file: 'views/settings.js', needle: "state.quickLoading ? 'Checking…'",
-    why: 'System-check BUTTON label during a user-initiated scan' },
   // RE-ANCHORED, not widened, when views/shared.js adopted shared/text.js.
   // The markup was `<div class="sb-card-cohort-row sb-card-cohort-note">
   // Loading…</div>`; it is now the shared description role. Same call site,
