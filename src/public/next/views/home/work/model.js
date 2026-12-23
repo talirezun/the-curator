@@ -18,6 +18,8 @@ const p2 = (n) => String(n).padStart(2, '0');
 const arr = (v) => (Array.isArray(v) ? v : []);
 /** The local day a 'YYYY-MM-DD' names. */
 export function dateOf(day) { const [y, m, d] = String(day).split('-').map(Number); return new Date(y, m - 1, d); }
+/** The local day of a moment. */
+export function dayOf(ms) { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
 /** 'YYYY-MM-DD' moved by whole days. */
 export function dayPlus(day, by) { const d = dateOf(day); d.setDate(d.getDate() + by); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
 /** "Tuesday 22 December" */
@@ -103,7 +105,8 @@ export function limits(d) {
   if (arr(d.unread).length) out.push({ tone: 'attention', title: d.unread.length === 1 ? 'One project’s saves could not be read' : fmtCount(d.unread.length) + ' projects’ saves could not be read', line: names(d.unread) + (d.unread.length === 1 ? ' is' : ' are') + ' not counted here.' });
   const cut = arr(d.cut).filter((c) => d.range !== 'day' && Date.parse(c.from) > dateOf(d.days[0]).getTime() || (d.range === 'day' && Date.parse(c.from) > dateOf(d.day).getTime()));
   if (cut.length) out.push({ tone: 'info', title: 'The oldest of these days are not complete', line: cut.map((c) => 'Project ' + c.project + ' has so many saves that The Curator reads them only from ' + momentWords(c.from) + ' on.').join(' ') });
-  if (d.ahead) out.push({ tone: 'info', title: saves(d.ahead) + (d.ahead === 1 ? ' is' : ' are') + ' dated after today and not shown', line: 'The clock of the computer that saved was ahead.' });
+  if (arr(d.partial).length) out.push({ tone: 'info', title: 'Not every save is counted', line: names(d.partial) + (d.partial.length === 1 ? ' has' : ' have') + ' more agents and computers than The Curator reads here.' });
+  if (d.ahead) out.push({ tone: 'info', title: saves(d.ahead) + (d.ahead === 1 ? ' is' : ' are') + ' dated later than now and not shown', line: 'The clock of the computer that saved was ahead.' });
   return out;
 }
 

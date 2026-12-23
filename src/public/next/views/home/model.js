@@ -44,6 +44,42 @@ const str = (v) => (typeof v === 'string' ? v : '');
 /** The brain order everywhere (B-26). */
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
 export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup', setup: 'Setup' });
+/** What Home reads its needs from, as it names one that could not be read. */
+const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'Your agents’ questions and tasks', backup: BRAIN_NAMES.backup, setup: BRAIN_NAMES.setup });
+const listed = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
+
+/**
+ * A part that could not be read must not hide what an earlier reading knew (the widget's rule, desktop/lib/tray-reader.js
+ * keepKnown): what it said stands, and unreadLine() says so. `next.missing` names the parts; a project whose own reading
+ * failed is `unread`; `projects` is null when the list itself was not read. `known` = the parts read at least once. PURE.
+ */
+export function keepKnown(next, last) {
+  const missing = next.missing;
+  const gone = (part) => missing.includes(part);
+  const known = Object.keys(PARTS).filter((part) => !gone(part) || (last && last.known.includes(part)));
+  const out = { ...next, known };
+  if (last) {
+    if (gone('you')) out.domains = last.domains;
+    if (gone('team')) out.team = last.team;
+    if (gone('tasks')) out.taskNeeds = last.taskNeeds;
+    if (gone('backup')) out.sync = next.sync ? { ...next.sync, needs: (last.sync && last.sync.needs) || [] } : last.sync;
+    if (!next.presence) out.presence = last.presence;
+  }
+  const before = (p) => (last ? last.projects : []).find((x) => x.domain === p.domain && x.project === p.project);
+  out.projects = !next.projects ? (last ? last.projects : [])
+    : next.projects.map(({ unread, ...p }) => { const was = unread ? before(p) : null; return was ? { ...was, writtenAt: p.writtenAt, lastWriteAt: p.lastWriteAt, savedAnywhere: p.savedAnywhere } : p; });
+  return out;
+}
+
+/** What could not be read, and what of it stands from before. '' when everything was read. PURE. */
+export function unreadLine(missing, known = []) {
+  const all = Object.keys(PARTS).filter((part) => (missing || []).includes(part));
+  if (!all.length) return '';
+  const kept = all.filter((part) => known.includes(part));
+  const said = listed(all.map((part) => PARTS[part])) + ' could not be read just now';
+  if (!kept.length) return said + ', so this list may miss something.';
+  return said + '. What you see of ' + (kept.length === all.length ? 'that' : listed(kept.map((part) => PARTS[part]))) + ' may be from an earlier reading.';
+}
 
 /** Your brain's domains: not the read-only mirrors, newest addition first. */
 export function yourDomains(domains) {
@@ -633,16 +669,19 @@ export function uncheckedSources(o = {}) {
  * checked). "✓ Nothing needs you right now" ONLY when every source was read;
  * when any is unknown, a neutral "○ Nothing needs you · 4 domains not checked
  * yet" — not checked is neither a need nor a clearance. `counts` is
- * uncheckedSources' result.
+ * uncheckedSources' result, `setup: true` while Setup's first reading is under way.
+ * v4.23.0: with a part that could not be read (`missing`, named by unreadLine
+ * right under this line) it says only that: nothing is cleared.
  */
 const UNCHECKED_NOUN = Object.freeze({ you: ['domain', 'domains'], team: ['Shared Brain', 'Shared Brains'], agents: ['project', 'projects'] });
-export function homeClearLine(counts) {
+export function homeClearLine(counts, missing) {
+  if (Array.isArray(missing) && missing.length) return { kind: 'unknown', word: 'Not everything was checked', unchecked: missing.length };
   const per = HOME_BRAINS.map((b) => [b, counts && Number.isInteger(counts[b]) ? counts[b] : 0]).filter(([, k]) => k > 0);
   const n = per.reduce((t, [, k]) => t + k, 0);
-  if (!n) return { kind: 'ready', word: 'Nothing needs you right now', unchecked: 0 };
-  const parts = per.map(([b, k]) => fmtCount(k) + ' ' + (UNCHECKED_NOUN[b] || ['source', 'sources'])[k === 1 ? 0 : 1]);
-  const list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
-  return { kind: 'unknown', word: 'Nothing needs you · ' + list + ' not checked yet', unchecked: n };
+  const setup = !!counts && counts.setup === true;
+  if (!n && !setup) return { kind: 'ready', word: 'Nothing needs you right now', unchecked: 0 };
+  const parts = per.map(([b, k]) => fmtCount(k) + ' ' + (UNCHECKED_NOUN[b] || ['source', 'sources'])[k === 1 ? 0 : 1]).concat(setup ? [BRAIN_NAMES.setup] : []);
+  return { kind: 'unknown', word: 'Nothing needs you · ' + listed(parts) + ' not checked yet', unchecked: n + (setup ? 1 : 0) };
 }
 
 /**

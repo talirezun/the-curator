@@ -26,7 +26,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
   getApiKeys, getProjectRepo, getDomainsDir, getAutoBackup,
-  getHiddenHarnesses, setHarnessHidden,
+  getHiddenHarnesses, setHarnessHidden, getSetupCustomTools,
 } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import { accessRows } from '../brain/github-access.js';
@@ -950,6 +950,8 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     summary: agentsWork ? W('Your agents already use The Curator here', 'a session in this computer’s usage log; ' + (connectWords(cf.items) || 'no settings entry read'))
       : !cf.items.length ? W('None found yet') : cf.proven ? W(fmtCount(cf.items.filter((i) => i.state === 'ready').length) + ' connected', connectWords(cf.items)) : W('Not connected yet', connectWords(cf.items)),
     items: cf.items, hidden: cf.hidden,
+    // Agent harnesses the person named here themself; Setup only takes one off the list (PUT /api/setup/tools).
+    own: getSetupCustomTools(),
     // v4.21.0 (WP5): the agents' row "Phone & web" (views/setup/left.js phoneLine). Files only.
     phone: await phoneFacts(),
     actions: [action('connect', 'Connect an agent harness', tgt('connect', null, 'connect', {}))],

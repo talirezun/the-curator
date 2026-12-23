@@ -302,9 +302,13 @@ const CHECK_NAMES = Object.freeze({
  * What the checks found, in one line: { line: "8 checks, 7 clear", clear: [names] }.
  * A check is clear when no row on the page is its own. `rows` = the free and
  * the choice rows shown (a choice among links is the broken-links check's).
+ * A check the scan did not run is not clear: a read-only copy has no page list or link lists to tidy, and a page list
+ * that cannot be read says nothing (`report.counts.indexCheck`, src/brain/health.js).
  */
-export function checksLine(rows) {
+export function checksLine(rows, report) {
+  const why = report && report.counts && report.counts.indexCheck;
+  const skipped = why === 'mirror' ? ['indexDrift', 'summaryLinkSections'] : why === 'unreadable' ? ['indexDrift'] : [];
   const open = new Set((rows || []).map((r) => (r.key === 'brokenLinksOpen' ? 'brokenLinks' : r.key)));
-  const clear = HEALTH_CHECKS.filter((k) => !open.has(k)).map((k) => CHECK_NAMES[k]);
-  return { line: HEALTH_CHECKS.length + ' checks, ' + (clear.length ? clear.length : 'none') + ' clear', clear };
+  const clear = HEALTH_CHECKS.filter((k) => !open.has(k) && !skipped.includes(k)).map((k) => CHECK_NAMES[k]);
+  return { line: HEALTH_CHECKS.length + ' checks, ' + (clear.length ? clear.length : 'none') + ' clear' + (skipped.length ? ', ' + skipped.length + ' not run' : ''), clear, skipped: skipped.map((k) => CHECK_NAMES[k]) };
 }

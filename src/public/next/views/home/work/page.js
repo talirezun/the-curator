@@ -6,7 +6,7 @@
 //
 // Home owns the needs: `needsHtml` is its own drawing, set at the side as given; Home binds its presses. The rest is
 // GET /api/work, read when the page opens, on a press here, and once when the person comes back or something changed.
-// No timer, no polling; nothing is read while the window is hidden.
+// (or a new day began, seen at one of Home's repaints). No timer, no polling; nothing is read while the window is hidden.
 
 import { openReader, currentMountToken } from '../../../app.js';
 import { button, iconButton, linkButton, infoTip } from '../../../shared/button.js';
@@ -123,6 +123,7 @@ let off = [];
 let seq = 0;
 let due = false;
 let settle = null;
+let dayAsked = '';   // the new day already read for
 
 function paint() {
   if (!host) return;
@@ -223,7 +224,13 @@ function pickDay(day) { view.day = day; view.all = false; load(); }
 
 export function renderWork(el, c) {
   ctx = c;
-  if (host === el) { paint(); return; }
+  if (host === el) {
+    paint();
+    // Home repaints once a minute while it is on screen: a new day since the reading is read once.
+    const today = WM.dayOf(Date.now());
+    if (data && data.today !== today && dayAsked !== today) { dayAsked = today; lookAgain(); }
+    return;
+  }
   disposeWork();
   ctx = c;
   host = el;

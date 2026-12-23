@@ -19,6 +19,11 @@
  *   §5  (v4.23.0) ONLY HOME HAS TWO LEVELS: nobody but Home and the switch
  *       reads the state, in any spelling; and Home's Pro page shows the needs
  *       it is given, whole and behind nothing.
+ *
+ *   §6  (v4.23.0) THE TWO HOMES SAY THE SAME of what matters: both pages are
+ *       drawn by views/home.js's own paint() from one reading, on a calm day,
+ *       on bad ones and when parts could not be read, and every need, warning
+ *       and word about the backup on Default's Home stands on Pro's.
  */
 import { proGuardFaults, parityFaults, protectedTexts, protectedReason } from './test-helpers/pro-guard.js';
 
@@ -132,6 +137,64 @@ section('§5 only Home and the switch read Pro (v4.23.0)');
     const html = workPageHtml({ range: 'week', data: null, ...(m || {}), needsHtml: needs });
     ok(/<aside class="wk-side"[^>]*>$/.test(html.slice(0, html.indexOf(needs))) && !/<details|cur-fold/.test(html) && !proGuardFaults(html).length, `Pro's Home shows the needs whole, behind nothing (${name})`);
   }
+}
+
+// ════════════════════════════════════════════════════════════════════════
+section('§6 what Default Home says of needs, warnings and the backup, Pro Home says (v4.23.0)');
+{
+  const { readFileSync } = await import('node:fs');
+  const { functionSource } = await import('./test-helpers/source-scan.js');
+  const { parseHtml, textOf } = await import('./test-helpers/pro-guard.js');
+  const HM = await import('../src/public/next/views/home/model.js');
+  const HP = await import('../src/public/next/views/home/page.js');
+  const { workPageHtml } = await import('../src/public/next/views/home/work/page.js');
+  const src = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
+  const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const item = (key, level, title) => ({ key, kind: 'agent', level, title, detail: 'd', target: { section: 'connect' }, section: 'connect', projects: [] });
+
+  /** One Home as paint() draws it: Default's markup, or Pro's whole page with what paint() handed it. */
+  function draw(data, { pro, left = { known: true, projects: [], items: [] }, told = true }) {
+    let html = ''; let given = null;
+    const names = ['splitNeeds', 'needsOf', 'modelOf', 'paint'];
+    const env = {
+      ...HP, HM, homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, snoozeRule: null, snoozeItems: null,
+      askModel: () => null, carryCards: () => [], isCurrentMount: () => true, showsWork: () => pro, leaveWork: () => {}, painted: false,
+      setMain: (h) => { html = h; }, patchMain: (h) => { html = h; }, loadWork: () => {}, workOn: false, workPage: { renderWork: (el, c) => { given = c; } },
+      document: { getElementById: () => ({}) }, goFromWork: () => {}, bind: () => {}, setHomeNeedsCount: () => {},
+    };
+    new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + names.map((n) => functionSource(src, n)).join('\n') + '\npaint(1);')(env);
+    return pro ? workPageHtml({ data: null, range: 'week', needsHtml: given.needsHtml }) : html;
+  }
+  /** Everything on a page that is a need, a warning or a word nobody may miss, as text. The ask box's price is Ask's own. */
+  function says(html) {
+    const out = new Set();
+    (function walk(n, id) {
+      const a = n.attrs || {};
+      if (a.id === 'hm-askbox') return;
+      if ('data-never-pro' in a || 'data-need' in a || 'data-hm-clear' in a || 'data-hm-act' in a) out.add((a['data-need'] || a['data-hm-act'] || '') + '|' + textOf(n).replace(/\s+/g, ' ').trim());
+      for (const c of n.children || []) walk(c, id);
+    })(parseHtml(html));
+    return out;
+  }
+  const domains = [{ slug: 'd', displayName: 'D', pageCount: 3, health: { count: 0, choices: 0, free: 0, stale: false, scannedAt: ago(1) } }];
+  const base = { domains, team: { enabled: false, connections: [] }, projects: [], taskNeeds: [], sync: { configured: true, needs: [] }, missing: [], known: ['you', 'team', 'agents', 'tasks', 'backup', 'setup'], presence: null, folder: '~/Curator' };
+  const question = [{ kind: 'tasks', domain: 'd', project: 'p', tasks: [{ id: 'T-001', why: 'blocked', question: 'May I?' }] }];
+  const days = {
+    'a calm day': [base, /Nothing needs you right now/],
+    'only on this computer': [{ ...base, sync: { configured: false } }, /only on this computer/],
+    'automatic backup paused': [{ ...base, sync: { configured: true, needs: [], auto: { enabled: true, paused: 'waiting-for-back-up-now' } } }, /automatic backup paused/],
+    'a bad day': [{ ...base, taskNeeds: question, sync: { configured: true, needs: [{ id: 'last-run-failed' }, { id: 'secret-in-repo' }], auto: { enabled: true, paused: 'failed' } } }, /The last backup failed/, { left: { known: true, projects: [], items: [item('harness:codex', 'red', 'Codex'), item('project:d/p', 'grey', 'p')] } }],
+    'nothing could be read': [{ ...base, domains: [], team: null, sync: null, missing: ['you', 'team', 'agents', 'tasks', 'backup'], known: [] }, /could not be read just now/],
+    'Setup could not be read': [base, /Setup could not be read just now/, { left: { known: false, projects: [], items: [] } }],
+    'Setup is still being read': [base, /Setup not checked yet/, { left: { known: false, projects: [], items: [] }, told: false }],
+  };
+  for (const [name, [data, must, o]] of Object.entries(days)) {
+    const def = says(draw(data, { pro: false, ...o })); const html = draw(data, { pro: true, ...o }); const pro = says(html);
+    const lost = [...def].filter((x) => !pro.has(x));
+    ok(def.size > 0 && [...def].some((x) => must.test(x)) && !lost.length && !proGuardFaults(html).length, `${name}: Pro’s Home says all of it (${def.size})`, { def: [...def], lost });
+    if (data.missing.length || (o && o.left && !o.left.known)) ok(!/Nothing needs you right now/.test(html), `${name}: and neither Home says that nothing needs you right now`);
+  }
+  ok(says('<p data-never-pro>a</p><section id="hm-askbox"><b data-never-pro>$1</b></section>').size === 1, 'the comparison reads a protected line, and leaves the ask box’s price out');
 }
 
 P.__resetPro();

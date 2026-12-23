@@ -469,7 +469,7 @@ const KIND_RANK = { section: 0, project: 1, agent: 2, github: 2, commit: 3 };
 export function leftModel(ov, x) {
   const xx = x || {};
   if (!ov || ov.ok === false || ov.v !== 2 || !Array.isArray(ov.sections)) {
-    return { known: false, items: [], needs: [], later: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], layers: [], teams: [], messages: false, toCommit: [], fixAll: [] };
+    return { known: false, items: [], needs: [], later: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], ownAgents: [], layers: [], teams: [], messages: false, toCommit: [], fixAll: [] };
   }
   const projects = [];
   const agents = [];
@@ -524,7 +524,7 @@ export function leftModel(ov, x) {
   return {
     known: true, checking: !needs.length && (sectionOf(ov, 'agents-brain') || {}).firstCheck === true, items, needs, later: items.filter((i) => !isNeed(i) && !offer(i)), count: needs.length, red: n('red'), amber: n('amber'), grey: n('grey'),
     projects: projects.sort(byName), agents: agents.map((l, i) => ({ l, i })).sort((a, b) => (place(a.l) - place(b.l)) || (a.i - b.i)).map((y) => y.l),
-    hiddenAgents, layers, teams, messages: !!(sectionOf(ov, 'messaging') && sectionOf(ov, 'messaging').state === 'ready'), toCommit,
+    hiddenAgents, ownAgents: (conn && Array.isArray(conn.own) ? conn.own : []).map(str).filter(Boolean), layers, teams, messages: !!(sectionOf(ov, 'messaging') && sectionOf(ov, 'messaging').state === 'ready'), toCommit,
     // One press, no choice: connects, instruction updates outside a team's repository, skills.
     fixAll: items.filter((i) => !offer(i) && (i.group === 'connect' || i.group === 'skills' || (i.group === 'instructions' && !i.team && !i.adds))),
   };

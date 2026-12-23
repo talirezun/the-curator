@@ -134,7 +134,8 @@ export function documentsBody(o) {
   if (!o.readonly && o.refresh) {
     const r = o.refresh;
     out.push(drawerSection({ label: 'Mirrored documents', id: 'rd-refresh-sec', body:
-      '<p class="rd-line">Agents read the copy kept here. Refresh reads the documents again from where they come from.</p>'
+      '<p class="rd-line">Agents read the copy kept here. Refresh reads the documents again from where they come from.'
+      + (r.folder ? ' From a folder it takes the files as they are there now: of the branch that is open, with changes that are not committed.' : '') + '</p>'
       + (r.changed ? notice({ tone: 'attention', title: fmtCount(r.changed) + (r.changed === 1 ? ' document has' : ' documents have') + ' changed at the source.', line: 'Agents still read the older copy.' }) : '')
       + r.sources.map((s) => '<p class="rd-line" data-rd-source="' + esc(s.id) + '"><strong>' + esc(s.title) + '</strong> · ' + esc(s.meta) + '</p>').join('')
       + (o.refreshFailed || []).map((line) => notice({ tone: 'error', title: 'Not refreshed.', line: String(line) })).join('')

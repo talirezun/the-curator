@@ -250,14 +250,16 @@ export function livePicture(m) {
   // ── this computer ──
   const stale = needs.some((n) => n.id === 'stale-changes');
   const age = ageOf(f.lastBackupAt, now);
-  const lastWords = age ? 'Last backup' + (age === 'time not known' ? ' · ' : ' ') + age : 'Not backed up yet';
+  // The stamp also moves when a run brought changes in and then failed to send: it is no "last backup" then.
+  const tryFailed = !!failed || needs.some((n) => n.id === 'last-run-failed');
+  const lastWords = tryFailed ? 'Last try failed' : age ? 'Last backup' + (age === 'time not known' ? ' · ' : ' ') + age : 'Not backed up yet';
   const me = { name: f.thisName || 'This computer' };
   if (!going && o && o.ok && o.kind !== 'pull' && !needs.length && !(f.pending > 0)) Object.assign(me, { mark: 'done', sub: 'Backed up ' + (ageOf(o.at, now) || 'just now') });
   else if (failed && f.pending > 0) Object.assign(me, { mark: 'still', sub: changes(f.pending) + ' not backed up' });
   else if (f.pending === null) Object.assign(me, { mark: 'unknown', sub: 'Changes not counted' });
   else if (!f.lastBackupAt) Object.assign(me, { mark: 'off', sub: lastWords });
   else if (f.pending > 0) Object.assign(me, { mark: stale ? 'ask' : 'still', sub: lastWords });
-  else if (needs.length || f.heldBack) Object.assign(me, { mark: 'still', sub: lastWords });
+  else if (needs.length || f.heldBack || tryFailed) Object.assign(me, { mark: 'still', sub: lastWords });
   else if (f.needsUnknown) Object.assign(me, { mark: 'unknown', sub: lastWords });
   else Object.assign(me, { mark: 'done', sub: 'Backed up' + (age === 'time not known' ? ' · ' : ' ') + age });
   const stop = failed || m.ask ? (frame || []).find((s) => s.state === 'failed') : null;

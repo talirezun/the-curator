@@ -18,7 +18,7 @@
  * ON as in a real install — and measures, per state:
  *   none    no window: the server alone
  *   lane    no window, this computer's fast lane ON (v4.22.0); the first tick's send is waited out
- *   home    Home open and visible: the page's load, then its timers, at their real intervals
+ *   home    Home open and visible: the page's load, then its timers, at their real intervals; and Pro's Home's one reading
  *   setup   Setup open over Home: the same, and the overview read every minute
  * Measured: CPU seconds of the server process, bytes its code wrote (by call site), git processes
  * started, readings of the process list (a PowerShell start on Windows; the test world answers with a
@@ -132,6 +132,16 @@ try {
     const sizeAfter = I.folderSize(world.userData);
     let remote = { cpuMs: 0, git: 0, bytes: 0 };
     if (windowed) { await s.get('/api/sync/remote-status'); await s.get('/api/sync/status'); remote = I.delta(b, await s.sample()); }
+    if (state === 'home') {
+      // Pro's Home adds ONE reading (every project's saves), on opening, on focus and after a change; none at rest.
+      const p = await s.sample();
+      await s.get('/api/work?range=month');
+      const w = I.delta(p, await s.sample());
+      out.work = { cpuMs: w.cpuMs, git: w.git, bytes: w.bytes };
+      console.log(`  Pro’s Home, its one reading: ${w.cpuMs.toFixed(0)} ms CPU`);
+      check('Pro’s Home, git processes', w.git, 0, '', (x) => String(x));
+      check('Pro’s Home, written', w.bytes / 1024, 0, 'KB');
+    }
     const hours = d.ms / 3600_000;
     const per = (f) => f(d) / hours + 6 * f(remote);
     const B = PER_IDLE_HOUR[state];

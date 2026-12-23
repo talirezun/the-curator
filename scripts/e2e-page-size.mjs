@@ -2,8 +2,8 @@
 /**
  * e2e-page-size.mjs — NO PAGE GROWS UNNOTICED (LIVE_LOCAL; v4.23.0), in a real browser.
  *
- * test-default-ceiling.js holds Home, a project and Backup to a size over their real markup. This suite holds EVERY page
- * a person opens, as the browser shows it: the app on a free port over the world of world-computers.mjs (two computers
+ * test-default-ceiling.js holds Home, a project and Backup to a size over their real markup. This suite holds every page
+ * a person opens from the rail, a sidebar or a tab, Setup, and the panels of a project, as the browser shows them: the app on a free port over the world of world-computers.mjs (two computers
  * with one backup; invented data). Each page has a ceiling for its words and its controls.
  *
  * WHAT NEEDS YOU NEVER COUNTS (a ceiling that counted it would reward hiding a need): needs and notices are left out,
@@ -43,12 +43,18 @@ const PAGES = [
   { page: 'Settings, General', view: 'settings', go: [[TAB, 'General']], words: 160, controls: 24 },
   { page: 'Settings, AI model & keys', view: 'settings', go: [[TAB, 'AI model']], words: 185, controls: 16 },
   { page: 'Settings, Knowledge folder', view: 'settings', go: [[TAB, 'folder']], words: 66, controls: 9 },
+  { page: 'Settings, Trash', view: 'settings', go: [[TAB, 'Trash']], words: 999, controls: 99 },
+  { page: 'Pro’s Home', view: 'home', pro: true, words: 999, controls: 99 },
+  { page: 'Setup', view: 'home', go: [['#rail-setup']], root: '.su-panel', words: 999, controls: 99 },
+  { page: 'A project, Every save', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*Every save']], root: '#reader-root', words: 999, controls: 99 },
+  { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 999, controls: 99 },
+  { page: 'A project, how much they read', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-reading']], root: '#reader-root', words: 999, controls: 99 },
 ];
 
 /** → { words, controls } of what is seen in the page, without the needs, the notices and the person's own text. */
-function measure() {
+function measure(sel) {
   const LEFT_OUT = '[data-need], .hm-lvl-red, .hm-lvl-amber, .kit-home-needs, .kit-band-needs, .kit-notice, #model-retirement-banner, .chat-msg-user, .chat-answer, .prj-last-text, .visually-hidden, [aria-hidden="true"], script, style';
-  const root = document.querySelector('#main');
+  const root = document.querySelector(sel);
   const seen = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && !e.closest(LEFT_OUT) && !e.closest('.cur-leaving'); };
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0;
   for (let n = w.nextNode(); n; n = w.nextNode()) if (n.parentElement && seen(n.parentElement)) words += n.textContent.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
@@ -68,11 +74,12 @@ try {
   for (const p of PAGES) {
     let m = null;
     try {
-      await K.evalSafe(page, (v) => { localStorage.setItem('curator-next-view', v); localStorage.setItem('curator-next-pro', 'off'); localStorage.setItem('curator-next-theme', 'light'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); }, p.view);
+      await K.setUiDetail(page, !!p.pro);
+      await K.evalSafe(page, (v, pro) => { localStorage.setItem('curator-next-view', v); localStorage.setItem('curator-next-pro', pro ? 'on' : 'off'); localStorage.setItem('curator-next-theme', 'light'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); }, p.view, !!p.pro);
       await K.reload(page); await K.settled(page, { quiet: 900, max: 20000 });
       for (const [sel, text] of p.go || []) { await K.pressSel(page, sel, text); await delay(300); await K.settled(page, { quiet: 700, max: 15000 }); }
       await delay(1200);
-      m = await K.evalSafe(page, measure);
+      m = await K.evalSafe(page, measure, p.root || '#main');
       if (SHOTS) writeFileSync(path.join(SHOTS, p.page.replace(/[^\w]+/g, '-') + '.png'), Buffer.from((await page.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     } catch (err) { step(p.page + ' opens', false, String(err && err.message)); continue; }
     if (MEASURE) { console.log(`  ${p.page}: ${m.words} words, ${m.controls} controls`); continue; }

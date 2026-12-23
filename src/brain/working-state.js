@@ -10662,7 +10662,8 @@ export async function listProjectSaves(domain, opts = {}) {
   const r = savesRoot(domain, opts);
   if (r.error) return r.error;
   const walk = await statWalkPairs(domain, r.prefix, r.root);
-  let partial = walk.pairs.length > SAVES_MAX_PAIRS || walk.unlisted > 0;
+  const foldersLeftOut = walk.pairs.length > SAVES_MAX_PAIRS || walk.unlisted > 0;
+  let partial = foldersLeftOut;
   const pairs = [];
   const saves = [];
   const plans = [];   // every plan save's line, so that one can say what it changed (v4.20.0)
@@ -10708,7 +10709,7 @@ export async function listProjectSaves(domain, opts = {}) {
     if (told) s.tasks = s.tasks.map((t) => (told.has(t.id) ? { ...t, change: told.get(t.id) } : t));
   }
   saves.sort((a, b) => b.at - a.at);
-  return { ok: true, project: r.inner, domain, pairs, saves, partial };
+  return { ok: true, project: r.inner, domain, pairs, saves, partial, foldersLeftOut };
 }
 
 /**

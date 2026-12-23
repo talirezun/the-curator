@@ -350,9 +350,14 @@ export function mountWhatTheyRead(el, ctx) {
     docState().refreshBusy = true; docState().refreshFailed = null;
     openDocuments(true);
     const r = await write('POST', base + '/foundations/refresh', {}, { defer: true });
+    const out = r.ok ? refreshOutcome(r.data, sourcesOf(S.read && S.read.foundations)) : { said: [], failed: [r.error] };
+    // The panel was closed meanwhile: the outcome is said where the person is now.
+    if (S.destroyed || !docState().kind) {
+      toast(out.failed.length ? { key: 'rd-refresh', tone: 'attention', title: 'Not refreshed', lines: out.failed.map(String).concat(out.said.length ? ['Refreshed: ' + out.said.join(', ') + '.'] : []) }
+        : { key: 'rd-refresh', tone: 'success', title: 'Documents refreshed', lines: out.said.length ? [out.said.join(', ') + '.'] : [] });
+    }
     if (S.destroyed) return;
     if (docState().kind) {
-      const out = r.ok ? refreshOutcome(r.data, sourcesOf(S.read && S.read.foundations)) : { said: [], failed: [r.error] };
       docState().refreshBusy = false;
       docState().refreshFailed = out.failed.length ? out.failed : null;
       if (out.said.length) said('ready', 'Refreshed: ' + out.said.join(', ') + '.');

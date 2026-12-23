@@ -133,6 +133,7 @@ import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
+import { CHANGED } from '../shared/changed.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { routeOf } from '../shared/route.js';
@@ -822,11 +823,15 @@ registerView('memory', {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (!isCurrentMount(mountToken)) return;
       tickAges();   // the clock stood still while the window was hidden
+      askWaits(mountToken);
       revalidateReadings(mountToken);
       refreshIndex(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
     };
     if (typeof window !== 'undefined') window.addEventListener('focus', wakeHandler);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeHandler);
+    prjWaitsDue = true;
+    changedHandler = () => { if (isCurrentMount(mountToken)) askWaits(mountToken); };
+    if (typeof document !== 'undefined') document.addEventListener(CHANGED, changedHandler);
     schedulePoll(mountToken);
     // v4.17.1 (UI2): Setup's one answer changed — the sidebar's words and the page follow it.
     leftSig = '';
@@ -865,6 +870,10 @@ registerView('memory', {
         if (typeof window !== 'undefined') window.removeEventListener('focus', wakeHandler);
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wakeHandler);
         wakeHandler = null;
+      }
+      if (changedHandler) {
+        if (typeof document !== 'undefined') document.removeEventListener(CHANGED, changedHandler);
+        changedHandler = null;
       }
       // v4.16.1: leaving Agents' brain — an open Setup panel re-reads (viewedProject).
       if (typeof document !== 'undefined' && typeof CustomEvent === 'function') { try { document.dispatchEvent(new CustomEvent('curator:viewed-project')); } catch { /* never blocks */ } }
@@ -2496,15 +2505,28 @@ function prjMarkOf(p) {
  */
 let prjNeedsSummary = null;
 let prjNeedsSummaryAt = 0;
+/** GET /api/needs (whose task waits for the person) opens every orchestrated project's plan, so the list's repaints do
+ *  not ask it: it is read on arrival, when the person comes back, after a change here, and when the needs-summary changed. */
+let prjWaitsDue = true;
+let changedHandler = null;
+function askWaits(token) { prjWaitsDue = true; seedNeedsSummary(token); }
 function seedNeedsSummary(token) {
   if (typeof fetch !== 'function' || Date.now() - prjNeedsSummaryAt < 5000) return;
   prjNeedsSummaryAt = Date.now();
   const read = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  Promise.all([read('/api/memory/projects/needs-summary'), read('/api/needs')]).then(([j, n]) => {
+  read('/api/memory/projects/needs-summary').then(async (j) => {
     if (!j || j.ok === false || !Array.isArray(j.projects)) return;
     const byKey = new Map();
     for (const e of j.projects) if (e && e.domain && (e.slug || e.project)) byKey.set(keyOf(e.domain, e.slug || e.project), e);
-    const waits = new Set((n && Array.isArray(n.rows) ? n.rows : []).filter((x) => x && x.domain && x.project).map((x) => keyOf(x.domain, x.project)));
+    // What is needed, without when it was checked: a check that found the same is no news.
+    const found = (m) => JSON.stringify(m ? [...m.entries()].map(([k, e]) => [k, e.needs]) : null);
+    let waits = (prjNeedsSummary && prjNeedsSummary.waits) || new Set();
+    if (prjWaitsDue || found(byKey) !== found(prjNeedsSummary && prjNeedsSummary.byKey)) {
+      prjWaitsDue = false;
+      const n = await read('/api/needs');
+      if (n && n.ok === true && Array.isArray(n.rows)) waits = new Set(n.rows.filter((x) => x && x.domain && x.project).map((x) => keyOf(x.domain, x.project)));
+      else prjWaitsDue = true;   // not read: what was known stands, and the next look asks again
+    }
     const next = { byKey, waits, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
     const sig = (x) => JSON.stringify(x ? [...x.byKey.entries(), [...x.waits], x.lastSyncAt] : null);
     const changed = sig(next) !== sig(prjNeedsSummary);

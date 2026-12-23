@@ -223,7 +223,7 @@ export function sharedTabHtml(m) {
       + '<button type="button" class="sbp-textbtn" data-sb-act="join" data-sb-key=":join-another">' + esc(m.words.join) + '</button>'
       + ' · <button type="button" class="sbp-textbtn" data-sb-act="start" data-sb-key=":start-another">' + esc(m.words.start) + '</button></p>');
     out.push('<p class="sbp-quiet sbp-another">Who wrote it, the admin code and this connection are on the Shared Brain page. '
-      + '<button type="button" class="sbp-textbtn" data-sb-act="open-page" data-sb-key=":open-page">Open it ›</button></p>');
+      + '<button type="button" class="sbp-textbtn" data-sb-act="open-page"' + (m.openId ? ' data-sb-open="' + esc(m.openId) + '"' : '') + ' data-sb-key=":open-page">Open it ›</button></p>');
   }
   return '<div class="sbp">' + out.join('') + '</div>';
 }

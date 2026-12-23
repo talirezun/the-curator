@@ -550,6 +550,8 @@ const OFFLINE = [
   'test-needs-one-count.js', // v4.14.2: the folder need follows the PROJECT's use; several folder needs are ONE Home row; ONE count (header, badge, rail, card, sidebar) from one world; a save has one name.
   'test-agents-brain-backend.js', // v4.14.1 audit M2/M5/M6/m1/m7: seen = delivered only, the background needs summary, in use per project, physical computers in Every save, reserved scope names and the cut-brief report.
   'test-home-ask.js',            // v4.23.0: Home's ask box: its domain, its model and its price are Ask's own over a grid of keys, saved choices and domains (against views/chat.js's functions); the handover to Ask (a question, a conversation) is made and consumed.
+  'test-home-unread.js',         // v4.23.0 (audit F5) — what Home could not read is named and never cleared, and the project list asks GET /api/needs only for a reason
+  'test-one-version-keeps.js',   // v4.23.0 (audit F5) — what the one version of each page keeps in sight: Send only after a failed backup, a moved model, checks not run
   'test-default-ceiling.js',     // v4.23.0: how many words and controls each Default page may show, on a calm and on a bad day; what needs you never counts toward it.
   'test-presence-view.js', // C-4/C-13 over the CONTRACT's fixtures (scripts/fixtures/presence-v412): 'in use now' only from inUseNow (Home and the grid; the neutral mark), another computer only what its saves prove + the honesty line, the chat app on Home with its own word and never in the grid, used/saved never swapped, another computer's name escaped everywhere, friendly names from /api/computers.
   // ── end package C ──

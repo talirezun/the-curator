@@ -564,7 +564,8 @@ export function garbledOutcomeWords(res) {
 /** The changes panel's title and line: what is here, else what waits on GitHub. PURE. */
 export function changesPanelHead(f) {
   const here = f.pending || 0; const there = f.incoming || 0;
-  const what = here ? fmtCount(here) + (here === 1 ? ' change here' : ' changes here') : fmtCount(there) + (there === 1 ? ' change waits' : ' changes wait') + ' on GitHub';
+  const what = here ? fmtCount(here) + (here === 1 ? ' change here' : ' changes here')
+    : f.incoming === null || f.incoming === undefined ? 'No changes here · GitHub not checked' : fmtCount(there) + (there === 1 ? ' change waits' : ' changes wait') + ' on GitHub';
   return { title: what + (here && there ? ' · ' + fmtCount(there) + ' on GitHub' : ''), line: 'Back up now sends what is here and brings in what waits on GitHub. Send only and Get only do one of the two.' };
 }
 

@@ -4843,6 +4843,7 @@ function patchProjectPicker(token) {
   }
   pendingListboxes.length = queued;
   decoratePill('chat-project-lb', 'chat-pmark');
+  patchOptionsButton();   // it names the project the next question goes to
 }
 
 /**

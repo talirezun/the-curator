@@ -71,7 +71,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 {
   // shared/listbox.js and a few parts import app.js (the shell, which needs a browser).
   const { register } = await import('node:module');
-  const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
+  const STUB = `export const openReader = () => {}; export const currentMountToken = () => 1; export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
   register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
 }
 const M = await import('../src/public/next/views/projects/model.js');
@@ -83,7 +83,7 @@ const LVL = await import('../src/public/next/views/setup/level.js');
 const SS = await import('../src/public/next/views/setup-step.js');
 const { renderListboxHtml } = await import('../src/public/next/shared/listbox.js');
 const HM = await import('../src/public/next/views/home/model.js');
-const { homePageHtml } = await import('../src/public/next/views/home/page.js');
+const { homePageHtml, sideHtml } = await import('../src/public/next/views/home/page.js');
 const CARRY = await import('../src/public/next/views/home/carry.js');
 const BM = await import('../src/public/next/views/sync/model.js');
 const BP = await import('../src/public/next/views/sync/page.js');
@@ -408,7 +408,22 @@ section('§3 Home and Backup (Simple and Pro)');
   const PROJECTS = [{ domain: 'projects', project: 'tidepool', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['Codex reads old instructions'], resumes: false }];
   const PRES = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/presence-v412/presence.json'), 'utf8'));
   const picker = '<span class="lb"><button type="button" class="lb-btn" id="hm-ask-domain" data-lb-trigger="hm-ask-domain" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Domain to ask">Early Computing</button></span>';
-  const homeScreen = (name, DATA, levels) => screen(name, () => homePageHtml({ levels, unchecked: HM.uncheckedSources(DATA), missing: [], presence: HM.presenceModel(DATA.presence || null), sentence: HM.homeLine(levels, null),
+  // Pro's Home, over the server's own counting (work-history.js workView): two projects, two computers, one agent in use now.
+  const { workPageHtml } = await import('../src/public/next/views/home/work/page.js');
+  const { workView } = await import('../src/brain/work-history.js');
+  const save = (h, agent, here, more) => ({ at: NOW - h * 3600e3, scope: 'main', machine: here ? 'mac' : 'air', headline: 'Saved ' + h, full: h < 3, plan: null, agent, computer: here ? { key: 'here', name: 'Studio Mac', here: true } : { key: 'air', name: 'Travel MacBook', here: false }, ...more });
+  const CC = { id: 'claude-code', name: 'Claude Code' }; const CX = { id: 'codex', name: 'Codex' };
+  const work = (range) => workView({ now: NOW, working: [{ domain: 'projects', project: 'tidepool', agents: [{ id: 'codex', name: 'Codex', at: new Date(NOW).toISOString() }] }],
+    projects: [{ domain: 'projects', project: 'tidepool', unread: false, cutFrom: null, saves: [60, 26, 2, 1].map((h, i) => save(h, i % 2 ? CX : CC, i !== 1)).concat(Array.from({ length: 9 }, (x, i) => save(0.5 - i / 100, CX, true))) }, { domain: 'reading', project: 'kiosk', unread: true, cutFrom: null, saves: [save(30, CC, false)] }] }, { range });
+  const homeScreen = (name, DATA, levels) => {
+    const needsHtml = sideHtml({ levels, unchecked: HM.uncheckedSources(DATA), missing: [], presence: HM.presenceModel(DATA.presence || null), note: HM.footNote(DATA.sync, true), folder: '~/Curator' });
+    for (const range of ['day', 'week', 'month']) {
+      const html = screen(name + ' · Pro, ' + range, () => workPageHtml({ data: work(range), range, needsHtml, now: NOW }), true);
+      ok(/data-wk-act="read"/.test(html) && /class="wk-using"/.test(html), 'control: ' + name + ' · Pro, ' + range + ' drew its rows and headlines');
+    }
+    return defaultHome(name, DATA, levels);
+  };
+  const defaultHome = (name, DATA, levels) => screen(name, () => homePageHtml({ levels, unchecked: HM.uncheckedSources(DATA), missing: [], presence: HM.presenceModel(DATA.presence || null), sentence: HM.homeLine(levels, null),
     ask: { draft: '', slot: 1, name: 'Early Computing', picker, button: { label: 'Ask', paid: { low: 0.001, high: 0.009, exact: true } } },
     carry: CARRY.carryCards({ now: NOW, domains: DATA.domains, projects: DATA.projects, conversations: [{ id: 'c1', domain: 'early-computing', title: 'Who wrote it?', updatedAt: ago(1) }], added: { domain: 'early-computing', row: { title: 'Notes', pagesWritten: 1, pages: ['summaries/a.md'] } } }),
     note: HM.footNote(DATA.sync, true), folder: '~/Curator' }), false);
@@ -429,7 +444,7 @@ section('§3 Home and Backup (Simple and Pro)');
         { key: 'team-stopped:x', kind: 'team-stopped', level: 'amber', title: 'Project tidepool', detail: 'stopped', domain: 'projects', project: 'tidepool', fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain', item: 'project:projects/tidepool', flow: 'team' } } }] };
   }
   for (const [w, DATA] of Object.entries(worlds)) {
-    // Composed as views/home.js modelOf composes it: one Default Home (Pro's page is package work's, with these same needs).
+    // Composed as views/home.js modelOf and needsOf compose them: Default's Home, and Pro's with these same needs at its side.
     homeScreen('Home · ' + w, DATA, HM.homeLevels(HM.homeNeeds(DATA), null));
   }
   // v4.17.1 (A31): Home in three levels, from Setup's answer (the MacBook of the pictures).
