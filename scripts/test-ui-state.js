@@ -191,6 +191,8 @@ const MOVED = new Set(Object.keys(client.UI_STATE_KEYS));
 // that is in NEITHER list fails this section, so a key added later cannot
 // quietly inherit "per-device" by default.
 const STAYS = {
+  'curator-home-looked-v1':
+    'v4.24.0 (DECISIONS 13): when THIS person last looked at Pro\'s Home on this computer, for "Since you last looked". A time, no text; another computer has its own last look',
   'curator-next-first-ten-v1':
     'v4.24.0 (DECISIONS 19): how far the first ten minutes came on THIS computer: finished or put away, or the title, domain and page names of the one article chosen there. A guide of this screen only: the article and its pages are in the brain, and another computer whose brain already holds pages never shows it',
   'curator-all-projects-seen-v1':
