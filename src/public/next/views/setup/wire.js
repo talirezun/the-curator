@@ -37,7 +37,8 @@ import { requestProject, viewedProject, VIEWED_PROJECT } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { liveLine, saidHtml, sectionPageHtml, stepFrame, unreadHtml } from './page.js';
 import { placeOf, treeRows, treeHtml, treeKey, placeAfter, flowTitle, groupOfRow, rowId, LAYER_OF, SECTION_OF, TREE_WORDS } from './tree.js';
-import { widePanelHtml, leftHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, doorHtml, doorWords } from './wide.js';
+import { tokenDetailsHtml } from './github.js';
+import { widePanelHtml, leftHtml, projectHtml, agentHtml, flowHtml as wideFlowHtml, endHtml, techLines, doorWords } from './wide.js';
 import { startHtml, githubHtml, teamHtml, connectHtml, noProjectsHtml } from './layers.js';
 import { confirmThen } from '../../shared/confirm.js';
 import { patchInPlace } from '../../shared/morph.js';
@@ -1487,9 +1488,9 @@ function composePanel() {
   // An outcome stands at its own branch, and all of this visit's under What is left.
   const done = place.row === 'left' ? withTry(S.done) : doneLines().filter((d) => !d.at || d.at === place.row);
   if (S.form) {
-    return widePanelHtml(m, { checking, tree: tree(), title: p.title, sub: p.sub, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body });
+    return widePanelHtml(m, { checking, tree: tree(), title: p.title, sub: p.sub, row: place.row, menu: p.menu, door: p.door, held: S.held, done, bodyHtml: p.body, tech: p.tech });
   }
-  return frame(2, crumbHtml(p.title) + heldHtml(S.held) + doneLinesHtml(done) + p.body + (p.door ? '<p class="su-acts">' + doorHtml(p.door, place.row) + '</p>' : ''));
+  return frame(2, crumbHtml(p.title) + heldHtml(S.held) + doneLinesHtml(done) + p.body + endHtml(p.door, place.row, p.tech));
 }
 
 /** The open step's markup. */
@@ -1498,7 +1499,7 @@ function flowNow() {
   try { return S.flow.mod.html(S.flow.st, ctxNow()); } catch (e) { try { console.error('[setup] flow render failed', e); } catch { /* */ } return liveLine('su-refusal', 'This step could not be drawn.', 'alert', ' data-never-pro'); }
 }
 
-/** The page the panel is on, the same in both forms: { title, sub, door, menu, body }. */
+/** The page the panel is on, the same in both forms: { title, sub, door, menu, body, tech }. */
 function pageNow(m, place) {
   const pg = S.page || { kind: 'left' };
   const f = S.flow;
@@ -1531,9 +1532,9 @@ function pageNow(m, place) {
     if (line && line.kind === 'project') {
       const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
       const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
-      return page(line.title, projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) })), { menu: menuFor('setup-name')(line.key, true) });
+      return page(line.title, projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) })), { menu: menuFor('setup-name')(line.key, true), tech: techLines(x.dm) });
     }
-    if (line) return page(line.title, agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item })));
+    if (line) return page(line.title, agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item })), { tech: techLines(x.dm) });
     // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
     if (need && !/^project:/.test(pg.key)) return page(need.title, needCardHtml(need, card), { door: '' });
     // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.
@@ -1542,7 +1543,7 @@ function pageNow(m, place) {
   const layer = LAYER_OF[pg.section];
   const body = layer === 'start' ? startHtml(m, S.overview, { keyWhere: S.keyWhere }) : layer === 'github' ? githubHtml(S.overview, { ans: S.lane, rows: githubRows() })
     : layer === 'team' ? teamHtml(m, S.overview) : pg.section === 'connect' ? connectHtml(m) : noProjectsHtml();
-  return page(layer ? LAYER_TITLES[layer] : pg.section === 'connect' ? TREE_WORDS.connectTitle : LEVEL_TEXT.projects, sectionPageHtml(pg.section, 'list', saidHtml(S.view) + body));
+  return page(layer ? LAYER_TITLES[layer] : pg.section === 'connect' ? TREE_WORDS.connectTitle : LEVEL_TEXT.projects, sectionPageHtml(pg.section, 'list', saidHtml(S.view) + body), { tech: layer === 'github' ? tokenDetailsHtml(githubRows()) : '' });
 }
 
 /** This visit's outcome lines, less the one the need's own card says. */
