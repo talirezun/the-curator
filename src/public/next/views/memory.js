@@ -182,7 +182,6 @@ import { drawerContent } from '../shared/drawer.js';
 import { infoTip as kitInfoTip, linkButton } from '../shared/button.js';
 
 import { wireRows } from '../shared/row.js';
-import { wireTable } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
 import { marker as kitMarker } from '../shared/status.js';
 
@@ -3792,6 +3791,7 @@ function showPrjDrawer(which, token) {
     const s = String(id || '');
     if (s.startsWith('file:')) openSetupFileReader(s.slice(5), token).catch((err) => reportAsyncMountFailure(token, err));
     else if (s.startsWith('older:')) showPrjDrawer({ kind: 'save', key: s.slice(6), pick: 0, from: prjDrawerOpen && prjDrawerOpen.kind === 'older' ? 'older' : null, back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s.startsWith('save:')) showPrjDrawer({ kind: 'save', key: s.slice(5), pick: 0, from: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (s === 'older') showPrjDrawer({ kind: 'older', from: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (s.startsWith('harness:')) showPrjDrawer({ kind: 'harness', key: s.slice(8), from: 'agents', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (s.startsWith('instructions:')) showPrjDrawer({ kind: 'instructions', from: 'agents', back: prjDrawerOpen && prjDrawerOpen.back }, token);
@@ -3859,16 +3859,6 @@ function showPrjDrawer(which, token) {
   if (steps) steps.addEventListener('toggle', () => { state.prjDrawerSteps = !!steps.open; });
   // v4.19.0: last, because the desk may draw a text that changed meanwhile.
   if (teamish) teamPage.wire(root);
-  if (which.kind === 'history') {
-    // v4.13.0: Every save — a row opens that save in the save drawer.
-    wireTable(root, {
-      onSort: () => {},
-      onOpen: (rowId) => {
-        const s = String(rowId || '');
-        if (s.startsWith('save:')) showPrjDrawer({ kind: 'save', key: s.slice(5), pick: 0, from: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
-      },
-    });
-  }
 }
 
 /** After a page paint: a page drawer still open follows the new reading. */

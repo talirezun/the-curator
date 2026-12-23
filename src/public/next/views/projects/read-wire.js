@@ -354,7 +354,7 @@ export function mountWhatTheyRead(el, ctx) {
     // The panel was closed meanwhile: the outcome is said where the person is now.
     if (S.destroyed || !docState().kind) {
       toast(out.failed.length ? { key: 'rd-refresh', tone: 'attention', title: 'Not refreshed', lines: out.failed.map(String).concat(out.said.length ? ['Refreshed: ' + out.said.join(', ') + '.'] : []) }
-        : { key: 'rd-refresh', tone: 'success', title: 'Documents refreshed', lines: out.said.length ? [out.said.join(', ') + '.'] : [] });
+        : { key: 'rd-refresh', tone: 'success', title: 'The documents are refreshed', lines: out.said.length ? [out.said.join(', ') + '.'] : [] });
     }
     if (S.destroyed) return;
     if (docState().kind) {

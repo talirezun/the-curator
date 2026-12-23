@@ -22,7 +22,6 @@
 
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
-import { table } from '../../shared/table.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { needsHome, primaryCount } from '../../shared/bands.js';
@@ -275,13 +274,10 @@ export function everySaveDrawerBody(m) {
   if (m.older && m.older.total > 0) out.push('<div class="prj-card prj-list">' + row({ id: 'older', icon: 'clock', title: EARLIER_WORK + ' (' + fmtCount(m.older.total) + ')', meta: m.older.line || '', opens: true, targetId: 'prj-older-open' }) + '</div>');
   const rows = Array.isArray(m.rows) ? m.rows : [];
   if (rows.length) {
-    // A save under its agent's own name needs no column for it.
-    const named = rows.some((r) => isStr(r.name));
-    out.push(table({ id: 'prj-every', caption: EVERY_SAVE, opens: true, columns: [
-      { id: 'when', label: 'Saved' }, { id: 'who', label: 'Agent harness' }, { id: 'computer', label: 'Computer' },
-      { id: 'headline', label: 'Headline' }, { id: 'kept', label: 'Kept' }, ...(named ? [{ id: 'name', label: 'Saved under' }] : [])],
-    rows: rows.map((r) => ({ id: 'save:' + r.key, cells: { when: { text: r.when, sort: r.sort }, who: r.who, computer: r.computer, headline: r.headline || '—',
-      kept: r.kept === 'full' ? 'in full' : 'headline only', ...(named ? { name: r.name || '—' } : {}) } })) }));
+    // Rows, not a table: six columns are wider than a panel (v4.23.0: 604 of 541 px, a headline in 8 lines).
+    // The headline leads; a save under its agent's own name does not say it.
+    out.push('<div class="prj-card prj-list" data-prj-saves role="group" aria-label="' + esc(EVERY_SAVE) + '">' + rows.map((r) => row({ id: 'save:' + r.key, title: isStr(r.headline) ? r.headline : 'No headline',
+      meta: [r.when, r.who, r.computer, r.kept === 'full' ? 'kept in full' : 'headline only', isStr(r.name) ? 'saved under ' + r.name : ''].filter(isStr).join(' · '), opens: true, wrap: true, wrapMeta: true })).join('') + '</div>');
   }
   if (m.words || !rows.length) out.push('<p class="prj-sub">' + esc(m.words || 'No save in this range.') + '</p>');
   if (m.path) out.push(drawerNote('Plain Markdown in your knowledge folder: ' + m.path));

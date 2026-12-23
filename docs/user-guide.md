@@ -1720,7 +1720,7 @@ One project can hold documents from up to 8 sources at once. A file over 512 KB 
 
 ##### How to organise your work-streams (scopes)
 
-**A scope is the name a handoff is saved under. Your agent chooses it, and you can tell it how.** On screen you see it in **Every save**, as **Saved under**, only when a save stands under another name than its agent's. Without a rule of yours, each agent harness saves under its own name (`claude-code`, `antigravity`, `opencode`), and that is right for most projects. Read on only if you want more than one handoff per agent.
+**A scope is the name a handoff is saved under. Your agent chooses it, and you can tell it how.** On screen you see it in **Every save**, as *saved under …*, only when a save stands under another name than its agent's. Without a rule of yours, each agent harness saves under its own name (`claude-code`, `antigravity`, `opencode`), and that is right for most projects. Read on only if you want more than one handoff per agent.
 
 > **Two agents or two computers for the first time?** Start with [One project, several AI agents](multi-harness-guide.md). If one agent plans and others build, each task has its own handoff and you need no scope rule at all.
 
@@ -1850,7 +1850,7 @@ Ask does not widen because of this: it still reads **one** domain, the one you p
 <a id="history--every-saved-note-pro"></a><a id="older-handoffs-and-every-save"></a>
 #### Earlier work and Every save
 
-**Every save ›** opens a panel with every save, newest first, under one line that says how many can still be opened in full. Choose **7 days · 30 days · All**. Columns: **Saved · Agent harness · Computer · Headline · Kept** (*in full* or *headline only*), and **Saved under** when a save stands under another name. A row opens that save; one that was replaced says which later handoff replaced it. **Earlier work (N)**, its first row, holds every handoff that is still kept in full but is not the newest, grouped by agent harness. The foot of the panel says where the project's folder is in your knowledge folder.
+**Every save ›** opens a panel with every save, newest first, under one line that says how many can still be opened in full. Choose **7 days · 30 days · All**. Each row is the headline, and under it when it was saved, the agent harness, the computer, *kept in full* or *headline only*, and *saved under …* when a save stands under another name. A row opens that save; one that was replaced says which later handoff replaced it. **Earlier work (N)**, its first row, holds every handoff that is still kept in full but is not the newest, grouped by agent harness. The foot of the panel says where the project's folder is in your knowledge folder.
 
 A save is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**. To see the work of **all** projects and agents over time, turn on [Pro](#7c-simple-and-pro).
 

@@ -160,7 +160,7 @@ try {
   const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 #syn-line');
   const panel = async (sel, ready) => { await pressAt(sel); await until('the panel behind ' + sel, ready, null, 20000); await delay(700); };
   const agentsPanel = () => panel('#prj-open-agents', () => !!document.querySelector('#reader-root .prj-grid [data-harness]'));
-  const everySave = () => panel('#prj-history-open', () => document.querySelectorAll('#reader-root [data-kit-table="prj-every"] tbody tr').length >= 1);
+  const everySave = () => panel('#prj-history-open', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length >= 1);
   const NOT_SIMPLE = /\bdated ahead\b|\bbranch\b|Sync complete|\bpushed\b|\bdemo-mac\b|\bsams-macbook\b|\bearly-computing\b|\bnight-sky\b/;
 
   // ═══ Home (h1, h2, p1) ════════════════════════════════════════════════════
@@ -420,12 +420,12 @@ try {
   step('k2: Every save: 7 days · 30 days · All, for everyone', k2.chips.join('|') === '7 days|30 days|All', JSON.stringify(k2.chips));
   await shot('k2-every-save', { keepScroll: true });
   const openSave = async (re) => {
-    const id = await page.evaluate((x) => { const r = [...document.querySelectorAll('#reader-root [data-kit-table="prj-every"] tbody tr')].find((t) => new RegExp(x).test(t.textContent)); const b = r && r.querySelector('[data-kit-row-open]'); return b ? b.getAttribute('data-kit-row-open') : null; }, re);
+    const id = await page.evaluate((x) => { const r = [...document.querySelectorAll('#reader-root [data-prj-saves] .kit-row')].find((t) => new RegExp(x).test(t.textContent)); const b = r && r.querySelector('[data-kit-row-open]'); return b ? b.getAttribute('data-kit-row-open') : null; }, re);
     if (!id) return '';
     await pressAt('#reader-root [data-kit-row-open="' + id + '"]');
-    await until('one save', () => /kept in full|headline is kept/.test(document.querySelector('#reader-root').textContent) && !document.querySelector('#reader-root [data-kit-table="prj-every"]'), null, 10000).catch(() => null);
+    await until('one save', () => /kept in full|headline is kept/.test(document.querySelector('#reader-root').textContent) && !document.querySelector('#reader-root [data-prj-saves]'), null, 10000).catch(() => null);
     await delay(400); const t = await words('#reader-root');
-    await pressAt('#reader-root [data-prj-act="panel-back"]'); await until('every save again', () => !!document.querySelector('#reader-root [data-kit-table="prj-every"]'), null, 8000).catch(() => null);
+    await pressAt('#reader-root [data-prj-act="panel-back"]'); await until('every save again', () => !!document.querySelector('#reader-root [data-prj-saves]'), null, 8000).catch(() => null);
     return t;
   };
   const k3 = await openSave('first pass at the floor plan');

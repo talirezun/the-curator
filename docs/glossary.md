@@ -126,7 +126,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Context window | The model's window. The field term. | "Window" alone |
 | Handoff | One saved state that the next agent continues from. In a Team project, "a short handoff for each task" is what the next person needs to know; your agent writes it for the team. | "note"; "Latest note"; "journal" (on screen); "checkpoint" |
 | Save | One act of writing a handoff. "Save history" is the list. | "Journal" (on screen) |
-| Scope | The name a handoff is saved under. A technical word: the MCP, the skills and **Saved under** in Every save only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
+| Scope | The name a handoff is saved under. A technical word: the MCP, the skills and *saved under* in Every save only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
 | Session | One run of an agent in a harness. Only this meaning. | "Recent sessions"; "Next session"; "Session start" (for a handoff or a list) |
 | Continue | A harness carrying on from a handoff: "Can continue", "Continue in Codex" | "Resumes"; "Ready to resume"; "picks it up" |
 | Computer | One physical computer. The app says "this computer" everywhere, never "this Mac" (it runs on macOS, Windows and Linux). | "machine" (on screen); "this Mac" |

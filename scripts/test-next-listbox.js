@@ -545,9 +545,9 @@ ok(total === 12, `TWELVE adoptions across four views (found ${total}; v4.17.0: m
   ok(!/mem-scope-lb|mem-machine-lb/.test(memSrc),
     'the scope and machine pickers stay deleted — the table replaced them');
   // Phase 2: the work-stream table became the History tab's kit table.
-  // Re-pointed v4.13.0 (P3, the Handoffs tab): historyPanel is no longer drawn; every save is the Every save drawer's table.
-  ok(/everySaveDrawerBody\(/.test(memCode) && /table\(\{ id: 'prj-every'/.test(readFileSync(path.join(VIEWS, 'projects', 'page.js'), 'utf8')),
-    'CONTROL: the saves are a TABLE (the Projects Every save drawer) — the pickers stay deleted');
+  // Re-pointed v4.13.0 (P3, the Handoffs tab): historyPanel is no longer drawn; every save is the Every save drawer's list.
+  ok(/everySaveDrawerBody\(/.test(memCode) && /data-prj-saves/.test(readFileSync(path.join(VIEWS, 'projects', 'page.js'), 'utf8')),
+    'CONTROL: the saves are a LIST (the Projects Every save drawer) — the pickers stay deleted');
   // AND IT DID NOT HAND-ROLL A SECOND MENU. The component emits the only
   // `role="combobox"` on this screen, so any of these three in the VIEW's own
   // markup is a menu it built itself.

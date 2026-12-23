@@ -65,7 +65,7 @@ await WS.saveFoundation(D, P, { slug: 'architecture.md', role: 'architecture', t
 await WS.saveFoundation(D, P, { slug: 'captions.md', role: 'conventions', title: 'Captions', text: '# Captions\n\nShort ones.\n' });
 await save(P, 'antigravity', 'Antigravity', 'Read the plan');
 await save(P, 'codex', 'Codex', 'Read the plan');
-await save(P, 'claude-code', 'Claude Code', 'Before the plan');
+await save(P, 'claude-code', 'Claude Code', 'Before the plan: the opening hours, the captions for all eleven machines and the test on the real kiosk are listed, nothing is decided yet');
 await WS.setOrchestration(D, P, { on: true, orchestrator: `claude-code/${MACHINE}`, excluded: [], expect: 0 });
 const PLAN = (goal) => `# Spec: Exhibit site\n\n## Goal\n\n${goal}\n\n## Decisions\n\n- One page.\n\n## Tasks\n\n- [ ] T-001 Offline test on the kiosk | status: todo | by: antigravity/${MACHINE}\n- [ ] T-002 Captions for the eleven machines | status: todo | by: codex/${MACHINE}\n- [ ] T-003 Large type for the wall panel | status: todo | by: antigravity/${MACHINE}\n- [ ] T-004 Opening hours page | status: todo | by: codex/${MACHINE}\n- [x] T-005 Site map | status: merged | by: codex/${MACHINE}\n`;
 const GOAL = 'The exhibit site runs on the kiosk without the internet for the opening week.';
@@ -115,6 +115,16 @@ try {
   const own = async () => (await heads()).filter((h) => h !== 'Needs you').join(' · ');
   const sideways = () => page.evaluate(() => { const m = document.getElementById('main'); const edge = m.getBoundingClientRect().right + 1; const out = [...document.querySelectorAll('.prj-page *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > edge && !e.closest('.visually-hidden, svg'); }).slice(0, 3).map((e) => e.className); return { wide: m.scrollWidth - m.clientWidth, out }; });
   const theme = async (t) => { await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: t }] }); await page.evaluate((v) => { localStorage.setItem('curator-next-theme', v); document.documentElement.setAttribute('data-theme', v); }, t); };
+  // What stands outside the room a panel gives its content, and the most lines one save's headline takes.
+  const panelFit = () => page.evaluate(() => {
+    const p = document.querySelector('#reader-root .reader-panel'); const box = p.querySelector('.kit-drawer-scroll'); const cs = getComputedStyle(box); const br = box.getBoundingClientRect();
+    // The room the panel gives its content: a table that ran into the padding (604 of 541 px) made nothing scroll.
+    const edge = { left: br.left + parseFloat(cs.paddingLeft), right: br.left + box.clientWidth - parseFloat(cs.paddingRight) };
+    const own = (e) => { for (let x = e.parentElement; x && x !== box; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };
+    const out = [...box.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > edge.right + 1 || b.left < edge.left - 1) && !e.closest('.visually-hidden, svg') && !own(e); }).slice(0, 3).map((e) => e.className || e.tagName);
+    const lines = Math.max(0, ...[...box.querySelectorAll('[data-prj-saves] .kit-row-title')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; }));
+    return { over: box.scrollWidth - box.clientWidth, out, lines, of: Math.round(edge.right - edge.left) };
+  });
   const settled = () => until('the page at rest', () => !!document.querySelector('.prj-page .rd-tile') && !document.querySelector('.prj-page [aria-busy="true"]') && !/checking…|measuring…/.test((document.querySelector('.prj-foot') || { textContent: 'checking…' }).textContent), null, 40000);
   const open = async (project) => { await press('[data-mem-project="' + project + '"]'); await until(project, (p) => (document.querySelector('.prj-page .kit-op-title') || {}).textContent === p, project); await settled(); };
 
@@ -170,11 +180,11 @@ try {
 
   // ── every save ───────────────────────────────────────────────────────────
   await press('#prj-history-open'); await opened('Every save');
-  await until('the saves', () => document.querySelectorAll('#reader-root tbody tr').length > 3);
+  await until('the saves', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3);
   await press('#reader-root [data-kit-filter="range-all"]');
-  await until('all saves', () => { const b = document.querySelector('#reader-root [data-kit-filter="range-all"]'); return !!b && b.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#reader-root tbody tr').length > 3; });
+  await until('all saves', () => { const b = document.querySelector('#reader-root [data-kit-filter="range-all"]'); return !!b && b.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3; });
   step('its range: 7 days, 30 days, All; and where the files are', /early-computing\/state\/exhibit-site\//.test((await panel()).text));
-  await press('#reader-root tbody tr button'); await until('one save', () => !document.querySelector('#reader-root tbody') && /kept/i.test(document.querySelector('#reader-root .kit-drawer-body').textContent));
+  await press('#reader-root [data-prj-saves] .kit-row-open'); await until('one save', () => !document.querySelector('#reader-root [data-prj-saves]') && /kept/i.test(document.querySelector('#reader-root .kit-drawer-body').textContent));
   step('a row opens that save', /Agents’ brain · exhibit-site · a save/.test((await panel()).text), (await panel()).text.slice(0, 120));
   await esc();
   step('…and Esc comes back to Every save’s press', (await focus()) === 'prj-history-open', await focus());
@@ -219,6 +229,9 @@ try {
   await open('dozen');
   step('a dozen agents without a plan: the last one’s words, the others in Every save', /Part 12 is done/.test(await page.evaluate(() => document.querySelector('.prj-last').textContent)));
   await press('#prj-open-agents'); await opened('Which agent'); await shot('panel-agents-dozen'); await esc();
+  await press('#prj-history-open'); await opened('Every save'); await until('the saves', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3);
+  for (const w of [375, 900, 1440]) { await page.setViewport(w, 1000, 1); await delay(400); const r = await panelFit(); step(w + ' px: saves under many names fit their panel', r.over <= 1 && r.out.length === 0 && r.lines <= 3, JSON.stringify(r)); await shot('panel-every-save-dozen-' + w); }
+  await esc();
   await open(P);
 
   // ── the Pro switch changes nothing here ──────────────────────────────────
@@ -259,6 +272,15 @@ try {
     await shot('plan-' + w + '-' + t);
     if (w === 900) step('900 px, ' + t + ': the open project’s mark stands clear of its ··· menu', await page.evaluate(() => { const r = document.querySelector('#sidebar .cur-sb-pair:has(> .prj-more)'); const m = r && r.querySelector('[data-mem-project] .kit-mk'); const k = r && r.querySelector('.prj-more'); return !!m && !!k && m.getBoundingClientRect().right <= k.getBoundingClientRect().left + 0.5; }));
     if (w === 375) { await scrollTo(700); await shot('plan-375-' + t + '-2'); await scrollTo(-1); await shot('plan-375-' + t + '-3'); }
+    // No panel of a project is wider than its frame, and no title of a row breaks into a column of words.
+    if (t === 'light') for (const [sel, title] of [[doors[0][0], 'The printer is ordered'], ...doors.slice(1)]) {
+      await press(sel); await opened(title); await delay(500);
+      if (sel === '#prj-history-open') await until('the saves', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3);
+      const r = await panelFit();
+      step(w + ' px: the panel of ' + sel + ' is no wider than its frame', r.over <= 1 && r.out.length === 0 && r.lines <= (w === 375 ? 5 : 3), JSON.stringify(r));
+      if (sel === '#prj-history-open') await shot('panel-every-save-' + w);
+      await esc();
+    }
     if (w !== 1440) { await press('#prj-open-agents'); await opened('Which agent'); await delay(300); const r = await page.evaluate(() => { const b = document.querySelector('#reader-root .kit-drawer-scroll'); return b.scrollWidth - b.clientWidth; }); step(w + ' px, ' + t + ': the agents’ panel fits', r <= 1, r); await shot('panel-agents-' + w + '-' + t); await esc(); }
   }
 } catch (err) {
