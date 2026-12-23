@@ -123,8 +123,8 @@ export function arrive(el, { slide = true } = {}) {
   el.animate([{ opacity: 0, ...(slide ? { transform: 'translateX(-14px)' } : {}) }, { opacity: 1, ...(slide ? { transform: 'none' } : {}) }], { duration: d, easing: token('--ease-out', 'ease-out') });
 }
 /**
- * The sign of an agent in use breathes (live-steps' kl-breathe: 1.5 s, its curve), four breaths at each reading that
- * finds it in use, so once a minute. Not without end: a page where nothing changes draws nothing (tokens/motion.css).
+ * The sign of an agent in use breathes (live-steps' kl-breathe: 1.5 s, its curve), four breaths when it
+ * asked again, else once a minute (pictures.js). Not without end: a page where nothing changes draws nothing (tokens/motion.css).
  */
 export const BREATHS = 4;
 export function breathe(el) {

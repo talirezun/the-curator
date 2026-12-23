@@ -8,6 +8,8 @@
 // NEVER A BUSY LOOP. The next look waits for the readings of this one, and at least DUTY times as long as they took:
 // a slow computer, or an agent that asks without a pause, slows the looking down by itself.
 
+import { CHANGED } from './changed.js';
+
 export const LOOK_MS = 5000;
 export const DUTY = 20;
 const MAX_MS = 60000;
@@ -25,7 +27,7 @@ export function createLiveMarks(env) {
     try {
       const m = await env.read();
       if (m && m.ok === true) {
-        const before = was; was = m;
+        const before = was; was = m;   // null: the first look only learns the words
         const changed = before ? { asks: m.asks !== before.asks, writes: m.writes !== before.writes, job: m.job !== before.job, running: m.running || null } : null;
         if (changed && (changed.asks || changed.writes || changed.job)) {
           const t = env.now();
@@ -44,7 +46,9 @@ export function createLiveMarks(env) {
       return () => { followers.delete(fn); if (!followers.size) arm(0); };
     },
     /** The window came or went: hidden, nothing is armed; back, it looks at once. */
-    seen() { arm(0); },
+    seen() { was = null; arm(0); },
+    /** The pages read by themselves (they came back, or a press here told them): what changed until now is known to them. */
+    known() { was = null; },
   };
 }
 
@@ -54,5 +58,8 @@ const marks = createLiveMarks({
   now: () => Date.now(), error: (err) => console.error('[live-marks]', err),
   setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t),
 });
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => marks.seen());
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => marks.seen());
+  document.addEventListener(CHANGED, () => marks.known());
+}
 export const followLive = marks.follow;

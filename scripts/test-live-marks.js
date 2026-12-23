@@ -49,6 +49,9 @@ await it('hidden: nothing is armed; back: it looks at once', async () => {
   r.hidden = true; r.marks.seen(); assert.equal(r.timer, null);
   r.hidden = false; r.marks.seen(); assert.equal(r.wait, 0); await r.tick(); assert.equal(r.reads, 2);
 });
+await it('the pages read by themselves: what changed until then is not told again; what changes after is', async () => {
+  const r = rig(); let told = 0; r.marks.follow(() => { told++; }); await r.tick(); r.words.writes = '9'; r.marks.known(); await r.tick(); assert.equal(told, 0); r.words.writes = '10'; await r.tick(); assert.equal(told, 1);
+});
 await it('hidden between two looks without a word: the look asks nothing', async () => { const r = rig(); r.marks.follow(() => {}); await r.tick(); r.hidden = true; await r.tick(); assert.equal(r.reads, 1); assert.equal(r.timer, null); });
 await it('the last follower left: no timer', async () => { const r = rig(); const off = r.marks.follow(() => {}); await r.tick(); off(); assert.equal(r.timer, null); });
 await it('a reading that takes 2 s makes the next look wait ' + DUTY + ' times that', async () => {

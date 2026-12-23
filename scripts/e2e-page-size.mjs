@@ -45,7 +45,7 @@ const PAGES = [
   { page: 'Settings, AI model & keys', view: 'settings', go: [[TAB, 'AI model']], words: 185, controls: 16 },
   { page: 'Settings, Knowledge folder', view: 'settings', go: [[TAB, 'folder']], words: 66, controls: 9 },
   { page: 'Settings, Trash', view: 'settings', go: [[TAB, 'Trash']], words: 140, controls: 12 },
-  { page: 'Pro’s Home', view: 'home', pro: true, words: 150, controls: 30 },
+  { page: 'Pro’s Home', view: 'home', pro: true, words: 330, controls: 32 },
   { page: 'Setup', view: 'home', go: [['#rail-setup']], root: '.su-panel', words: 95, controls: 21 },
   { page: 'A project, Every save', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*Every save']], root: '#reader-root', words: 240, controls: 16 },
   { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 205, controls: 10 },

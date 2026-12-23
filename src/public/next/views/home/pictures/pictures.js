@@ -49,8 +49,10 @@ export function wirePictures(root, live) {
   });
 }
 
+const AGAIN_MS = 55 * 1000;
 const seen = new Set();   // each event plays once while the app is open
 let using = null;         // who was in use at the last reading
+const breathed = new Map();   // agent → { used, at } when its sign last breathed: at each new question of it, else once a minute
 /** A new reading of who is at work. `live` = live.js watchLive(); `done` runs when the last token has landed (a repaint waits for it: motionBusy). */
 export function playPictures(root, home, live, done) {
   if (!home || !home.presence) return;
@@ -59,6 +61,9 @@ export function playPictures(root, home, live, done) {
   root.querySelectorAll('.hm-presence .hm-pc-agent.is-live').forEach((el) => {
     now.add(el.getAttribute('data-presence'));
     if (using && !using.has(el.getAttribute('data-presence'))) arrive(el.querySelector('.hm-pc-state'));
+    const id = el.getAttribute('data-presence'); const used = ((home.presence.here || []).find((h) => h.id === id) || {}).lastUsedAt || ''; const was = breathed.get(id);
+    if (was && was.used === used && Date.now() - was.at < AGAIN_MS) return;
+    breathed.set(id, { used, at: Date.now() });
     breathe(el.querySelector('.hm-pc-mono'));
   });
   using = now;
