@@ -514,4 +514,5 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-ph-pic-bt { font: 600 var(--text-2xs) var(--font-mono); fill: var(--surface-raised); }
 .su-ph-pic-n { fill: var(--st-need); }
 .su-ph-pic-nt { font: 700 var(--text-2xs) var(--font-mono); fill: var(--surface-raised); }
+.su-ph-progress { margin-top: var(--space-8); } .su-ph-progress small { display: block; margin-top: var(--space-2); font: inherit; }
 @media (max-width: 520px) { .su-ph-addr { grid-template-columns: minmax(0, 1fr) auto; } .su-ph-k { grid-column: 1 / -1; } .su-ph-code { font-size: var(--text-2xl); } }

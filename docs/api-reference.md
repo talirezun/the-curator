@@ -7072,10 +7072,10 @@ never hold a token or Cloudflare's own text.
 | Route | Body | Answer |
 |---|---|---|
 | `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, appOlder (the server is newer than this copy: its pairing and update are refused `app-older`), adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
-| `POST /deploy` | `{ token, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address, checks it and sends the index. `{ ok, address, steps }` (a step has `tries` and `asking`; a failure carries `clean` or `left` and `worker`). The Cloudflare token is used for this call and not kept |
-| `POST /update` | `{ token }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent |
+| `POST /deploy` | `{ token, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address, checks it and sends the index. `{ ok, address, steps }` (a step has `tries`, `asking` and, while the old server still answers, `switching`; `pending: true` with `words` and `fix`: sent, not switched over after 4 minutes, no error; a failure carries `clean` or `left` and `worker`). The Cloudflare token is used for this call and not kept |
+| `POST /update` | `{ token }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent. `pending` as for `/deploy` |
 | `POST /remove` | `{ token }` | Deletes the Worker, its KV, the `curator-cloud` branch and this computer's `refs/curator-cloud/*`, then forgets locally. A partial removal is **207** `remove-partial` with `effects: [{ id, done }]` |
-| `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed, apps (null: an older server), codeActive, … }` (`signInsClosed`: the server's 30 new sign-ins a day are used up; a pairing code opens them again). Called when the person opens the row; there is no timer |
+| `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, switching (the version sent within the hour is not the one that answered; no update is offered), asOf, lastAskedAt, updateAvailable, signInsClosed, apps (null: an older server), codeActive, … }` (`signInsClosed`: the server's 30 new sign-ins a day are used up; a pairing code opens them again). Called when the person opens the row; there is no timer |
 | `POST /pairing-code` | `{ timeZone? }` (an IANA zone, else 400) | `{ ok, code: "8 digits", expiresAt }`; the zone sets the server's "as of backup HH:MM" |
 | `POST /sign-out-all` | `{}` | `{ ok, signedOut }`: every grant revoked |
 | `POST /read-token` | `{}` | Sends the Claude & ChatGPT token saved in GitHub access to the server |
@@ -7086,9 +7086,9 @@ never hold a token or Cloudflare's own text.
 | `config_unreadable`, `busy`, `already-set-up`, `not-set-up`, `no-backup`, `no-read-token`, `read-token-unreadable`, `no-admin`, `backup-running`, `cf-choose-account` (with `accounts: [{ id, name }]`), `cf-no-subdomain`, `cf-no-account`, `cf-other-account` | 409 |
 | `cf-token-refused`, `cf-token-inactive`, `cf-permission`, `cf-too-large`, `cf-limit` | 422 |
 | `remove-partial` | 207 |
-| `cf-down`, `offline`, `admin-failed`, `admin-refused`, `wrong-version`, `cf-refused` | 502 |
-| `cf-busy` | 503 |
-| `not-answering` | 504 (the server was made and kept; the answer carries its `address`) |
+| `cf-down`, `offline`, `admin-failed`, `admin-refused`, `cf-refused` | 502 |
+| `cf-busy`, `switching` (v4.23.0: a key just sent is not known to the server that still answers) | 503 |
+| `not-answering` | 504 (the server was sent and kept; a set-up's answer carries its `address`) |
 | `no-bundle`, `failed` | 500 |
 
 ---

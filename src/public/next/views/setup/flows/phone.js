@@ -104,10 +104,15 @@ export const PHONE_WORDS = Object.freeze({
   starting: 'Starting',
   once: 'Cloudflare token pasted. It is used once and not kept.',
   slow: (n) => 'Cloudflare needs a minute or two for a new address. Asked ' + n + ' times.',
+  // v4.23.0: the old server still answers after the new one was sent. Waiting, never a fault.
+  switching: 'Cloudflare is still switching over to your new server. Nothing is wrong; it can take a few minutes.',
+  notSwitched: 'Your new server was sent. Cloudflare has not switched over to it yet; nothing is wrong.',
+  updated: 'Your server is updated.',
   clean: 'Nothing was left on your Cloudflare account.',
   leftBehind: (w) => 'Not everything could be taken away again: in Cloudflare, delete what is named ' + w + '.',
   next: 'Next: add it to Claude or ChatGPT.',
   again: 'Check again',
+  aFewMore: 'It can take a few more minutes. Then press “Check again”.',
   notYetUp: 'Your server does not answer yet.',
   aMinute: 'A new workers.dev address can take a minute or two. Press “Check again”.',
   noCopy: 'Your server answers, but GitHub does not have everything yet',
@@ -192,7 +197,7 @@ export function progressHtml(steps) {
   const list = Array.isArray(steps) ? steps : [];
   if (!list.length) return '';
   const kind = (s) => (s.state === 'done' ? 'ready' : s.state === 'doing' ? 'working' : s.state === 'failed' ? 'error' : 'off');
-  return '<ul class="su-steps su-ph-progress" aria-live="polite" data-never-pro' + TELL + '="progress">' + list.map((s) => '<li>' + markerShape(kind(s), 16) + '<span>' + esc(s.words || s.id) + '</span></li>').join('') + '</ul>';
+  return '<ul class="su-steps su-ph-progress" aria-live="polite" data-never-pro' + TELL + '="progress">' + list.map((s) => '<li>' + markerShape(kind(s), 16) + '<span>' + esc(s.words || s.id) + (s.state === 'doing' && s.switching ? '<small>' + esc(PHONE_WORDS.switching) + '</small>' : '') + '</span></li>').join('') + '</ul>';
 }
 
 // ── The small annotated pictures (the ⓘ of a token step) ────────────────
@@ -323,6 +328,7 @@ const TOKEN_CODES = ['cf-shape', 'cf-token-refused', 'cf-token-inactive', 'cf-pe
 export function liveLineOf(steps, end) {
   const e = end || null;
   if (e && e.ok) return { state: 'done', words: PHONE_WORDS.answers, more: PHONE_WORDS.next };
+  if (e && e.pending) return { state: 'still', words: e.words, more: e.fix };
   if (e) {
     const left = e.left && e.worker ? PHONE_WORDS.leftBehind(e.worker) : e.clean ? PHONE_WORDS.clean : '';
     return { state: 'failed', words: e.words, more: [e.fix, left].filter(Boolean).join(' ') };
@@ -330,7 +336,7 @@ export function liveLineOf(steps, end) {
   // Between a step's end and what comes next its own sentence stays.
   const s = steps.find((x) => x.state === 'doing') || steps.filter((x) => x.state !== 'waiting').pop();
   if (!s) return { state: 'doing', words: PHONE_WORDS.starting + '…', more: '' };
-  return { state: 'doing', words: DOING[s.id] + '…', more: s.id === 'check' && s.tries > 1 ? PHONE_WORDS.slow(s.tries) : '' };
+  return { state: 'doing', words: DOING[s.id] + '…', more: s.id !== 'check' ? '' : s.switching ? PHONE_WORDS.switching : s.tries > 1 ? PHONE_WORDS.slow(s.tries) : '' };
 }
 /** Step 3 while it works, and how it ended: this computer, your Cloudflare filling from the bottom up, your copy on GitHub. Pure. */
 export function buildPicture(steps, end) {
@@ -390,13 +396,15 @@ export function appState(st, id) {
 }
 const APP_IDS = Object.keys(APPS);
 const APP_SUB = { unknown: 'not known', none: 'not added', code: 'waiting for you', in: 'signed in', asked: 'signed in' };
+/** The server was sent and Cloudflare has not switched over to it yet (cloud-deploy.js serverStatus). */
+const isSwitching = (c) => !!c && (c.switching === true || c.code === 'switching');
 const isIn = (s) => s === 'in' || s === 'asked';
 const codeUp = (st) => !!(st.code && st.code.ok && codeHere(st, st.waitsFor || '') && !(st.code.expiresAt && Date.parse(st.code.expiresAt) <= Date.now()));
 
 /** The line under the picture of step 4. Pure. */
 export function addLineOf(st) {
   const c = st.check;
-  if (c && c.ok === false) return { state: 'failed', words: c.words, more: c.fix || '' };
+  if (c && c.ok === false) return { state: c.code === 'switching' ? 'still' : 'failed', words: c.words, more: c.fix || '' };
   const id = st.pick || st.latest;
   const s = id ? appState(st, id) : 'none';
   if (isIn(s)) return { state: 'done', ...(s === 'asked' && !st.move ? PHONE_WORDS.hasAsked(APPS[id].name) : PHONE_WORDS.isIn(APPS[id].name)) };
@@ -404,7 +412,7 @@ export function addLineOf(st) {
   return { state: 'waiting', ...(s === 'unknown' ? PHONE_WORDS.notKnown : PHONE_WORDS.choose) };
 }
 function addPicture(st) {
-  const down = !!(st.check && st.check.ok === false);
+  const down = !!(st.check && st.check.ok === false && st.check.code !== 'switching');
   const app = (id) => { const s = appState(st, id); return placeChoice({ icon: 'phone', name: APPS[id].name, sub: APP_SUB[s], mark: isIn(s) ? 'done' : '', id: 'su-ph-app-' + id, group: 'su-ph-app', on: st.pick === id, attrs: act('ph-app', id) }); };
   // Claude stands left of the server, ChatGPT right of it: "to the server" is the one way for the first and the other for the second.
   const way = (id) => { const m = st.move && st.move.app === id ? st.move : null;
@@ -451,27 +459,32 @@ function connectedHtml(st) {
   if (st.page === 'remove') return removeHtml(st);
   if (st.page === 'domains') return domainsEditHtml(st);
   if (st.page === 'update') {
+    // Opened again while it is being sent: what happens now, and no form.
+    if (st.watching) return progressHtml(st.steps);
     const go = st.moving ? PHONE_WORDS.moveGo : 'Update my server';
     return '<p class="su-lead">' + esc(st.moving ? PHONE_WORDS.moveLead : PHONE_WORDS.updateLead) + '</p>' + cfStepsHtml(st, { name: go, label: st.busy ? 'Sending…' : go, id: 'su-ph-update-go', attrs: act('ph-update-go') });
   }
   const c = st.check;
   const asOf = c && c.ok && c.asOf ? c.asOf : null;
   const keyless = !st.checking && !!c && c.ok === false && (c.code === 'no-admin' || c.code === 'admin-refused');
-  const head = !c || st.checking ? 'Asking your server…' : keyless ? c.words + ' ' + c.fix : c.ok === false ? 'Your server did not answer' : PHONE_WORDS.answers + (asOf ? ' · as of backup ' + hhmm(asOf) : '') + (c.lastAskedAt ? ' · last asked ' + (fmtAge(c.lastAskedAt) || '') : '');
+  const sw = isSwitching(c);
+  const lost = !!c && c.ok === false && !keyless && !sw && !st.checking;
+  const recheck = sw || lost || st.recheck ? { label: PHONE_WORDS.again, id: 'su-ph-recheck', disabled: st.checking, attrs: act('ph-recheck') } : null;
+  const head = !c || st.checking ? 'Asking your server…' : sw ? PHONE_WORDS.notSwitched : keyless ? c.words + ' ' + c.fix : c.ok === false ? 'Your server did not answer' : PHONE_WORDS.answers + (asOf ? ' · as of backup ' + hhmm(asOf) : '') + (c.lastAskedAt ? ' · last asked ' + (fmtAge(c.lastAskedAt) || '') : '');
   const upd = (c && c.ok && c.updateAvailable) || s.updateAvailable === true;
   const facts = techText([s.worker, s.deployedVersion ? 'version ' + s.deployedVersion : '', s.deployedAt ? 'sent ' + dayOf(s.deployedAt) : '', Array.isArray(s.domains) ? 'domains: ' + s.domains.join(', ') : ''].filter(Boolean).join(' · '));
   const reads = Array.isArray(s.domains) && s.domains.length
     ? kv(PHONE_WORDS.reads, '<span class="visually-hidden">' + esc(PHONE_WORDS.readsLead) + ' </span>' + esc(s.domains.join(' · ')), button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.changeDomains, id: 'su-ph-domains', disabled: st.busy, attrs: act('ph-domains') }), true) : '';
   // The four steps' picture is one press away; the name to type into ChatGPT stands there.
   const apps = c && c.ok && !st.checking ? kv(PHONE_WORDS.apps, c.apps ? APP_IDS.map((id) => APPS[id].name + ' ' + APP_SUB[appState(st, id)]).join(' · ') : 'not known', button({ kind: 'secondary', size: 'sm', label: PHONE_WORDS.addApp, id: 'su-ph-apps', attrs: act('ph-apps') }), true) : '';
-  return liveLine('su-outcome', markerShape(!c || st.checking ? 'working' : keyless ? 'info' : c.ok === false ? 'error' : 'ready', 16) + '<span>' + esc(head) + '</span>', 'status', ' data-never-pro') + facts +
-    (c && c.ok === false && !keyless ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
+  return liveLine('su-outcome', markerShape(!c || st.checking ? 'working' : sw ? 'waiting' : keyless ? 'info' : c.ok === false ? 'error' : 'ready', 16) + '<span>' + esc(head) + '</span>', 'status', ' data-never-pro') + facts +
+    (lost ? refusalHtml({ simple: c.words + (c.fix ? ' ' + c.fix : '') }) : '') +
     // The one status rule (shared/status.js): something the person can do is the action chip, ◆ · Update · ›.
     (upd ? '<p class="su-line su-ph-upd" data-never-pro>' + stateDoor(markerShape('needs-you', 14), null, { word: PHONE_WORDS.updateAvail, about: 'your server', id: 'su-ph-update', attrs: { 'data-su-act': 'ph-update' }, act: 'send the new version' }) + '<span>Your server has an older version than this copy of The Curator.' + (keyless ? ' ' + esc(PHONE_WORDS.moveUpdate) : '') + '</span></p>' : '') +
     (c && c.ok && c.signInsClosed === true && !(st.code && st.code.ok) ? '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.signInsClosed) + '</p>' : '') +
     '<div class="su-ph-addrs">' + kv('Address', s.address || '', copyB('address')) + apps + reads + '</div>' + codeBox(st) +
     (st.said ? liveLine('su-line', esc(st.said), 'status', ' data-never-pro') : '') + (st.error ? refusalHtml(st.error, false) : '') +
-    mainActs(null, null, [
+    mainActs(recheck, null, [
       // Without the key, a code and a sign-out can only be refused: the one repair stands there instead (never beside Update, which does it too).
       ...(keyless ? (upd || s.appOlder ? [] : [{ kind: 'secondary', label: PHONE_WORDS.move, id: 'su-ph-move', attrs: act('ph-move') }]) : [
       { kind: 'secondary', label: codeHere(st, '') && st.code.ok !== false ? PHONE_WORDS.pairNew : PHONE_WORDS.pairShow, id: 'su-ph-pair', disabled: st.codeBusy, attrs: act('ph-pair', '') },
@@ -529,6 +542,8 @@ const ghApi = (st, api) => Object.assign({}, api, { isCurrent: () => api.isCurre
 let unseen = false;
 /** What a press could not send to GitHub, as a sentence after its own, or ''. */
 const notSent = (j) => (j && j.cloudIndex && j.cloudIndex.ok === false && j.cloudIndex.line ? ' ' + j.cloudIndex.line : '');
+/** How long until the steps are read again: a server that is only being waited for is not read every second. */
+const readGap = (steps, ms) => ((steps || []).some((s) => s.state === 'doing' && s.switching) ? 3000 : ms);
 const dropCode = (st) => { clearTimeout(st.codeTimer); st.code = null; };
 const cfReset = (st) => { st.cfShape = null; st.accounts = null; st.account = null; st.steps = null; };
 
@@ -541,7 +556,7 @@ export const flow = {
   init() {
     return { status: null, step: 1, domains: [], gh: { row: null, see: null, checking: false, shape: false, seq: 0, timer: null, busy: false, error: null, replace: false },
       cfShape: null, accounts: null, account: null, steps: null, busy: false, error: null, check: null, checking: false, code: null, codeBusy: false, page: null, removed: null, said: '', address: '', seq: 0,
-      live: null, end: null, pick: 'claude', waitsFor: null, latest: null, move: null, moveN: 0, looked: false, looking: false, lookedAt: 0, onBack: null, codeTimer: null };
+      live: null, end: null, watching: false, recheck: false, pick: 'claude', waitsFor: null, latest: null, move: null, moveN: 0, looked: false, looking: false, lookedAt: 0, onBack: null, codeTimer: null };
   },
   async load(st, api) {
     const j = await api.get('/api/cloud/status').catch(() => null);
@@ -549,12 +564,19 @@ export const flow = {
     st.status = j && j.ok ? j : { ok: false };
     if (st.status.ok && !st.domains.length) st.domains = (st.status.domainsHere || []).slice();
     // A set-up that runs, or one whose end nobody saw because the panel was closed: its picture again.
-    if (st.status.ok && ((st.status.running && st.status.running.kind === 'deploy') || (unseen && st.status.last))) { await this.follow(st, api, null); return; }
+    if (st.status.ok && ((st.status.running && st.status.running.kind === 'deploy') || (unseen && st.status.last))) {
+      const over = !st.status.running;
+      await this.follow(st, api, null);
+      // It ended a while ago, not switched over yet: opening the page finds out, once.
+      if (over && api.isCurrent(st) && st.end && st.end.pending) await this.goOn(st, api, 'check');
+      return;
+    }
+    if (st.status.ok && st.status.running && st.status.running.kind === 'update') { await this.watchUpdate(st, api); return; }
     api.render();
     if (st.status.setUp) await this.ask(st, api);
     // Set up, and no app has ever signed in or asked: the set-up goes on where it was left.
     const c = st.check;
-    if (api.isCurrent(st) && c && c.ok && c.apps && !c.apps.claude && !c.apps.chatgpt && !c.lastAskedAt && st.step === 1 && !st.page) { st.step = 4; api.render(); }
+    if (api.isCurrent(st) && c && c.ok && !c.switching && c.apps && !c.apps.claude && !c.apps.chatgpt && !c.lastAskedAt && st.step === 1 && !st.page) { st.step = 4; api.render(); }
   },
   /**
    * Step 3 while the server is made: read its steps, show them one after the other, then say how it ended.
@@ -579,7 +601,7 @@ export const flow = {
       const s = await api.get('/api/cloud/status').catch(() => null);
       if (out || !on()) break;
       if (!s || !s.ok) { if (!mine) out = { ok: false, words: PHONE_WORDS.lost, fix: '' }; continue; }
-      if (s.running && s.running.kind === 'deploy') p.push(s.running.steps);
+      if (s.running && s.running.kind === 'deploy') { p.push(s.running.steps); gap = readGap(s.running.steps, gap); }
       else if (!mine) out = s.last || { ok: false, words: PHONE_WORDS.lost, fix: '' };
     }
     if (!on()) { p.stop(); return; }
@@ -588,6 +610,23 @@ export const flow = {
     if (!on()) return;
     unseen = false;
     await this.ended(st, api, out);
+  },
+  /** An update that runs, pressed in another window or before the panel was closed: its steps, then how the server is. */
+  async watchUpdate(st, api) {
+    st.page = 'update'; st.watching = true; st.busy = true;
+    const seq = ++st.seq;
+    let s = st.status;
+    for (let missed = 0; missed < 3;) {
+      if (s && s.ok) { missed = 0; st.status = s; if (!s.running || s.running.kind !== 'update') break; st.steps = s.running.steps; } else missed++;
+      api.render();
+      await new Promise((r) => setTimeout(r, readGap(st.steps, 900)));
+      if (st.seq !== seq || !api.isCurrent(st)) return;
+      s = await api.get('/api/cloud/status').catch(() => null);
+      if (st.seq !== seq || !api.isCurrent(st)) return;
+    }
+    st.page = null; st.watching = false; st.busy = false; st.steps = null;
+    api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
+    await this.ask(st, api);
   },
   async ended(st, api, out) {
     const began = Array.isArray(out.steps) && out.steps.some((s) => s.state !== 'waiting');
@@ -600,7 +639,8 @@ export const flow = {
       if (s && s.ok) st.status = s;
       st.check = null;
       const ci = out.cloudIndex;
-      st.end = !out.ok ? { again: 'check', words: out.words, fix: out.fix } : ci && ci.ok === false ? { again: 'index', words: PHONE_WORDS.noCopy, fix: ci.line } : { ok: true };
+      if (out.pending) st.live = st.live.map((x) => (x.id === 'check' ? { ...x, state: 'waiting', asking: false, answered: undefined } : x));
+      st.end = out.pending ? { again: 'check', pending: true, words: out.words, fix: out.fix } : !out.ok ? { again: 'check', words: out.words, fix: out.fix } : ci && ci.ok === false ? { again: 'index', words: PHONE_WORDS.noCopy, fix: ci.line } : { ok: true };
       api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
     } else if (began && out.code !== 'cf-choose-account') {
       st.end = { code: out.code, words: out.words, fix: out.fix, clean: out.clean === true, left: out.left, worker: out.worker };
@@ -616,7 +656,7 @@ export const flow = {
   async goOn(st, api, from) {
     if (st.busy) return;
     const set = (id, o) => { st.live = st.live.map((s) => (s.id === id ? { ...s, answered: undefined, ...o } : s)); if (api.isCurrent(st)) api.render(); };
-    const fail = (id, end) => { st.busy = false; st.end = end; set(id, { state: 'failed', asking: false }); api.focus('su-ph-again'); };
+    const fail = (id, end) => { st.busy = false; st.end = end; set(id, { state: end.pending ? 'waiting' : 'failed', asking: false }); api.focus('su-ph-again'); };
     const trip = () => new Promise((r) => setTimeout(r, TRIP_MS));
     st.busy = true; st.end = null;
     if (from === 'check') {
@@ -624,6 +664,7 @@ export const flow = {
       set('check', { state: 'doing', asking: true, tries }); api.focus('su-ph-line');
       const [c] = await Promise.all([api.post('/api/cloud/check', {}).catch(() => null), trip()]);
       if (!api.isCurrent(st)) return;
+      if (isSwitching(c)) { fail('check', { again: 'check', pending: true, words: c.words || PHONE_WORDS.notSwitched, fix: c.fix || PHONE_WORDS.aFewMore }); return; }
       if (!c || c.ok !== true || c.updateAvailable) { fail('check', { again: 'check', words: (c && c.words) || PHONE_WORDS.notYetUp, fix: (c && c.fix) || PHONE_WORDS.aMinute }); return; }
       set('check', { asking: false, answered: true });
       await trip();
@@ -820,7 +861,7 @@ export const flow = {
       // The progress line: read only while this call is pending (no timer of its own after it).
       const watch = async () => {
         while (st.busy && st.seq === seq && api.isCurrent(st)) {
-          await new Promise((r) => setTimeout(r, 900));
+          await new Promise((r) => setTimeout(r, readGap(st.steps, 900)));
           if (!st.busy || st.seq !== seq) break;
           const s = await api.get('/api/cloud/status').catch(() => null);
           if (st.busy && st.seq === seq && s && s.running && Array.isArray(s.running.steps)) { st.steps = s.running.steps; api.render(); }
@@ -832,6 +873,12 @@ export const flow = {
       token = '';
       st.busy = false; st.seq++;
       if (!api.isCurrent(st)) return;
+      if (!j && a === 'ph-update-go') {
+        // No answer to the press (a long wait can lose it): is it still running?
+        const s = await api.get('/api/cloud/status').catch(() => null);
+        if (!api.isCurrent(st)) return;
+        if (s && s.ok && s.running && s.running.kind === 'update') { api.clear(CF_FIELD); cfReset(st); st.status = s; await this.watchUpdate(st, api); return; }
+      }
       if (j && Array.isArray(j.steps)) st.steps = j.steps;
       if (a === 'ph-remove-go') {
         if (j && (j.ok || j.code === 'remove-partial')) {
@@ -841,9 +888,10 @@ export const flow = {
           api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
           api.render(); api.focus('su-title'); return;
         }
-      } else if (j && j.ok) {
+      } else if (j && (j.ok || j.code === 'not-answering')) {
+        // Sent: the token has done its work, whatever answers now. The row's page says which, and has Check again.
         api.clear(CF_FIELD); cfReset(st);
-        st.page = null; st.said = (st.moving ? PHONE_WORDS.moved : 'Your server is updated.') + notSent(j);
+        st.page = null; st.said = ((j.pending || !j.ok ? '' : st.moving ? PHONE_WORDS.moved : PHONE_WORDS.updated) + notSent(j)).trim();
         const s = await api.get('/api/cloud/status').catch(() => null);
         if (s && s.ok) st.status = s;
         api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
@@ -875,6 +923,16 @@ export const flow = {
     if (a === 'ph-app') { st.pick = APPS[v] ? v : 'claude'; api.render(); api.focus('su-ph-app-' + st.pick); return; }
     if (a === 'ph-apps') { st.step = 4; st.said = ''; st.code = null; st.latest = null; st.pick = APP_IDS.find((id) => !isIn(appState(st, id))) || null; this.listen(st, api); api.render(); api.focus('su-title'); return; }
     if (a === 'ph-up') { st.step = 1; st.waitsFor = null; dropCode(st); this.listen(st, api); api.render(); api.focus('su-title'); if (!st.check) await this.ask(st, api); return; }
+    if (a === 'ph-recheck') {
+      if (st.checking) return;
+      const waited = isSwitching(st.check);
+      st.said = ''; st.error = null; st.recheck = true;
+      await this.ask(st, api);
+      st.recheck = false;
+      if (!api.isCurrent(st)) return;
+      if (waited && st.check.ok && !isSwitching(st.check) && !st.check.updateAvailable) st.said = PHONE_WORDS.updated;
+      api.render(); api.focus('su-ph-recheck') || api.focus('su-title'); return;
+    }
     if (a === 'ph-look') { await this.look(st, api, true); api.focus('su-ph-look') || api.focus('su-ph-done'); return; }
     if (a === 'ph-done') { api.finish({ section: 'connect', outcome: { kind: 'ready', text: APP_IDS.some((id) => isIn(appState(st, id))) ? PHONE_WORDS.done : PHONE_WORDS.laterSaid } }); return; }
     if (a === 'ph-signout') {

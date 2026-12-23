@@ -157,7 +157,7 @@ async function fakeGit(args) {
 const BUNDLE = Buffer.from('export default { async fetch() { return new Response("ok"); } };\n');
 let repoAnswer = 'ana/brain-backup';
 let running = false;
-CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 3 });
+CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
 freshCloudflare();
 
 const cloudFiles = () => { const d = paths.cloudSettingsDir(DOMAINS); return existsSync(d) ? readdirSync(d) : []; };
@@ -328,7 +328,8 @@ section('§3  every Cloudflare failure: a sentence and its fix; nothing left beh
   reset(); worker.www = '';
   ok((await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] })).code === 'not-answering', '/mcp without a sign-in demand does not pass the check');
   reset(); worker.version = 'old';
-  ok((await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] })).code === 'wrong-version', 'another version answering → wrong-version');
+  const other = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(other.ok === true && other.pending === true && other.words === CD.CF_WORDS.switching[0], 'another version answering to the end → sent, not switched over yet (no refusal)', other);
   // One at a time.
   reset();
   const a = CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
@@ -561,7 +562,7 @@ section('§9  v4.22.0: what the live picture is told');
   // A slow address: refused twice, then there. Each asking and each silence is reported.
   reset(); worker.mcpStatus = 404;
   let mcpAsked = 0; const seen = []; let during = null;
-  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { if (String(u).endsWith('/mcp') && ++mcpAsked === 3) worker.mcpStatus = 401; return fakeFetch(u, i); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 8 });
+  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { if (String(u).endsWith('/mcp') && ++mcpAsked === 3) worker.mcpStatus = 401; return fakeFetch(u, i); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
   const calls = [];
   const out = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'], onStep: (s) => { const c = steps(s).check; if (c.state === 'doing' && c.tries) seen.push(c.tries + (c.asking ? '?' : '.')); if (steps(s).upload.state === 'doing') during = CD.cloudStatus(); },
     sendIndex: async () => { calls.push(steps(CD.runningJob().steps)); return { ok: true, pushed: true }; } });
@@ -583,14 +584,116 @@ section('§9  v4.22.0: what the live picture is told');
   // Which app has signed in: passed on as times only; an older server cannot say it.
   reset(); await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
   const real = fakeFetch; let extra = {};
-  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { const r = await real(u, i); if (!String(u).endsWith('/admin/status')) return r; const b = await r.json(); return J(200, { ...b, ...extra }); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 3 });
+  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { const r = await real(u, i); if (!String(u).endsWith('/admin/status')) return r; const b = await r.json(); return J(200, { ...b, ...extra }); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
   ok((await CD.serverStatus()).apps === null, 'an older server: apps not known (null), never "not added"');
   extra = { apps: { claude: { signedInAt: '2026-12-22T09:00:00.000Z', askedAt: 'nonsense', note: 'x' }, chatgpt: null, evil: { signedInAt: '2026-12-22T09:00:00.000Z' } }, pairing: { active: true } };
   const st = await CD.serverStatus();
   ok(JSON.stringify(st.apps) === '{"claude":{"signedInAt":"2026-12-22T09:00:00.000Z","askedAt":null},"chatgpt":null}' && st.codeActive === true, 'the two apps and their times, nothing else', st);
-  CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE, checkTries: 3 });
+  CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
 }
 
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§10  v4.23.0: Cloudflare switches over slowly (a clock of its own, no real waiting)');
+{
+  const V = CD.WORKER_CONTRACT.version; const OLD = String(Number(V) - 1);
+  const checkOf = (o) => o.steps.find((x) => x.id === 'check');
+  let clock = 0; let onSleep = null; let versionAt = () => V; let uploadedAt = 0; let asked = [];
+  const slowFetch = async (u, i) => {
+    if (String(u).endsWith('/admin/status')) { worker.version = versionAt(clock - uploadedAt); asked.push(clock - uploadedAt); }
+    const r = await fakeFetch(u, i);
+    if ((i && i.method) === 'PUT' && /\/workers\/scripts\/[a-z0-9-]+$/.test(String(u))) uploadedAt = clock;
+    return r;
+  };
+  const deps = { fetchImpl: slowFetch, sleep: async (ms) => { clock += ms; if (onSleep) await onSleep(clock - uploadedAt); }, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE };
+  CD.__setCloudDeployForTest(deps);
+  /** A server set up with the old version; then this app's Update, with Cloudflare answering as told. */
+  const standing = async () => { reset(); onSleep = null; versionAt = () => V; await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] }); CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: OLD }); asked = []; };
+  const upd = async (at) => { await standing(); versionAt = at; const seen = []; const t0 = clock; const out = await CD.update({ cfToken: CF_TOKEN, onStep: (l) => seen.push({ ...l.find((x) => x.id === 'check') }) }); return { out, seen, took: (clock - t0) / 1000 }; };
+  const red = (r) => r.seen.some((x) => x.state === 'failed');
+
+  let r = await upd(() => V);
+  ok(r.out.ok && !r.out.pending && r.took === 3 && asked.length === 3, 'switched at once: two good answers, 3 s apart, and done', r);
+  r = await upd((t) => (t >= 10000 ? V : OLD));
+  ok(r.out.ok && !r.out.pending && r.took <= 25 && !red(r), 'switches after 10 s: green soon after', r.took);
+  r = await upd((t) => (t >= 90000 ? V : OLD));
+  ok(r.out.ok === true && !r.out.pending && r.out.version === V && r.took >= 90 && r.took <= 125 && !red(r), '★ switches after 90 s: waited for, then green, never red', { took: r.took, out: r.out });
+  ok(r.seen.some((x) => x.state === 'doing' && x.switching === true), '★ meanwhile the step says that Cloudflare is switching over');
+  const gaps = asked.slice(1).map((t, i) => t - asked[i]).filter((g) => g > 0);
+  ok(gaps[0] <= 5000 && Math.max(...gaps) >= 15000 && asked.length <= 16, 'the pauses grow', gaps);
+  r = await upd(() => OLD);
+  ok(r.out.ok === true && r.out.pending === true && r.out.words === CD.CF_WORDS.switching[0] && Math.round(r.took) === 240 && checkOf(r.out).state === 'waiting' && !red(r), '★ never within 4 minutes: no error, “sent, not switched over yet”', { took: r.took, out: r.out });
+  // Then: the page's one question. No upload, no Cloudflare token.
+  let from = requests.length;
+  let st = await CD.serverStatus();
+  ok(st.ok && st.switching === true && st.updateAvailable === false && CD.cloudStatus().updateAvailable === false, '★ asked later, still the old one: switching, and no Update offered', st);
+  versionAt = () => V; st = await CD.serverStatus();
+  ok(st.ok && !st.switching && st.updateAvailable === false && st.version === V, '★ asked again once it switched: it is there', st);
+  ok(!requests.slice(from).some((x) => x.url.startsWith(CD.CF_API)), '★ Check again asks only the server: nothing is sent to Cloudflare');
+  versionAt = () => OLD; CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedAt: new Date(Date.now() - 2 * 3600000).toISOString() });
+  st = await CD.serverStatus();
+  ok(!st.switching && st.updateAvailable === true, 'the old one hours later is no switch-over any more: Update is offered', st);
+  // Both answer in turn: new at 8 s, old again, new for good at 60 s.
+  r = await upd((t) => ((t >= 5000 && t < 10000) || t >= 60000 ? V : OLD));
+  ok(r.out.ok && !r.out.pending && r.took >= 60 && r.took < 100 && !red(r), '★ flapping: one good answer after an old one is not taken for the end', r.took);
+  let n = 0; r = await upd(() => (n++ % 2 ? V : OLD));
+  ok(r.out.ok && r.out.pending === true && !red(r), '★ old and new in turn to the end, the new one first: still switching, no error', r.out);
+
+  // What is broken is still told.
+  await standing(); reset(); worker.mcpStatus = 500; let t0 = clock;
+  let d = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(d.code === 'not-answering' && d.address && Math.round((clock - t0) / 1000) === 40 && checkOf(d).state === 'failed', '★ a FIRST server that does not answer is told after 40 s, as before', { took: clock - t0, d });
+  await standing(); versionAt = () => OLD; worker.mcpStatus = 500; t0 = clock;
+  const dead = await CD.update({ cfToken: CF_TOKEN });
+  ok(dead.code === 'not-answering' && dead.words === CD.CF_WORDS['sent-silent'][0] && Math.round((clock - t0) / 1000) === 240, 'an updated server that is silent for all 4 minutes is told, with its own words', dead);
+  await standing(); worker.mcpStatus = 500; onSleep = (t) => { if (t >= 100000) worker.mcpStatus = 401; };
+  ok((await CD.update({ cfToken: CF_TOKEN })).ok === true, 'silent for 100 s, then there: green');
+  // A first server that answers but does not know its key yet is waited for.
+  await standing(); reset(); worker.adminStatus = 401; t0 = clock; onSleep = () => { if (clock - t0 >= 60000) worker.adminStatus = 200; };
+  d = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  ok(d.ok && !d.pending && CC.readAdminSecret(d.worker).fresh === undefined, 'a first server whose key arrives after 60 s: green, the key settled', d);
+  // Not switched at the end of a first set-up: the copy goes to GitHub all the same.
+  reset(); onSleep = null; worker.adminStatus = 401; let sentIndex = 0;
+  d = await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'], sendIndex: async () => { sentIndex++; return { ok: true }; } });
+  ok(d.ok && d.pending && d.address && sentIndex === 1 && CD.cloudStatus().last.pending === true, 'a first set-up still waiting at the end: pending, with its address, the copy sent', d);
+
+  // A key made by this Update, not known to the server that still answers.
+  await standing(); CC.clearAdminSecret(); worker.adminStatus = 401;
+  const keyed = await CD.update({ cfToken: CF_TOKEN });
+  st = await CD.serverStatus();
+  ok(keyed.pending === true && st.code === 'switching' && (await CD.issuePairingCode()).code === 'switching', '★ a new key not accepted yet: switching, never “another of your computers”', [keyed, st]);
+  worker.adminStatus = 200; worker.received = [];
+  st = await CD.serverStatus();
+  ok(st.ok && worker.received.filter((x) => x.path === '/admin/github-token').length === 1 && !CC.readAdminSecret().fresh, '★ once accepted, the GitHub token is sent through it, once, as an Update that ended does', worker.received);
+  await CD.serverStatus();
+  ok(worker.received.filter((x) => x.path === '/admin/github-token').length === 1, 'and not again');
+
+  // While it waits, nothing else is held up.
+  await standing(); versionAt = () => OLD; const meanwhile = {};
+  onSleep = async (t) => { if (t >= 50000 && !meanwhile.code) { meanwhile.code = await CD.issuePairingCode(); meanwhile.st = await CD.serverStatus(); meanwhile.token = await CD.sendReadToken(); meanwhile.second = await CD.update({ cfToken: CF_TOKEN }); meanwhile.running = CD.runningJob(); } };
+  const waited = await CD.update({ cfToken: CF_TOKEN });
+  ok(meanwhile.code.ok && meanwhile.st.switching === true && meanwhile.token.ok && waited.pending, '★ while it waits: a pairing code, the status and the GitHub token go through', meanwhile);
+  ok(meanwhile.second.code === 'busy' && meanwhile.running.kind === 'update' && meanwhile.running.steps.find((x) => x.id === 'check').switching === true, 'a second Update is refused, and a page opened now reads the true state', meanwhile.running);
+  await standing(); versionAt = () => OLD; let removed = null;
+  onSleep = async (t) => { if (t >= 50000 && !removed) removed = await CD.remove({ cfToken: CF_TOKEN }); };
+  const over = await CD.update({ cfToken: CF_TOKEN });
+  ok(removed.ok === true && cf.scripts.size === 0 && over.ok && CD.runningJob() === null && CC.readCloudSettings().on === false && CC.readAdminSecret() === null, '★ a Remove takes over from the waiting, and nothing comes back afterwards', { removed, over });
+  // The waiting ends while the Remove is still at work: the Remove stays the running job.
+  await standing(); versionAt = () => OLD; let removing = null; let letGo; const held = new Promise((res) => { letGo = res; });
+  CD.__setCloudDeployForTest({ ...deps, fetchImpl: async (u, i) => { if ((i && i.method) === 'DELETE') await held; return slowFetch(u, i); } });
+  onSleep = async (t) => { if (t >= 50000 && !removing) removing = CD.remove({ cfToken: CF_TOKEN }); };
+  await CD.update({ cfToken: CF_TOKEN });
+  ok(CD.runningJob() && CD.runningJob().kind === 'remove' && (await CD.update({ cfToken: CF_TOKEN })).code === 'busy', 'the end of the waiting does not free the way past a Remove at work', CD.runningJob());
+  letGo(); ok((await removing).ok === true && CD.runningJob() === null, 'and the Remove ends as any other');
+  CD.__setCloudDeployForTest(deps);
+  // Its long part still runs alone.
+  await standing(); let early = null;
+  CD.__setCloudDeployForTest({ ...deps, fetchImpl: async (u, i) => { if ((i && i.method) === 'PUT' && !early) early = await CD.remove({ cfToken: CF_TOKEN }); return slowFetch(u, i); } });
+  await CD.update({ cfToken: CF_TOKEN });
+  ok(early.code === 'busy' && cf.scripts.size === 1, 'while the server is being SENT, a Remove is refused as before', early);
+  onSleep = null;
+  CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
+}
 
 // ═══════════════════════════════════════════════════════════════════════
 section('§8  no token anywhere');

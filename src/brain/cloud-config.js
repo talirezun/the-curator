@@ -202,18 +202,28 @@ export function readAdminSecret(worker) {
   const v = r.value;
   if (r.state !== 'ok' || v.v !== FORMAT || !WORKER_RE.test(String(v.worker)) || typeof v.secret !== 'string' || !/^[A-Za-z0-9_-]{43,128}$/.test(v.secret)) return null;
   if (worker && v.worker !== worker) return null;
-  return { worker: v.worker, secret: v.secret };
+  return { worker: v.worker, secret: v.secret, ...(v.fresh === true ? { fresh: true } : {}) };
 }
 
-/** A new admin secret for `worker`, kept 0600 atomically. → the secret (for the deploy that sends it to Cloudflare). */
-export function makeAdminSecret(worker) {
+/**
+ * A new admin secret for `worker`, kept 0600 atomically. → the secret (for the deploy that sends it to Cloudflare).
+ * `fresh`: the server has not accepted it yet (v4.23.0: Cloudflare may still be switching over), until settleAdminSecret().
+ */
+export function makeAdminSecret(worker, { fresh = false } = {}) {
   if (!WORKER_RE.test(String(worker))) throw new Error('Not a Claude & ChatGPT server name.');
   const file = getCloudAdminSecretPath();
   if (readJsonFile(file).state === 'damaged') throw new CloudConfigUnreadableError('The Claude & ChatGPT admin file');
   const secret = randomBytes(32).toString('base64url');
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileAtomicSync(file, JSON.stringify({ v: FORMAT, worker, secret }) + '\n', { encoding: 'utf8', mode: 0o600 });
+  writeFileAtomicSync(file, JSON.stringify({ v: FORMAT, worker, secret, ...(fresh ? { fresh: true } : {}) }) + '\n', { encoding: 'utf8', mode: 0o600 });
   return secret;
+}
+
+/** The server accepted this key. Only while the file still holds it: a Remove may have forgotten it meanwhile. */
+export function settleAdminSecret({ worker, secret }) {
+  const now = readAdminSecret(worker);
+  if (!now || !now.fresh || now.secret !== secret) return;
+  writeFileAtomicSync(getCloudAdminSecretPath(), JSON.stringify({ v: FORMAT, worker, secret }) + '\n', { encoding: 'utf8', mode: 0o600 });
 }
 
 /** Forget the admin secret (Remove). Never throws. */

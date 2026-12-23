@@ -20,7 +20,9 @@
  *   address  the worker on workers.dev
  *   check    /mcp answers 401 with WWW-Authenticate (alive and signed-in only),
  *            and /admin/status names the version just uploaded (each asking is
- *            said: `tries`, and `asking` while the question is out)
+ *            said: `tries`, and `asking` while the question is out). While the
+ *            OLD version answers, Cloudflare is switching over: `switching`,
+ *            for up to 4 minutes, and then `pending`, never an error (v4.23.0)
  *   index    the copy your phone reads goes to GitHub (`sendIndex`, the route's)
  * A failure before `check` takes away what this run created, with the same
  * token, and writes no settings: the account is left as it was found, and the
@@ -46,7 +48,7 @@ import { randomBytes } from 'node:crypto';
 import { appPath } from './paths.js';
 import { installId } from './working-state.js';
 import {
-  readCloudSettings, writeCloudSettings, writeCloudRemoved, readAdminSecret, makeAdminSecret, clearAdminSecret,
+  readCloudSettings, writeCloudSettings, writeCloudRemoved, readAdminSecret, makeAdminSecret, settleAdminSecret, clearAdminSecret,
   readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable, markRemoveLeft, readRemoveLeft, clearRemoveLeft,
 } from './cloud-config.js';
 
@@ -127,7 +129,8 @@ export const CF_WORDS = Object.freeze({
   'cf-refused': ['Cloudflare refused this step.', 'Press again. If it happens again, create a new token with “Create the Cloudflare token”.'],
   offline: ['Cloudflare could not be reached.', 'Check this computer’s internet connection and press again.'],
   'not-answering': ['Your server was created, but it does not answer yet.', 'A new workers.dev address can take a minute or two. Press “Check again”.'],
-  'wrong-version': ['Your server answers, but with another version than the one just sent.', 'Press “Update” again in a minute.'],
+  'sent-silent': ['Your new server was sent, but it does not answer.', 'Check this computer’s internet connection, then press “Check again”.'],
+  switching: ['Your new server was sent, and Cloudflare has not switched over to it yet.', 'Nothing is wrong: this can take a few more minutes. Then press “Check again”.'],
   'no-bundle': ['This copy of The Curator is incomplete: the server it should send is missing.', 'Download The Curator again from github.com/talirezun/the-curator/releases/latest and install it over this copy. Your pages, keys and settings stay. Then press again.'],
   'no-read-token': ['Claude & ChatGPT has no GitHub token yet.', 'Add it in step 2: “Create the token on GitHub”, then paste it.'],
   'read-token-unreadable': ['Your settings file could not be read, so the GitHub token could not be taken from it.', 'Fix the settings file, or move it out of the way, and try again.'],
@@ -155,7 +158,7 @@ export function refusal(code, extra = {}) {
 // ── Test seam ───────────────────────────────────────────────────────────
 
 let _deps = null;
-/** TEST-ONLY: { fetchImpl, sleep, git, backupRepo, backupRunning, bundle, apiBase, checkTries }; null restores. */
+/** TEST-ONLY: { fetchImpl, sleep, git, backupRepo, backupRunning, bundle, apiBase }; null restores. */
 export function __setCloudDeployForTest(d) { _deps = d || null; }
 const dep = (k) => (_deps && _deps[k] !== undefined ? _deps[k] : null);
 const fetchNow = (...a) => (dep('fetchImpl') || globalThis.fetch)(...a);
@@ -305,29 +308,88 @@ function uploadForm({ bundle, kvId, repo, migrateFrom, keepSecrets }) {
 
 const originOf = (s) => (s && s.address ? s.address.replace(/\/mcp$/, '') : null);
 
-/** Does the server answer as it should? → { ok } | refusal ('not-answering' | 'wrong-version') */
-async function check(settings, secret, st, { tries = dep('checkTries') || 8, waitMs = 5000 } = {}) {
-  const origin = originOf(settings);
-  let last = 'not-answering';
-  for (let i = 0; i < tries; i++) {
-    if (i) { st.set('check', 'doing', { asking: false }); await sleep(waitMs); }
-    st.set('check', 'doing', { tries: i + 1, asking: true });
-    let mcp = null;
-    try {
-      mcp = await fetchNow(origin + '/mcp', {
-        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
-      });
-    } catch { mcp = null; }
-    // Without a sign-in it must refuse, and say where to sign in.
-    if (!mcp || mcp.status !== 401 || !/^Bearer\b/i.test(String(mcp.headers.get('www-authenticate') || ''))) continue;
-    const a = await admin(settings, secret, 'status', null, 'GET');
-    if (!a.ok) continue;
-    if (String(a.body.version) !== WORKER_CONTRACT.version) { last = 'wrong-version'; continue; }
-    return { ok: true, version: String(a.body.version) };
-  }
-  return refusal(last);
+/**
+ * How long the check waits (v4.23.0). After an accepted upload Cloudflare may let the OLD server answer for minutes:
+ * that is waiting, not a fault. A NEW address that stays silent for QUIET_MS is told as broken.
+ */
+const WAIT_MS = 240000;
+const QUIET_MS = 40000;
+const PAUSES_MS = Object.freeze([3000, 4000, 5000, 6000, 8000, 10000, 15000, 20000]);
+
+/**
+ * One question. → 'right' (the version just sent) · 'old' (it answers, but not switched over: another version, or it does
+ * not know the key just given to it) · 'silent' (no answer, or not our server's answer)
+ */
+async function askVersion(settings, secret) {
+  let mcp = null;
+  try {
+    mcp = await fetchNow(originOf(settings) + '/mcp', {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    });
+  } catch { mcp = null; }
+  // Without a sign-in it must refuse, and say where to sign in.
+  if (!mcp || mcp.status !== 401 || !/^Bearer\b/i.test(String(mcp.headers.get('www-authenticate') || ''))) return 'silent';
+  const a = await admin(settings, secret, 'status', null, 'GET');
+  if (a.status === 401 || a.status === 403) return 'old';
+  if (!a.ok || typeof a.body.version !== 'string') return 'silent';
+  return a.body.version === WORKER_CONTRACT.version ? 'right' : 'old';
+}
+
+/**
+ * Does the server that was just sent answer? `first`: its address is new. While it runs, `st.free` lets the presses
+ * that only talk to the server through, and a Remove take over.
+ * → { ok, version } | { ok, pending } (sent, Cloudflare has not switched over yet) | refusal 'not-answering'
+ */
+async function check(settings, secret, st, { first }) {
+  const t0 = Date.now();
+  let waited = 0;       // the clock may stand still (a test) or jump (the computer slept): the longer of the two counts
+  let heardAt = null;
+  let sawOld = !first;   // an update has an old server, heard or not
+  let right = 0;
+  st.free = true;
+  try {
+    for (let i = 0; ; i++) {
+      st.set('check', 'doing', { tries: i + 1, asking: true });
+      const says = await askVersion(settings, secret);
+      if (!st.current()) return { ok: true, pending: true, gone: true };
+      const at = Math.max(Date.now() - t0, waited);
+      if (says !== 'silent') heardAt = at;
+      if (says === 'old') sawOld = true;
+      right = says === 'right' ? right + 1 : 0;
+      // Both versions may answer in turn while Cloudflare switches: where there is an old one, one good answer is not enough.
+      if (right >= (sawOld ? 2 : 1)) return { ok: true, version: WORKER_CONTRACT.version };
+      const quiet = at - (heardAt === null ? 0 : heardAt);
+      if (at >= WAIT_MS || (first && quiet >= QUIET_MS)) {
+        if (quiet < QUIET_MS) return { ok: true, pending: true };
+        return refusal('not-answering', first ? {} : { words: CF_WORDS['sent-silent'][0], fix: CF_WORDS['sent-silent'][1] });
+      }
+      st.set('check', 'doing', { asking: false, switching: !first || heardAt !== null });
+      const pause = Math.max(1000, Math.min(right ? PAUSES_MS[0] : PAUSES_MS[Math.min(i, PAUSES_MS.length - 1)], WAIT_MS - at, first ? QUIET_MS - quiet : WAIT_MS));
+      await sleep(pause);
+      waited = at + pause;
+      if (!st.current()) return { ok: true, pending: true, gone: true };
+    }
+  } finally { st.free = false; }
+}
+/** What a sent server that has not switched over yet is told as: no error. */
+const pendingWords = () => ({ pending: true, words: CF_WORDS.switching[0], fix: CF_WORDS.switching[1] });
+
+/** This app's version was sent within the hour: an older answer is Cloudflare switching over, not an update to offer. */
+const SWITCH_MS = 3600000;
+const sentJustNow = (s) => !!s && s.deployedVersion === WORKER_CONTRACT.version && !!s.deployedAt && Math.abs(Date.now() - Date.parse(s.deployedAt)) < SWITCH_MS;
+
+/**
+ * The server accepted a key made by an Update. AUDIT421 M3: a GitHub token sent earlier through the admin channel was
+ * sealed under the OLD key, so the server would quietly fall back to the deploy-time token. Send this computer's again.
+ * → true | false | null (no token here)
+ */
+async function keyAccepted(settings, mine) {
+  const gh = readPhoneToken();
+  const sent = gh.ok ? (await admin(settings, mine.secret, 'githubToken', { token: gh.token })).ok === true : null;
+  if (sent !== false) settleAdminSecret(mine);
+  return sent;
 }
 
 /** One call on the admin channel. → { ok, status, body } ; never throws, never follows a redirect. */
@@ -355,10 +417,13 @@ let _last = null;
 /** What is running now, for the progress line: { kind, steps } | null. Never a token. */
 export function runningJob() { return _running ? { kind: _running.kind, steps: _running.st.view() } : null; }
 async function oneAtATime(kind, onStep, fn) {
-  if (_running) return refusal('busy');
+  // While a sent server is only being asked whether it answers, a Remove takes over: the check sees it and ends.
+  if (_running && !(kind === 'remove' && _running.st.free)) return refusal('busy');
   if (cloudConfigUnreadable()) return refusal('config_unreadable');
   const st = stepper(kind, onStep);
-  _running = { kind, st };
+  const job = { kind, st };
+  st.current = () => _running === job;
+  _running = job;
   const end = (out) => { if (kind === 'deploy') _last = out; return out; };
   try {
     const out = await fn(st);
@@ -369,7 +434,7 @@ async function oneAtATime(kind, onStep, fn) {
     const doing = st.steps.find((s) => s.state === 'doing');
     if (doing) st.set(doing.id, 'failed');
     return end({ ...refusal(err && err.code === 'config_unreadable' ? 'config_unreadable' : 'failed'), steps: st.view() });
-  } finally { _running = null; }
+  } finally { if (_running === job) _running = null; }
 }
 
 // ── Deploy ──────────────────────────────────────────────────────────────
@@ -378,7 +443,7 @@ async function oneAtATime(kind, onStep, fn) {
  * Create the server. `cfToken` is used for this call only.
  * `domains`: the ticked domains. `accountId`: when the token reaches several.
  * `sendIndex`: () => null (nothing to send) | { ok, line? }, the last step; the server stands also when it fails.
- * → { ok: true, address, worker, version, cloudIndex, steps }
+ * → { ok: true, address, worker, version, cloudIndex, steps } (`pending` + words, fix in place of `version`: Cloudflare has not switched over yet)
  *   | refusal (+ steps; + clean: true, nothing was left on the account; + left: what could not be taken away)
  */
 export function deploy({ cfToken, domains, accountId = null, onStep = null, sendIndex = null } = {}) {
@@ -423,7 +488,7 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null, send
     st.set('upload', 'done');
 
     st.set('secrets', 'doing');
-    const secret = makeAdminSecret(worker);
+    const secret = makeAdminSecret(worker, { fresh: true });
     made.secret = true;
     for (const [name, text] of [[WORKER_CONTRACT.secrets.githubToken, gh.token], [WORKER_CONTRACT.secrets.admin, secret]]) {
       const r = await cf(token, 'PUT', `/accounts/${where.accountId}/workers/scripts/${worker}/secrets`, { json: { name, text, type: 'secret_text' } });
@@ -442,20 +507,22 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null, send
       deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag, adminOn: installId(),
     });
     st.set('check', 'doing');
-    const c = await check(own, secret, st);
-    if (!c.ok) return { ...c, fix: CF_WORDS['not-answering'][1], address: own.address, worker };
-    st.set('check', 'done', { asking: false });
+    const c = await check(own, secret, st, { first: true });
+    if (!c.ok) return { ...c, address: own.address, worker };
+    st.set('check', c.pending ? 'waiting' : 'done', { asking: false });
+    if (c.gone) return { ok: true, ...pendingWords(), address: own.address, worker };
+    if (!c.pending) settleAdminSecret({ worker, secret });
 
     st.set('index', 'doing');
     const cloudIndex = sendIndex ? await sendIndex() : null;
     st.set('index', cloudIndex && cloudIndex.ok === false ? 'failed' : 'done');
-    return { ok: true, address: own.address, worker, version: c.version, cloudIndex };
+    return { ok: true, ...(c.pending ? pendingWords() : { version: c.version }), address: own.address, worker, cloudIndex };
   });
 }
 
 // ── Update in place ─────────────────────────────────────────────────────
 
-/** Send this version of the server; the secrets stay. → { ok, version, steps } | refusal */
+/** Send this version of the server; the secrets stay. → { ok, version, steps } | { ok, pending, words, fix, steps } | refusal ('not-answering': it was sent) */
 export function update({ cfToken, onStep = null } = {}) {
   return oneAtATime('update', onStep, async (st) => {
     if (!cfTokenShape(cfToken)) return refusal('cf-shape');
@@ -479,26 +546,20 @@ export function update({ cfToken, onStep = null } = {}) {
     st.set('upload', 'done');
     st.set('secrets', 'doing');
     // A computer without a working admin secret makes a new one: pairing codes move here.
-    const madeKey = !mine;
     if (!mine) {
-      const secret = makeAdminSecret(s.worker);
+      const secret = makeAdminSecret(s.worker, { fresh: true });
       const r = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}/secrets`, { json: { name: WORKER_CONTRACT.secrets.admin, text: secret, type: 'secret_text' } });
       if (!succeeded(r)) { clearAdminSecret(); return refusal(cfFailure(r)); }
-      mine = { worker: s.worker, secret };
+      mine = { worker: s.worker, secret, fresh: true };
     }
     st.set('secrets', 'done');
     const own = writeCloudSettings({ ...s, subdomain: where.subdomain, deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag || s.migrationTag, adminOn: installId() });
     st.set('check', 'doing');
-    const c = await check(own, mine.secret, st);
+    const c = await check(own, mine.secret, st, { first: false });
     if (!c.ok) return c;
-    st.set('check', 'done');
-    // AUDIT421 M3: a GitHub token sent earlier through the admin channel was sealed under the OLD admin
-    // secret, so the server would quietly fall back to the deploy-time token. Send this computer's again.
-    let tokenResent = null;
-    if (madeKey) {
-      const gh = readPhoneToken();
-      if (gh.ok) { try { tokenResent = (await admin(own, mine.secret, 'githubToken', { token: gh.token })).ok === true; } catch { tokenResent = false; } }
-    }
+    st.set('check', c.pending ? 'waiting' : 'done', { asking: false });
+    if (c.pending) return { ok: true, ...pendingWords(), address: own.address };   // a new key is settled by the first call it opens (adminHere)
+    const tokenResent = mine.fresh ? await keyAccepted(own, mine) : null;
     return { ok: true, address: own.address, version: c.version, ...(tokenResent !== null ? { tokenResent } : {}) };
   });
 }
@@ -606,14 +667,16 @@ async function deleteIndexBranch() {
 // ── The admin channel, for the routes ───────────────────────────────────
 
 async function adminHere(action, json, method) {
-  if (_running) return refusal('busy');
+  if (_running && !_running.st.free) return refusal('busy');
   const s = readCloudSettings();
   if (!s || !s.on) return refusal('not-set-up');
   const mine = readAdminSecret(s.worker);
   if (!mine) return refusal('no-admin');
   const r = await admin(s, mine.secret, action, json, method);
-  if (r.status === 401 || r.status === 403) return refusal('admin-refused');
+  // A key just sent, refused by the server that still answers: Cloudflare is switching over, no other computer took it.
+  if (r.status === 401 || r.status === 403) return refusal(mine.fresh && sentJustNow(s) ? 'switching' : 'admin-refused');
   if (!r.ok) return refusal('admin-failed');
+  if (mine.fresh) await keyAccepted(s, mine);
   return { ok: true, body: r.body };
 }
 
@@ -644,7 +707,8 @@ export async function signOutAll() {
 
 /**
  * Ask the server how it is (a person opened the row).
- * → { ok, version, asOf, lastAskedAt, updateAvailable, signInsClosed, codeActive, apps } | refusal
+ * → { ok, version, switching?, asOf, lastAskedAt, updateAvailable, signInsClosed, codeActive, apps } | refusal
+ * `switching`: the version sent within the hour is not the one that answered: nothing to update, only to wait for.
  * `apps`: { claude: { signedInAt, askedAt } | null, chatgpt: … }, or null: an older server cannot say it.
  */
 export async function serverStatus() {
@@ -653,8 +717,9 @@ export async function serverStatus() {
   const b = r.body;
   const iso = (x) => (typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null);
   const app = (x) => (x && iso(x.signedInAt) ? { signedInAt: x.signedInAt, askedAt: iso(x.askedAt) } : null);
-  return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
-    updateAvailable: typeof b.version === 'string' && serverIsOlder(b.version),
+  const switching = typeof b.version === 'string' && b.version !== WORKER_CONTRACT.version && sentJustNow(readCloudSettings());
+  return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, ...(switching ? { switching: true } : {}), asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
+    updateAvailable: typeof b.version === 'string' && !switching && serverIsOlder(b.version),
     // Version 5 and newer say it; an older server does not know the word.
     signInsClosed: !!(b.pairing && b.pairing.signInsClosed === true),
     codeActive: b.pairing && typeof b.pairing.active === 'boolean' ? b.pairing.active : null,
