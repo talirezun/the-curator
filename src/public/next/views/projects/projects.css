@@ -206,6 +206,7 @@
   /* v4.24.0: the harness on its own line, its computers beside each other under it. */
   .prj-grid-tr { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
   .prj-grid-rh { grid-column: 1 / -1; }
+  .prj-grid-main { flex-wrap: nowrap; }
   .prj-grid-head { display: none; }
   .prj-grid-honesty { margin-left: 0; }
   .prj-grid-slot { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
