@@ -340,9 +340,40 @@ export function createScrollFloor(scrollerOf, varName, onUserScroll) {
     el.style.setProperty(varName, v + 'px');
   };
   const content = (el) => el.scrollHeight - floor;
-  let ownMove = false;
+  // Where this module last put the page. A scroll reported there is its own; anywhere else it is
+  // the user's, also when the browser never reported the module's own move.
+  let ownTop = null;
+  // Where the reader stood and how long the page was, when last looked at.
+  let seenTop = 0;
+  let seenHeight = 0;
+  const look = (el) => { seenTop = el.scrollTop; seenHeight = el.scrollHeight; };
+  const holdAt = (el, top) => {
+    set(el, Math.max(floor, Math.ceil(top + el.clientHeight - content(el))));
+    if (Math.abs(el.scrollTop - top) >= 1) { ownTop = top; el.scrollTop = top; }
+    look(el);
+  };
+  // THE PAGE GOT SHORTER AND THE BROWSER MOVED IT, not the user: something at its end gave back
+  // more than was reserved (a gap or a line that went with a row, measured: 7 px). Asked before
+  // any new look at the page, or the moved place would be taken for the reader's. True: put back.
+  const putBack = (el) => {
+    const was = seenTop;
+    if (!(el.scrollHeight < seenHeight && el.scrollTop < was && el.scrollTop + el.clientHeight >= el.scrollHeight - 1)) return false;
+    holdAt(el, was);
+    if (Math.abs(el.scrollTop - was) < 1) return true;
+    // The floor does nothing here: the section has left and another, shorter page stands in the
+    // same scroller. No room is kept for a page that is gone.
+    ownTop = null;
+    set(el, 0);
+    return false;
+  };
   const onScroll = () => {
-    if (ownMove) { ownMove = false; return; }
+    const el = bound;
+    const own = ownTop;
+    ownTop = null;
+    if (el && own !== null && Math.abs(el.scrollTop - own) < 1) { look(el); return; }
+    // What waits for the user to move on is not let go for a move of the browser's.
+    if (el && putBack(el)) return;
+    if (el) look(el);
     if (onUserScroll) onUserScroll();
     relax();
   };
@@ -350,6 +381,7 @@ export function createScrollFloor(scrollerOf, varName, onUserScroll) {
     const el = bound;
     if (!el || inFlight > 0) return;
     set(el, Math.max(0, Math.ceil(el.scrollTop + el.clientHeight - content(el))));
+    look(el);
   };
   const bind = () => {
     const el = scrollerOf();
@@ -363,13 +395,12 @@ export function createScrollFloor(scrollerOf, varName, onUserScroll) {
   };
   return {
     /** Read before anything shrinks. */
-    position() { const el = bind(); return el ? el.scrollTop : 0; },
+    position() { const el = bind(); if (!el) return 0; putBack(el); look(el); return el.scrollTop; },
     /** After content changed: the position read before still holds. */
     hold(top) {
       const el = bind();
       if (!el) return;
-      set(el, Math.max(floor, Math.ceil(top + el.clientHeight - content(el))));
-      if (Math.abs(el.scrollTop - top) >= 1) { ownMove = true; el.scrollTop = top; }
+      holdAt(el, top);
     },
     /** Before a row of this height collapses, so nothing clamps during it. */
     reserve(height) {
@@ -384,6 +415,7 @@ export function createScrollFloor(scrollerOf, varName, onUserScroll) {
     release() {
       inFlight = Math.max(0, inFlight - 1);
       if (inFlight === 0) pending = 0;
+      if (bound) putBack(bound);
       relax();
     },
     /** The page changed under it: a new domain, or the view left. */
@@ -392,6 +424,9 @@ export function createScrollFloor(scrollerOf, varName, onUserScroll) {
       inFlight = 0;
       pending = 0;
       floor = 0;
+      ownTop = null;
+      seenTop = 0;
+      seenHeight = 0;
       if (el) {
         el.removeEventListener('scroll', onScroll);
         el.style.removeProperty(varName);

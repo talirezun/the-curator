@@ -430,6 +430,43 @@ section('§7 The scroll floor, with a dumb page');
   ok(userScrolls === 1, 'and the caller hears about it, to let waiting rows go');
   ok(page.scrollTop === 600, 'without moving what the user just scrolled to');
 
+  // v4.23.0: a line at the page's end got shorter without a paint (a progress text that lost a line), with the reader at
+  // the very end. The browser moves the page by itself and reports a scroll: that is not the user moving on.
+  page.content = 2000; page.top = 1200; for (const l of page.listeners) l();
+  const heard = userScrolls;
+  page.content = 1990;
+  ok(page.scrollTop === 1190, 'CONTROL: the browser moves the page by the 10 px that went', String(page.scrollTop));
+  for (const l of page.listeners) l();
+  ok(page.scrollTop === 1200, 'the place is put back', String(page.scrollTop));
+  ok(userScrolls === heard, '…and nothing that waits for the user is let go (rows opened above, 219 px at 375 px)', String(userScrolls - heard));
+  page.top = 1199; for (const l of page.listeners) l();
+  ok(userScrolls === heard + 1 && page.scrollTop === 1199, 'one pixel of the user is still the user', JSON.stringify([userScrolls - heard, page.scrollTop]));
+
+  // A row that gives back more than it reserved (measured in the browser: 7 px): the place is put back as it goes.
+  page.content = 2000; page.top = 1200; for (const l of page.listeners) l();
+  const calm = userScrolls;
+  f.position(); f.reserve(100); page.content = 1893; page.top = page.scrollTop;   // 7 px more than reserved
+  ok(page.scrollTop === 1193, 'CONTROL: reserved too little, the browser moved the page', String(page.scrollTop));
+  f.release();
+  ok(page.scrollTop === 1200, 'the row has gone and the place holds', String(page.scrollTop));
+  for (const l of page.listeners) l();
+  ok(userScrolls === calm, 'and nobody is told the user scrolled');
+  page.content = 1880; page.top = page.scrollTop;
+  ok(f.position() === 1200, 'a paint that asks before the browser reports the move reads the reader’s place', String(page.scrollTop));
+  page.top = 700; for (const l of page.listeners) l();
+  ok(userScrolls === calm + 1, 'the user’s next scroll is heard, though the browser never reported the correction');
+
+  // Another, shorter view in the same scroller, where the floor's variable draws nothing.
+  const real = page.style.setProperty;
+  page.content = 2000; page.top = 1200; for (const l of page.listeners) l();
+  page.style.setProperty = () => {}; page.floor = 0; page.content = 1500;
+  const left = userScrolls;
+  for (const l of page.listeners) l();
+  ok(f.value === 0 && userScrolls === left + 1, 'a shorter page where the section is gone keeps no room, and the scroll is heard', JSON.stringify([f.value, userScrolls - left]));
+  page.top = 400; for (const l of page.listeners) l();
+  ok(userScrolls === left + 2, 'and the next scroll there is heard too');
+  page.style.setProperty = real;
+
   const before = userScrolls;
   page.top = 500;                      // the scroll position is not the one asked for
   f.hold(600);
