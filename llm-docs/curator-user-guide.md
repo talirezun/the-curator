@@ -384,20 +384,15 @@ Your pages are plain Markdown files, so you can open them in any editor with or 
 
 ## Which model builds my wiki, and how do I change it?
 
-**Settings → AI model & keys → Your AI model**. Add, Health, Save to wiki, Shared Brain and reading plans all run on this one model (one model keeps the prompt cache warm and one bill to read). It shows the model, its provider and what a typical article costs, for example "Gemini · about $0.04–$0.07 for a typical article". One sentence says where the choice came from:
+**Settings › AI model & keys** has two lines: **Building your wiki** and **Answering in Ask**, each with the model and one price ("up to 5 ¢" an article or an answer; an estimate from your largest domain, high end, rounded up).
 
-| The page says | It means |
-|---|---|
-| follows the app default | Nobody chose it. A Curator update can move you. |
-| You chose this one | Your pick; updates will not move you. **Follow the app default** undoes it. |
-| Set by `LLM_MODEL` | An environment variable outranks anything you click here. |
-| not the one running | Your chosen model was refused on read and the app fell back. Choose again. |
+1. Press **Change**: a list opens with two or three good choices.
+2. Press a model. Done.
+3. **More models** shows the rest with a search; "Not tested" may answer in Ask but must pass a test before it builds (**Test**, OpenRouter only, nine plans, nothing written, price on the button).
 
-**CHEAPEST MEASURED** names the cheapest measured model for your connected keys, with **Use it** (it says cheapest, never best). A **Recommended for add** line, when there is one, says why, with its own **Use it**. The fold **All models and spending limits** holds the model's figures, **Change…**, **Used by**, the model that chooses pages, the limits and the full list.
+The same list opens in Ask (**Options › Model**) and on Add (**Change**). Left out: free models, hosts that keep your text, models ending soon, older than a year, too small or failed; typing the name says why. A price above what you agreed to waits for your press. A gone model: cheaper or equal successor is taken and said; dearer asks first. Somebody with only an Anthropic key starts with Haiku 5.5. **Let The Curator choose** undoes your choice. **Spending** limits the paid duplicate search.
 
-The rule that surprises people: saving a key connects that provider and nothing else. It builds your knowledge only if nothing else already does (in practice, your first key). Choosing a model from another provider switches the bill with it. If you disconnect the building provider, the lane falls to the cheapest measured model you have connected, and the app says so.
-
-Ask is a separate lane, chosen in Ask's **Options**.
+<!-- TESTED MODELS: the list is not final; add it here, one place, before the release. -->
 
 ## How is Claude Haiku 5.5 priced, and which Anthropic models are offered?
 
@@ -700,7 +695,7 @@ On a wiki too big for one answer, in two steps. Step 1: a planning model reads a
 
 "Latest" questions are dated by code: "my latest five articles" or "what did I write in October" takes the newest by publication date (or the day added), and "October" means the latest October on or before today.
 
-For the most accurate answers, choose a model tagged **Recommended for Ask**: Gemini 3.7 Flash or Claude Sonnet 5.5. No OpenRouter model has been tested for this, so none carries the tag. (Kimi K2 0905, recommended before, is no longer offered by OpenRouter; anyone who had picked it was moved to Solar Pro 4 and told once.) The default stays Flash Lite and never changes by itself. In the maintainer's test of 31 questions on a 3,500-page wiki, Gemini 3.7 Flash answered 23 fully, 8 partly and none wrong, about $0.03 and 24 seconds a question; light models got about 14 fully right.
+For the most accurate answers, take one of the choices at the top of the list; their line says what each is good at. (Kimi K2 0905, recommended before, is no longer offered by OpenRouter; anyone who had picked it was moved to Solar Pro 4 and told once.) The default stays Flash Lite and never changes by itself. In the maintainer's test of 31 questions on a 3,500-page wiki, Gemini 3.7 Flash answered 23 fully, 8 partly and none wrong, about $0.03 and 24 seconds a question; light models got about 14 fully right.
 
 ## I picked a domain but the answer came from another one
 
@@ -712,12 +707,12 @@ The domain filter behind **···** above the list only filters the list; it nev
 
 ## How do I change the Ask model and answer length?
 
-Press **Options** under the question box. What is not at its default stands on the button.
+Press **Options** under the question box (with Pro on, they stand in the box). What is not at its default stands on the button.
 
 | Control | What it does |
 |---|---|
 | **Length** | **Short** (the point and two or three key sources), **Balanced** (default), **Long** (more depth, never the whole domain). Remembered in this browser. |
-| **Model** | The model that answers, with its price per million tokens and one line (warnings, measured speed). Remembered on this computer. Hidden with no key. With OpenRouter it shows a working set (current, starred, recent, measured); **browse** opens the full catalogue. |
+| **Model** | The model that answers, one price per answer; the list is the one in Settings. **Try once** asks two models the same question. |
 | **Project** | Adds a project's brief, latest handoff and Always-read documents to the reading, with its own budget. |
 
 **Ask again…** (under every answer) asks the same question on a model you choose; both answers stay, each with its cost, and the composer's model is unchanged. The Ask lane is sealed off: add, Save to wiki and Health keep the Settings model.
@@ -788,7 +783,7 @@ Each run compares the next batch of pairs (500 by default) and remembers answers
 
 **Review** opens the review desk: one pair at a time, side by side, with the app's fact about the names and the AI's reason quoted. **Merge into `<page>`** names the page that stays and deletes the other; it opens only after half of each page has been on screen for half a second. **Keep both** keeps the pair apart for good (with Undo); **Next**/**Previous** record nothing; **Keep this one instead** swaps which page stays; **Read full page**; **All N pairs**; **Done**. If a page changes while you read, the merge is refused. When pairs share pages the desk offers a family (*Family of 8 pages*): press the page that stays, then decide each other page one at a time ("The AI never compared these two pages." where true); **Keep all N apart** with Undo. Nothing merges in bulk, except the **Spelling variants** row's **Merge N**, which takes only high-confidence pairs whose names are the same word spelled differently.
 
-**Settings → AI model & keys → All models and spending limits** sets the cost ceiling per scan (default 200,000 tokens) and maximum pairs (500). A scan over its ceiling refuses to start.
+**Settings → AI model & keys → Spending** sets the cost ceiling per scan. A scan over its ceiling refuses to start.
 
 ## Can I undo a health fix or a merge?
 
