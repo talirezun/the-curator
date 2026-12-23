@@ -422,7 +422,9 @@ function filesFrom(files) {
   const srcs = [...new Set(parts.filter(plain).map((p) => p[0]))];
   const src = srcs.length === 1 ? srcs[0] : '';
   const shared = (p) => !!src && plain(p) && p[0] === src;
-  return { src, when: parts.map((p) => (shared(p) ? (p[1] || '').replace(/ /g, '\u00a0') : '')), own: files.map((f, i) => (f.route && !shared(parts[i]) ? f.route : null)) };
+  // Pro (v4.22.0's row): branch and commit, what route.js adds to its words there. Never on a row's own line in Default.
+  const git = (r) => { const w = (r && r.words) || {}; const s = String(w.simple || ''); const p = String(w.pro || ''); return p.startsWith(s + ' · ') ? p.slice(s.length + 3) : ''; };
+  return { src, git: files.map((f) => git(f.route)), when: parts.map((p) => (shared(p) ? (p[1] || '').replace(/ /g, '\u00a0') : '')), own: files.map((f, i) => (f.route && !shared(parts[i]) ? f.route : null)) };
 }
 /**
  * v4.21.0 (owner H4, design B, approved 2026-12-20) — WHAT THE AGENT HARNESSES
@@ -450,13 +452,15 @@ export function readsSectionHtml(m) {
       status: state(m.folderNeed ? 'needs-you' : 'off', 'Folder not set', files[0].door, 'Project folder', 'prj-reads-folder') })]
     : files.map((f, i) => {
       const mk = fileMark(f);
-      const meta = [Array.isArray(f.readers) && f.readers.length ? 'read by ' + f.readers.join(', ') : '', from.when[i], mk.note].filter(Boolean).join(' · ');
+      const said = [Array.isArray(f.readers) && f.readers.length ? 'read by ' + f.readers.join(', ') : '', from.when[i], mk.note].filter(Boolean);
+      const git = m.pro === true ? from.git[i] : '';
+      const meta = said.join(' · ');
       const routeHtml = from.own[i] ? routeMarkHtml(from.own[i]) : '';
       const opens = !f.door;
       const first = opens && !opened;
       if (opens) opened = true;
       return row({ id: opens ? 'instructions:' + f.name : 'file:' + f.name, icon: 'page', title: f.name, wrapMeta: true,
-        ...(routeHtml ? { metaHtml: (meta ? '<span>' + esc(meta) + '</span>' : '') + routeHtml } : { meta }),
+        ...(routeHtml || git ? { metaHtml: (meta ? '<span>' + esc(meta) + '</span>' : '') + routeHtml + (git ? '<span class="prj-reads-git" title="' + esc(git) + '"><span>' + esc(git) + '</span></span>' : '') } : { meta }),
         status: state(mk.kind, mk.word, f.door, f.name, 'kit-file-door-' + f.name), opens,
         ...(opens ? { targetId: first ? 'prj-agents-instructions' : 'prj-agents-instructions-' + String(f.name).replace(/[^A-Za-z0-9_-]/g, '-') } : {}) });
     });

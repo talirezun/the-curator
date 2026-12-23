@@ -226,11 +226,12 @@ section('§9 what is gone');
   const dir = join(NEXT, 'views/projects');
   const all = [['memory.js', MV]].concat(readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
   const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
-  for (const [what, re] of [['the Pro switch', /\bisPro\b|\bonProChange\b|shared\/pro\.js/], ['“More in Pro”', /More in Pro|Turn on Pro/], ['the tabs', /wireTabs|kit-tab|curator-projects-tab/], ['“How it travels”', /How it travels/], ['the time line', /panelTimeline|handoffsTimeline|\brelay\(/], ['the page of all agent harnesses', /agentsHere/]]) {
-    // v4.24.0 (owner, DECISIONS 27): Pro's project page has tabs. memory.js reads the switch and hands the page Pro's body;
-    // Default's page itself knows neither (its markup below).
-    const pros = what === 'the Pro switch' || what === 'the tabs';
-    const hit = all.filter(([f, s]) => re.test(code(s)) && !(pros && f === 'memory.js')).map(([f]) => f);
+  // v4.24.0 (owner, 2026-12-23): in Pro v4.22.0's screens are the base. memory.js alone asks the switch and hands the answer on.
+  const asks = all.filter(([f, s]) => f !== 'memory.js' && /\bisPro\b|\bonProChange\b|shared\/pro\.js/.test(code(s))).map(([f]) => f);
+  ok(asks.length === 0, 'the Pro switch is asked in memory.js only: a part of the page is told', asks.join(', '));
+  for (const [what, re] of [['“More in Pro”', /More in Pro|Turn on Pro/], ['the tabs', /wireTabs|kit-tab|curator-projects-tab/], ['“How it travels”', /How it travels/], ['the time line', /panelTimeline|handoffsTimeline|\brelay\(/], ['the page of all agent harnesses', /agentsHere/]]) {
+    // Pro's page has tabs (DECISIONS 27): memory.js hands the page Pro's body; Default's page itself knows none (its markup below).
+    const hit = all.filter(([f, s]) => re.test(code(s)) && !(what === 'the tabs' && f === 'memory.js')).map(([f]) => f);
     ok(hit.length === 0, what + ': nowhere in the project’s page', hit.join(', '));
   }
   ok(!/role="tab"|data-viz="relay"|Agents’ brain \/|Rename/.test(full + noPlan), 'no tab, no time line, no breadcrumb, no Rename in the markup');

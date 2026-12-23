@@ -101,6 +101,7 @@ import { getDomainsDir, getComputerName } from '../../src/brain/config.js';
 // project context, so a project's CLAUDE.md / AGENTS.md carries only the short
 // section that says to call this tool first.
 import { agentInstructionsFor } from '../../src/public/next/shared/agent-instructions.js';
+import { agentRows } from '../../src/public/next/shared/agent-rows.js';
 import { getDefaultDomain } from '../../src/brain/config.js';
 
 import { resolveDomainArg, refuseIfReadonly } from '../util.js';
@@ -1908,6 +1909,34 @@ function agoWords(iso, now = Date.now()) {
 }
 
 /**
+ * v4.24.0 — THE AGENTS AS THE ONE WHO PLANS GETS THEM: one line per real agent and computer (shared/agent-rows.js, the
+ * rule every screen uses), never one per old save name (a project of some months had 50 lines for 3 agents).
+ * `agent` is the name to address: who plans, else the newest that gets tasks; save_spec still takes every other name.
+ * A task that stands under another name of the agent says it (`by`); `other_names`: its other names that saved in the last
+ * 14 days (at most 5), so an agent that builds under a name of its own beside another is still found. Without any of
+ * that a line is exactly what it was.
+ */
+const FRESH_NAME_MS = 14 * 24 * 60 * 60 * 1000;
+function onePerAgent(agents, rows, names, now = Date.now()) {
+  const line = new Map(agents.map((a) => [a.agent, a]));
+  const at = new Map(rows.map((r) => [r.agent, r.lastSaved]));
+  const nameOf = (a) => (names.get(a) ? names.get(a).name : a);
+  const planner = agents.find((a) => a.role === 'orchestrator');
+  const list = agents.map((a) => ({ agent: a.agent, ...(names.get(a.agent) || {}), lastSaved: at.get(a.agent) || null }));
+  return agentRows(list, { orchestrator: planner ? planner.agent : null, excluded: agents.filter((a) => a.role === 'excluded').map((a) => a.agent) }).map((r) => {
+    const own = line.get(r.agent); const newest = line.get(r.names[0]) || own;
+    const others = r.names.filter((n) => n !== r.agent && now - (Date.parse(at.get(n) || '') || 0) <= FRESH_NAME_MS).slice(0, 5);
+    const { tasks, ...rest } = own;
+    return {
+      agent: r.agent, name: nameOf(r.agent), ...rest, role: r.role,
+      ...('headline' in own ? { harness: newest.harness, headline: newest.headline, saved: newest.saved } : {}),
+      ...(others.length ? { other_names: others } : {}),
+      tasks: r.names.flatMap((n) => ((line.get(n) || {}).tasks || []).map((t) => (n === r.agent ? t : { ...t, by: n }))),
+    };
+  });
+}
+
+/**
  * v4.18.0 — names on the store's `orchestration` field (§3.3): the
  * orchestrator's and each agent's ("Codex · Mac mini"), and the Spec's route
  * in words. The store knows ids only; names are this computer's facts.
@@ -1929,7 +1958,7 @@ async function nameOrchestration(domain, project, o) {
     const { via, from, sentAt, authority_note: note, text, warnings, ...head } = o.spec;
     out.spec = { ...head, route, authority_note: note, text, warnings };
   }
-  if (Array.isArray(o.agents)) out.agents = o.agents.map((a) => ({ agent: a.agent, name: nameOf(a.agent), ...a }));
+  if (Array.isArray(o.agents)) out.agents = onePerAgent(o.agents, rows, names);
   if (Array.isArray(o.your_tasks)) {
     out.your_tasks = o.your_tasks.map((t) => (t.handoff ? { ...t, handoff: { ...t.handoff, name: nameOf(t.handoff.agent) } } : t));
   }
@@ -2036,7 +2065,7 @@ async function teamOrchestration(domain, project, o) {
   out.people_note = TEAM_PEOPLE_NOTE;
   out.people = people;
   out.held_back = o.held_back;
-  if (Array.isArray(o.agents)) { delete out.agents; out.agents = o.agents.map((a) => ({ agent: a.agent, name: nameOf(a.agent), ...a })); }
+  if (Array.isArray(o.agents)) { delete out.agents; out.agents = onePerAgent(o.agents, rows, names); }
   return out;
 }
 

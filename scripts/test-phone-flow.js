@@ -330,7 +330,7 @@ const screens = [];
   ok(S('remove').includes('when you press <b>Remove Claude &amp; ChatGPT</b>') && !S('remove').includes('su-ph-keep') && S('remove').includes(H(PF.PHONE_WORDS.removeWhy)), 'Remove: the hint names Remove’s own verb, says why once, and offers no "Keep it" beside Back (W18, W19)');
   {
     const rd = S('removed');
-    ok(['su-ph-byhand-github', 'su-ph-byhand-claude', 'su-ph-byhand-chatgpt'].every((id) => rd.includes(id)) && rd.includes(PF.GH_TOKEN_NAME), 'Removed: three things only you can do, ChatGPT included, the token named (W20)');
+    ok(['su-ph-byhand-github', 'su-ph-byhand-cloudflare', 'su-ph-byhand-claude', 'su-ph-byhand-chatgpt'].every((id) => rd.includes(id)) && rd.includes(PF.GH_TOKEN_NAME) && rd.includes(PF.CF_TOKEN_NAME), 'Removed: four things only you can do, ChatGPT included, the token named (W20)');
   }
   {
     const cn = screens.find((x) => x[0] === 'connected')[1];
@@ -348,7 +348,7 @@ const screens = [];
     ok(PF.flow.back(c2) === 'ph-domains-keep' && !PF.flow.html(Object.assign(c2, { domains: ['work'] }), {}).includes('su-ph-domains-keep'), 'Change domains: Back is the one way out (no quiet "Keep as it is")');
   }
   for (const [name, h] of screens) ok(!/su-gs-end|su-gs-err/.test(h) && (h.match(/su-acts-main/g) || []).length <= 1, name + ': at most one action row, never at the step indent');
-  ok(/kit-mk-need-act/.test(S('connected')) && /data-said="Update available"/.test(S('connected')), 'an update the person can do is the ◆ (the one status rule)');
+  ok(/class="su-ph-new"[^>]*>\s*<h4>Your server has a newer version/.test(S('connected')) && (S('connected').match(/id="su-ph-update"/g) || []).length === 1, 'an update the person can do is one card with one button (v4.24.0, the approved picture)');
   ok(S('no Backup').includes(H(PF.PHONE_WORDS.noBackup.title)) && /kit-notice/.test(S('no Backup')) && /su-acts-main[^>]*>[\s\S]*Open Backup/.test(S('no Backup')), 'no Backup: an attention notice and Open Backup in the one action row (W3)');
   {
     const [pl, rw] = [screens.find((x) => x[0] === 'removed, branch left')[1], screens.find((x) => x[0] === 'row, branch left')[1]];
@@ -425,7 +425,7 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   PF.flow.input({ id: PF.CF_FIELD, value: CF_TOKEN }, st, api);
   ok(st.cfShape === true, 'a whole one is accepted for sending');
   // v4.21.1: a refusal and the progress list are what the panel brings into sight (wire.js showTold); the row under them is never sticky.
-  const told = PF.flow.html({ ...st, step: 1, status: { ...STATUS, setUp: true, domains: ['work'] }, page: 'update', error: { simple: 'Refused.' }, steps: [{ id: 'a', state: 'failed', words: 'Sending your server' }] }, {});
+  const told = PF.flow.html({ ...st, step: 1, status: { ...STATUS, setUp: true, domains: ['work'] }, page: 'remove', error: { simple: 'Refused.' }, steps: [{ id: 'a', state: 'failed', words: 'Sending your server' }] }, {});
   const [pAt, rAt, bAt] = [told.search(/<ul class="su-steps su-ph-progress"[^>]* data-su-tell="progress"/), told.search(/<p class="su-refusal" role="alert"[^>]* data-su-tell/), told.indexOf('su-acts-main')];
   ok(pAt > 0 && pAt < rAt && rAt < bAt, 'the progress list, then the refusal (an alert), then the button, both marked as the answer of the press');
   const sheet = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
@@ -436,8 +436,8 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   ok(opened[opened.length - 1] === CD.CF_TOKEN_LINK, 'the Cloudflare page opens with the permissions filled in');
   await PF.flow.press('ph-deploy', el(), st, api);
   const dep = sent.find((x) => x[1] === '/api/cloud/deploy');
-  ok(dep && dep[2].token === CF_TOKEN && dep[2].domains.join() === 'work', 'Create my server sends the token and the ticked domains, in a body', dep && dep[2].domains);
-  ok(!(PF.CF_FIELD in fields), 'the Cloudflare token is gone from its field once the call answered (used once, not kept)');
+  ok(dep && dep[2].token === CF_TOKEN && dep[2].keep === true && dep[2].domains.join() === 'work', 'Create my server sends the token, the tick “Keep it” (ticked by default) and the domains, in a body', dep && dep[2].domains);
+  ok(!(PF.CF_FIELD in fields), 'the Cloudflare token is gone from its field once the call answered');
   ok(st.step === 3 && st.end && st.end.ok && /Your server answers/.test(PF.flow.html(st, {})) && /id="su-ph-next-3"/.test(PF.flow.html(st, {})), 'the picture stands still on “Your server answers”, with Continue: it does not jump on by itself');
   ok(!JSON.stringify(st).includes(CF_TOKEN) && !PF.flow.html(st, {}).includes(CF_TOKEN), 'the Cloudflare token is in neither the state nor the page');
   answersFor['/api/cloud/check'] = { ok: true, version: '5', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null, codeActive: true, apps: { claude: null, chatgpt: null } };
@@ -510,7 +510,7 @@ section('§4b the picture of step 3: only real steps, slow, refused, closed, pre
   let w = world(); let p = go(w);
   await wait(60);
   ok(w.shots.length && w.shots.every((x) => !x.run && !x.doing) && /Starting/.test(w.shots[0].line) && w.at === 'su-ph-line', 'pressed, nothing reported yet: nothing moves');
-  ok(/id="su-ph-form" hidden/.test(w.shots.at(-1).h) && w.shots.at(-1).h.includes(PF.PHONE_WORDS.once) && !/su-acts-main/.test(w.shots.at(-1).h), 'the three form steps are folded into one line, and there is nothing to press');
+  ok(/id="su-ph-form" hidden/.test(w.shots.at(-1).h) && w.shots.at(-1).h.includes(PF.PHONE_WORDS.once(true)) && !/su-acts-main/.test(w.shots.at(-1).h), 'the three form steps are folded into one line, and there is nothing to press');
   w.status.running = { kind: 'deploy', steps: steps(3, 'doing') };
   await wait(1900);
   const seen = [...new Set(w.shots.map((x) => x.line))];
@@ -592,19 +592,19 @@ section('§4c Cloudflare switches over slowly: waited for in words, never red, o
   // Update: waiting, said on the step.
   let w = world(); w.st.page = 'update';
   let p = PF.flow.press('ph-update-go', el(), w.st, w.api);
-  w.status.running = { kind: 'update', steps: upSteps('doing', { tries: 4, asking: false, switching: true }) }; await wait(1100);
+  w.status.running = { kind: 'update', steps: upSteps('doing', { tries: 4, asking: false, switching: true }) }; await wait(3600);
   ok(w.html().includes(said) && !isRed(w.html()), '★ Update: while the old server answers, the step says that Cloudflare is switching over and nothing is wrong');
   // Not switched after 4 minutes.
   w.status.running = null; w.checks = [{ ...good, version: '4', switching: true, updateAvailable: false }];
   w.answer({ ok: true, pending: true, words: CD.CF_WORDS.switching[0], fix: CD.CF_WORDS.switching[1], steps: upSteps('waiting') }); await p;
   let h = w.html();
-  ok(w.st.page === null && w.token === '' && h.includes(PF.PHONE_WORDS.notSwitched) && again.test(h) && !isRed(h) && !h.includes('Your server is updated.') && !h.includes('su-ph-update'), '★ not switched after 4 minutes: no error, one Check again, no Update offered', h.slice(0, 600));
+  ok(w.st.page === null && w.token === '' && h.includes(PF.PHONE_WORDS.notSwitched) && again.test(h) && !isRed(h) && !h.includes(PF.PHONE_WORDS.upToDate) && !h.includes('su-ph-update'), '★ not switched after 4 minutes: no error, one Check again, no Update offered', h.slice(0, 600));
   ok(primaries(h) === 1 && screenFaults('<div class="su-flow">' + h + '</div>', { pro: false }).length === 0, 'one primary, no two controls for one action');
   w.sent.length = 0; await PF.flow.press('ph-recheck', el(), w.st, w.api);
   ok(w.sent.join() === '/api/cloud/check' && again.test(w.html()), '★ Check again only asks: no upload, no token; still switching: it stays', w.sent);
   ok(w.shots.some((x) => x.includes('Asking your server…') && /id="su-ph-recheck"[^>]*disabled|disabled[^>]*id="su-ph-recheck"/.test(x)), 'the pressed button stays in its place while it asks');
   w.checks = [good]; await PF.flow.press('ph-recheck', el(), w.st, w.api); h = w.html();
-  ok(!again.test(h) && h.includes('Your server is updated.') && h.includes('Your server answers'), '★ switched: said, and the button is gone');
+  ok(!again.test(h) && h.includes(PF.PHONE_WORDS.upToDate), '★ switched: said, and the button is gone');
   // Opened again later: asked once, by itself.
   for (const [name, c, want] of [['still the old one', { ...good, switching: true }, true], ['the new one', { ...good, apps: null }, false], ['a key not accepted yet', { ok: false, code: 'switching', words: CD.CF_WORDS.switching[0], fix: CD.CF_WORDS.switching[1] }, true]]) {
     w = world(); w.checks = [c]; await PF.flow.load(w.st, w.api); h = w.html();
@@ -612,8 +612,8 @@ section('§4c Cloudflare switches over slowly: waited for in words, never red, o
   }
   // Closed in the middle of an Update and opened again.
   w = world(); w.status.running = { kind: 'update', steps: upSteps('doing', { tries: 2, asking: true, switching: true }) }; w.checks = [{ ...good, apps: null }];
-  p = PF.flow.load(w.st, w.api); await wait(50); h = w.html();
-  ok(h.includes(said) && !h.includes('su-ph-cf-token') && !isRed(h) && !w.sent.some((u) => u.endsWith('/check')), '★ opened while an Update waits: its steps, no form, no false “did not answer”', h.slice(0, 400));
+  p = PF.flow.load(w.st, w.api); await wait(3600); h = w.html();
+  ok(h.includes(said) && /id="su-ph-form" hidden/.test(h) && !isRed(h) && !w.sent.some((u) => u.endsWith('/check')), '★ opened while an Update waits: its picture, the form hidden, no false “did not answer”', h.slice(0, 400));
   w.status.running = null; await p;
   ok(w.st.page === null && w.html().includes('Your server answers') && !w.st.busy, 'and at its end how the server is');
   // An updated server that is truly silent: red, on the row's page, with a way on.
@@ -636,6 +636,101 @@ section('§4c Cloudflare switches over slowly: waited for in words, never red, o
   ok(w.st.end.ok === true, 'Check again, switched: done');
   const css = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
   ok(/\n\.su-ph-progress \{ margin-top: var\(--space-8\); \}/.test(css), 'the progress list keeps its distance from the line above it');
+}
+
+// ── §4d v4.24.0: the kept Cloudflare token ─────────────────────────────────
+section('§4d an update in one press; the tick; the way out; a token that Cloudflare refuses');
+{
+  const el = (v, checked) => ({ getAttribute: () => v ?? null, id: '', checked });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const HOUSE = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', domains: ['work'], running: null, last: null, updateAvailable: true, tokenKept: { since: '2026-12-23T10:00:00.000Z' }, updatesOn: null };
+  const good = { ok: true, version: '5', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T08:00:00Z', apps: { claude: null, chatgpt: null } };
+  const upSteps = (n, state, extra) => ['token', 'account', 'upload', 'secrets', 'check'].map((id, i) => ({ id, state: i < n ? 'done' : i === n ? state : 'waiting', ...(i === n ? extra : {}) }));
+  const world = (status) => {
+    const w = { status: { ...structuredClone(HOUSE), ...status }, sent: [], opened: [], shots: [], token: '', answer: null, check: { ...good, updateAvailable: true, version: '4' } };
+    w.st = PF.flow.init(); w.st.status = w.status; w.st.check = w.check;
+    w.html = () => PF.flow.html(w.st, {});
+    w.api = { value: () => w.token, clear: () => { w.token = ''; }, focus: (id) => { w.at = id; return w.html().includes('id="' + id + '"'); }, isCurrent: (x) => x === w.st, changed() {}, github() {}, finish() {}, external: (u) => w.opened.push(u), render: () => { w.shots.push(w.html()); },
+      get: async () => structuredClone(w.status), put: async () => ({ ok: true }), del: async () => ({ ok: true, rows: [] }),
+      post: (u, b) => { w.sent.push([u, b]); return /update$|remove$/.test(u) ? new Promise((r) => { w.answer = r; }) : Promise.resolve(u.endsWith('/check') ? w.check : w.forget || { ok: true }); } };
+    return w;
+  };
+  const clean = (h) => screenFaults('<div class="su-flow">' + h + '</div>', { pro: false }).length === 0 && primaries(h) <= 1;
+
+  let w = world(); let h = w.html();
+  ok(h.includes('Your server has a newer version') && h.includes('About half a minute. Your apps stay signed in.') && /id="su-ph-update"[^>]*data-su-act="ph-update-go"|data-su-act="ph-update-go"[^>]*id="su-ph-update"/.test(h) && clean(h), '★ kept: a card with one button, and the press IS the update', h.slice(0, 700));
+  ok(/>Updates</.test(h) && h.includes('One press') && h.includes('Cloudflare token kept on this computer') && h.includes('id="su-ph-forget"') && h.includes('deletes it here at once'), 'the row Updates says that it is kept, with the way out');
+  let p = PF.flow.press('ph-update-go', el(), w.st, w.api); await wait(20);
+  ok(JSON.stringify(w.sent) === '[["/api/cloud/update",{}]]', '★ nothing is pasted and nothing is sent but the press', w.sent);
+  h = w.html();
+  ok(/kl-live/.test(h) && h.includes('Your apps stay signed in, and the address stays the same.') && !h.includes('su-ph-cf-token') && !/kl-run/.test(h), 'the live picture, no form; nothing reported yet: nothing moves');
+  w.status.running = { kind: 'update', steps: upSteps(2, 'doing') }; await wait(1600); h = w.html();
+  ok(/su-ph-r1-going-server/.test(h) && (h.match(/kl-layer is-doing/g) || []).length === 1 && (h.match(/kl-layer is-done/g) || []).length === 3, '★ only the server is made new: address, keys and sign-ins stand', h.slice(0, 1500));
+  w.status.running = null; w.status.updateAvailable = false; w.check = good;
+  w.answer({ ok: true, version: '5', tokenKept: true, steps: upSteps(5) }); await p; h = w.html();
+  ok(w.st.page === null && h.includes('Your server is up to date and answers') && !h.includes('su-ph-update') && !/kl-/.test(h) && !h.includes('older Cloudflare tokens') && w.at === 'su-title' && clean(h), '★ done: up to date and answers', h.slice(0, 500));
+
+  // Cloudflare no longer takes it.
+  w = world(); p = PF.flow.press('ph-update-go', el(), w.st, w.api); await wait(20); w.status.tokenKept = null;
+  w.answer({ ok: false, code: 'cf-token-refused', keptEnded: true, words: CD.CF_WORDS['cf-token-refused'][0] + ' The copy kept on this computer is deleted.', fix: CD.CF_WORDS['cf-token-refused'][1], steps: upSteps(0, 'failed') }); await p; h = w.html();
+  ok(w.st.page === 'update' && !/kl-live/.test(h) && !/hidden/.test(h.slice(h.indexOf('su-ph-form'), h.indexOf('su-ph-form') + 20)) && h.indexOf('The copy kept on this computer is deleted.') < h.indexOf('su-ph-cf-create') && h.indexOf('The copy kept') > 0 && w.at === 'su-ph-cf-create' && clean(h), '★ refused: the paste steps open in the same place, the reason first', h.slice(0, 700));
+  // Not reachable: it stays, and the same press tries again.
+  w = world(); p = PF.flow.press('ph-update-go', el(), w.st, w.api); await wait(20);
+  w.answer({ ok: false, code: 'offline', words: CD.CF_WORDS.offline[0], fix: CD.CF_WORDS.offline[1], steps: upSteps(0, 'failed') }); await p; h = w.html();
+  ok(/role="alert"[^>]*><b>Cloudflare could not be reached\./.test(h) && h.includes('>Try again<') && !h.includes('su-ph-cf-token') && PF.flow.back(w.st) === 'ph-keep' && clean(h), 'not reachable: said at its place, Try again, no paste');
+  w.sent.length = 0; p = PF.flow.press('ph-update-go', el(), w.st, w.api); await wait(20);
+  ok(JSON.stringify(w.sent) === '[["/api/cloud/update",{}]]', 'and that is the same one press'); w.answer({ ok: false, code: 'offline', words: 'x', fix: 'y', steps: upSteps(0, 'failed') }); await p;
+  await PF.flow.press('ph-keep', el(), w.st, w.api);
+  ok(w.st.page === null && !w.st.live && w.at === 'su-ph-update', 'Back leads to the card');
+
+  // None kept: the form, ticked; unticked; the older tokens afterwards.
+  w = world({ tokenKept: null }); h = w.html();
+  ok(h.includes('It needs a Cloudflare token from you.') && !h.includes('su-ph-forget'), 'none kept: the card says what it needs');
+  await PF.flow.press('ph-update', el(), w.st, w.api); h = w.html();
+  ok(/id="su-ph-keep-token"[^>]* checked/.test(h) && h.includes('One last time with a Cloudflare token. Afterwards an update is one press.') && h.includes('other Workers in that Cloudflare account') && clean(h), '★ the tick “Keep it on this computer”, ticked, and what a thief could do with it');
+  await PF.flow.press('ph-keep-token', el(null, false), w.st, w.api); h = w.html();
+  ok(!/id="su-ph-keep-token"[^>]* checked/.test(h) && !h.includes('One last time') && h.includes('so will the next one'), 'unticked: it no longer promises one press');
+  w.token = CF_TOKEN; w.st.cfShape = true; p = PF.flow.press('ph-update-go', el(), w.st, w.api); await wait(20);
+  ok(w.sent[0][1].keep === false && w.sent[0][1].token === CF_TOKEN, 'and that is what is sent');
+  w.status.updateAvailable = false; w.check = good; w.answer({ ok: true, version: '5', tokenKept: false, steps: upSteps(5) }); await p; h = w.html();
+  ok(w.token === '' && h.includes('delete each “' + PF.CF_TOKEN_NAME + '”') && h.includes('id="su-ph-cf-tokens"') && clean(h), 'the older tokens at Cloudflare: said once it is done, with the page', h.slice(-1500));
+  w = world({ tokenKept: null }); await PF.flow.press('ph-update', el(), w.st, w.api); w.token = CF_TOKEN; w.st.cfShape = true; p = PF.flow.press('ph-update-go', el(), w.st, w.api); await wait(20);
+  w.status.tokenKept = { since: null }; w.check = good; w.answer({ ok: true, version: '5', tokenKept: true, steps: upSteps(5) }); await p;
+  ok(w.html().includes('every “' + PF.CF_TOKEN_NAME + '” but the newest'), '★ kept: all but the newest, which is the one in use');
+  await PF.flow.press('ph-open', el('cfTokens'), w.st, w.api);
+  ok(w.opened.join() === CD.CF_TOKENS_LINK, 'its page is Cloudflare’s own', w.opened);
+
+  // Another computer keeps one.
+  w = world({ tokenKept: null, updatesOn: 'ffff01', updatesOnName: 'Studio Mac' });
+  ok(w.html().includes('Update it on Studio Mac with one press, or paste a Cloudflare token here.'), '★ another computer keeps it: where the one press is');
+  w = world({ tokenKept: null, updatesOn: 'ffff01', updatesOnName: null });
+  ok(w.html().includes('Update it on the computer that keeps its Cloudflare token with one press'), 'its name is not known here: said without one');
+
+  // Stop keeping it.
+  w = world({ updateAvailable: false }); w.check = w.st.check = good; w.status.tokenKept = null;
+  await PF.flow.press('ph-forget', el(), w.st, w.api); h = w.html();
+  ok(w.sent[0][0] === '/api/cloud/forget-token' && w.opened.join() === CD.CF_TOKENS_LINK && h.includes('is deleted from this computer') && !h.includes('su-ph-forget'), '★ Stop keeping it: deleted here, then Cloudflare’s page', w.sent);
+  w = world(); w.forget = { ok: false, words: 'The Cloudflare token could not be deleted from this computer.', fix: 'Delete it at Cloudflare: it then opens nothing.' };
+  await PF.flow.press('ph-forget', el(), w.st, w.api);
+  ok(/role="alert"/.test(w.html()) && w.html().includes('could not be deleted') && w.html().includes('su-ph-forget'), 'not deleted: said, and it is still there');
+
+  // Remove uses it, and still asks first. "Show codes here" too.
+  w = world(); await PF.flow.press('ph-remove', el(), w.st, w.api); h = w.html();
+  ok(w.sent.length === 0 && h.includes('will be deleted') && !h.includes('su-ph-cf-token') && h.includes('id="su-ph-remove-go"') && w.at === 'su-ph-remove-go' && clean(h), 'Remove: asks first, with nothing to paste');
+  p = PF.flow.press('ph-remove-go', el(), w.st, w.api); await wait(10);
+  ok(JSON.stringify(w.sent[0]) === '["/api/cloud/remove",{}]', 'one press'); w.answer({ ok: true, effects: [] }); await p;
+  w = world(); await PF.flow.press('ph-remove', el(), w.st, w.api); p = PF.flow.press('ph-remove-go', el(), w.st, w.api); await wait(10);
+  w.answer({ ok: false, code: 'cf-paste-needed', words: CD.CF_WORDS['cf-paste-needed'][0], fix: CD.CF_WORDS['cf-paste-needed'][1] }); await p; h = w.html();
+  ok(h.includes('from your own user account') && h.includes('id="su-ph-cf-token"') && !h.includes(PF.PHONE_WORDS.removeWhy) && w.at === 'su-ph-cf-create' && clean(h), 'not certain who pressed: the paste steps in the same place, the reason first', h.slice(0, 600));
+  await PF.flow.press('ph-keep', el(), w.st, w.api);
+  ok(w.html().includes('id="su-ph-forget"'), 'and the token is still kept');
+  w = world({ updateAvailable: false }); w.st.check = { ok: false, code: 'no-admin', words: CD.CF_WORDS['no-admin'][0], fix: CD.CF_WORDS['no-admin'][1] };
+  await PF.flow.press('ph-move', el(), w.st, w.api); h = w.html();
+  ok(h.includes('signed-in apps stay signed in') && !h.includes('su-ph-cf-token') && h.includes('>Show codes here<') && clean(h), 'Show codes here: says what it does, one press');
+
+  // A new set-up.
+  const st = PF.flow.init(); st.status = STATUS; st.domains = ['work']; st.step = 3; h = PF.flow.html(st, {});
+  ok(/id="su-ph-keep-token"[^>]* checked/.test(h) && h.includes('create one of its own for The Curator') && !h.includes('used once'), '★ the set-up has the tick, and the advice for an account with other things in it');
 }
 
 // ── §5 the tokens never leave ─────────────────────────────────────────────

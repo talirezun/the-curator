@@ -2,7 +2,7 @@
  * src/brain/cloud-config.js — v4.21.0 (Phone & web): what this person's
  * Cloudflare server is, and the one secret the app keeps for it.
  *
- * THREE RECORDS, three places, one writer each:
+ * FOUR RECORDS, four places, one writer each:
  *
  *   1. The SETTINGS (no secret): set up or not, the worker's name, its
  *      address, the Cloudflare account and storage ids, the ticked domains,
@@ -20,7 +20,13 @@
  *      in the startup sweep). THIS COMPUTER ONLY, never synced: the server
  *      trusts it for pairing codes, sign-out and a new GitHub token. The
  *      settings name the computer that holds it (`adminOn`).
- *   3. What this computer last PUBLISHED (`getCloudPublishedPath()`, no
+ *   3. The CLOUDFLARE TOKEN (v4.24.0), only when the person lets this computer
+ *      keep it: `getCloudTokenPath()` (user data, 0600, atomic, in the startup
+ *      sweep), THIS COMPUTER ONLY. With it an update of the server is one
+ *      press. It is in no settings file, answer, log or address; the settings
+ *      name only the computer that keeps it (`updatesOn`), so another one can
+ *      say where the one press is.
+ *   4. What this computer last PUBLISHED (`getCloudPublishedPath()`, no
  *      secret, this computer only): written by cloud-publish.js through
  *      recordPublished(); Home's map reads it through cloudNodeState().
  *
@@ -38,7 +44,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { writeFileAtomicSync } from './atomic-write.js';
 import { getDomainsDir } from './config.js';
-import { getCloudAdminSecretPath, getCloudPublishedPath, getCloudRemoveLeftPath, getCuratorConfigFile, cloudSettingsDir } from './paths.js';
+import { getCloudAdminSecretPath, getCloudTokenPath, getCloudPublishedPath, getCloudRemoveLeftPath, getCuratorConfigFile, cloudSettingsDir } from './paths.js';
 import { installId } from './working-state.js';
 
 /** The key of `.curator-config.json` that holds the Phone & web GitHub read token (the GitHub access row "Phone & web"). */
@@ -96,8 +102,20 @@ export function cleanSettings(v) {
     deployedVersion: typeof v.deployedVersion === 'string' && v.deployedVersion.length <= 40 ? v.deployedVersion : null,
     migrationTag: typeof v.migrationTag === 'string' && v.migrationTag.length <= 40 ? v.migrationTag : null,
     adminOn: INSTALL_RE.test(String(v.adminOn)) ? v.adminOn : null,
+    updatesOn: INSTALL_RE.test(String(v.updatesOn)) ? v.updatesOn : null,   // which computer keeps the Cloudflare token, never the token
   };
 }
+
+/** Every computer's readable record. */
+function allSettings(domainsDir) {
+  const dir = cloudSettingsDir(domainsDir);
+  let names = [];
+  try { names = dir && existsSync(dir) ? readdirSync(dir).filter((n) => /^[0-9a-f]{4,16}\.json$/.test(n)) : []; } catch { names = []; }
+  const read = names.sort().map((n) => { const r = readJsonFile(path.join(dir, n)); return r.state === 'ok' ? cleanSettings(r.value) : null; });
+  return Object.assign(read.filter(Boolean), { damaged: read.includes(null) });
+}
+/** A server named by any removal is gone, whatever a record written later says of it. */
+const removedServers = (all) => new Set(all.filter((c) => !c.on && c.worker).map((c) => c.worker));
 
 function settingsFileOf(dir, id) { return dir && INSTALL_RE.test(String(id)) ? path.join(dir, `${id}.json`) : null; }
 
@@ -107,18 +125,9 @@ function settingsFileOf(dir, id) { return dir && INSTALL_RE.test(String(id)) ? p
  * only); `ownDamaged` says whether THIS computer's own file is damaged.
  */
 export function readCloudSettings({ domainsDir = getDomainsDir() } = {}) {
-  const dir = cloudSettingsDir(domainsDir);
-  let names = [];
-  try { names = dir && existsSync(dir) ? readdirSync(dir).filter((n) => /^[0-9a-f]{4,16}\.json$/.test(n)) : []; } catch { names = []; }
   let best = null;
-  const all = [];
-  for (const n of names.sort()) {
-    const r = readJsonFile(path.join(dir, n));
-    const c = r.state === 'ok' ? cleanSettings(r.value) : null;
-    if (c) all.push(c);
-  }
-  // A server named by any removal is gone, whatever a record written later says of it.
-  const removed = new Set(all.filter((c) => !c.on && c.worker).map((c) => c.worker));
+  const all = allSettings(domainsDir);
+  const removed = removedServers(all);
   for (const c of all) {
     if (c.on && removed.has(c.worker)) continue;
     if (!best || Date.parse(c.at) > Date.parse(best.at) || (Date.parse(c.at) === Date.parse(best.at) && String(c.by) > String(best.by))) best = c;
@@ -229,6 +238,49 @@ export function settleAdminSecret({ worker, secret }) {
 /** Forget the admin secret (Remove). Never throws. */
 export function clearAdminSecret() {
   try { rmSync(getCloudAdminSecretPath(), { force: true }); } catch { /* nothing to do */ }
+}
+
+// ── The Cloudflare token (this computer only, only with the person's yes) ──
+
+/** What one looks like: 40 characters, newer ones carry a prefix. The ONE rule of its shape on this side. Pure. */
+export function cfTokenShape(v) {
+  return typeof v === 'string' && /^[A-Za-z0-9_-]{30,200}$/.test(v.trim());
+}
+
+/** Keep it for the updates of `worker`. The one before it is replaced; a file nobody can read holds nothing worth keeping. */
+export function keepCfToken({ worker, accountId, token, now = Date.now() }) {
+  if (!WORKER_RE.test(String(worker)) || !ID_RE.test(String(accountId)) || !cfTokenShape(token)) throw new Error('Not a Cloudflare token for a Claude & ChatGPT server.');
+  const file = getCloudTokenPath();
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileAtomicSync(file, JSON.stringify({ v: FORMAT, worker, accountId, token: token.trim(), since: new Date(now).toISOString() }) + '\n', { encoding: 'utf8', mode: 0o600 });
+}
+function keptToken() {
+  const r = readJsonFile(getCloudTokenPath());
+  const v = r.value;
+  return r.state === 'ok' && v.v === FORMAT && WORKER_RE.test(String(v.worker)) && ID_RE.test(String(v.accountId)) && cfTokenShape(v.token) ? v : null;
+}
+/** → { token, accountId } | null; `accountId`: the account it was kept for, never the synced record's word. INTERNAL to the deploy: never sent to a page. */
+export function readCfToken(worker) { const v = keptToken(); return v && v.worker === worker ? { token: v.token, accountId: v.accountId } : null; }
+/** What a page may know: { since } | null. */
+export function cfTokenKept(worker) {
+  const v = keptToken();
+  return v && v.worker === worker ? { since: typeof v.since === 'string' && Number.isFinite(Date.parse(v.since)) ? v.since : null } : null;
+}
+/** Delete it here. → true when no such file is left (a caller never says "deleted" on a false). Never throws. */
+export function clearCfToken() {
+  try { rmSync(getCloudTokenPath(), { force: true }); } catch { /* said by the answer */ }
+  return !existsSync(getCloudTokenPath());
+}
+/**
+ * A token whose server is gone, or is not the one the settings name (removed, or set up again elsewhere), is shown on no
+ * page and has no use left: it does not stay behind. Only when every settings record could be read: a damaged one may be the newest.
+ */
+export function dropStaleCfToken({ domainsDir = getDomainsDir() } = {}) {
+  const v = keptToken();
+  if (!v) return;
+  const all = allSettings(domainsDir);
+  const s = all.damaged ? null : readCloudSettings({ domainsDir });
+  if (s && !(s.on && s.worker === v.worker)) clearCfToken();
 }
 
 // ── The GitHub read token (read only; the row lives in GitHub access) ──

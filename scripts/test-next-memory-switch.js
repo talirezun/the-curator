@@ -173,6 +173,8 @@ function makeSwitcher(stateObj, responder, opts = {}) {
     lift('workStreamOrder') + '\n' +
     lift('fetchState') + '\n' +
     lift('applyProjectRead') + '\n' +
+    // v4.24.0: opening a project leaves the page All projects (views/projects/all/).
+    'const closeAll = () => {};\n' +
     lift('selectProject') + '\n' +
     lift('loadScope') + '\n' +
     'return { selectProject, applyProjectRead, loadScope, readCache, forgetProject, ' +

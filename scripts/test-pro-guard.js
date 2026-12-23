@@ -128,8 +128,9 @@ section('§5 only Home and the switch read Pro (v4.23.0)');
   const strangers = files.filter((f) => !MAY(f) && READS.test(seen(f)));
   ok(!strangers.length, 'every other screen has ONE version: nobody else reads Pro', strangers.map((f) => f + ' (' + READS.exec(seen(f))[0] + ')').join('\n      '));
   // v4.24.0 (owner): a project has its pictures in Pro. views/memory.js reads the switch for that, in prjPro() and where a
-  // paint wires them; Default's page (page.js nowHtml) stands for everyone who has it off.
-  { const mem = code('public/next/views/memory.js'); ok((mem.match(/\bisPro\(\)/g) || []).length <= 3 && /function prjPro\(\) \{\s*if \(!isPro\(\)\) return null;/.test(mem) && /import\('\.\/projects\/pictures\/project\.js'\)/.test(mem) && !/from '\.\/projects\/pictures\//.test(mem), 'a project’s page: Pro gives it its pictures, loaded only then, and nothing else reads the switch there'); }
+  // paint wires them; Default's page (page.js nowHtml) stands for everyone who has it off. All projects, its first page in
+  // Pro (views/projects/all/), asks four times: the arrival, the row in the list, and the switch while it is open.
+  { const mem = code('public/next/views/memory.js'); ok((mem.match(/\bisPro\(\)/g) || []).length <= 7 && /function prjPro\(\) \{\s*if \(!isPro\(\)\) return null;/.test(mem) && /import\('\.\/projects\/pictures\/project\.js'\)/.test(mem) && !/from '\.\/projects\/pictures\//.test(mem), 'a project’s page: Pro gives it its pictures, loaded only then, and nothing else reads the switch there'); }
   // app.js draws the switch and starts it, shell.css dresses it on the rail; neither decides anything by it.
   ok(!/\bisPro\b|onProChange|uiDetail/.test(code('public/next/app.js')), 'the shell only draws the switch');
 
