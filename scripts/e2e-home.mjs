@@ -407,8 +407,15 @@ try {
   {
     const o = await serve(room('first'));
     await visit(o); await home(o);
+    // v4.24.0 (DECISIONS 19): the first launch is the first ten minutes; "Not now" leaves the calm Home of before, with its needs.
+    const f = await words('#hm-first');
+    step('the first launch: the first ten minutes, the key first, one step open', /Your first ten minutes.*1 Your key.*2 One article 3 Your first question/.test(f) && await page.evaluate(() => document.querySelectorAll('.ft-step.is-now').length === 1 && !!document.getElementById('ft-key')) && !/Carry on/.test(await words('.hm-page')), f);
+    step('…and what its own steps ask is not asked a second time beside them', !(await words('.hm-page')).replace(f, '').match(/API key|first domain/i), (await words('.hm-page')).slice(0, 400));
+    await shot('first-ten-1440-light');
+    await pressAt('#ft-no');
+    await until('Not now', () => !document.querySelector('#hm-first .ft') && document.querySelectorAll('.hm-need').length > 0, null, 15000).catch(() => null);
     const t = await words('.hm-page');
-    step('the first launch: three steps, no box, nothing to carry on', /Drop in what you read It becomes linked pages Ask, with the source beside it/.test(t) && !(await words('#hm-askbox')) && !/Carry on/.test(t), t);
+    step('Not now: three steps, no box, nothing to carry on', /Drop in what you read It becomes linked pages Ask, with the source beside it/.test(t) && !(await words('#hm-askbox')) && !/Carry on/.test(t), t);
     step('and what is missing first', await page.evaluate(() => document.querySelectorAll('.hm-need').length) > 0, t.slice(0, 300));
     await shot('first-1440-light');
     // ── a door into Setup, and back (the owner's world has no need of Setup's) ──
