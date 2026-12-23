@@ -461,7 +461,7 @@ the-curator/
 │                                budgetPanel, historyPanel (inside Now's Record), connectFlowHtml;
 │                                TAB_ITEMS Next session · Agent harnesses · What they read, RETIRED_TABS;
 │                                EMBEDDED_FLOWS names today's editors it hosts) · model.js (DOM-free
-│                                MODELS — statusSentence / noteWhoWhenWhere, relayModel, whoResumes,
+│                                MODELS — statusSentence / noteWhoWhenWhere, whoResumes,
 │                                gridModel, harnessListRows, instructionsRow, needsItems, noteSections,
 │                                harnessRow on setup-step.js's harnessRowModel, nowNotices,
 │                                connectChecklist, START_WORDS, kitBudgetFigure, historyRows,

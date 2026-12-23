@@ -212,7 +212,7 @@ src/
                     Release 6.1 (phase 6): rebuilt on KIT v2 — the five bands (header, glance with
                     the relay / readiness grid / stack bar / steps rail, needs-you, tabs Now · Agent
                     harnesses · Starting kit, the folded Record band), "agent harness" everywhere;
-                    model.js adds relayModel, whoResumes, gridModel, harnessListRows,
+                    model.js adds whoResumes, gridModel, harnessListRows,
                     instructionsRow, needsItems, noteSections; page.js adds the glances,
                     recordBody, matrixTable, harnessDrawerBody; History / Budget / Computers tabs
                     retired (RETIRED_TABS). Also scripts/test-agents-setup.js.
@@ -532,6 +532,7 @@ src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" f
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
 src/routes/work.js + src/brain/work-history.js : v4.23.0: GET /api/work, Pro Home's counts over listProjectSaves (no git, no timer, nothing written)
+scripts/e2e-page-size.mjs : v4.23.0: every page under its ceiling of words and controls, in the browser (needs and the person's own text never count)
 src/public/next/views/projects/page.js : v4.23.0: a project is ONE page (projectPage); timeline.js is only the way of a finished task
 src/public/next/views/projects/plan-view.js: the whole plan (SPEC.md), read only: ONE reader for Tasks and What they read (v4.21.1); its text is orchestration-view.js planPayload (GET …/plan)
 src/public/next/shared/changed.js : v4.22.0: "something changed here", one event after a successful write (test-changed.js)
