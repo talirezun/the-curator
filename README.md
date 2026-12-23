@@ -88,7 +88,7 @@ flowchart LR
 | build one wiki together | [Shared Brain guide](docs/shared-brain-user-guide.md) · [for the admin](docs/shared-brain-admin.md) |
 | work on one project with others | [Team projects](docs/multi-harness-guide.md#situation-3-several-people-a-team-project) |
 | **Everyday** | |
-| see what is new, and where things are now | [What is new in v4.24.0](docs/user-guide.md#5c-step-by-step-what-is-new-in-v4240) |
+| see what is new, and where things are now | [What is new in v4.24.0](docs/user-guide.md#5g-step-by-step-what-is-new-in-v4240) |
 | back up, or add a second computer | [Backup](docs/sync.md) · [several computers](docs/multi-harness-guide.md#situation-2-one-person-two-or-three-computers) |
 | know what it costs | [Cost and keys](docs/user-guide.md#19-api-keys-cost--free-tier) |
 | choose which AI model is used | [Choosing your AI model](docs/user-guide-reference.md#16b-choosing-your-ai-model) |
