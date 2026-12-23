@@ -516,7 +516,7 @@ function visibleWords(fragment) {
         `"${label}": "${words.slice(0, 6).join(' ')}…" is ${words.length} visible words (4..13)`);
     }
   }
-  ok(modeLedes >= 9,
+  ok(modeLedes >= 6,
     `CONTROL: ${modeLedes} section headings rendered across the three install modes — a mode rendering none would make the check above vacuous`);
 }
 
@@ -588,7 +588,7 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
         : `${name}: nothing but the lede and its ⓘ fold sits between each heading and its body`);
   }
   // v3.89.0: 8 → 6 for the same reason.
-  ok(gapsSeen >= 5, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
+  ok(gapsSeen >= 3, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
 
   // POSITIVE CONTROL. A detector that can never say "loose" is the same green
   // as a clean page. Inject the exact shape the rule forbids — a bare

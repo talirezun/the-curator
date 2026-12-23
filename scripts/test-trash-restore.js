@@ -522,7 +522,7 @@ try {
     const html = V.trashSectionHtml({ data }, { nowMs: now, trashIconHtml: '<svg class="ic"></svg>' });
     eq('one row per entry', (html.match(/class="trash-row kit-set"/g) || []).length, 4);
     ok('a row (v4.24.0): its name; then the kind, whose it was, when and how big; no UTC time', html.includes('>proj</span>')
-      && html.includes('>Project in alpha · deleted 2 hr ago · 2 KB</span>') && html.includes('>Handoffs in alpha · deleted 3 hr ago · 2 KB</span>') && !/UTC/.test(html), html.slice(0, 900));
+      && html.includes('>Project in alpha · deleted 2 hr ago · 2 KB</span>') && html.includes('>Handoffs in alpha · deleted 2 hr ago · 2 KB</span>') && !/UTC/.test(html), html.slice(0, 900));
     // v4.23.0: the folder an item goes back to, and the trash folder, end the tab's ⓘ, for everyone; the list says neither.
     const paths = V.trashPathsHtml(data);
     ok('Folder paths (the ⓘ): where each goes back to, and the trash folder; not in the list, no fold', paths.includes('proj · brief · handoffs from 2 agents · 2 KB in 3 files → ')

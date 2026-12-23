@@ -759,6 +759,7 @@ try {
         .filter((b) => b.offsetParent && /\$\s?\d/.test(b.textContent))
         .map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 40), l: r.left, r: r.right, clip: b.scrollWidth > b.clientWidth + 1 }; }));
       step(mode + ' 375 px ' + t + ': every priced button fits, its price whole', priced.every((b) => b.l >= 0 && b.r <= 375.5 && !b.clip), JSON.stringify(priced));
+      await delay(250);   // the plate has arrived (0.4 s): on its way it stands outside its tab
       const tabsWhole = await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] [data-kit-tab]')].every((b) => b.scrollWidth <= b.clientWidth + 1));
       step(mode + ' 375 px ' + t + ': no tab name is cut inside its tab', tabsWhole);
     }

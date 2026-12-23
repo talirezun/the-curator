@@ -200,8 +200,8 @@ try {
       guide: !!document.getElementById('stg-guide-btn') || /Show Setup/.test(document.getElementById('view-root').textContent),
       own: !!document.querySelector('#view-root [data-theme-choice], #view-root #settings-pro-switch'),
     }));
-    step('one object page: the title, four tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
-    step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your knowledge builds on .+\(Gemini\)\./.test(h.sentence), h.sentence);
+    step('one object page: the title, three tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
+    step('nothing needs the person: no line under the title (v4.24.0)', h.sentence === '', h.sentence);
     step('no sidebar (the tabs are the navigation)', h.sidebar === 'none', h.sidebar);
     step('no Show Setup, no theme control and no Pro switch of its own (v4.17.0: the rail holds each, once)', !h.guide && !h.own);
   }
