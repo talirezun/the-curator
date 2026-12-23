@@ -41,10 +41,11 @@ async function pricing(asked) {
 // OpenRouter's list is read again when somebody looks and it is a day old: behind the answer when there is
 // a list, before it (at most 8 seconds) when there is none yet, so a new key never shows an empty list.
 let reading = null;
+let failedAt = 0; // a list that could not be read is asked for again after five minutes, not at every look
 async function freshList() {
   const meta = getOpenRouterCatalogueMeta();
-  if (!meta.stale) return;
-  if (!reading) reading = maybeAutoSyncOpenRouter({ timeoutMs: 20_000 }).finally(() => { reading = null; });
+  if (!meta.stale || Date.now() - failedAt < 300_000) return;
+  if (!reading) reading = maybeAutoSyncOpenRouter({ timeoutMs: 20_000 }).then((r) => { if (r && r.reason === 'failed') failedAt = Date.now(); }).finally(() => { reading = null; });
   if (meta.reason === 'absent' || meta.reason === 'unchecked') await Promise.race([reading, new Promise((r) => setTimeout(r, 8_000).unref())]);
 }
 

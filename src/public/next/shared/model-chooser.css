@@ -86,7 +86,7 @@ button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset
 @container (max-width: 420px) { .mdl-item { flex-wrap: wrap; padding-bottom: var(--space-1); } .mdl-item > .mdl-act { width: 100%; padding: 0 0 var(--space-5) 44px; text-align: left; } }
 
 /* Settings › AI model & keys: one group, one card, one edge. */
-.stg-ai-group { display: grid; gap: var(--space-5); margin-top: var(--space-10); }
+.stg-ai-group.stg-anchor { display: grid; gap: var(--space-5); margin-top: var(--space-10); }
 .stg-ai-group:focus { outline: none; }
 .stg-ai-h { margin: 0; font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); color: var(--text); }
 .stg-ai-note { display: flex; align-items: center; gap: var(--space-3); }

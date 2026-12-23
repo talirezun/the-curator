@@ -42,6 +42,24 @@ console.log('§1 a price on every line');
   ok(!/<img/.test(C.modelRowHtml(r('x', { label: '<img src=x>', by: '<b>', note: '"><script>' }), { job: 'ask' })), 'names from OpenRouter\'s list are text');
 }
 
+console.log('§1b a choice that did not count is said');
+{
+  const real = globalThis.fetch; let sent = null; let answer = null;
+  globalThis.fetch = async (u, i) => { sent = [String(u), JSON.parse(i.body)]; return { ok: answer.status < 400, status: answer.status, json: async () => answer.body }; };
+  const tryIt = async (a, auto) => { answer = a; try { await C.saveBuildModel({ provider: 'gemini', id: 'one' }, auto); return ''; } catch (e) { return e.message; } };
+  ok(await tryIt({ status: 200, body: { ok: true, inert: false } }) === '' && sent[0] === '/api/config/api-keys/build-model' && sent[1].provider === 'gemini' && sent[1].model === 'one', 'provider and model go together');
+  ok(/^Saved, but it does not build yet/.test(await tryIt({ status: 200, body: { ok: true, inert: true, effectiveModel: 'other' } })), '★ saved and not in force: never "builds your wiki"');
+  ok(await tryIt({ status: 409, body: { error: 'A source is being added.' } }) === 'A source is being added.' && await tryIt({ status: 400, body: { error: 'no' } }) === 'no', '★ a refusal is said in the server\'s words');
+  ok(/Nothing was changed/.test(await tryIt({ status: 500, body: null })), 'an answer that cannot be read is no success');
+  ok(await tryIt({ status: 200, body: { ok: true } }, true) === '' && sent[0] === '/api/config/api-keys/model' && sent[1].model === null, 'back to the app\'s choice clears the pick');
+  globalThis.fetch = real;
+  const d = data('ask', { auto: { label: 'Lite', price: 'up to 3 ¢' } });
+  ok(/Use the model that builds your wiki: Lite, up to 3 ¢ an answer/.test(text(C.firstSightHtml(d, s('ask')))) && !/Use the model that builds/.test(text(C.firstSightHtml(d, s('ask', { again: true })))), 'its press carries the price; not in "Ask again"');
+  ok(/The same model does Save to wiki, Wiki health/.test(text(C.firstSightHtml(data('build'), s('build')))), 'the list for building says what else runs on it');
+  ok(/It cost at least \$/.test(T.spentWords({ record: { spendUsd: 0.031, spendIsLowerBound: true, spendComplete: true } })) && T.spentWords({ record: { spendUsd: null } }) === '' && T.spentWords({}) === '', 'a test says what it cost, or nothing');
+  ok(/none of its models has passed a test/.test(M.modelLineHtml('build', null, ['openrouter'])) && /Add a key below/.test(M.modelLineHtml('build', null, [])), 'a key without a model that may build is not "add a key"');
+}
+
 console.log('§2 more models');
 {
   const h = C.moreHtml(data('ask'), s('ask'));

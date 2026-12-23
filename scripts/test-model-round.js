@@ -6,11 +6,13 @@
  *   §2 a whole round for two models: what is written, on which version; a model that fails its plans
  *   §3 dear replies: the round stops before the limit, whatever the replies claim to have used
  *   §4 without --run nothing is sent; more than $10 is refused
+ *   §5 a crash and a restart: the ledger on the disk goes on, finished parts are not paid twice, a damaged one stops everything
  */
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { createGuard, ROUND_MAX_USD, RoundLimit } from './model-round/guard.mjs';
+import { createGuard, readLedger, ROUND_MAX_USD, RoundLimit } from './model-round/guard.mjs';
 import { ARTICLES, articleText, factsKept, answerRight, questions, wikiPages } from './model-round/world.mjs';
 import { testRound } from './model-test-round.mjs';
 
@@ -79,7 +81,8 @@ const fetchImpl = async (url, init) => {
 };
 globalThis.fetch = fetchImpl;
 const said = [];
-const round = (o) => { net.paid = []; said.length = 0; return testRound({ keys: { openrouterApiKey: 'fixture-openrouter-key' }, models: [{ id: GOOD }, { id: BAD }, { id: 'claude-haiku-5-5' }], limitUsd: 10, perModelUsd: 5, run: true, spacingMs: 0, out: path.join(TMP, 'r.json'), log: path.join(TMP, 'log.jsonl'), say: (x) => said.push(x), ...o }); };
+let ledgers = 0;
+const round = (o) => { net.paid = []; said.length = 0; return testRound({ keys: { openrouterApiKey: 'fixture-openrouter-key' }, models: [{ id: GOOD }, { id: BAD }, { id: 'claude-haiku-5-5' }], limitUsd: 10, perModelUsd: 5, run: true, spacingMs: 0, out: path.join(TMP, 'r.json'), ledger: path.join(TMP, 'l' + (++ledgers) + '.jsonl'), say: (x) => said.push(x), ...o }); };
 const quiet = console.error; console.error = () => {}; const w = console.warn; console.warn = () => {};
 
 console.log('§4 the plan sends nothing');
@@ -95,8 +98,10 @@ writeFileSync(path.join(TMP, 'r.json'), J({ version: 1, rounds: { old: { date: '
   ok(g.earlier && g.earlier[0].build.facts === 5 && t.rounds.old, 'what was there before is kept');
   ok(b.build.failed === '9 of 9 test plans could not be used' && b.build.passed === undefined, '★ replies the app cannot use: failed, and no article is paid for', J(b));
   ok(r.guard.spent > 0 && r.guard.spent < 1 && Math.abs(r.guard.reserved) < 1e-9 && r.guard.calls === net.paid.length, 'every call is in the ledger', J([r.guard, net.paid.length]));
-  const lines = readFileSync(path.join(TMP, 'log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  ok(lines.length === net.paid.length && lines.every((l) => l.counted === 'real usage'), 'and in the log, with its real usage');
+  const lines = readFileSync(path.join(TMP, 'l' + ledgers + '.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const at = (k) => lines.filter((l) => l.k === k);
+  ok(at('open').length === net.paid.length && at('close').length === net.paid.length && at('close').every((l) => l.counted === 'real usage'), 'and on the disk: a line before it and one after it, with its real usage');
+  ok(!JSON.stringify(lines).includes('fixture-openrouter-key'), 'no key in the ledger');
 }
 console.log('§3 the hard stop');
 {
@@ -109,6 +114,42 @@ console.log('§3 the hard stop');
   net.drop = false;
   let e = null; try { await round({ limitUsd: 10.5 }); } catch (x) { e = x; }
   ok(e && /at most \$10/.test(e.message) && net.paid.length === 0, '★ more than $10 is refused, nothing sent', e && e.message);
+}
+console.log('§5 a crash and a restart');
+{
+  // A process that dies between sending and the reply: the real thing, killed.
+  const file = path.join(TMP, 'crash.jsonl');
+  const child = (limit) => spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { createGuard } from ${J(new URL('./model-round/guard.mjs', import.meta.url).href)};
+    const g = createGuard({ limitUsd: ${limit}, rates: () => ({ input: 1, output: 10 }), price: (m, u) => u.usd, ledger: ${J(file)} });
+    g.begin('a', ['a']);
+    try { g.open({ model: 'a', promptChars: 160000, maxTokens: 30000 }); } catch (e) { console.log(e.message); process.exit(3); }
+    console.log('SENT'); process.kill(process.pid, 'SIGKILL');`], { encoding: 'utf8' });
+  const a = child(1); const b = child(1); const c = child(1); const d = child(1);
+  ok(a.signal === 'SIGKILL' && b.signal === 'SIGKILL' && /SENT/.test(a.stdout + b.stdout), 'two starts died in the middle of a call', J([a.status, a.stderr]));
+  ok(c.status === 3 && d.status === 3 && /^Stopped before a call that could pass \$1: \$0\.8000 spent/.test(c.stdout), '★ the third start begins with $0.80, not with zero, and sends nothing', c.stdout + c.stderr);
+  ok(Math.abs(readLedger(file).spent - 0.8) < 1e-9, 'a call without its second line counts at its dearest');
+  appendFileSync(file, '{"at":"2026-12-23T20:00:00Z","for":"a","k":"open","n":3,"mo');
+  const G = (f) => createGuard({ limitUsd: 5, rates: () => ({ input: 1, output: 10 }), price: (m, u) => u.usd, ledger: f });
+  let g = G(file); ok(Math.abs(g.before - 0.8) < 1e-9, 'half a last line: that call was not sent yet');
+  let e = null; try { G(file); } catch (x) { e = x; } ok(e && /already running/.test(e.message), '★ two rounds at once: the second sends nothing');
+  g.begin('a', ['a']); g.open({ model: 'a', promptChars: 160000, maxTokens: 30000 }).close({ usd: 0.1 }); g.end();
+  g = G(file); ok(Math.abs(g.before - 0.9) < 1e-9 && !existsSync(file + '.lock.x'), 'after it the ledger reads on', g.before); g.end();
+  ok(!existsSync(file + '.lock'), 'the lock goes with the round');
+  const zero = path.join(TMP, 'zero.jsonl'); g = G(zero); g.begin('a', ['a']); g.open({ model: 'a', promptChars: 160000, maxTokens: 30000 }).close({ usd: 0 }); g.end();
+  ok(Math.abs(readLedger(zero).spent - 0.4) < 1e-9, 'a reply that says it used nothing is not believed');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"k":"open"', '"k":"op'));
+  e = null; try { G(file); } catch (x) { e = x; } ok(e && /damaged \(line 1 /.test(e.message) && !existsSync(file + '.lock'), '★ a damaged ledger: nobody knows what was spent, nothing is sent', e && e.message);
+
+  // The whole round, stopped by its own limit and started again on the same ledger.
+  net.usage = { prompt_tokens: 9000, completion_tokens: 800 };
+  const led = path.join(TMP, 'again.jsonl');
+  const one = await round({ ledger: led }); const paid1 = net.paid.length;
+  const two = await round({ ledger: led });
+  ok(paid1 > 20 && net.paid.length === 0 && Math.abs(two.guard.spent - one.guard.spent) < 1e-9 && two.results.length === one.results.length && /finished before/.test(said.join('\n')), '★ started again after the end: nothing is paid twice, the money goes on from the file', J([paid1, net.paid.length, one.guard.spent, two.guard.spent]));
+  appendFileSync(led, J({ k: 'open', n: 9999, for: 'x', model: 'x', worst: 9.4 }) + '\n');
+  const three = await round({ ledger: led, models: [{ id: BAD.replace('z-ai/glm-5.3-flash', 'upstage/solar-pro4') }, { id: BAD, x: 1 }], fresh: true });
+  ok(net.paid.length === 0 && three.guard.spent > 9.4, '★ a ledger that is nearly full: no further call', J(three.guard));
 }
 console.error = quiet; console.warn = w; globalThis.fetch = real;
 console.log(`\ntest-model-round: ${pass} passed, ${fail} failed`);

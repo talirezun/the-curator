@@ -6,6 +6,7 @@
 // draws it. The press that spends is "Test · about N ¢", after a confirm that carries the price.
 
 import { button } from './button.js';
+import { formatUsdHonest } from './format-usd.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -25,12 +26,12 @@ export async function prepareModelTest(row, domain) {
   tell();
   const mine = t;
   try {
-    const q = new URLSearchParams({ provider: row.provider, modelId: row.id, ...(domain ? { domain } : {}) });
+    const q = new URLSearchParams({ model: row.id, ...(domain ? { domain } : {}) });
     const res = await fetch('/api/config/openrouter/qualify/estimate?' + q);
     const d = await res.json().catch(() => null);
     if (t !== mine) return;
     if (!res.ok || !d || d.ok !== true) throw new Error((d && d.error) || 'The test could not be prepared.');
-    t = { ...mine, phase: 'ask', domain: d.domain, of: d.runs, price: d.priceWords, fast: d.time && d.time.fastestSeconds, slow: d.time && d.time.slowestSeconds };
+    t = { ...mine, phase: 'ask', domain: d.domain, of: d.runs, price: d.priceWords, before: d.existing && typeof d.existing.measuredAt === 'string' ? d.existing.measuredAt : null, fast: d.time && d.time.fastestSeconds, slow: d.time && d.time.slowestSeconds };
   } catch (err) { if (t === mine) t = { ...mine, phase: 'error', error: err.message }; }
   tell();
 }
@@ -43,7 +44,7 @@ export async function startModelTest() {
   const end = (o) => { if (t && t.phase === 'running') { t = { ...t, ...o }; abort = null; tell(); } };
   try {
     const res = await fetch('/api/config/openrouter/qualify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
-      body: JSON.stringify({ provider: t.row.provider, modelId: t.row.id, domain: t.domain }) });
+      body: JSON.stringify({ model: t.row.id, domain: t.domain }) });
     if (!res.ok) { const d = await res.json().catch(() => null); return end({ phase: 'error', error: (d && d.error) || 'The test did not start. Nothing was spent.' }); }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -87,6 +88,13 @@ export function testBarHtml(x) {
   for (let i = 0; i < x.of; i++) { const r = x.runs[i]; cells.push('<i class="' + (r ? (good(r) ? 'is-good' : 'is-bad') : (i === x.runs.length && x.phase === 'running' ? 'is-now' : '')) + '"></i>'); }
   return '<span class="mdl-runs" role="img" aria-label="' + x.runs.filter(good).length + ' of ' + x.runs.length + ' replies usable, ' + x.of + ' in all">' + cells.join('') + '</span>';
 }
+/** What the test really cost, as the provider said it; a floor when not every reply carried a figure. */
+export function spentWords(x) {
+  const r = x.record;
+  if (!r || typeof r.spendUsd !== 'number' || !Number.isFinite(r.spendUsd)) return '';
+  if (r.spendUsd === 0) return r.spendComplete === false ? '' : 'It cost nothing.';
+  return 'It cost ' + (r.spendIsLowerBound || r.spendComplete === false ? 'at least ' : '') + formatUsdHonest(r.spendUsd) + '.';
+}
 const mins = (s) => (s < 90 ? 'a minute' : Math.round(s / 60) + ' minutes');
 
 export function testPanelHtml(x) {
@@ -96,15 +104,16 @@ export function testPanelHtml(x) {
   if (x.phase === 'asking') return '<div class="mdl-test"><p>Working out the price for your wiki…</p>' + '<div class="mdl-wait"><span class="mdl-wait-line"></span></div></div>';
   if (x.phase === 'ask') {
     return '<div class="mdl-test"><p>The plan of one of your sources, ' + x.of + ' times. Every reply must be one the app can use. <b>Nothing is written to your wiki.</b></p>' +
-      '<p class="mdl-meta">It takes between ' + mins(x.fast || 340) + ' and an hour; you can close this and go on working. The test does not count facts.</p>' +
+      '<p class="mdl-meta">It takes between ' + mins(x.fast || 340) + ' and an hour; you can close this and go on working. The test does not count facts.' + (x.before ? ' You tested it on ' + esc(new Date(x.before).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })) + ': a new result replaces that one.' : '') + '</p>' +
       '<div class="mdl-acts">' + button({ kind: 'primary', size: 'md', label: x.price ? 'Test · ' + x.price : 'Test · price not known', attrs: { 'data-mt-go': '1' } }) + back + '</div></div>';
   }
   if (x.phase === 'running') {
     return '<div class="mdl-test" aria-live="polite"><p><b>' + x.runs.length + ' of ' + x.of + '</b> done' + (x.etaMs ? ', about ' + mins(x.etaMs / 1000) + ' to go' : '') + '</p>' + testBarHtml(x) +
       '<p class="mdl-meta">You can close this panel: the test goes on while The Curator is open.</p><div class="mdl-acts">' + button({ kind: 'secondary', size: 'md', label: 'Stop the test', attrs: { 'data-mt-stop': '1' } }) + '</div></div>';
   }
-  const bar = x.runs.length ? testBarHtml(x) : '';
-  if (x.phase === 'passed') return '<div class="mdl-test" aria-live="polite"><p><b>' + n + ' passed.</b> All ' + x.of + ' replies can be used.</p>' + bar + '<div class="mdl-acts">' + button({ kind: 'primary', size: 'md', label: 'Use ' + x.row.label + ' for building', attrs: { 'data-mt-use': '1' } }) + back + '</div></div>';
+  const paid = spentWords(x);
+  const bar = (x.runs.length ? testBarHtml(x) : '') + (paid ? '<p class="mdl-meta">' + esc(paid) + '</p>' : '');
+  if (x.phase === 'passed') return '<div class="mdl-test" aria-live="polite"><p><b>' + n + ' passed.</b> All ' + x.of + ' replies can be used' + (x.domain ? ', on “' + esc(x.domain) + '”' : '') + '.</p>' + bar + '<p class="mdl-meta">A screen, not a guarantee: ' + x.of + ' clean replies still allow about ' + Math.round(300 / Math.max(1, x.of)) + '% to fail.</p>' + '<div class="mdl-acts">' + button({ kind: 'primary', size: 'md', label: 'Use ' + x.row.label + ' for building', attrs: { 'data-mt-use': '1' } }) + back + '</div></div>';
   const head = x.phase === 'failed' ? '<b>' + n + ' did not pass.</b> ' + esc(failWords(x)) : x.phase === 'stopped' ? '<b>Stopped.</b> No result was kept; what ran so far was billed.' : '<b>The test did not finish.</b> ' + esc(x.error);
   return '<div class="mdl-test" aria-live="polite"><p>' + head + '</p>' + bar + '<div class="mdl-acts">' + back + '</div></div>';
 }

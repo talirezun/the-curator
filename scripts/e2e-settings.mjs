@@ -215,7 +215,7 @@ try {
     if (t === 'providers') {
       await until('the two lines', () => document.querySelectorAll('[data-stg-line] .mdl-price').length === 2, null, 15000);
       step('AI model & keys: two lines with one price each, three keys, one spending line, no fold and no rate', await page.evaluate(() => { const p = document.querySelector('[data-stg-panel]'); const w = p.innerText.replace(/\s+/g, ' ');
-        return /Building your wiki .+ up to \S+( ¢)? an article/.test(w) && /Answering in Ask .+ up to \S+( ¢)? an answer/.test(w) && p.querySelectorAll('[data-stg-key]').length === 3 && /Search for duplicate pages/.test(w) && !p.querySelector('details') && !/per 1M|context/.test(w); }), (await text()).replace(/\s+/g, ' ').slice(0, 300));
+        return /Building your wiki .+ up to \S+( ¢)? an article/.test(w) && /Answering in Ask .+ up to \S+( ¢)? an answer/.test(w) && p.querySelectorAll('[data-stg-change^="key:"]').length === 3 && /Search for duplicate pages/.test(w) && !p.querySelector('details') && !/per 1M|context/.test(w); }), (await text()).replace(/\s+/g, ' ').slice(0, 300));
     }
     step(t + ': no word of Pro, no switch to it (v4.23.0)', await page.evaluate(() => !document.querySelector('.stg-quiet, #view-root [data-stg-act="pro-on"]')
       && !/\bPro\b/.test(document.querySelector('[data-stg-panel]').innerText)), await page.evaluate(() => (document.querySelector('[data-stg-panel]').innerText.match(/.{0,40}\bPro\b.{0,30}/) || [''])[0]));
@@ -312,31 +312,31 @@ try {
   await pressTab('providers');
   {
     // Cancel first (audit minor 2): the row closes back to its kit Row, focused.
-    await press('[data-stg-key="anthropic"]');
+    await press('[data-stg-change="key:anthropic"]');
     await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
     await press('[data-cancel-replace="anthropic"]');
     await until('closed', () => !document.getElementById('replace-input-anthropic'));
     await delay(300);
     step('Cancel closes the key row back to its kit Row, with focus on its Add key', await page.evaluate(() => !document.querySelector('[data-stg-key-open="anthropic"]')
-      && document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
-    await press('[data-stg-key="anthropic"]');
+      && document.activeElement && document.activeElement.getAttribute('data-stg-change') === 'key:anthropic'), await activeId());
+    await press('[data-stg-change="key:anthropic"]');
     await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
     step('Add key opens the key field in place, focused', await page.evaluate(() => document.activeElement && document.activeElement.id === 'replace-input-anthropic'));
     await typeText('anthropic-e2e-fake-key-0001');
     await press('[data-save-key="anthropic"]');
-    await until('the key saved', () => !document.getElementById('replace-input-anthropic') && /Change/.test((document.querySelector('[data-stg-key="anthropic"]') || {}).textContent || ''), null, 15000);
+    await until('the key saved', () => !document.getElementById('replace-input-anthropic') && /Change/.test((document.querySelector('[data-stg-change="key:anthropic"]') || {}).textContent || ''), null, 15000);
     await delay(600);
-    step('a key added in Simple: Anthropic\'s kit Row says Change, focus on it', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
-    await press('[data-stg-key="anthropic"]');
+    step('a key added in Simple: Anthropic\'s kit Row says Change, focus on it', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-stg-change') === 'key:anthropic'), await activeId());
+    await press('[data-stg-change="key:anthropic"]');
     await until('the replace field', () => !!document.getElementById('replace-input-anthropic'));
     await typeText('anthropic-e2e-fake-key-0002');
     await press('[data-save-key="anthropic"]');
-    await until('replaced', () => !document.getElementById('replace-input-anthropic') && !!document.querySelector('[data-stg-key="anthropic"]'), null, 15000);
+    await until('replaced', () => !document.getElementById('replace-input-anthropic') && !!document.querySelector('[data-stg-change="key:anthropic"]'), null, 15000);
     await delay(400);
     step('a key replaced in Simple: still connected, focus not on <body>', await notBody(), await activeId());
     const cfgBefore = JSON.parse(readFileSync(path.join(ws.userData, '.curator-config.json'), 'utf8'));
     step('the key reached the ISOLATED config only, ending …0002', String(cfgBefore.anthropicApiKey || '').endsWith('0002'));
-    await press('[data-stg-key="anthropic"]');
+    await press('[data-stg-change="key:anthropic"]');
     await until('the open row', () => !!document.querySelector('[data-disconnect="anthropic"]'));
     await press('[data-disconnect="anthropic"]');
     try { await until('a confirm', () => !!document.querySelector('.cfd-confirm'), null, 1500); await press('.cfd-confirm'); } catch { /* no confirm on this build */ }
@@ -511,8 +511,8 @@ try {
     await press('[data-view="settings"]');
     await until('Settings', () => !!document.querySelector('.stg-head'));
     if (await selected() !== 'providers') await pressTab('providers');
-    await until('rows', () => !!document.querySelector('[data-stg-key="anthropic"]'));
-    await press('[data-stg-key="anthropic"]');
+    await until('rows', () => !!document.querySelector('[data-stg-change="key:anthropic"]'));
+    await press('[data-stg-change="key:anthropic"]');
     await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
     await typeText('sk-typing');
     await page.evaluate(() => { const i = document.getElementById('replace-input-anthropic'); i.__mark = 1; i.setSelectionRange(2, 2); });

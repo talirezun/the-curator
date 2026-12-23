@@ -28,7 +28,7 @@ const keyOf = (r) => r.provider + '|' + r.id;
 
 export const CHOOSER_WORDS = Object.freeze({
   ask: Object.freeze({ title: 'Model for Ask', line: 'Reads your wiki and answers your questions.', more: 'More models for Ask', unit: 'an answer', foot: 'Prices for your wiki today. Kept for every new question on this computer.' }),
-  build: Object.freeze({ title: 'Model for building your wiki', line: 'Reads each source and writes the pages.', more: 'More models for building', unit: 'an article', foot: 'Prices for your wiki today.' }),
+  build: Object.freeze({ title: 'Model for building your wiki', line: 'Reads each source and writes the pages.', more: 'More models for building', unit: 'an article', foot: 'Prices for your wiki today. The same model does Save to wiki, Wiki health, Team\'s brain and reading plans.' }),
 });
 
 export function riseHtml(rise) {
@@ -72,12 +72,19 @@ function listHtml(rows, o) {
 }
 const isCurrent = (r, c) => !!c && r.id === c.id && r.provider === c.provider;
 
+/** The way back to the app's own choice, for somebody who chose; its price stands on it. */
+function autoHtml(a, job) {
+  if (!a) return '';
+  return '<p class="mdl-all">' + linkButton({ label: (job === 'ask' ? 'Use the model that builds your wiki: ' : 'Let The Curator choose: ') + a.label + ', ' + a.price + ' ' + CHOOSER_WORDS[job].unit, attrs: { 'data-mdl-auto': '1' } }) + '</p>';
+}
 function footText(d, job) {
   const c = d[job];
   const round = c.round;
   const n = round && (round.articles ? round.articles + ' articles' : round.questions ? round.questions + ' questions' : '');
   const lead = round ? (job === 'build' ? 'Facts and time: our test of ' : 'Our test: ') + (round.day || round.date) + (n ? ', ' + n : '') + '. ' : '';
-  return lead + CHOOSER_WORDS[job].foot;
+  const o = d.openrouterList;
+  const old = o && o.stale && o.readAt ? ' OpenRouter’s list is of ' + new Date(o.readAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + ': a newer one could not be read.' : '';
+  return lead + CHOOSER_WORDS[job].foot + old;
 }
 
 /** First sight: the good choices, the one in use always among them, and the door to the rest. */
@@ -91,7 +98,7 @@ export function firstSightHtml(d, s) {
     : Math.max(0, c.count - c.picks.length) + ' more can build' + (c.testable ? ' · ' + c.testable + ' can be tested' : '');
   return noticeHtml(c.line) +
     (rows.length ? listHtml(rows, o) : '<p class="mdl-empty">No model fits yet. Add a key in Settings › AI model & keys.</p>'.replace('& keys', '&amp; keys')) +
-    '<div class="mdl-list">' + kitRow({ id: 'mdl-more', title: 'More models', meta: sub, opens: true, openAttrs: { 'data-mdl-more': '1' } }) + '</div>' +
+    '<div class="mdl-list">' + kitRow({ id: 'mdl-more', title: 'More models', meta: sub, opens: true, openAttrs: { 'data-mdl-more': '1' } }) + '</div>' + (s.again ? '' : autoHtml(c.auto, s.job)) +
     '<p class="mdl-foot">' + esc(footText(d, s.job)) + '</p>';
 }
 export function noticeHtml(line) {
@@ -155,14 +162,24 @@ export async function fetchModels(o) {
   return data;
 }
 
+/** Choose the model that builds. Resolves only when it really builds now; every refusal is a sentence. */
+export async function saveBuildModel(row, auto) {
+  const send = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const res = auto ? await send('/api/config/api-keys/model', { provider: row.provider, model: null })
+    : await send('/api/config/api-keys/build-model', { provider: row.provider, model: row.id });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || body.ok !== true) throw new Error((body && body.error) || 'The model could not be saved. Nothing was changed.');
+  if (body.inert === true) throw new Error('Saved, but it does not build yet: another setting decides (' + (body.effectiveModel || 'LLM_MODEL') + '), or its key is not connected any more. Look at the line in Settings.');
+}
+
 export async function openModelChooser(o) {
   const opts = o || {};
   const app = opts.app;
-  const s = { job: opts.job === 'build' ? 'build' : 'ask', view: 'first', q: '', sort: 'price', tested: false, all: false, busy: false, error: '', data: null, canTry: opts.job !== 'build' && typeof opts.onTry === 'function' && opts.again !== true };
+  const s = { job: opts.job === 'build' ? 'build' : 'ask', view: 'first', q: '', sort: 'price', tested: false, all: false, busy: false, error: '', data: null, again: opts.again === true, canTry: opts.job !== 'build' && typeof opts.onTry === 'function' && opts.again !== true };
   const W = CHOOSER_WORDS[s.job];
   const epoch = app.openReader(drawerContent({
     title: opts.again ? 'Ask again' : W.title,
-    line: opts.again ? 'Press a model: it answers your question once more. Your setting stays.' : W.line,
+    line: opts.again ? 'Press a model: it answers your question once more and may see the answer above. Your setting stays.' : W.line,
     body: '<div class="mdl" data-mdl-host>' + waitingHtml() + '</div>',
     returnFocusTo: opts.returnFocusTo,
   }), opts.token);
@@ -189,9 +206,7 @@ export async function openModelChooser(o) {
     if (s.job === 'ask') { writeAskModel({ provider: row.provider, id: row.id }); done(row); return; }
     s.busy = true;
     try {
-      const res = await fetch('/api/config/api-keys/build-model', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: row.provider, model: row.id }) });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body || body.ok !== true) throw new Error((body && body.error) || 'The model could not be saved. Nothing was changed.');
+      await saveBuildModel(row);
       done(row);
     } catch (err) { s.busy = false; s.error = err.message; paint(); }
   }
@@ -223,7 +238,11 @@ export async function openModelChooser(o) {
     else if (b.hasAttribute('data-mdl-all')) { s.all = true; paintList(); }
     else if (b.hasAttribute('data-mdl-sort')) { s.sort = s.sort === 'name' ? 'price' : 'name'; paint('[data-mdl-sort]'); }
     else if (a('data-mdl-use')) use(find(a('data-mdl-use')));
-    else if (a('data-mdl-try')) { const r = find(a('data-mdl-try')); app.closeReader(); opts.onTry(r); }
+    else if (b.hasAttribute('data-mdl-auto')) {
+      const r = s.data[s.job].auto;
+      if (s.job === 'ask') { writeAskModel(null); done({ ...r, auto: true }); }
+      else if (!s.busy) { s.busy = true; try { await saveBuildModel(r, true); done(r); } catch (err) { s.busy = false; s.error = err.message; paint(); } }
+    } else if (a('data-mdl-try')) { const r = find(a('data-mdl-try')); app.closeReader(); opts.onTry(r); }
     else if (a('data-mdl-test')) { const r = find(a('data-mdl-test')); s.view = 'test'; title('Test ' + r.label); await prepareModelTest(r, opts.domain); }
     else if (b.hasAttribute('data-mt-go')) startModelTest();
     else if (b.hasAttribute('data-mt-stop')) stopModelTest();

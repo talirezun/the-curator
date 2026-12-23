@@ -192,8 +192,6 @@ import { formatDurationMs } from '../src/public/next/shared/model-summary.js';
 // directly below under the names this suite has always asserted on.
 /** The price column's words: 'free', '$a / $b', or 'price unavailable'. */
 const formatLivePrice = (e) => priceFact(e).text;
-/** The live promotion line ('' when none) — model-row.js's promotionText. */
-const formatPromotionRise = promotionText;
 const MODEL_ROW_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/public/next/shared/model-row.js');
 const modelRowSrc = readFileSync(MODEL_ROW_PATH, 'utf8');
 

@@ -11,7 +11,9 @@
  *   --per-model <usd>  the most one model may use (default: $1.60)
  *   --only a,b         some of the models
  *   --out <file>       the results file (default: src/brain/model-results.json, which ships with the app)
- *   --log <file>       one line per call with its real usage (default: model-round-<date>.jsonl in the system temp folder)
+ *
+ * THE LEDGER: ~/.curator-model-round/<ROUND_ID>.jsonl, one line before and one after every call. The $10 are for the
+ * whole round, not for one start: started again, it goes on from what the file says and skips what is finished.
  *
  * For each model, in this order, each part only while the money lasts:
  *   plan      the plan of one article, nine times: every reply must be one the app can use
@@ -29,6 +31,8 @@ import { createGuard, RoundLimit, ROUND_MAX_USD } from './model-round/guard.mjs'
 import { ARTICLES, articleText, writeWorld, questions, factsKept, answerRight } from './model-round/world.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** One yes of the owner = one id = one ledger = $10. A new round needs a new yes and a new id. */
+export const ROUND_ID = '2026-12-first-twelve';
 /** The round of twelve. `or`: the same model through OpenRouter, for a person without that maker's key. */
 export const ROUND = Object.freeze([
   { id: 'gemini-3.8-flash', or: 'google/gemini-3.8-flash' },
@@ -40,7 +44,7 @@ export const ROUND = Object.freeze([
 export const PARTS = Object.freeze({ plan: 9, articles: ARTICLES.length, ask: 20 });
 
 /**
- * @param {{ models, keys, limitUsd, perModelUsd, run, out, log, say, fetchImpl?, deps? }} o
+ * @param {{ models, keys, limitUsd, perModelUsd, run, out, ledger, say, fetchImpl?, deps? }} o
  *   deps: { llmReply } only for scripts/test-model-round.js (fixed replies; no network)
  */
 export async function testRound(o) {
@@ -50,6 +54,8 @@ export async function testRound(o) {
   for (const d of [ud, dom, path.join(work, 'home')]) mkdirSync(d, { recursive: true });
   const wipe = () => rmSync(work, { recursive: true, force: true });
   process.on('exit', wipe);
+  const halt = () => process.exit(130); // Ctrl-C: the private folder with the copied keys goes first
+  process.on('SIGINT', halt); process.on('SIGTERM', halt);
   const before = { ...process.env };
   Object.assign(process.env, { CURATOR_TEST_USER_DATA_DIR: ud, CURATOR_TEST_DOMAINS_DIR: dom, HOME: path.join(work, 'home'), CURATOR_NO_OPEN: '1' });
   const cfgFile = path.join(ud, '.curator-config.json');
@@ -60,6 +66,7 @@ export async function testRound(o) {
   const { sendMessage } = await import('../src/brain/chat.js');
   const Q = await import('../src/brain/openrouter-qualify.js');
   const { typicalArticleCosts } = await import('../src/brain/ingest-queue.js');
+  let guard = null;
   try {
     if (o.keys.openrouterApiKey) await llm.syncOpenRouterCatalogue(o.fetchImpl ? { fetchImpl: o.fetchImpl } : {});
     const has = { gemini: !!o.keys.geminiApiKey, anthropic: !!o.keys.anthropicApiKey, openrouter: !!o.keys.openrouterApiKey };
@@ -90,9 +97,14 @@ export async function testRound(o) {
     if (!o.run) { say('\nNothing was sent. Add --run to start.'); return { models, expected, results: [] }; }
 
     // ── The round ──
-    const guard = createGuard({ limitUsd: o.limitUsd, perModelUsd: o.perModelUsd, rates, price, log: o.log });
+    if (!o.ledger) throw new Error('A round needs its ledger file. Nothing was sent.');
+    guard = createGuard({ limitUsd: o.limitUsd, perModelUsd: o.perModelUsd, rates, price, ledger: o.ledger });
     llm.__setCallGuard(guard);
-    const day = new Date().toISOString().slice(0, 10);
+    const kept = new Map(guard.notes.filter((x) => x.part).map((x) => [x.id + '|' + x.part + '|' + x.version, x.value]));
+    const first = guard.notes.find((x) => x.day);
+    const day = first ? first.day : new Date().toISOString().slice(0, 10);
+    if (!first) guard.note({ day });
+    if (guard.before > 0) say(`\nGoing on: $${guard.before.toFixed(4)} of this round are already spent.`);
     const results = [];
     let stopped = null;
     for (const m of models.filter((x) => !x.why).sort((a, b) => a.expected - b.expected)) {
@@ -105,8 +117,10 @@ export async function testRound(o) {
       const res = { id: m.id, version: m.provider === 'openrouter' ? (facts && facts.version) || null : m.call, through: m.call !== m.id ? 'OpenRouter' : undefined };
       say(`\n${m.id}`);
       const part = async (name, fn) => {
+        const key = m.id + '|' + name + '|' + res.version;
+        if (kept.has(key)) { res[name] = kept.get(key); say(`  ${name}: ${res[name].words} (finished before)`); return; }
         if (stopped) return;
-        try { res[name] = await fn(); say(`  ${name}: ${res[name].words} · $${guard.state().byModel[m.id].toFixed(3)} so far`); }
+        try { res[name] = await fn(); guard.note({ id: m.id, part: name, version: res.version, value: res[name] }); say(`  ${name}: ${res[name].words} · $${guard.state().byModel[m.id].toFixed(3)} so far`); }
         catch (err) {
           if (err instanceof RoundLimit || (err && err.code === 'ROUND_LIMIT')) { say(`  ${name}: ${err.message}`); if (err.scope === 'round') stopped = err.message; }
           else say(`  ${name}: not finished, ${String((err && err.message) || err).split('\n')[0].slice(0, 200)}`);
@@ -156,10 +170,11 @@ export async function testRound(o) {
     return { models, expected, results, guard: st, stopped };
   } finally {
     llm.__setCallGuard(null);
+    if (guard) guard.end();
     delete process.env.LLM_MODEL;
     for (const k of ['CURATOR_TEST_USER_DATA_DIR', 'CURATOR_TEST_DOMAINS_DIR', 'HOME', 'CURATOR_NO_OPEN']) { if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k]; }
     wipe();
-    process.removeListener('exit', wipe);
+    process.removeListener('exit', wipe); process.removeListener('SIGINT', halt); process.removeListener('SIGTERM', halt);
   }
 }
 
@@ -203,8 +218,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const [f, e] of [['geminiApiKey', 'GEMINI_API_KEY'], ['anthropicApiKey', 'ANTHROPIC_API_KEY'], ['openrouterApiKey', 'OPENROUTER_API_KEY']]) { const v = saved[f] || process.env[e]; if (v) keys[f] = v; delete process.env[e]; }
   if (!Object.keys(keys).length) { console.error('No key. Give --keys <file>.'); process.exit(2); }
   const only = arg('only') ? arg('only').split(',') : null;
-  const day = new Date().toISOString().slice(0, 10);
   testRound({ keys, limitUsd: limit, perModelUsd: per, run: flag('run'), out: arg('out') || path.join(ROOT, 'src/brain/model-results.json'),
-    log: arg('log') || path.join(os.tmpdir(), `model-round-${day}.jsonl`), models: only ? ROUND.filter((m) => only.includes(m.id)) : ROUND })
+    ledger: path.join(os.homedir(), '.curator-model-round', ROUND_ID + '.jsonl'), models: only ? ROUND.filter((m) => only.includes(m.id)) : ROUND })
     .then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
 }

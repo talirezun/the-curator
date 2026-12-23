@@ -1052,7 +1052,6 @@ registerView('chat', {
     const scopeReq = consumeChatScopeRequest();
     state.askHeld = '';
     state.tryNext = takeTryOnce(); // "Try once" pressed in Settings: it waits for the next question
-    state.tryNext = takeTryOnce(); // "Try once" pressed in Settings: it waits for the next question
     // v4.23.0 (Home): a question handed over starts a new conversation, so the
     // first paint does not show the one that was open.
     if (scopeReq && scopeReq.ask) { state.handedAsk = scopeReq.ask; state.activeConversationId = null; state.thread = []; }
@@ -7358,6 +7357,11 @@ function openAskChooser(o) {
   openModelChooser({ app: { openReader, closeReader, isCurrentReader, navigate }, job: 'ask', token: myMountToken, domain: state.activeDomain || undefined, returnFocusTo: x.returnFocusTo || 'chat-input', again: x.again === true,
     ask: state.askGone ? { provider: state.askGone.provider, id: state.askGone.id } : (state.chatModel ? { provider: state.modelProvider, id: state.chatModel } : null),
     onPick: async (row) => {
+      if (row.auto) { // back to the model that builds: nothing of its own is kept
+        state.chatModel = null; state.modelProvider = null; state.askGone = null;
+        renderComposerPickers(); patchComposerNotice();
+        return;
+      }
       // The server may offer a model this page has not heard of yet (its list was read again meanwhile).
       if (!resolveChatModel(row.id, state.offerable, state.availableProviders, row.provider)) {
         const data = await fetch('/api/config/api-keys').then((r) => r.json()).catch(() => null);
@@ -7390,7 +7394,7 @@ function goneAsk(id, data, providers) {
 function composerNoticeHtml() {
   const g = goneNow();
   if (g) {
-    return kitNotice({ tone: 'attention', title: g.label + ' is gone. Ask has stopped, nothing was spent.', line: 'Its maker took it away. Choose another one; your question stays here.',
+    return kitNotice({ tone: 'attention', title: g.label + ' is gone. Ask has stopped, nothing was spent.', line: 'It is not offered any more. Choose another one; your question stays here.',
       actions: [{ label: 'Choose a model', attrs: { 'data-ask-gone': '1' } }] });
   }
   return tryNextHtml(state.tryNext, nextAnswerModel().label);

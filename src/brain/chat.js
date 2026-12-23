@@ -3347,11 +3347,6 @@ export async function saveConversationViews(domain, id, views) {
 }
 
 /**
- * Everything a turn sends, built ONCE, for the send and for its free plan
- * (Select and ask, CN-24.5: "the plan is the send"). Reads only; no model call,
- * no write. Returns null for an empty wiki (the send answers that itself).
- */
-/**
  * v4.24.0 (owner, decision 8): the model of this question was taken away and nothing the same price
  * or cheaper follows it. Said BEFORE anything is sent: the page-choosing step would already cost.
  */
@@ -3365,6 +3360,11 @@ function refuseGoneModel(opts, chatProvider, chatModel) {
   if (llmModule.modelNeedsAnswer(info.provider, info.model)) throw llmModule.makeModelGoneError(info.provider, info.model);
 }
 
+/**
+ * Everything a turn sends, built ONCE, for the send and for its free plan
+ * (Select and ask, CN-24.5: "the plan is the send"). Reads only; no model call,
+ * no write. Returns null for an empty wiki (the send answers that itself).
+ */
 async function loadTurn(domain, conversationId, userMessage, opts = {}) {
   const responseStyle = normalizeResponseStyle(opts.responseStyle);
   // ORDER IS LOAD-BEARING: the MODEL is resolved first and handed to the

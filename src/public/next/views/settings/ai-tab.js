@@ -65,7 +65,7 @@ export function aiTab(h) {
     if (!tr) return '';
     const usd = (v) => '$' + (Math.round(v * 10000) / 10000);
     const n = (v) => typeof v === 'number' && Number.isFinite(v);
-    const facts = [n(tr.usage) ? 'used ' + usd(tr.usage) : '', n(tr.limit) ? 'limit ' + usd(tr.limit) : '', n(tr.limitRemaining) ? usd(tr.limitRemaining) + ' left' : ''].filter(Boolean).join(' · ');
+    const facts = [n(tr.usage) ? 'used ' + usd(tr.usage) : '', n(tr.limit) ? 'limit ' + usd(tr.limit) : tr.valid === true && tr.reason !== 'no_credits' ? 'no spending limit on this key' : '', n(tr.limitRemaining) ? usd(tr.limitRemaining) + ' left' : ''].filter(Boolean).join(' · ');
     const say = tr.valid === true && tr.reason === 'no_credits' ? ['attention', 'The key works, but it cannot spend', tr.warning]
       : tr.valid === true ? ['info', 'The key works', facts] : tr.valid === false ? ['error', 'OpenRouter does not accept this key', tr.error]
         : ['attention', 'The key could not be checked', (tr.error ? tr.error + ' ' : '') + 'This says nothing about the key itself.'];
@@ -76,7 +76,7 @@ export function aiTab(h) {
     const tail = on ? String(k[p.field] || '').slice(-4) : '';
     return kitRow({ title: p.name, meta: [p.what, tail ? 'key ending in ' + tail : '', p.free || ''].filter(Boolean).join(' · '), wrapMeta: true,
       status: on ? marker('ready', { word: 'Connected' }) : marker('off', { word: 'Not connected' }),
-      action: { label: on ? 'Change' : 'Add key', attrs: { 'data-stg-key': p.id, 'aria-label': (on ? 'Change the ' : 'Add a ') + p.name + ' key' } } });
+      action: { label: on ? 'Change' : 'Add key', attrs: { 'data-stg-change': 'key:' + p.id, 'aria-label': (on ? 'Change the ' : 'Add a ') + p.name + ' key' } } });
   }
   const errorLine = (e) => (e ? kitNotice({ tone: 'error', title: 'That did not work', line: String(e) }) + errorDetailHtml(e) : '');
   /** A saved key that did not start building is said, never swallowed. */
@@ -153,7 +153,7 @@ export function aiTab(h) {
     const s = S();
     s.stgKeyOpen = null; s.replacing = null; s.replaceValue = '';
     if (s.keyTest) delete s.keyTest[id];
-    s.stgFocusNext = '[data-stg-key="' + id + '"]';
+    s.stgFocusNext = '[data-stg-change="key:' + id + '"]';
   }
   /** One key action: busy, the call, the reading, and a refusal beside the keys. */
   async function keyAction(id, run) {
@@ -216,14 +216,13 @@ export function aiTab(h) {
   function wire(root) {
     const on = (sel, fn) => root.querySelectorAll(sel).forEach((el) => el.addEventListener('click', () => fn(el)));
     const by = (id) => KEY_ROWS.find((p) => p.id === id);
-    on('[data-stg-change]', (el) => choose(el.getAttribute('data-stg-change'), el.id));
+    on('[data-stg-change]', (el) => { const what = el.getAttribute('data-stg-change'); if (what.startsWith('key:')) openKey(what.slice(4)); else choose(what, el.id); }); // one kind of press on every row: Change
     on('[data-stg-suggest]', async (el) => {
       const [provider, model] = el.getAttribute('data-stg-suggest').split('|');
       const token = h.token(); el.disabled = true;
       try { await send('/api/config/api-keys/build-model', { provider, model }, 'The model could not be saved.'); h.keysChanged(); await h.loadKeys(token); await load(true); }
       catch (err) { if (h.current(token)) { S().keysActionError = plainError(err); h.paint(token); } }
     });
-    on('[data-stg-key]', (el) => openKey(el.getAttribute('data-stg-key')));
     on('[data-cancel-replace]', (el) => { closeKey(el.getAttribute('data-cancel-replace')); h.paint(h.token()); });
     on('[data-save-key]', (el) => saveKey(by(el.getAttribute('data-save-key'))));
     on('[data-disconnect]', (el) => { const id = el.getAttribute('data-disconnect'); keyAction(id, () => send('/api/config/api-keys/disconnect', { provider: id }, 'Disconnect failed.')); });

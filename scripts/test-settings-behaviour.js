@@ -88,7 +88,7 @@ for (const tab of M.SETTINGS_TAB_IDS) {
     sentences[tab + pro] = s ? s[1] : '';
   }
 }
-ok(new Set(Object.values(sentences)).size === 1 && /Your knowledge builds on Flash Lite 3\.5 \(Gemini\)\./.test(sentences.generalfalse)
+ok(new Set(Object.values(sentences)).size === 1 && /Your knowledge builds on Flash Lite 3\.5 \(Google\)\./.test(sentences.generalfalse)
   && /3 things in the trash\./.test(sentences.generalfalse), 'the status sentence is the same on every tab and in both modes, from the readings', sentences.generalfalse);
 {
   const simple = await paint('general', false);
@@ -215,7 +215,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
 {
   const simple = await paint('providers', false);
   const p = panelOf(simple);
-  ok((p.match(/data-stg-key="/g) || []).length === 3 && !/data-disconnect=/.test(p), 'three key rows, each a kit Row with one action');
+  ok((p.match(/data-stg-change="key:/g) || []).length === 3 && !/data-disconnect=/.test(p), 'three key rows, each a kit Row with one action');
   ok(/With a free key outside the EU, the UK and Switzerland, Google may use your text\./.test(words(p)), 'what a free Google key means stands beside it, open');
   ok(!/A <strong>local model<\/strong>/.test(p), 'the local-model footnote is Pro\'s (it describes a feature that is not built)');
   ok(!/per 1M|context|thinks|promo/.test(words(p)), 'no per-1M rate and no word of the old lists');
@@ -388,35 +388,23 @@ section('§J a background read waits while the user types or a menu is open (aud
   ok(world.paints.main.length > n0 && lastMain() !== before, 'once the field lets go, the deferred paint lands (nothing is lost)');
   // (v4.17.0: the press-read case — Agents' Check again — left with the Agents tab;
   // a tab press's read is held by §L's `{pressed: true}` path.)
-  // The late price and the scan limits read are background reads too.
-  // (Each answer differs from what is on screen, so a paint WOULD change it.)
-  // The price is first taken OFF the screen (a paint), so the late price
-  // read would change what is drawn if it painted.
-  T.state.buildTypicalKey = null;
-  T.state.buildTypicalWords = '';
+  // The two lines and the spending limit are background reads too.
   document.activeElement = null; T.repaint(); document.activeElement = field;
   const n2 = world.paints.main.length;
   world.answers['/api/health/ai-settings'] = Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 });
-  await T.refreshBuildTypical();
+  await T.ai.load(true);
   await T.loadAiHealth();
   await settle(10);
-  ok(world.paints.main.length === n2, 'the typical price and the scan limits read wait too');
+  ok(world.paints.main.length === n2, 'the models and the spending limit read wait too');
   document.activeElement = null;
   await new Promise((r) => setTimeout(r, 800));
-  ok(world.paints.main.length > n2 && /id="input-cost-ceiling" value="150000"/.test(lastMain()), 'and land once the field lets go');
+  ok(world.paints.main.length > n2 && T.state.aiHealth.costCeilingTokens === 150000, 'and land once the field lets go');
 }
 {
-  // STATE-BACKED: what was typed and not saved survives any repaint — the
-  // late scan-limits read and the Pro switch off and on.
-  await paint('providers', false, (st) => { st.moreOpen = true; });
-  T.state.costCeilingInput = '123456';
-  T.state.limitsDirty = true;
-  await T.loadAiHealth();
-  await settle(10);
-  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'a typed, unsaved spending limit is not reset by the late read', (/id="input-cost-ceiling" value="(\d*)"/.exec(lastMain()) || [])[1]);
-  T.state.moreOpen = false; T.repaint(); await settle(10);
-  T.state.moreOpen = true; T.repaint(); await settle(10);
-  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'nor by closing and opening the fold');
+  // A key that is typed and not saved survives any repaint.
+  await paint('providers', false, (st) => { st.stgKeyOpen = 'gemini'; st.replaceValue = 'half-typed'; });
+  await T.ai.load(true); await settle(10); T.repaint(); await settle(10);
+  ok(T.state.replaceValue === 'half-typed' && T.state.stgKeyOpen === 'gemini' && /id="replace-input-gemini"/.test(lastMain()), 'a typed, unsaved key is not lost by a late read');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -456,7 +444,7 @@ section('§L the entry\'s first reads wait for a menu opened in the first second
   document.activeElement = null;
   await new Promise((r) => setTimeout(r, 800));
   await settle(10);
-  ok(world.paints.main.length > n0 && /data-stg-key=|id="stg-keys"/.test(lastMain()), 'once it closes, the deferred paint lands with what was read', world.paints.main.length - n0);
+  ok(world.paints.main.length > n0 && /data-stg-change="key:|id="stg-keys"/.test(lastMain()), 'once it closes, the deferred paint lands with what was read', world.paints.main.length - n0);
 
   // A TAB PRESS'S READ IS NEVER DEFERRED: the paint after its data lands
   // comes at once, field focused or not.
@@ -497,7 +485,7 @@ section('§N a return paints the last read in its first frame, then reads again 
   const r0 = world.requests.length;
   await mount({ section: 'providers', ticks: 3 });
   const first = world.paints.main[0] || '';
-  ok(/data-stg-key="/.test(first) && !/Loading provider status/.test(first), 'the FIRST paint of the return draws the providers from the last read — no loader, no empty tab', words(first).slice(0, 200));
+  ok(/data-stg-change="key:/.test(first) && !/Loading provider status/.test(first), 'the FIRST paint of the return draws the providers from the last read — no loader, no empty tab', words(first).slice(0, 200));
   ok(T.state.keys !== null && T.state.staleReads.has('keys') && T.state.staleReads.has('config'), '…and marks them stale: they are being read again');
   ok(T.state.replaceValue === '' && !T.state.stgKeyOpen && T.state.liveConfirmOpen === false, 'only READINGS are kept: a typed key, an open row and a confirm start fresh');
   for (const tab of M.SETTINGS_TAB_IDS) {
@@ -517,7 +505,7 @@ section('§N a return paints the last read in its first frame, then reads again 
   answers({});
   world.answers['/api/config/api-keys'] = async () => { throw new Error('The Curator is not answering.'); };
   await mount({ section: 'providers' });
-  ok(T.state.keys !== null && /data-stg-key="/.test(lastMain()) && /Could not check your keys again\. The Curator is not answering\./.test(words(lastMain())),
+  ok(T.state.keys !== null && /data-stg-change="key:/.test(lastMain()) && /Could not check your keys again\. The Curator is not answering\./.test(words(lastMain())),
     'a re-read that fails keeps the last good reading on screen, and says the failure beside it', T.state.keysActionError);
   // A knowledge-folder switch drops it: the next visit is cold.
   T.dropKeptRead();
@@ -527,7 +515,7 @@ section('§N a return paints the last read in its first frame, then reads again 
   let rel2; const g2 = new Promise((r) => { rel2 = r; });
   for (const p of Object.keys(FIX)) { const body = clone(FIX[p]); world.answers[p] = async () => { await g2; return jsonResponse(body); }; }
   await mount({ section: 'providers', ticks: 3 });
-  ok(T.state.keys === null && !/data-stg-key="/.test(world.paints.main[0] || ''), 'CONTROL: with the kept read dropped (a folder switch), the return is cold');
+  ok(T.state.keys === null && !/data-stg-change="key:/.test(world.paints.main[0] || ''), 'CONTROL: with the kept read dropped (a folder switch), the return is cold');
   rel2(); await settle(60);
   // The fallback banner's advice names no sidebar (Settings has none since
   // v4.6.0; final round 2 dropped "or the Updates button in the sidebar").

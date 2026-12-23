@@ -188,6 +188,70 @@ ok(A.picks.length <= 3 && A.picks.some((p) => p.word === 'Cheapest') && A.picks.
   ok(llm.isLocallyQualified('openrouter', 'a/good') === false, '★ and not after the maker changed it');
 }
 
+console.log('§5b nothing about the model in use is silent');
+{
+  // the record above passed on an older version of a/good
+  setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: 'a/good' } });
+  ok(llm.getProviderInfo().model === 'a/good', '★ a model one tested oneself, changed by its maker: the one in use stays, no other model takes over', J(llm.getProviderInfo()));
+  const l = (await models(`?domain=${D}`)).build.line;
+  ok(l.id === 'a/good' && /the maker changed this model after your test of/i.test(l.notice.text) && /still builds until you change it/.test(l.notice.text), 'and its line says why', J(l.notice));
+  ok((await H.post('/config/api-keys/build-model', { provider: 'openrouter', model: 'a/good' })).status === 400, '★ but nobody can choose it so');
+  const bad = { modelId: 'a/small', domain: D, measuredAt: '2026-12-12T00:00:00Z', runsCompleted: 9, outcome: 'DEFECT_OBSERVED', counts: { raw: 6, repaired: 1, unrepairable: 2, unusable: 0, failed: 0 } };
+  llm.recordLocalQualification({ ...bad, modelId: 'a/keeps' }); llm.recordLocalQualification({ ...bad, modelId: 'a/good' });
+  const r = row((await models(`?job=build&domain=${D}`)).build, 'a/good');
+  ok(/^your test of 12 December on “big”: 2 of 9 replies could not be used$/.test(r.note) && r.testUsd > 0, '★ a test one paid for that failed is said on the row, before one pays again', J(r));
+  const l2 = (await models(`?domain=${D}`)).build.line;
+  ok(l2.id === SOLAR && l2.notice && l2.notice.kind === 'refused' && /Your choice, .+, is not the one that builds/.test(l2.notice.title), '★ a choice the app could not keep is said on the line', J(l2.notice));
+  llm.recordLocalQualification({ ...bad, modelId: 'a/keeps' });
+}
+{
+  // still listed, but a check left it out: the person is asked, no other price is paid
+  const id = Object.keys(llm.openRouterDropped())[0];
+  ok(!!id, 'the fixture list holds a model that a check leaves out', J(llm.openRouterDropped()));
+  setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: id } });
+  net.calls.length = 0; let e = null; try { await llm.generateText('s', 'u', 100); } catch (x) { e = x; }
+  ok(e && e.curatorModelGone && paid().length === 0, '★ a pick that a check leaves out now: nothing is sent, and no default takes over', e && e.message);
+  const l = (await models(`?domain=${D}`)).build.line;
+  ok(l.gone && /cannot be used any more\. Building has stopped, nothing was spent/.test(l.notice.title) && !/no longer has it/.test(l.notice.text), 'its line says the real reason', J(l.notice));
+}
+{
+  setCfg({ ...KEYS, activeProvider: 'gemini', selectedModels: { gemini: 'gemini-3.1-flash-lite' } });
+  process.env.LLM_MODEL = 'some-developer-model';
+  const l = (await models(`?domain=${D}`)).build.line;
+  ok(!l.gone && l.notice.kind === 'fixed' && /LLM_MODEL/.test(l.notice.text), '★ a model set from outside is said, never "gone"', J(l));
+  const r = await H.post('/config/api-keys/build-model', { provider: 'gemini', model: 'gemini-3.5-flash-lite' });
+  ok(r.json.inert === true, 'and a choice then says that it does not build', J(r.json));
+  delete process.env.LLM_MODEL;
+  setCfg({ ...KEYS, activeProvider: 'gemini', selectedModels: { gemini: 'gemini-3.1-flash-lite' } });
+  const b = (await models(`?job=build&domain=${D}`)).build; const a = (await models(`?job=ask&domain=${D}&ask=${encodeURIComponent('anthropic|claude-sonnet-5-5')}`)).ask;
+  ok(b.auto && b.auto.id === 'gemini-3.5-flash-lite' && /^up to /.test(b.auto.price), '★ the way back to the app\'s own choice, with its price', J(b.auto));
+  ok(a.auto && a.auto.id === 'gemini-3.1-flash-lite', '★ Ask: back to the model that builds', J(a.auto));
+  ok((await models(`?job=ask&domain=${D}`)).ask.auto === null, 'nobody who did not choose sees it');
+  setCfg({ ...KEYS, activeProvider: 'anthropic', selectedModels: { anthropic: 'claude-sonnet-5-5' } });
+  ok((await models(`?job=build&domain=${D}`)).build.auto === null, 'Anthropic: never back to Haiku 4.5, which the app itself advises against');
+}
+
+console.log('§5c the test on one\'s own wiki, page to server');
+{
+  const T = await import('../src/public/next/shared/model-test.js');
+  mkdirSync(path.join(H.DOM, D, 'raw'), { recursive: true });
+  writeFileSync(path.join(H.DOM, D, 'raw', 'kiln.md'), '# Kilns\n\n' + 'The kiln of 1890 burned 40 tons of coal a year. '.repeat(200));
+  writeFileSync(path.join(H.DOM, D, 'wiki', 'index.md'), '# Big\n' + Array.from({ length: 900 }, (_, i) => `- [[concept-number-${i}]] about kilns, glass and coal in the year ${1000 + i}`).join('\n'));
+  setCfg({ ...KEYS, activeProvider: 'gemini' });
+  const outer = globalThis.fetch;
+  globalThis.fetch = (u, i) => (String(u).startsWith('/api/') ? realFetch(H.base + String(u).slice(4), i) : outer(u, i));
+  net.calls.length = 0;
+  await T.prepareModelTest({ provider: 'openrouter', id: 'a/good', label: 'Good' }, D);
+  const a = T.modelTest();
+  ok(a.phase === 'ask' && a.domain === D && a.of === 9 && /^about \d/.test(a.price || ''), '★ the price of the test comes, for this model and this wiki', J(a));
+  ok(paid().length === 0, 'asking for the price sends nothing');
+  const off = T.onModelTest((x) => { if (x && x.phase === 'running' && x.runs.length >= 1) T.stopModelTest(); });
+  await T.startModelTest(); off();
+  const b = T.modelTest();
+  ok(b.phase === 'stopped' && b.runs.length >= 1 && paid().length >= 1 && paid().every((c) => c.body.model === 'a/good' && c.body.provider.max_price && c.body.provider.zdr === true), '★ the press runs that model, under the shown price and on no-storage hosts; Stop stops it', J([b, paid().length]));
+  T.clearModelTest(); globalThis.fetch = outer;
+}
+
 console.log('§6 the app chooses, and a new start');
 setCfg({ ...KEYS, activeProvider: 'gemini', planningModels: { gemini: 'gemini-3.5-flash' } });
 ok(llm.planningModelFor('gemini').model === llm.PLANNING_DEFAULTS.gemini, '★ an old pick for choosing pages no longer counts');

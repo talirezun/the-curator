@@ -56,7 +56,7 @@ import { scrubPaths } from './scrub-paths.js';
 // The model-gone sentence + tags, shared with openrouter-adapter.js. See that
 // module's docblock for why it is a leaf rather than a function defined here.
 import { modelGoneError, MODEL_GONE_CODE } from './model-gone.js';
-import { shippedBuildPass, buildFailure } from './model-results.js';
+import { shippedBuildPass, buildFailure, resultRecord } from './model-results.js';
 import { fetchNoStorageHosts, noStorageHosts, ceilingPrice } from './openrouter-hosts.js';
 // The eligibility rules, so the HAND-TYPED tables can be held to them too (see
 // auditStaticOffers). NAMESPACE import for the same reason the adapter and
@@ -1822,6 +1822,13 @@ export const DEFAULT_CHANGES = Object.freeze({
   }),
 });
 
+/** Did this model pass a build test at some time, ours or the person's, on whatever version? */
+function oncePassed(provider, modelId) {
+  const r = resultRecord(modelId);
+  if (r && ((r.build && r.build.passed === true) || (Array.isArray(r.earlier) && r.earlier.some((e) => e && e.build && e.build.passed === true)))) return true;
+  return provider === 'openrouter' && isPassingRecord(getLocalQualification(modelId));
+}
+
 /** The successor a retired id migrates to, or null (not retired / successor not offered). */
 export function retiredModelSuccessor(provider, modelId) {
   if (typeof modelId !== 'string' || !Object.hasOwn(RETIRED_MODELS, modelId)) return null;
@@ -1855,6 +1862,9 @@ export function modelNeedsAnswer(provider, modelId) {
   if (!isKnownProvider(provider) || typeof modelId !== 'string' || !/^[\w.:~/-]{1,160}$/.test(modelId)) return false;
   if (isOfferableModel(provider, modelId)) return false;
   if (Object.hasOwn(RETIRED_MODELS, modelId) && RETIRED_MODELS[modelId].provider === provider) return retiredModelSuccessor(provider, modelId) === null;
+  // Still on OpenRouter's list, but a check left it out (no structured answers any more, no price): the
+  // app's default would be another model at another price, so the person is asked here too.
+  if (provider === 'openrouter' && Object.hasOwn(_orDropped, modelId)) return true;
   return listedAbsence(provider, modelId) === 'missing';
 }
 
@@ -2683,8 +2693,8 @@ export const OFFERABLE_MODELS = Object.freeze({
       thinks: true, tokenizerFactor: 1.0, // thinks: its price list says "output including thinking"; the dear reading
       suitability: 'chat-only',
       note:
-        'Google\'s newest Flash. Google answers calls for Flash 3.7 with it. $0.75/$3.75 per 1M tokens through ' +
-        '2026-12-31, then $1.50/$7.50. Not yet tested by The Curator, so it answers in Ask and does not build.',
+        'Google\'s newest Flash. Google answers calls for Flash 3.7 with it. PROMOTIONAL PRICE: $0.75/$3.75 per 1M ' +
+        'tokens until 2026-12-31, then $1.50/$7.50 from 2027-01-01. Not yet tested by The Curator, so it answers in Ask and does not build.',
     }),
     defineOfferableModel('gemini', {
       id: 'gemini-3.7-flash',
@@ -4963,6 +4973,9 @@ function defaultModelFor(provider, envModel) {
  * we bump DEFAULTS to a newer model, the chat model selector's label updates
  * automatically with no frontend change.
  */
+/** The app's own choice for a provider, whatever the person picked. */
+export function appDefaultModel(provider) { return isKnownProvider(provider) ? DEFAULTS[provider] || null : null; }
+
 export function getDefaultModel(provider) {
   if (!isKnownProvider(provider)) return null;
   // LLM_MODEL is a single global dev override tied to the active provider; only
@@ -5008,6 +5021,10 @@ function applyModelOverride(provider, defaultModel, preferModel, requireBuildLan
     // hide a measured-good chat model from the chat picker, which is the
     // over-correction the 'chat-only' verdict exists to avoid.
     if (!requireBuildLane || isBuildLaneModel(provider, preferModel)) return preferModel;
+    // v4.24.0 (owner, decisions 6 and 8): it passed a test once and the test no longer counts (the maker
+    // changed it, or our newer test failed). The one in use stays until the person changes it, and its
+    // line says why; moving on by itself could cost more. Nobody can CHOOSE it: that asks isBuildLaneModel.
+    if (oncePassed(provider, preferModel)) return preferModel;
     console.error(
       `[llm] Refusing model "${shown}" as the ${provider} BUILD model — it is measured unfit for ` +
       `adding sources, Health or Save to wiki (suitability "chat-only"). Using "${defaultModel}" instead. ` +
@@ -6493,7 +6510,7 @@ async function callAnthropic(model, systemPrompt, userPrompt, maxTokens, respons
   const anthropicOptions = { apiKey: getEffectiveKey('anthropic') };
   const client = _anthropicClientFactoryOverride
     ? _anthropicClientFactoryOverride(anthropicOptions)
-    : new (await loadAnthropic())(anthropicOptions);
+    : new (await loadAnthropic())(_callGuard ? { ...anthropicOptions, maxRetries: 0 } : anthropicOptions); // the test round: one reservation, one call
 
   // Clamp to THIS model's hard output cap. Call sites pass 65536 (right for
   // Gemini), which the Anthropic API rejects outright as "max_tokens: 65536 >

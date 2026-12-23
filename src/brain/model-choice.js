@@ -116,6 +116,8 @@ const RULE_WORDS = Object.freeze({
   not_expiring: 'OpenRouter ends it soon', text_output: 'writes no text',
 });
 
+const ruleWords = (rule) => (Object.hasOwn(RULE_WORDS, rule) ? RULE_WORDS[rule] : 'it did not pass our checks');
+
 // ── Prices ───────────────────────────────────────────────────────────────────
 
 /** The entry as it is priced at a moment: the server knows every date (resolveModelPrice). */
@@ -198,7 +200,10 @@ function rowWire(row, job, ctx) {
     if (res.ask && isNum(res.ask.lacked)) notes.push(`in our test ${res.ask.lacked} of ${res.ask.questions} answers lacked one figure`);
     else if (res.ask && isNum(res.ask.right)) notes.push(`in our test ${res.ask.right} of ${res.ask.questions} answers were right`);
     else if (!res.ask) notes.push(res.why || 'answers not compared yet');
-  } else if (!facts) notes.push(res.why || (canBuild ? 'facts not counted yet' : 'not tested for building'));
+  } else {
+    const mine = ownTest(row, f, ctx.nowMs);
+    if (!facts) notes.push(mine || res.why || (canBuild ? 'facts not counted yet' : 'not tested for building'));
+  }
   return {
     provider, id: entry.id, ...n, by: makerWords(n),
     state: tested ? (job === 'build' ? 'can-build' : 'tested') : 'not-tested',
@@ -208,6 +213,22 @@ function rowWire(row, job, ctx) {
     usd: isNum(usd) ? usd : null, price: isNum(usd) ? 'up to ' + moneyWords(usd) : (entry.free === true ? 'free' : 'price not published'),
     rise: riseOf(row, job, ctx), ...(testUsd !== null ? { testUsd, testPrice: 'about ' + moneyWords(testUsd) } : {}),
   };
+}
+
+/** The person's own test of a model, in one clause, or ''. They paid for it: it is said, passed or not. */
+function ownTest(row, facts, nowMs) {
+  if (row.provider !== 'openrouter') return '';
+  const rec = llm.getLocalQualification(row.entry.id);
+  if (!rec || typeof rec.measuredAt !== 'string') return '';
+  const on = `your test of ${dayWords(rec.measuredAt, nowMs)}${typeof rec.domain === 'string' && rec.domain ? ` on “${rec.domain}”` : ''}`;
+  const n = isNum(rec.runsCompleted) ? rec.runsCompleted : 0;
+  if (llm.isPassingRecord(rec)) {
+    const old = rec.version && facts && facts.version && rec.version !== facts.version;
+    return old ? `the maker changed this model after ${on}` : `${on}: all ${n} replies can be used`;
+  }
+  const c = rec.counts || {};
+  const bad = Math.max(0, n - (c.raw || 0) - (c.repaired || 0));
+  return bad ? `${on}: ${bad} of ${n} replies could not be used` : `${on} did not finish`;
 }
 
 const byPrice = (a, b) => (a.usd === null ? Infinity : a.usd) - (b.usd === null ? Infinity : b.usd) || a.label.localeCompare(b.label);
@@ -237,6 +258,8 @@ function goodChoices(rows, job) {
     const cheap = near.slice().sort(byPrice)[0];
     const out = [];
     for (const [r, word] of [[best, job === 'build' ? 'Keeps the most facts' : 'Most right answers'], [fast, 'Fastest'], [cheap, 'Cheapest']]) if (r && !out.some((x) => x.id === r.id)) out.push({ ...r, word });
+    // One model may be two of these: the next best fills the place, without a word.
+    for (const r of near.slice().sort((a, b) => value(b) - value(a))) if (out.length < 3 && !out.some((x) => x.id === r.id)) out.push({ ...r, word: '' });
     return out;
   }
   const pool = GOOD[job].map((id) => usable.find((r) => r.id === id)).filter(Boolean);
@@ -262,7 +285,37 @@ function currentOf(job, ask) {
   if (job === 'ask' && ask && ask.id) return { provider: ask.provider, id: ask.id, follows: false };
   let info = null;
   try { info = llm.getProviderInfo(); } catch { return null; }
-  return { provider: info.provider, id: info.model, follows: job === 'ask' };
+  return { provider: info.provider, id: info.model, follows: job === 'ask', env: process.env.LLM_MODEL === info.model };
+}
+
+/**
+ * What the build line must add when the model in force is not the one chosen here. Two cases, both
+ * about what is spent: a model fixed from outside (LLM_MODEL), and a choice the app could not keep.
+ */
+function overruled(cur, label) {
+  if (cur.env) return { kind: 'fixed', title: `${label} is set outside The Curator`, text: 'LLM_MODEL in the environment this app was started from decides. A choice here counts only after that is removed.' };
+  const pick = getSelectedModel(cur.provider);
+  if (!pick || pick === cur.id || llm.retiredModelSuccessor(cur.provider, pick) === cur.id) return null;
+  const e = llm.listOfferableModels(cur.provider).find((x) => x.id === pick);
+  const n = nameOf(cur.provider, e || { id: pick, label: pick });
+  return { kind: 'refused', title: `Your choice, ${n.label}, is not the one that builds`, text: `${e ? 'It has not passed a test for building' : 'It is not offered any more'}, so ${label} builds. Press Change to choose again.` };
+}
+
+/** What the app would use if the person left the choice to it: said only to somebody who chose. */
+function autoFor(job, ask, rows, ctx) {
+  const price = (r) => { const w = rows.find((x) => x.provider === r.provider && x.id === r.entry.id) || rowWire(r, job, ctx); return { provider: w.provider, id: w.id, label: w.label, usd: w.usd, price: w.price }; };
+  const find = (provider, id) => ctx.offers.find((r) => r.provider === provider && r.entry.id === id) || null;
+  if (job === 'ask') {
+    if (!ask || !ask.id) return null;
+    const b = currentOf('ask', null);
+    const r = b && !b.env ? find(b.provider, b.id) : null;
+    return r ? price(r) : null;
+  }
+  const b = currentOf('build', null);
+  if (!b || b.env || !getSelectedModel(b.provider)) return null;
+  // Not back to Haiku 4.5: the app itself advises Haiku 5.5 (suggestionFor).
+  const r = b.provider === 'anthropic' && find('anthropic', 'claude-haiku-5-5') ? null : find(b.provider, llm.appDefaultModel(b.provider));
+  return r && r.entry.id !== b.id && llm.isBuildLaneModel(r.provider, r.entry.id) ? price(r) : null;
 }
 
 /**
@@ -274,14 +327,19 @@ export function lineOf(job, rows, ctx, ask) {
   if (!cur) return null;
   const row = ctx.offers.find((r) => r.provider === cur.provider && r.entry.id === cur.id) || null;
   const absent = llm.catalogueAbsence(cur.provider, cur.id) === 'missing' && cur.provider === 'openrouter';
+  if (!row && cur.env) {
+    const n = nameOf(cur.provider, { id: cur.id, label: cur.id });
+    return { ...cur, ...n, by: makerWords(n), word: '', price: 'price not published', usd: null, rise: null, gone: false, notice: job === 'build' ? overruled(cur, n.label) : null };
+  }
   if (!row || absent) {
+    const left = cur.provider === 'openrouter' && Object.hasOwn(llm.openRouterDropped(), cur.id) ? llm.openRouterDropped()[cur.id] : null;
     const known = Object.hasOwn(llm.RETIRED_MODELS, cur.id) ? llm.RETIRED_MODELS[cur.id] : null;
-    const n = nameOf(cur.provider, { id: cur.id, label: (known && known.label) || (row && row.entry.label) || cur.id });
+    const n = nameOf(cur.provider, { id: cur.id, label: (known && known.label) || (row && row.entry.label) || (left && left.label) || cur.id });
     const old = known && known.lastPrice ? known.lastPrice : (row ? llm.getModelPrice(cur.id) : null);
     const cheaper = !old ? null : ctx.picks[job].filter((r) => { const p = llm.getModelPrice(r.id); const t = llm.priceTierFor(r.id); const q = t ? t.above : p; return  q && q.input <= old.input && q.output <= old.output; }).length;
     return { ...cur, ...n, by: makerWords(n), word: '', price: '–', usd: null, rise: null, gone: true,
-      notice: { kind: 'gone', title: `${n.label} is gone. ${job === 'build' ? 'Building has stopped' : 'Ask has stopped'}, nothing was spent.`,
-        text: `${COMPANY[cur.provider]} no longer has it. ` + (cheaper
+      notice: { kind: 'gone', title: `${n.label} ${left ? 'cannot be used any more' : 'is gone'}. ${job === 'build' ? 'Building has stopped' : 'Ask has stopped'}, nothing was spent.`,
+        text: (left ? `${upper(ruleWords(left.rule))}. ` : `${COMPANY[cur.provider]} no longer has it. `) + (cheaper
           ? `${cheaper === 1 ? 'One good choice costs' : cheaper + ' good choices cost'} the same or less: press Change.`
           : 'The good choices cost more, so The Curator asks you first: press Change.') } };
   }
@@ -293,9 +351,9 @@ export function lineOf(job, rows, ctx, ask) {
   const notBuilding = job === 'build' && !llm.isBuildLaneModel(cur.provider, cur.id);
   return { ...wire, ...cur, word: (picked && picked.word) || wire.word || '', gone: false,
     rise: wire.rise && wire.rise.near ? wire.rise : null,
-    also: why && /^Google now answers/.test(why) ? why : '',
-    notice: !quiet || notBuilding ? { kind: 'unfit', title: `${wire.label} is no longer one of our choices`,
-      text: `${upper(why || 'It was never tested for building')}. It still ${job === 'build' ? 'builds' : 'answers'} until you change it; new people do not get it.` } : null };
+    also: why && /^Google now answers/.test(why) ? why : (job === 'ask' && /lacked one figure$/.test(wire.note) ? wire.note : ''),
+    notice: (job === 'build' && overruled(cur, wire.label)) || (!quiet || notBuilding ? { kind: 'unfit', title: `${wire.label} is no longer one of our choices`,
+      text: `${upper((!quiet && why) || (/changed this model after/.test(wire.note) ? wire.note : '') || 'It has not passed a test for building')}. It still ${job === 'build' ? 'builds' : 'answers'} until you change it; new people do not get it.` } : null) };
 }
 const upper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -337,6 +395,7 @@ export function modelChoices(o) {
     const payload = { line, count: job === 'ask' ? fit.length : builders, testable: job === 'build' ? fit.length - builders : 0 };
     if (job === 'build') payload.suggestion = suggestionFor(line, rows);
     if (o.list) {
+      payload.auto = autoFor(job, o.ask, rows, ctx);
       const pickIds = new Set(picks.map((r) => r.provider + '|' + r.id));
       const rest = rows.filter((r) => !pickIds.has(r.provider + '|' + r.id));
       rest.sort((a, b) => (job === 'build' ? (a.state === 'can-build' ? 0 : 1) - (b.state === 'can-build' ? 0 : 1) : 0) || byPrice(a, b));
@@ -349,7 +408,7 @@ export function modelChoices(o) {
         for (const [id, d] of Object.entries(llm.openRouterDropped())) {
           if (seen.has(id)) continue;
           const n = nameOf('openrouter', { id, label: d.label });
-          payload.hidden.push({ provider: 'openrouter', id, label: n.label, by: makerWords(n), why: Object.hasOwn(RULE_WORDS, d.rule) ? RULE_WORDS[d.rule] : 'it did not pass our checks' });
+          payload.hidden.push({ provider: 'openrouter', id, label: n.label, by: makerWords(n), why: ruleWords(d.rule) });
         }
       }
       payload.round = testDates(picks, job);

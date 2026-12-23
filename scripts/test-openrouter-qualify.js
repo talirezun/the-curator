@@ -582,228 +582,31 @@ eq(llm.isBuildLaneModel('gemini', gem.id), gemLaneBefore,
 
 section('15. THE UI STRINGS — the honesty rules are IN the rendered output');
 
-// The rules this feature is built on live in prose that a user reads, so they
-// are asserted against the REAL rendered HTML rather than against the record.
-// The two renderers are lifted out of settings.js by brace-matching and
-// EXECUTED — a source grep would pass over a function that is never called, and
-// this repo has shipped exactly that.
-function lift(src, name) {
-  const at = src.indexOf('function ' + name + '(');
-  if (at === -1) throw new Error('could not locate ' + name);
-  let i = src.indexOf('{', at), depth = 0;
-  for (let j = i; j < src.length; j++) {
-    if (src[j] === '{') depth++;
-    else if (src[j] === '}' && --depth === 0) return src.slice(at, j + 1);
-  }
-  throw new Error('unbalanced braces in ' + name);
-}
-const settingsSrc = fs.readFileSync(new URL('../src/public/next/views/settings.js', import.meta.url), 'utf8');
-// v3.16.0 — `formatSyncedAt` is LIFTED, not injected as a stub, so this suite
-// exercises the real humaniser the view actually uses. It arrived when the model
-// row's date stamp stopped rendering a raw ISO string, and its absence here did
-// NOT fail this suite — it CRASHED it with a bare `ReferenceError`, so every
-// assertion after the lift never ran. That is the v3.14.0 `FN_NAMES` blind spot:
-// a hardcoded lift list goes blind the moment the lifted function gains a new
-// dependency, and a crash is not a failure. The try/catch below converts that
-// class into a NAMED assertion, so the next new dependency is reported rather
-// than silently ending the run.
-/**
- * A top-level `const NAME = <one expression>;` out of settings.js.
- *
- * `lift` above brace-matches and therefore cannot take a const with no body.
- * LIFTED rather than re-declared here for the reason the docblock above gives
- * for formatSyncedAt: a literal copied into this file keeps every assertion
- * green after the module renames the id, and the id is what revealInMain
- * scrolls to — so a stale copy here would hide a confirm panel that has become
- * unreachable.
- */
-function liftConst(src, name) {
-  const re = new RegExp(`(?:^|\\n)(?:export\\s+)?const ${name} = [^\\n;]*;`);
-  const m = re.exec(src);
-  if (!m) throw new Error(`liftConst: "${name}" not found in settings.js`);
-  return m[0].trim().replace(/^export\s+/, '');
-}
-/**
- * The same, for a const whose value is a multi-line OBJECT literal.
- *
- * `liftConst` above is deliberately one-line-only, and a `[^\n;]*` regex cannot
- * be widened to cover an object without also swallowing whatever follows it.
- * Brace-matched instead, which is the same technique `lift` uses for a function
- * body. Lifted rather than re-declared here for the reason stated throughout
- * this file: a copy in this suite keeps every assertion green after the module
- * changes a value.
- */
-function liftObjectConst(src, name) {
-  const re = new RegExp(`(?:^|\\n)(?:export\\s+)?const ${name} = \\{`);
-  const m = re.exec(src);
-  if (!m) throw new Error(`liftObjectConst: "${name}" not found in settings.js`);
-  const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
-  let i = src.indexOf('{', m.index), depth = 0;
-  for (; i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') { depth--; if (depth === 0) break; }
-  }
-  if (depth !== 0) throw new Error(`liftObjectConst: "${name}" never closed — the brace match desynced`);
-  return src.slice(start, i + 1).trim().replace(/^export\s+/, '') + ';';
-}
-let ui;
-try {
-ui = new Function('escapeHtml', 'formatIsoDay', 'formatUsdHonest',
-  liftConst(settingsSrc, 'QUALIFY_CONFIRM_ID') + '\n' +
-  // v3.72.1: the latency baseline is no longer a table in settings.js — it is
-  // the offer entry's own `medianLatencyMs`, handed in as an object by
-  // `qualBaselineFor` (driven directly in test-next-model-picker.js R7).
-
-  lift(settingsSrc, 'formatSyncedAt') + '\n' +
-  lift(settingsSrc, 'formatTokenCount') + '\n' +
-  lift(settingsSrc, 'formatDuration') + '\n' +
-  lift(settingsSrc, 'renderQualification') + '\n' +
-  lift(settingsSrc, 'renderQualifyPanel') + '\n' +
-  'return { renderQualification, renderQualifyPanel, formatDuration, QUALIFY_CONFIRM_ID };'
-)(
-  str => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
-  iso => String(iso).slice(0, 10),
-  n => (typeof n === 'number' && Number.isFinite(n)) ? (n === 0 ? '$0.00' : (Math.abs(n) < 0.01 ? '$' + n.toFixed(4) : '$' + n.toFixed(2))) : null,
-);
-} catch (err) {
-  ok(false, '§0 GUARD: the lifted view functions must CONSTRUCT — a missing dependency in the ' +
-    'hardcoded lift list crashes this suite instead of failing it, so every later assertion ' +
-    'silently never runs (' + (err && err.message) + ')');
-  ui = { renderQualification: () => '', renderQualifyPanel: () => '', formatDuration: () => '' };
-}
-// ── AND THEY MUST CONSTRUCT *AND RUN* ────────────────────────────────────────
-// FOUND THE HARD WAY, 2026-09-02: the guard above catches a dependency missing
-// at CONSTRUCTION, and `new Function` resolves nothing at construction time — so
-// a helper the lift list forgot only throws when the function is CALLED, which
-// happened twelve lines below the guard and killed the run with a bare
-// ReferenceError. Construction is not the boundary; the first call is. This
-// smoke call moves the boundary to where it belongs, and it renders a record
-// carrying EVERY optional block (pages, latency, spend) so a dependency reached
-// only from one conditional branch is still exercised.
-try {
-  ui.renderQualification(Object.assign(record(), {
-    qualifies: true, stillOffered: true,
-    pages: { median: 23, min: 14, max: 36, n: 9 },
-    latencyMs: { mean: 41000, min: 38000, max: 44000, n: 9 },
-    spendUsd: 0.0687, spendComplete: true, spendIsLowerBound: false,
-    sourceName: 'report.md',
-  }), 9, 'upstage/solar-pro4');
-  ok(true, '§0 GUARD: the lifted view functions also RUN — every binding they reach resolves');
-} catch (err) {
-  ok(false, '§0 GUARD: a lifted view function CONSTRUCTED but threw when called — the lift list ' +
-    'is missing a dependency reached at call time (' + (err && err.message) + ')');
-  ui = { renderQualification: () => '', renderQualifyPanel: () => '', formatDuration: () => '' };
-}
-
-// v3.72.1: the baseline as `qualBaselineFor` builds it, from the REAL offer
-// entry of the shipping default — so the figure asserted below is llm.js's own
-// median, the one source the row summary reads too.
-const SHIPPED_ID = llm.getDefaultModel('openrouter');
-const SHIPPED_ENTRY = llm.listOfferableModels('openrouter').find((m) => m.id === SHIPPED_ID) || null;
-const SHIPPED_BASELINE = SHIPPED_ENTRY && Number.isFinite(SHIPPED_ENTRY.medianLatencyMs)
-  ? { id: SHIPPED_ID, providerName: 'OpenRouter', medianMs: SHIPPED_ENTRY.medianLatencyMs, buildsNow: true,
-      measuredOn: SHIPPED_ENTRY.measuredOn || '' }
-  : null;
-const cleanHtml = ui.renderQualification(Object.assign(record(), {
-  qualifies: true, stillOffered: true,
-  pages: { median: 23, min: 14, max: 36, n: 9 },
-  latencyMs: { mean: 41000, min: 38000, max: 44000, n: 9 },
-  spendUsd: 0.0687, spendComplete: true, spendIsLowerBound: false,
-  sourceName: 'report.md',
-  // The BASELINE model id, third argument since 2026-09-02. It used to be a
-  // literal "about 53 s" inside the sentence, untied to any model — so a bump of
-  // DEFAULTS.openrouter would have left this panel attributing one model's
-  // timing to another. Passing the real shipping default here means the
-  // assertion below reads the same table the module does.
-}), 9, SHIPPED_BASELINE);
-
-// THE FORBIDDEN WORDS. This is the claim the feature may not make, and a grep
-// over rendered output is the only guard that survives a rewrite of the prose.
-ok(!/verified/i.test(cleanHtml), 'the rendered result never says "verified"');
-ok(!/\bguarantee[sd]?\b/i.test(cleanHtml.replace(/not a guarantee/i, '')), 'it never claims a guarantee');
-ok(!/\bbetter than\b|\brecommend/i.test(cleanHtml),
-  'it makes no COMPARATIVE claim — that is the judgement a machine may not write');
-ok(/No defect found/.test(cleanHtml), 'the strongest phrase it uses is "no defect found"');
-// THE RULE OF THREE, ON SCREEN.
-ok(/screen, not a guarantee/i.test(cleanHtml), 'the caveat is rendered, not merely commented');
-ok(/33%/.test(cleanHtml), '…and states the actual bound for 9 runs (~33%)');
-// SCOPE.
-// Scoped to the STAMP ELEMENT, not to the whole blob. An earlier version
-// searched the entire HTML, and the domain also appears in the headline — so
-// deleting the stamp left the assertion green. Mutation-proven after the fix.
+// The rules this feature is built on live in prose that a user reads, so they are asserted against the
+// REAL panel (shared/model-test.js, v4.24.0) and never against the record.
 {
-  const m = cleanHtml.match(/<p class="model-qual-stamp">([\s\S]*?)<\/p>/);
-  ok(!!m, 'the render carries a dedicated scope stamp element');
-  const stamp = m ? m[1] : '';
-  // v3.16.0: the stamp no longer renders a RAW ISO string — that was a defect
-  // found in the live end-to-end pass, where every other date on the screen was
-  // humanised and this one was not. The assertion therefore pins the INTENT
-  // (which wiki, and when) plus the fix, rather than the old literal. It is
-  // deliberately TIMEZONE-SAFE: `formatSyncedAt` reads local getDate/getMonth,
-  // so asserting a specific day would pass on the author's machine and fail in
-  // another zone — v3.14.0's recorded lesson. Year + month-name + domain is
-  // stable everywhere, and the no-raw-ISO check is what actually guards the fix.
-  ok(/articles/.test(stamp),
-    'the STAMP carries WHICH wiki — a measurement is never a global claim');
-  ok(/\b2026\b/.test(stamp) && /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(stamp),
-    'the STAMP carries WHEN, humanised (month name + year), not a machine timestamp');
-  ok(!/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(stamp),
-    'the STAMP does NOT render a raw ISO timestamp — the defect the live pass found');
-  ok(/report\.md/.test(stamp), '…and which source document');
+  const { testPanelHtml, failWords, spentWords } = await import('../src/public/next/shared/model-test.js');
+  const run = (o = {}) => ({ outcome: 'COMPLETED', usable: true, ...o });
+  const t = (o = {}) => ({ row: { id: 'a/b', label: 'Model B', provider: 'openrouter' }, domain: 'articles', of: 9, runs: Array.from({ length: 9 }, () => run()), ...o });
+  const clean = testPanelHtml(t({ phase: 'passed', record: { spendUsd: 0.0687, spendComplete: true, spendIsLowerBound: false } }));
+  ok(!/verified/i.test(clean) && !/\bguarantee[sd]?\b/i.test(clean.replace(/not a guarantee/i, '')), 'the result never says "verified" and never claims a guarantee');
+  ok(!/\bbetter than\b|\brecommend/i.test(clean), 'it makes no COMPARATIVE claim');
+  ok(/screen, not a guarantee/i.test(clean) && /33%/.test(clean), 'the caveat is rendered, with the actual bound for 9 runs (~33%)');
+  ok(/on “articles”/.test(clean), 'it says WHICH wiki: a measurement is never a global claim');
+  ok(/It cost \$0\.0?7/.test(clean) || /It cost \$0\.0687/.test(clean), 'and what it really cost', clean);
+  ok(/It cost at least/.test(spentWords({ record: { spendUsd: 0.05, spendComplete: false } })), 'a cost not every reply reported is a floor, and says so');
+  const bad = t({ phase: 'failed', record: {}, runs: [run({ usable: false }), ...Array.from({ length: 8 }, () => run())] });
+  ok(/did not pass/.test(testPanelHtml(bad)) && /^1 of 9 replies could not be used/.test(failWords(bad)) && !/not a guarantee/.test(testPanelHtml(bad)), 'a defect NAMES what went wrong, and carries no caveat: it was observed');
+  ok(/could not be finished.*No result was kept/.test(failWords(t({ record: { aborted: 'NOT_MEASURED_RATE_LIMITED' } }))), 'a rate limit is no verdict on the model');
+  ok(/whole room for thinking/.test(failWords(t({ record: { aborted: 'ABORTED_REASONING_BURN' } }))), 'a model that only thought is a verdict');
+  const unknown = testPanelHtml(t({ phase: 'ask', runs: [], price: null })); const priced = testPanelHtml(t({ phase: 'ask', runs: [], price: 'about 3 ¢', before: '2026-12-12T10:00:00Z' }));
+  ok(/price not known/.test(unknown) && !/\$0|0 ¢|free/.test(unknown), 'an unpriced model says the price is not known, NEVER zero');
+  ok(/data-mt-go[^>]*>[\s\S]*about 3 ¢/.test(priced) && /and an hour/.test(priced) && priced.indexOf('an hour') < priced.indexOf('about 3 ¢'), 'the press carries its price, and the slow end of the time stands before it');
+  ok(/You tested it on 12 December: a new result replaces that one/.test(priced), 'an earlier test is said before one pays again');
+  ok(/Nothing is written to your wiki/.test(priced), 'and that nothing is written');
+  const evil = testPanelHtml(t({ phase: 'passed', domain: '<img src=x onerror=alert(1)>', row: { id: '"><script>', label: '<script>x</script>', provider: 'openrouter' } })) + testPanelHtml(t({ phase: 'error', error: '<b>x</b>' }));
+  ok(!/<img|<script|<b>x/.test(evil) && /&lt;img/.test(evil), 'every interpolated value is escaped, and still there');
 }
-// LATENCY IS A HEADLINE FACT.
-ok(/per call/.test(cleanHtml), 'latency is rendered as a first-class fact');
-// …beside the shipping default. DERIVED from the module's own table, not
-// pinned: a literal 53 here would keep this green after DEFAULTS.openrouter
-// moved to a model with a different measured mean, which is the exact defect
-// the third argument exists to prevent.
-{
-  ok(SHIPPED_BASELINE !== null,
-    `CONTROL: the shipping OpenRouter default (${SHIPPED_ID}) HAS a measured median on its offer entry, so the assertion below is not vacuous`);
-  ok(cleanHtml.includes('took a median ' + ui.formatDuration(SHIPPED_BASELINE.medianMs) + ' per call'),
-    '…beside the shipping default, labelled a MEDIAN (the user\'s own figure is a mean), so the reader can judge it');
-  ok(cleanHtml.includes(SHIPPED_ID),
-    '…and the baseline NAMES the model it belongs to, rather than an unfalsifiable "the model this app ships"');
-  ok(!ui.renderQualification(Object.assign(record(), {
-    qualifies: true, stillOffered: true, latencyMs: { mean: 41000 }, pages: {} }), 9, null).includes('took a median'),
-    '…and with no baseline the clause is dropped instead of lying');
-}
-ok(/23 pages/.test(cleanHtml), 'median pages planned is rendered');
-ok(/9 raw/.test(cleanHtml) && /0 unrepairable/.test(cleanHtml), 'the raw/repaired/unrepairable split is rendered');
-
-const defectHtml = ui.renderQualification(Object.assign(record({
-  outcome: 'DEFECT_OBSERVED',
-  counts: { raw: 0, repaired: 0, unrepairable: 9, unusable: 0, notMeasured: 0, failed: 0 },
-}), { qualifies: false, stillOffered: true, pages: {}, latencyMs: {} }), 9);
-ok(/could not be repaired/.test(defectHtml), 'a defect result NAMES what went wrong');
-ok(!/screen, not a guarantee/i.test(defectHtml),
-  'control: the rule-of-three caveat is NOT attached to a defect result — a defect was OBSERVED, which is the stronger claim');
-
-const shortHtml = ui.renderQualification(Object.assign(record({ runsCompleted: 3 }), { qualifies: false, stillOffered: true, pages: {}, latencyMs: {} }), 9);
-ok(/only 3 of the 9 runs/.test(shortHtml), 'a clean-but-short result says WHICH bar it missed, rather than reading as an unexplained refusal');
-
-const staleHtml = ui.renderQualification(Object.assign(record(), { qualifies: false, stillOffered: false, pages: {}, latencyMs: {} }), 9);
-ok(/no longer in your fetched model list/.test(staleHtml), 'a voided measurement says why');
-ok(/kept here rather than deleted/.test(staleHtml), '…and that the evidence was not destroyed');
-
-// MONEY, THE TRI-STATE, IN THE RENDERED CONFIRM.
-const confirmUnknown = ui.renderQualifyPanel({ modelId: 'a/b', phase: 'confirm', estimate: { runs: 9, domain: 'articles', promptChars: 341005, cost: { kind: 'unknown', usd: null }, time: { fastestSeconds: 342, slowestSeconds: 3438, note: 'n' } } }, 9);
-ok(/cannot be estimated/.test(confirmUnknown), 'an unpriced model says the cost cannot be estimated');
-ok(!/\$0\.00/.test(confirmUnknown), '…and NEVER renders $0.00 — the fact-and-its-absence collapse');
-const confirmFree = ui.renderQualifyPanel({ modelId: 'a/b', phase: 'confirm', estimate: { runs: 9, domain: 'articles', promptChars: 341005, cost: { kind: 'free' }, time: { fastestSeconds: 342, slowestSeconds: 3438, note: 'n' } } }, 9);
-ok(/costs nothing/.test(confirmFree), 'a FREE model says it costs nothing — the one case where zero is the truth');
-ok(confirmUnknown !== confirmFree, 'control: "unpriced" and "free" render DIFFERENTLY');
-// TIME LEADS.
-ok(confirmFree.indexOf('Time:') < confirmFree.indexOf('costs nothing'),
-  'TIME is stated BEFORE money — it is the binding constraint (6 to 57 minutes against $0.08-$0.38)');
-ok(/57 minutes|<strong>Time: roughly 6 to 57/.test(confirmFree.replace(/\s+/g, ' ')) || /to 57 minutes/.test(confirmFree),
-  'the confirm quotes the slow end honestly rather than an optimistic single figure');
-
-// XSS. Every value originates in llm.js but arrives over HTTP, and a model id
-// is a third party's string.
-const evil = ui.renderQualification(Object.assign(record({ domain: '<img src=x onerror=alert(1)>', modelId: '"><script>' }), { qualifies: true, stillOffered: true, pages: {}, latencyMs: {}, sourceName: '<b>x</b>' }), 9);
-ok(!/<img|<script|<b>/.test(evil), 'every interpolated value is escaped — a hostile domain name cannot inject markup');
-ok(/&lt;img/.test(evil), 'control: the hostile value IS present, escaped — the check above is not passing because the value vanished');
 
 // ═════════════════════════════════════════════════════════════════════════════
 console.log(`\n${'─'.repeat(60)}`);
