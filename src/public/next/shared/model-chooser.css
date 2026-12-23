@@ -22,6 +22,7 @@ button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset
 .mdl-word.is-quiet { background: var(--surface-active); color: var(--text-2); }
 .mdl-meta { margin: 0; font: var(--weight-regular) var(--text-xs)/1.45 var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
 .mdl-rise { font: var(--weight-semibold) var(--text-xs)/1.45 var(--font-sans); color: var(--attention-text); }
+[data-theme="light"] .mdl-rise { color: var(--summary-700); } /* small words: the light amber is under 4.5 to 1 */
 .mdl-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-3); font: var(--weight-regular) var(--text-xs)/1.45 var(--font-sans); color: var(--text-2); }
 .mdl-facts b { color: var(--text); font-weight: var(--weight-medium); }
 .mdl-bar { appearance: none; flex: none; width: min(170px, 30cqw); height: 6px; border: 0; border-radius: 6px; background: var(--surface-active); overflow: hidden; }
@@ -36,7 +37,6 @@ button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset
 .mdl-empty { padding: var(--space-8) 0; }
 .mdl-notice { display: flex; gap: var(--space-5); padding: var(--space-6) var(--space-7); border-radius: var(--radius-lg); background: var(--attention-tint); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); color: var(--text); }
 .mdl-notice b { display: block; font-weight: var(--weight-semibold); }
-.mdl-notice-mark { color: var(--attention-text); }
 .mdl-back { margin: 0 0 0 calc(-1 * var(--space-4)); }
 .mdl-tools { display: flex; gap: var(--space-4); }
 .mdl-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
