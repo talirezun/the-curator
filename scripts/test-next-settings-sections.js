@@ -98,7 +98,7 @@ function section(t) { console.log('\n[1m' + t + '[0m'); }
 // v3.89.0: Settings › MCP bridge left the block pattern for the section kit;
 // its shape is held by scripts/test-next-page-contract.js and its behaviour by
 // scripts/test-next-mcp-bridge-page.js, so it is no longer measured here.
-const SECTION_RENDERERS = ['renderHealthLimits', 'renderStorage', 'renderGeneral'];
+const SECTION_RENDERERS = ['renderHealthLimits', 'renderGeneral'];
 
 // ── Extraction: brace-matched, loud on desync ─────────────────────────────
 // The same matcher test-next-ui-polish.js and test-next-mcp-wizard.js use. A
@@ -143,7 +143,7 @@ function stripComments(s) {
 const code = stripComments(src);
 // A stripper that over-reaches deletes the thing under test and every guard
 // below passes vacuously. Pin that it did not.
-for (const needle of ['function renderGeneral(', 'function renderStorage(', 'settings-job-lede']) {
+for (const needle of ['function renderGeneral(', 'settings-job-lede']) {
   if (!code.includes(needle)) throw new Error(`stripComments over-reached: "${needle}" is gone`);
 }
 
@@ -598,24 +598,13 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
   // two Shared Brain surfaces used for precisely this, so it is the shape a
   // regression would actually take.
   {
-    const clean = run('renderStorage', baseState());
+    const clean = run('renderHealthLimits', baseState());
     ok(looseInGap(blockGaps(clean)[0]) === '', 'CONTROL: the real block reads clean…');
     const dirty = clean.replace('<div class="settings-block-body">',
       '<p class="settings-hint-text">A sentence nobody decided to put anywhere.</p><div class="settings-block-body">');
     const caught = looseInGap(blockGaps(dirty)[0]);
     ok(caught.includes('nobody decided'),
       '…and CONFIRMED RED: an injected loose paragraph in that same gap IS reported');
-  }
-  // …and the ⓘ fold, which sits in the same gap legitimately, is NOT reported.
-  // v3.71.1: renderHealthLimits lost its block ⓘ (the section header's
-  // `settings.health` explainer carries it), so the fold control moved to the
-  // Vault folder block, which still has one.
-  {
-    const withFold = run('renderStorage', baseState());
-    ok(/class="settings-block-info"/.test(withFold),
-      'CONTROL: renderStorage really emits an ⓘ fold in the gap under test');
-    ok(looseInGap(blockGaps(withFold)[0]) === '',
-      '…and the detector does not mistake that fold for a loose sentence');
   }
 }
 

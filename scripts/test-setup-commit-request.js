@@ -354,7 +354,7 @@ try {
     ok(/\n- conduit: AGENTS\.md\n- mv: CLAUDE\.md and \.curator-project\n/.test(both) && !/mv/.test(one) && both.length - one.length < 60, 'one set of steps for every project; one project’s request names no other folder', both);
     ok(one.length < 2500, 'it stays short enough to follow (' + one.length + ' characters)');
     ok(!/git (pull|stash|rebase|clean|checkout)\b|--force|--hard|--no-verify/.test(both), 'no command that can lose something');
-    ok(L.commitWaits([{ title: 'conduit', files: ['AGENTS.md', 'CLAUDE.md'], push: ['AGENTS.md'] }, { title: 'mv', files: ['CLAUDE.md'], push: [] }]) === 'conduit: CLAUDE.md is not committed yet; AGENTS.md is committed, not pushed yet · mv: CLAUDE.md is not committed yet', 'what still waits, by project and file');
+    ok(L.commitWaits([{ title: 'conduit', files: ['AGENTS.md', 'CLAUDE.md'], push: ['AGENTS.md'] }, { title: 'mv', files: ['CLAUDE.md'], push: [] }]) === 'conduit: CLAUDE.md is not sent yet; AGENTS.md is saved in git, not sent yet · mv: CLAUDE.md is not sent yet', 'what still waits, by project and file');
   }
 } catch (err) { failed++; console.error(err); } finally { rmSync(BASE, { recursive: true, force: true }); }
 console.log(`\n${failed ? '✗' : '✓'} test-setup-commit-request: ${passed} passed, ${failed} failed`);

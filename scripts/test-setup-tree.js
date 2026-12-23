@@ -501,7 +501,7 @@ for (const w of [true, false]) {
   copied.length = 0; await press($('su-commit-copy'));
   ok(copied[0].includes('- alpha-notes: ') && copied[0].includes('- exhibit-site: '), form + ': the shared card’s request names both folders');
   await press($('su-commit-done'));
-  ok(/Still waiting · .*alpha-notes: CLAUDE\.md is not committed yet/.test(text(dock())) && /exhibit-site: CLAUDE\.md is not committed yet/.test(text(dock())), form + ': …and its answer names each project that waits', text(dock()).slice(0, 400));
+  ok(/Still waiting · .*alpha-notes: CLAUDE\.md is not sent yet/.test(text(dock())) && /exhibit-site: CLAUDE\.md is not sent yet/.test(text(dock())), form + ': …and its answer names each project that waits', text(dock()).slice(0, 400));
 }
 await fresh({ open: false, folder: '/home/demo/Projects/alpha-notes', copies: ['/home/demo/old/alpha-notes'] }); await SU.openSetupAt({ ...copyDoor, need: { cls: 'copy', title: '<img src=x onerror=1>' + 'x'.repeat(400), line: 'a\nb' } }); await tick();
 ok(!dock().querySelector('img') && text($('su-need')).length === 200, 'a door’s words are plain text of a bounded length');

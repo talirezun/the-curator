@@ -2203,7 +2203,7 @@ function renderDefaultDomainBlock() {
     onChange: (value) => onSaveDefaultDomain(value, myMountToken),
   };
   pendingListboxes.push(cfg);
-  return '<div class="stg-set" data-stg-default-domain>' +
+  return '<div class="kit-set" data-stg-default-domain>' +
       kitRow({ title: 'Default domain', meta: 'Where an agent saves when it names none',
         control: renderListboxHtml(cfg) }) +
       (state.defaultDomainSaving ? renderStatus({ state: 'neutral', title: 'Saving…' }) : '') +
@@ -2854,7 +2854,7 @@ function renderGeneral() {
   const checkBtn = u.waiting ? '' :
     '<button type="button" class="btn btn-secondary btn-xs" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
       (state.updateChecking ? 'Checking…' : 'Check for updates') + '</button>';
-  const updateSet = '<div class="stg-set" id="block-updates">' +
+  const updateSet = '<div class="kit-set" id="block-updates">' +
       kitRow({
         title: 'Software update', info: recovery.btn, wrapMeta: true,
         metaHtml: '<span data-stg-update-state>' + escapeHtml(u.words) + '</span>',
@@ -2862,7 +2862,7 @@ function renderGeneral() {
       }) + recovery.panel + renderUpdateStatus() + '</div>';
 
   const checkMk = summary ? (summary.fail ? marker('error', { word: 'Failed' }) : summary.warn ? marker('needs-you', { word: 'Needs you' }) : marker('ready', { word: 'Works' })) : '';
-  const checkSet = '<div class="stg-set" id="block-system-check">' +
+  const checkSet = '<div class="kit-set" id="block-system-check">' +
       kitRow({
         title: 'System check', wrapMeta: true,
         meta: 'For when something is wrong and Setup shows no fault',
@@ -3049,7 +3049,7 @@ function renderBackgroundMode() {
       })
     : '';
   const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
-  return '<div class="stg-set" id="block-background-mode">' + kitRow({ title, info: info.btn, meta: 'Shows what your agents just saved', control }) + info.panel + dock +
+  return '<div class="kit-set" id="block-background-mode">' + kitRow({ title, info: info.btn, meta: 'Shows what your agents just saved', control }) + info.panel + dock +
     (chosen ? '<p class="settings-hint-text">' + escapeHtml(chosen) + '</p>' : '') +
     (state.configError ? '<div class="settings-inline-error">' + escapeHtml(state.configError) + '</div>' + errorDetailHtml(state.configError) : '') +
     (state.backgroundModeError ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError) : '') + '</div>';

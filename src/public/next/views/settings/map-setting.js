@@ -46,7 +46,7 @@ export function mapSettingBodyHtml(raw, o) {
   const x = o || {};
   const s = normalizeMapSetting(raw);
   const info = explainerMark('stg-map-info', 'settings.map');
-  return '<div class="stg-set" data-stg-map>' +
+  return '<div class="kit-set" data-stg-map>' +
       row({
         title: MAP_SETTING_TITLE,
         info: info.btn,

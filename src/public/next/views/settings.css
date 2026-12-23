@@ -2836,8 +2836,5 @@
 .stg-card { display: flex; flex-direction: column; }
 .stg-card > * + * { border-top: 1px solid var(--border-subtle); }
 .stg-card > :empty { display: none; }
-/* One setting (v4.24.0): its row, then whatever belongs to it (help, a result, an error), on the row's own text edge. */
-.stg-set > :not(.kit-row):not(:empty) { margin: 0 var(--space-8) var(--space-6); }
-.stg-set > .kit-row { border-top: 0; }
 /* Verify AI connection sits under the keys, a step apart from the key note. */
 .stg-verify { margin-top: var(--space-6); }

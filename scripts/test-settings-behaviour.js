@@ -7,7 +7,7 @@
  * the shell mounts it, over fixture answers captured from an isolated demo
  * install (scripts/test-helpers/settings-fixtures.json, paths scrubbed).
  *
- *   §A every tab renders in BOTH modes; one header, one sentence, four tabs (v4.17.0: Agents is Setup's)
+ *   §A every tab renders in BOTH modes; one header, one sentence, three tabs (v4.17.0: Agents is Setup's)
  *   §B NEVER-HIDE: the never-hide items of PROPOSAL-phase5 (b), each set as
  *      the press that makes it would leave it, rendered by the real page in
  *      both modes; pageParityFaults over the tab, and its words checked in
@@ -72,15 +72,15 @@ async function paint(tab, pro, mutate, over) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§A every tab, both modes: one header, one sentence, four tabs');
+section('§A every tab, both modes: one header, one sentence, three tabs');
 // ═══════════════════════════════════════════════════════════════════════════
 const sentences = {};
 for (const tab of M.SETTINGS_TAB_IDS) {
   for (const pro of [false, true]) {
     const html = await paint(tab, pro);
-    const ok1 = selectedTab(html) === tab && (html.match(/role="tab"/g) || []).length === 4
+    const ok1 = selectedTab(html) === tab && (html.match(/role="tab"/g) || []).length === 3
       && /<h1 class="kit-op-title">Settings<\/h1>/.test(html) && panelOf(html).length > 200;
-    ok(ok1, tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': the header, four tabs, this tab selected, its panel drawn', words(html).slice(0, 300));
+    ok(ok1, tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': the header, three tabs, this tab selected, its panel drawn', words(html).slice(0, 300));
     // v4.17.0 (owner A8 + consistency audit §2): no Show Setup, no second Pro switch, no second theme control.
     ok(!/Show Setup|stg-guide-btn|btn-show-setup-guide|settings-pro-switch|data-theme-choice/.test(html),
       tab + ' in ' + (pro ? 'Pro' : 'Simple') + ': no Show Setup, no Pro switch and no theme control of its own (the rail holds each, once)');

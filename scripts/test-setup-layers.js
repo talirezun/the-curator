@@ -116,7 +116,7 @@ section('§4 the pages');
   ok(/You were invited .* You want to invite others/.test(eye(page(screen('one', 'team')))) && !/AgentLink/.test(screen('one', 'team')), 'no team yet: two ways in; messaging is not named');
   const msg = oneComputer(); msg.sections.find((s) => s.id === 'messaging').state = 'ready';
   ok(/Messages AgentLink/.test(eye(page(setupScreen(msg, { at: 'team' })))), 'AgentLink connected: one line');
-  ok(/API key Gemini Domains 7 domains Knowledge folder ~\/Documents\/Curator/.test(eye(page(screen('team', 'get-started')))), 'Start, all there: whose key, how many domains, which folder', eye(page(screen('team', 'get-started'))));
+  ok(/API key Gemini Knowledge folder ~\/Documents\/Curator Change…/.test(eye(page(screen('team', 'get-started')))), 'Start, all there: whose key, which folder', eye(page(screen('team', 'get-started'))));
   ok(/^Connect another agent harness Codex Connect… Antigravity Connect… OpenCode Connect… Cursor or any other Connect…$/.test(eye(page(screen('one', 'connect')))), 'Connect another…: those not in the list, and any other', eye(page(screen('one', 'connect'))));
   const hid = oneComputer(); hid.sections.find((s) => s.id === 'connect').hidden = [{ harness: 'codex', title: 'Codex' }];
   const h = eye(page(setupScreen(hid, { at: 'connect' })));
@@ -124,9 +124,9 @@ section('§4 the pages');
   // The drawing never claims more than Backup knows.
   const never = oneComputer(); never.sections.find((s) => s.id === 'backup').items[0].facts.lastBackupAt = null;
   const nv = page(setupScreen(never, { at: 'backup', lane: itemOf('backup') }));
-  ok(/no backup yet/.test(eye(nv)) && !/kit-mk-ready[^>]*>.{0,400}Backs up to/.test(nv) && /Has not backed up yet to/.test(nv), 'never backed up: no tick on the line to GitHub', eye(nv));
+  ok(/No backup from here yet/.test(eye(nv)), 'never backed up: the line says so', eye(nv));
   const stop = oneComputer(); stop.sections.find((s) => s.id === 'backup').tokenRefused = true;
-  ok(/Not backing up to/.test(setupScreen(stop, { at: 'backup' })) && leftModel(stop, {}).layers[1].markKind === 'error', 'its token refused: the line is red');
+  ok(/Backup stopped: its GitHub token no longer works/.test(setupScreen(stop, { at: 'backup' })) && leftModel(stop, {}).layers[1].markKind === 'error', 'its token refused: the line is red');
   const un = computersOf({ sections: [{ id: 'backup', items: [{ id: 'backup', state: 'ready', facts: { repo: '', computers: [{ name: 'Unnamed computer', here: false, lastBackupAt: null }] } }] }] }, null, false);
   ok(un.place === 'GitHub' && un.here === '' && un.others[0].sub === 'no backup yet · open The Curator there to name it', 'no name, no repository: said as it is', un);
 }

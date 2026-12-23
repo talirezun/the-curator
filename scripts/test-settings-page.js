@@ -74,7 +74,7 @@ section('§1 the four tabs, and SETTINGS_SECTIONS agreeing with them');
   ok(SS.map((r) => r[1]).join('|') === M.SETTINGS_TABS.map((t) => t.label).join('|'), 'its labels are the tabs\'');
   ok(!SS.some((r) => r[0] === 'health'), '"health" is not a tab any more (Spending limits is on AI model & keys, P5-D2)');
   const items = M.settingsTabItems({ trashCount: 3 });
-  ok(items.length === 4 && !items.some((t) => t.pro), 'every tab is drawn in both modes (no Pro-only tab on Settings)');
+  ok(items.length === 3 && !items.some((t) => t.pro), 'every tab is drawn in both modes (no Pro-only tab on Settings)');
   ok(items.find((t) => t.id === 'trash').count === 3, 'Trash carries its count');
   ok(M.settingsTabItems({ trashCount: 0 }).find((t) => t.id === 'trash').count === undefined, 'an empty trash carries no count');
   ok(M.landingTab(null, null).tab === 'general' && M.landingTab(null, 'trash').tab === 'trash' && M.landingTab(null, 'nope').tab === 'general',

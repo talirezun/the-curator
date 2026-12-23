@@ -22,7 +22,7 @@ import { githubPageHtml, ADD_CODE_ROW } from './github.js';
 import { hiddenHtml, esc } from './level.js';
 import { NEW_REPO_URL } from './flows/backup-connect.js';
 import { wordsOf } from './model.js';
-import { optionButton, targetAttr } from './page.js';
+import { liveLine, optionButton, targetAttr } from './page.js';
 import { actOf, headHtml, idOf, linesOf, namedButton, partsHtml } from './parts.js';
 import { FOLDER_WORDS } from './flows/knowledge-folder.js';
 import { browserPlatform } from '../../shared/platform.js';
@@ -57,7 +57,7 @@ function folderPart(where, f) {
   const x = f || {};
   const b = (o) => namedButton({ kind: 'secondary', size: 'sm', ...o }, FOLDER_WORDS.title);
   const can = ['darwin', 'win32'].includes(browserPlatform());
-  return { kind: 'ready', title: FOLDER_WORDS.title, sign: infoTip({ id: 'su-folder-info', key: 'settings.vault-folder' }), subHtml: '<span class="su-path">' + esc(where) + '</span>' + (x.error ? '<span class="su-said" role="alert" data-never-pro>' + esc(x.error.simple) + '</span>' : ''),
+  return { kind: 'ready', title: FOLDER_WORDS.title, sign: infoTip({ id: 'su-folder-info', key: 'settings.vault-folder' }), subHtml: '<span class="su-path">' + esc(where) + '</span>' + (x.error ? liveLine('su-said', esc(x.error.simple), 'alert', ' data-never-pro') : ''),
     html: '<span class="su-part-acts">' + (x.backup ? b({ label: 'Open Backup', id: 'su-folder-backup', attrs: { 'data-su-act': 'open-backup' } })
       : b({ label: x.busy ? FOLDER_WORDS.waiting : FOLDER_WORDS.change, id: 'su-folder-change', disabled: x.busy === true, attrs: { 'data-su-act': 'folder-change' } })) +
       (can ? b({ kind: 'quiet', label: FOLDER_WORDS.show, id: 'su-folder-show', attrs: { 'data-su-act': 'folder-show' } }) : '') + '</span>' };

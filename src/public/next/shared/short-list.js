@@ -8,6 +8,7 @@
 //   searchField({ id, label, value, attrs })
 //   found(text, query)                 → does every word of the query stand in the text?
 
+import { button } from './button.js';
 import { fmtCount } from './format.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,8 +33,8 @@ export function shortOf(items, o) {
   return { rows: rows.slice(0, first), total: list.length, more: rows.length > first || rows.slice(0, first).some((r) => r.n > 1) };
 }
 
-export const allButton = (total, o) => '<button type="button" class="kit-all" id="' + esc(o.id) + '"' + attrsOf(o.attrs) + '>All ' + fmtCount(total) +
-  (o.what ? '<span class="visually-hidden"> ' + esc(o.what) + '</span>' : '') + ' <span aria-hidden="true">›</span></button>';
+export const allButton = (total, o) => '<div class="kit-all">' + button({ kind: 'quiet', size: 'sm', label: 'All ' + fmtCount(total), id: o.id, attrs: o.attrs || {} })
+  .replace('</span></button>', '<span class="visually-hidden"> ' + esc(o.what || '') + '</span> <span aria-hidden="true">›</span></span></button>') + '</div>';
 
 export const searchField = (o) => '<div class="kit-find"><label class="visually-hidden" for="' + esc(o.id) + '">' + esc(o.label) + '</label><input type="search" class="cn-input" id="' + esc(o.id) + '"' + attrsOf(o.attrs) +
   ' placeholder="' + esc(o.label) + '…" autocomplete="off" spellcheck="false" value="' + esc(o.value || '') + '"></div>';

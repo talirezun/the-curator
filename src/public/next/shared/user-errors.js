@@ -178,7 +178,7 @@ export const USER_MESSAGES = Object.freeze({
   'server-outdated': () =>
     `The Curator was updated, but the previous version is still running. Quit The Curator and open it again.`,
   'request-failed': () =>
-    `The Curator couldn't finish that. Try again. If it keeps failing, use Run system check in Settings › General.`,
+    `The Curator couldn't finish that. Try again. If it keeps failing, use Run the check in Settings › General.`,
 });
 
 /** klass → the stable `code` a body carries. Today every code IS its klass. */

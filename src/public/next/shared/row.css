@@ -127,7 +127,7 @@
   .kit-row-status { margin-left: auto; }
   .kit-row-ctl { margin-left: auto; flex-wrap: wrap; }
   /* A switch is small: it stays beside its name (v4.24.0). */
-  .kit-row:has(> .kit-row-ctl > .cur-switch) { flex-wrap: nowrap; }
+  .kit-row:has(> .kit-row-ctl > [role="switch"]) { flex-wrap: nowrap; }
   /* G12 (p2): a row with no chip or action keeps its chevron at the right
      edge when it wraps, never alone at the left under the text. */
   .kit-row-text + .kit-row-chev { margin-left: auto; }
@@ -150,3 +150,7 @@
 .kit-row-meta-end .kit-row-text { flex-direction: row; align-items: baseline; gap: var(--space-4); }
 .kit-row-meta-end .kit-row-title { flex: 1 1 auto; min-width: 0; }
 .kit-row-meta-end .kit-row-meta { flex: none; margin-left: auto; white-space: nowrap; }
+
+/* One setting (v4.24.0): its row, then whatever belongs to it (help, a result, an error), on the row's own text edge. */
+.kit-set > :not(.kit-row):not(:empty) { margin: 0 var(--space-8) var(--space-6); }
+.kit-set > .kit-row { border-top: 0; }

@@ -8,7 +8,6 @@
 // server vets both, moves nothing, and refuses while Backup is connected or
 // something is being written.
 
-import { button } from '../../../shared/button.js';
 import { browserPlatform } from '../../../shared/platform.js';
 import { esc, refusalHtml, fieldHtml, mainActs } from './common.js';
 
@@ -47,9 +46,9 @@ export const flow = {
     // Refused because Backup is connected: a pasted path follows the same rule, so there is no field, and the way out.
     if (st.backup) return lead + now + refusalHtml(st.error) + mainActs({ label: 'Open Backup', id: 'su-kfolder-backup', attrs: { 'data-su-act': 'backup' } });
     return lead + now + (st.error ? refusalHtml(st.error) : '') +
-      '<p class="su-acts">' + button({ kind: 'primary', label: st.busy ? FOLDER_WORDS.waiting : 'Choose the folder…', id: 'su-kfolder-pick', disabled: st.busy, attrs: { 'data-su-act': 'pick' } }) + '</p>' +
-      fieldHtml({ id: PATH_ID, label: 'Or paste its full path', mono: true, value: st.draft, busy: st.busy, placeholder: browserPlatform() === 'win32' ? 'C:\\Users\\you\\Curator' : '~/Documents/Curator'.replace('~', '/Users/you') }) +
-      '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Use this path', id: 'su-kfolder-use', disabled: st.busy, attrs: { 'data-su-act': 'use' } }) + '</p>';
+      fieldHtml({ id: PATH_ID, label: 'Its full path, if you paste it', mono: true, value: st.draft, busy: st.busy, placeholder: browserPlatform() === 'win32' ? 'C:\\Users\\you\\Curator' : '/Users/you/Documents/Curator' }) +
+      mainActs({ label: st.busy ? FOLDER_WORDS.waiting : 'Choose the folder…', id: 'su-kfolder-pick', disabled: st.busy, attrs: { 'data-su-act': 'pick' } }, null,
+        [{ kind: 'secondary', label: 'Use this path', id: 'su-kfolder-use', disabled: st.busy, attrs: { 'data-su-act': 'use' } }]);
   },
   idle: (st) => !st.busy && !st.draft,
   input(el, st) { if (el.id === PATH_ID) st.draft = el.value; },

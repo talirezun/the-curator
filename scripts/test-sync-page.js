@@ -112,7 +112,7 @@ section('§4 the header');
 {
   const h = P.syncHeader({ sentence: M.statusSentence({ status, remote }, NOW), statusMark: '<span class="sync-checking"> — checking…</span>', primaryHtml: '<button id="btn-sync-now">Back up now</button>', menuHtml: '<button id="sync-more">···</button>', connected: true });
   // 2026-12-02 (B-25): the place reads Backup on screen; the view id stays sync.
-  ok(/<p class="kit-op-kicker"><span>Backup<\/span><\/p><h1 class="kit-op-title">Backup and your computers<\/h1>/.test(h), 'kicker Backup, title "Backup and your computers" (the object page)');
+  ok(/<h1 class="kit-op-title">Backup and your computers<\/h1>/.test(h), 'the title "Backup and your computers"');
   ok(/<p class="kit-op-status"><span class="kit-op-status-text">Backed up to [^<]*not here yet\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(h), 'the checking mark sits INSIDE the status paragraph, after the counts it qualifies');
   ok(!/role="tablist"/.test(h) && !/cur-ov/.test(h), 'no tab strip, no figure strip');
   ok(/id="btn-sync-now"/.test(h) && /id="sync-more"/.test(h) && /sync-page-info/.test(h), 'Back up now, "···" and the page ⓘ');
@@ -147,10 +147,9 @@ section('§5 the panels');
   ok(k['This folder'] === '~/Knowledge · can’t change while connected', 'the bound folder, for everyone', k['This folder']);
   ok(k['On GitHub'] === '312 files', 'the number of files on GitHub', k['On GitHub']);
   ok(/^your knowledge folder · can’t change while connected$/m.test(M.connectionFacts({ repo: 'r', branch: 'main', folder: null, remoteFiles: null, thisName: '', others: [] }).map((f) => f.v).join('\n')), 'no folder recorded: “your knowledge folder”, never a guessed path');
-  const body = P.connectionDrawerBody(facts, false, 'Show in Finder', null, M.tokenFact({ token: 'works', tokenEndsAt: new Date(Date.now() + 243 * 864e5).toISOString() }));
-  const bw = words(body);
-  ok(/Open GitHub access/.test(bw) && !/Replace/.test(bw), 'one door to the token, no second Replace');
-  ok(/works · 8 months left · on this computer only/.test(bw), 'the token fact: it works, how long, and where it is', bw);
+  const bw = words(P.connectionDrawerBody(facts, ''));
+  ok(!/token/i.test(bw), 'the token’s home is Setup: nothing about it while it works (v4.24.0)', bw);
+  ok(/stopped working · on this computer only/.test(words(P.connectionDrawerBody(facts, M.tokenFact({ token: 'refused' })))) && /Open GitHub access/.test(words(P.connectionDrawerBody(facts, M.tokenFact({ token: 'refused' })))), 'refused: said, with its one door');
   ok(/The Curator can’t undo a backup\./.test(bw), 'the no-undo note is in the panel');
   ok(!/More in Pro/.test(bw), 'no "More in Pro"');
 }

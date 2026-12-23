@@ -183,7 +183,7 @@ export function trashRowHtml(e, opts = {}) {
     ? '<div class="trash-error" role="alert"><strong>Not restored.</strong> ' + escapeHtml(action.error) + errorDetailHtml(action.error) + '</div>' : '';
 
   return (
-    '<li class="trash-row stg-set" data-trash-kind="' + escapeHtml(e.kind) + '" data-trash-id="' + escapeHtml(e.id) + '">' +
+    '<li class="trash-row kit-set" data-trash-kind="' + escapeHtml(e.kind) + '" data-trash-id="' + escapeHtml(e.id) + '">' +
       row({
         title: e.name || e.id, meta,
         control: (plan || e.status === 'exists'

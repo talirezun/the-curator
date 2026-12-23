@@ -20,7 +20,7 @@ ok(P.placeOf('codex') === 'window' && P.placeOf('antigravity') === 'terminal' &&
 ok(P.placeOf('codex', false) === 'terminal', 'another computer: never what THIS one found');
 P.setPlaces(null); ok(P.placeOf('codex') === 'terminal', 'no reading: the fixed list again');
 const sign = P.placeSign('claude-desktop');
-ok(/title="App on this computer"/.test(sign) && /visually-hidden"> \(app on this computer\) </.test(sign) && /data-icon="window"/.test(sign) && !/data-icon="computer"/.test(sign), 'the word is for the pointer and the screen reader; the sign is no computer', sign);
+ok(/title="App on this computer"/.test(sign) && /role="img" aria-label="App on this computer"/.test(sign) && !/>[A-Za-z]/.test(sign) && /data-icon="window"/.test(sign) && !/data-icon="computer"/.test(sign), 'the word is for the pointer and the screen reader; the sign is no computer', sign);
 ok(P.agentSign({ harness: 'claude-code', name: 'Claude · Studio Mac' }) === '' && /harness/.test(P.agentSign({ harness: 'claude-code', name: 'Claude Code (terminal) · Studio Mac' })) && /window/.test(P.agentSign({ harness: 'claude-code', name: 'Claude app · Studio Mac' })) && P.agentSign({}) === '', 'an agent of a project: a “Claude” nobody can tell apart gets no sign');
 
 console.log('\n§2 what this Mac finds');

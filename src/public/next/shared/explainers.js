@@ -463,7 +463,7 @@ const E = {
   'settings.menu-bar': {
     label: 'If the menu bar icon does not appear',
     title: 'Menu bar icon',
-    lead: 'It says what needs you, who is working where, and when you last heard from your other computers.',
+    lead: 'The icon says what needs you, who is working where, and when your other computers last saved.',
     points: [
       { icon: 'search', text: 'Not there? Look behind the notch, or in Bartender or Ice.' },
       { icon: 'lock', text: 'macOS may hide it: System Settings → Privacy & Security.' },
@@ -475,7 +475,7 @@ const E = {
   'settings.tray': {
     label: 'If the tray icon does not appear',
     title: 'Tray icon',
-    lead: 'It says what needs you, who is working where, and when you last heard from your other computers.',
+    lead: 'The icon says what needs you, who is working where, and when your other computers last saved.',
     points: [
       { icon: 'search', text: 'Not there? Click the ^ arrow beside the clock.' },
       { icon: 'computer', text: 'Drag the icon onto the taskbar to keep it in view.' },
@@ -746,7 +746,7 @@ const E = {
     lead: 'The **Knowledge folder** holds every domain as plain files, with no database behind them.',
     points: [
       { icon: 'folder', text: 'In Obsidian, use Open folder as vault to see the graph.' },
-      { icon: 'refresh', text: '**Change…** points The Curator elsewhere; it moves nothing itself.' },
+      { icon: 'refresh', text: 'Change… points The Curator elsewhere; it moves nothing itself.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },

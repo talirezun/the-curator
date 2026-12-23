@@ -484,12 +484,12 @@ section('§15 v4.13.0 the ONE automatic-backup switch (Backup › Connection, §
   ok(tokenPaused.paused && tokenPaused.sub === 'Automatic backup paused · Back up now to decide', 'a pause the server reports (a refused token, last outcome "failed") is said as paused on the drawer', tokenPaused.sub);
   const sent = SM.autoBackupModel({ enabled: true, lastAt: ago(0.2), lastOutcome: 'sent' });
   ok(!sent.paused && /^Last automatic backup sent changes · /.test(sent.sub), 'the status reading’s `auto` shape works too', sent.sub);
-  const body = (a) => SPg.connectionDrawerBody([{ k: 'Repository', v: 'github.com/you/my-brain' }], false, '', a);
-  const b0 = body(off);
-  ok(/role="switch"[^>]*aria-checked="false"/.test(b0) && /Back up automatically while The Curator is open · every 15 min · sends only/.test(words(b0)), 'the drawer draws the switch with the contract’s words (words.js AUTO_BACKUP)');
-  ok(/data-never-pro/.test(b0), 'the switch is in both modes (never Pro-only)');
+  // v4.24.0: the switch stands in its row on the Backup page.
+  const rowsF = SM.backupFacts({ status: { configured: true, repoUrl: 'https://github.com/you/my-brain' }, remote: null, overview: null, originals: null, computers: null });
+  const body = (a, busy) => SPg.backupRowsHtml(SM.backupRows(rowsF, Date.now(), { auto: a }), busy);
+  ok(/role="switch"[^>]*aria-checked="false"/.test(body(off)) && /Automatic backup Off: every backup is a press of Back up now/.test(words(body(off)).replace(/ About[^.]*?(?= Off:)/, '')), 'the row draws the switch and says what it does', words(body(off)));
   ok(!/role="switch"/.test(body(null)), 'no `auto` → no switch');
-  ok(/aria-disabled="true"/.test(SPg.connectionDrawerBody([], true, '', off)), 'while a backup runs the switch waits (aria-disabled)');
+  ok(/role="switch"[^>]*aria-disabled="true"/.test(body(off, true)), 'while a backup runs the switch waits (aria-disabled)');
   const DM = await import('../src/public/next/views/domain/model.js');
   const g = DM.healthMark({ n: 3, free: 0, snoozedUntil: '2026-12-08T09:00:00.000Z', now: Date.parse('2026-12-06T09:00:00.000Z') });
   ok(g.kind === 'off' && /^3 choices wait · snoozed until (Mon|Tue|Wed) \d+ Dec$/.test(g.word), 'N-8: snoozed, the domain’s state line is grey with its day — never hidden', g);
@@ -562,13 +562,10 @@ section('§17 v4.13.0 fix round 1 (cold gate 3) — automatic backup on the Back
   const off = rowsOf(SM17.autoBackupModel({ enabled: false, last: null })).find((r) => r.id === 'auto');
   const on = rowsOf(SM17.autoBackupModel({ enabled: true, lastAt: new Date().toISOString(), lastOutcome: 'sent' })).find((r) => r.id === 'auto');
   const paused = rowsOf(SM17.autoBackupModel({ enabled: true, paused: 'waiting-for-back-up-now' })).find((r) => r.id === 'auto');
-  ok(off && off.mark.word === 'Off' && on && on.mark.word === 'On' && paused && paused.mark.word === 'Paused' && /paused/i.test(paused.meta),
-    '★ the page has its own Automatic backup row — Off / On / Paused, with the one line', JSON.stringify([off, on, paused]));
+  ok(off && off.mark === null && off.switchOn === false && on && on.mark === null && on.switchOn === true && paused && paused.mark.word === 'Paused' && /paused/i.test(paused.meta),
+    '★ the page has its own Automatic backup row: its switch says On or Off, a mark only when it paused, with the one line', JSON.stringify([off, on, paused]));
   ok(!rowsOf(null).some((r) => r.id === 'auto'), 'an older server (no reading) draws no guessed row');
-  const body = SP17.connectionDrawerBody([{ k: 'Repository', v: 'github.com/example/my-brain' }], false, '', SM17.autoBackupModel({ enabled: false }));
-  const tokenRow = (body.match(/<div class="kit-drawer-row[^"]*"[^>]*>(?:(?!<div class="kit-drawer-row).)*For this backup/s) || [''])[0];
-  ok(/For this backup/.test(body) && !/data-state="ready"/.test(tokenRow), '★ no ✓ beside the GitHub token\'s door (an action, not a state)', tokenRow.slice(0, 200));
-  ok(/data-tx-info="syn-auto-info"|id="syn-auto-info/.test(body), 'the switch’s ⓘ ("sends only") is beside its heading');
+  ok(/data-tx-info="syn-auto-info"/.test(SP17.backupRowsHtml([off])) && /role="switch"/.test(SP17.backupRowsHtml([off])), 'its switch and its ⓘ ("sends only") are in the row');
 }
 
 section('§18 v4.22.0 (C1 F8) — an agent\'s question to the person stands first on Home, with its text');

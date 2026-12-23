@@ -128,13 +128,8 @@
 .kit-filter:hover { background: var(--surface-hover); }
 .kit-filter.is-on { background: var(--text); border-color: var(--text); color: var(--canvas); font-weight: var(--weight-semibold); }
 
-/* Where an agent lives (shared/agent-place.js): a quiet sign beside its name. */
-.kit-place { display: inline-grid; flex: none; vertical-align: -2px; color: var(--text-3); }
 
 /* The one door from a short list to all of it, and its search field (shared/short-list.js). */
-.kit-all { display: block; box-sizing: border-box; width: 100%; min-height: 36px; margin: 0; padding: 0 var(--space-8); border: 0; border-top: 1px solid var(--border-subtle); background: none; color: var(--accent-text); font: var(--weight-medium) var(--text-md)/1.3 var(--font-sans); text-align: left; cursor: pointer; }
-.kit-all:hover { background: var(--mat-row-hover); }
-.kit-all:active { background: var(--mat-row-active); }
-.kit-all:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
+.kit-all { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border-subtle); }
 .kit-find { margin: 0 0 var(--space-6); }
-.kit-find input { box-sizing: border-box; width: 100%; }
+.kit-find > input { box-sizing: border-box; width: 100%; }

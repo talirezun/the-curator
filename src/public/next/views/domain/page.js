@@ -261,7 +261,7 @@ export function pagesPanel(m) {
     const c = m.counts || {};
     const search = '<label class="dmp-search-wrap">' + icon('search', { size: 15 })
       + '<input type="search" class="dmp-search" id="dm-browse-filter" placeholder="Find a page…" aria-label="Find a page" value="' + esc(m.filter || '') + '"></label>';
-    const chips = KIND_CHOICES.map((k) => filterChip({ id: k.id, label: k.label, on: kind === k.id, count: k.id !== 'all' && Number.isInteger(c[k.id]) ? c[k.id] : undefined }))
+    const chips = KIND_CHOICES.map((k) => filterChip({ id: k.id, label: k.label, on: kind === k.id, count: Number.isInteger(c[k.id]) ? c[k.id] : undefined }))
       .concat(filterChip({ id: FILES_CHOICE.id, label: FILES_CHOICE.label, on: kind === 'files' })).join('');
     // The table's lens, with the ⓘ that tells the wiki (knowledge) from the project files (memory, documents).
     const lens = asTable && kind !== 'files' ? '<span class="dmp-lens">' + segmented({ id: 'dm-lens', label: 'Which documents', items: LENS_CHOICES, active: m.lens || 'wiki' })
