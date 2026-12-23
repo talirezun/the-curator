@@ -5638,7 +5638,7 @@ function wireProjects(token) {
     if (s === 'agents' || s === 'goal' || s === 'spec') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     // A need's › opens what is behind it: the instructions, or that harness (above).
     if (s === 'instructions' || s.startsWith('instructions:')) { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
-    if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
+    if (s === 'history' || s === 'older') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }
     if (s.startsWith('task:')) { showPrjDrawer({ kind: 'task', key: s.slice(5), back: pressed }, token); return; }
   });

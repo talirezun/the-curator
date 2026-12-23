@@ -49,6 +49,7 @@ function placed(m, x) {
 }
 
 const sign = (mono, live) => '<span class="pp-sign' + (live ? ' is-live' : '') + '">' + monoTile(mono) + '</span>';
+const needsWord = (n, one) => (n === 1 ? one + ' needs you' : one + 's need you');
 /** The three tabs with their states. */
 export function tabItems(m, x) {
   const p = placed(m, x);
@@ -60,9 +61,9 @@ export function tabItems(m, x) {
   const pic = x.reading && x.reading.picture;
   const needsNow = (m.red || []).length + p.now.length + (p.plan ? t.needs.length : 0);
   return [
-    { id: 'now', label: p.plan ? 'Tasks and handoffs' : 'Handoffs', icon: p.plan ? 'project' : 'handoff', stateHtml: (x.mono && !m.rail ? sign(x.mono, x.lastLive) : '') + '<span>' + esc(nowWords) + '</span>', need: needsNow, needWord: 'things need you' },
-    { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: 'agents need you' },
-    { id: 'read', label: 'What they read', icon: 'page', stateHtml: pic ? '<svg class="pp-gauge" viewBox="0 0 64 6" aria-hidden="true" focusable="false"><rect width="64" height="6" rx="3"/><rect class="is-on" width="' + Math.max(3, Math.min(64, (pic.total / pic.windowTokens) * 64)).toFixed(1) + '" height="6" rx="3"/></svg><span>' + esc(pic.share.replace('.0%', '%')) + ' of their memory</span>' : '<span>' + (x.reading && x.reading.error ? 'Not measured' : 'Measuring…') + '</span>', need: p.read.length, needWord: 'things need you' },
+    { id: 'now', label: p.plan ? 'Tasks and handoffs' : 'Handoffs', icon: p.plan ? 'project' : 'handoff', stateHtml: (x.mono && !m.rail ? sign(x.mono, x.lastLive) : '') + '<span>' + esc(nowWords) + '</span>', need: needsNow, needWord: needsWord(needsNow, 'thing') },
+    { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },
+    { id: 'read', label: 'What they read', icon: 'page', stateHtml: pic ? '<svg class="pp-gauge" viewBox="0 0 64 6" aria-hidden="true" focusable="false"><rect width="64" height="6" rx="3"/><rect class="is-on" width="' + Math.max(3, Math.min(64, (pic.total / pic.windowTokens) * 64)).toFixed(1) + '" height="6" rx="3"/></svg><span>' + esc(pic.share.replace('.0%', '%')) + ' of their memory</span>' : '<span>' + (x.reading && x.reading.error ? 'Not measured' : 'Measuring…') + '</span>', need: p.read.length, needWord: needsWord(p.read.length, 'thing') },
   ];
 }
 export const tabsOpts = (m, x) => ({ id: 'prj', label: 'This project', brain: 'agents', active: x.tab, items: tabItems(m, x) });

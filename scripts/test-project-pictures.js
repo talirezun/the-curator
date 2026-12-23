@@ -151,6 +151,15 @@ section('§6 hostile');
   const h = B.whoBuildsHtml(panelOf(evil)) + OT.overTimeHtml({ model: OT.overTimeModel(null, { ...side, machineName: () => '<i>pc', saves: es }) }) + TR.howItTravelsHtml({ ...way, here: { name: '<img src=y>' } }, { domain: 'd', project: 'p' }) + C.whoCanContinueHtml({ last: { ...last, headline: '<img src=z>' }, picks });
   ok(!/<img|<script|<b>evil|<i>pc/.test(h), '★ titles, headlines, names of agents and computers are text');
 }
+{
+  // Every row the three tabs open is known to the page's one handler ("Earlier work" was a dead press until it was pressed on real data).
+  const handler = /\n  wireRows\(page, [\s\S]*?\n  \}\);/.exec(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8'))[0];
+  const opens = new Set(['now', 'agents', 'read'].flatMap((tab) => [...pageOf({}, input({ tab })).matchAll(/data-kit-row-open="([^"]+)"/g)].map((m) => m[1].replace(/^(harness|task):.*/, '$1:'))));
+  const deaf = [...opens].filter((o) => !handler.includes("'" + o + "'"));
+  ok(opens.size >= 5 && opens.has('older') && !deaf.length, '★ every press that opens a panel has one that answers', { opens: [...opens], deaf });
+  ok(/1<[^>]*>(?:<[^>]*>)*\s*(?:agent|thing) needs you|(?:agent|thing) needs you/.test(pageOf({ needs: [] }, input({}))) || !/s need you/.test(pageOf({}, input({}))), 'one need is said in the singular');
+}
+
 section('§6 what is new comes in softly, once');
 {
   const { createNews } = await import(V + 'pictures/news.js');
