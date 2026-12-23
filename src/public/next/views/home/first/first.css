@@ -29,7 +29,7 @@
 .ft-q { flex: 1 1 260px; padding: 9px 12px; border-radius: var(--radius-md); background: var(--surface-sunken); color: var(--text); }
 @keyframes ft-in { from { opacity: 0; transform: translateX(-14px); } }
 
-.pf { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.pf { display: grid; gap: 8px; margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .pf-h { margin: 0; font: 600 var(--text-md)/1.35 var(--font-sans); color: var(--text); }
 .pf-how, .pf-state { margin: 0; color: var(--text-2); }
 .pf-say { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sunken); }

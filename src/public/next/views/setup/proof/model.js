@@ -15,7 +15,7 @@ const what = (p) => (p.project ? 'the project ' + p.project : p.domain ? 'the do
 /** What is true now, in one line. Never "it works" without a reading that says so. → { kind, text } */
 export function proofLine(p, label, { ended = false, now = Date.now() } = {}) {
   const s = p && p.state;
-  if (s === 'read') return { kind: 'ready', text: label + ' just read ' + what(p) + ' · ' + (fmtAge(p.at, now) || 'just now') };
+  if (s === 'read') return { kind: 'ready', text: label + ([null, 'just now'].includes(fmtAge(p.at, now)) ? ' just read ' + what(p) : ' read ' + what(p) + ' · ' + fmtAge(p.at, now)) };
   if (s === 'called') return { kind: ended ? 'waiting' : 'working', text: label + ' is connected. It has not read anything yet.' };
   if (s === 'refused') return { kind: 'error', text: label + ' asked, and The Curator could not answer. Ask it to try again.' };
   if (s === 'unread') return { kind: 'unknown', text: 'The Curator could not read its own log just now.' };
