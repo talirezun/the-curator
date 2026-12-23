@@ -19,6 +19,8 @@ export const FINISHED_MS = 14 * 24 * 60 * 60 * 1000;
 /** So many hands of a project are shown, the newest last. */
 export const HANDS = 3;
 const NEXT_CHARS = 220;
+/** The later of two ISO times, or null: an agent that saved here is heard of, also when the log of its calls is gone. */
+const newest = (a, b) => [a, b].filter((x) => Number.isFinite(Date.parse(x || ''))).sort((x, y) => Date.parse(y) - Date.parse(x))[0] || null;
 
 const steps = new Map();   // "domain/project" → { at, next }
 const touch = registerIdleCache('all-projects', { size: () => steps.size, clear: () => { steps.clear(); } });
@@ -155,7 +157,7 @@ export async function allProjects(o = {}, now = Date.now()) {
     working: work.working.map((w) => ({ domain: w.domain, project: w.project, agents: w.agents.map((a) => a.id) })),
     presence: presence && {
       name: presence.thisComputer.name,
-      here: presence.here.concat(presence.hereIdle).map((x) => ({ id: x.id, label: x.label, state: x.state, at: x.lastUsedAt || null })),
+      here: presence.here.concat(presence.hereIdle).map((x) => ({ id: x.id, label: x.label, state: x.state, at: newest(x.lastUsedAt, x.lastSavedAt) })),
       others: presence.others.map((c) => ({
         name: c.name, asOf: c.asOf, backupAt: c.backupAt, open: c.open.map((x) => ({ id: x.harnessId, label: x.label })),
         saves: c.saves.map((s) => ({ id: s.harnessId, label: s.label, at: s.at })),

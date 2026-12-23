@@ -121,7 +121,7 @@ try {
     const was = await face(); await K.pressPoint(page, p.x, p.y); await K.settled(page); await delay(250);
     if (was === await face() && p.id !== 'ap-needs') bad.push('dead ' + p.id);
     if (p.id === 'ap-needs') { if (!(await page.evaluate(() => document.activeElement && !!document.activeElement.closest('.ap-task')))) bad.push('ap-needs does not lead to the task'); }
-    await K.key(page, 'Escape'); await delay(150);
+    await K.key(page, 'Escape'); await until('the drawer to close', () => !document.querySelector('.kit-drawer-title'), null, 5000); await delay(150);
     await page.evaluate(() => { const c = document.querySelector('#setup-dock [aria-label*="lose"]'); if (c && c.offsetParent) c.click(); });
     if (!(await page.evaluate(() => !!document.querySelector('.ap-page')))) { await K.pressSel(page, '#mem-all-projects'); await until('the page', () => !!document.querySelector('.ap-task')); await delay(250); }
   }
