@@ -7408,8 +7408,12 @@ function patchComposerNotice() {
 let trialAbort = null;
 function dropTrial() { if (trialAbort) { trialAbort.abort(); trialAbort = null; } state.trial = null; }
 function renderTriedAnswer(m) {
-  return '<div class="chat-answer">' + renderAnswer(m.content || '', { titles: m.citationTitles || null, citations: Array.isArray(m.citations) ? m.citations : [],
-    pages: Array.isArray(m.citedPages) ? m.citedPages : undefined, read: Array.isArray(m.readPaths) ? m.readPaths : undefined, via: m.citedVia || undefined }).html + '</div>';
+  const at = state.trial && state.trial.reply === m ? -2 : -1; // not a turn of the thread: a number below zero, for its citations only
+  const r = renderAnswer(m.content || '', { titles: m.citationTitles || null, citations: Array.isArray(m.citations) ? m.citations : [],
+    pages: Array.isArray(m.citedPages) ? m.citedPages : undefined, read: Array.isArray(m.readPaths) ? m.readPaths : undefined, via: m.citedVia || undefined });
+  answerSources.set(at, r.sources);
+  const d = (state.domains || []).find((x) => x && x.slug === state.activeDomain);
+  return '<div class="chat-msg-assistant mdl-try-body" data-msg-index="' + at + '" tabindex="0" role="group" aria-label="The answer"><div class="chat-answer">' + withCiteClass(r.html, d ? identitySlotClass(d.identitySlot) : '') + '</div></div>';
 }
 /** "Try once": the last question again beside its answer, or the next one when there is none yet. */
 function tryOnce(row) {

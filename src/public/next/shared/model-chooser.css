@@ -73,11 +73,14 @@ button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset
 .mdl-suggest { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-5) var(--space-8); background: var(--accent-tint); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); color: var(--text); }
 
 /* Try once: both answers side by side. */
-.mdl-try { display: grid; gap: var(--space-6); margin: var(--space-8) 0; padding: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); container-type: inline-size; animation: mdl-in var(--t-enter); }
+.mdl-try { display: grid; gap: var(--space-6); max-width: 780px; margin: var(--space-8) auto; padding: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); container-type: inline-size; animation: mdl-in var(--t-enter); }
 .mdl-try-q { margin: 0; font: var(--weight-semibold) var(--text-md)/1.4 var(--font-sans); color: var(--text); }
 .mdl-try-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); align-items: start; }
 @container (max-width: 560px) { .mdl-try-two { grid-template-columns: 1fr; } }
 .mdl-try-one { min-width: 0; padding: var(--space-7); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); font-size: var(--text-md); overflow-wrap: anywhere; }
+/* Long answers scroll in their own half, so both and the two presses stay in sight. */
+.mdl-try-body { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+.mdl-try-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-md); }
 .mdl-try-one.is-tried { border-color: var(--accent-border); }
 .mdl-try-one header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-5); font: var(--weight-semibold) var(--text-md)/1.35 var(--font-sans); }
 .mdl-try-one header .mdl-meta { margin-left: auto; font-variant-numeric: tabular-nums; }
