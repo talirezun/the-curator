@@ -41,7 +41,7 @@ const pagesHtml = (pages) => (pages.length ? '<ul class="ft-pages">' + pages.map
 function askHtml(s) {
   const q = suggestion(s.article.title);
   return pagesHtml(s.pages) + '<p class="ft-line">Your brain can answer now, and it shows the page each answer comes from. For example:</p>'
-    + '<div class="ft-acts"><q class="ft-q">' + esc(q) + '</q>' + button({ kind: 'primary', label: 'Put it in the box', id: 'ft-ask', disabled: !s.askable, attrs: act('ask') }) + '</div>';
+    + '<div class="ft-acts"><q class="ft-q">' + esc(q) + '</q>' + button({ kind: 'secondary', label: 'Put it in the box', id: 'ft-ask', disabled: !s.askable, attrs: act('ask') }) + '</div>';
 }
 
 export function firstHtml(s) {

@@ -14,8 +14,8 @@ ok(/Read it · up to \$0\.04/.test(words(P.firstHtml(s({ hasKey: true, file: { n
 const pages = M.pagesOf([{ path: 'concepts/slow-reading.md' }, { path: 'summaries/a.md' }, { path: 'index.md' }, { path: 'concepts/slow-reading.md' }, null]);
 ok(pages.map((p) => p.path).join() === 'summaries/a.md,concepts/slow-reading.md' && pages[1].name === 'Slow reading', 'pages: the summary first, once each, no index');
 const h3 = P.firstHtml(s({ hasKey: true, pages, askable: true, article: { title: 'On reading', domain: 'my-notes', pages: 2 } }));
-ok(/became 2 pages/.test(words(h3)) && /What are the main points of “On reading”\?/.test(words(h3)), 'then the first question, about the article');
-for (const h of [h1, h2, h3]) ok((h.match(/btn-primary/g) || []).length === 1 && /id="ft-no"/.test(h) && (h.match(/aria-current/g) || []).length === 1, 'one primary, one step, always a way out');
+ok(/became 2 pages/.test(words(h3)) && /What are the main points of ‘On reading’\?/.test(words(h3)), 'then the first question, about the article');
+for (const h of [h1, h2, h3]) ok((h.match(/btn-primary/g) || []).length === (h === h3 ? 0 : 1) && /id="ft-no"/.test(h) && (h.match(/aria-current/g) || []).length === 1, 'one primary (on the last step Home’s own Ask is it), one step, always a way out');
 const lv = (keys) => ({ levels: { red: [], amber: keys.map((key) => ({ key })), grey: [] }, missing: [] }); const seen = (m) => P.needsBeside(m, (x) => x.levels.amber.map((i) => i.key).join());
 ok(seen(lv(['left:start:api-key', 'left:start:domain'])) === '' && seen(lv(['left:start:api-key', 'agents:x'])) === 'agents:x', 'what the steps ask for is not said twice; every other need stays');
 ok(P.needsBeside({ levels: { red: [], amber: [], grey: [] }, missing: ['team'] }, () => 'DRAWN') === 'DRAWN', 'what could not be read is still said');

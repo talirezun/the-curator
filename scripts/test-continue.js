@@ -51,7 +51,7 @@ try {
   ok(/data-ct-open="codex"/.test(h) && /data-ct-copy="antigravity"/.test(h) && !/data-ct-open="antigravity"/.test(h), 'Open where a link exists, else Copy');
   ok((h.match(/btn-primary/g) || []).length === 1 && /You press Enter there/.test(words(h)), 'one primary; Enter is the person’s');
   ok(!/best|recommend|free/i.test(words(h)), 'facts, no advice');
-  ok(/another company than Claude app’s/.test(words(P.continueBody(s({ what: 'check' }), now))), 'check says why the order');
+  ok(/another company than Claude’s/.test(words(P.continueBody(s({ what: 'check' }), now))), 'check says why the order');
   const w = P.continueBody(s({ facts: { ...facts, waiting: ['Studio Mac'] } }), now);
   ok(/Studio Mac saved something newer/.test(w) && /data-ct-backup/.test(w) && (w.match(/id="ct-do-[^>]*disabled|disabled[^>]*id="ct-do-/g) || []).length === 3, 'a newer handoff comes first; the agents wait');
   ok(!/data-ct-backup/.test(P.continueBody(s({ facts: { ...facts, waiting: ['Studio Mac'] }, older: true }), now)), 'a backup that failed locks nobody out');

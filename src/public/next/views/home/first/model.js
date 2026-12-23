@@ -33,4 +33,4 @@ export function pagesOf(changes) {
     .map((p) => { const [folder, file] = p.split('/'); const name = file.slice(0, -3).replace(/-/g, ' '); return { path: p, kind: KINDS[folder], name: name.charAt(0).toUpperCase() + name.slice(1) }; })
     .sort((a, b) => (b.kind === 'summary') - (a.kind === 'summary'));
 }
-export const suggestion = (title) => 'What are the main points of “' + String(title || 'my article').replace(/[“”"\n\r]/g, ' ').trim().slice(0, 100) + '”?';
+export const suggestion = (title) => 'What are the main points of ‘' + String(title || 'my article').replace(/[“”‘’"\n\r]/g, ' ').trim().slice(0, 100) + '’?';

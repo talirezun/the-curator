@@ -18,7 +18,7 @@ const dot = (x, y, plans) => '<circle cx="' + x + '" cy="' + y + '" r="4.5" clas
 const head = (x) => '<circle cx="' + x + '" cy="15" r="6" class="os-pc"/><path d="M' + (x - 11) + ' 34c0-7 5-11 11-11s11 4 11 11" class="os-pc"/>';
 const svg = (inner) => '<svg class="os-pic" viewBox="0 0 120 52" width="120" height="52" aria-hidden="true" focusable="false">' + inner + '</svg>';
 export const PICTURES = Object.freeze({
-  one: svg(pc(28, 8, 64) + '<path d="M47 21h26" class="os-line"/>' + dot(44, 21, true) + dot(60, 21) + dot(76, 21)),
+  one: svg(pc(8, 10, 64) + '<path d="M27 23h26" class="os-line"/>' + dot(24, 23, true) + dot(40, 23) + dot(56, 23)),
   computers: svg(pc(8, 10) + pc(74, 10) + '<path d="M27 23h66" class="os-line"/>' + dot(27, 23, true) + dot(93, 23)),
   team: svg(head(26) + head(94) + '<path d="M26 44h68" class="os-line"/>' + dot(26, 44, true) + dot(94, 44)),
 });

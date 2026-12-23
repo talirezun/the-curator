@@ -22,7 +22,7 @@
 .ft-read progress::-webkit-progress-bar { background: var(--surface-sunken); }
 .ft-read progress::-webkit-progress-value { background: var(--accent); transition: width var(--dur-slower) var(--ease-out); }
 .ft-pages { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.ft-pages li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--text); }
+.ft-pages li { display: inline-flex; align-items: center; gap: 7px; padding: 3px 14px 3px 0; color: var(--text); }
 .ft-pages li svg { color: var(--accent); }
 .ft-pages li small { font: var(--type-caption); color: var(--text-2); }
 .ft-pages li.is-new { animation: ft-in var(--dur-slower) var(--ease-out); }
