@@ -138,10 +138,13 @@ export function projectHtml(line, item, x) {
 
 export function agentHtml(line, item, x) {
   if (!item && line.manual && !x.need) return manualCardHtml(line, { os: x.os }) + hideButtonHtml(line);
-  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item, line));
   const has = x.agent || {};
+  // v4.24.0: while the box "See that it works" stands here it says what to do next, once: neither the last line nor "Last call" repeats it.
+  const proved = x.proofHere === true || !!(x.need && x.need.done && x.need.done.proof);
+  const own = !x.dm ? [] : agentParts(x.dm, item, line).map((r) => (proved && has.tryIt && r.sub && r.sub.includes(has.tryIt.text) ? { ...r, sub: r.sub.replace(has.tryIt.text, '').replace(/^[ ·]+|[ ·]+$/g, '') } : r));
+  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(own);
   // v4.22.0 (C1 F1, F4): what the person does next until it first asks; an old entry of ours in another file of its settings.
-  const tryIt = !item && line.markKind === 'waiting' && has.tryIt ? '<p class="su-card-s" data-never-pro>' + esc(has.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>' : '';
+  const tryIt = !proved && !item && line.markKind === 'waiting' && has.tryIt ? '<p class="su-card-s" data-never-pro>' + esc(has.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>' : '';
   const strays = Array.isArray(has.strays) && has.strays.length ? has.strays.map((t) => '<p class="su-card-s" data-never-pro>' + esc(t) + '</p>').join('') +
     '<p class="su-acts">' + copyButton({ id: 'su-entry-copy', size: 'sm', label: 'Copy the entry', attrs: { 'data-su-act': 'copy-entry', 'data-su-value': line.harness || '' } }) + '</p>' : '';
   const note = line.removed ? REMOVE_TEXT.after(line.title) : line.markKind === 'ready' && REMOVABLE.indexOf(line.harness) === -1 ? REMOVE_TEXT.custom(line.title) : '';

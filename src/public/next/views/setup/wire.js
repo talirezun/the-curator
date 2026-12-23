@@ -1524,6 +1524,9 @@ function composePanel() {
   return frame(2, crumbHtml(p.title, p.sign) + heldHtml(S.held) + doneLinesHtml(done) + p.body + endHtml(p.door, place.row, p.tech));
 }
 
+/** Does the box "See that it works" stand on this agent's page now (an outcome of this visit, or the need it came for)? */
+const proofOn = (line) => withTry(doneLines()).some((d) => d.proof === line.harness && (!d.at || d.at === line.key));
+
 /** "Change…" of the knowledge folder (v4.24.0): the picker at once; a refusal is said in its row; without a picker its step opens. */
 async function changeFolder() {
   if (S.folder && S.folder.busy) return;
@@ -1586,7 +1589,7 @@ function pageNow(m, place) {
       const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
       return page(line.title, projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) })), { menu: menuFor('setup-name')(line.key, true), tech: techLines(x.dm) });
     }
-    if (line) return page(nameBeside(line.title), agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item })), { tech: techLines(x.dm), sign: placeSign(line.harness, { size: 18 }) });
+    if (line) return page(nameBeside(line.title), agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item, proofHere: proofOn(line) })), { tech: techLines(x.dm), sign: placeSign(line.harness, { size: 18 }) });
     // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
     if (need && !/^project:/.test(pg.key)) return page(need.title, needCardHtml(need, card), { door: '' });
     // Not in this reading: while a newer one is on its way it may only be new; after it, it is gone.

@@ -163,6 +163,12 @@ ok(/kit-copy/.test(cb) && /Copied ✓/.test(cb) && (cb.match(/is-off/g) || []).l
   const txt = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const a = page({ tryIt: { text: 'Restart Antigravity. Then ask it: “list my domains”.' } });
   ok(/Restart Antigravity\. Then ask it: “list my domains”\. This turns ✓ by itself/.test(txt(a)) && !/Nothing is left/.test(a), '★ connected, not tried: the restart and one question, never “Nothing is left”', txt(a));
+  { // v4.24.0: beside the box "See that it works" the same words are not said again, neither below nor under "Last call".
+    const say = { tryIt: { text: 'Restart Antigravity. Then ask it: “list my domains”.' } };
+    const row = { id: 'last-call', title: 'Last call', kind: 'waiting', sub: 'Not tried since it was connected · ' + say.tryIt.text };
+    const at = (proofHere) => { const mm = L.leftModel(o, { plan: macPlan() }); return txt(WI.agentHtml(mm.agents.find((l) => l.harness === 'antigravity'), null, { agent: say, dm: { rows: [row] }, proofHere })); };
+    ok((at(false).match(/Restart Antigravity/g) || []).length === 2 && !/Restart Antigravity/.test(at(true)) && /Last call.*Not tried since it was connected/.test(at(true)), 'with the box there, its words stand once: in the box', at(true));
+  }
   delete it.tryIt;
   ok(L.leftModel(o, { plan: macPlan() }).agents.find((x) => x.harness === 'antigravity').word === 'Connected' && !/Restart/.test(page({})), 'heard from: Connected, and nothing more is asked');
   const c = page({ strays: ['~/x also has an entry'] });
