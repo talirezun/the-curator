@@ -475,7 +475,7 @@ try {
   await shotRail('rail-a-pending');
   await go('sync', backupReady);
   const bA = await page.evaluate(() => document.querySelector('.syn-v412 #syn-line .kl-words').innerText.replace(/\s+/g, ' ').trim());
-  step('Q0 (a): the Backup page’s headline says the same number', new RegExp('^' + a.chip + ' changes? (here (is|are) )?not backed up').test(bA), bA);
+  step('Q0 (a): the Backup page’s headline says the rail’s number', new RegExp('^' + Number(ar.text) + ' changes? (here (is|are) )?not backed up').test(bA), bA);
   step('Q0 (c): after Back up now (0 waiting, no need) the rail drew NOTHING', zeroRail.state === null && zeroRail.text === '', JSON.stringify(zeroRail));
   await page.setViewport(375, 812, 2);
   await go('sync', backupReady);
