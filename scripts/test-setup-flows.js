@@ -79,6 +79,8 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
     if (id === 'remove') st.plan = { ok: true, token: 't', writes: true, harness: 'claude-code', items: [{ part: 'mcp', action: 'remove', display: '~/.claude.json', others: ['github'], removedText: '"my-curator": {\n"command": "/x/node"\n}', words: { simple: 'Claude Code’s settings: The Curator’s entry comes out', pro: '~/.claude.json — remove the my-curator entry' } }] };
     // v4.19.0: Work with other people, after its read (no Shared Brain yet: the place on GitHub comes first).
     if (id === 'team' || id === 'team-leave') Object.assign(st, { ending: false }, { data: { ok: true, on: false, state: 'none' }, opts: { ok: true, state: 'none', brains: [], agents: [], sees: { name: null, computer: 'Mac mini', agents: [] }, version: 0 }, who: 'new', planner: { agent: 'codex/mac-mini-4b1e00', name: 'Codex · Mac mini' } });
+    // v4.24.0: Prepare the folder, after its first read (no folder set yet: the folder step comes first).
+    if (id === 'prepare') st.folder.loading = false;
     if (id === 'undo') st.undo = { preview: { ok: true, token: 't', items: [{ action: 'restore', words: { simple: 'Codex’s settings entry' } }], words: { simple: 'Undo puts back 1 thing on this computer, exactly as it was.' } } };
     // v4.20.0: one GitHub token, after its read.
     if (id === 'github-token') mod.take(Object.assign(st, { row: 'backup' }), [{ id: 'backup', kind: 'backup', name: 'Backup', owner: 'ana-demo', can: 'rw', state: 'ok', level: null, repos: [{ repo: 'ana-demo/my-knowledge', name: 'ana-demo/my-knowledge', opens: true }], saved: true }]);
@@ -89,7 +91,7 @@ section('§1 every hosted flow: ≤ 3 steps, renders in both layouts (strict), o
       try { html = mod.html(st, { pro, overview: OV }); } catch (e) { threw = e.message; }
       RENDERED.push([id + ' (' + (pro ? 'Pro' : 'Simple') + ')', id, st, pro, html]);
       ok(!threw && html.length > 40, id + ' (' + (pro ? 'Pro' : 'Simple') + '): renders', threw);
-      ok(/<input|btn-primary|data-su-act="(use-found|pick|direction|custom-copy|undo-go|remove-apply|copy-repo)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
+      ok(/<input|btn-primary|data-su-act="(use-found|pick|situation|direction|custom-copy|undo-go|remove-apply|copy-repo)"/.test(html) || id === 'skills', id + ' (' + (pro ? 'Pro' : 'Simple') + '): a first control to focus');
       ok(((html.match(/btn-primary/g) || []).length) <= 1, id + ' (' + (pro ? 'Pro' : 'Simple') + '): at most one primary');
     }
   }

@@ -2424,7 +2424,9 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
 function prjSidebarMark(p) {
   if (!p) return '';
   const st = prjRowState(p);
-  if (st) return st.markKind === 'ready' ? '' : kitMarker(st.markKind || 'off', { word: st.word, solo: st.word === 'Needs you' || st.markKind === 'unknown' });
+  // v4.24.0: not read yet is no state to show: right after a start it stood on EVERY row for seconds and asked nothing of
+  // anybody. The project's page and Setup still say "Not checked here"; "Checking…" (a press that waits) stays.
+  if (st) return st.markKind === 'ready' || st.markKind === 'unknown' ? '' : kitMarker(st.markKind || 'off', { word: st.word, solo: st.word === 'Needs you' });
   const mk = prjMarkOf(p);
   return mk && mk.kind === 'needs' ? kitMarker('needs-you', { solo: true }) : '';
 }

@@ -315,7 +315,9 @@ ok($('su-bk-repo').value === 'https://github.com/acme-demo/notes-2', 'another pr
 await fresh(); await press(branch(P('alpha-notes'))); $('su-wide').focus(); await press($('su-wide'));
 ok(narrow() && doc.activeElement.id === 'su-wide' && $('su-wide').getAttribute('aria-pressed') === 'false' && world.posts.includes('/api/config/setup-dock'), 'the focus stays on the arrows, and the choice is stored');
 await fresh({ wide: false }); await SU.openSetupAt({ section: 'orchestrate', flow: 'orchestrate', args: { domain: 'early-computing', project: 'alpha-notes' }, from: 'page-btn' }); await tick();
-ok(!!$('su-orch-next') && !$('su-orch-go'), 'control: narrow, Orchestrate asks who plans first');
+ok(!!$('su-orch-s-one') && !!$('su-orch-s-computers') && !$('su-orch-next'), 'v4.24.0: Orchestrate begins with the situation', right());
+await press($('su-orch-s-one'));
+ok(!!$('su-orch-next') && !$('su-orch-go'), 'control: narrow, then it asks who plans first', right());
 await press($('su-wide'));
 ok(!!$('su-orch-go') && !$('su-orch-next') && !!$('su-orch-p-codex-a') && !!dock().querySelector('[data-su-act="build"]') && on() === T.rowId(P('alpha-notes')), '★ wide, who plans and who builds stand together, under their project', right());
 { const t = dock().querySelector('[data-su-act="build"]'); t.checked = false; t.fire('click'); await tick(); await press($('su-wide')); await press($('su-orch-next'));
