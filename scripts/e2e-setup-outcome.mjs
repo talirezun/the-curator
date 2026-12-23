@@ -128,7 +128,7 @@ try {
     step(where + ': a later paint leaves the scroll where the person put it', moved.none || moved.top === 0, moved);
   };
 
-  for (const [name, w, h, big, pic] of [['docked, 1440 × 900', 1440, 900, false, 'update-refused-docked'], ['wide, 1440 × 900', 1440, 900, true, 'update-refused-1440-wide'], ['900 × 800', 900, 800, false, 'update-refused-900'], ['900 × 800 wide', 900, 800, true, null], ['docked, 1280 × 640', 1280, 640, false, null]]) {
+  for (const [name, w, h, big, pic] of [['docked, 1440 × 900', 1440, 900, false, 'remove-refused-docked'], ['wide, 1440 × 900', 1440, 900, true, 'remove-refused-1440-wide'], ['900 × 800', 900, 800, false, 'remove-refused-900'], ['900 × 800 wide', 900, 800, true, null], ['docked, 1280 × 640', 1280, 640, false, null]]) {
     console.log('\n' + name);
     await page.setViewport(w, h, 1);
     await start(false); await wide(big);
@@ -141,8 +141,9 @@ try {
     await until('the refusal', () => !!document.querySelector('#setup-dock .su-refusal')); await delay(200);
     const no = await page.evaluate(look, { id: 'su-ph-gh-save', tell: '.su-refusal' });
     step('step 2, refused: the refusal is in sight above the button', no.seen === true && no.alert === 'alert' && no.gap >= 0 && no.gap <= 60 && no.covers === 0, no);
-    for (const [what, open, id] of [['Update', 'su-ph-update', 'su-ph-update-go'], ['Remove', 'su-ph-remove', 'su-ph-remove-go']]) {
-      await start(true); await wide(big); await press(open); await cloudflare(what, id, what === 'Update' ? pic : null);
+    // v4.24.0: Update is a live picture like step 3 (e2e-phone-picture.mjs asks it there).
+    for (const [what, open, id] of [['Remove', 'su-ph-remove', 'su-ph-remove-go']]) {
+      await start(true); await wide(big); await press(open); await cloudflare(what, id, pic);
     }
   }
 } catch (err) { step('the run finished', false, String(err && err.stack || err)); } finally {

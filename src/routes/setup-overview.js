@@ -21,6 +21,7 @@
  * `connectWrittenAt` stays importable from here (the installer's checklist
  * route imports it).
  */
+import { shellKeyWhy } from '../brain/shell-keys.js';
 import express from 'express';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -877,7 +878,8 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
     nowYouCan: !gsTodo ? W('Now you can add sources to your brain.', 'Add sources.') : null,
   });
 
-  Object.assign(sGet.items[0], { names: keyNames });
+  // v4.24.0: the key that worked yesterday stood only in the environment: the card that asks says so.
+  Object.assign(sGet.items[0], { names: keyNames, ...(!keyOk && shellKeyWhy() ? { why: shellKeyWhy() } : {}) });
   Object.assign(sGet.items[1], { place: folderPlace });
 
   // Your brain: every domain on this computer.

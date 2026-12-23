@@ -62,6 +62,11 @@
 /* A panel's rows of parts: the heading belongs to its card, so the room between two parts is wider than the room inside one. */
 [data-prj-section="agents"] { gap: var(--space-10); }
 [data-prj-section="agents"] > p, [data-prj-section="agents"] .prj-sub { margin-bottom: 0; }
+/* Pro: branch and commit under a file, one quiet line. Too long for its room it is not cut in the middle: it steps out of
+   the line (hover and the file's own panel hold it whole). */
+.prj-reads-git { display: flex; flex-wrap: wrap; height: 1.35em; overflow: hidden; }
+.prj-reads-git::before { content: ''; flex: 0 0 1px; height: 1.35em; margin-right: -1px; }
+.prj-reads-git > span { flex: none; white-space: nowrap; }
 .prj-reads-aside { font: var(--weight-regular) var(--text-xs)/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; min-width: 0; overflow-wrap: anywhere; }
 .prj-empty { padding: var(--space-10); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); color: var(--text-2); }
 .prj-empty p { margin: 0; }

@@ -80,6 +80,25 @@ try {
   await O.flow.press('change', el(''), s2.st, s2.api); await O.flow.press('go', el(''), s2.st, s2.api);
   ok(s2.posts[0].orchestrator === NAMES[7] && s2.posts[0].excluded.slice().sort().join() === [NAMES[1], NAMES[2], 'opencode/' + WW.THERE].sort().join(), 'saved again without a change: the same planner, the same names left out', s2.posts);
 
+  console.log('\n3b. what the agent that plans gets over the MCP');
+  const MCP = await import('../mcp/tools/working-state.js');
+  const STORAGE = { domainsDir: domains };
+  const ask = (scope, more = {}) => MCP.getProjectContextHandler({ domain: D, project: P, scope, ...more }, STORAGE);
+  const before3 = sum(domains);
+  const r = await ask(NAMES[7].split('/')[0]); const got = (r.orchestration || {}).agents || [];
+  ok(got.length === 4 && got.filter((a) => /^Claude/.test(a.name)).length === 1, '4 lines, one per agent and computer, not 34', got.map((a) => [a.agent, a.name]));
+  const mine = got.find((a) => a.role === 'orchestrator');
+  ok(mine && mine.agent === NAMES[7] && mine.tasks.some((x) => x.id === 'T-001' && x.by === NAMES[3]) && mine.other_names.join() === 'claude-code/' + HERE, 'the one who plans under its stored name; a task under another name says which; the name in use now is there', mine);
+  ok(got.every((a) => { const [sc, ma] = a.agent.split('/'); return statSync(path.join(domains, D, 'state', P, sc, ma)).isDirectory(); }) && got.find((a) => a.name === 'Antigravity · Studio Mac').headline, 'every name is a real one, with its newest headline');
+  ok(got.find((a) => /OpenCode/.test(a.name)).role === 'excluded', 'who is left out reads so');
+  const cheap = await ask(NAMES[7].split('/')[0], { include: 'index', seen_hashes: { 'SPEC.md': r.orchestration.spec.sha256 } });
+  ok(cheap.orchestration.agents.length === 4 && !('headline' in cheap.orchestration.agents[0]), 'the cheap check-in the same', cheap.orchestration.agents);
+  ok(sum(domains) === before3, 'reading wrote nothing');
+  const upd = (by) => `# Spec: Exhibit\n\n## Goal\n\nThe site runs without the internet.\n\n## Tasks\n\n- [ ] T-001 Captions | status: todo | by: ${by}\n- [ ] T-002 Offline test | status: merged | by: antigravity/${WW.THERE}\n`;
+  const sv = (v, by) => MCP.saveSpecHandler({ domain: D, project: P, scope: NAMES[7].split('/')[0], base_version: v, text: upd(by) }, STORAGE);
+  const s1 = await sv(1, got.find((a) => a.name === 'Antigravity · Studio Mac').agent); const s9 = await sv(2, NAMES[9]);
+  ok(s1.ok === true && s9.ok === true, 'save_spec takes the name of a line, and still every old one', [s1, s9]);
+
   console.log('\n4. a finished plan: who had no task is not green');
   t = JSON.parse(JSON.stringify(await OV.tasksPayload(D, P)));
   t.tasks = t.tasks.filter((x) => x.id === 'T-002'); t.counts = { ...t.counts, todo: 0, merged: 1 }; t.needsYou = [];
