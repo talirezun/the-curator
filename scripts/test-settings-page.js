@@ -17,7 +17,7 @@
  *       shared/answer-price.js, held EQUAL to the real messageCostUsd cut out
  *       of views/chat.js over flat, tiered, cached, free and unpriced entries;
  *       the typical-article words are ingest.js's own function and constant
- *   §7  the Pro switch's hint is true; the folder and token sentences
+ *   §7  the folder and token sentences
  *   §8  P5-D11: the tray says Projects, never Project Context
  *
  * The page's REAL render, tab by tab and mode by mode, with every never-hide
@@ -244,8 +244,6 @@ section('§6 P5-D10: the prices are the ones Domain › Add and Ask say');
 section('§7 words that must be true');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  ok(!/Today it opens more of the Projects page/.test(M.PRO_SWITCH_HINT) && /every page/.test(M.PRO_SWITCH_HINT) && /this computer/.test(M.PRO_SWITCH_HINT),
-    'the Pro switch\'s hint says what Pro does across the app (the old "Projects page" line was false since v4.4.0)');
   ok(M.folderSentence([{ pageCount: 3527 }, { pageCount: 1070 }, { pageCount: 600 }, { pageCount: 5 }]) === '4 domains · 5,202 pages', 'the folder sentence');
   ok(M.folderSentence([{ pageCount: 1 }, { pageCount: null }]) === '2 domains', 'a domain whose count was not read: no page total (never a wrong one)');
   ok(M.folderSentence(null) === '', 'not read: nothing');

@@ -14,6 +14,7 @@
 
 import { button } from '../../../shared/button.js';
 import { liveLine } from '../page.js';
+import { techText } from '../parts.js';
 import { SETUP_WORDS } from '../model.js';
 import { esc, words, mainActs, TELL } from './common.js';
 
@@ -67,7 +68,7 @@ export function blockedOf(plan) {
 }
 
 /**
- * The reason, the steps and the one control. `o` = { pro, busy, same (the last Check again found the same),
+ * The reason, the steps and the one control. `o` = { busy, same (the last Check again found the same),
  * card (drawn inside an agent's card, which has its own frame) }.
  */
 export function blockedHtml(b, o) {
@@ -79,7 +80,7 @@ export function blockedHtml(b, o) {
   const rest = b.next !== 'hand' ? []
     : [x.card ? { kind: 'secondary', label: SETUP_WORDS.checkAgain, id: 'su-check-again', disabled: !!x.busy, attrs: { 'data-su-act': 'continue' } } : { kind: 'secondary', label: 'Check it now', id: 'su-check', attrs: { 'data-su-act': 'check' } }];
   const body = '<p class="su-card-t" id="su-blocked-t" tabindex="-1">' + esc(b.title) + '</p>' +
-    '<p class="su-card-s">' + esc(b.why) + '</p>' + (x.pro && b.pro ? '<p class="su-pro-detail">' + esc(b.pro) + '</p>' : '') +
+    '<p class="su-card-s">' + esc(b.why) + '</p>' + techText(b.pro && b.pro !== b.why ? b.pro : '') +
     '<ol class="su-num">' + b.steps.map((t) => '<li>' + t + '</li>').join('') + '</ol>' +
     (x.same && !x.busy ? liveLine('su-line', 'Checked just now: it is still the same.', 'status', ' data-never-pro' + TELL) : '');
   return x.card ? '<div class="su-blocked" data-su-blocked="' + esc(b.code) + '" data-never-pro>' + body + '<div class="su-card-acts">' + button(Object.assign({ kind: 'primary' }, go)) + rest.map(button).join('') + '</div></div>'

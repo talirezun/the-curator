@@ -433,6 +433,7 @@ function extractConst(src, name) {
 // reference, so a test can flip a field between calls and the sandboxed
 // closure sees the change (same identity, not a snapshot).
 const stubState = {
+  moreOpen: true,
   keys: null, keysError: null, keysActionError: null,
   replacing: null, keysBusy: null,
   modelPickerOpen: {},
@@ -624,7 +625,7 @@ const RENDER_FN_NAMES = [
   // The build block: the payload readers, the candidate set, and the three
   // render halves.
   'buildModelFacts', 'inertPins', 'buildCandidates', 'chatModelCount',
-  'renderBuildCurrent', 'renderBuildList', 'renderBuildBlock', 'renderChatBlock',
+  'renderBuildCurrent', 'renderBuildList', 'renderBuildBlock', 'renderBuildMore', 'renderBuildFacts', 'renderChatBlock',
   // The pick button's id, from the module. §44 focuses BY it after a refusal.
   'buildPickButtonId',
   // ── v3.45.0, the four-block Providers page ──────────────────────────────
@@ -893,6 +894,10 @@ const sandbox = new Function(
   APP_FN_NAMES.map((n) => extractFunction(appJs, n, 'app.js')).join('\n') + '\n' +
   RENDER_CONSTS.map((n) => extractConst(settings, n)).join('\n') + '\n' +
   RENDER_FN_NAMES.map((n) => extractFunction(settings, n, 'settings.js')).join('\n') + '\n' +
+  // v4.23.0: one version. The block is the card on the page; the facts, the list
+  // and "Used by" are the all-models fold's (renderBuildMore). The block under test
+  // here is the two together, as the page shows them with the fold open.
+  '{ const card = renderBuildBlock; renderBuildBlock = (k, c) => card(k, c) + renderBuildMore(k, c); }\n' +
   'return { ' + RENDER_EXPORTS.join(', ') + ' };'
 )(...RENDER_INJECTED.map((n) => RENDER_INJECTED_VALUES[n]));
 
@@ -911,7 +916,7 @@ const {
   // ── The two jobs (this release) ──────────────────────────────────────────
   providerHasSavedKey, qualIndex, activeModelLine, measurementChip, renderMeasurementChip,
   buildModelFacts, inertPins, buildCandidates, chatModelCount,
-  renderBuildCurrent, renderBuildList, renderBuildBlock, renderChatBlock,
+  renderBuildCurrent, renderBuildList, renderBuildBlock, renderBuildFacts, renderChatBlock,
   BUILD_PICK_ERROR_ID, QUALIFY_CONFIRM_ID, buildPickButtonId,
   // ── The 2026-09-02 router-audit fixes (§48) ──────────────────────────────
   // Pulled from the sandbox rather than re-declared (v3.72.1: the baseline
@@ -2323,7 +2328,7 @@ section('§11  The honesty line — what a choice does, and does not, do');
     const defaultId = defaultModelFor(prov);
 
     // NO PICK STORED -> the app default, which a release can move.
-    const plain = renderBuildCurrent(buildKeysFor(prov), false);
+    const plain = renderBuildCurrent(buildKeysFor(prov), false) + renderBuildFacts(buildKeysFor(prov));
     ok(plain.includes('build-current'), `"${prov}": the build block states what is in force`);
     ok(!plain.includes('not wired up yet'),
       `"${prov}": the stale "not wired up yet" claim is GONE — a choice now persists`);
@@ -2734,7 +2739,9 @@ section('§13  The expanded/collapsed state survives a repaint');
   }
   ok(toggleBodies.length >= 4,
     `SOURCE GUARD: the toggle handlers are found and delimited (found ${toggleBodies.length})`);
-  const rerendering = toggleBodies.filter((b) => /render\(myMountToken\)/.test(b));
+  // The all-models fold draws its body only while open (v4.23.0): its handler
+  // repaints and keeps the fold open from state.
+  const rerendering = toggleBodies.filter((b) => /render\(myMountToken\)/.test(b) && !/state\.moreOpen/.test(b));
   ok(rerendering.length === 0,
     'SOURCE GUARD: and does NOT re-render — repainting would discard the DOM the user just opened');
   // ANTI-VACUITY: the extractor really can see a render call inside a body.
@@ -3789,6 +3796,8 @@ section('§28  CLASS INVARIANT — no binary provider ternary in the pick path (
               extractFunction(settings, 'onPickBuildModel', 'settings.js') + '\n' +
               extractFunction(settings, 'renderBuildBlock', 'settings.js') + '\n' +
               extractFunction(settings, 'renderBuildCurrent', 'settings.js') + '\n' +
+              extractFunction(settings, 'renderBuildMore', 'settings.js') + '\n' +
+              extractFunction(settings, 'renderBuildFacts', 'settings.js') + '\n' +
               extractFunction(settings, 'renderBuildList', 'settings.js') + '\n' +
               extractFunction(settings, 'buildCandidates', 'settings.js') + '\n' +
               extractFunction(settings, 'providerHasSavedKey', 'settings.js');
@@ -6606,7 +6615,7 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
   {
     const degraded = Object.assign({}, buildKeysFor(prov));
     delete degraded.buildModel;
-    const html2 = renderBuildCurrent(degraded, false);
+    const html2 = renderBuildCurrent(degraded, false) + renderBuildFacts(degraded);
     okContains(html2, escapeHtml(providerLabel(prov)),
       'with no buildModel the block falls back to activeProvider/activeModel and names the provider');
     okContains(html2, escapeHtml(defaultModelFor(prov)), '…and the model');

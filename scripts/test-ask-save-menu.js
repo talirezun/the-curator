@@ -229,7 +229,7 @@ section('§2 the controller — one estimate per shape, a priced press saves wit
 // ═════════════════════════════════════════════════════════════════════════
 section('§3 the composer\'s ONE paid primary — its price IS the estimate; the quiet line has none');
 // ═════════════════════════════════════════════════════════════════════════
-const D = await chatThreadDeps({ pro: false });
+const D = await chatThreadDeps();
 const OFFERABLE = { gemini: [
   { id: 'gemini-3.5-flash-lite', label: 'Flash Lite 3.5', input: 0.3, output: 2.5 },
   { id: 'gemini-3.7-flash', label: 'Flash 3.7', input: 0.75, output: 3.75 },
@@ -242,11 +242,11 @@ function composer(over = {}) {
     domains: [{ slug: 'articles', displayName: 'Articles' }], activeDomain: 'articles',
     offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' },
   }, over);
-  return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
+  return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'askLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
     'modelDisplayLabel', 'providerDisplayLabel', 'button', 'costText', 'offerableEntries',
     ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'renderComposerHtml', 'reaskRowPriceText'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { renderComposerHtml, composerQuietText, nextAnswerPriceRange, composerPrimaryButtonHtml, reaskRowPriceText, state };')(
-    esc, () => '<svg></svg>', state, P.quietLineHtml, M.quietLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel,
+    esc, () => '<svg></svg>', state, P.quietLineHtml, M.askLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel,
     D.lifted.modelDisplayLabel, (p) => p, BTN.button, BTN.costText, D.lifted.offerableEntries);
 }
 {
@@ -257,7 +257,7 @@ function composer(over = {}) {
     const range = c.nextAnswerPriceRange();
     const want = BTN.costText(range === "free" ? { usd: 0 } : Object.assign({}, range, { exact: true }));
     ok(/data-kit-btn="primary"/.test(btn) && btn.includes('data-kit-cost="' + want + '"'), '★ Ask\'s price == costText(nextAnswerPriceRange()) on ' + (over.chatModel || 'the default') + ' (' + want + ')', btn);
-    ok(!/\$/.test(c.composerQuietText()), '★ …and the quiet line carries no "$"', c.composerQuietText());
+    ok(!/\$/.test(c.composerQuietText()), '★ …and the line under the composer carries no "$"', c.composerQuietText());
   }
   const stop = composer({ sending: true }).composerPrimaryButtonHtml(true);
   ok(/id="chat-send-btn"/.test(stop) && /data-send-stop/.test(stop) && /data-kit-btn="secondary"/.test(stop) && /Stop/.test(stop), 'busy: Stop, a kit button with the same id (one element, one listener)');
@@ -300,8 +300,8 @@ section('§5 NO CONTROL OUTSIDE THE KIT — head, composer, Save menu, map band,
 // ═════════════════════════════════════════════════════════════════════════
 {
   const info = BTN.infoTip({ id: 'chat-page-info', key: 'chat.page', more: { label: 'More about Ask', attrs: { 'data-ask-more': '' } } });
-  const surfaces = (pro) => ({
-    head: P.chatHeadHtml({ pro, title: 'A chat', domainName: 'Early', infoHtml: info, sentence: '2 questions',
+  const s = {
+    head: P.chatHeadHtml({ title: 'A chat', infoHtml: info,
       mapHtml: P.mapButtonHtml({ open: false, isNew: true }), actionHtml: SM.saveTriggerHtml({}), qline: { n: 2, index: 2, text: 'which mattered most?' } }),
     off: P.mapButtonHtml({ off: true }),
     composer: composer().renderComposerHtml({ slug: 'articles', displayName: 'Articles' }) + composer().composerPrimaryButtonHtml(true),
@@ -309,16 +309,14 @@ section('§5 NO CONTROL OUTSIDE THE KIT — head, composer, Save menu, map band,
     band: P.mapHeadHtml({ hasAnswer: true, read: 50, quoted: 8, domainName: 'Early', full: false }) + P.mapHeadHtml({ hasAnswer: true, read: 50, quoted: 8, domainName: 'Early', full: true }),
     panel: P.mapPanelHtml({ sourcesHtml: A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [], { map: { panel: true, headEnd: P.hideListButtonHtml(), foot: P.panelFootHtml('Cost $0.0048') } }), count: 1 }) +
       P.mapPanelHtml({ sourcesHtml: 'x', count: 8, hidden: true }),
-  });
-  for (const pro of [false, true]) {
-    const s = surfaces(pro);
+  };
+  {
     for (const [k, h] of Object.entries(s)) {
       // the ⓘ's ✕ is drawn on open by shared/text.js (data-tx-close), not in this markup
       const f = kitControlFaults(h);
-      ok(f.length === 0, (pro ? 'Pro' : 'Simple') + ': ' + k + ' has only kit controls', f.join('\n'));
+      ok(f.length === 0, k + ' has only kit controls', f.join('\n'));
     }
   }
-  const s = surfaces(false);
   ok(/data-kit-btn="secondary"[^>]*id="chat-map-btn"|id="chat-map-btn"[^>]*data-kit-btn="secondary"/.test(s.head) && /aria-pressed="false"/.test(s.head) && />Show the map</.test(s.head),
     '★ ASK-18: "Show the map", a kit secondary with aria-pressed');
   ok(/>Hide the map</.test(P.mapButtonHtml({ open: true })) && /aria-pressed="true"/.test(P.mapButtonHtml({ open: true })) && />Map ⤢</.test(P.mapButtonHtml({ phone: true })),

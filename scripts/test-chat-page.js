@@ -1,33 +1,22 @@
 #!/usr/bin/env node
 /**
- * test-chat-page.js — OFFLINE. Chat on the kit (phase 4 of the Simple/Pro
- * redesign, CONTRACT-chat-v4, owner decision D6), driven through the REAL
- * code: views/chat/{model,page}.js imported, and views/chat.js's own paint
- * functions lifted by brace-matching (this repo's house technique) and
- * executed in BOTH modes against injected collaborators.
+ * test-chat-page.js — OFFLINE. Ask on the kit, ONE version for everyone since
+ * v4.23.0, driven through the REAL code: views/chat/{model,page}.js imported,
+ * and views/chat.js's own paint functions lifted by brace-matching (this repo's
+ * house technique) and executed against injected collaborators.
  *
  *   §0  the "What was read" record: computed by the ONE retrieval, the prompt
  *       byte-identical with or without it, stored on the answer LAST
- *   §1  the page's words (model.js): the quiet line and every non-default
- *       Pro setting stated in it, the typical price, the read rows, the
- *       budget sentence, Pro's head sentence
- *   §2  NEVER-HIDE over the REAL thread paint (renderThreadOnly), Simple and
- *       Pro, with fixtures for a fallback (picked and unpicked), a cut-off
- *       answer (MAX_TOKENS), a provider error, a Save to wiki outcome and
- *       refusal, a budget-limited retrieval — pageParityFaults finds nothing,
- *       and a planted Pro-only notice IS found (the guard can fire)
- *   §3  the head in both modes (the REAL renderMain): Save to wiki, its
- *       no-key line, never Pro-only; Pro's sentence
- *   §4  the composer: Simple draws the domain only (the REAL
- *       renderComposerPickers), the quiet line states Pro's settings, the
- *       model-gone notice in both modes
- *   §5  the list in both modes: delete and its outcome always; Pro's count,
- *       filter and Select
- *   §6  the empty state: one sentence and an example question
- *   §7  the reasoning stream is Pro detail; the clock and the answer are not
- *   §8  EVERY TASK FINISHES IN SIMPLE, and the task code never asks the mode
- *   §9  THE KIT GUARD: the page's own classes are layout only
- *   §10 the Pro switch keeps the draft and never leaves focus on <body>
+ *   §1  the page's words (model.js): what Options says when it is not at its
+ *       default, the line under the composer, the typical price
+ *   §2  the REAL thread paint (renderThreadOnly): a fallback (picked and
+ *       unpicked), a cut-off answer, a provider error, a Save to wiki outcome
+ *       and refusal, a page left out, the cost — all in sight; the internals not
+ *   §3  the head · §4 the composer and Options · §5 the list · §6 the empty state
+ *   §7  the reasoning stays shut until it is asked for
+ *   §8  nothing in Ask asks which mode is on; every task has its control
+ *   §9  the page's own classes are layout only
+ *   §10 a repaint keeps the draft and never leaves focus on <body>
  *   §11 the gone-list throws (scripts/test-helpers/chat-gone.js)
  *
  * Every guard here is proven by mutation (CONTRACT-chat-v4's build report).
@@ -37,7 +26,7 @@ import './test-helpers/net-globals.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
 import { CHAT_GONE, goneStub } from './test-helpers/chat-gone.js';
 
@@ -55,7 +44,6 @@ const LIST = await import('../src/public/next/views/chat-list.js');
 // load through H's resolve hook (test-helpers/answer-modules.js).
 const { A } = await loadAnswerModules();
 const { formatUsdHonest } = await import('../src/public/next/shared/format-usd.js');
-const { fmtTokens } = await import('../src/public/next/shared/format.js');
 const { identitySlotClass } = await import('../src/public/next/shared/sidebar.js');
 const { ageWordsFor } = await import('../src/public/next/shared/age-ticker.js');
 const { renderViewHeader } = await import('../src/public/next/shared/text.js');
@@ -134,48 +122,32 @@ section('§0 the "What was read" record');
 section('§1 the page\'s words (views/chat/model.js)');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const base = { domainName: 'Articles', modelLabel: 'Flash Lite 3.5', price: { low: 0.00105, high: 0.0086 }, style: 'balanced', project: null };
-  ok(M.quietLineText(base) === 'Answers from your Articles pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer',
-    '★ the mockup\'s quiet line, from real inputs — a RANGE (v4.5.0 fix round, audit M1)', M.quietLineText(base));
-  ok(!/token/i.test(M.quietLineText(base)), 'no tokens in Simple\'s line');
-  ok(M.quietLineText({ ...base, modelPicked: true }).includes('runs on Flash Lite 3.5, your pick'), '★ a model picked in Pro is STATED (D1)');
-  ok(M.quietLineText({ ...base, style: 'comprehensive' }).endsWith(' · answers Long'), '★ a non-default length is stated ("answers Long")');
-  ok(M.quietLineText({ ...base, style: 'concise' }).endsWith(' · answers Short'), '…and "answers Short"');
-  ok(M.quietLineText({ ...base, project: 'my-app' }).endsWith(' · scoped to project my-app'), '★ a project scope is stated ("scoped to project my-app")');
-  ok(!/answers Balanced|scoped/.test(M.quietLineText(base)), 'the defaults are not stated (nothing to say)');
-  ok(M.quietLineText({ ...base, price: 'free' }).includes(' · free'), 'a free model says "free"');
-  ok(!/about|\$/.test(M.quietLineText({ ...base, price: null })), 'an unpublished price says no figure — never "$0"');
-  ok(M.quietLineText({ ...base, noModel: true }) === 'Answers from your Articles pages · add an API key to ask', 'with no key, the line says what to do');
-  // The typical-price RANGE is scripts/test-chat-fix-v450.js §M1's subject
-  // (the pricer, the tier, the rounding); here only its shape in the line.
-  ok(M.quietLineText({ ...base, price: { low: 0.002, high: 0.002 } }).endsWith(' · about $0.002 an answer'), 'both ends alike: one figure');
+  const base = { modelLabel: 'Flash Lite 3.5', modelPicked: false, style: 'balanced', project: null };
+  ok(M.optionsWords(base).length === 0, 'every option at its default: Options says nothing more');
+  ok(M.optionsWords({ ...base, modelPicked: true }).join() === 'Flash Lite 3.5', '★ a picked model is said on Options');
+  ok(M.optionsWords({ ...base, style: 'comprehensive' }).join() === 'Long' && M.optionsWords({ ...base, style: 'concise' }).join() === 'Short', '★ a length other than Balanced is said');
+  ok(M.optionsWords({ ...base, project: 'my-app' }).join() === 'project my-app', '★ a project is said');
+  ok(M.optionsWords({ modelLabel: 'Flash 3.7', modelPicked: true, style: 'concise', project: 'my-app' }).join(' · ') === 'Flash 3.7 · Short · project my-app', 'all three together, in Options\' order');
+  ok(M.askLineText({ modelLabel: 'Flash Lite 3.5' }) === '', 'nothing in the way: no line under the composer');
+  ok(M.askLineText({ noModel: true }) === 'Add an API key to ask', 'with no key, the line says what to do');
+  ok(M.askLineText({ missing: 'Flash Lite 3.5', modelLabel: 'Flash 3.7' }) === 'Flash Lite 3.5 is not available · Flash 3.7 answers', '★ the AI model is not served: both names');
   ok(M.typicalAnswerRange({ free: true }, () => 1) === 'free' && M.typicalAnswerRange(null, () => 1) === null && M.typicalAnswerRange({ input: 1, output: 1 }, () => null) === null,
     'free, no entry and an unpriceable model are told apart');
-  const rows = M.readRows({ intent: 'decision', pages: 23, pageChars: 41203, pageBudget: 60000, digests: 2, cataloguePages: 312, catalogueChars: 9000, catalogueBudget: 12000, catalogueCut: true });
-  ok(rows[0].what === 'Page text · asked as a decision · 2 long pages in part' && rows[0].ofBudget === '69% of 60,000', 'page text: intent in words, digests, % of the 60,000 budget', JSON.stringify(rows[0]));
-  ok(rows[1].what === 'Catalogue of titles · cut at its budget' && rows[1].ofBudget === '75% of 12,000', 'catalogue: % of the 12,000 budget, and a cut said', JSON.stringify(rows[1]));
-  ok(M.readRows(null) === null && M.readRows({ intent: 'x' }) === null, 'an answer with no record has no rows (nothing invented)');
-  ok(M.budgetPercent(1, 60000) === 1 && M.budgetPercent(0, 60000) === 0, 'a non-zero part is never "0%"');
-  ok(/^Read 19 pages\. A page that matched this question better than one of those did not fit the reading budget, so this answer was written without it\.$/.test(M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, budgetNotableReason: 'outranked', pages: 19 })),
-    'the budget sentence names the pages read and says what the budget cost (audit M2)', M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, budgetNotableReason: 'outranked', pages: 19 }));
-  ok(M.readLimitedSentence({ budgetLimited: false, pages: 3 }) === '', '…and is silent when everything fit');
-  ok(M.readLimitedSentence({ budgetLimited: true, budgetNotable: false, pages: 19 }) === '', '★ …and when only lower-ranked pages were left out (audit M2: no notice on nearly every answer)');
-  const s = M.proHeadSentence({ questions: 2, answers: 2, lastRead: { pages: 23 }, conversationId: 'a41f9e', project: 'my-app', startedAge: 'started 5 min ago', tokensText: '≈2.1k' });
-  ok(s === '2 questions and 2 answers, started 5 min ago; the last answer read 23 pages for project my-app. About 2.1k tokens of conversation go with the next question (id a41f…).',
-    'Pro\'s head, in sentences (v4.5.0 fix round, audit minor 6)', s);
-  ok(M.turnCountsText(1, 0) === '1 question · no answers yet', '"no answers yet"');
+  const s = M.nextQuestionLine({ modelLabel: 'Flash Lite 3.5', questions: 2, conversationId: 'a41f9e', startedAge: 'started 5 min ago', tokensText: '≈2.1k' });
+  ok(s === 'Runs on Flash Lite 3.5 · 2 questions · started 5 min ago · about 2.1k tokens of this conversation go with your next question', 'the line at the foot of Options', s);
+  ok(M.nextQuestionLine({ modelLabel: 'Flash Lite 3.5' }) === 'Runs on Flash Lite 3.5', 'a new conversation: the model alone');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
 // THE REAL THREAD PAINT, in a sandbox: renderThreadOnly and what it calls,
 // lifted from views/chat.js; the kit and the answer renderer imported real.
 // ═════════════════════════════════════════════════════════════════════════
-const DEPS = { simple: await chatThreadDeps({ pro: false }), pro: await chatThreadDeps({ pro: true }) };
+const DEPS = await chatThreadDeps();
 const OFFERABLE = { gemini: [
   { id: 'gemini-3.5-flash-lite', label: 'Flash Lite 3.5', input: 0.3, output: 2.5 },
   { id: 'gemini-3.7-flash', label: 'Flash 3.7', input: 0.75, output: 3.75 },
 ] };
-function paintThread(thread, pro, over = {}) {
+function paintThread(thread, over = {}) {
   const el = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
   const doc = { getElementById: (id) => (id === 'chat-thread' ? el : null), querySelector: () => null };
   const state = Object.assign({
@@ -184,7 +156,7 @@ function paintThread(thread, pro, over = {}) {
     offerable: OFFERABLE, availableProviders: ['gemini'], providerOnlyProviders: [], modelProvider: null,
     activeProvider: 'gemini', chatModel: null, models: { gemini: 'gemini-3.5-flash-lite' },
   }, over);
-  const D = pro ? DEPS.pro : DEPS.simple;
+  const D = DEPS;
   const src =
     'let myMountToken = 1;\nlet sendAbort = null, sendStream = null, lastRenderedConvId;\n' +
     extractConst(CHAT, 'THREAD_FOLLOW_SLACK_PX') + '\n' + extractConst(CHAT, 'MODEL_PICKER_ENABLED') + '\n' +
@@ -224,52 +196,33 @@ const FIXTURE = [
   { role: 'compile', html: '<div class="chat-compile-refusal" role="status">This conversation cannot be compiled: the domain is a read-only copy.</div>' },
 ];
 
-section('§2 NEVER-HIDE over the REAL thread paint, both modes');
+section('§2 the REAL thread paint: what is in sight under an answer, and what is not');
 {
-  const simple = paintThread(FIXTURE, false);
-  const pro = paintThread(FIXTURE, true);
-  const faults = pageParityFaults({ simpleTabs: { thread: simple }, proTabs: { thread: pro } });
-  ok(faults.length === 0, '★ every warning, cost, refusal and outcome Pro shows is visible in Simple (pageParityFaults)', faults.join('\n'));
-  const sw = words(simple);
-  ok(/Cost \$0\.0021/.test(sw), '★ Simple: each answer\'s cost in $');
-  ok(/This answer was cut off because it reached the response length limit/.test(sw), '★ Simple: the cut-off (MAX_TOKENS) note');
-  ok(/Requested Flash Lite 3\.5 — answered by Flash 3\.7\. You are billed for the model that answered\./.test(sw), '★ Simple: a PICKED model\'s fallback');
-  ok(/Flash Lite 3\.5 was not available — answered by Flash 3\.7\./.test(sw), '★ Simple: a fallback with NOTHING picked (the quiet line named Flash Lite 3.5)');
-  ok(/Gemini is having problems on its side right now/.test(sw) && /The stub provider is down/.test(sw), '★ Simple: a provider error, in full, with its detail');
-  ok(/One page was renamed to match an existing one\./.test(sw) && /Spent \$0\.0040/.test(sw), '★ Simple: Save to wiki\'s outcome, its warning and its spend');
-  ok(/cannot be compiled/.test(sw), '★ Simple: Save to wiki\'s refusal');
-  // Amendment 6 (ASK-16): the left-out line is ON the face (the read row's
-  // second line) in both modes, the uncounted words when the record has no count.
-  ok(/17 of the \d+ pages read, not quoted/.test(sw) && /A page that matched was left out for space/.test(sw), '★ Simple: a budget that cost this answer a page is said on the read row');
-  ok((simple.match(/data-ans-copy="\d+"/g) || []).length === 4, 'Simple: Copy on every answer (the action row)');
-  ok((simple.match(/data-ans-reask="\d+"/g) || []).length === 5, 'Simple: Ask again… on every answer and on the failure');
-  ok((simple.match(/data-src-row="\d"/g) || []).length === 4 && /class="answer-src-title"[^>]*>Analytical Engine</.test(simple), 'Simple: Sources as one-line rows, by title');
-  { const m = /in 14,280|What was read for this answer|3\.8 s|>concepts\/punched-card\.md<|answer-src-kind/.exec(simple);
-    ok(!m, '★ Simple has NO tokens, NO time, NO paths, NO kind column, NO read table', m && simple.slice(Math.max(0, m.index - 200), m.index + 60)); }
-  // Retired by name (Amendment 6 §5): "Simple: sources as page-title chips",
-  // "★ Pro: model · in / out / cached tokens · time, per answer" (tokens are
-  // the drawer's), "★ Pro: each source's page type and path" (no path on the
-  // face), "★ Pro: the "What was read" table, against the 60,000 and 12,000
-  // budgets" and "the table is drawn only for the answer that has a record"
-  // (the read table left the thread for the drawer).
-  const pw = words(pro);
-  ok(/Flash Lite 3\.5 · 3\.8 s · \$0\.0021/.test(pw), '★ Pro: the action row says model · time · cost (tokens are the drawer\'s)', pw.slice(0, 600));
-  ok(/class="answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity</.test(pro) && !/>concepts\/punched-card\.md</.test(pro), '★ Pro: each source\'s kind as a column, and no path on the face');
-  ok(!/data-kit-table="chat-read-/.test(pro) && !/data-kit-table="chat-read-/.test(simple), '★ the read table is in neither mode\'s thread (the drawer holds it)');
-
-  // THE GUARD CAN FIRE: a notice planted in Pro only is found.
-  const planted = pro.replace('</div></div>', '</div><div class="kit-notice kit-notice-attention" role="status"><p class="kit-notice-title">Planted only in Pro</p></div></div>');
-  ok(planted !== pro && pageParityFaults({ simpleTabs: { thread: simple }, proTabs: { thread: planted } }).some((f) => /Planted only in Pro/.test(f)),
-    'CONTROL: a protected notice only Pro draws IS reported (the parity guard is not blind)');
-  const dropCost = simple.replace(/<span class="answer-cost-fig" data-never-pro>[\s\S]*?<\/span>/g, '');
-  ok(pageParityFaults({ simpleTabs: { thread: dropCost }, proTabs: { thread: pro } }).length > 0,
-    'CONTROL: a Simple render that drops a cost IS reported');
+  const html = paintThread(FIXTURE);
+  const w = words(html);
+  ok(/Cost \$0\.0021/.test(w), '★ each answer\'s cost in $');
+  ok(/This answer was cut off because it reached the response length limit/.test(w), '★ the cut-off (MAX_TOKENS) note');
+  ok(/Requested Flash Lite 3\.5 — answered by Flash 3\.7\. You are billed for the model that answered\./.test(w), '★ a PICKED model\'s fallback');
+  ok(/Flash Lite 3\.5 was not available — answered by Flash 3\.7\./.test(w), '★ a fallback with NOTHING picked');
+  ok(/Gemini is having problems on its side right now/.test(w) && /The stub provider is down/.test(w), '★ a provider error, in full, with its detail');
+  ok(/One page was renamed to match an existing one\./.test(w) && /Spent \$0\.0040/.test(w), '★ Save to wiki\'s outcome, its warning and its spend');
+  ok(/cannot be compiled/.test(w), '★ Save to wiki\'s refusal');
+  ok(/data-left-out data-never-pro>A page that matched was left out for space</.test(html), '★ a page left out for space is said under the answer');
+  ok((html.match(/data-ans-copy="\d+"/g) || []).length === 4, 'Copy on every answer');
+  ok((html.match(/data-ans-reask="\d+"/g) || []).length === 5, 'Ask again… on every answer and on the failure');
+  ok((html.match(/<button[^>]*id="ans-read-\d+"[^>]*data-ans-read="\d+"/g) || []).length === 4, '★ "What it read ›" on every answer, never on the failure');
+  ok((html.match(/<button type="button" class="btn btn-secondary[^>]* data-src-row="\d"/g) || []).length === 4 && /class="answer-src-title"[^>]*>Analytical Engine</.test(html), 'the cited pages are chips, by title');
+  { const m = /in 14,280|3\.8 s|>concepts\/punched-card\.md<|kit-table|of the \d+ pages read/.exec(html);
+    ok(!m, '★ no tokens, no time, no path, no table and no count of pages read on the face (the drawer has them)', m && html.slice(Math.max(0, m.index - 200), m.index + 60)); }
+  const other = words(paintThread([FIXTURE[0], Object.assign({}, FIXTURE[1], { model: 'gemini-3.7-flash' })], { quietModelId: 'gemini-3.5-flash-lite' }));
+  ok(/Cost \$0\.0021 · answered by Flash 3\.7/.test(other), '★ an answer by another model than Ask is set to names it', other.slice(-200));
+  ok(!/answered by/.test(words(paintThread(FIXTURE.slice(0, 2), { quietModelId: 'gemini-3.5-flash-lite' }))), '…and by the model Ask is set to: nothing to say');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§3 the head, both modes (the REAL renderMain)');
+section('§3 the head (the REAL renderMain)');
 // ═════════════════════════════════════════════════════════════════════════
-function paintMain(over = {}, pro = false) {
+function paintMain(over = {}) {
   const state = Object.assign({
     booted: true, loadError: null,
     domains: [{ slug: 'articles', displayName: 'Articles', pageCount: 23, identitySlot: 4 }],
@@ -281,39 +234,29 @@ function paintMain(over = {}, pro = false) {
   const src = 'let myMountToken = 1;\n' +
     ['COMPILE_MIN_USER_MESSAGES', 'CHAT_INFO', 'PROMPT_HISTORY_MESSAGES'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
     ['renderCompileButtonHtml', 'compileTurnCounts', 'compileCaptionText', 'compileControlHtml', 'activeConversationRow',
-      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'questionLineFor', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
+      'chatHeadTitle', 'questionLineFor', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn renderMain;';
   new Function('document', 'state', 'isCurrentMount', 'setMain', 'escapeHtml', 'icon', 'renderViewHeader', 'gatedLoader', 'bootGate',
     'emptyCard', 'navigate', 'renderComposerHtml', 'wireComposer', 'renderThreadOnly', 'tickAgesNow', 'startCompile',
     'reportAsyncActionFailure', 'onThreadCitationClick', 'identitySlotClass', 'ageWordsFor', 'explainerHtml',
-    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', 'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts', src)(
+    'chatHeadHtml', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts', src)(
     { getElementById: () => null }, state, () => true, (h) => { html = h; }, esc, icon, renderViewHeader, () => '', null,
     () => '', () => {}, () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0, () => {}, () => {}, () => {},
-    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, M.proHeadSentence, fmtTokens, M.proHeadLine, BTN.infoTip, SAVE.saveTriggerHtml, null, null, () => {})(1);
+    identitySlotClass, ageWordsFor, explainerHtml, P.chatHeadHtml, BTN.infoTip, SAVE.saveTriggerHtml, null, null, () => {})(1);
   return html;
 }
 {
   const NOKEY = { compileKeyAttrs: ' disabled aria-disabled="true" aria-describedby="chat-compile-runline"',
     compileKeyLineHtml: '<p class="ai-run" role="note" id="chat-compile-runline">Save to wiki needs an API key · Add a key</p>' };
   for (const fx of [{}, NOKEY]) {
-    const s = paintMain(fx, false);
-    const p = paintMain(fx, true);
-    const f = pageParityFaults({ simpleTabs: { head: s }, proTabs: { head: p } });
-    ok(f.length === 0, '★ head parity' + (fx.compileKeyLineHtml ? ' (no key: the run line is never Pro-only)' : ''), f.join('\n'));
-    // Amendment 6 (ASK-2): retired by name — "Simple: Save to wiki, a paid
-    // action's button" (the .btn-ai pill). Save ▾ is a kit secondary that opens
-    // the menu; no key is said INSIDE the menu (scripts/test-ask-save-menu.js).
+    const s = paintMain(fx);
+    // Amendment 6 (ASK-2): Save ▾ is a kit secondary that opens the menu; no key
+    // is said INSIDE the menu (scripts/test-ask-save-menu.js).
     ok(/id="chat-compile-btn"[^>]*data-save-trigger/.test(s) && /data-kit-btn="secondary"[^>]*id="chat-compile-btn"|id="chat-compile-btn"[^>]*data-kit-btn="secondary"/.test(s) && !/btn-ai/.test(s),
-      'Simple: Save ▾, a kit secondary button (no .btn-ai pill)');
+      'Save ▾, a kit secondary button (no .btn-ai pill)');
   }
-  const s = paintMain({}, false);
-  const p = paintMain({}, true);
-  ok(/class="kit-op-title"[^>]*>How do retries usually fail\?</.test(s) && /<span>Articles<\/span>/.test(s), 'Simple: the title and the domain');
-  // ASK-14: retired by name — "★ Pro adds its status in SENTENCES (counts,
-  // about, token estimate; audit minor 6)". Pro's ONE meta line in plain words.
-  ok(!/kit-op-status/.test(s) && /class="kit-op-status">1 question · [^<]*· about [^<]+ tokens of this conversation go with your next question</.test(p) &&
-    !/last answer read|\(id /.test((/class="kit-op-status">[^<]*/.exec(p) || [''])[0]),
-    '★ Pro adds ONE meta line: questions · started · tokens (no "last answer read", no id)', (/class="kit-op-status">[^<]*/.exec(p) || [''])[0]);
+  const s = paintMain({});
+  ok(/class="kit-op-title"[^>]*>How do retries usually fail\?</.test(s) && !/kit-op-kicker|kit-op-status/.test(s), '★ the head is the title: no domain line (the composer names it), no line of figures (Options has it)');
   ok(/data-explainer="chat\.page"/.test(s) && /data-kit-tip-more[^>]*data-ask-more|data-ask-more[^>]*data-kit-tip-more/.test(s) && /data-tip-bound/.test(s),
     '★ Ask\'s ⓘ after the title: the kit toggletip with "More about Ask ›", kept in the column (data-tip-bound)');
 }
@@ -328,140 +271,132 @@ function composer(over = {}) {
     domains: [{ slug: 'articles', displayName: 'Articles' }], activeDomain: 'articles',
     offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' },
   }, over);
-  const D = DEPS.simple;
-  return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
+  const D = DEPS;
+  return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'askLineText', 'optionsWords', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
     'modelDisplayLabel', 'providerDisplayLabel', 'button',
-    ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'renderComposerHtml'].map((n) => extract(CHAT, n)).join('\n') +
-    '\nreturn { renderComposerHtml, composerQuietText, nextAnswerModel };')(
-    esc, icon, state, P.quietLineHtml, M.quietLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel, D.lifted.modelDisplayLabel, (p) => p, BTN.button);
+    ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'composerOptionsWords', 'renderComposerHtml'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn { renderComposerHtml, composerQuietText, composerOptionsWords, nextAnswerModel };')(
+    esc, icon, state, P.quietLineHtml, M.askLineText, M.optionsWords, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel, D.lifted.modelDisplayLabel, (p) => p, BTN.button);
 }
 {
   const c = composer();
   const html = c.renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
   ok(/id="chat-input"/.test(html) && /id="chat-send-btn"/.test(html) && /id="chat-composer-pickers"/.test(html), 'the text box, Send and the picker host');
-  // Amendment 6 (ASK-9): re-pointed — the price left the quiet line for the
-  // ONE paid Ask button, the same estimate (retired by name: "★ the quiet
-  // line under the composer, from the REAL model resolution" with its price).
-  ok(/<p class="chp-quiet" id="chat-quiet-line">Answers from your Articles pages · runs on Flash Lite 3\.5<\/p>/.test(html) &&
-    !/\$/.test((/<p class="chp-quiet"[^>]*>[^<]*/.exec(html) || [''])[0]),
-    '★ the quiet line under the composer, from the REAL model resolution, with no price', html.slice(html.indexOf('chp-quiet') - 10));
+  ok(/<p class="chp-quiet" id="chat-quiet-line" hidden><\/p>/.test(html), '★ nothing stands in the way: the line under the composer is empty and hidden');
+  ok(/id="chat-options" role="group" aria-label="Options for your next question" hidden/.test(html), 'Options\' panel is there, shut');
   ok(/data-kit-btn="primary"[^>]*data-kit-cost="≈ \$0\.0010–\$0\.0086"[^>]*id="chat-send-btn"|id="chat-send-btn"[^>]*data-kit-cost="≈ \$0\.0010–\$0\.0086"/.test(html.replace(/ id="chat-send-btn"/, ' id="chat-send-btn"')) || /data-kit-cost="≈ \$0\.0010–\$0\.0086"/.test(html) && /id="chat-send-btn"/.test(html),
     '★ the composer\'s ONE paid primary "Ask | ≈ $0.0010–$0.0086" carries that estimate');
   ok(!/cost varies with response length/.test(html), 'the old hint is gone');
-  ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerQuietText() === 'Answers from your Articles pages · runs on Flash 3.7, your pick' &&
+  ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerOptionsWords().join() === 'Flash 3.7' &&
     /data-kit-cost="≈ \$0\.0019–\$0\.02"/.test(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' })),
-    '★ a model picked in Pro is said in Simple, with ITS price on the Ask button');
-  ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerQuietText().endsWith('· answers Long · scoped to project my-app'),
-    '★ length and project scope set in Pro are said in Simple');
-  ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText().includes('runs on Flash 3.7 (Flash Lite 3.5 is not available)'),
+    '★ a picked model is said on Options, with ITS price on the Ask button');
+  ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerOptionsWords().join(' · ') === 'Long · project my-app',
+    '★ a length and a project that are set are said on Options');
+  ok(composer().composerOptionsWords().length === 0, 'nothing set: Options alone');
+  ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText() === 'Flash Lite 3.5 is not available · Flash 3.7 answers',
     '★ a build model serving as the FALLBACK is said, both names');
-  ok(composer({ availableProviders: [] }).composerQuietText().includes('add an API key to ask'), 'no key: the line says what to do');
+  ok(composer({ availableProviders: [] }).composerQuietText() === 'Add an API key to ask', 'no key: the line says what to do');
   const gone = composer({ buildLiveMissing: true }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
-  ok(/chat-composer-notice/.test(gone) && !/isPro/.test(extract(CHAT, 'renderComposerHtml')), '★ the model-gone notice is drawn by code that never asks the mode');
+  ok(/chat-composer-notice/.test(gone), '★ the model-gone notice is drawn above the text box');
 
-  // The pickers: Simple draws the DOMAIN only; Pro adds project, length, model.
-  const pickers = (pro) => {
-    const host = { innerHTML: '' };
+  // The pickers: the domain and Options; the model, the length and the project
+  // are in Options' panel, drawn only while it is open.
+  const pickers = (optionsOpen, words = []) => {
+    const hosts = {};
     const called = [];
+    const el = (id) => (hosts[id] || (hosts[id] = { innerHTML: '', hidden: false, addEventListener() {} }));
     new Function('document', 'closeAllListboxes', 'pendingListboxes', 'composerShowsModelPicker', 'renderDomainPickerHtml',
       'projectPickerHtml', 'lengthSegmentedHtml', 'renderModelDropdownHtml', 'mountListbox', 'state', 'identitySlotClass',
-      'decoratePill', 'isPro', 'wireSegmented', 'patchQuietLine', 'STYLE_ORDER', 'LS_STYLE', 'localStorage', 'domainLbApi', 'projectLbApi',
+      'decoratePill', 'wireSegmented', 'patchQuietLine', 'STYLE_ORDER', 'LS_STYLE', 'localStorage', 'domainLbApi', 'projectLbApi',
+      'optionsButtonHtml', 'optionsPanelHtml', 'optionsProjectHtml', 'composerOptionsWords', 'nextQuestionText', 'setOptionsOpen',
       extract(CHAT, 'renderComposerPickers') + '\nreturn renderComposerPickers;')(
-      { getElementById: () => host }, () => {}, [], () => true,
+      { getElementById: el }, () => {}, [], () => true,
       () => { called.push('domain'); return '<b data-p="domain"></b>'; },
       () => { called.push('project'); return '<b data-p="project"></b>'; },
-      (s) => { called.push('length:' + s); return P.lengthSegmentedHtml(s); },
+      (x) => { called.push('length:' + x); return P.lengthSegmentedHtml(x); },
       () => { called.push('model'); return '<b data-p="model"></b>'; },
-      () => ({}), { domains: [], activeDomain: 'articles', responseStyle: 'balanced' }, identitySlotClass, () => {},
-      () => pro, () => {}, () => { called.push('quiet'); }, ['concise', 'balanced', 'comprehensive'], 'k', { setItem() {} }, null, null)();
-    return { called, html: host.innerHTML };
+      () => ({}), { domains: [], activeDomain: 'articles', responseStyle: 'balanced', optionsOpen }, identitySlotClass, () => {},
+      () => {}, () => { called.push('line'); }, ['concise', 'balanced', 'comprehensive'], 'k', { setItem() {} }, null, null,
+      P.optionsButtonHtml, P.optionsPanelHtml, P.optionsProjectHtml, () => words, () => 'Runs on Flash Lite 3.5', () => {})();
+    return { called, row: hosts['chat-composer-pickers'].innerHTML, panel: hosts['chat-options'] };
   };
-  const sp = pickers(false);
-  ok(JSON.stringify(sp.called) === '["domain","quiet"]', '★ Simple\'s composer: ONE picker, the domain (and the quiet line restated)', JSON.stringify(sp.called));
-  const pp = pickers(true);
-  ok(JSON.stringify(pp.called) === '["domain","project","length:balanced","model","quiet"]', '★ Pro adds the project scope, the length and the model', JSON.stringify(pp.called));
-  ok(/role="radiogroup"[^>]*>.*>Short<.*>Balanced<.*>Long</.test(pp.html), 'Pro\'s length is a kit segmented: Short · Balanced · Long');
+  const shut = pickers(false);
+  ok(JSON.stringify(shut.called) === '["domain","line"]' && shut.panel.hidden === true && shut.panel.innerHTML === '', '★ shut: the domain and Options, and an empty panel', JSON.stringify(shut.called));
+  ok(/id="chat-options-btn"[^>]*aria-expanded="false"[^>]*aria-controls="chat-options"[^>]*><span>Options</.test(shut.row), 'Options is a kit button that says it is shut');
+  ok(/><span>Options · Flash 3\.7 · Long</.test(pickers(false, ['Flash 3.7', 'Long']).row), '★ what is not at its default is on the button while the panel is shut');
+  const open = pickers(true);
+  ok(['model', 'length:balanced', 'project'].every((x) => open.called.includes(x)) && open.panel.hidden === false && /aria-expanded="true"/.test(open.row), '★ open: the model, the length and the project', JSON.stringify(open.called));
+  ok(/role="radiogroup"[^>]*>.*>Short<.*>Balanced<.*>Long</.test(open.panel.innerHTML) && /id="chat-next-line">Runs on Flash Lite 3\.5</.test(open.panel.innerHTML), 'the length is a kit segmented, and the line at the foot says what goes with the question');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§5 the list, both modes');
+section('§5 the list');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const ctx = (pro, extra = {}) => Object.assign({
+  const ctx = (extra = {}) => Object.assign({
     domains: [{ slug: 'articles', displayName: 'Articles', identitySlot: 4 }], activeDomain: 'articles', activeConversationId: null,
     conversations: [{ id: 'a', domain: 'articles', title: 'How do retries usually fail?', messageCount: 4, createdAt: '2026-11-28T10:00:00.000Z' }],
-    selectMode: false, selectedKeys: new Set(), now: Date.parse('2026-11-28T10:05:00.000Z'), pro, total: 1,
+    selectMode: false, selectedKeys: new Set(), now: Date.parse('2026-11-28T10:05:00.000Z'), total: 1,
   }, extra);
-  for (const notice of [null, { text: 'Could not delete 1 conversation: it is in use.', tone: 'error' }, { text: 'Deleted 2 conversations.', tone: 'ok' }]) {
-    const s = LIST.conversationPaneHtml(ctx(false, { bulkNotice: notice }));
-    const p = LIST.conversationPaneHtml(ctx(true, { bulkNotice: notice }));
-    const f = pageParityFaults({ simpleTabs: { list: s }, proTabs: { list: p } });
-    ok(f.length === 0, '★ list parity' + (notice ? ' (' + notice.text + ')' : ''), f.join('\n'));
-    if (notice) ok(words(s).includes(notice.text), '…and Simple shows the delete\'s outcome or refusal');
+  for (const n of [{ text: 'Could not delete 1 conversation: it is in use.', tone: 'error' }, { text: 'Deleted 2 conversations.', tone: 'ok' }]) {
+    ok(words(LIST.conversationPaneHtml(ctx({ bulkNotice: n }))).includes(n.text), '★ a delete\'s outcome or refusal is said (' + n.text + ')');
   }
-  const s = LIST.conversationPaneHtml(ctx(false));
-  const p = LIST.conversationPaneHtml(ctx(true));
-  ok(/data-conv-delete="a"/.test(s), '★ Simple: delete on the row');
-  ok(!/4 messages|chat-select-btn|chat-domain-filter-host/.test(s) && /4 messages/.test(p) && /chat-select-btn/.test(p) && /chat-domain-filter-host/.test(p),
-    '★ Pro adds the count, the "From" filter and Select');
-  ok(/5 min ago/.test(s) && /<span class="cur-sb-event">Articles<\/span>/.test(s), 'Simple: the age and the domain\'s name');
+  const s = LIST.conversationPaneHtml(ctx());
+  ok(/data-conv-delete="a"/.test(s), '★ delete on the row');
+  ok(!/chat-select-btn|chat-domain-filter-host|cur-sb-meta|cur-sb-event/.test(s), '★ a row is its title: no age, domain, count or filter drawn');
+  ok(/<span class="visually-hidden">Articles · started 5 min ago · 4 messages \(started 2026-11-28 /.test(s), 'a screen reader hears the domain, the age and the count', s);
+  const t = LIST.conversationPaneHtml(ctx({ tools: true }));
+  ok(/id="chat-list-head"/.test(t) && /chat-select-btn/.test(t) && /chat-domain-filter-host/.test(t) && />1<\/span>/.test(t), '★ the filter by domain, the count and Select stand behind one button');
+  const shown = (st) => new Function('state', extract(CHAT, 'listToolsShown') + '\nreturn listToolsShown();')(st);
+  ok(!shown({}) && shown({ listTools: true }) && shown({ domainFilter: 'articles' }) && shown({ selectMode: true }), '★ a filter or a selection in use is always in sight');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§6 the empty state');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const html = paintThread([], false);
+  const html = paintThread([]);
   ok(/<p class="chp-empty-lede" id="chat-empty-lede">Ask your Articles pages anything \(23 pages\)\. Each answer numbers the pages it cites: press a number to open that page\.<\/p>/.test(html),
     '★ ONE sentence, with the domain and its live page count', html);
   ok(/data-chat-example="What are the main ideas in my Articles pages\?"/.test(html), '★ an example question that fills the composer');
-  ok(html === paintThread([], true), 'the same in both modes');
-  const stopped = paintThread([], false, { cancelNotice: { text: 'Stopped. Nothing was charged.' } });
+  const stopped = paintThread([], { cancelNotice: { text: 'Stopped. Nothing was charged.' } });
   ok(/Stopped\. Nothing was charged\./.test(stopped), 'a stopped first question is still said on the empty thread');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§7 the reasoning stream is Pro detail');
+section('§7 the reasoning stays shut until it is asked for');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const slot = (pro, rec) => new Function('escapeHtml', 'formatDurationMs', 'isPro', 'progressRingHtml',
+  const slot = (rec) => new Function('escapeHtml', 'formatDurationMs', 'progressRingHtml',
     'let sendStream = ' + JSON.stringify(rec) + ';\n' +
     [extractConst(CHAT, 'STREAM_TAIL_LINES'), extractConst(CHAT, 'STREAM_TAIL_CHARS')].join('\n') + '\n' +
     ['reasoningTailText', 'streamSlotHtml', 'streamShapeKey'].map((n) => extract(CHAT, n)).join('\n') +
-    '\nreturn { html: streamSlotHtml(4000), key: streamShapeKey() };')(esc, (ms) => Math.round(ms / 1000) + 's', () => pro, () => '<ring>');
-  const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: 'Two computers', reasoningView: 'tail' };
-  const s = slot(false, rec);
-  const p = slot(true, rec);
-  ok(!/First I look/.test(s.html) && !/chat-stream-toggle/.test(s.html), '★ Simple draws no reasoning and no reasoning toggle');
-  ok(/Thought for/.test(s.html) && /chat-think-elapsed/.test(s.html) && /Two computers/.test(s.html), '…but keeps the title, the clock and the streamed answer');
-  ok(/First I look/.test(p.html) && /chat-stream-toggle/.test(p.html), '★ Pro draws the reasoning stream where it exists');
-  ok(s.key !== p.key, 'the stream\'s shape key follows the mode, so a Pro toggle mid-stream repaints the slot');
+    '\nreturn streamSlotHtml(4000);')(esc, (ms) => Math.round(ms / 1000) + 's', () => '<ring>');
+  const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: '', reasoningView: 'hidden' };
+  ok(/reasoningView: 'hidden',/.test(stripJs(extract(CHAT, 'sendCurrentMessage'))), 'SOURCE: a turn starts with the reasoning shut');
+  const shut = slot(rec);
+  ok(!/First I look/.test(shut) && /Thinking…/.test(shut) && /chat-think-elapsed/.test(shut) && /data-stream-view="tail"[^>]*aria-expanded="false"[^>]*>Show reasoning</.test(shut), '★ shut: the title, the clock and "Show reasoning"');
+  ok(/First I look/.test(slot({ ...rec, reasoningView: 'tail' })) && />Show all</.test(slot({ ...rec, reasoningView: 'tail' })), 'one press: the last lines, and "Show all"');
+  ok(/data-stream-view="hidden"[^>]*>Hide reasoning</.test(slot({ ...rec, reasoningView: 'full' })), '…and "Hide reasoning" from the whole of it');
+  const answering = slot({ ...rec, content: 'Two computers' });
+  ok(!/First I look/.test(answering) && /Thought for/.test(answering) && /Two computers/.test(answering) && />Show reasoning</.test(answering), 'while the answer streams it stays shut, one press away');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§8 every task finishes in Simple; the task code never asks the mode');
+section('§8 one version: nothing in Ask asks which mode is on; every task has its control');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const blind = ['sendCurrentMessage', 'cancelCurrentSend', 'startCompile', 'runCompile', 'buildCompileConfirmCopy',
-    'deleteConversationRow', 'deleteSelectedConversations', 'selectConversation', 'switchDomain', 'startNewChat',
-    'openWikiReader', 'copyMessageText', 'reaskMessage', 'scheduleConversationSearch', 'renderComposerHtml', 'cancelNoticeHtml',
-    'buildCompileOutcomeHtml', 'renderSidebar'];
-  const asks = blind.filter((n) => /\bisPro\(/.test(stripJs(extract(CHAT, n))));
-  ok(asks.length === 0, '★ ask, follow up, stop, change domain, read a source, copy, ask again, save to wiki, delete, search: none asks which mode is on', asks.join(', '));
+  const dir = join(ROOT, 'src/public/next/views');
+  const mine = ['chat.js', 'chat-list.js', 'chat.css', 'chat-list.css', ...readdirSync(join(dir, 'chat')).map((f) => 'chat/' + f)];
+  const asks = mine.filter((f) => /\bisPro\b|onProChange|shared\/pro\.js|data-pro\b|data-detail|uiDetail/.test(readFileSync(join(dir, f), 'utf8')));
+  ok(asks.length === 0, '★ no file of Ask reads the switch (' + mine.length + ' files)', asks.join(', '));
   const sidebar = extract(CHAT, 'renderSidebar');
-  ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New conversation and search are drawn by code with no mode branch');
-  ok(/data-src-row=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a Sources row opens its page in both modes (data-src-row)');
+  ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New conversation and search');
+  ok(/data-src-row=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a cited page opens its page (data-src-row)');
   const del = extract(CHAT, 'deleteConversationRow');
-  ok(/confirmThen\(/.test(del), 'delete asks its confirm (the same in both modes)');
+  ok(/confirmThen\(/.test(del), 'delete asks its confirm ');
   const start = extract(CHAT, 'startCompile');
-  ok(/confirmThen\(/.test(start) && /\/api\/compile\/estimate/.test(start), 'Save to wiki estimates and confirms its cost first (both modes)');
-  const lifted = /\bisPro\(\)/g;
-  const where = [...CHAT.matchAll(/\n(?:async\s+)?function ([A-Za-z0-9_]+)\s*\(/g)].map((m) => m[1])
-    .filter((n) => { try { return lifted.test(stripJs(extract(CHAT, n))); } finally { lifted.lastIndex = 0; } });
-  // Amendment 6: two paint helpers join the list — answerCostLineHtml (the
-  // full-screen panel's cost foot) and answerBodyDeps (the drawer's Pro rows).
-  ok(JSON.stringify(where.sort()) === JSON.stringify(['answerBodyDeps', 'answerCostLineHtml', 'chatHeadModel', 'conversationPaneBody', 'listCtx', 'renderComposerPickers', 'renderMain', 'renderThreadOnly', 'streamShapeKey', 'streamSlotHtml'].sort()),
-    '★ the mode is asked ONLY by the paint functions (the list of them is pinned)', where.join(', '));
+  ok(/confirmThen\(/.test(start) && /\/api\/compile\/estimate/.test(start), 'Save to wiki estimates and confirms its cost first');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -481,27 +416,27 @@ section('§9 THE KIT GUARD — the page\'s own classes are layout only');
   // `cur-sb-dot` (Constellation, the map's head line "· in ● Fermentation"):
   // the ONE identity dot every view draws for a domain (continuity by
   // identity), the same class objectPage writes — not a page-private part.
-  const stray = [...new Set(literal.filter((c) => !/^chp-/.test(c) && !/^btn(-|$)/.test(c) && c !== 'cur-sb-dot'))];
+  const stray = [...new Set(literal.filter((c) => !/^chp-/.test(c) && !/^btn(-|$)/.test(c) && c !== 'cur-sb-dot' && c !== 'chat-project-host'))]; // the host views/chat.js fills with the project control
   ok(stray.length === 0, 'page.js writes no class outside its layout set and the buttons (kit parts come from the kit\'s calls)', stray.join(', '));
   const css = readFileSync(join(dir, 'chat-page.css'), 'utf8');
   ok(!/(^|[\s,}])\.(?:kit|cur|chat)-/m.test(css), 'chat-page.css restyles no kit-, cur- or chat- class');
   const model = readFileSync(join(dir, 'model.js'), 'utf8');
   ok(!/document|window|class="/.test(model), 'model.js is DOM-free and draws no markup');
-  const rendered = paintThread(FIXTURE, true) + paintThread(FIXTURE, false) + paintMain({}, true) + paintThread([], false)
+  const rendered = paintThread(FIXTURE) + paintMain({}) + paintThread([])
     + P.lengthSegmentedHtml('balanced') + P.quietLineHtml('x');
   const pageOnly = rendered.replace(/<div class="composer-stub"><\/div>/g, '');
   const KNOWN = /^(kit-|chp-|btn|visually-hidden$|is-|lb|cur-sb-dot|page-chip|answer-|chat-|tx-|ai-run|xp)/;
   const classes = [...new Set([...pageOnly.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)))];
   const odd = classes.filter((c) => !KNOWN.test(c));
   ok(odd.length === 0, 'the rendered page uses only kit, chp- layout, button, answer and the view\'s own message classes (' + classes.length + ' checked)', odd.join(', '));
-  ok(/from '\.\.\/\.\.\/shared\/(object-page|table|notice|tabs)\.js'/.test(page), 'page.js composes the kit\'s parts (page anatomy, table, notice, segmented)');
-  const usdOk = !/toFixed\(/.test(page + model) || /secondsText/.test(page);
+  ok(/from '\.\.\/\.\.\/shared\/(object-page|notice|tabs|button)\.js'/.test(page), 'page.js composes the kit\'s parts (page anatomy, notice, segmented, button)');
+  const usdOk = !/toFixed\(/.test(page + model);
   ok(usdOk && /formatUsdTypical/.test(model) && /from '\.\.\/\.\.\/shared\/format-usd\.js'/.test(model) && /fmtCount/.test(page),
-    'every figure goes through shared/format.js / format-usd.js (the one toFixed is the seconds figure)');
+    'every figure goes through shared/format.js / format-usd.js');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§10 the Pro switch keeps the draft and never leaves focus on <body>');
+section('§10 a repaint of the page keeps the draft and never leaves focus on <body>');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const run = (focusedId, focusInView = true) => {
@@ -512,9 +447,9 @@ section('§10 the Pro switch keeps the draft and never leaves focus on <body>');
     const doc = { body, activeElement: focusedId ? other : body,
       getElementById: (id) => (id === 'chat-input' ? ta : id === 'view-root' ? { contains: () => focusInView } : (id === focusedId && !doc.removed ? other : null)) };
     let painted = 0;
-    new Function('document', 'isCurrentMount', 'closeAllListboxes', 'renderShell', 'autosize',
-      extract(CHAT, 'onChatProChange') + '\n' + extract(CHAT, 'renderShellKeepingComposer') + '\nreturn onChatProChange;')(
-      doc, () => true, () => {}, () => {
+    new Function('document', 'isCurrentMount', 'renderShell', 'autosize',
+      extract(CHAT, 'renderShellKeepingComposer') + '\nreturn renderShellKeepingComposer;')(
+      doc, () => true, () => {
         painted++;
         // A repaint replaces the text box and drops focus to <body>.
         ta = Object.assign({}, ta, { value: '', selectionStart: 0, selectionEnd: 0, focus() { doc.activeElement = this; } });
@@ -524,12 +459,12 @@ section('§10 the Pro switch keeps the draft and never leaves focus on <body>');
     return { doc, ta: doc.getElementById('chat-input'), painted };
   };
   const a = run('chat-input');
-  ok(a.painted === 1 && a.ta.value === 'half a question' && a.ta.selectionStart === 4, '★ a press repaints at once, and the draft and caret survive');
+  ok(a.painted === 1 && a.ta.value === 'half a question' && a.ta.selectionStart === 4, '★ the draft and caret survive');
   ok(a.doc.activeElement && a.doc.activeElement.id === 'chat-input', '…and focus is back in the composer, not on <body>');
   const b = run('chat-save');
   ok(b.doc.activeElement.id === 'chat-save', 'a control that still exists gets focus back');
   const c = run('gone-control');
-  ok(c.doc.activeElement.id === 'chat-input', '★ a control the new layout does not draw hands focus to the composer — never <body>');
+  ok(c.doc.activeElement.id === 'chat-input', '★ a control the repaint does not draw hands focus to the composer — never <body>');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -625,7 +560,7 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
 // ═════════════════════════════════════════════════════════════════════════
 {
   const LITE = OFFERABLE.gemini[0];
-  const price = (entry, provider) => (u) => DEPS.simple.lifted.messageCostUsd({ model: entry.id, usage: u },
+  const price = (entry, provider) => (u) => DEPS.lifted.messageCostUsd({ model: entry.id, usage: u },
     { offerable: { gemini: [entry], anthropic: [], openrouter: [] }, availableProviders: ['gemini'] });
   const full = (u) => Object.assign({ cachedReadTokens: 0, cacheWriteTokens: 0 }, u);
   const p1 = price(LITE);
@@ -643,14 +578,14 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
   ok(M.twoStepAnswerRange({ free: true }, p1, { planned: true }) === 'free' && M.twoStepAnswerRange(null, p1, { planned: true }) === null && M.twoStepAnswerRange(LITE, () => null, { planned: true }) === null, 'free → "free"; no entry or no price → null (never "$0")');
   // Anthropic: the stable card block is written to the cache at 1.25x (the HIGH end only)
   const HAIKU = { id: 'claude-haiku-4-5', label: 'Haiku 4.5', input: 1, output: 5 };
-  const pa = (u) => DEPS.simple.lifted.messageCostUsd({ model: HAIKU.id, usage: u }, { offerable: { gemini: [], anthropic: [Object.assign({ provider: 'anthropic' }, HAIKU)], openrouter: [] }, availableProviders: ['anthropic'] });
+  const pa = (u) => DEPS.lifted.messageCostUsd({ model: HAIKU.id, usage: u }, { offerable: { gemini: [], anthropic: [Object.assign({ provider: 'anthropic' }, HAIKU)], openrouter: [] }, availableProviders: ['anthropic'] });
   const aHi = M.twoStepAnswerRange(HAIKU, pa, { planned: true, provider: 'anthropic' });
   const aHiPlain = M.twoStepAnswerRange(HAIKU, pa, { planned: true, provider: 'gemini' });
   ok(aHi.high > aHiPlain.high - 1 && Math.abs(aHi.high - (pa(full(M.TYPICAL_PLAN_RANGE.highCached)) + pa(full(M.TYPICAL_ANSWER_RANGE.high)))) < 1e-12 && aHi.low === aHiPlain.low,
     'Anthropic: the high end prices the stable card block at the cache-write rate (10,200 in + 6,800 written); the low end is unchanged', JSON.stringify({ aHi, aHiPlain }));
   // each call priced SEPARATELY by the tier-aware pricer: a tiered model under 100k per call is NOT priced as one 100k+ call
   const TIERED = { id: 'claude-haiku-5-5', label: 'Haiku 5.5', input: 0.1, output: 0.5, priceTierThresholdTokens: 100000, priceAbove: { input: 0.5, output: 2.5 } };
-  const pt = (u) => DEPS.simple.lifted.messageCostUsd({ model: TIERED.id, usage: u }, { offerable: { gemini: [], anthropic: [Object.assign({ provider: 'anthropic' }, TIERED)], openrouter: [] }, availableProviders: ['anthropic'] });
+  const pt = (u) => DEPS.lifted.messageCostUsd({ model: TIERED.id, usage: u }, { offerable: { gemini: [], anthropic: [Object.assign({ provider: 'anthropic' }, TIERED)], openrouter: [] }, availableProviders: ['anthropic'] });
   const tr = M.twoStepAnswerRange(TIERED, pt, { planned: true, provider: 'anthropic' });
   const merged = pt({ inputTokens: 17000 + 22000, outputTokens: 2800, cachedReadTokens: 0, cacheWriteTokens: 0 });
   ok(Math.abs(tr.high - (pt(full(M.TYPICAL_PLAN_RANGE.highCached)) + pt(full(M.TYPICAL_ANSWER_RANGE.high)))) < 1e-12 && tr.high > 0, 'a TIERED model: each call priced on its own prompt (summing tokens first would price one call: ' + merged + ')');
@@ -678,7 +613,7 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
     !/title=|aria-description/.test(BTN.button({ kind: 'primary', label: 'Ask', paid: { usd: 0.01 } })), 'shared/button.js: `title` is escaped and doubled as aria-description; without it the markup is byte-identical');
   // Ask again's per-model rows say the same two-step range
   {
-    const D = DEPS.simple;
+    const D = DEPS;
     const state = { offerable: OFFERABLE, availableProviders: ['gemini'], domains: [{ slug: 'articles', planned: true }], activeDomain: 'articles' };
     const rowText = (st) => new Function('typicalAnswerRange', 'messageCostUsd', 'state', 'costText', extract(CHAT, 'reaskRowPriceText') + '\nreturn reaskRowPriceText;')(
       M.typicalAnswerRange, D.lifted.messageCostUsd, Object.assign({}, state, st), BTN.costText)('gemini', LITE);
@@ -686,25 +621,22 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
     ok(rowText({ domains: [{ slug: 'articles', planned: false }] }) === BTN.costText({ low: one.low, high: one.high, exact: true }) + ' an answer', 'Ask again, small brain: the one-call range');
   }
 
-  // the thread: total + two parts, in BOTH modes; fallback sentence; a failure after step 1 was billed
+  // the thread: total + two parts; fallback sentence; a failure after step 1 was billed
   const PL = { how: 'planner', by: 'date', chosen: [{ path: 'concepts/punched-card.md', why: 'named in the question' }], cardsShown: { sources: 40, other: 60 }, cardsTotal: 3457, failed: null,
     model: 'gemini-3.5-flash-lite', usage: { inputTokens: 9000, outputTokens: 300, cachedReadTokens: 0, cacheWriteTokens: 0 }, priced: { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0036, at: '2026-12-08T10:00:00.000Z' } };
   const T1 = [{ role: 'user', content: 'q' }, Object.assign({}, FIXTURE[1], { read: Object.assign({}, READ, { plan: PL }) })];
   const FB = [{ role: 'user', content: 'q' }, Object.assign({}, FIXTURE[1], { read: Object.assign({}, READ, { plan: { how: 'fallback', chosen: [], failed: 'bad-reply', priced: PL.priced, usage: PL.usage } }) })];
   const BAD = [{ role: 'user', content: 'q' }, { role: 'assistant', content: '', error: 'Gemini is having problems on its side right now.', errorSpentPlan: PL.priced }];
-  for (const pro of [false, true]) {
-    const mode = pro ? 'Pro' : 'Simple';
-    const t = textOf(parseHtml(paintThread(T1, pro)), { skipPro: true }).replace(/\s+/g, ' ');
-    ok(/\$0\.0057/.test(t) && /choosing pages \$0\.0036 · answer \$0\.0021/.test(t), '★ ' + mode + ': the cost line is the TOTAL ($0.0036 + $0.0021 = $0.0057) and its two parts', t.slice(-260));
-    const fb = textOf(parseHtml(paintThread(FB, pro)), { skipPro: true }).replace(/\s+/g, ' ');
-    ok(fb.includes('Pages were chosen by matching words — choosing pages from the wiki’s cards failed (the reply could not be read).') && /choosing pages \$0\.0036/.test(fb), '★ ' + mode + ': the fallback sentence and the billed step 1 are on the face');
-    const bad = textOf(parseHtml(paintThread(BAD, pro)), { skipPro: true }).replace(/\s+/g, ' ');
-    ok(/Choosing the pages to read was already billed: \$0\.0036\./.test(bad), '★ ' + mode + ': a failure after step 1 was billed says what step 1 cost');
+  {
+    const t = textOf(parseHtml(paintThread(T1)), { skipPro: true }).replace(/\s+/g, ' ');
+    ok(/\$0\.0057/.test(t) && /choosing pages \$0\.0036 · answer \$0\.0021/.test(t), '★ the cost line is the TOTAL ($0.0036 + $0.0021 = $0.0057) and its two parts', t.slice(-260));
+    const fb = textOf(parseHtml(paintThread(FB)), { skipPro: true }).replace(/\s+/g, ' ');
+    ok(fb.includes('Pages were chosen by matching words — choosing pages from the wiki’s cards failed (the reply could not be read).') && /choosing pages \$0\.0036/.test(fb), '★ the fallback sentence and the billed step 1 are on the face');
+    const bad = textOf(parseHtml(paintThread(BAD)), { skipPro: true }).replace(/\s+/g, ' ');
+    ok(/Choosing the pages to read was already billed: \$0\.0036\./.test(bad), '★ a failure after step 1 was billed says what step 1 cost');
   }
-  const plain = textOf(parseHtml(paintThread([FIXTURE[0], FIXTURE[1]], false)), { skipPro: true }).replace(/\s+/g, ' ');
+  const plain = textOf(parseHtml(paintThread([FIXTURE[0], FIXTURE[1]])), { skipPro: true }).replace(/\s+/g, ' ');
   ok(!/choosing pages|already billed/.test(plain), 'CONTROL: an ordinary one-call answer says nothing of choosing pages');
-  const faults = pageParityFaults({ simpleTabs: { thread: paintThread([...T1, ...FB.slice(1), ...BAD.slice(1)], false) }, proTabs: { thread: paintThread([...T1, ...FB.slice(1), ...BAD.slice(1)], true) } });
-  ok(faults.length === 0, '★ parity over the planned, fallback and failed threads: nothing Pro shows is missing in Simple', faults.join(' | '));
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-chat-page: ' + pass + ' passed, ' + fail + ' failed');

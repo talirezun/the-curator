@@ -232,9 +232,6 @@ const FNS = [
   'renderSidebar',
   // v3.76.0: the row's health mark (not checked / issues / clean), lifted.
   'domainHealthBadgeHtml',
-  // The KNOWLEDGE row's event line. Extracted, not stubbed, for the reason
-  // above: renderSidebar calls it and a stub would hide a real change to it.
-  'domainLastEventText',
 ];
 
 const PREAMBLE = `
@@ -266,8 +263,6 @@ function openLifecycle() { calls.openLifecycle++; }
 function gatedLoader() { return '<GATED/>'; }
 let loadGate = {};
 function setSidebar(html) { calls.sidebar.push(html); }
-// Phase 3: the sidebar row asks the mode (Pro adds the event line and health mark).
-function isPro() { return true; }
 function sidebarFigure(n) { return typeof n === "number" ? n.toLocaleString("en-US") + (n === 1 ? " page" : " pages") : "— pages"; }
 function renderStatus(o) {
   return '<div class="tx-status tx-status-' + (o.state || 'neutral') + '">' +

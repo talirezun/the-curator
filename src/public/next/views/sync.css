@@ -169,25 +169,19 @@
 /* v4.22.0: alone under the picture's line it takes no room when shown either: it stands in the card's own lower edge,
    so a slow refresh no longer pushes the rows down and back. */
 .kl-under > .sync-checking.is-shown:only-child { position: absolute; align-self: flex-start; font-size: var(--text-xs); line-height: 1; }
-/* The same mark on a figure (sync fix round, audit 7): after a row's chip,
-   and above a Pro tile's value — small, in the reporting colour. */
+/* The same mark on a figure (sync fix round, audit 7): after a row's chip
+   — small, in the reporting colour. */
 .sync-checking-figure.is-shown {
   margin-left: var(--space-3);
   font: var(--weight-regular) var(--text-xs)/var(--leading-snug) var(--font-sans);
   color: var(--text-2);
   white-space: nowrap;
 }
-.syn-strip .sync-checking-figure.is-shown { display: block; margin-left: 0; }
 /* A return to a page last read as not connected: the inert picture of the
    connect card is drawn HELD (audit M2) — dimmed, with the busy cursor —
    until the status lands (no word added: it would move the card at 375 px). */
 .syn-held { opacity: 0.55; cursor: progress; }
-/* 375 px (audit 10): the page wraps a long address anywhere, but a figure or
-   a control's label must break only at a space. */
-/* The overview sets `overflow-wrap: anywhere` on its own value (a long
-   phrase must not widen a track); on Sync every figure is a number or two
-   short words, so it breaks only at a space ("unknown", "not recorded"). */
-.syn-strip, .syn-strip .cur-ov-value { overflow-wrap: normal; }
+/* 375 px (audit 10): a control's label must break only at a space. */
 .sync-setup-field .theme-segmented { display: flex; flex-wrap: wrap; overflow-wrap: normal; max-width: 100%; }
 .sync-setup-field .theme-segmented > button { white-space: nowrap; }
 /* The other connection's repository, on a line of its own (screen review 2). */
@@ -272,18 +266,12 @@
 .syn-alerts { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .syn-alerts:empty { display: none; }
 .syn-alert { min-width: 0; }
-.syn-foot { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-.syn-foot .sync-backup { margin-top: 0; }
-.syn-panel { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
-.syn-panel[hidden] { display: none; }
-.syn-panel:focus { outline: none; }
 .syn-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
 }
-.syn-lede { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
 .syn-h { margin: 0; font: var(--weight-medium) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-2); }
 .syn-quiet { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
 .syn-link {
@@ -297,9 +285,8 @@
 }
 .syn-link:hover { text-decoration: underline; }
 .syn-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+.syn-changes { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .syn-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); min-width: 0; }
-.syn-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: var(--space-10); align-items: start; }
-.syn-col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .syn-filter {
   flex: 1 1 12rem;
   min-width: 0;
@@ -317,9 +304,6 @@
    own cards (today's, pinned by their suites); in the alerts they need no
    margin of their own. */
 .syn-alerts .sync-decision, .syn-alerts .sync-disconnect-confirm { margin: 0; }
-@media (max-width: 900px) {
-  .syn-split { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 600px) {
   .syn-filter { flex-basis: 100%; }
 }
@@ -385,7 +369,6 @@
 .syn-quiet-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-family: var(--font-mono); font-size: var(--text-sm); }
 .syn-quiet-line > svg { flex: none; }
 .syn-quiet-line > span:first-of-type { flex: 1 1 auto; }
-.syn-quiet-pro { font-family: var(--font-sans); }
 .syn-dr-line { margin: 0 0 var(--space-4); }
 .syn-gb-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-6) 0 0; }
 /* The deletion question's own answer: a clear outline, as its two neighbours have. */

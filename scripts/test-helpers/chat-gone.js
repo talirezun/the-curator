@@ -18,10 +18,10 @@
 
 /** name → why it is gone, and where what it did is pinned now. */
 export const CHAT_GONE = Object.freeze({
-  chatHeadMetaHtml: 'the header\'s meta line (domain · pages · questions · answers · project · started): Simple\'s head is the domain and the title; Pro\'s ONE status sentence is views/chat/model.js proHeadSentence — test-chat-page.js §1/§3',
-  turnCountsText: 'moved, unchanged in words, to views/chat/model.js turnCountsText (the Pro head sentence) — test-chat-page.js §1',
-  assistantEyebrowHtml: 'the answer\'s eyebrow "THE CURATOR · model · cost": the cost is on the answer\'s foot line in both modes and the model in Pro (views/chat/page.js answerFootHtml); the fallback line is drawn by renderThreadOnly in both modes — test-chat-page.js §2/§4',
-  lengthListboxCfg: 'the Length listbox: Pro\'s Short · Balanced · Long kit segmented (views/chat/page.js lengthSegmentedHtml); Simple states a non-default length in the quiet line — test-chat-page.js §1/§5',
+  chatHeadMetaHtml: 'the header\'s meta line (domain · pages · questions · answers · project · started): the head is the title; what goes with the next question is the line at the foot of Options (views/chat/model.js nextQuestionLine) — test-chat-page.js §1/§3',
+  turnCountsText: 'the questions are in Options\' line (views/chat/model.js nextQuestionLine) — test-chat-page.js §1',
+  assistantEyebrowHtml: 'the answer\'s eyebrow "THE CURATOR · model · cost": the cost is on the answer\'s action row, the model in the drawer behind "What it read ›"; the fallback line is drawn by renderThreadOnly — test-chat-page.js §2/§4',
+  lengthListboxCfg: 'the Length listbox: Options\' Short · Balanced · Long kit segmented (views/chat/page.js lengthSegmentedHtml); a length that is not Balanced is said on the Options button — test-chat-page.js §1/§4',
   renderLengthDropdownHtml: 'the Length listbox trigger: see lengthListboxCfg',
   emptyThreadBodyText: 'the empty thread\'s second line: ONE sentence (views/chat/page.js emptyLedeText) and an example question — test-chat-page.js §6',
 });

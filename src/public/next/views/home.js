@@ -1,56 +1,52 @@
-// views/home.js — HOME, the rail's first place (B-18, owner-approved
-// 2026-12-02; picture h1): "what needs me, anywhere?"
+// views/home.js — HOME, the rail's first place (B-18; v4.23.0, the owner's pictures 1 and 2):
+// what needs me, ask my brain, carry on where I was.
 //
-// It GATHERS and DRAWS; it decides nothing. The words and the aggregation are
-// views/home/model.js's, the markup views/home/page.js's. Every read is a
-// LOCAL one the app already answers elsewhere — nothing new over the network:
-//   GET /api/domains/stats      (Your brain: pages, last addition, last Health scan)
-//   GET /api/sharedbrain/list   (Team's brain: pages waiting, last pull; `enabled: false` = off)
-//   GET /api/memory             (Agents' brain: the projects)
-//   GET /api/setup/projects/:d/:p/last  (each project's KEPT reading on this
-//                                computer — never the check itself)
-//   GET /api/sync/status        (the backup's last run; local git only) —
-//                               v4.12.1: through the ONE store
-//                               (shared/sync-status.js), never its own fetch,
-//                               so Home, the rail and Backup say one number
-//   GET /api/config             (the knowledge folder, for the quiet line)
+// It GATHERS and DRAWS; it decides nothing. The needs and their words are
+// views/home/model.js's, the markup views/home/page.js's, "Carry on"
+// views/home/carry.js's and the ask box's price views/home/ask-box.js's. Every
+// read is a LOCAL one the app already answers — nothing new over the network,
+// no git and no timer beyond the presence reading (PRESENCE_EVERY_MS):
+//   GET /api/domains/stats, /api/sharedbrain/list, /api/memory and each
+//   project's kept setup reading (the needs of the three brains);
+//   GET /api/presence, /api/needs, /api/memory/projects/needs-summary;
+//   GET /api/sync/status through the ONE store (shared/sync-status.js);
+//   Default only: GET /api/config/api-keys (the ask box's price), and for
+//   "Carry on" /api/chat, the conversations it names, the last project's
+//   /tasks and /api/ingest/recent. These are read when Home opens and after a
+//   change, never by the look-agains of a background check.
 // They run in parallel. A revisit draws the last reading at once (cache
 // first) and revalidates; every repaint after the first is a morph
 // (patchMain). The rail's "◆ N" on Home is set from the same count.
 //
-// Each press goes to the place that owns the fix: a Send opens that Shared
-// Brain's page with its priced confirm open (the confirm is the safety step,
-// never skipped); Review… opens the domain; Open opens the project.
+// Pro is another page (views/home/work/page.js): this file gives it the needs
+// as markup and the presses, and reads nothing for it that only Default shows.
 
 import {
   registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
-  requestDomain, setHomeNeedsCount, reportAsyncMountFailure, requestSettingsSection,
+  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestChatScope, setHomeNeedsCount, reportAsyncMountFailure,
 } from '../app.js';
-import { isPro, onProChange, setPro } from '../shared/pro.js';
+import { isPro, onProChange } from '../shared/pro.js';
 import * as HM from './home/model.js';
-import { homePageHtml } from './home/page.js';
+import { homePageHtml, needsHtml, askBarHtml, workHostHtml } from './home/page.js';
+import { carryCards, lastProject, newestAdded } from './home/carry.js';
+import { ASK_KEYS, askButton, askDomain, keyedProviders } from './home/ask-box.js';
 import { goToTeamBrain } from './shared.js';
 import { startSyncRun, currentSyncRun } from '../shared/sync-run.js';
 import { readSyncStatus, onSyncStatus, lastSyncStatus } from '../shared/sync-status.js';
-import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
-import { fmtAgeSkew as fmtAge } from '../shared/format.js';
+import { requestProject, loadComputers } from './memory.js';
 import { keptReadingNeeds, whoResumes, harnessState } from './projects/model.js';
+import { renderAnswer } from '../shared/answer.js';
 import { drawerContent } from '../shared/drawer.js';
 import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
-import { requestBackupDrawer } from './sync.js';
+import { renderListboxHtml, mountListbox, isListboxOpen, closeAllListboxes } from '../shared/listbox.js';
 import { onSetupOverview, setupOverview, setupLeftNow, setupTold, SETUP_CHANGED } from './setup/wire.js';
 import { CHANGED } from '../shared/changed.js';
 import { retirementChecked } from '../shared/model-retirement.js';
 import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
-// v4.18.0 (contract §8): the ONE authored motion — planned by the model, drawn here.
-import { drawWires, playMotion, motionBusy, prefersReducedMotion } from './home/motion.js';
-import { homeMap, mapEvents } from './home/map-model.js';
-import { bindMap, playMapEvent } from './home/map-wire.js';
-import { harnessItems } from './setup/left.js';
 
 // ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
 // The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
@@ -168,8 +164,6 @@ function openSnoozedDrawer(token) {
 let homeCache = null;
 let myToken = 0;
 let painted = false;
-/** The cards whose "and N more" was pressed (this visit). */
-const allRows = new Set();
 let needsPolls = 0;
 
 /** How many projects Home reads a kept reading for (the newest saves). */
@@ -199,16 +193,20 @@ function setupReading(ms) {
 
 /** Read everything Home shows, in parallel. Never throws: a part that could
  *  not be read is named in `missing` and adds nothing. */
-export async function readHome({ changed = false } = {}) {
+export async function readHome({ changed = false, carry = !showsWork() } = {}) {
   const missing = [];
-  // v4.12.0: who is working where (GET /api/presence), the computers' names
+  const statsRead = getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; });
+  const memoryRead = getJson('/api/memory').catch(() => { missing.push('agents'); return null; });
+  // Default's own part; without `carry` the last answer stands (kept beside the reading).
+  const defaultRead = carry ? readDefaultPart(statsRead, memoryRead) : null;
+  // v4.12.0: who is at work (GET /api/presence), the computers' names
   // (GET /api/computers) and the background Health scan (C-7) — each local,
   // each optional: a server without them draws Home as before.
   const [stats, team, memory, sync, config, presence, background, computers, needsSummary, taskNeeds] = await Promise.all([
-    getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; }),
+    statsRead,
     getJson('/api/sharedbrain/list').then((d) => ({ enabled: d.enabled !== false, connections: Array.isArray(d.connections) ? d.connections : [] }))
       .catch(() => { missing.push('team'); return null; }),
-    getJson('/api/memory').catch(() => { missing.push('agents'); return null; }),
+    memoryRead,
     // v4.12.1 (F1): the ONE status reading (it repaints the rail too).
     readSyncStatus({ origin: 'home' }).then((r) => (r && r.ok && r.data ? r.data : null)).catch(() => null),
     getJson('/api/config').catch(() => null),
@@ -267,10 +265,44 @@ export async function readHome({ changed = false } = {}) {
     background: background && background.ok === true ? background : null,
     computers: computers && computers.ok === true ? computers : null,
     needsComputing: !!(needsSummary && needsSummary.computing === true),
-    // v4.21.0: the map counts every project, not only the ones Home reads.
-    projectCount: list.length,
+    own: defaultRead ? await defaultRead : (homeCache && homeCache.own) || null,
     team, projects, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
   };
+}
+
+/** How many pages the conversation's last answer quotes: Ask's own numbering. null = not known. */
+function citesOf(conversation) {
+  const list = conversation && Array.isArray(conversation.messages) ? conversation.messages : [];
+  const m = list.length ? list.slice().reverse().find((x) => x && x.role === 'assistant' && typeof x.content === 'string' && x.content) : null;
+  if (!m) return null;
+  const list1 = (v) => (Array.isArray(v) ? v : undefined);
+  try {
+    // The same reading views/chat.js draws its Sources from, so the numbers here are the numbers there.
+    return renderAnswer(m.content, { titles: m.citationTitles && typeof m.citationTitles === 'object' ? m.citationTitles : null, citations: list1(m.citations) || [],
+      pages: list1(m.citedPages) || list1(m.citedPagesNow), read: list1(m.readPaths), via: m.citedVia && typeof m.citedVia === 'object' ? m.citedVia : undefined }).sources.length;
+  } catch { return null; }
+}
+
+/** How many domains with an addition on the same newest day are asked for their last source. */
+const ADDED_SAME_DAY = 3;
+/** What only Default Home shows: { keys, conversations, cites, tasks, added }. A part that cannot be read is left out. */
+async function readDefaultPart(statsRead, memoryRead) {
+  const e = encodeURIComponent;
+  const none = () => null;
+  const talks = getJson('/api/chat?limit=2').then((d) => (Array.isArray(d.conversations) ? d.conversations : []), () => []);
+  const [keys, conversations, cites, tasks, added] = await Promise.all([
+    getJson('/api/config/api-keys').catch(none),
+    talks,
+    talks.then((l) => Promise.all(l.map((c) => getJson('/api/chat/' + e(c.domain) + '/' + e(c.id)).then((d) => [c.id, citesOf(d)], none)))).then((l) => Object.fromEntries(l.filter(Boolean))),
+    memoryRead.then((m) => { const p = lastProject(m && m.projects); return p ? getJson('/api/memory/' + e(p.domain) + '/' + e(p.project) + '/tasks').catch(none) : null; }),
+    statsRead.then((d) => {
+      const list = HM.yourDomains(d && d.domains).filter((x) => x.lastIngestDate);
+      const day = (x) => String(x.lastIngestDate).slice(0, 10);
+      return Promise.all(list.filter((x) => day(x) === day(list[0])).slice(0, ADDED_SAME_DAY)
+        .map((x) => getJson('/api/ingest/recent?domain=' + e(x.slug)).then((r) => ({ domain: x.slug, row: (r.recent || [])[0] }), none)));
+    }).then(newestAdded),
+  ]);
+  return { keys, conversations, cites, tasks, added };
 }
 
 /** GET /api/needs → its `rows` (`{ok, rows}`); none when it cannot be read. */
@@ -278,60 +310,87 @@ function needRowsOf(j) {
   return j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : [];
 }
 
-function modelOf(data) {
+/** What both pages show of the needs: the levels, what was not checked, what is snoozed. */
+function needsOf(data) {
   const split = splitNeeds(data);
-  const needs = split.active;
-  const s = data.sync;
-  const levels = levelsOf(data);
-  const presence = HM.presenceModel(data.presence);
-  return {
-    pro: isPro(), loading: false, needs, levels, snoozed: HM.snoozedLine(split),
-    presence,
-    activity: HM.activityModel(data.presence),
-    backupLink: HM.backupLinkModel(s),
-    subline: thisComputerLineHtml(data.computers, 'hm', false),
-    chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed, left: (() => { try { return setupLeftNow(); } catch { return null; } })() }), sentence: levels.red.length ? HM.homeSentence({ ...data, needsCount: levels.badge, red: levels.red, quiet: true })
-      // Presence unreadable: no map, so no Your backup box either; the backup time takes the sentence (said once).
-      : (HM.aliveSentence(presence) || (presence ? HM.whereSentence(presence) : (HM.backupSentence(data.sync) || HM.whereSentence(presence)))),
-    // v4.21.0: How your knowledge moves, from what Home already read (Setup's Connect items when read).
-    map: homeMap(data, { harnessItems: (() => { try { const ov = setupOverview(); return ov ? harnessItems(ov) : null; } catch { return null; } })(),
-      thisName: data.computers && data.computers.thisComputer ? data.computers.thisComputer.name : '' }),
-    folder: data.folder, missing: data.missing, allRows,
-  };
+  let left = null;
+  try { left = setupLeftNow(); } catch { left = null; }
+  return { loading: false, levels: HM.homeLevels(split.active, left), snoozed: HM.snoozedLine(split),
+    unchecked: HM.uncheckedSources({ ...data, left }), missing: data.missing, presence: HM.presenceModel(data.presence) };
 }
 
-// ── v4.18.0 (contract §6, §8): Home ALIVE ─────────────────────────────────
-// Every real event in GET /api/presence `events` plays ONCE per app session
-// (its key is kept here); a repaint asked for while a token is in flight waits
-// until it lands, so the morph never cuts it. Presence is re-read every 60 s (v4.22.0; 30 s before)
-// while Home is the visible view, and never in the background.
-const seenEvents = new Set();
-let paintHeld = false;
+function modelOf(data) {
+  const m = needsOf(data);
+  const brain = HM.yourDomains(data.domains);
+  const o = data.own || {};
+  return { ...m, sentence: HM.homeLine(m.levels, m.presence), ask: askModel(data, brain),
+    carry: carryCards({ ...o, projects: data.projects, domains: data.domains, presence: m.presence }),
+    hello: !data.missing.includes('you') && !brain.some((d) => d.pageCount > 0),
+    note: HM.footNote(data.sync, brain.length > 0), folder: data.folder };
+}
+
+// ── The ask box ───────────────────────────────────────────────────────────
+// The words typed stay across repaints (its section is `data-morph-owned`) and across a visit to
+// another page (`draft`). Ask and Add a source go to the domain it shows.
+let draft = '';
+let pickedDomain = '';
+const remembered = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+
+function askModel(data, brain = HM.yourDomains(data.domains)) {
+  const keys = data.own && data.own.keys;
+  // Without a key or a domain nothing can be asked: Setup's own row above says what is missing.
+  if (!keys || !keyedProviders(keys).length || !brain.length) return null;
+  const d = askDomain(brain, pickedDomain, remembered(ASK_KEYS.domain));
+  return { draft, slug: d.slug, slot: d.identitySlot, name: d.displayName || d.slug, picker: brain.length > 1 ? renderListboxHtml(pickerCfg(brain, d.slug)) : '',
+    button: askButton(keys, { provider: remembered(ASK_KEYS.provider), model: remembered(ASK_KEYS.model) }, d) };
+}
+function pickerCfg(brain, slug) {
+  return { id: 'hm-ask-domain', ariaLabel: 'Domain to ask', value: slug, options: brain.map((d) => ({ value: d.slug, label: d.displayName || d.slug })),
+    onChange: (v) => { pickedDomain = v; syncAskBar(true); const t = document.getElementById('hm-ask-domain'); if (t) t.focus(); } };
+}
+let askPrice = null; // the price on the Ask button as drawn: Ask sends only at this price
+let askShown = '';   // the lower line as drawn, so it is drawn again only when it changed
+function syncAskBar(force) {
+  const box = document.getElementById('hm-askbox');
+  const bar = document.getElementById('hm-ask-bar');
+  const a = box && homeCache ? askModel(homeCache) : null;
+  if (!a || (!force && isListboxOpen())) return;
+  const html = askBarHtml(a);
+  if (!box.__hmAsk) {
+    box.__hmAsk = true;
+    askShown = html; askPrice = a.button.paid || null;
+    const text = document.getElementById('hm-ask-text');
+    text.addEventListener('input', () => { draft = text.value; });
+    text.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); document.getElementById('hm-ask').click(); } });
+  } else if (html !== askShown) {
+    const at = document.activeElement && bar.contains(document.activeElement) ? document.activeElement.id : '';
+    askShown = html; askPrice = a.button.paid || null;
+    bar.innerHTML = html;
+    if (at) { const el = document.getElementById(at); if (el) el.focus({ preventScroll: true }); }
+  }
+  mountListbox(pickerCfg(HM.yourDomains(homeCache.domains), a.slug));
+}
+/** Ask: the question starts a new conversation on Ask, in the domain the box shows. Empty: the box itself. */
+function askNow() {
+  const text = document.getElementById('hm-ask-text');
+  const a = homeCache ? askModel(homeCache) : null;
+  if (!text || !a) { navigate('chat'); return; }
+  const q = text.value.trim();
+  if (!q) { text.focus(); return; }
+  draft = '';
+  requestChatScope(a.slug, { ask: q, price: askPrice });
+  navigate('chat');
+}
+function addSource() {
+  const a = homeCache ? askModel(homeCache) : null;
+  if (!a) { navigate('ingest'); return; }
+  requestDomain(a.slug); requestDomainFold(ADD_SOURCES_FOLD); navigate('domains');
+}
+
+// Presence (who is at work, and whether the computers are still kept in step) is read again every
+// 60 s while Home is the visible view, and never in the background.
 export const PRESENCE_EVERY_MS = 60000;
 let presenceTimer = null;
-
-function mapEl() {
-  const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
-  return root ? root.querySelector('.hm-presence .hm-pc-map:not(.hm-pc-wait)') : null;
-}
-function animate(token) {
-  if (!homeCache || !isCurrentMount(token)) return;
-  // v4.21.0: a backup that just ran lights its wire on the map ONCE (never with reduced motion).
-  const root = document.getElementById('view-root');
-  for (const ev of mapEvents(HM.presenceEvents(homeCache.presence))) {
-    if (seenEvents.has(ev.key)) continue;
-    seenEvents.add(ev.key);
-    playMapEvent(root, ev.edge, prefersReducedMotion());
-  }
-  const m = HM.presenceModel(homeCache.presence);
-  const plan = HM.motionPlan(m, { seen: seenEvents, reduced: prefersReducedMotion() });
-  for (const step of plan) seenEvents.add(step.key);
-  if (!plan.length) return;
-  playMotion(mapEl(), plan).catch(() => {}).finally(() => {
-    if (paintHeld && isCurrentMount(token)) { paintHeld = false; paint(token); }
-  });
-}
 async function rereadPresence(token) {
   if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
   const p = await getJson('/api/presence').catch(() => null);
@@ -339,7 +398,6 @@ async function rereadPresence(token) {
   homeCache = { ...homeCache, presence: p };
   paintBadge(homeCache);
   paint(token);
-  animate(token);
 }
 function startPresenceTick(token) {
   stopPresenceTick();
@@ -354,13 +412,42 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   });
 }
 
+// ── Pro's page ────────────────────────────────────────────────────────────
+// views/home/work/page.js draws the whole of it into the host; it is loaded the first time Pro's
+// Home opens. A copy without it, or one that cannot be loaded, shows Default Home.
+let workPage = null;
+let workMissing = false;
+let workOn = false;
+function loadWork(token) {
+  import('./home/work/page.js').then((m) => { workPage = m; }, (err) => { workMissing = true; console.error('[next] Pro Home could not be loaded', err); })
+    .then(() => { if (!isCurrentMount(token) || !isPro()) return; if (workMissing) refresh(token).catch((err) => reportAsyncMountFailure(token, err)); else paint(token); });
+}
+function leaveWork() {
+  if (workOn && workPage && typeof workPage.disposeWork === 'function') { try { workPage.disposeWork(); } catch (err) { console.error('[next] Pro Home did not close cleanly', err); } }
+  workOn = false;
+}
+const showsWork = () => isPro() && !workMissing;
+/** ctx.go(act, target) of Pro's page: the same places Home's own presses go to. */
+function goFromWork(act, target) {
+  const t = target || {};
+  if (act === 'ask') navigate('chat');
+  else if (act === 'add') navigate('ingest');
+  else if (act === 'open') openProject(t);
+}
+function openProject(t) { requestProject(t.domain || '', t.project || ''); navigate('memory'); }
+
 function paint(token) {
   if (!isCurrentMount(token)) return;
-  if (painted && motionBusy()) { paintHeld = true; return; }
-  const m = homeCache ? modelOf(homeCache) : { pro: isPro(), loading: true, needs: [], cards: null };
-  const html = homePageHtml(m);
+  const work = showsWork();
+  if (!work) leaveWork();
+  const m = !homeCache ? { loading: true } : work ? needsOf(homeCache) : modelOf(homeCache);
+  const html = work ? workHostHtml() : homePageHtml(m);
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
-  bind(token);
+  if (work) {
+    if (!workPage) loadWork(token);
+    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: needsHtml(m), go: goFromWork }); }
+  }
+  bind();
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 
@@ -385,7 +472,6 @@ function refresh(token, o) {
     homeCache = data;
     paintBadge(data);
     paint(token);
-    animate(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
     stopBg();
@@ -396,10 +482,13 @@ function refresh(token, o) {
     if (data.needsComputing === true && needsPolls < NEEDS_POLL_MAX && isCurrentMount(token)) {
       lookAgain(token, NEEDS_POLL_MS, waitNeeds);
     } else if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
-      lookAgain(token, 20000, refresh);
+      lookAgain(token, 20000, again);
     }
   });
 }
+
+/** Home read again only because a background check ran: "Carry on" and the price stand as read. */
+const again = (token) => refresh(token, { carry: false });
 
 /** How long a first boot waits for Home's reading before it draws the placeholder. */
 export const HOME_WAIT_MS = 600;
@@ -414,24 +503,20 @@ async function waitNeeds(token) {
     lookAgain(token, NEEDS_POLL_MS, waitNeeds);
     return;
   }
-  await refresh(token);
+  await again(token);
 }
 
-function bind(token) {
+/** Every press of Home, by ONE listener on the shell's stable #view-root: a row that is drawn again (also by
+ *  Pro's page, which holds these needs at its side) needs no wiring of its own. */
+function bind() {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
-  // v4.18.0: the wires are laid from the real boxes after every paint (a repaint clears the layer).
-  try { drawWires(mapEl()); } catch { /* the picture stands without its wires */ }
-  try { bindMap(root); } catch { /* the map stands without its wires */ }
-  wireThisComputerLineIn(root, null, token);   // a new name is read by the one rule (shared/changed.js)
-  root.querySelectorAll('[data-hm-act]').forEach((el) => {
-    if (el.__hmBound) return;
-    el.__hmBound = true;
-    el.addEventListener('click', () => onAct(token, el));
-    // A card row's name is a link drawn as text: Enter and Space press it (the map wires its own nodes).
-    if (el.classList && el.classList.contains('hm-row-open')) {
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
-    }
+  if (!showsWork()) syncAskBar(false);
+  if (root.__hmPresses) return;
+  root.__hmPresses = true;
+  root.addEventListener('click', (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-hm-act]') : null;
+    if (el && isCurrentMount(myToken)) onAct(myToken, el);
   });
 }
 
@@ -440,7 +525,7 @@ function onAct(token, el) {
   switch (act) {
     case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
-    case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
+    case 'open': openProject({ domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project') }); return;
     // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
     case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',
       // v4.19.0: what a Team project's row names: the offered role of planning, or the change that is held back.
@@ -450,8 +535,6 @@ function onAct(token, el) {
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.
     case 'snooze': snoozeRow(token, el.getAttribute('data-hm-key') || '').catch(() => {}); return;
     case 'snoozed-show': openSnoozedDrawer(token); return;
-    // §6-4: the ONE automatic-backup switch is in Backup › Connection.
-    case 'auto-backup': requestBackupDrawer('auto'); navigate('sync'); return;
     // OQ-6 / E1 (fix round 2): Back up now starts the run in the shell (the
     // same runner the Backup page uses: its deletion question, its outcome)
     // and shows it on Backup, where it is said as it runs.
@@ -459,34 +542,11 @@ function onAct(token, el) {
       if (!currentSyncRun()) startSyncRun('sync').catch(() => {});
       navigate('sync');
       return;
-    case 'place': {
-      const b = el.getAttribute('data-hm-brain');
-      navigate(b === 'you' ? 'domains' : b === 'team' ? 'shared' : 'memory');
-      return;
-    }
-    // v4.21.0: the map's doors (one per node).
-    case 'settings-folder': requestSettingsSection('folder'); navigate('settings'); return;
-    case 'team-brain': goToTeamBrain(el.getAttribute('data-hm-target') || ''); return;
-    case 'backup-connection': requestBackupDrawer('connection'); navigate('sync'); return;
-    case 'show-presence': case 'show-people': {
-      const root = document.getElementById('view-root');
-      const id = el.getAttribute('data-hm-target');
-      const at = root && ((id && root.querySelector('[data-pc-route="' + CSS.escape(id) + '"]')) || root.querySelector('.hm-presence'));
-      if (at) { at.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }); at.setAttribute('tabindex', '-1'); at.focus({ preventScroll: true }); }
-      return;
-    }
-    case 'ask': navigate('chat'); return;
-    case 'add': navigate('ingest'); return;
-    case 'more': {
-      const brain = el.getAttribute('data-hm-brain') || '';
-      allRows.add(brain);
-      paint(token);
-      // Focus stays in the card: on the first row the press revealed.
-      const next = document.querySelectorAll('.hm-card[data-brain="' + brain + '"] .hm-row-open')[3];
-      if (next) next.focus();
-      return;
-    }
-    case 'pro-on': setPro(true); return;
+    case 'ask': askNow(); return;
+    case 'add': addSource(); return;
+    // Carry on: the conversation itself, and the domain's Add tab with what was added.
+    case 'conversation': requestChatScope(el.getAttribute('data-hm-target') || '', { conversation: el.getAttribute('data-hm-id') || '' }); navigate('chat'); return;
+    case 'added': requestDomain(el.getAttribute('data-hm-target') || ''); requestDomainFold(ADD_SOURCES_FOLD); navigate('domains'); return;
     case 'retry': refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
     default: return;
   }
@@ -498,7 +558,7 @@ registerView('home', {
   noSidebar: true,
   onEnter(token) {
     myToken = token;
-    painted = false; needsPolls = 0; allRows.clear();
+    painted = false; needsPolls = 0;
     setSidebar('', token);
     // v4.17.1 final gates (e2e-home CLS 0.101): the placeholder cannot know the
     // picture's height (two computers and the backup link draw ~470 px where it
@@ -511,13 +571,13 @@ registerView('home', {
     else paint(token);
     refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     startPresenceTick(token);
-    return () => { painted = false; paintHeld = false; stopPresenceTick(); stopBg(); };
+    return () => { painted = false; leaveWork(); closeAllListboxes(); stopPresenceTick(); stopBg(); };
   },
 });
 
 // v4.12.1 (F1): a status reading someone else asked for (the rail's poll, a
-// write settling, Back up now, the Backup page) repaints Home's chip and its
-// "Your backup" line from the SAME reading the rail just drew.
+// write settling, Back up now, the Backup page) repaints Home's Backup rows
+// from the SAME reading the rail just drew.
 function onHomeSyncStatus(r) {
   if (!r || r.origin === 'home' || !homeCache || !painted || !isCurrentMount(myToken)) return;
   if (!(r.ok && r.data)) return;
@@ -527,12 +587,12 @@ function onHomeSyncStatus(r) {
 }
 onSyncStatus(onHomeSyncStatus);
 
-// The Setup release: a new Setup reading repaints the chip (one source).
 // v4.17.0: a Setup section that becomes (not) ready is a Home row — and the rail's Home count — at once.
 onSetupOverview(() => { if (homeCache) paintBadge(homeCache); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
 
 if (typeof onProChange === 'function') {
-  onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });
+  // The other page, at once from what is kept; then what only it shows is read.
+  onProChange(() => { if (isCurrentMount(myToken) && painted) { paint(myToken); refresh(myToken).catch(() => {}); } });
 }
 
 // v4.17.0 review M2: a completed Setup step (`curator:setup-changed`, contract

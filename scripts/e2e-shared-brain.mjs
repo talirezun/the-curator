@@ -19,16 +19,17 @@
  *     confirm open; Cancel; the Send row (what leaves, the D9 price, the one
  *     primary), the steps rail before a first send; the page's Send… opens the
  *     same confirm → the real push; Combine (per-difference price) → the real
- *     Combine; Get updates → the real pull; Turn on Pro → Who wrote it as a
- *     table, the facts grid; rotate the admin token from This connection (the
- *     confirm and the shown-once token in the page, typed values surviving a
- *     Pro switch); remove a member from their drawer (a REAL revoke);
+ *     Combine; Get updates → the real pull; one version (v4.23.0): Pro on
+ *     changes nothing, a person's drawer and This connection's hold what the
+ *     Pro table and facts did; rotate the admin token from This connection (the
+ *     confirm and the shown-once token in the page, typed values surviving the
+ *     rail's Pro switch); remove a member from their drawer (a REAL revoke);
  *   · a member brain whose token GitHub rejects ("Star Club", from the list):
  *     skipped pages, the rejection notice on the page, Fix in Setup opens that
  *     Shared Brain's row in GitHub access, no token field on the page;
  *   · an admin GitHub brain ("Reading Group"): the Invite drawer (Collaborators
  *     link, the invite code sbi_…, never the admin token);
- *   · 375 px: no sideways scroll, both modes; focus never on body after a press;
+ *   · 375 px: no sideways scroll; focus never on body after a press;
  *   · Team's brain's list and Home (4b);
  *   · the flag OFF on a second server: Notes' "···" › Join a Shared Brain…
  *     opens Team's brain's Start or join drawer on the Join door; Continue
@@ -156,9 +157,6 @@ try {
     await press('#rail [role="switch"], .rail [role="switch"]');
     await until('Pro ' + (on ? 'on' : 'off'), (v) => document.documentElement.getAttribute('data-pro') === (v ? 'on' : 'off'), on, 10000);
     await delay(600);
-  };
-  const setProServer = async (origin, on) => {
-    await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
   };
 
   await page.navigate(A.origin + '/api/version');
@@ -347,45 +345,41 @@ try {
     step('R4: the Who wrote it legend ("Pages sent · Share of pages sent") starts on the rows\' inner padding', !r4.missing && Math.abs(r4.key - r4.row) <= 1, JSON.stringify(r4));
   }
 
-  // Turn on Pro from the page's own quiet line.
-  await press(LAB_PAGE.split(' .tb-brain')[0] + ' [data-tb-act="pro-on"]');
-  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 10000);
-  await delay(800);
-  a = await active();
-  step('Turn on Pro (the page’s quiet line): Pro on, focus never on body', a && !a.body, JSON.stringify(a));
+  // One version (v4.23.0). RETIRED BY NAME: 'Turn on Pro (the page’s quiet line)', 'Pro: Who wrote it is a table',
+  // 'F5: … one baseline', 'Pro: This connection is ONE block …' — the same facts are read in the two drawers below.
   await press(LAB_PAGE + ' [data-tb-act="people-refresh"]');
-  await until('River in Who wrote it', (s) => /River/.test((document.querySelector(s + ' .tb-people-table') || {}).innerText || ''), LAB_PAGE, 20000);
+  await until('River in Who wrote it', (s) => [...document.querySelectorAll(s + ' .tb-person')].some((x) => /River/.test(x.innerText)), LAB_PAGE, 20000);
   await delay(500);
   t = await mainWords();
-  step('Pro: Who wrote it is a table (Person · Pages · Share · Sends ⓘ · Last sent · First sent)',
-    await page.evaluate((s) => { const h = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((x) => (x.firstChild && x.firstChild.nodeType === 3 ? x.firstChild.textContent : x.textContent).trim()).join('|'); return /Person\|Pages sent\|Share of pages sent\|Sends\|Last sent\|First sent/.test(h) && !!document.querySelector(s + ' .tb-people-table thead [data-explainer="team.sends"], ' + s + ' #tb-sends-info'); }, LAB_PAGE));
-  // v4.11.2 (gate F5): a head with an ⓘ (Pages sent, Sends) sits on the same text line as the others.
-  step('F5: every Who wrote it column head’s words share one baseline (± 1 px), ⓘ or not', await page.evaluate((s) => {
-    const bottoms = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((th) => {
-      const t = [...th.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (!t) return null;
-      const r = document.createRange(); r.selectNodeContents(t); return Math.round(r.getBoundingClientRect().bottom);
-    }).filter((b) => b !== null);
-    return (bottoms.length >= 5 && Math.max(...bottoms) - Math.min(...bottoms) <= 1) || JSON.stringify(bottoms);
-  }, LAB_PAGE) === true);
-  step('Pro: it names you as "You" and River, never by id; the You avatar reads "You"', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t)
-    && await page.evaluate((s) => { const a = document.querySelector(s + ' .tb-people-table .tb-avatar.is-you'); return !!a && a.textContent === 'You'; }, LAB_PAGE));
-  step('Pro: the shares add up to 100% (largest remainder)', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-people-table .tb-share-pct')].map((x) => parseInt(x.textContent, 10)).reduce((a, b) => a + b, 0) === 100, LAB_PAGE));
-  step('Pro: This connection is ONE block — its row, then Repository owner/name · branch · Your copy by name · Last combine · Pages that failed to send · Admin code kept on this computer',
-    (t.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+ · \S+/.test(t) || /Where it lives a folder on this computer/.test(t)) && /Your copy [^·]+ · read-only, on this computer/.test(t) && !/Your copy shared-/.test(t) && /Last combine/.test(t)
-    && /Pages that failed to send/.test(t) && /kept on this computer/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,300}/) || [''])[0]);
-  // Lab Notes in this world is kept in a folder on this computer: it has no
-  // GitHub token, so This connection draws no token mark (V-3 is pinned on the
-  // GitHub brain, Star Club, in §2).
-  step('V-3: a local-folder brain draws no token mark (it has no GitHub token), never "not checked"',
-    /Where it lives a folder on this computer/.test(t) ? !/GitHub token works|Can’t check now|Can’t tell yet|GitHub token rejected|not checked/i.test(t) : /GitHub token works · checked|Can’t check now|Can’t tell yet|GitHub token rejected/.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
-  step('Pro: the last outcome (the pull) is still said after the switch', /Got the group’s updates\./.test(t));
-  await shot('pro-admin-1440');
-  await shot('t6-admin-pro');
-  await proSwitch(false);
-  step('Pro off: the pull outcome is still said in Simple, in plain words', /Got the group’s updates\./.test(await mainWords()) && /Got \d+ new pages?/.test(await mainWords()));
+  step('no word of Pro on the page, and no table of people', !/\bPro\b/.test(t) && await page.evaluate((s) => !document.querySelector(s + ' .tb-people-table'), LAB_PAGE));
+  step('Who wrote it names you as "You" and River, never by id; the You avatar reads "You"', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t)
+    && await page.evaluate((s) => { const a = document.querySelector(s + ' .tb-person .tb-avatar.is-you'); return !!a && a.textContent === 'You'; }, LAB_PAGE));
+  step('the shares add up to 100% (largest remainder)', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-person .tb-share-words')].map((x) => parseInt((/· (\d+)%/.exec(x.textContent) || [])[1], 10)).reduce((a, b) => a + b, 0) === 100, LAB_PAGE));
+  await press(LAB_PAGE + ' [data-tb-act="person"][aria-label="Open River"]');
+  await until('River’s drawer', () => /First sent/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
+  step('one press on a person: Pages, Sends ⓘ, Last sent, First sent', /Pages\s*\d/.test(await drawerWords()) && /Sends[^]*Last sent[^]*First sent/.test(await drawerWords()) && await page.evaluate(() => !!document.querySelector('#reader-root #tb-sends-info')), (await drawerWords()).slice(0, 300));
+  await shot('person-drawer-1440');
+  await key('Escape', 'Escape', 27);
+  await delay(400);
+  await press('#tb-conn-open');
+  await until('This connection’s drawer', () => /The facts/i.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
+  const dw = await drawerWords();
+  step('one press on This connection: where it lives · your copy by name · last combine · pages that failed · the admin code',
+    /Where it lives a folder on this computer/.test(dw) && /Your copy [^·]+ · read-only, on this computer/.test(dw) && !/Your copy shared-/.test(dw) && /Last combine run/.test(dw)
+    && /Pages that failed to send/.test(dw) && /Kept on this computer/.test(dw) && !/not checked/i.test(dw), dw.slice(0, 700));
+  // Lab Notes is kept in a folder on this computer: it has no GitHub token (V-3 is pinned on Star Club, in §2).
+  step('V-3: a local-folder brain draws no token mark on the page (it has no GitHub token), never "not checked"',
+    !/GitHub token works|Can’t check now|Can’t tell yet|GitHub token rejected|not checked/i.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
+  await shot('t6-connection-drawer');
+  await key('Escape', 'Escape', 27);
+  await delay(400);
+  const labWords = async () => (await mainWords()).replace(/just now|\d+ min ago/g, 'then');
+  const plainLab = await labWords();
+  step('the last outcome (the pull) is still said, in plain words', /Got the group’s updates\./.test(plainLab) && /Got \d+ new pages?/.test(plainLab));
+  await proSwitch(true);
+  step('Pro on: the page is word for word the same', (await labWords()) === plainLab, (await labWords()).slice(0, 300));
 
   // ── Rotate the admin token, by real pointer (audit M3 / M5; minors 2, 7) ──
-  await proSwitch(true);
   await press('#tb-conn-open');
   await until('This connection’s drawer', () => /admin code/i.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
   step('This connection’s drawer: the admin code is kept on this computer, Rotate', /Kept on this computer/.test(await drawerWords()) && !!(await page.evaluate(() => document.querySelector('#reader-root [data-tb-act="rotate"]'))));
@@ -445,7 +439,7 @@ try {
   step('M3: Pro off with the revoke panel open — it stays, the typed admin code and the code are still in their fields',
     (await fieldLen('sb-revoke-token-')) === rotated.length && (await confirmVal()) === code, JSON.stringify([await fieldLen('sb-revoke-token-'), await confirmVal()]));
   const whoS = await page.evaluate(() => [...document.querySelectorAll('.tb-revoke .sb-member-who')].map((x) => x.textContent.trim()));
-  step('minor 3: Simple names the members — no short id, never "fellow"', whoS.length >= 2 && whoS.every((x) => !/[0-9a-f]{8}…|\bfellow\b/i.test(x)) && whoS.some((x) => /River/.test(x)), whoS.join(' | '));
+  step('minor 3 (v4.23.0): the panel names the members, each with its short id (two may share a name), never "fellow"', whoS.length >= 2 && whoS.every((x) => /[0-9a-f]{8}/.test(x) && !/\bfellow\b/i.test(x)) && whoS.some((x) => /River/.test(x)), whoS.join(' | '));
   await shot('simple-revoke-pinned-1440');
   await proSwitch(true);
   await until('the revoke button unlocked', () => { const b = document.querySelector('.tb-revoke [data-sb-action="revoke-run"]'); return b && !b.disabled; }, null, 5000);
@@ -458,7 +452,7 @@ try {
   step('a REAL revoke by real pointer: the outcome is said, focus never on body', /Revocation complete/.test(t) && a && !a.body, (t.match(/Revocation[^.]*\./) || [t.slice(0, 200)])[0] + ' ' + JSON.stringify(a));
   await shot('pro-revoked-1440');
   await proSwitch(false);
-  step('Pro off: the revoke\'s outcome is still said in Simple', /Revocation complete/.test(await mainWords()));
+  step('…and still said after the Pro switch', /Revocation complete/.test(await mainWords()));
 
   // ── 2. a member whose token GitHub rejects ──────────────────────────────
   // Retired at the integration: "Simple draws the Shared Brain tab for a second
@@ -611,40 +605,15 @@ try {
     await page.send('Input.insertText', { text: code });
     await until('the invite read', () => /Invite for: E2E Group/.test((document.getElementById('tb-invite-status') || {}).textContent || ''), null, 5000).catch(() => null);
     step('375 px, ' + mode + ': a pasted invite reads ✓ and lights Continue to join', await page.evaluate(() => /Invite for: E2E Group/.test(document.getElementById('tb-invite-status').textContent) && document.getElementById('tb-continue').getAttribute('aria-disabled') !== 'true'));
-    await shot((mode === 'Pro' ? 'pro' : 'simple') + '-join-paste-375');
+    await shot('join-paste-375');
     await key('Escape', 'Escape', 27);
     await delay(400);
     await press('#tb-open-' + SB_IDS.lab);
     await until('Lab Notes’ page', (s) => !!document.querySelector(s), LAB_PAGE, 10000);
     await delay(500);
   };
-  await joinAt375('Simple');
-  await setProServer(A.origin, true);
-  await page.evaluate(() => location.reload());
-  await until('Pro after reload', () => document.documentElement.getAttribute('data-pro') === 'on', null, 30000);
-  await until('Team’s brain after reload', () => !!document.querySelector('.tb-page'), null, 30000).catch(async () => {
-    await press('#rail [data-view="shared"]');
-    await until('Team’s brain', () => !!document.querySelector('.tb-page'), null, 20000);
-  });
-  if (!(await page.evaluate((s) => !!document.querySelector(s), LAB_PAGE))) {
-    await until('the list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
-    await press('#tb-open-' + SB_IDS.lab);
-    await until('Lab Notes’ page', (s) => !!document.querySelector(s), LAB_PAGE, 10000);
-  }
-  await until('the people', (s) => !!document.querySelector(s + ' .tb-people-table'), LAB_PAGE, 20000).catch(() => null);
-  await delay(800);
-  step('375 px, Pro: no sideways scroll (the people table stacks)', await noSideways(), await wide());
-  await joinAt375('Pro');
-  await until('the people', (s) => !!document.querySelector(s + ' .tb-people-table'), LAB_PAGE, 20000).catch(() => null);
-  {
-    const t375 = await mainWords();
-    step('375 px, Pro: This connection is ONE block (said once), its facts by name', (t375.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+/.test(t375) || /Where it lives a folder on this computer/.test(t375)) && !/Your copy shared-/.test(t375), (t375.match(/This connection.{0,200}/) || [''])[0]);
-    step('375 px, Pro: the flow picture\'s lines fit their nodes', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
-    const title = await longFlow('Silver Harbor Shared Brain');
-    step('375 px, Pro: the long-name flow fits its nodes', (await flowFaults('#e2e-long-flow')).length === 0 && title.indexOf('Silver Harbor Shared Brain') === 0);
-    await page.evaluate(() => { const h = document.getElementById('e2e-long-flow'); if (h) h.remove(); });
-  }
-  await shot('pro-admin-375');
+  await joinAt375('the page');
+  step('375 px: This connection is said once', ((await mainWords()).match(/This connection/g) || []).length === 1);
   // Leave's question is in This connection's drawer: its Cancel by real pointer.
   await press('#tb-conn-open');
   await until('This connection’s drawer', () => !!document.querySelector('#reader-root [data-tb-act="leave"]'), null, 5000);
@@ -657,9 +626,6 @@ try {
   await key('Escape', 'Escape', 27);
   await delay(400);
   await page.setViewport(1440, 1000, 1);
-  await setProServer(A.origin, false);
-  await page.evaluate(() => location.reload());
-  await until('Simple after reload', () => document.documentElement.getAttribute('data-pro') === 'off', null, 30000);
   await delay(800);
 
   const stubA = readFileSync(A.stubLog, 'utf8');
@@ -786,14 +752,13 @@ try {
   step("375 px: Team's brain has no sideways scroll", await noSideways());
   await page.setViewport(1440, 1000, 1);
   await press('#rail [data-view="home"]');
-  await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]'), null, 20000);
+  await until('Home', () => !!document.querySelector('.hm-page .kit-band-quiet') && !document.querySelector('.hm-page [aria-busy]'), null, 20000);
   await delay(600);
   await shot('h1-running');
   const hw = await mainWords();
-  const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hm-need').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
-  step('Home: three brain cards', /Your brain/.test(hw) && /Team’s brain/.test(hw) && /Agents’ brain/.test(hw));
+  const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
   step('Home: the rail ◆ N equals the Needs you rows', hm.rows === 0 ? hm.badge === '' : hm.badge === String(hm.rows), JSON.stringify(hm));
-  step('Home: at most ONE primary', (await primaries()) <= 1, String(await primaries()));
+  step('Home: Ask is the one filled button of the page\'s size', await page.evaluate(() => [...document.querySelectorAll('.hm-page .btn-primary:not(.btn-xs)')].map((b) => b.id).join()) in { '': 1, 'hm-ask': 1 });
   step('Home never says "In sync"', !IN_SYNC.test(hw));
   if (await page.evaluate(() => !!document.querySelector('.hm-need [data-hm-act="send"]'))) {
     await press('.hm-need [data-hm-act="send"]');

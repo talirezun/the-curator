@@ -180,16 +180,15 @@ section('§5 Home — no Setup chip; a Setup section that needs you is a Needs-y
   for (const sec of started.sections) if (sec.id === 'connect') sec.items = [{ id: 'harness:codex', kind: 'harness', state: 'needs-you' }];
   const sr = HM.setupNeedRows(started);
   ok(sr.length === 1 && sr[0].quiet === false && HM.needsCount(HM.homeNeeds({ setup: started, now: Date.now() })) === 1, '★ M8: a started section that is not ready makes the ONE row a ◆, counted ONCE', sr);
-  const html = HP.homePageHtml({ pro: false, needs: HM.applySnooze(needs, {}).active, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  const home = (rows) => HP.homePageHtml({ levels: HM.homeLevels(rows, null), folder: '' });
+  const html = home(HM.applySnooze(needs, {}).active);
   ok(!/hm-setup-chip|data-hm-act="setup"|su-home-chip|Setup · \d+ of \d+/.test(html), 'Home draws no Setup chip (the rail is the one door)');
   ok(doorsOf(html).length === 1 && doorsOf(html).every((d) => d.words === DR.FIX_IN_SETUP) && /data-need="setup"[^>]*>|data-state="off"/.test(html), 'Home draws exactly ONE door, "Fix in Setup", on a quiet (off) row');
-  // ONE Back up now: a Backup need row holds it; the status chip then says the fact only.
+  // ONE Back up now: the Backup need's row holds it.
   const sync = { configured: true, lastSync: new Date(Date.now() - 96 * 3600e3).toISOString(), changesCount: 15, needs: [{ id: 'stale-changes', count: 15, days: 4 }], needsCount: 1 };
   const bn = HM.applySnooze(HM.homeNeeds({ sync, now: Date.now() }), {}).active;
-  const hb = HP.homePageHtml({ pro: false, needs: bn, chip: HM.backupChip(sync), cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  const hb = home(bn);
   ok((hb.match(/>Back up now</g) || []).length === 1, 'ONE "Back up now" on Home when a Backup need is listed (SIMPLIFY #5)', (hb.match(/>Back up now</g) || []).length);
-  const calm = HP.homePageHtml({ pro: false, needs: [], chip: HM.backupChip({ ...sync, needs: [], needsCount: 0 }), cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
-  ok((calm.match(/>Back up now</g) || []).length === 1, '…and with no need row, the status line keeps its ONE "Back up now"');
   // A project need: the door is at that project, at its flow.
   const proj = { domain: D0, project: P0, keptAt: new Date().toISOString(), lastWriteAt: new Date().toISOString(), needs: ['Codex · No skills'],
     needRows: [{ title: 'Codex · No skills', tool: 'codex', use: '' }] };

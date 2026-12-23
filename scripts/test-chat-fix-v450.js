@@ -8,16 +8,16 @@
  * red with its fix removed (the fix round's mutation runner); B1, the
  * blocker, is scripts/test-chat-hit-target.js and e2e-chat.mjs.
  *
- *   §M1 the quiet line's typical price is a RANGE, priced by the app's own
+ *   §M1 the Ask button's typical price is a RANGE, priced by the app's own
  *       tier-aware formula, and rounded so it never reads a quarter low
  *   §M2 the budget notice only when a left-out page strictly outranked a
  *       page that was read, was the best match, or is a pivot (a tie is the
  *       budget's edge: counting it kept the notice on 39 of 40 answers at
- *       1,000 pages); Pro's table keeps the raw fact
+ *       1,000 pages)
  *   §M3 the waiting full repaint keeps the draft, the caret and focus
- *   §M4 Simple names an answer's model when it is not the quiet line's
- *   §M5 the audit's unpinned guards: the Pro source path escaped, the turn's
- *       end never stealing focus, the quiet line after a project pick, the
+ *   §M4 an answer by another model than Ask is set to names it
+ *   §M5 the audit's unpinned guards: a page's title escaped, the turn's
+ *       end never stealing focus, Options after a project pick, the
  *       stored `read` always normalised
  *   §m  minors 1–9
  */
@@ -69,7 +69,7 @@ function extractConst(source, name) {
   return m[0].trim();
 }
 
-const DEPS = { simple: await chatThreadDeps({ pro: false }), pro: await chatThreadDeps({ pro: true }) };
+const DEPS = await chatThreadDeps();
 const OFFERABLE = { gemini: [
   { id: 'gemini-3.5-flash-lite', label: 'Flash Lite 3.5', input: 0.3, output: 2.5 },
   { id: 'gemini-3.7-flash', label: 'Flash 3.7', input: 0.75, output: 3.75 },
@@ -77,10 +77,10 @@ const OFFERABLE = { gemini: [
   { id: 'tiered-x', label: 'Tiered X', input: 1, output: 2, priceTierThresholdTokens: 10000, priceAbove: { input: 10, output: 20 } },
 ] };
 const CTX = { offerable: OFFERABLE, availableProviders: ['gemini'] };
-const priceOn = (id) => (usage) => DEPS.simple.lifted.messageCostUsd({ model: id, usage }, CTX);
+const priceOn = (id) => (usage) => DEPS.lifted.messageCostUsd({ model: id, usage }, CTX);
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§M1 the quiet line\'s typical price is an honest RANGE');
+section('§M1 the Ask button\'s typical price is an honest RANGE');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const lite = OFFERABLE.gemini[0];
@@ -112,13 +112,11 @@ section('§M1 the quiet line\'s typical price is an honest RANGE');
   const state = { sending: false, chatModel: null, modelProvider: null, buildModelId: 'tiered-x', buildProvider: 'gemini', buildLiveMissing: null,
     buildFellBackFrom: null, responseStyle: 'balanced', activeProject: null, activeConversationId: null,
     domains: [{ slug: 'articles', displayName: 'Articles' }], activeDomain: 'articles', offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'tiered-x' } };
-  const c = new Function('state', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel',
+  const c = new Function('state', 'askLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel',
     ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn { composerQuietText, nextAnswerPriceRange };')(
-    state, M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p);
-  // Amendment 6 (ASK-9): re-pointed — the price is ON the Ask button now (the
-  // same estimate, said by the kit's costText); the quiet line has none.
+    state, M.askLineText, M.typicalAnswerRange, DEPS.lifted.messageCostUsd, DEPS.lifted.resolveChatModel, DEPS.lifted.modelDisplayLabel, (p) => p);
   const BTN = await import('../src/public/next/shared/button.js');
-  ok(c.composerQuietText() === 'Answers from your Articles pages · runs on Tiered X' && BTN.costText(c.nextAnswerPriceRange()) === '≈ $0.002–$0.24',
+  ok(c.composerQuietText() === '' && BTN.costText(c.nextAnswerPriceRange()) === '≈ $0.002–$0.24',
     '★ the REAL Ask price prices the tiered model through messageCostUsd (its tier)', c.composerQuietText() + ' | ' + JSON.stringify(c.nextAnswerPriceRange()));
 }
 
@@ -229,13 +227,9 @@ section('§M2 the budget notice only when the budget cost this answer a page');
   const recA = {};
   BRAIN.buildPrompt('d', ranked, [], 'what is a retry storm', 'balanced', null, recA);
   ok(recA.budgetLimited === true && recA.budgetNotable === false, 'the stored record carries both facts (from the ONE retrieval)', JSON.stringify(recA));
-  ok(P.readNoticeHtml(recA) === '', '★ Simple and Pro: no notice for a tail-only cut (it sat on 39 of 40 answers at 1,000 pages)');
-  ok(/some matches did not fit/.test(words(P.readTableHtml(recA, 0, true))), '★ Pro\'s table keeps the raw fact ("some matches did not fit")');
   const recB = {};
   BRAIN.buildPrompt('d', big, [], 'what is a retry storm', 'balanced', null, recB);
-  ok(/A matching page did not fit this answer/.test(words(P.readNoticeHtml(recB))) && recB.budgetNotableReason === 'best' && /The page that best matched this question did not fit/.test(words(P.readNoticeHtml(recB))),
-    '★ a notable cut says so, truthfully (no "a narrower question reads the rest")', words(P.readNoticeHtml(recB)));
-  ok(!/narrower question reads the rest/i.test(readFileSync(join(ROOT, 'src/public/next/views/chat/model.js'), 'utf8')), 'SOURCE: the untrue sentence is gone');
+  ok(recB.budgetNotable === true && recB.budgetNotableReason === 'best', '★ a notable cut is recorded with its reason (the line under the answer reads it: test-ask-answer.js §1)');
 
   // History and a project, in the record (audit minor 2) — the prompt unchanged.
   const hist = [{ role: 'user', content: 'What is a retry?' }, { role: 'assistant', content: 'A second attempt [source: concepts/backoff.md].' }];
@@ -248,11 +242,6 @@ section('§M2 the budget notice only when the budget cost this answer a page');
   ok(rec.historyMessages === 2 && rec.historyChars === histText.length && rec.projectChars === block.length,
     '★ the record counts the conversation so far and the project context, in characters as sent', JSON.stringify({ h: rec.historyMessages, hc: rec.historyChars, want: histText.length, pc: rec.projectChars }));
   ok(withRec.includes(histText) && withRec.includes(block), 'CONTROL: those exact texts are in the prompt');
-  const rows = M.readRows(rec);
-  ok(rows.some((r) => r.what === 'Project context' && r.chars === block.length) && rows.some((r) => r.what === 'Conversation so far · 2 earlier messages' && r.chars === histText.length),
-    '★ "What was read" names them (Pro)', JSON.stringify(rows.map((r) => r.what)));
-  ok(M.budgetPercent(12043, 12000) === 101 && M.budgetPercent(11990, 12000) === 99 && M.budgetPercent(12000, 12000) === 100 && M.budgetPercent(6, 60000) === 1,
-    '★ a figure over its budget never reads "100%" (audit: "12,043 … 100% of 12,000")');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -284,9 +273,9 @@ section('§M3 the waiting full repaint keeps the draft, the caret and focus');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§M4 Simple names an answer\'s model when it is not the quiet line\'s');
+section('§M4 an answer by another model than Ask is set to names it');
 // ═════════════════════════════════════════════════════════════════════════
-function paintThread(thread, pro, over = {}) {
+function paintThread(thread, over = {}) {
   const el = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
   const doc = { getElementById: (id) => (id === 'chat-thread' ? el : null), querySelector: () => null };
   const state = Object.assign({
@@ -295,7 +284,7 @@ function paintThread(thread, pro, over = {}) {
     offerable: OFFERABLE, availableProviders: ['gemini'], providerOnlyProviders: [], modelProvider: null,
     activeProvider: 'gemini', chatModel: null, models: { gemini: 'gemini-3.5-flash-lite' },
   }, over);
-  const D = pro ? DEPS.pro : DEPS.simple;
+  const D = DEPS;
   const src =
     'let myMountToken = 1;\nlet sendAbort = null, sendStream = null, lastRenderedConvId;\n' +
     extractConst(CHAT, 'THREAD_FOLLOW_SLACK_PX') + '\n' + extractConst(CHAT, 'MODEL_PICKER_ENABLED') + '\n' +
@@ -319,34 +308,29 @@ function paintThread(thread, pro, over = {}) {
     { role: 'assistant', content: 'Fine.', model: 'gemini-3.7-flash', usage: USAGE, citations: [] },
   ];
   const same = [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'Fine.', model: 'gemini-3.5-flash-lite', usage: USAGE, citations: [] }];
-  const s1 = words(paintThread(reopened, false, { quietModelId: 'gemini-3.5-flash-lite' }));
-  ok(/Cost \$[\d.]+[^·]*· answered by Flash 3\.7/.test(s1), '★ Simple: a reopened answer by another model says which ("answered by Flash 3.7")', s1);
-  ok(!/answered by/.test(words(paintThread(same, false, { quietModelId: 'gemini-3.5-flash-lite' }))), 'the quiet line\'s own model: nothing extra');
-  ok(!/answered by/.test(words(paintThread(reopened, true, { quietModelId: 'gemini-3.5-flash-lite' }))) && /Flash 3\.7/.test(words(paintThread(reopened, true, { quietModelId: 'gemini-3.5-flash-lite' }))),
-    'Pro names the model on every answer already (no second mention)');
+  const s1 = words(paintThread(reopened, { quietModelId: 'gemini-3.5-flash-lite' }));
+  ok(/Cost \$[\d.]+[^·]*· answered by Flash 3\.7/.test(s1), '★ a reopened answer by another model says which ("answered by Flash 3.7")', s1);
+  ok(!/answered by/.test(words(paintThread(same, { quietModelId: 'gemini-3.5-flash-lite' }))), 'the model Ask is set to: nothing extra');
   const live = [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'Fine.', model: 'gemini-3.7-flash', requestedModel: 'gemini-3.5-flash-lite', usage: USAGE, citations: [] }];
-  const lw = words(paintThread(live, false, { quietModelId: 'gemini-3.5-flash-lite' }));
+  const lw = words(paintThread(live, { quietModelId: 'gemini-3.5-flash-lite' }));
   ok(/Requested Flash Lite 3\.5 — answered by Flash 3\.7/.test(lw) && (lw.match(/answered by/g) || []).length === 1, 'a live fallback\'s notice already names both: said once, not twice', lw);
-  // The quiet line records the model it names.
+  // The composer records the model Ask is set to.
   const st = { sending: false, chatModel: null, modelProvider: null, buildModelId: 'gemini-3.5-flash-lite', buildProvider: 'gemini', buildFellBackFrom: null,
     responseStyle: 'balanced', activeProject: null, domains: [{ slug: 'articles', displayName: 'Articles' }], activeDomain: 'articles',
     offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' } };
-  new Function('state', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel',
+  new Function('state', 'askLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel',
     ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn composerQuietText;')(
-    st, M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p)();
-  ok(st.quietModelId === 'gemini-3.5-flash-lite', '★ the quiet line records the model it names, for the thread paint to compare');
+    st, M.askLineText, M.typicalAnswerRange, DEPS.lifted.messageCostUsd, DEPS.lifted.resolveChatModel, DEPS.lifted.modelDisplayLabel, (p) => p)();
+  ok(st.quietModelId === 'gemini-3.5-flash-lite', '★ the composer records the model Ask is set to, for the thread paint to compare');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§M5 the audit\'s unpinned guards');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  // (a) the Pro source path is escaped.
-  // Amendment 6 (ASK-4): no path on the face in either mode — re-pointed at
-  // the title, the one page-derived text a row shows (retired by name: "★ Pro:
-  // a source's visible path is escaped").
-  const evil = A.sourcesHtml([{ n: 1, type: 'entity', title: '<img src=x onerror=alert(1)>', path: 'entities/<img src=x onerror=alert(1)>.md' }], [], { detail: true });
-  ok(!/<img/.test(evil) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(evil), '★ Pro: a source\'s visible title is escaped, and no path is drawn (shared/answer.js)', evil.slice(0, 400));
+  // (a) a cited page's title is escaped, and no path is on the face.
+  const evil = A.sourcesHtml([{ n: 1, type: 'entity', title: '<img src=x onerror=alert(1)>', path: 'entities/<img src=x onerror=alert(1)>.md' }], []);
+  ok(!/<img/.test(evil) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(evil), '★ a cited page\'s visible title is escaped, and no path is drawn (shared/answer.js)', evil.slice(0, 400));
 
   // (b) the turn's end never steals focus.
   const mk = (at, open = false) => {
@@ -363,24 +347,24 @@ section('§M5 the audit\'s unpinned guards');
   ok(mk('body') === 'chat-input' && mk('stop') === 'chat-input' && mk('ta') === 'chat-input', '…from <body>, Stop or the composer it returns to the composer');
   ok(mk('body', true) === 'body', '…and never while a menu is open');
 
-  // (c) the quiet line is re-stated after a project pick.
-  // innerHTML is read back as its text, as a browser does (the line is now written as HTML, v4.19.1).
-  const quiet = { textContent: 'Answers from your Articles pages · runs on Flash Lite 3.5',
-    set innerHTML(h) { this.textContent = String(h).replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'); } };
+  // (c) Options says a project the moment it is picked.
+  const quiet = { textContent: '', innerHTML: '', hidden: true };
+  const label = { textContent: 'Options' };
+  const btn = { querySelector: () => label, setAttribute() {}, removeAttribute() {} };
   const st = { activeProject: null, activeProjectFrom: null, activeProjectScope: null, projectLastUsed: null, projectKnowledge: null, activeDomain: 'articles',
     sending: false, chatModel: null, modelProvider: null, buildModelId: 'gemini-3.5-flash-lite', buildProvider: 'gemini', buildFellBackFrom: null,
     responseStyle: 'balanced', domains: [{ slug: 'articles', displayName: 'Articles' }], offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' } };
   const pick = new Function('document', 'state', 'writePinnedProject', 'patchProjectPicker', 'ensureProjectKnowledge', 'myMountToken',
-    'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel', 'patchSendPrice', 'quietLineInner',
-    ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'patchQuietLine', 'selectChatProject'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn selectChatProject;')(
-    { getElementById: (id) => (id === 'chat-quiet-line' ? quiet : null) }, st, () => {}, () => {}, async () => {}, 1,
-    M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p, () => {},
+    'askLineText', 'optionsWords', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel', 'patchSendPrice', 'quietLineInner',
+    ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'composerOptionsWords', 'patchOptionsButton', 'patchQuietLine', 'selectChatProject'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn selectChatProject;')(
+    { getElementById: (id) => (id === 'chat-quiet-line' ? quiet : id === 'chat-options-btn' ? btn : null) }, st, () => {}, () => {}, async () => {}, 1,
+    M.askLineText, M.optionsWords, M.typicalAnswerRange, DEPS.lifted.messageCostUsd, DEPS.lifted.resolveChatModel, DEPS.lifted.modelDisplayLabel, (p) => p, () => {},
     // v4.19.1 (a36ed9c1): the line is drawn by chat/page.js quietLineInner (its "add a key" words are a door to Setup).
     P.quietLineInner);
   pick('my-app');
-  ok(/ · scoped to project my-app$/.test(quiet.textContent), '★ picking a project re-states the quiet line at once (D1)', quiet.textContent);
+  ok(label.textContent === 'Options · project my-app', '★ picking a project is said on Options at once (D1)', label.textContent);
   pick(null);
-  ok(!/scoped/.test(quiet.textContent), '…and "No project" takes it back out');
+  ok(label.textContent === 'Options', '…and "No project" takes it back out');
 
   // (d) the stored `read` is always normalised.
   const dirty = { intent: 'synthesis', pages: 3, pageChars: 900, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: false,
@@ -395,7 +379,7 @@ section('§M5 the audit\'s unpinned guards');
 section('§m the minors');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  // 1. a dialog closing falls back to the composer (Simple has no Model picker).
+  // 1. a dialog closing falls back to Options, then the composer (the model's picker is drawn only while Options is open).
   const close = (present) => {
     const els = {};
     const doc = { body: { id: 'body' }, activeElement: null, getElementById: (id) => els[id] || null };
@@ -406,8 +390,9 @@ section('§m the minors');
     fn();
     return doc.activeElement && doc.activeElement.id;
   };
-  ok(close(['chat-input']) === 'chat-input', '★ 1. Ask again → Esc in Simple (no Model picker): focus lands on the composer, never <body>');
-  ok(close(['chat-model-lb', 'chat-input']) === 'chat-model-lb', '1. …and on the Model picker in Pro');
+  ok(close(['chat-input']) === 'chat-input', '★ 1. Ask again → Esc: focus lands on the composer, never <body>');
+  ok(close(['chat-options-btn', 'chat-input']) === 'chat-options-btn', '★ 1. …on Options while it is shut');
+  ok(close(['chat-model-lb', 'chat-options-btn', 'chat-input']) === 'chat-model-lb', '1. …on the Model picker while Options is open');
   // 1. the busy paint never drops a focused composer to <body>.
   const busy = (at, on) => {
     const doc = { activeElement: null, body: { id: 'body' } };
@@ -440,11 +425,6 @@ section('§m the minors');
   const ue = readFileSync(join(ROOT, 'src/public/next/shared/user-errors.js'), 'utf8');
   ok(/too long to save to the wiki with this model/.test(ue) && !/too long to compile/.test(ue), '2. the "too long" error speaks of saving to the wiki');
 
-  // 3. an intent that names an Object.prototype member is not a record.
-  const base = { pages: 1, pageChars: 1, pageBudget: 60000, cataloguePages: 1, catalogueChars: 1, catalogueBudget: 12000 };
-  ok(M.readRows({ ...base, intent: 'constructor' }) === null && M.readRows({ ...base, intent: 'toString' }) === null && Array.isArray(M.readRows({ ...base, intent: 'decision' })),
-    '★ 3. readRows reads ASKED_AS with Object.hasOwn ("constructor" is no intent)');
-
   // 4. Ask again asks ONCE: the composer's model is put back.
   const ls = new Map([['curator-next-chat-model', 'gemini-3.5-flash-lite']]);
   const localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
@@ -454,7 +434,7 @@ section('§m the minors');
     ['LS_PROVIDER', 'LS_MODEL', 'LS_MODEL_RECENTS', 'MAX_RECENTS'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
     ['selectChatModel', 'snapshotChatModel', 'restoreChatModel'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { selectChatModel, snapshotChatModel, restoreChatModel };')(
-    st, localStorage, DEPS.simple.lifted.resolveChatModel, (list, id) => [id, ...list.filter((x) => x !== id)], () => { repaints++; });
+    st, localStorage, DEPS.lifted.resolveChatModel, (list, id) => [id, ...list.filter((x) => x !== id)], () => { repaints++; });
   const snap = api.snapshotChatModel();
   api.selectChatModel('gemini-3.7-flash', 'gemini');
   const during = st.chatModel;
@@ -470,25 +450,16 @@ section('§m the minors');
     && /function reaskMessage\(index, question, after\)[\s\S]{0,2400}sendCurrentMessage\(\);\s*return done\(\);/.test(CHAT),
     'SOURCE 4. the dialog\'s pick restores after the re-ask has sent — reaskMessage runs `after` once the send read it (one rule in both modes: no mode branch in task code)');
 
-  // 5. Ask's ⓘ on the normal page, in both modes. Amendment 6 (ASK-15):
+  // 5. Ask's ⓘ on the page. Amendment 6 (ASK-15):
   // retired by name — "★ 5. the head draws the page ⓘ" (an explainerMark
   // beside the buttons); re-pointed: the kit infoTip right AFTER the title,
-  // the same in both modes (chatHeadHtml draws what chat.js composes).
+  // (chatHeadHtml draws what chat.js composes).
   const BTN5 = await import('../src/public/next/shared/button.js');
-  for (const pro of [false, true]) {
-    const h = P.chatHeadHtml({ pro, title: 'A chat', domainName: 'Articles', infoHtml: BTN5.infoTip({ id: 'chat-page-info', key: 'chat.page', more: { label: 'More about Ask', attrs: { 'data-ask-more': '' } } }) });
+  {
+    const h = P.chatHeadHtml({ title: 'A chat', infoHtml: BTN5.infoTip({ id: 'chat-page-info', key: 'chat.page', more: { label: 'More about Ask', attrs: { 'data-ask-more': '' } } }) });
     ok(/<h1 class="kit-op-title"[^>]*>A chat<\/h1><span class="kit-tip"><button[^>]*id="chat-page-info-btn"/.test(h) && /class="tx-vh-panel" id="chat-page-info"/.test(h),
-      '★ 5. Ask\'s ⓘ sits right after the title (' + (pro ? 'Pro' : 'Simple') + ')');
+      '★ 5. Ask\'s ⓘ sits right after the title');
   }
-
-  // 6. Pro's head in sentences — test-chat-page.js §1 pins the exact words.
-  const s6 = M.proHeadSentence({ questions: 1, answers: 1, conversationId: 'abcd-1', startedAge: 'started 1 min ago', tokensText: '≈200', lastRead: { pages: 4 } });
-  ok(!/ · /.test(s6) && /\.$/.test(s6) && /^1 question and 1 answer, started 1 min ago; the last answer read 4 pages\./.test(s6), '★ 6. Pro\'s head is sentences, no "·" fragments', s6);
-
-  // 7. the Pro path has no ch cap.
-  const chip = readFileSync(join(ROOT, 'src/public/next/shared/page-chip.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const meta = (/\.page-chip-meta\s*\{([^}]*)\}/.exec(chip) || [])[1] || '';
-  ok(meta && !/max-width:\s*[\d.]+ch/.test(meta) && /text-overflow:\s*ellipsis/.test(meta), '★ 7. a Pro source path is not cut at 36ch with room to spare (it ellipsizes only at the line)', meta);
 
   // 8. deleting the open conversation clears a stale "Stopped." notice.
   const st8 = { activeConversationId: 'c1', activeDomain: 'd', thread: [{ role: 'user', content: 'q' }], cancelNotice: { text: 'Stopped.' },

@@ -1,7 +1,7 @@
 /* views/domain/health.css — Your brain › Health's LAYOUT (B-4 … B-8, 2026-12-02).
    views/domain/health-page.js owns the markup. Every class here is `yh-` and
    LAYOUT ONLY: the ring card's three columns, the one row shape, the lane heads,
-   Pro's extra cells, the quiet rows. Markers, counts, buttons, the drawer and the
+   the quiet rows. Markers, counts, buttons, the drawer and the
    amber needs surface (kit-home-needs) are the kit's — this file restyles no
    kit- class. Amber is used only where the kit's needs surface already uses it. */
 
@@ -58,7 +58,7 @@
 /* The trace's place is always in the markup; with nothing in it, it takes no room here. */
 .yh-lane-head .yh-trace:empty { display: none; }
 
-/* ── The one row shape: icon · title + reason · [Pro cells] · end · › ───── */
+/* ── The one row shape: icon · title + reason · end · › ───── */
 .yh-rows { list-style: none; margin: 0; padding: 0; }
 .yh-row {
   display: grid;
@@ -71,13 +71,11 @@
   padding: var(--space-5) var(--space-6) var(--space-5) var(--space-8);
 }
 .yh-row + .yh-row { border-top: 1px solid var(--border-subtle); }
-.yh-row.yh-row-pro { grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) fit-content(42%) 28px; }
 .yh-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-control); background: var(--surface-active); color: var(--text-2); }
 .yh-text { min-width: 0; }
 .yh-title { display: block; font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); }
 .yh-reason { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
 .yh-delete-note { color: var(--st-need); }
-.yh-cell { min-width: 0; font: var(--weight-regular) var(--text-sm)/1.35 var(--font-mono); color: var(--text-2); }
 .yh-end { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-4); }
 .yh-open {
   display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
@@ -90,26 +88,6 @@
 .yh-after:empty { display: none; }
 
 .yh-cost-sk .yh-sk-bar { display: inline-block; width: 3.2em; height: 10px; vertical-align: middle; border-radius: 3px; background: var(--surface-active); }
-
-/* Pro's column heads (y7). */
-.yh-pro-head {
-  display: grid; grid-template-columns: 0 minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto 28px;
-  gap: var(--space-7); padding: 0 var(--space-6) 0 var(--space-8);
-  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3);
-}
-.yh-pro-head > span:first-child { grid-column: 1 / 3; }
-.yh-pro-head > span:nth-child(2) { grid-column: 3; }
-.yh-pro-head > span:nth-child(3) { grid-column: 4; }
-
-/* Pro's one table (y7): the column heads, then each lane as a sub-head row. */
-.yh-table { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); overflow: hidden; }
-.yh-table > .yh-pro-head { padding-top: var(--space-5); padding-bottom: var(--space-5); border-bottom: 1px solid var(--border-subtle); }
-.yh-lane-pro + .yh-lane-pro { border-top: 1px solid var(--border-subtle); }
-.yh-lane-pro > .yh-lane-head { background: var(--surface-active); font-size: var(--text-sm); }
-.yh-lane-choices-pro[data-state="needs-you"] > .yh-lane-head { box-shadow: inset 3px 0 0 var(--st-need); }
-.yh-lane-pro .yh-row { min-height: 48px; }
-.yh-lane-pro .yh-ic { visibility: hidden; width: 0; overflow: hidden; }
-.yh-lane-pro .yh-row.yh-row-pro { grid-template-columns: 0 minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) fit-content(42%) 28px; }
 
 /* ── AI run line, the quiet rows, the undo note ────────────────────────── */
 .yh-run { margin: 0; }
@@ -156,24 +134,21 @@ div.yh-drawer-list { padding-left: 0; }
   .yh-ring-fig { grid-column: 1; grid-row: 1; }
   .yh-ring-side { grid-column: 2; grid-row: 1; align-self: center; }
   .yh-legend { grid-column: 1 / -1; grid-row: 2; }
-  .yh-row, .yh-row.yh-row-pro { grid-template-columns: 28px minmax(0, 1fr) 28px; }
-  .yh-lane-pro .yh-row.yh-row-pro { grid-template-columns: 0 minmax(0, 1fr) 28px; }
+  .yh-row { grid-template-columns: 28px minmax(0, 1fr) 28px; }
   .yh-row .yh-end { grid-column: 2; grid-row: 2; justify-content: flex-start; }
-  .yh-row .yh-cell { grid-column: 2; }
-  .yh-row .yh-open, .yh-row .yh-open-gap { grid-column: 3; grid-row: 1; }
-  .yh-pro-head { display: none; }
+  .yh-row   .yh-row .yh-open, .yh-row .yh-open-gap { grid-column: 3; grid-row: 1; }
   .yh-lane-end { margin-left: 0; width: 100%; }
   /* A lane head's lines are fixed at phone width, so nothing in it reflows when a
      button's label, a trace or the Repair button comes or goes (the press rule:
      nothing above the press moves). Free repairs: the note, the button's line (held
      at a control's height), the trace's line (held at a line's height). */
-  .yh-lane-free > .yh-lane-head .yh-lane-end, .yh-lane-free-pro > .yh-lane-head .yh-lane-end {
+  .yh-lane-free > .yh-lane-head .yh-lane-end {
     display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; row-gap: var(--space-2);
     grid-template-rows: auto minmax(var(--control-sm), auto) minmax(1.3em, auto);
   }
-  .yh-lane-free > .yh-lane-head .yh-lane-note, .yh-lane-free-pro > .yh-lane-head .yh-lane-note { grid-row: 1; }
-  .yh-lane-free > .yh-lane-head .dm-lane-btn, .yh-lane-free-pro > .yh-lane-head .dm-lane-btn { grid-row: 2; }
-  .yh-lane-free > .yh-lane-head .yh-trace, .yh-lane-free-pro > .yh-lane-head .yh-trace { grid-row: 3; display: inline-flex; }
+  .yh-lane-free > .yh-lane-head .yh-lane-note { grid-row: 1; }
+  .yh-lane-free > .yh-lane-head .dm-lane-btn { grid-row: 2; }
+  .yh-lane-free > .yh-lane-head .yh-trace { grid-row: 3; display: inline-flex; }
   /* Your choices: the trace's line under the head, always there. */
   .yh-lane-aside { flex-basis: 100%; margin-left: 0; min-height: 1.3em; }
   .yh-lane-aside .yh-trace:empty { display: inline-flex; }

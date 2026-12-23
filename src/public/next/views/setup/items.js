@@ -31,22 +31,23 @@ function splitDot(t) {
  * One DetailRow → a drawer line spec {kind|icon, title, sub, word, act, route, never}.
  * `info` rows are THINGS (an icon, no hollow circle that reads as a box).
  */
-export function detailRow(r, o) {
-  const pro = !!(o && o.pro);
+export function detailRow(r) {
   const id = String(r.id || '');
-  const words = wordsOf(r.words, pro);
+  const words = wordsOf(r.words, false);
   let title = ROW_TITLES[id] || '';
   let sub = words;
   if (!title) {
     if (/^file:/.test(id)) { title = id.slice(5); }
-    else { const sp = splitDot(wordsOf(r.words, false)); title = sp.title || id; sub = pro ? words : sp.rest; }
+    else { const sp = splitDot(wordsOf(r.words, false)); title = sp.title || id; sub = sp.rest; }
   }
   // v4.19.0 (picture 01c): the lane's line says its state once; what it does is its card's business.
-  const extra = r.sub && id !== 'lane' ? wordsOf(r.sub, pro) : '';
+  const extra = r.sub && id !== 'lane' ? wordsOf(r.sub, false) : '';
   if (extra) sub = sub ? sub + ' · ' + extra : extra;
   const route = r.route ? routeOf(r, r.route, { aged: saysAge(sub) }) : null;
   const thing = r.state === 'info';
   return {
+    // The precise words (versions, what is missing) when they say more: the page's "Technical details".
+    tech: wordsOf(r.words, true) !== words && wordsOf(r.words, true) !== sub ? wordsOf(r.words, true) : '',
     id, title, sub, kind: thing ? undefined : kindOfState(r.state), icon: thing ? 'page' : undefined, state: r.state,
     // v4.18.0: the lane switch says its own state word (On / Off), never "Done".
     word: id === 'lane' && r.state !== 'needs-you' ? (r.state === 'off' ? 'Off' : 'On') : r.state === 'needs-you' ? 'Needs you' : r.state === 'update' ? (id === 'skills' && SHORT_SKILLS.indexOf(wordsOf(r.words, false)) !== -1 ? wordsOf(r.words, false) : 'Update available') : r.state === 'ready' ? 'Done' : undefined,
@@ -57,25 +58,25 @@ export function detailRow(r, o) {
 }
 
 /** The drill-in: {title, rows, actions, gone, checkedAt}. `ans` is GET /item's answer. */
-export function drillModel(ans, o) {
-  const pro = !!(o && o.pro);
+export function drillModel(ans) {
   if (!ans) return { loading: true, rows: [], actions: [] };
-  if (ans.ok === false) return { gone: ans.reason === 'item_gone', error: ans.reason !== 'item_gone', words: wordsOf(ans.words, pro), rows: [], actions: [] };
+  if (ans.ok === false) return { gone: ans.reason === 'item_gone', error: ans.reason !== 'item_gone', words: wordsOf(ans.words, false), rows: [], actions: [] };
   const rows = (Array.isArray(ans.rows) ? ans.rows : []).filter((r) => r && r.id)
-    .map((r) => detailRow(r, { pro }));
+    .map((r) => detailRow(r));
   // s03/s04: a project's folder that is set keeps ONE way to change it here.
   const pm = /^project:([^/]+)\/(.+)$/.exec(String(ans.id || ''));
   for (const r of rows) {
     if (pm && r.id === 'folder' && r.state === 'ready' && !r.act) {
       r.act = { words: 'Change…', target: { section: 'agents-brain', item: ans.id, flow: 'folder', args: { domain: pm[1], project: pm[2] } } };
     }
-    // Simple shows how a thing travels only when it travels (git, The Curator); Pro shows every route.
-    if (!pro && r.route && r.route.route === 'here') r.route = null;
+    // How a thing travels is shown only when it travels (git, The Curator).
+    if (r.route && r.route.route === 'here') r.route = null;
   }
   return {
     id: ans.id, kind: ans.kind, section: sectionOfItem(ans.id),
-    title: wordsOf(ans.title, false) || ans.id, proTitle: pro ? wordsOf(ans.title, true) : '',
+    title: wordsOf(ans.title, false) || ans.id,
     rows,
+    tech: rows.filter((r) => r.tech).map((r) => r.title + ': ' + r.tech),
     actions: (Array.isArray(ans.actions) ? ans.actions : []).filter((a) => a && a.words).map((a) => ({ id: a.id, words: wordsOf(a.words, false), href: a.href || null, target: a.target || null })),
     checkedAt: ans.checkedAt || null,
     mark: ans.mark || null,

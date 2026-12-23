@@ -111,6 +111,10 @@ const INJECT = {
   renderToolMapBody: () => '', wireExerciseControl: () => {}, agentUseMetaWords: () => '', mcpOverviewHtml: () => '', wireMcpFolds: () => {}, wireMcpJumps: () => {},
   // v3.89.0: the section kit and text.js, real (DOM-free).
   ...(await import('../src/public/next/shared/section.js')),
+  // v4.23.0: the System check's failed rows and its "Every check" fold.
+  ...(await import('../src/public/next/views/settings/model.js')),
+  ...(await import('../src/public/next/views/settings/page.js')),
+  statusChip: (await import('../src/public/next/shared/status.js')).statusChip,
   renderStatus: (await import('../src/public/next/shared/text.js')).renderStatus,
   TOOL_MAP_BODY_SEL: '#none',
   document: undefined,

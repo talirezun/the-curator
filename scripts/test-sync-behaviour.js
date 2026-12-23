@@ -15,13 +15,11 @@
  *      token error, "Two sync histories over one folder", "Waiting on another
  *      write", the run outcome (pruned and kept included), the backup report,
  *      the no-revert note, the connect decisions (adopt, foreign, overwrite N,
- *      review) and the Disconnect confirm. pageParityFaults over the SHOWN
+ *      review) and the Disconnect confirm. the words are on screen:
  *      panels, plus a positive check that each item's words are on screen in
  *      Simple, and that the alerts sit outside every tab panel.
- *   §B the layouts: Simple has no tabs, no Push only; Pro has the strip, the
- *      tabs, Push only / Pull only on Changes; a remembered Pro tab falls
- *      back to Now with Pro off; the not-connected page is today's card in
- *      both modes.
+ *   §B one version: the glance and rows on the page; Send only, Get only and
+ *      the files in the changes panel; no tabs and no "More in Pro".
  *   §C v4.5.1's kept read, intact: only a CONNECTED read seeds; the seeded page
  *      says " — checking…" from its first paint, now inside the sentence;
  *      held, then shown; the readings kept include the phase 5 ones; never a
@@ -36,14 +34,13 @@ import './test-helpers/format-globals.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = readFileSync(join(ROOT, 'src/public/next/views/sync.js'), 'utf8');
 
 const SM = await import('../src/public/next/views/sync/model.js');
 const SP = await import('../src/public/next/views/sync/page.js');
-const { activeTab, tabs } = await import('../src/public/next/shared/tabs.js');
 const { thisComputerLine } = await import('../src/public/next/shared/computer-name.js');
 const { domainIdentityClass } = await import('../src/public/next/shared/sidebar.js');
 const { livePicture } = await import('../src/public/next/views/sync/live.js');
@@ -79,7 +76,7 @@ function extractConst(name) {
 }
 
 const LIFT = ['freshState', 'renderConfigured', 'renderDisconnect', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'liveFrame', 'noteAge', 'phoneJobShown', 'runExtras', 'describePruned', 'describePruneKept', 'nameList', 'patchPage', 'hearStatus',
-  'runButtonsHtml', 'filesRegionHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
+  'runButtonsHtml', 'filesRegionHtml', 'changesBodyHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
   'renderUnconfigured', 'keptNotConnected', 'renderMain', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
   'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead',
   // Sync fix round: the figure marks, the failed status read and focus. (Connecting and its
@@ -89,8 +86,6 @@ const CONSTS = ['SPLIT_TITLE', 'PRUNED_NAMES_SHOWN', 'CHECKING_HOLD_MS', 'IDLE_R
 
 function build(env) {
   const body = `
-    let pro = false;
-    const isPro = () => pro;
     let busy = false;
     const isAnyWriteBusy = () => busy;
     const getDomainWriteLabel = (d) => (busy && d === 'articles' ? 'ingest' : null);
@@ -133,7 +128,7 @@ function build(env) {
     ${LIFT.map(extract).join('\n')}
     state = freshState();
     return {
-      setPro: (v) => { pro = v; }, setBusy: (v) => { busy = v; },
+      setBusy: (v) => { busy = v; }, changesBody: () => changesBodyHtml(),
       get state() { return state; }, set state(v) { state = v; },
       fresh: () => { state = freshState(); return state; },
       renderConfigured, renderUnconfigured, seedFromLastRead, snapshotSyncReadings, seedFromSyncRun,
@@ -145,10 +140,10 @@ function build(env) {
     };
   `;
   // v4.12.0: the Backup page's parts renderConfigured now draws with.
-  return new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'livePicture', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode',
-    'backupWarningsHtml', 'thisComputerLine', 'tabs', body)(
-    SM, SP, activeTab, domainIdentityClass, livePicture, backupReportHtml, connectReviewHtml, isCatalogueCode,
-    backupWarningsHtml, thisComputerLine, tabs);
+  return new Function('SM', 'SP', 'domainIdentityClass', 'livePicture', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode',
+    'backupWarningsHtml', 'thisComputerLine', body)(
+    SM, SP, domainIdentityClass, livePicture, backupReportHtml, connectReviewHtml, isCatalogueCode,
+    backupWarningsHtml, thisComputerLine);
 }
 
 const V = build();
@@ -157,23 +152,18 @@ const STATUS = { configured: true, repoUrl: 'https://github.com/you/knowledge-ba
 const REMOTE = { configured: true, remoteChecked: true, behindFiles: 3, checkedAt: new Date().toISOString(), byDomain: { work: 3 } };
 const PENDING = { configured: true, up: { total: 2, byDomain: { articles: 2 }, files: [{ path: 'articles/a.md', change: 'new', domain: 'articles' }, { path: 'articles/b.md', change: 'changed', domain: 'articles' }], truncated: false }, down: { total: 3, byDomain: { work: 3 }, files: [], truncated: false }, heldBack: 0 };
 
-/** Render the connected column with `setup` applied to a fresh state, in a mode and on a tab. */
-function columnFor(setup, pro, tab) {
-  V.setPro(pro);
+/** Render the connected column with `setup` applied to a fresh state. */
+function columnFor(setup) {
   const st = V.fresh();
   Object.assign(st, { loading: false, status: { ...STATUS }, remote: REMOTE, pending: PENDING, domains: ['articles', 'work'], sb: { enabled: true, connections: [] } });
-  if (tab) st.tab = tab;
   if (setup) setup(st, V);
   const html = V.renderConfigured(st.status);
   V.setBusy(false);
   return html;
 }
-/** The column as SHOWN: a hidden panel is not on screen. */
-const shownOf = (html) => html.replace(/<section class="syn-panel"[^>]* hidden>[\s\S]*?<\/section>/g, '');
-const panelsOf = (html) => [...html.matchAll(/<section class="syn-panel"[^>]*data-syn-panel="([a-z]+)"/g)].map((m) => m[1]);
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§A never-hide over the REAL render, both modes, every tab');
+section('§A never-hide over the REAL render');
 // ═══════════════════════════════════════════════════════════════════════════
 const DELETE_OUT = { count: 7, pages: 7, direction: 'out', byDomain: [{ domain: 'articles', count: 5 }, { domain: 'work', count: 2 }], sample: ['articles/wiki/a.md'], confirmToken: 'tok-1' };
 const FIXTURES = [
@@ -192,27 +182,20 @@ const FIXTURES = [
   ['the Disconnect confirm', (st) => { st.disconnectConfirmOpen = true; }, /Disconnect this repository\? Your local wiki files stay exactly as they are/],
 ];
 for (const [name, setup, re] of FIXTURES) {
-  const simple = columnFor(setup, false);
-  const simpleShown = shownOf(simple);
-  const proTabs = {};
-  for (const t of ['now', 'changes', 'connection']) proTabs[t] = shownOf(columnFor(setup, true, t));
-  const faults = pageParityFaults({ simpleTabs: { now: simpleShown }, proTabs, proOnly: ['changes', 'connection'] });
-  ok(faults.length === 0, name + ': nothing protected is Pro-only (pageParityFaults over the shown panels)', faults.join('\n'));
-  ok(re.test(words(simpleShown)), name + ': its words are on screen in Simple', words(simpleShown).slice(0, 700));
-  for (const t of ['changes', 'connection']) ok(re.test(words(proTabs[t])), name + ': ...and in Pro with the ' + t + ' tab selected', words(proTabs[t]).slice(0, 400));
+  const h = columnFor(setup);
+  ok(re.test(words(h)), name + ': its words are on screen', words(h).slice(0, 700));
 }
 {
   // v3.99.2's rule, kept: only a code a person can look up in the published
   // catalogue reaches the support line.
-  const off = columnFor((st) => { st.actionError = 'Could not connect.'; st.actionErrorDetail = 'x'; st.actionErrorCode = 'pull-would-overwrite'; }, false);
+  const off = columnFor((st) => { st.actionError = 'Could not connect.'; st.actionErrorDetail = 'x'; st.actionErrorCode = 'pull-would-overwrite'; });
   ok(!/code: pull-would-overwrite/.test(words(off)) && /Technical detail \(for support\): x/.test(words(off)), 'a code outside the catalogue is not shown on the support line');
 }
 {
-  // The alerts are a sibling of the panels, never inside one.
-  const html = columnFor((st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; }, true, 'connection');
-  const alertsAt = html.indexOf('id="syn-live"');
-  const firstPanel = html.indexOf('<section class="syn-panel"');
-  ok(alertsAt > 0 && alertsAt < firstPanel && html.slice(alertsAt, firstPanel).includes('btn-deletions-confirm'), 'the deletion question sits in the picture’s line, before every panel');
+  // The question stands in the picture's line, above the rows.
+  const html = columnFor((st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; });
+  const at = html.indexOf('id="syn-live"');
+  ok(at > 0 && at < html.indexOf('data-syn-list') && html.indexOf('btn-deletions-confirm') > at && html.indexOf('btn-deletions-confirm') < html.indexOf('data-syn-list'), 'the deletion question sits in the picture’s line, before the rows');
 }
 {
   // e2e-navigation G4 at 375 px: a return to a page last read as NOT connected
@@ -240,36 +223,24 @@ for (const [name, setup, re] of FIXTURES) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§B the two layouts');
+section('§B one version');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  const simple = columnFor(null, false);
-  // v4.12.0 (C-11): Simple has NO tabs and no panels — the glance, the needs
-  // and the rows sit in the column. RETIRED (v4.12.0, C-11 — the Backup page): "Simple: one panel, Now",
-  // "Simple: Back up now and \"···\"", "\"···\" holds Replace token… and
-  // Disconnect…" (they live in the Connection drawer, b5), "Simple: the More in
-  // Pro line" (its words), "a remembered Pro tab with Pro off: Now, shown",
-  // "the Down chip at a checked zero", "Pro: every marked tile…" and "Pro: the
-  // figure strip sits in .syn-strip" (the tiles are gone; the glance's numbers
-  // are the tiles), the backup report's and the no-revert note's words on the
-  // page (moved into the drawers and needs, C-11).
-  ok(JSON.stringify(panelsOf(simple)) === '[]' && /data-syn-glance/.test(simple) && /data-syn-list/.test(simple), 'Simple: no panels — the glance and the rows in the column', panelsOf(simple));
-  ok(!/role="tablist"/.test(simple) && !/id="btn-sync-push"/.test(simple) && !/id="btn-sync-pull"/.test(simple), 'Simple: no tab strip, no Send only / Get updates only (proposal (c)1)');
-  ok(/id="btn-sync-now"/.test(simple) && !/id="sync-more"/.test(simple), 'Simple: Back up now, and no "···" (Replace token… and Disconnect… are in the Connection drawer)');
-  ok(/More in Pro/.test(words(simple)) && /data-syn-act="pro-on"/.test(simple), 'Simple: the quiet More in Pro line with Turn on Pro');
-  ok(!/DOMAINS BACKED UP/i.test(simple), 'the sidebar list is gone');
-  const pro = columnFor(null, true, 'changes');
-  ok(JSON.stringify(panelsOf(pro)) === '["now","changes","connection"]', 'Pro: Now · Changes · Connection', panelsOf(pro));
-  ok(/<section class="syn-panel"[^>]*data-syn-panel="now"[^>]* hidden>/.test(pro) && !/data-syn-panel="changes"[^>]* hidden>/.test(pro), 'Pro: the remembered tab is shown, the others hidden (never removed)');
-  ok(/id="btn-sync-push"/.test(pro) && /id="btn-sync-pull"/.test(pro), 'Pro: Send only and Get updates only on Changes');
-  ok(/data-kit-table="syn-domains"/.test(pro) && /data-kit-table="syn-files"/.test(pro), 'Pro: By domain and Files');
-  ok(/~\/Knowledge · the folder cannot change while connected/.test(words(pro)), 'Pro: the bound folder from /status');
-  const fallback = columnFor(null, false, 'connection');
-  ok(JSON.stringify(panelsOf(fallback)) === '[]' && /data-syn-glance/.test(fallback), 'a remembered Pro tab with Pro off: the Simple column, no panel');
-  const busy = columnFor((st, v) => { v.setBusy(true); }, false);
+  const page = columnFor(null);
+  ok(/data-syn-glance/.test(page) && /data-syn-list/.test(page) && !/data-syn-panel/.test(page) && !/role="tablist"/.test(page), 'the glance and the rows in the column: no tabs, no panels');
+  ok(/id="btn-sync-now"/.test(page) && !/id="sync-more"/.test(page), 'Back up now, and no "···" (Disconnect… is in the Connection drawer)');
+  ok(!/More in Pro|Turn on Pro/.test(words(page)), 'no "More in Pro" line');
+  ok(!/id="btn-sync-push"/.test(page) && /data-syn-act="open-changes"/.test(page), 'Send only is not on the page: "N to send" opens it');
+  const body = V.changesBody();
+  ok(/id="btn-sync-push"/.test(body) && /id="btn-sync-pull"/.test(body) && />Send only</.test(body) && />Get only</.test(body), 'the changes panel: Send only and Get only, by those words');
+  ok(/data-kit-table="syn-domains"/.test(body) && /data-kit-table="syn-files"/.test(body), 'the changes panel: By domain and Files');
+  const busy = columnFor((st, v) => { v.setBusy(true); });
   ok(/id="btn-sync-now"[^>]* disabled/.test(busy) && /Waiting on another write/.test(words(busy)), 'a write elsewhere: Back up now disabled, and the notice says why');
-  const running = columnFor((st) => { st.acting = 'sync'; }, true, 'changes');
-  ok(/sync-now-icon is-spinning/.test(running) && /Backing up…/.test(running) && /id="btn-sync-push"[^>]* disabled/.test(running), 'a running sync: the icon turns, every run button waits');
+  V.setBusy(true);
+  ok(/id="btn-sync-push"[^>]* disabled/.test(V.changesBody()), 'a write elsewhere: Send only waits too');
+  V.setBusy(false);
+  const running = columnFor((st) => { st.acting = 'sync'; });
+  ok(/sync-now-icon is-spinning/.test(running) && /Backing up…/.test(running) && /id="btn-sync-push"[^>]* disabled/.test(V.changesBody()), 'a running sync: the icon turns, every run button waits');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -284,7 +255,6 @@ section('§C v4.5.1\'s kept read, intact');
   V.seedFromLastRead(st2, read);
   ok(st2.loading === false && st2.revalidating === true && st2.checkingShown === false, 'a kept connected read: painted, revalidating, the mark held');
   ok(st2.remote === REMOTE && st2.pending === PENDING && st2.identity.a === 2, 'phase 5\'s readings come back with it');
-  V.setPro(false);
   const html = V.renderConfigured(st2.status);
   ok(/<b>22 changes here are not backed up<\/b>[^]*?<span class="sync-checking"> — checking…<\/span>/.test(html), 'the seeded page says " — checking…" from its first paint, under the line that says the count', html.slice(0, 900));
   st2.checkingShown = true;
@@ -297,7 +267,7 @@ section('§C v4.5.1\'s kept read, intact');
   ok(JSON.stringify(Object.keys(snap).sort()) === JSON.stringify(['backup', 'computers', 'domains', 'identity', 'originals', 'overview', 'overviewAt', 'pending', 'readAt', 'remote', 'sb', 'status', 'statusError', 'statusErrorCode', 'statusErrorDetail']),
     'the kept read is READINGS only: never a form, a token, a question, a decision or an outcome', Object.keys(snap).join());
   const fresh = V.fresh();
-  ok(fresh.actionMessage === null && fresh.deletionAsk === null && !('tokenForm' in fresh) && !('setupForm' in fresh) && fresh.disconnectConfirmOpen === false && fresh.remote === null && fresh.pending === null && fresh.tab === 'now',
+  ok(fresh.actionMessage === null && fresh.deletionAsk === null && !('tokenForm' in fresh) && !('setupForm' in fresh) && fresh.disconnectConfirmOpen === false && fresh.remote === null && fresh.pending === null && !('tab' in fresh),
     'freshState per visit: no outcome, question, token or form; no reading');
 }
 
@@ -376,7 +346,7 @@ section('§E focus');
   ok(k && k.id === 'syn-files-filter' && k.caret.start === 3, 'a field keeps its id and its caret');
   const a = V.focusKeyOf({ id: '', getAttribute: (n) => (n === 'data-syn-act' ? 'open-shared' : null) });
   ok(a && a.attr === 'data-syn-act' && a.value === 'open-shared', 'a row action is found again by its page action');
-  // onSyncRunChanged's fallback: Push only / Pull only are Pro's; with Pro off the confirmed run's button is gone.
+  // onSyncRunChanged's fallback: Send only / Get only are in the changes panel; the confirmed run's button is not on the page.
   const fn = extract('onSyncRunChanged');
   ok(/document\.getElementById\(btnId\) \|\| document\.getElementById\('btn-sync-now'\)/.test(fn), 'a settled confirmed run whose button is gone falls back to Back up now (never body)');
 }
@@ -386,20 +356,19 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // M1 — a status READ that failed is never "Not connected" and never the form.
-  for (const pro of [false, true]) {
-    V.setPro(pro);
+  {
     const st = V.fresh();
     st.loading = false;
     st.statusReadFailed = { error: 'The Curator could not be reached.', detail: 'ECONNREFUSED', code: null };
     const h = V.renderMain(1);
     ok(!/id="setup-repo-url"/.test(h) && !/Not connected\./.test(words(h)) && /The Backup status could not be read\./.test(words(h)) && /data-syn-act="status-retry"/.test(h) && /Try again/.test(words(h)) && /ECONNREFUSED/.test(words(h)),
-      'M1 ' + (pro ? 'Pro' : 'Simple') + ': a failed read with nothing kept says so, with Try again and its detail — no connect form', words(h).slice(0, 400));
+      'M1: a failed read with nothing kept says so, with Try again and its detail — no connect form', words(h).slice(0, 400));
     st.status = { configured: false };
-    ok(!/id="setup-repo-url"/.test(V.renderMain(1)), 'M1 ' + (pro ? 'Pro' : 'Simple') + ': ...even over an earlier not-connected read');
+    ok(!/id="setup-repo-url"/.test(V.renderMain(1)), 'M1: ...even over an earlier not-connected read');
     st.status = { ...STATUS };
     const kept = V.renderMain(1);
     ok(/id="btn-sync-now"/.test(kept) && /The Backup status could not be read\./.test(words(kept)) && /Connection github\.com\/you\/knowledge-backup/.test(words(kept)),
-      'M1 ' + (pro ? 'Pro' : 'Simple') + ': over a kept CONNECTED read, the page stays and the failure is said above it');
+      'M1: over a kept CONNECTED read, the page stays and the failure is said above it');
   }
   // loadStatus: a 500, an unreadable body, a body with no `configured` — a failed read; the kept status untouched.
   for (const [label, res] of [
@@ -419,27 +388,20 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
   await V.loadStatus(1);
   ok(ok200.statusReadFailed === null && ok200.status.configured === false, 'a good read clears the failure');
 
-  // Audit 7 — the checking mark on every stale figure (rows' chips, Pro's tiles).
-  for (const pro of [false, true]) {
-    const html = columnFor((st) => { st.revalidating = true; st.checkingShown = false; }, pro);
+  // Audit 7 — the checking mark on every stale figure.
+  {
+    const html = columnFor((st) => { st.revalidating = true; st.checkingShown = false; });
     const marks = (html.match(/class="sync-checking sync-checking-figure"/g) || []).length;
-    ok(marks === 2, (pro ? 'Pro' : 'Simple') + ': the picture’s "to send" and "to bring in" carry the held figure mark', marks);
-    const shown = columnFor((st) => { st.revalidating = true; st.checkingShown = true; }, pro);
-    ok(/sync-checking sync-checking-figure is-shown">checking…/.test(shown), (pro ? 'Pro' : 'Simple') + ': after the hold the figure marks are drawn shown');
-    ok(!/sync-checking/.test(columnFor(null, pro)), (pro ? 'Pro' : 'Simple') + ': a current read carries no mark at all');
-    if (pro) {
-      // v4.8.0 rebase (e2e-navigation G4 at 375 px in Pro): a marked tile's
-      // figure is its own box (overview figureBox), never a bare text node
-      // beside the mark — else the value is no leaf and the first frame
-      // reads as unpainted (7/10).
-      ok(!/cur-ov-value/.test(html), 'Pro: no figure tiles (C-11: the glance’s numbers are the tiles)');
-    }
+    ok(marks === 2, 'the picture’s "to send" and "to bring in" carry the held figure mark', marks);
+    const shown = columnFor((st) => { st.revalidating = true; st.checkingShown = true; });
+    ok(/sync-checking sync-checking-figure is-shown">checking…/.test(shown), 'after the hold the figure marks are drawn shown');
+    ok(!/sync-checking/.test(columnFor(null)), 'a current read carries no mark at all');
   }
 
   // Audit 5 — heldBack is said; the Down chip reads "Nothing new" at a checked zero.
-  const held = columnFor((st) => { st.status.heldBack = 2; }, false);
-  ok(/2 files look like keys or passwords, so Backup never sends them/.test(words(held)), 'Simple: the glance says what Sync holds back (heldBack)');
-  const zero = columnFor((st) => { st.remote = { ...REMOTE, behindFiles: 0 }; }, false);
+  const held = columnFor((st) => { st.status.heldBack = 2; });
+  ok(/2 files look like keys or passwords, so Backup never sends them/.test(words(held)), 'the glance says what Sync holds back (heldBack)');
+  const zero = columnFor((st) => { st.remote = { ...REMOTE, behindFiles: 0 }; });
   ok(!/to bring in|GitHub not checked/.test(words(zero)) && /22 to send/.test(words(zero)), 'a checked zero draws nothing on the line (v4.22.0); what was not checked is said');
 
   // Audit 8 / survivor x12 — a deletion question is re-seeded on a return.
@@ -449,12 +411,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
   ok(back.deletionAsk && back.deletionAsk.details.confirmToken === 'tok-1' && back.deletionAsk.confirmed[0] === 't0' && back.deletionAsk.outcome === outcome,
     'a return re-seeds the unanswered deletion question from the run\'s outcome (its token and the confirmed ones)');
 
-  // Survivor f20 — Pro's run buttons say Push only and Pull only.
-  const pro = columnFor(null, true, 'changes');
-  ok(/>Send only</.test(pro) && />Get only</.test(pro), 'Pro Changes: "Send only" and "Get only", by those words');
 
-  // 375 px / the strip — the figures sit in a wrapper that breaks only at a space.
-  ok(!/<div class="syn-strip">/.test(pro) && /data-syn-glance/.test(pro), 'Pro: no figure strip; the glance in Now');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

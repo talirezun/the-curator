@@ -149,7 +149,7 @@ const FNS = [
   // is about which of the three renders nothing.
   'modelGoneFacts', 'renderModelGoneBanner',
   'settingsBlock', 'renderConnectBlock', 'renderAllModelsBlock',
-  'renderBuildBlock', 'renderBuildCurrent', 'renderBuildList', 'renderChatBlock',
+  'renderBuildBlock', 'renderBuildCurrent', 'renderBuildList', 'renderBuildMore', 'renderBuildFacts', 'renderChatBlock',
   'renderProviderRow', 'renderActivationNotice', 'renderProviders',
   'buildPickButtonId', 'classifyFallback',
 ];
@@ -158,6 +158,7 @@ const stubState = {
   keys: null, keysError: null, keysActionError: null, keysActivationNotice: null,
   replacing: null, replaceValue: '', keysBusy: null, keyTestBusy: null, keyTest: {},
   modelPickerOpen: {}, modelRowOpen: {}, modelLaneOpen: {}, modelShelfOpen: false,
+  moreOpen: true,
   buildListOpen: false, modelPickBusy: '', modelPickError: {}, modelPickErrorAt: '',
   catalogueSyncBusy: null, catalogueSync: {}, qualify: null, modelFilter: {},
   modelCheckBusy: null, modelCheck: {}, modelCheckError: {}, worthTestingOpen: false,
@@ -214,6 +215,8 @@ try {
   const body =
     CONSTS.map((n) => extractConst(settingsSrc, n)).join('\n') + '\n' +
     FNS.map((n) => extractFunction(settingsSrc, n)).join('\n') + '\n' +
+    // v4.23.0: the card and the all-models fold's part, as the page shows them with the fold open.
+    '{ const card = renderBuildBlock; renderBuildBlock = (k, c) => card(k, c) + renderBuildMore(k, c); }\n' +
     'return { ' + CONSTS.concat(FNS).join(', ') + ' };';
   SANDBOX_BODY = body;
   R = new Function(...names, body)(...names.map((n) => INJECTED[n]));
@@ -491,17 +494,8 @@ section('\u00a73  BLOCK 2 — the four provenance variants, each stating one fac
   ok(!/524,288|524288/.test(c.slice(c.indexOf('build-facts'), c.indexOf('build-facts') + 900)),
     'no context chip: it would be blank or invented on exactly the rows that matter');
 
-  // Cheapest measured \u2014 both arms.
-  okContains(c, 'the one you are already using', 'cheapest measured, when it is the one running');
-  const diff = mk(Object.assign({}, stateC().build, {
-    cheapestMeasured: { model: 'gemini-2.5-flash-lite', provider: 'gemini',
-      priceIn: 0.10, priceOut: 0.40, same: false },
-  }));
-  okContains(diff, 'Cheapest measured', 'cheapest measured, when it differs');
-  ok(/data-build-model="gemini-2.5-flash-lite" data-build-provider="gemini"/.test(diff),
-    '\u2026carries a "Use it" that writes through the SAME atomic endpoint as every other pick');
-  ok(!/recommended|\bbest\b/i.test(diff),
-    '\u2026and never says recommended or best \u2014 only "cheapest measured", which is a fact');
+  // v4.23.0: the "Cheapest measured" line is gone; the list in the fold is sorted by price.
+  ok(!/Cheapest measured/.test(c), 'no "Cheapest measured" line');
 
   // The two empty states are DIFFERENT states with different actions.
   const noKeys = renderWith(stateA());

@@ -9,28 +9,26 @@
  * is answered locally — no provider call and no spend is possible — and the
  * stub's refusal log is asserted empty. Then, the way a person does it:
  *
- *   · Simple: the empty state (one sentence, an example that fills the box);
- *     ask, the answer STREAMS, numbered citations, Sources as one-line rows by
- *     title, the action row (Copy · Ask again… · Show this answer on the map)
- *     with the cost, the quiet line; focus stays in the composer;
+ *   · the empty state (one sentence, an example that fills the box); ask, the
+ *     answer STREAMS, numbered citations, the cited pages as chips by title,
+ *     the action row (Copy · Ask again… · Show on the map · What it read ›)
+ *     with the cost; focus stays in the composer;
  *   · (Ask answer redesign, package H) REAL presses on the answer body: Copy
  *     (its outcome is said), Ask again… (the dialog prices each model per
- *     answer), Show this answer on the map (it becomes PRESSED), a Sources row
- *     (the reader opens; anywhere on the row), the read row (the "What this
- *     answer read" drawer opens; Esc returns focus to the row);
+ *     answer), Show on the map (it becomes PRESSED), a cited page (the reader
+ *     opens), "What it read ›" (the drawer opens; Esc returns focus to it);
  *   · a source opens in the reader; Esc closes it and focus is not on <body>;
  *   · Save ▾ shows its price on its face (nothing is spent opening it), then a
  *     run against the stub: the button answers, a progress card (ring, phase,
  *     clock) sits in the thread, and the outcome replaces it in place with
  *     every message node kept (the owner's "blink", 2026-12-01);
  *   · a forced cut-off (MAX_TOKENS), a fallback and a provider error, each
- *     said in Simple;
+ *     said;
  *   · search the chats; delete a chat through its confirm;
- *   · Pro on: model · time · cost per answer, the kind and pages-linking-here
- *     columns (no path), the drawer's tokens, the "From" filter, Select, the
- *     Project / Short · Balanced · Long / Model pickers; Pro off again keeps
- *     the draft;
- *   · 375 px both modes (no sideways scroll), both themes.
+ *   · Options: the model, Short · Balanced · Long and the project, opened by one
+ *     button that says what is not at its default; the list's filter and Select
+ *     behind one button; the Pro switch changes nothing on this page;
+ *   · 375 px with Options shut and open (no sideways scroll), both themes.
  *
  * EVERY PRESS THAT STANDS FOR A USER'S CLICK IS A REAL POINTER (v4.5.0 fix
  * round, audit B1): `press()` scrolls the control into view, HIT-TESTS its
@@ -259,20 +257,7 @@ try {
       await undo();
     };
     const closeReader = async () => { await key('Escape', 'Escape', 27); await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {}); };
-    // a Sources row: its title, and (a second press) the row's far right — the whole row is the target
-    await tryPress('a Sources row (its title)', '.answer-sources .kit-tr-opens .answer-src-title', () => !!document.getElementById('reader-scrim'), closeReader);
-    {
-      const i = await inLast('.answer-sources .kit-tr-opens');
-      const r = await page.evaluate((s2, w) => { const el = document.querySelectorAll(s2)[w]; el.scrollIntoView({ block: 'center' }); const q = el.getBoundingClientRect();
-        const x = q.right - 12; const y = q.top + q.height / 2; const top = document.elementFromPoint(x, y); return { x, y, hit: !!top && el.contains(top) }; }, '.answer-sources .kit-tr-opens', i);
-      step('★ ' + mode + ': the pointer HITS a Sources row at its far right (not its title)', r.hit);
-      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y });
-      await page.click(r.x, r.y);
-      let did = false;
-      try { await until('the row press', () => !!document.getElementById('reader-scrim'), null, 8000); did = true; } catch { did = false; }
-      step('★ ' + mode + ': a press anywhere on a Sources row opens its page', did);
-      await closeReader();
-    }
+    await tryPress('a cited page', '.answer-sources [data-src-row]', () => !!document.getElementById('reader-scrim'), closeReader);
     await tryPress('a numbered citation', '[data-cite-n]', () => !!document.getElementById('reader-scrim'), closeReader);
     // Copy: the outcome is SAID (a live region), copied or refused — never silent
     await tryPress('Copy', '[data-ans-copy]', () => [...document.querySelectorAll('[data-copy-status]')].some((x) => /^(Copied|Could not copy)$/.test(x.textContent)),
@@ -280,24 +265,24 @@ try {
     // Ask again…: the dialog prices each model PER ANSWER before anything is spent
     await tryPress('Ask again…', '[data-ans-reask]', () => !!document.querySelector('.chat-browse-root') && /\$\d/.test(document.querySelector('.chat-browse-root').textContent),
       async () => { await key('Escape', 'Escape', 27); await until('the dialog closed', () => !document.querySelector('.chat-browse-root'), null, 5000).catch(() => {}); });
-    // the read row: the "What this answer read" drawer; Esc returns focus to the row
-    await tryPress('the read row', '[data-ans-read] [data-kit-row-open]', () => !!document.querySelector('[data-kit-drawer]') && /What this answer read/.test(document.getElementById('reader-root').textContent),
+    // "What it read ›": the drawer; Esc returns focus to it
+    await tryPress('What it read', '[data-ans-read]', () => !!document.querySelector('[data-kit-drawer]') && /What this answer read/.test(document.getElementById('reader-root').textContent),
       async () => {
-        const id = await page.evaluate((l, i) => { const m = document.querySelectorAll(l)[i]; const b = m && m.querySelector('[data-ans-read] [data-kit-row-open]'); return b ? b.id : ''; }, last, lastIdx);
+        const id = await page.evaluate((l, i) => { const m = document.querySelectorAll(l)[i]; const b = m && m.querySelector('[data-ans-read]'); return b ? b.id : ''; }, last, lastIdx);
         await key('Escape', 'Escape', 27);
         await until('the drawer closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
         await delay(300);
-        step('★ ' + mode + ': Esc out of the drawer returns focus to the read row', !!id && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === id, id + ' / ' + await activeId());
+        step('★ ' + mode + ': Esc out of the drawer returns focus to "What it read"', !!id && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === id, id + ' / ' + await activeId());
       });
     step(mode + ': Esc out of Ask again leaves focus off <body> (audit minor 1)', await notBody(), await activeId());
   }
-  // Show this answer on the map: the SAME button becomes pressed ("This answer is on the map ✓")
+  // Show on the map: the SAME button becomes pressed ("On the map ✓")
   async function showOnMapPress(mode) {
     const sel = '.chat-msg-assistant:not(.chat-msg-thinking):not(.chat-msg-error) [data-ans-map]';
     const n = await page.evaluate((s2) => document.querySelectorAll(s2).length, sel);
-    if (!n) { step(mode + ': Show this answer on the map is on the answer (the map is available here)', false); return; }
+    if (!n) { step(mode + ': Show on the map is on the answer (the map is available here)', false); return; }
     const h = await hitTest(sel, n - 1);
-    step('★ ' + mode + ': the pointer HITS Show this answer on the map', h.ok, h.why || h.target);
+    step('★ ' + mode + ': the pointer HITS Show on the map', h.ok, h.why || h.target);
     if (!h.ok) return;
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await page.click(h.x, h.y);
@@ -306,13 +291,13 @@ try {
       pressed = await until('the answer\'s map button pressed', (s2) => { const all = document.querySelectorAll(s2); const b = all[all.length - 1];
         return b && b.getAttribute('aria-pressed') === 'true' ? b.textContent.trim() : null; }, sel, 15000);
     } catch { pressed = null; }
-    step('★ ' + mode + ': it becomes PRESSED — "This answer is on the map ✓" (aria-pressed="true"), never a separate status text', pressed === 'This answer is on the map ✓', pressed);
+    step('★ ' + mode + ': it becomes PRESSED — "On the map ✓" (aria-pressed="true"), never a separate status text', pressed === 'On the map ✓', pressed);
   }
 
   await until('the Ask page', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-quiet-line'), null, 40000);
   await delay(500);
 
-  // ── 1. Simple: the empty state, then ask ──────────────────────────────────
+  // ── 1. The empty state, then ask ──────────────────────────────────
   step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   await press('#chat-new-btn');
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
@@ -321,15 +306,14 @@ try {
   await page.evaluate(() => document.getElementById('chat-empty-lede').textContent));
   await press('[data-chat-example]');
   step('the example fills the composer and focus goes there', await page.evaluate(() => document.activeElement.id === 'chat-input' && /main ideas/.test(document.getElementById('chat-input').value)));
-  step('Simple\'s composer: the text box, ONE picker (the domain) and Send', await page.evaluate(() =>
-    document.querySelectorAll('#chat-composer-pickers .lb-btn').length === 1 && !document.querySelector('#chat-composer-pickers .kit-seg') && !!document.getElementById('chat-send-btn')));
-  const quiet = await page.evaluate(() => document.getElementById('chat-quiet-line').textContent);
-  step('the quiet line: the domain and the model, no price (the price is on Ask, ASK-9)', /^Answers from your Early Computing pages · runs on .+$/.test(quiet) && !/\$/.test(quiet), quiet);
+  step('the composer: the text box, the domain, Options (shut) and Ask', await page.evaluate(() =>
+    document.querySelectorAll('#chat-composer .lb-btn').length === 1 && !document.querySelector('#chat-composer .kit-seg') && document.getElementById('chat-options-btn').textContent.trim() === 'Options' && !!document.getElementById('chat-send-btn')));
+  step('nothing stands in the way, so there is no line under the composer', await page.evaluate(() => document.getElementById('chat-quiet-line').hidden && document.getElementById('chat-quiet-line').textContent === ''));
   const askCost = await page.evaluate(() => (document.getElementById('chat-send-btn') || { getAttribute: () => '' }).getAttribute('data-kit-cost') || '');
   step('Ask carries a typical answer\'s price on its face (audit M1)', /\$[\d.]+/.test(askCost), askCost);
-  step('Simple\'s list: no "From" filter, no Select, no message counts', await page.evaluate(() =>
-    !document.getElementById('chat-domain-filter-host') && !document.getElementById('chat-select-btn') && !/\d+ messages?/.test(document.querySelector('.chat-conv-pane').textContent)));
-  await shot('simple-empty-dark');
+  step('the list: no "From" filter and no Select until asked, and no age, domain or count drawn on a row', await page.evaluate(() =>
+    !document.getElementById('chat-domain-filter-host') && !document.getElementById('chat-select-btn') && !!document.querySelector('.chat-conv-pane .cur-sb-row') && !document.querySelector('.chat-conv-pane .cur-sb-meta, .chat-conv-pane .cur-sb-event')));
+  await shot('empty-dark');
   const r1 = await ask('How did the Analytical Engine read its program?');
   step('the answer STREAMS (a live draft was on screen before the end)', r1.sawStream);
   step('focus stays in the composer after Send and at the stream\'s end', (await activeId()) === 'chat-input');
@@ -337,17 +321,17 @@ try {
     const m = [...document.querySelectorAll('.chat-msg-assistant')].pop();
     return { cites: m.querySelectorAll('[data-cite-n]').length, chips: [...m.querySelectorAll('.answer-sources .answer-src-title')].map((x) => x.textContent),
       foot: m.querySelector('.answer-actions') ? m.querySelector('.answer-actions').innerText.replace(/\s+/g, ' ') : '', meta: (m.querySelector('.answer-sources') || {}).innerText || '',
-      table: !!m.querySelector('.chp-read'), kind: !!m.querySelector('.answer-src-kind') };
+      table: !!m.querySelector('.kit-table') };
   });
   step('numbered citations in the text', a.cites === 3, a.cites);
-  step('Sources as one-line rows by page title', JSON.stringify(a.chips) === '["Analytical Engine","Punched Card","ENIAC"]', JSON.stringify(a.chips));
-  step('the action row: Copy · Ask again… and the cost in $ at its right', /Copy/.test(a.foot) && /Ask again…/.test(a.foot) && /Cost \$[\d.]+/.test(a.foot), a.foot);
-  step('no tokens, no paths, no kind column and no "What was read" table in Simple', !/tokens|in \d|out \d/.test(a.foot) && !/\.md\b/.test(a.meta) && !a.kind && !a.table);
-  step('the head: the title, the domain and Save ▾', await page.evaluate(() =>
-    /How did the Analytical Engine/.test(document.querySelector('.kit-op-title').textContent) && /Early Computing/.test(document.querySelector('.kit-op-kicker').textContent)
-    && /Save/.test(document.getElementById('chat-compile-btn').textContent) && !document.querySelector('.kit-op-status')));
+  step('the cited pages are chips by title', JSON.stringify(a.chips) === '["Analytical Engine","Punched Card","ENIAC"]', JSON.stringify(a.chips));
+  step('the action row: Copy · Ask again…, What it read › and the cost in $ at its right', /Copy/.test(a.foot) && /Ask again…/.test(a.foot) && /What it read/.test(a.foot) && /Cost \$[\d.]+/.test(a.foot), a.foot);
+  step('no tokens, no paths and no table on the answer', !/tokens|in \d|out \d/.test(a.foot) && !/\.md\b/.test(a.meta) && !a.table);
+  step('the head: the title and Save ▾ alone (the composer names the domain)', await page.evaluate(() =>
+    /How did the Analytical Engine/.test(document.querySelector('.kit-op-title').textContent)
+    && !document.querySelector('.kit-op-kicker') && !document.getElementById('chat-map-btn') && /Early Computing/.test(document.getElementById('chat-domain-lb').textContent) && /Save/.test(document.getElementById('chat-compile-btn').textContent) && !document.querySelector('.kit-op-status')));
   await toTop();
-  await shot('simple-answer-dark');
+  await shot('answer-dark');
 
   // ── 1b. A background paint never closes an open menu ─────────────────────
   await press('#chat-new-btn');
@@ -378,14 +362,22 @@ try {
     JSON.stringify(await page.evaluate(() => ({ v: document.getElementById('chat-input').value, a: document.activeElement && (document.activeElement.id || document.activeElement.tagName) }))));
   await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
 
-  // ── 1c. ★ REAL-POINTER HIT TEST (audit B1), Simple ───────────────────────
-  await realPointerAnswer('Simple');
-  await showOnMapPress('Simple');
-  // the head's Hide the map closes it again (the rest of the run is the column alone)
-  if (await page.evaluate(() => { const b = document.getElementById('chat-map-btn'); return !!b && b.getAttribute('aria-pressed') === 'true'; })) {
-    await press('#chat-map-btn');
-    await until('the map closed', () => document.getElementById('chat-map-btn').getAttribute('aria-pressed') !== 'true', null, 8000).catch(() => {});
+  // ── 1c. ★ REAL-POINTER HIT TEST (audit B1) ───────────────────────
+  await realPointerAnswer('the answer');
+  await showOnMapPress('the answer');
+  // Close on the map takes it away (the rest of the run is the column alone); focus is on the answer's own door
+  if (await page.evaluate(() => !!document.getElementById('chat-map-close'))) {
+    await press('#chat-map-close');
+    await until('the map closed', () => !document.getElementById('chat-map'), null, 8000).catch(() => {});
     await delay(400);
+    step('★ closing the map puts focus on the answer\'s "Show on the map"', await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-ans-map') && document.activeElement.getAttribute('aria-pressed') === 'false'), await activeId());
+  }
+  // the light model's note: its one press opens the picker, which stands in Options (shut until now)
+  if (step('the note about a more accurate model is under the answer (precondition)', await page.evaluate(() => !!document.querySelector('[data-light-pick]')))) {
+    await press('[data-light-pick]', 'last'); await delay(400);
+    step('★ "Choose a model" opens Options and the model picker in it', await page.evaluate(() => !document.getElementById('chat-options').hidden && document.querySelector('[data-lb-trigger="chat-model-lb"]').getAttribute('aria-expanded') === 'true'));
+    await key('Escape', 'Escape', 27); await delay(200); await key('Escape', 'Escape', 27); await delay(200);
+    step('…and Esc twice shuts both', await page.evaluate(() => document.getElementById('chat-options').hidden));
   }
 
   // ── 2. A source opens in the reader ──────────────────────────────────────
@@ -404,7 +396,7 @@ try {
     return b && b.getAttribute('data-kit-cost') ? { cost: b.getAttribute('data-kit-cost'), label: b.textContent } : null;
   }, null, 20000).catch(() => null);
   step('Save ▾: its first choice carries its price on its face (nothing is spent opening it)', !!priced && /\$|free/.test(priced.cost), priced && (priced.label + ' / ' + priced.cost));
-  await shot('simple-save-menu-dark');
+  await shot('save-menu-dark');
   await key('Escape', 'Escape', 27);
   await until('the menu closed', () => document.getElementById('chat-compile-btn').getAttribute('aria-expanded') !== 'true', null, 8000).catch(() => {});
   step('Esc closes it, spends nothing, and focus is not on <body>', await notBody(), await activeId());
@@ -464,20 +456,20 @@ try {
   step('focus is not on <body> after the run', await notBody(), await activeId());
   await shot('simple-save-outcome-dark');
 
-  // ── 4. A cut-off, a fallback and a provider error — all said in Simple ────
+  // ── 4. A cut-off, a fallback and a provider error — all said ────
   await ask('List every machine that used punched cards TRUNCATE');
-  step('a cut-off answer says so in Simple', await page.evaluate(() => /This answer was cut off because it reached the response length limit/.test([...document.querySelectorAll('.chat-msg-assistant')].pop().textContent)));
+  step('a cut-off answer says so', await page.evaluate(() => /This answer was cut off because it reached the response length limit/.test([...document.querySelectorAll('.chat-msg-assistant')].pop().textContent)));
   await ask('Which model is this? FALLBACK');
   const fb = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant')].pop(); const n = m.querySelector('.chat-msg-fallback'); return n ? n.textContent : ''; });
-  step('a fallback (nothing picked) is said in Simple, naming both models', /was not available — answered by .+\. You are billed for the model that answered\./.test(fb), fb);
+  step('a fallback (nothing picked) is said, naming both models', /was not available — answered by .+\. You are billed for the model that answered\./.test(fb), fb);
   await ask('This one should FAIL');
-  step('a provider error is said in full in Simple, with Ask again', await page.evaluate(() => {
+  step('a provider error is said in full, with Ask again', await page.evaluate(() => {
     const m = [...document.querySelectorAll('.chat-msg-assistant')].pop();
     return m.classList.contains('chat-msg-error') && /having problems/.test(m.textContent) && !!m.querySelector('[data-ans-reask]');
   }), await page.evaluate(() => [...document.querySelectorAll('.chat-msg-assistant')].pop().textContent.slice(0, 200)));
   step('focus is in the composer after the failure', (await activeId()) === 'chat-input');
   await toBottom();
-  await shot('simple-notices-dark');
+  await shot('notices-dark');
 
   // ── 5. Search and delete ──────────────────────────────────────────────────
   await page.evaluate(() => { const i = document.getElementById('chat-search-input'); i.focus(); i.value = 'Polaris'; i.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -493,83 +485,77 @@ try {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y }); await delay(150); }
   await press('[data-conv-delete]', delIdx);
   await until('the delete confirm', () => !!document.querySelector('.cfd-root') && /Delete this conversation\?/.test(document.getElementById('cfd-title').textContent), null, 8000);
-  step('delete asks first (in Simple)', true);
+  step('delete asks first', true);
   await press('.cfd-confirm');
   await until('the row gone', (n) => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length === n - 1, nBefore, 10000);
   step('the chat is deleted, and focus is not on <body>', await notBody(), await activeId());
 
-  // ── 6. Pro ───────────────────────────────────────────────────────────────
-  await setPro(true);
-  await until('the open conversation', () => document.querySelectorAll('.chat-msg-assistant').length >= 1, null, 20000);
-  const p = await page.evaluate(() => {
-    const ms = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-error)')];
-    const m = ms[0];
-    return { foot: m.querySelector('.answer-actions').innerText.replace(/\s+/g, ' '),
-      heads: [...m.querySelectorAll('.answer-sources thead th')].map((x) => x.textContent.trim()).filter(Boolean),
-      kinds: [...m.querySelectorAll('.answer-src-kind')].map((x) => x.textContent), sources: m.querySelector('.answer-sources').innerText,
-      readTable: !!m.querySelector('.chp-read') };
-  });
-  step('Pro: "‹model› · time · $cost" beside the buttons — no tokens on the face', /Flash.*· \d+(\.\d)? s · \$[\d.]+/.test(p.foot) && !/tokens|in \d|out \d/.test(p.foot), p.foot);
-  step('Pro: Sources\' labelled columns "kind" and "pages linking here", plain words, no path', p.heads.includes('kind') && p.kinds.length === 3 && !/\.md\b/.test(p.sources),
-    JSON.stringify(p.heads) + ' ' + JSON.stringify(p.kinds));
-  step('Pro: the read table left the thread (it is the drawer\'s)', !p.readTable);
-  await press('.chat-msg-assistant:not(.chat-msg-error) [data-ans-read] [data-kit-row-open]', 0);
-  const dr = await until('the drawer (Pro)', () => { const d = document.querySelector('[data-kit-drawer]'); return d ? d.innerText.replace(/\s+/g, ' ') : null; }, null, 10000).catch(() => '');
-  step('Pro: the drawer — Pages read · Titles listed · Conversation so far, and the tokens', /Pages read/.test(dr) && /Titles listed/.test(dr) && /Conversation so far/.test(dr) && /tokens in/.test(dr), dr.slice(0, 400));
-  await shot('pro-drawer-dark');
-  await key('Escape', 'Escape', 27);
-  await until('the drawer closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
-  step('Pro: the head\'s one meta line (no "last answer read", no id)', await page.evaluate(() => { const t = (document.querySelector('.kit-op-status') || document.querySelector('.chp-head-meta') || {}).textContent || '';
-    return /questions?/.test(t) && !/\(id /.test(t) && !/read \d+ pages/.test(t); }),
-    await page.evaluate(() => ((document.querySelector('.kit-op-status') || document.querySelector('.chp-head-meta') || {}).textContent || '')));
-  step('Pro: the "From" filter, Select and message counts in the list', await page.evaluate(() =>
-    !!document.getElementById('chat-domain-filter-host') && !!document.getElementById('chat-select-btn') && /\d+ messages?/.test(document.querySelector('.chat-conv-pane').textContent)));
-  step('Pro: the Project, Short · Balanced · Long and Model pickers', await page.evaluate(() =>
-    !!document.getElementById('chat-project-lb') && !!document.getElementById('chat-model-lb')
-    && [...document.querySelectorAll('[data-kit-segmented="chat-length"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Short · Balanced · Long'));
+  // ── 6. Options, the list's tools, and what an answer read ─────────────────
+  await press('#chat-options-btn');
+  await until('Options open', () => !!document.querySelector('#chat-options:not([hidden]) .kit-seg'), null, 5000);
+  step('★ Options: one press, focus goes into it: the Project, Short · Balanced · Long and Model pickers', await page.evaluate(() =>
+    !!document.getElementById('chat-project-lb') && !!document.getElementById('chat-model-lb') && document.getElementById('chat-options').contains(document.activeElement)
+    && [...document.querySelectorAll('[data-kit-segmented="chat-length"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Short · Balanced · Long'), await activeId());
+  const nl = await page.evaluate(() => document.getElementById('chat-next-line').textContent);
+  step('…and what goes with the next question: the model, the questions, the tokens (no id)', /^Runs on .+ · \d+ questions? · started .* tokens of this conversation go with your next question$/.test(nl) && !/\(id /.test(nl), nl);
   await press('[data-kit-segmented="chat-length"] [data-kit-seg="comprehensive"]');
   await delay(300);
-  step('Pro: picking Long is stated in the quiet line at once', await page.evaluate(() => /· answers Long$/.test(document.getElementById('chat-quiet-line').textContent)),
-    await page.evaluate(() => document.getElementById('chat-quiet-line').textContent));
+  const optText = () => page.evaluate(() => document.getElementById('chat-options-btn').textContent.trim());
+  step('★ picking Long is said on Options at once', (await optText()) === 'Options · Long', await optText());
+  await shot('options-open-dark');
+  await key('Escape', 'Escape', 27);
+  await delay(200);
+  step('★ Esc shuts Options, focus is on its button, and Long is still said', await page.evaluate(() => document.getElementById('chat-options').hidden && document.activeElement.id === 'chat-options-btn') && (await optText()) === 'Options · Long', await activeId());
+  await press('.chat-msg-assistant:not(.chat-msg-error) [data-ans-read]', 0);
+  const dr = await until('the drawer', () => { const d = document.querySelector('[data-kit-drawer]'); return d ? d.innerText.replace(/\s+/g, ' ') : null; }, null, 10000).catch(() => '');
+  step('What it read: Pages read · Titles listed · Conversation so far, the model, the time and the tokens', /Pages read/.test(dr) && /Titles listed/.test(dr) && /Conversation so far/.test(dr) && /Flash.*· \d+(\.\d)? s/.test(dr) && /tokens in/.test(dr), dr.slice(-400));
+  await shot('drawer-dark');
+  await key('Escape', 'Escape', 27);
+  await until('the drawer closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
+  await press('#chat-list-tools');
+  await until('the list tools', () => !!document.getElementById('chat-select-btn'), null, 5000);
+  step('★ the "From" filter and Select: one press beside the search field', await page.evaluate(() => !!document.querySelector('#chat-domain-filter-host .lb-btn') && document.getElementById('chat-list-tools').getAttribute('aria-expanded') === 'true'));
+  await press('#chat-select-btn');
+  await until('Select mode', () => !!document.getElementById('chat-bulk-all'), null, 5000);
+  await press('#chat-list-tools');
+  await delay(300);
+  step('…and pressed again: no selection and no filter is left working', await page.evaluate(() => !document.getElementById('chat-bulk-all') && !document.getElementById('chat-select-btn')) && await notBody(), await activeId());
   await toTop();
-  await shot('pro-answer-dark');
+  await shot('answer-long-dark');
   await toBottom();
-  await shot('pro-bottom-dark');
+  await shot('bottom-dark');
 
-  // ── 6b. ★ REAL-POINTER HIT TEST (audit B1), Pro ──────────────────────────
-  await realPointerAnswer('Pro');
-
-  // The Pro switch, pressed with a draft in the box.
+  // The Pro switch changes nothing on this page, a draft in the box included.
   await press('#chat-input');
   await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; });
   await typeText('a half-written question');
+  const face = () => page.evaluate(() => document.getElementById('main').innerText.replace(/\s+/g, ' '));
+  const faceBefore = await face();
   const sw = await page.evaluate(() => { const all = [...document.querySelectorAll('[role="switch"]')]; const i = all.findIndex((x) => x.closest('.rail') || x.hasAttribute('data-pro-switch')); return i === -1 ? 0 : i; });
   await press('[role="switch"]', sw);
-  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off', null, 10000);
+  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 10000);
   await delay(600);
-  step('the Pro switch keeps the draft', await page.evaluate(() => document.getElementById('chat-input').value === 'a half-written question'));
+  step('★ the Pro switch changes no word on Ask', (await face()) === faceBefore);
+  step('…keeps the draft', await page.evaluate(() => document.getElementById('chat-input').value === 'a half-written question'));
   step('…and focus is not on <body>', await notBody(), await activeId());
-  step('Simple states the length picked in Pro', await page.evaluate(() => /· answers Long$/.test(document.getElementById('chat-quiet-line').textContent)));
+  await setPro(false);
+  step('★ after a reload the length that was picked is still said on Options', (await optText()) === 'Options · Long', await optText());
   await page.evaluate(() => { document.getElementById('chat-input').value = ''; });
 
-  // ── 7. Both themes, both modes, 375 px ────────────────────────────────────
+  // ── 7. Both themes, 375 px ────────────────────────────────────
   await setTheme('light');
   await toTop();
-  await shot('simple-answer-light');
-  await setPro(true);
-  await setTheme('light');
-  await toTop();
-  await shot('pro-answer-light');
+  await shot('answer-light');
   for (const on of [true, false]) {
-    if (!on) await setPro(false);
     await page.setViewport(375, 812, 2);
     await delay(700);
+    if ((await page.evaluate(() => document.getElementById('chat-options-btn').getAttribute('aria-expanded') === 'true')) !== on) { await press('#chat-options-btn'); await delay(300); }
     for (const t of ['dark', 'light']) {
       await setTheme(t);
       await delay(300);
       // The scroll widths ride along, so a failure says by how much (v4.5.0
-      // fix round: Pro's stacked "What was read" card overflowed by 15 px).
-      step((on ? 'Pro' : 'Simple') + ' 375 px ' + t + ': no sideways scroll', await noSideways(), await page.evaluate(() => {
+      // fix round: a stacked card overflowed by 15 px).
+      step((on ? 'Options open' : 'Options shut') + ' 375 px ' + t + ': no sideways scroll', await noSideways(), await page.evaluate(() => {
         const m = document.querySelector('main.main') || document.scrollingElement;
         return 'main ' + m.scrollWidth + '/' + m.clientWidth + ', page ' + document.documentElement.scrollWidth + '/' + innerWidth;
       }));
@@ -579,7 +565,7 @@ try {
       // right of "Long" sent the message).
       const covered = await page.evaluate(() => {
         const bad = [];
-        const els = document.querySelectorAll('#chat-composer-pickers button, #chat-composer-pickers [role="radio"], #chat-send-btn');
+        const els = document.querySelectorAll('#chat-options button, #chat-composer-pickers button, #chat-send-btn');
         for (const e of els) {
           e.scrollIntoView({ block: 'nearest' });
           const r = e.getBoundingClientRect();
@@ -597,9 +583,9 @@ try {
         }
         return bad;
       });
-      step((on ? 'Pro' : 'Simple') + ' 375 px ' + t + ': no composer control lies under another', covered.length === 0, covered.join(' | '));
+      step((on ? 'Options open' : 'Options shut') + ' 375 px ' + t + ': no composer control lies under another', covered.length === 0, covered.join(' | '));
       await toTop();
-      await shot((on ? 'pro' : 'simple') + '-375-' + t);
+      await shot((on ? 'options' : 'answer') + '-375-' + t);
     }
     await page.setViewport(1360, 1000, 1);
     await delay(400);
@@ -837,10 +823,10 @@ try {
     const cost1 = await page.evaluate(() => { const c = document.querySelector('.chat-msg-assistant:not(.chat-msg-thinking) .answer-cost'); return c ? c.textContent.replace(/\s+/g, ' ').trim() : ''; });
     const m1 = /Cost (\$[\d.]+) \(choosing pages (\$[\d.]+) · answer (\$[\d.]+)\)/.exec(cost1);
     const num = (x) => Number(String(x).slice(1));
-    step('★ PLAN (Simple): the answer\'s cost line is the total and its two parts — "' + cost1 + '"', !!m1 && Math.abs(num(m1[1]) - (num(m1[2]) + num(m1[3]))) < 0.00016, cost1);  // fix round R3: the parts are now on two models (planning, answer), each and the total rounded to 4 places: up to 1.5 units apart
+    step('★ PLAN: the answer\'s cost line is the total and its two parts — "' + cost1 + '"', !!m1 && Math.abs(num(m1[1]) - (num(m1[2]) + num(m1[3]))) < 0.00016, cost1);  // fix round R3: the parts are now on two models (planning, answer), each and the total rounded to 4 places: up to 1.5 units apart
     step('PLAN: the bill sits inside the price said before the press (both calls priced per call)', !!m1 && num(m1[2]) > 0 && num(m1[3]) > 0 && num(m1[1]) <= hi(big.cost) * 1.0001, JSON.stringify({ cost1, high: hi(big.cost) }));
-    // the drawer, opened by a REAL press on the read row
-    const ROW = '.chat-msg-assistant:not(.chat-msg-thinking) [data-ans-read] .kit-tr-opens, .chat-msg-assistant:not(.chat-msg-thinking) [data-ans-read] button';
+    // the drawer, opened by a REAL press on "What it read"
+    const ROW = '.chat-msg-assistant:not(.chat-msg-thinking) [data-ans-read]';
     await press(ROW, 'last');
     await until('the drawer', () => !!document.getElementById('reader-root') && /How the pages were chosen/.test(document.getElementById('reader-root').textContent), null, 8000);
     const dr = await page.evaluate(() => {
@@ -854,29 +840,16 @@ try {
       return { t, head: secText, rows, order, readHead: (/(\d+) of the (\d+) pages? read/.exec(t) || /Of the (\d+) pages? read/.exec(t) || [])[1] };
     });
     const ch = /Chose (\d+) pages? from the cards of (\d+)[^·]*· read (\d+) whole(?:, (\d+) in part)?/.exec(dr.head);
-    step('★ PLAN (Simple): the drawer has "How the pages were chosen" — "' + dr.head.slice(0, 170) + '"', !!ch, dr.head);
+    step('★ PLAN: the drawer has "How the pages were chosen" — "' + dr.head.slice(0, 170) + '"', !!ch, dr.head);
     step('★ PLAN: the chosen pages are listed in order with the planner\'s short reason (3 rows, "stub reason 1…3")', dr.rows.length === 3 && dr.order.every((x) => x >= 0) && dr.order[0] < dr.order[3] && dr.order[3] < dr.order[1] && dr.order[1] < dr.order[4] && dr.order[4] < dr.order[2] && dr.order[2] < dr.order[5], JSON.stringify({ rows: dr.rows, order: dr.order }));
     step('★ PLAN: the counts agree — chose N = the rows; read whole + in part = the pages read the rest of the drawer counts', !!ch && Number(ch[1]) === dr.rows.length && Number(ch[3]) + Number(ch[4] || 0) >= Number(ch[1]), JSON.stringify({ ch: ch && ch.slice(1), readHead: dr.readHead }));
-    step('PLAN: the drawer\'s Cost section says the two parts, with no tokens in Simple', /choosing pages \$[\d.]+ · answer \$[\d.]+/.test(dr.t) && !/tokens in/.test(dr.t), dr.t.slice(-200));
+    step('PLAN: the drawer\'s Cost section says the two parts, and the tokens per step', /choosing pages \$[\d.]+ · answer \$[\d.]+/.test(dr.t) && /choosing pages: [\d,]+ tokens in · [\d,]+ out · answer: [\d,]+ tokens in/.test(dr.t), dr.t.slice(-300));
     await press('#reader-root [data-kit-row-open="rd-pl-0"]');
     await until('a chosen page opens', () => /Archive note/.test((document.getElementById('reader-root') || { textContent: '' }).textContent) && !/How the pages were chosen/.test(document.getElementById('reader-root').textContent), null, 8000);
     step('★ PLAN: a mouse press on a chosen page in the drawer opens that page', true);
     await key('Escape', 'Escape', 27);
     await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
     await shot('plan-read-1');
-
-    // Pro: tokens per step; the same two parts
-    await setPro(true);
-    await until('the thread back', () => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > 0, null, 20000).catch(() => {});
-    const costPro = await page.evaluate(() => { const c = document.querySelector('.chat-msg-assistant:not(.chat-msg-thinking) .answer-cost'); return c ? c.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    step('★ PLAN (Pro): the same two parts are on the cost line — "' + costPro + '"', /\(choosing pages \$[\d.]+ · answer \$[\d.]+\)/.test(costPro), costPro);
-    await press(ROW, 'last');
-    await until('the drawer in Pro', () => !!document.getElementById('reader-root') && /How the pages were chosen/.test(document.getElementById('reader-root').textContent), null, 8000);
-    const drPro = await page.evaluate(() => document.getElementById('reader-root').textContent.replace(/\s+/g, ' '));
-    step('★ PLAN (Pro): the drawer adds tokens per step ("choosing pages: … tokens in · … out · answer: …")', /choosing pages: [\d,]+ tokens in · [\d,]+ out · answer: [\d,]+ tokens in/.test(drPro), drPro.slice(-300));
-    await key('Escape', 'Escape', 27);
-    await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 5000).catch(() => {});
-    await setPro(false);
 
     // Ask again re-runs BOTH steps and prices both
     const planBefore = planKinds();
@@ -888,10 +861,10 @@ try {
     await key('Escape', 'Escape', 27);
     await until('the dialog closed', () => !document.querySelector('.chat-browse-root'), null, 5000).catch(() => {});
 
-    // a fallback: the planner's reply cannot be read → matching words, said on the answer's face in Simple
+    // a fallback: the planner's reply cannot be read → matching words, said on the answer's face
     await ask('ARCHIVEQ PLANBAD what is in the archive?');
     const fbFace = await lastFace();
-    step('★ PLAN (Simple): a planner reply that cannot be read → the fallback sentence is on the answer\'s face', fbFace.includes('Pages were chosen by matching words — choosing pages from the wiki’s cards failed (the reply could not be read).'), fbFace.slice(-400));
+    step('★ PLAN: a planner reply that cannot be read → the fallback sentence is on the answer\'s face', fbFace.includes('Pages were chosen by matching words — choosing pages from the wiki’s cards failed (the reply could not be read).'), fbFace.slice(-400));
     step('PLAN: …and the failed step 1 was billed, so the cost line still says its part', /\(choosing pages \$[\d.]+ · answer \$[\d.]+\)/.test(fbFace), fbFace.slice(-300));
     await ask('ARCHIVEQ PLANDOWN what else is in the archive?');
     const fb2 = await lastFace();

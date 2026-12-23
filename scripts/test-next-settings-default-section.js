@@ -345,7 +345,6 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     explainerHtml,
     icon: () => '<svg aria-hidden="true"></svg>',
     proSwitchHtml, // v4.2 — the REAL switch, so the Pro block renders as shipped
-    PRO_SWITCH_HINT: SETTINGS_MODEL.PRO_SWITCH_HINT, // v4.6.0 — the hint is views/settings/model.js's
     currentTheme: () => 'dark',
     currentFontScale: () => 'default',
     fontScaleOptions: () => [['compact', 'Compact', 'More on screen'], ['default', 'Default', 'The default size']],

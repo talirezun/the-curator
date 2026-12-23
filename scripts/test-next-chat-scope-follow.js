@@ -39,6 +39,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as LIST from '../src/public/next/views/chat-list.js';
+import { handedAskLine, priceKey } from '../src/public/next/views/chat/model.js';
 import { identitySlotClass } from '../src/public/next/shared/sidebar.js';
 import { modelMenuFootHtml } from '../src/public/next/shared/model-row.js';
 import { EXPLAINERS } from '../src/public/next/shared/explainers.js';
@@ -108,7 +109,7 @@ function makeEl(id) {
   return {
     id, value: '', style: {}, scrollHeight: 40, _listeners: [], _focus: 0,
     addEventListener(t, f) { this._listeners.push({ t, f }); },
-    focus() { this._focus++; },
+    focus() { this._focus++; }, dispatchEvent() { return true; },
     click() { this._listeners.filter((l) => l.t === 'click').forEach((l) => l.f({ stopPropagation() {} })); },
   };
 }
@@ -150,7 +151,7 @@ function makeSandbox(over = {}) {
 
   const composer = makeEl('chat-input');
   const doc = { getElementById: (id) => (id === 'chat-input' ? composer : null), querySelector: () => null };
-  const calls = { fetch: [], load: [], renderShell: 0, renderMain: 0, projects: [], pins: [] };
+  const calls = { fetch: [], load: [], renderShell: 0, renderMain: 0, projects: [], pins: [], line: [] };
   const fetchImpl = (url, opts) => {
     calls.fetch.push({ url, method: opts && opts.method, body: opts && opts.body });
     if (typeof over.fetch === 'function') return over.fetch(url, opts);
@@ -178,7 +179,9 @@ function makeSandbox(over = {}) {
     extractFunction(chatSrc, 'sendCurrentMessage') + '\n' +
     extractFunction(chatSrc, 'resolveBootDomain') + '\n' +
     extractFunction(chatSrc, 'bootListOptions') + '\n' +   // v4.5.1: boot reads the list through it
+    extractFunction(chatSrc, 'placeHandedAsk') + '\n' +
     extractFunction(chatSrc, 'boot') + '\n' +
+    extractFunction(chatSrc, 'listToolsShown') + '\n' +
     'return { adoptActiveDomain, switchDomain, conversationOpen, newChatDomain, startNewChat,\n' +
     '  listCtx, domainFilterCfg, wirePane, sendCurrentMessage, boot };';
 
@@ -191,10 +194,8 @@ function makeSandbox(over = {}) {
     'selectConversation', 'deleteConversationRow', 'deleteSelectedConversations',
     'renderSidebarConversationsOnly', 'askFilterTextInNewChat',
     'startSendClock', 'renderThreadOnly', 'renderComposerBusy', 'AbortController', 'applyApiKeys',
-    // v4.5.0 (CONTRACT-chat-v4): the list's Pro mode and the model the next
-    // answer is asked of (the live fallback check). Pro here: this suite's
-    // subject is the "From" filter, which is Pro's.
-    'isPro', 'nextAnswerModel',
+    // the model the next answer is asked of (the live fallback check)
+    'nextAnswerModel', 'handedAskLine', 'priceKey', 'nextAnswerPriceRange', 'patchQuietLine',
     src,
   )(
     doc, state, fetchImpl, localStorageStub, () => true,
@@ -210,7 +211,7 @@ function makeSandbox(over = {}) {
     () => Promise.resolve(), () => Promise.resolve(), () => Promise.resolve(),
     () => {}, () => {},
     () => {}, () => {}, () => {}, AbortController, () => {},
-    () => true, () => ({ id: null }),
+    () => ({ id: null }), handedAskLine, priceKey, () => over.price || { low: 0.001, high: 0.009 }, () => { calls.line.push(state.askHeld); },
   );
   return { api, state, calls, composer, store };
 }
@@ -427,6 +428,51 @@ section('§6  Boot: the filter and the domain agree on arrival');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+section('§6b  A question handed over by Home (v4.23.0): asked once, at the price Home showed, or not at all');
+// ═════════════════════════════════════════════════════════════════
+{
+  const SEEN = { low: 0.001, high: 0.009, exact: true };
+  const REQ = { slug: 'newsradar', firstRun: false, project: null, ask: 'What changed in May?', price: SEEN };
+  const world = async (req, state = {}, over = {}, typed = '') => {
+    const s = makeSandbox(Object.assign({ fetch: (url, o) => (o && o.method === 'POST' ? new Promise(() => {}) : Promise.resolve({
+      json: async () => (String(url).startsWith('/api/domains/stats') ? { domains: DOMAINS } : {}) })) }, over));
+    Object.assign(s.state, { availableProviders: ['gemini'], handedAsk: req && req.ask ? req.ask : null, askHeld: '' }, state);
+    s.composer.value = typed;
+    await s.api.boot(1, req);
+    s.posts = s.calls.fetch.filter((c) => c.method === 'POST');
+    return s;
+  };
+  const go = await world(REQ, { activeProject: 'old-project', activeProjectFrom: 'conversation' });
+  eq(go.posts.length, 1, '★ one press on Home, one question asked');
+  const body = JSON.parse(go.posts[0].body);
+  eq(go.posts[0].url + ' ' + body.message, '/api/chat/newsradar What changed in May?', '★ …the words typed there, in the domain chosen there');
+  eq(body.conversationId, null, '★ …in a NEW conversation');
+  ok(!('project' in body), '★ the project of the conversation that was open does not ride along (Home names none)', JSON.stringify(body));
+  eq(go.calls.load[0].opts.autoSelectMostRecent, false, 'no older conversation is opened under it');
+  eq(go.composer.value + '|' + go.state.handedAsk + '|' + go.state.askHeld, '|null|', 'the box is empty, nothing is kept to be asked again');
+  go.state.sending = false;
+  await go.api.boot(1, { slug: null, firstRun: false, project: null });
+  eq(go.calls.fetch.filter((c) => c.method === 'POST').length, 1, '★ coming back to Ask never asks it a second time');
+
+  const held = async (name, req, state, over, typed, want, box) => {
+    const s = await world(req, state, over, typed);
+    ok(s.posts.length === 0 && want.test(s.state.askHeld) && s.composer.value === (box || req.ask || 'What changed in May?') && s.calls.line.includes(s.state.askHeld),
+      '★ ' + name + ': not sent, the words are in the box and the line says why', JSON.stringify([s.posts.length, s.state.askHeld, s.composer.value]));
+    return s;
+  };
+  const moved = await held('the price is not the one Home showed', REQ, {}, { price: { low: 0.02, high: 0.2 } }, '', /The price has changed since Home/);
+  moved.api.sendCurrentMessage();
+  ok(moved.calls.fetch.filter((c) => c.method === 'POST').length === 1 && moved.state.askHeld === '', '…and pressed at the new price it goes, and the line is gone');
+  await held('Home showed no price, Ask has one', { ...REQ, price: null }, {}, {}, '', /The price has changed/);
+  await held('another answer is still coming', REQ, { sending: true }, {}, '', /Another answer is still coming/);
+  await held('the domain is gone', { ...REQ, slug: 'deleted-domain' }, {}, {}, '', /not here any more/);
+  await held('words were typed here meanwhile', REQ, {}, {}, 'mine', /was not sent/, 'What changed in May?\n\nmine');
+  await held('Ask was left before it had loaded (a later visit)', { slug: null, firstRun: false, project: null }, { handedAsk: 'What changed in May?' }, {}, '', /was not sent/);
+  ok((await world({ ...REQ, price: undefined })).posts.length === 1, 'a caller that names no price is not compared');
+  ok(priceKey('free') === priceKey({ usd: 0 }) && priceKey(null) === 'none' && priceKey(SEEN) === priceKey({ low: 0.001, high: 0.009 }) && priceKey(SEEN) !== priceKey({ low: 0.001, high: 0.01 }), 'one price, one key: free, unknown, a range');
+}
+
+// ═════════════════════════════════════════════════════════════════
 section('§7  The model pick is said to be remembered');
 // ═════════════════════════════════════════════════════════════════════════
 {

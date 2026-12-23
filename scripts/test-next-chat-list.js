@@ -70,35 +70,30 @@ const DOMAINS = [
   { slug: 'articles', displayName: 'Articles', identitySlot: 4 }, { slug: 'business', displayName: 'Business', identitySlot: 1 },
   { slug: 'projects', displayName: 'Projects', identitySlot: 10 },
 ];
-// v4.5.0 (CONTRACT-chat-v4, D6): the sections below pin the PRO list — the
-// message count, the project mark, the "From" filter, Select. §0 pins what
-// Simple draws: title, domain (dot + name), age, and delete.
+// v4.23.0: one list for everyone. A row draws its title and its domain's dot; the
+// domain in words, the age, the count and the project are said to a screen reader.
 const ctx = (over = {}) => Object.assign({
   domains: DOMAINS, activeDomain: 'articles', activeConversationId: null, conversations: [],
-  selectMode: false, selectedKeys: new Set(), now: NOW, pro: true,
+  selectMode: false, selectedKeys: new Set(), now: NOW, tools: true,
 }, over);
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§0 — SIMPLE: title, domain, age and delete; no count, no project, no filter, no Select');
+section('§0 — the calm list: a title and a dot; the tools behind one button');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const c = { id: 'u1', domain: 'projects', title: 'What did we decide?', messageCount: 8,
     createdAt: at(0, 13, 0), updatedAt: at(0, 14, 48), lastProject: 'curator' };
-  const simple = LIST.conversationRowHtml(c, ctx({ pro: false }));
-  const pro = LIST.conversationRowHtml(c, ctx({ pro: true }));
-  ok(simple.includes('What did we decide?') && simple.includes('class="cur-sb-dot ' + identitySlotClass(10) + '"')
-    && /<span class="cur-sb-event">Projects<\/span>/.test(simple) && simple.includes('<span class="cur-sb-age">12 min ago</span>'),
-    '★ Simple: the title, the domain\'s dot AND name, and the ticking age');
-  ok(!simple.includes('8 messages') && pro.includes('8 messages'), '★ the message count is Pro\'s (D6)');
-  ok(!simple.includes('curator') && pro.includes('curator'), '…and so is the project the last answer used');
-  ok(simple.includes('data-conv-delete="u1"') && pro.includes('data-conv-delete="u1"'), '★ delete is on every row in BOTH modes (its confirm is the view\'s)');
+  const row = LIST.conversationRowHtml(c, ctx({ tools: false }));
+  const face = row.replace(/<span class="visually-hidden">[\s\S]*?<\/span>/g, '').replace(/<[^>]*>/g, '').trim();
+  eq(face, 'What did we decide?', '★ what a row draws in words is its title, nothing else');
+  ok(row.includes('data-conv-delete="u1"'), '★ delete is on every row');
   const two = [{ id: 'a', domain: 'articles', title: 'A', createdAt: at(0) }];
-  eq(LIST.listHeadHtml(ctx({ conversations: two, total: 31, pro: false })), '', '★ Simple draws no list head: no "From" filter, no count, no Select');
-  ok(LIST.listHeadHtml(ctx({ conversations: two, total: 31, pro: true })).includes('id="chat-select-btn"'), 'CONTROL: Pro draws the head with Select');
-  ok(/>From</.test(LIST.listHeadHtml(ctx({ conversations: two, pro: true }))), 'Pro\'s filter is labelled "From", as the mockup draws it');
+  eq(LIST.listHeadHtml(ctx({ conversations: two, total: 31, tools: false })), '', '★ no list head until it is asked for');
+  ok(/>From</.test(LIST.listHeadHtml(ctx({ conversations: two }))), 'the filter is labelled "From"');
   const notice = { text: 'Could not delete 1 conversation.', tone: 'error' };
-  ok(LIST.conversationPaneHtml(ctx({ conversations: two, pro: false, bulkNotice: notice })).includes('Could not delete 1 conversation.'),
-    '★ a delete\'s outcome or refusal is said in Simple too');
+  ok(LIST.conversationPaneHtml(ctx({ conversations: two, tools: false, bulkNotice: notice })).includes('Could not delete 1 conversation.'),
+    '★ a delete\'s outcome or refusal is said, with the tools shut too');
+  ok(/matched in a message/.test(LIST.conversationRowHtml({ ...c, matchField: 'message' }, ctx())), 'a search result found inside a message says so on its row');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -114,27 +109,22 @@ section('§1 — the row: the ONE sidebar component, a domain dot, the project m
     '★ the dot is the ROW\'s domain\'s RECORDED slot — Projects is slot 10, not its position (3) nor the active domain\'s');
   ok(!/cur-sb-dot-\d/.test(LIST.conversationRowHtml(c, ctx({ domains: DOMAINS.map(({ identitySlot, ...d }) => d) }))),
     '…and with no recorded slot on the row there is NO dot — never a position guess');
-  ok(/<span class="cur-sb-event">Projects<span class="cur-sb-sep" aria-hidden="true"> · <\/span><span class="cur-sb-event-mark chat-pmark" aria-hidden="true"><\/span><span class="cur-sb-event-detail">curator<\/span><\/span>/.test(html),
-    '★ line three: the domain in WORDS, then the hollow project mark and the project\'s NAME');
-  ok(html.includes('8 messages'), 'the figure is the server\'s real messageCount');
-  ok(html.includes('data-age-at="' + c.updatedAt + '"') && !html.includes('data-age-prefix'),
-    '★ a recorded updatedAt is LAST USE: the age ticks from it, with no prefix');
-  ok(html.includes('<span class="cur-sb-age">12 min ago</span>'), '…and it reads from the one age vocabulary');
-  ok(/visually-hidden"> \(last message \d{4}-\d\d-\d\d \d\d:\d\d\)/.test(html), 'the absolute time is there for AT, never a title=');
+  ok(/<span class="visually-hidden">Projects · 12 min ago · 8 messages · project curator \(last message \d{4}-\d\d-\d\d \d\d:\d\d\)<\/span>/.test(html),
+    '★ a screen reader hears the domain in WORDS, the last use, the server\'s real count, the project and the absolute time', html);
   ok(!/ title="/.test(html), 'no hover-only title= anywhere on the row');
 
   const old = LIST.conversationRowHtml({ id: 'u2', domain: 'articles', title: 'Old', messageCount: 2, createdAt: at(21) }, ctx());
-  ok(old.includes('data-age-prefix="started"') && old.includes('>started 3 weeks ago<'),
+  ok(old.includes(' · started 3 weeks ago · '),
     '★ a pre-v3.72 file (no updatedAt) says "started … ago" — its START is never presented as last use');
-  ok(!old.includes('chat-pmark'), '★ …and it shows NO project mark — nothing is guessed for a file that recorded none');
+  ok(!old.includes('project '), '★ …and it names NO project — nothing is guessed for a file that recorded none');
   const nullProj = LIST.conversationRowHtml({ id: 'u3', domain: 'articles', title: 'N', createdAt: at(1), lastProject: null }, ctx());
-  ok(!nullProj.includes('chat-pmark'), 'a turn recorded with NO project (null) shows no mark either');
+  ok(!nullProj.includes('project '), 'a turn recorded with NO project (null) names none either');
   const junk = LIST.conversationRowHtml({ id: 'u4', domain: 'articles', title: 'J', createdAt: at(1), lastProject: 42 }, ctx());
-  ok(!junk.includes('chat-pmark') && !junk.includes('>42<'), 'a non-string project is not rendered');
+  ok(!junk.includes('project ') && !junk.includes('42'), 'a non-string project is not rendered');
   const noTime = LIST.conversationRowHtml({ id: 'u5', domain: 'articles', title: 'T' }, ctx());
-  ok(!noTime.includes('data-age-at') && !noTime.includes('cur-sb-age'), 'no readable time → no age at all, never "NaN ago"');
+  ok(!/ago|NaN|last message|started/.test(noTime), 'no readable time → no age at all, never "NaN ago"');
   const gone = LIST.conversationRowHtml({ id: 'u6', domain: 'vanished', title: 'G', createdAt: at(1) }, ctx());
-  ok(!gone.includes('cur-sb-dot') && gone.includes('>vanished<'),
+  ok(!gone.includes('cur-sb-dot') && gone.includes('>vanished · '),
     'a domain the install no longer lists gets NO dot (never another domain\'s colour) and its slug in words');
   const act = LIST.conversationRowHtml(c, ctx({ activeDomain: 'projects', activeConversationId: 'u1' }));
   ok(/class="cur-sb-row active chat-conv-row"/.test(act) && act.includes('aria-current="true"'), 'the open conversation is the kit\'s active row');
@@ -316,8 +306,8 @@ section('§6 — ADOPTION: the one sidebar row, the one row action, the one iden
   ok(/import \{ renderAnswer, withCiteClass, sourcesHtml, sourceByNumber \} from '\.\.\/shared\/answer\.js'/.test(chatCode),
     '★ Chat imports P2\'s answer API');
   const thread = extractFunction(chatCode, 'renderThreadOnly');
-  ok(/renderAnswer\(m\.content \|\| '', \{/.test(thread) && /sourcesHtml\(rendered\.sources, rendered\.mentions, \{ detail: pro, map \}\)/.test(thread),
-    '★ …renders every answer through it, with the ONE Sources list under it');
+  ok(/renderAnswer\(m\.content \|\| '', \{/.test(thread) && /sourcesHtml\(rendered\.sources, rendered\.mentions, \{ map \}\)/.test(thread),
+    '★ …renders every answer through it, with its cited pages under it');
   ok(!/chat-cite-row|chat-citation-tag|data-cite=|citationLabel/.test(chatCode),
     '★ the title-chip row, the inline path tags\' handler and citationLabel are gone');
   const click = extractFunction(chatCode, 'onThreadCitationClick');
@@ -326,8 +316,9 @@ section('§6 — ADOPTION: the one sidebar row, the one row action, the one iden
   ok(/getElementById\('chat-thread'\)\?\.addEventListener\('click', onThreadCitationClick\)/.test(chatCode),
     '…bound once per thread element (renderMain creates it; renderThreadOnly only replaces its contents)');
   // v4.5.0: the head's dot comes from chatHeadModel (chatHeadMetaHtml is gone — scripts/test-helpers/chat-gone.js).
-  ok(/identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'chatHeadModel')) && /identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'domainPickerCfg')),
-    'the header\'s domain dot and the domain pill\'s options use the one identity mapping too');
+  // v4.23.0: the head has no domain name or dot (the composer's domain button says it).
+  ok(!/identitySlot/.test(extractFunction(chatCode, 'chatHeadModel')) && /identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'domainPickerCfg')),
+    'the domain button\'s options use the one identity mapping, and the head draws no second dot');
   ok(read('index.html').includes('<link rel="stylesheet" href="/next/views/chat-list.css">'), 'the pane\'s stylesheet is linked');
 }
 

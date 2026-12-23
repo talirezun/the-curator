@@ -12,6 +12,7 @@
 // the wire's outcome line with its Undo (the same /undo-plan and /undo).
 // No new shape, class or word: every part is the kit's or Setup's.
 
+import { techHtml } from '../parts.js';
 import { button } from '../../../shared/button.js';
 import { markerShape } from '../../../shared/status.js';
 import { icon } from '../../../shared/icons.js';
@@ -46,7 +47,7 @@ const wordsOf = (w, pro) => (w && typeof w === 'object' ? String((pro ? w.pro : 
  * The preview's model from POST /remove-plan. Pure.
  * → { lines: [{kind, text, path}], file: {display, removed: [..], kept}|null, canRemove, nothing }
  */
-export function removeModel(plan, pro) {
+export function removeModel(plan) {
   const items = plan && Array.isArray(plan.items) ? plan.items : [];
   const lines = [];
   let file = null;
@@ -55,17 +56,17 @@ export function removeModel(plan, pro) {
     if (!it) continue;
     if (it.part === 'mcp') {
       if (it.action === 'remove') {
-        lines.push({ kind: 'off', text: sentence(wordsOf(it.words, false)), path: pro ? (it.command || it.display || '') : '' });
+        lines.push({ kind: 'off', text: sentence(wordsOf(it.words, false)), path: '', detail: it.command || it.display || '' });
         if (Array.isArray(it.others) && it.others.length) {
           const n = it.others.length;
           lines.push({ kind: 'ready', text: sentence(n === 1 ? 'Your other server there stays: ' + it.others[0] : 'Your other ' + n + ' servers there stay: ' + it.others.slice(0, 4).join(', ') + (n > 4 ? ', …' : '')), path: '' });
         }
         if (!file && it.removedText) {
           const rows = String(it.removedText).split('\n').map((l) => l.trim()).filter(Boolean);
-          file = { display: it.display || '', removed: pro ? rows : rows.map(shortPath), kept: REMOVE_WORDS.kept(Array.isArray(it.others) ? it.others : []) };
+          file = { display: it.display || '', removed: rows.map(shortPath), full: rows, kept: REMOVE_WORDS.kept(Array.isArray(it.others) ? it.others : []) };
         }
       } else if (it.action === 'refuse') {
-        lines.push({ kind: 'needs-you', text: sentence(wordsOf(it.words, false)), path: pro ? (it.display || '') : '', refused: true, pro: wordsOf(it.words, true) });
+        lines.push({ kind: 'needs-you', text: sentence(wordsOf(it.words, false)), path: '', detail: it.display || '', refused: true, pro: wordsOf(it.words, true) });
         if (it.removedText && !file) file = { display: it.display || '', removed: String(it.removedText).split('\n').filter(Boolean), kept: null, byHand: true };
       }
       continue;
@@ -73,9 +74,9 @@ export function removeModel(plan, pro) {
     if (it.part === 'skills') {
       const text = sentence(wordsOf(it.words, false));
       const key = it.action + ':' + text;
-      if (skillsSaid.has(key)) { const prev = lines.find((l) => l.key === key); if (prev && pro && it.display) prev.path += ', ' + it.display.split(/[\\/]/).pop(); continue; }
+      if (skillsSaid.has(key)) { const prev = lines.find((l) => l.key === key); if (prev && it.display) prev.detail += ', ' + it.display.split(/[\\/]/).pop(); continue; }
       skillsSaid.add(key);
-      lines.push({ key, kind: it.action === 'remove' ? 'off' : it.action === 'refuse' ? 'needs-you' : 'ready', text, path: pro && it.display ? it.display : '' });
+      lines.push({ key, kind: it.action === 'remove' ? 'off' : it.action === 'refuse' ? 'needs-you' : 'ready', text, path: '', detail: it.display || '' });
     }
   }
   // Several skill folders that come out are ONE line ("The Curator skills come out: my-curator, curator-continuity").
@@ -83,7 +84,7 @@ export function removeModel(plan, pro) {
   for (const l of lines) {
     const m = /^The Curator skills come out: (.+)\.$/.exec(l.text);
     const prev = out.find((x) => x.merge);
-    if (m && prev) { prev.text = prev.text.replace(/\.$/, '') + ', ' + m[1] + '.'; if (l.path) prev.path += ', ' + l.path.split(/[\\/]/).pop(); continue; }
+    if (m && prev) { prev.text = prev.text.replace(/\.$/, '') + ', ' + m[1] + '.'; if (l.detail) prev.detail += ', ' + l.detail.split(/[\\/]/).pop(); continue; }
     out.push(m ? Object.assign({}, l, { merge: true }) : l);
   }
   const canRemove = !!(plan && plan.writes && plan.token);
@@ -92,21 +93,24 @@ export function removeModel(plan, pro) {
 
 /** The card's body (inside `su-card-flow`). Pure. */
 export function removeBody(st, ctx) {
-  const pro = !!(ctx && ctx.pro);
-  if (st.planError) return refusalHtml(st.planError, pro);
+  if (st.planError) return refusalHtml(st.planError);
   if (!st.plan) return '<p class="su-card-s" aria-busy="true">Reading what changes…</p>';
-  const m = removeModel(st.plan, pro);
+  const m = removeModel(st.plan);
   const list = m.lines.length ? '<ul class="su-steps su-card-what">' + m.lines.map((l) => '<li>' + markerShape(l.kind, 14) + '<span>' + esc(l.text) +
     (l.path ? ' <code class="su-card-path">' + esc(l.path) + '</code>' : '') + '</span></li>').join('') + '</ul>' : '';
   const f = m.file;
   const diff = f ? '<div class="su-group"><p class="su-card-file">' + icon('page', { size: 14 }) + '<code>' + esc(f.display) + '</code> · ' + esc(REMOVE_WORDS.fileHead) + '</p>' +
     '<div class="kit-diff su-diff">' + f.removed.map((l, i) => '<div class="kit-diff-l"><span class="kit-diff-who">' + (i === 0 ? 'removed' : '') + '</span><span class="kit-diff-text">' + esc(l) + '</span></div>').join('') +
     (f.kept ? '<div class="kit-diff-l is-gap"><span class="kit-diff-who">kept</span><span class="kit-diff-text">' + esc(f.kept) + '</span></div>' : '') + '</div></div>' : '';
+  // The full paths, after what is read first; the file named above is not said again.
+  const exact = m.lines.filter((l) => l.detail && !(f && l.detail === f.display));
+  const tech = techHtml(exact.map((l) => '<p class="su-pro-detail">' + esc(l.text) + ' <code class="su-card-path">' + esc(l.detail) + '</code></p>').join('') +
+    (f && f.full && f.full.join() !== f.removed.join() ? '<pre class="su-pre">' + esc(f.full.join('\n')) + '</pre>' : ''), 'What exactly, and where');
   const nothing = m.nothing ? '<p class="su-card-s" data-never-pro>' + esc(REMOVE_WORDS.nothing(st.label || 'it')) + '</p>' : '';
   const go = m.canRemove ? button({ kind: 'destructive', solid: true, inConfirm: true, label: st.busy ? REMOVE_WORDS.busy : REMOVE_WORDS.verb, id: 'su-rm-go', disabled: !!st.busy, attrs: { 'data-su-act': 'remove-apply' } }) : '';
   const keep = button({ kind: 'quiet', label: REMOVE_WORDS.keep, id: 'su-rm-keep', attrs: { 'data-su-act': 'remove-keep' } });
   const total = '<div class="su-total"><p data-never-pro>' + esc(m.canRemove ? REMOVE_WORDS.note : '') + '</p>' + keep + go + '</div>';
-  return list + diff + nothing + (st.applyError ? refusalHtml(st.applyError, pro) : '') + total;
+  return list + diff + tech + nothing + (st.applyError ? refusalHtml(st.applyError) : '') + total;
 }
 
 export const flow = {

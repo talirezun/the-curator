@@ -23,20 +23,16 @@
 //     rule 5, continuity by identity) — it only means something because the
 //     list is no longer one domain's;
 //   · the title;
-//   · `N messages`, the server's real count, then the clock glyph and a LIVE
-//     age (`data-age-at` + shared/age-ticker.js). The age is last use
-//     (`updatedAt`) when the file recorded one, and otherwise reads "started …
-//     ago" from `createdAt` — a pre-v3.72 file never had a last-use time, and
-//     presenting its start as its last use would be a false fact;
-//   · line three: the domain in WORDS (the dot is never the only carrier),
-//     then — only when the LAST answer recorded a pinned project — the hollow
-//     grey square and the project's NAME. An older conversation, or one whose
-//     last answer recorded no project, shows no mark: nothing is guessed.
+//   · under it, only a search result's "matched in a message".
+// v4.23.0 (one version, calm): the group already says when ("Today") and the
+// dot says where, so the domain in words, the age, the number of messages and
+// the last answer's project are said to a screen reader and not drawn. Pressing
+// the row shows them: the domain on the composer, the rest in Options.
 //
 // ── THE ONE ROW-ACTION RULE (maintainer decision M3) ──────────────────────
 // A neutral `.row-act` trash, visible at rest, `--text-3`, never red on
 // hover (shared/row-action.css). Red appears only on the confirm. Bulk delete
-// is a MODE: "Select" in the list head shows checkboxes and a contextual bar
+// is a MODE: "Select" in the list head (behind the ··· beside the search field) shows checkboxes and a contextual bar
 // (`Select all · N selected · Delete N · Done`) and hides the per-row icons
 // (`.row-select-mode .row-act { display: none }`, the rule row-action.css owns).
 //
@@ -183,34 +179,26 @@ export function conversationRowHtml(c, ctx) {
   const now = typeof x.now === 'number' ? x.now : Date.now();
   const prefix = t.lastUse ? '' : 'started';
   const ageText = t.iso ? (ageWordsFor(t.iso, now, prefix) || '') : '';
-  // v4.5.0 (D6): Simple's row is the title, the domain (dot + name) and the
-  // age; Pro adds the message count and the project the last answer used.
-  const pro = x.pro === true;
-  const project = pro ? rowProject(c) : null;
-  const matched = c.matchField === 'message' ? ' · matched in a message' : '';
+  // v4.23.0: a row is the title behind its domain's dot. The group says when
+  // ("Today"); a reader who cannot see the dot hears the domain and the age.
+  const project = rowProject(c);
+  const matched = c.matchField === 'message' ? 'matched in a message' : '';
+  const said = [domainName(x.domains, domain), ageText, count + ' message' + (count === 1 ? '' : 's'), project ? 'project ' + project : ''].filter(Boolean).join(' · ');
 
   const row = renderSidebarRow({
     name: title,
     dotClass: identitySlotClass(slot),
-    figure: pro ? count + ' message' + (count === 1 ? '' : 's') : '',
     // The live "answering" state, in WORDS — `role="status"` because it
     // appears without the user doing anything to this row. No animation.
     markHtml: answering
       ? '<span class="chat-conv-answering" role="status"><span class="chat-conv-answering-dot" aria-hidden="true"></span>answering</span>'
       : '',
-    age: ageText,
-    ageExact: t.iso ? (t.lastUse ? 'last message ' : 'started ') + exactStamp(t.iso) : '',
-    event: domainName(x.domains, domain) + matched,
-    eventDetail: project || '',
-    eventMarkClass: project ? 'chat-pmark' : '',
+    event: matched,
+    badgesHtml: '<span class="visually-hidden">' + escapeHtml(said) + (t.iso ? ' (' + (t.lastUse ? 'last message ' : 'started ') + exactStamp(t.iso) + ')' : '') + '</span>',
     active,
     ariaCurrent: active,
     stateClass: 'chat-conv-row' + (selected ? ' selected' : '') + (answering ? ' answering' : ''),
-    data: Object.assign(
-      { 'conv-select': c.id, 'conv-domain': domain },
-      t.iso ? { 'age-at': t.iso } : {},
-      t.iso && prefix ? { 'age-prefix': prefix } : {},
-    ),
+    data: { 'conv-select': c.id, 'conv-domain': domain },
   });
 
   return (
@@ -268,18 +256,17 @@ export function conversationListHtml(ctx) {
  * The list head: the domain filter's host (the host view mounts a shared
  * listbox into it — this module cannot import listbox.js, which imports
  * app.js), the true count, and the Select toggle.
- * ctx adds: { total, selectMode }
+ * Drawn while the button beside the search field is pressed (`tools`).
+ * ctx adds: { total, selectMode, tools }
  */
 export function listHeadHtml(ctx) {
   const x = ctx || {};
   const list = Array.isArray(x.conversations) ? x.conversations : [];
   const total = Number.isInteger(x.total) && x.total >= list.length ? x.total : list.length;
   const canSelect = !x.loadError && list.length > 0;
-  // v4.5.0 (D6): the "From" filter, the count and Select are Pro's. Simple's
-  // list is search (above) and the rows; nothing here.
-  if (x.pro !== true) return '';
+  if (x.tools !== true) return '';
   return (
-    '<div class="chat-list-head">' +
+    '<div class="chat-list-head" id="chat-list-head">' +
       '<span class="chat-list-from" aria-hidden="true">From</span>' +
       '<span class="chat-list-filter" id="chat-domain-filter-host"></span>' +
       '<span class="chat-list-count chat-num" aria-label="' + escapeHtml(total + ' conversation' + (total === 1 ? '' : 's')) + '">' + total + '</span>' +

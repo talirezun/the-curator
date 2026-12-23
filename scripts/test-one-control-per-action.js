@@ -83,8 +83,8 @@ const LVL = await import('../src/public/next/views/setup/level.js');
 const SS = await import('../src/public/next/views/setup-step.js');
 const { renderListboxHtml } = await import('../src/public/next/shared/listbox.js');
 const HM = await import('../src/public/next/views/home/model.js');
-const MAPM = await import('../src/public/next/views/home/map-model.js');
 const { homePageHtml } = await import('../src/public/next/views/home/page.js');
+const CARRY = await import('../src/public/next/views/home/carry.js');
 const BM = await import('../src/public/next/views/sync/model.js');
 const BP = await import('../src/public/next/views/sync/page.js');
 const { tabs } = await import('../src/public/next/shared/tabs.js');
@@ -109,10 +109,6 @@ export const ALLOW = [
   // offers one model's build pick twice — the picker's "Use this" and the All
   // models table's "Use for building" (the v3.53.1 known-and-unfixed "a
   // freshly passed row offers the build control twice", one level up).
-  { screen: /^Settings · providers · Pro$/, key: /^same-action:data-build-model=.* data-build-provider=/,
-    finding: 'audit §2 (same action twice on one screen) — Settings › AI model & keys, Pro: picker "Use this" and the All models table "Use for building" for one model', owner: 'C2' },
-  { screen: /^Settings · providers · Pro$/, key: /^same-label:free \d+$/,
-    finding: 'audit §3 (choice ×7, theme-seg) — the All models browser draws "Free N" in its lane filter AND its price-band filter, two private segmented groups', owner: 'C2' },
 ];
 
 /** G2's known violations: one label drawn as two TYPES of control across the app. Same rule: only shrinks. */
@@ -411,6 +407,11 @@ section('§3 Home and Backup (Simple and Pro)');
   const TEAM = { enabled: true, connections: [{ id: 'c1', label: 'Lab Notes', local_domains: ['early-computing'], pending_pages: 23, has_admin_token: true, last_pull_at: ago(24), estimate: EST }] };
   const PROJECTS = [{ domain: 'projects', project: 'tidepool', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['Codex reads old instructions'], resumes: false }];
   const PRES = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/presence-v412/presence.json'), 'utf8'));
+  const picker = '<span class="lb"><button type="button" class="lb-btn" id="hm-ask-domain" data-lb-trigger="hm-ask-domain" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Domain to ask">Early Computing</button></span>';
+  const homeScreen = (name, DATA, levels) => screen(name, () => homePageHtml({ levels, unchecked: HM.uncheckedSources(DATA), missing: [], presence: HM.presenceModel(DATA.presence || null), sentence: HM.homeLine(levels, null),
+    ask: { draft: '', slot: 1, name: 'Early Computing', picker, button: { label: 'Ask', paid: { low: 0.001, high: 0.009, exact: true } } },
+    carry: CARRY.carryCards({ now: NOW, domains: DATA.domains, projects: DATA.projects, conversations: [{ id: 'c1', domain: 'early-computing', title: 'Who wrote it?', updatedAt: ago(1) }], added: { domain: 'early-computing', row: { title: 'Notes', pagesWritten: 1, pages: ['summaries/a.md'] } } }),
+    note: HM.footNote(DATA.sync, true), folder: '~/Curator' }), false);
   const worlds = {
     'needs': { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, sync: { configured: true, lastSync: ago(2), changesCount: 0, needsCount: 0 }, folder: '~/Curator' },
     'nothing needs you': { domains: [], now: NOW, sync: { configured: true, lastSync: ago(2), changesCount: 0, needsCount: 0 }, folder: '~/Curator' },
@@ -428,16 +429,8 @@ section('§3 Home and Backup (Simple and Pro)');
         { key: 'team-stopped:x', kind: 'team-stopped', level: 'amber', title: 'Project tidepool', detail: 'stopped', domain: 'projects', project: 'tidepool', fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain', item: 'project:projects/tidepool', flow: 'team' } } }] };
   }
   for (const [w, DATA] of Object.entries(worlds)) {
-    for (const pro of [false, true]) {
-      // Composed as views/home.js modelOf composes it.
-      const s = DATA.sync;
-      screen('Home · ' + w + ' · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA),
-        presence: DATA.presence ? HM.presenceModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.presenceModel(null),
-        activity: DATA.presence ? HM.activityModel(DATA.presence, { now: Date.parse(PRES.now) }) : HM.activityModel(null),
-        backupLink: HM.backupLinkModel(s),
-        chip: HM.backupChip(s), setupChip: HM.setupChip ? HM.setupChip({ sections: [] }) : null,
-        cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), map: MAPM.homeMap(DATA), folder: '~/Curator' }), pro);
-    }
+    // Composed as views/home.js modelOf composes it: one Default Home (Pro's page is package work's, with these same needs).
+    homeScreen('Home · ' + w, DATA, HM.homeLevels(HM.homeNeeds(DATA), null));
   }
   // v4.17.1 (A31): Home in three levels, from Setup's answer (the MacBook of the pictures).
   {
@@ -445,12 +438,7 @@ section('§3 Home and Backup (Simple and Pro)');
     const MB = await import('./fixtures/setup-left/macbook.mjs');
     const left = LF.leftModel(MB.macOverview(), { plan: MB.macPlan() });
     const DATA = worlds.needs;
-    for (const pro of [false, true]) {
-      const levels = HM.homeLevels(HM.homeNeeds(DATA), left);
-      screen('Home · three levels · ' + (pro ? 'Pro' : 'Simple'), () => homePageHtml({ pro, loading: false, needs: HM.homeNeeds(DATA), levels,
-        presence: HM.presenceModel(null), activity: HM.activityModel(null), backupLink: HM.backupLinkModel(DATA.sync), chip: HM.backupChip(DATA.sync),
-        cards: HM.homeCards(DATA), sentence: HM.homeSentence({ ...DATA, needsCount: levels.badge, red: levels.red }), map: MAPM.homeMap(DATA), folder: '~/Curator' }), pro);
-    }
+    homeScreen('Home · three levels', DATA, HM.homeLevels(HM.homeNeeds(DATA), left));
   }
   // Backup, composed as views/sync.js renderConfigured composes it (test-backup-page.js render()).
   const FXB = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/backup-v412/readings.json'), 'utf8'));
@@ -461,21 +449,12 @@ section('§3 Home and Backup (Simple and Pro)');
     'needs you': { status: clone(FXB.statusNeeds), overview: clone(FXB.overviewNeeds), originals: clone(FXB.originals), computers: clone(FXB.computers) },
   };
   for (const [w, r] of Object.entries(reads)) {
-    for (const pro of [false, true]) {
-      for (const tab of pro ? ['now', 'connection'] : ['now']) {
-        const f = BM.backupFacts({ ...r, remote: null });
-        const pic = livePicture({ f, now: NOWB, pro });
-        const pictureHtml = BP.pictureHtml(pic, { rename: true });
-        const needsHtml = BP.backupNeedsHtml(pic.band, false, BP.primaryCount(pictureHtml) > 0);
-        const rowsHtml = BP.backupRowsHtml(BM.backupRows(f, NOWB));
-        const panels = pro ? BP.backupNowPanel({ active: tab === 'now', rowsHtml })
-          + BP.connectionPanel({ active: tab === 'connection', repo: f.repo, folder: f.folder, busy: false }) : '';
-        // Only the active Pro panel is on screen (the others carry `hidden`).
-        screen('Backup · ' + w + ' · ' + (pro ? 'Pro · ' + tab : 'Simple'), () => BP.backupPage({ pro,
-          backUpHtml: BP.backUpNowButton(pic.header, null, false), alertsHtml: '', pictureHtml, needsHtml, rowsHtml,
-          tabsHtml: pro ? tabs({ id: BM.SYNC_TABS_ID, label: 'Backup', items: BM.backupTabItems(f), active: tab, pro: true }) : '', panelsHtml: panels }), pro);
-      }
-    }
+    const f = BM.backupFacts({ ...r, remote: null });
+    const pic = livePicture({ f, now: NOWB });
+    const pictureHtml = BP.pictureHtml(pic, { rename: true });
+    const needsHtml = BP.backupNeedsHtml(pic.band, false, BP.primaryCount(pictureHtml) > 0);
+    const rowsHtml = BP.backupRowsHtml(BM.backupRows(f, NOWB));
+    screen('Backup · ' + w, () => BP.backupPage({ backUpHtml: BP.backUpNowButton(pic.header, null, false), alertsHtml: '', pictureHtml, needsHtml, rowsHtml }), false);
   }
 }
 

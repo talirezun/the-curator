@@ -131,28 +131,28 @@ section('§5 Connect: picker, preview, checklist, poll');
   ok(!('domain' in M.planBody({ harness: 'codex', role: 'knowledge', domain: 'd', project: 'p' })), 'Knowledge sends no project');
   ok(Object.keys(M.planBody({ harness: 'codex', role: 'build', domain: 'd', project: 'p' })).every((k) => ['harness', 'role', 'domain', 'project'].includes(k)), 'never a path in the body');
 
-  const pm = M.planModel(PLAN_BUILD, 'Codex', false);
+  const pm = M.planModel(PLAN_BUILD, 'Codex');
   ok(pm.writes === 2 && pm.refused === 0 && pm.canConnect, 'build plan: 2 writes (both skills came with the first connect, v4.19.0 F24), connectable', pm);
   ok(/A copy of each file is kept first/.test(pm.backup) && /does not commit/.test(pm.repo), 'the backup and repository lines are there');
   ok(pm.rows.filter((r) => r.already).length === 3 && pm.rows.filter((r) => r.icon).length === 2, '"already there" is ✓, a change is a thing');
-  const pu = M.planModel(PLAN_UNVER, 'Cursor', false);
+  const pu = M.planModel(PLAN_UNVER, 'Cursor');
   ok(pu.refused === 1 && !pu.canConnect && pu.rows[0].unseen === true && /setup prompt/.test(pu.rows[0].sub), 'an unverified location is refused, said, and handed to the setup prompt');
-  const pn = M.planModel(PLAN_NONE, 'Codex', false);
+  const pn = M.planModel(PLAN_NONE, 'Codex');
   ok(!pn.canConnect && pn.writes === 0, 'nothing to do → no Connect press');
   ok(M.restartLine([{ harness: 'codex', words: 'Restart Codex' }], 'Codex', true) === 'Then restart Codex.', 'the restart line is the harness\'s own words');
   ok(M.restartLine(null, 'Codex', true) === 'Then quit and reopen Codex.' && M.restartLine(null, 'Codex', false) === '', 'the safe default only when its settings change');
 
-  const cm = M.checklistModel(CL_BUILD, 'Codex', false);
+  const cm = M.checklistModel(CL_BUILD, 'Codex');
   ok(cm.proven && cm.tryIt && /Ask Codex/.test(cm.tryIt.line), 'rows 1–2 ready → proven, Try it');
   ok(cm.rows.map((r) => r.title).join() === 'MCP server connection,Skills,Agent instructions,Brief,First handoff', 'the five rows, by their glossary names');
   ok(cm.rows[4].kind === 'off' && /first save/.test(cm.rows[4].sub), 'a waiting row is off with its words');
-  const cw = M.checklistModel(CL_WAIT, 'Codex', false);
+  const cw = M.checklistModel(CL_WAIT, 'Codex');
   ok(!cw.proven && !cw.tryIt && /Waiting for Codex/.test(cw.rows[0].sub), 'waiting for the restart: not proven, no Try it');
   ok(M.pollDelay(0, 1000) === 3000 && M.pollDelay(0, 121000) === 15000, 'poll every 3 s, 15 s after two minutes');
-  const om = M.outcomeModel(APPLY, false);
+  const om = M.outcomeModel(APPLY);
   ok(om.kind === 'ready' && /Changed 2 things/.test(om.line) && om.changed === 2, 'the outcome says what changed', om.line);
-  ok(M.outcomeModel(fx('error-busy'), false).kind === 'error', 'a refusal is an outcome');
-  const um = M.undoModel(UNDO_PLAN, false);
+  ok(M.outcomeModel(fx('error-busy')).kind === 'error', 'a refusal is an outcome');
+  const um = M.undoModel(UNDO_PLAN);
   ok(um.canUndo && /Undo puts back 1 thing/.test(um.line), 'the undo preview');
 }
 
@@ -201,9 +201,11 @@ section('§6 NEVER PRO-ONLY — every step in Simple and in Pro');
   ok(/Another Setup change is running/.test(visible(simpleTabs.step2busy)), 'Simple: a busy refusal is said');
   ok(/Codex: changed 2 things/.test(visible(simpleTabs.step3)) && /Now you can ask Codex/.test(visible(simpleTabs.step3)), 'Simple step 3: the outcome (naming the harness) and "Now you can…"');
   ok(/Undo puts back 1 thing/.test(visible(simpleTabs.undo)), 'Simple: the undo preview');
-  // Pro shows the paths, the added text and the command — and says nothing Simple hides.
-  ok(/~\/\.codex\/config\.toml|my-curator entry/.test(proTabs.step2) && /my-curator setup --harness codex/.test(proTabs.step2), 'Pro step 2: paths and the command');
-  ok(/id="su-dir-me"/.test(simpleTabs.step2) && /id="su-dir-agent"/.test(simpleTabs.step2) && /id="su-dir-agent"/.test(proTabs.step2), 'A6: the two directions side by side in Simple AND Pro (never a Pro-only fold)');
+  // v4.23.0: one version. The added text and the command are in closed folds, for everyone.
+  ok(proTabs.step2 === simpleTabs.step2 && proTabs.step3 === simpleTabs.step3, 'steps 2 and 3 are the same with Pro on');
+  const folds2 = simpleTabs.step2.match(/<details[^>]*>[^]*?<\/details>/g) || [];
+  ok(folds2.length >= 2 && folds2.every((f) => !/^<details[^>]* open/.test(f)) && folds2.some((f) => /Added to /.test(f)) && folds2.some((f) => /my-curator setup --harness codex/.test(f)) && !/my-curator setup --harness codex/.test(simpleTabs.step2.replace(/<details[^>]*>[^]*?<\/details>/g, '')), 'step 2: what is added to a file and the command, each in a closed fold', folds2.map((f) => f.slice(0, 200)));
+  ok(/id="su-dir-me"/.test(simpleTabs.step2) && /id="su-dir-agent"/.test(simpleTabs.step2) && /id="su-dir-agent"/.test(proTabs.step2), 'A6: the two directions side by side, never in a fold');
   // MUTATION SELF-CHECK: the guard can fail — a backup line hidden behind Pro is caught.
   const hidden = proTabs.step2.replace(/<p class="su-line su-backup-note" data-never-pro>/, '<p class="su-line su-backup-note" data-never-pro data-detail="pro">');
   ok(proGuardFaults(hidden).length > 0, 'control: a backup line made Pro-only is caught by the guard');
@@ -376,8 +378,6 @@ section('§13 Agents\' brain: "Update available" is an optional update, never �
 const W = await import('../src/public/next/shared/words.js');
 const PRO = await import('../src/public/next/shared/pro.js');
 const BR = await import('../src/public/next/shared/brains.js');
-const { homePageHtml } = await import('../src/public/next/views/home/page.js');
-const HMM = await import('../src/public/next/views/home/model.js');
 
 section('§14 UX1-1 the API key: whose, who bills, where to get one (Simple and Pro)');
 {
@@ -404,7 +404,7 @@ section('§14 UX1-1 the API key: whose, who bills, where to get one (Simple and 
 section('§15 UX1-2 "changed" and "put back" agree or say why');
 {
   // The counts name the harness and agree, or say why.
-  ok(M.outcomeModel(APPLY, false, 'Codex').line === 'Codex: changed 2 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, false, 'Codex').line);
+  ok(M.outcomeModel(APPLY, 'Codex').line === 'Codex: changed 2 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, 'Codex').line);
   ok(M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line === 'Claude app: undone. Put back 1 thing on this computer.', 'equal counts: the undo line names the harness and says no more', M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line);
   const diff = M.undoOutcomeLine(UNDO_RES, 'Codex', 3).line;
   ok(/Put back 1 thing/.test(diff) && /Connect changed 3; the other 2 were already as before\./.test(diff), 'different counts for one run: the line says why', diff);
@@ -416,13 +416,7 @@ section('§16 UX1-3 "Pro" is a free view, from one wording source');
   ok(W.PRO_VIEW_TIP === 'Pro: Home shows the work of all your agents over time. Free.' && PRO.PRO_TOOLTIP === W.PRO_VIEW_TIP && BR.RAIL_CONTROLS.pro.tip === W.PRO_VIEW_TIP, 'the tile\'s tooltip, pro.js and the rail words are ONE sentence');
   const sw = PRO.proSwitchHtml({ id: 'x' });
   ok(sw.includes('aria-description="' + W.PRO_VIEW_TIP + '"') && sw.includes('title="' + W.PRO_VIEW_TIP + '"'), 'the switch carries it as its accessible description AND its tooltip', sw);
-  const simple = homePageHtml({ pro: false, needs: [], cards: HMM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
-  const pro = homePageHtml({ pro: true, needs: [], cards: HMM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
-  const st = visible(simple);
-  ok(st.includes('More detail in Pro view (free) Turn on') && !/More in Pro/.test(st) && !/Turn on Pro\b/.test(st), 'Home (Simple): "More detail in Pro view (free) · Turn on", never "More in Pro · Turn on Pro"', (st.match(/.{0,60}Pro view.{0,40}/) || [''])[0]);
-  ok(/data-hm-act="pro-on"[^>]*aria-label="Turn on Pro view"/.test(simple), '…its press names what it turns on for a screen reader');
-  ok(!/Pro view \(free\)/.test(visible(pro)), 'Home (Pro): the line is gone (Pro is on)');
-  ok(!/upgrade|unlock|Pro feature|paid/i.test(st + W.PRO_VIEW_TIP), 'never "upgrade", "unlock", "Pro feature" or "paid"');
+  ok(!/upgrade|unlock|Pro feature|paid/i.test(W.PRO_VIEW_TIP), 'never "upgrade", "unlock", "Pro feature" or "paid"');
 }
 
 section('§17 UX1-4 the Claude app\'s skills: where they come from and where they go, in Simple');
@@ -430,7 +424,7 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
   const CL = { ok: true, harness: 'claude-desktop', rows: [
     { id: 'mcp', state: 'ready', words: { simple: 'Connected · used just now', pro: 'x' } },
     { id: 'skills', state: 'unknown', words: { simple: 'Can’t be seen from here · download the two skills, then upload each one in the Claude app: Customize › Skills › Upload a skill', pro: 'The Claude app’s chat keeps skills in your Claude account. Upload my-curator.zip and curator-continuity.zip under Customize › Skills › Upload a skill.' }, download: ['my-curator', 'curator-continuity'] }], tryIt: { ask: 'what does my brain know about Ada Lovelace?' } };
-  const cm = M.checklistModel(CL, 'Claude app', false);
+  const cm = M.checklistModel(CL, 'Claude app');
   ok(cm.proven && cm.left === 0 && cm.allReady, 'an account-held skills row never blocks the proof and is not "a step left"', cm);
   ok((cm.rows[1].download || []).join() === 'my-curator,curator-continuity', 'the row names the zips to download');
   for (const pro of [false, true]) {
@@ -450,7 +444,7 @@ section('§17 UX1-4 the Claude app\'s skills: where they come from and where the
   // Step 3's outcome: the refused upload is one line titled by its part, said once, with no second Download.
   const APPLY_APP = { ok: true, runId: 'r', results: [{ id: 'm', part: 'mcp', outcome: 'written', words: { simple: 'x' } },
     { id: 's', part: 'skills', outcome: 'refused', reason: 'upload_only', words: { simple: PLAN_APP.items[1].words.simple, pro: 'y' } }] };
-  const om2 = M.outcomeModel(APPLY_APP, false, 'Claude app');
+  const om2 = M.outcomeModel(APPLY_APP, 'Claude app');
   ok(om2.line === 'Claude app: changed 1 thing on this computer. 1 part was not done; see below.' && om2.rows[0].title === 'Skills' && om2.rows[0].sub === PLAN_APP.items[1].words.simple, 'the outcome: "Claude app: changed 1 thing…", the upload row titled "Skills", its sentence once', om2);
   const s3 = panelHtml(OV, { open: 'connect', connect: { step: 3, harnesses: HARN, harness: 'claude-desktop', role: 'knowledge', label: 'Claude app', outcome: APPLY_APP, runId: 'r',
     checklist: { ok: true, rows: [{ id: 'mcp', state: 'waiting', words: { simple: 'Waiting', pro: 'w' } }, { id: 'skills', state: 'unknown', words: { simple: 'Can’t be seen from here', pro: 'p' }, download: ['my-curator'] }] } } });

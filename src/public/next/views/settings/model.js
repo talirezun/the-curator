@@ -34,7 +34,7 @@ export const SETTINGS_TABS_ID = 'stt';
  *  person returns to it), and `views/settings.js` SETTINGS_SECTIONS is built
  *  from it, so `SETTINGS_SECTIONS[0]` still decides the landing tab. */
 export const SETTINGS_TABS = Object.freeze([
-  Object.freeze({ id: 'general', label: 'General', hint: 'Updates, appearance, Pro, system check' }),
+  Object.freeze({ id: 'general', label: 'General', hint: 'Updates, appearance, system check' }),
   Object.freeze({ id: 'providers', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
   Object.freeze({ id: 'storage', label: 'Knowledge folder', hint: 'Where your domains live, GitHub token' }),
   Object.freeze({ id: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
@@ -168,12 +168,7 @@ export function settingsStatusSentence(o) {
     .filter(Boolean).join(' ');
 }
 
-// ── THE PRO SWITCH'S HINT (contract: the old "Today it opens more of the
-// Projects page" is false since v4.4.0) ──────────────────────────────────────
-export const PRO_SWITCH_HINT = 'Shows full tables, more tabs and every figure on every page. Saved on this computer.';
-
-// ── THE QUIET LINES: what Pro adds on each tab, in one sentence, plus every
-// non-default Pro setting said in words (the D1 invariant) ────────────────────
+// ── THE SPENDING LIMITS ──────────────────────────────────────────────────────
 
 /**
  * The spending limits said in words when they are not the defaults (P5-D2):
@@ -197,7 +192,6 @@ export function limitWords(ai) {
   return out;
 }
 
-/** A tab's quiet line in Simple: what Pro adds, then the non-default words. */
 
 // ── KNOWLEDGE FOLDER ────────────────────────────────────────────────────────
 
@@ -231,13 +225,13 @@ export function checkChipKind(status) {
   return 'unknown';
 }
 
-/** The checks Simple shows as rows: only the ones that failed or need you
- *  (the never-hide items); every check is in Pro's table. */
+/** The checks shown as rows: only the ones that failed or need you (the
+ *  never-hide items); every check is in the fold's table. */
 export function checksSimpleShows(checks) {
   return (Array.isArray(checks) ? checks : []).filter((c) => c && (c.status === 'fail' || c.status === 'warn'));
 }
 
-/** The install's facts line (Pro): "Mac app · v4.5.0 running · updates from the releases page". */
+/** The install's facts line (System check): "Mac app · v4.5.0 running · updates from the releases page". */
 export function installFactsLine(o) {
   const x = o || {};
   const parts = [];

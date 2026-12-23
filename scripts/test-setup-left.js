@@ -130,10 +130,10 @@ ok(lv.grey.filter((r) => /^Your brain · /.test(r.title)).length === 2 && lv.gre
 ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project kite-relay,Project silver-harbor', 'red: OpenCode · amber: Project kite-relay, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
 ok(lv.badge === 3 && lv.tone === 'error', 'the rail\'s Home badge counts red + amber (3) in the red tone');
 ok([...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup).every((r) => r.fix.kind === 'door' && r.fix.label === 'Fix in Setup' && r.fix.door.item === r.key.slice(5)), 'one landing: every Setup row\'s Fix in Setup opens THAT item (level 2)');
-const hp = HP.levelsHtml(lv, null);
+const hp = HP.levelsHtml(lv);
 ok(!/btn-primary/.test(hp), 'every Fix in Setup is secondary (the level carries the urgency)');
 ok((hp.match(/data-level="red"/g) || []).length >= 1 && /An agent can’t work/.test(hp) && /When you have time/.test(hp), 'Home draws the three levels with their heads');
-ok(HM.homeSentence({ red: lv.red, needsCount: 3 }).startsWith('OpenCode can’t work'), 'Home\'s sentence names the agent that can\'t work');
+ok(HM.homeLine(lv, null) === 'An agent can’t work. Two more things need you.', 'Home\'s line says an agent can\'t work, and how much more waits', HM.homeLine(lv, null));
 
 section('§5 the markup');
 const T = await import('../src/public/next/views/setup/tree.js');
@@ -284,18 +284,17 @@ const planX = { token: 't', items: [
   { part: 'mcp', action: 'update', display: '~/.config/opencode/opencode.jsonc', words: { simple: 'OpenCode\'s settings — update My Curator, The Curator\'s MCP server', pro: 'x' } },
   { part: 'skills', action: 'none', display: '~/.agents/skills', words: { simple: 'Skills — my-curator already there' } },
   { part: 'skills', action: 'refuse', reason: 'upload_only', words: { simple: 'Skills — the Claude app takes skills only as an upload' } }] };
-const ls = C.changeLines(planX, false);
-ok(ls.length === 2 && ls[0].text === 'OpenCode\'s settings: update My Curator, The Curator\'s MCP server.' && ls[1].kind === 'needs-you', 'one sentence per part that changes, and what is not done here (never hidden); nothing already in place in Simple', ls);
-ok(C.changeLines(planX, true).length === 3, '…Pro also lists what is already in place');
+const ls = C.changeLines(planX);
+ok(ls.length === 2 && ls[0].text === 'OpenCode\'s settings: update My Curator, The Curator\'s MCP server.' && ls[1].kind === 'needs-you', 'one sentence per part that changes, and what is not done here (never hidden); nothing already in placeimple', ls);
 // v4.20.1: a skill keeps its own spelling at the start of a line and each one says in plain words what it is.
 const skillPlan = { items: [{ part: 'skills', action: 'update', words: { simple: 'my-curator — update to this version' } }, { part: 'skills', action: 'update', words: { simple: 'curator-continuity — update to this version' } }, { part: 'mcp', action: 'update', words: { simple: 'opencode’s settings — update My Curator' } }] };
-const sk = C.changeLines(skillPlan, false);
+const sk = C.changeLines(skillPlan);
 ok(sk[0].text.startsWith('my-curator: update to this version.') && sk[1].text.startsWith('curator-continuity: update to this version.') && !/My-curator|Curator-continuity/.test(sk.map((l) => l.text).join(' ')), 'a skill’s name keeps its own spelling (my-curator, curator-continuity)', sk);
 ok(/read and save in your brain/.test(sk[0].text) && !/working state/.test(sk[0].text) && /working state from one session to the next/.test(sk[1].text) && !/read and save/.test(sk[1].text), '…and each says in plain words which skill it is', sk);
 ok(sk[2].text === 'Opencode’s settings: update My Curator.' && C.sentenceOf('Skills — update my-curator') === 'Skills: update my-curator.', 'every other sentence still starts with a capital', sk[2]);
 const body = C.cardChangesHtml({ lines: ls, note: 'A copy is kept.', verb: { label: 'Connect', id: 'su-card-do', act: 'apply' }, agent: { id: 'su-card-agent' } });
 ok((body.match(/btn-primary/g) || []).length === 1 && /Let my agent do it/.test(body) && /kit-copy/.test(body) && !/su-rail|su-dirs|Connect it for me/.test(body), 'ONE verb, "Let my agent do it" as one quiet copy link; no steps rail, no two directions');
-ok(!/opencode\.jsonc/.test(body) && /opencode\.jsonc/.test(C.cardChangesHtml({ lines: ls, pro: true })), 'Simple says no path; Pro adds where each part is');
+ok(/opencode\.jsonc/.test(body) && /<details class="cur-fold su-tech"[^]*opencode\.jsonc/.test(body) && !/opencode\.jsonc/.test(body.split('<details')[0]), 'v4.23.0: the paths are in a closed fold, never on the card itself');
 
 // A project row whose class lives only in its source row (title "Antigravity: its skills are not
 // installed yet", no " · ", no reason word) is Setup's when Home kept its class (`cls`) — never a

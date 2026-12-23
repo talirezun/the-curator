@@ -174,19 +174,19 @@ const KEPT_SKILLS = Object.freeze(['skills_newer_or_changed', 'skills_changed'])
 /**
  * One plan item → a drawer line: a change is a THING (its icon); "already
  * there" is ✓; a refusal is ◆ (yours to act on) or the unseen glyph (the
- * setup prompt does that part) — never hidden, never Pro-only.
+ * setup prompt does that part) — never hidden.
  */
-export function planRow(item, pro) {
+export function planRow(item) {
   const it = item || {};
   const w = it.words || {};
   const simple = splitWords(w.simple);
-  const sub = pro ? String(w.pro || simple.sub || '') : simple.sub;
+  const sub = simple.sub;
   const base = { title: simple.title || 'Change', sub, id: it.id || '', display: it.display || (it.target && it.target.display) || '' };
   // v4.17.0 (owner rule A9): a skill copy that matches nothing this app
   // shipped (newer than this app, or changed by the person) is LEFT AS IT IS
   // and works — a ✓ with its sentence, never ◆, never a to do.
   if (it.action === 'refuse' && KEPT_SKILLS.indexOf(it.reason) !== -1) {
-    return Object.assign(base, { kind: 'ready', already: true, kept: true, title: partTitle(it), sub: pro ? String(w.pro || w.simple || '') : String(w.simple || '') });
+    return Object.assign(base, { kind: 'ready', already: true, kept: true, title: partTitle(it), sub: String(w.simple || '') });
   }
   if (it.action === 'refuse') {
     const unseen = NOT_YOURS.indexOf(it.reason) !== -1;
@@ -195,14 +195,14 @@ export function planRow(item, pro) {
     // the zips, never "Copy the setup prompt" (an agent cannot upload them either).
     const upload = it.reason === 'upload_only';
     return Object.assign(base, { kind: unseen ? 'unknown' : 'needs-you', unseen, refused: true, upload, word: unseen ? undefined : 'Needs you',
-      title: split ? simple.title : partTitle(it), sub: pro ? String(w.pro || w.simple || '') : (split ? simple.sub : String(w.simple || '')) });
+      title: split ? simple.title : partTitle(it), sub: split ? simple.sub : String(w.simple || '') });
   }
   if (it.action === 'none') return Object.assign(base, { kind: 'ready', already: true });
   return Object.assign(base, { icon: PART_ICON[it.part] || 'page' });
 }
 
 /** The restart line from the plan's `restart` (one entry per harness whose
- *  MCP server entry changes): "Then quit and reopen Codex." Never Pro-only. */
+ *  MCP server entry changes): "Then quit and reopen Codex." Never hidden. */
 export function restartLine(restart, label, mcpWrite) {
   const list = Array.isArray(restart) ? restart : (restart && typeof restart === 'object' ? [restart] : []);
   const words = list.map((r) => String((r && (r.words || r.simple)) || '').trim().replace(/\.$/, '')).filter(Boolean);
@@ -219,10 +219,10 @@ function partTitle(it) {
 }
 
 /** The preview's facts: how many writes, refusals, the lines never hidden. */
-export function planModel(plan, label, pro) {
+export function planModel(plan, label) {
   const p = plan || {};
   const items = Array.isArray(p.items) ? p.items : [];
-  const rows = items.map((it) => planRow(it, pro));
+  const rows = items.map((it) => planRow(it));
   const writes = items.filter((it) => it.action === 'add' || it.action === 'update').length;
   const refused = items.filter((it) => it.action === 'refuse' && KEPT_SKILLS.indexOf(it.reason) === -1).length;
   const uploads = items.filter((it) => it.action === 'refuse' && it.reason === 'upload_only').length;
@@ -231,7 +231,7 @@ export function planModel(plan, label, pro) {
   const mcpWrite = items.some((it) => it.part === 'mcp' && (it.action === 'add' || it.action === 'update'));
   const restart = restartLine(p.restart, label, mcpWrite);
   return {
-    // The protected line says the SIMPLE words in both layouts; Pro adds its own beside it.
+    // The protected line says the plain words; the precise ones are in a fold.
     line: (p.words && p.words.simple) || '',
     proLine: (p.words && p.words.pro) || '',
     os: osWord(p.platform), rows, writes, refused, uploads,
@@ -244,15 +244,15 @@ export function planModel(plan, label, pro) {
     repo: repo ? (p.repoWords || 'The Curator changes the file; it does not commit it.') : '',
     command: p.otherWays && p.otherWays.command ? p.otherWays.command : '',
     prompt: p.otherWays && p.otherWays.prompt ? p.otherWays.prompt : '',
-    adds: pro ? items.filter((it) => it.diff && typeof it.diff.after === 'string' && (it.action === 'add' || it.action === 'update'))
-      .map((it) => ({ file: it.fileName || it.display || '', text: it.diff.after })) : [],
+    adds: items.filter((it) => it.diff && typeof it.diff.after === 'string' && (it.action === 'add' || it.action === 'update'))
+      .map((it) => ({ file: it.fileName || it.display || '', text: it.diff.after })),
   };
 }
 
 /** The outcome of a press (apply or undo): {kind, line, rows, changed}.
  *  `label` names the harness (UX1 item 2), so "Changed 2" and a later "Put
  *  back 1" for ANOTHER harness never read as one run that lost a change. */
-export function outcomeModel(res, pro, label) {
+export function outcomeModel(res, label) {
   const r = res || {};
   if (r.ok === false) {
     const w = r.words || {};
@@ -270,7 +270,7 @@ export function outcomeModel(res, pro, label) {
     kind: refused.length ? 'needs-you' : 'ready', line, changed,
     // A sentence with no "title — sub" split is the sub; the part names the line (never the sentence twice).
     rows: refused.map((x) => ({ kind: 'needs-you', word: 'Needs you', upload: x.reason === 'upload_only', part: String(x.part || ''),
-      title: String((x.words || {}).simple || '').indexOf(' — ') !== -1 ? splitWords((x.words || {}).simple).title : partTitle(x), sub: String(((x.words || {})[pro ? 'pro' : 'simple']) || '') })),
+      title: String((x.words || {}).simple || '').indexOf(' — ') !== -1 ? splitWords((x.words || {}).simple).title : partTitle(x), sub: String((x.words || {}).simple || '') })),
   };
 }
 
@@ -279,7 +279,7 @@ export const CHECK_TITLES = Object.freeze({
 });
 
 /** Step 3's rows, Try it, and whether the connection is proven (rows 1–2). */
-export function checklistModel(cl, label, pro) {
+export function checklistModel(cl, label) {
   const c = cl || {};
   const rows = (Array.isArray(c.rows) ? c.rows : []).filter((r) => r && CHECK_TITLES[r.id]).map((r) => {
     const w = r.words || {};
@@ -287,7 +287,7 @@ export function checklistModel(cl, label, pro) {
       ? { text: r.copyStep.text, label: r.copyStep.kind === 'prompt' ? (r.id === 'brief' ? 'Copy the brief prompt' : 'Copy the setup prompt') : 'Copy just this step' } : null;
     // The Claude app's skills (UX1 item 4): where they come from — a press that saves the zips.
     const download = Array.isArray(r.download) ? r.download.filter((n) => typeof n === 'string' && /^[a-z-]+$/.test(n)) : [];
-    return { id: r.id, kind: rowKind(r.state), state: r.state, title: CHECK_TITLES[r.id], sub: String((pro ? w.pro : w.simple) || w.simple || ''), copy,
+    return { id: r.id, kind: rowKind(r.state), state: r.state, title: CHECK_TITLES[r.id], sub: String(w.simple || ''), copy,
       download: download.length ? download : null, word: rowKind(r.state) === 'needs-you' ? 'Needs you' : undefined };
   });
   // A row this computer cannot see (the Claude app's account-held skills) never
@@ -362,14 +362,14 @@ export function undoOutcomeLine(res, label, changed) {
 }
 
 /** The undo preview: {line, rows, canUndo}. */
-export function undoModel(up, pro) {
+export function undoModel(up) {
   const u = up || {};
   if (u.ok === false) return { line: (u.words || {}).simple || 'This cannot be undone here.', proLine: (u.words || {}).pro || '', rows: [], canUndo: false };
   const items = Array.isArray(u.items) ? u.items : [];
   return {
     line: (u.words || {}).simple || '',
     proLine: (u.words || {}).pro || '',
-    rows: items.map((x) => ({ kind: x.action === 'refuse' ? 'needs-you' : 'off', title: String(((x.words || {}).simple) || x.display || 'A change'), sub: pro ? String(((x.words || {}).pro) || '') : '' })),
+    rows: items.map((x) => ({ kind: x.action === 'refuse' ? 'needs-you' : 'off', title: String(((x.words || {}).simple) || x.display || 'A change'), sub: '', proText: String(((x.words || {}).pro) || '') })),
     canUndo: !!u.token && items.some((x) => x.action !== 'refuse'),
   };
 }

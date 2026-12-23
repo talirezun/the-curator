@@ -310,16 +310,15 @@ try {
   await delay(400);
   step('E: focus goes back to Rename', (await activeId()) === 'syn-cn-rename', await activeId());
 
-  // ═══ F. Pro (b3) ═════════════════════════════════════════════════════════
+  // ═══ F. One version (v4.23.0; b3's tabs are gone) ═════════════════════════
   mode = 'needs';
+  await reloadPage();
+  const said = await words('.syn-v412');
   await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
   await reloadPage();
-  const tabsSeen = await page.evaluate(() => [...document.querySelectorAll('.syn-v412 [role="tab"]')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()));
-  step('F: Pro tabs Now · Changes ↑14 ↓3 · Connection', JSON.stringify(tabsSeen) === JSON.stringify(['Now', 'Changes ↑14 ↓3', 'Connection']), JSON.stringify(tabsSeen));
-  step('F: Pro keeps ONE primary (the need’s Back up now)', await page.evaluate(() => document.querySelectorAll('.syn-v412 .btn-primary').length === 1));
-  await shot('b3-backup-pro');
+  step('F: with Pro on the page says the same, has no tabs and ONE primary', (await words('.syn-v412')) === said && await page.evaluate(() => !document.querySelector('.syn-v412 [role="tab"]') && document.querySelectorAll('.syn-v412 .btn-primary').length === 1), said.slice(0, 200));
+  await shot('b3-backup-pro-on');
   await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
-
   // ═══ G. 375 px (p3) ══════════════════════════════════════════════════════
   mode = 'safe';
   await page.setViewport(375, 812, 2);

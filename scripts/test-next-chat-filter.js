@@ -230,6 +230,8 @@ function makeSandbox(over = {}) {
     // the host half — the context object, the pane body and the wiring with
     // this view's actions.
     extractFunction(chatSrc, 'listCtx') + '\n' +
+    extractFunction(chatSrc, 'listToolsShown') + '\n' +
+    extractFunction(chatSrc, 'toggleListTools') + '\n' +
     extractFunction(chatSrc, 'domainFilterCfg') + '\n' +
     extractFunction(chatSrc, 'conversationPaneBody') + '\n' +
     extractFunction(chatSrc, 'wirePane') + '\n' +
@@ -247,9 +249,7 @@ function makeSandbox(over = {}) {
     'selectConversation', 'reportAsyncActionFailure', 'navigate', 'MESSAGES_PER_TURN_UNUSED',
     'conversationPaneHtml', 'wireConversationPane', 'convKey', 'identitySlotClass',
     'renderListboxHtml', 'mountListbox', 'tickAgesNow', 'adoptActiveDomain', 'renderMain',
-    // v4.5.0 (D6): the "From" filter and Select are Pro's; search is in both.
-    // Pro by default here (the filter is this suite's subject); §0b runs Simple.
-    'isPro', 'myMountTokenUnused',
+    'iconButton', 'myMountTokenUnused',
     src
   )(
     doc, state,
@@ -269,7 +269,7 @@ function makeSandbox(over = {}) {
     () => '<span data-lb-stub></span>', () => null, () => 0,
     (slug) => { if (!slug || slug === state.activeDomain) return false; state.activeDomain = slug; return true; },
     () => {},
-    () => (over.pro === undefined ? true : !!over.pro), null,
+    (o) => '<button id="' + o.id + '" aria-expanded="' + o.attrs['aria-expanded'] + '"></button>', null,
   );
 
   return { doc, state, calls, api };
@@ -302,12 +302,14 @@ section('§0 — Harness self-check');
   const s = mount();
   ok(typeof s.html === 'string' && s.html.includes('chat-search-wrap'),
     'the REAL renderSidebar produced markup through setSidebar');
-  // v4.5.0 (D6): SEARCH is a Simple task; the "From" filter is Pro's.
-  const simple = mount({ pro: false, conversations: [{ id: 'c1', domain: 'articles', title: 'T', createdAt: '2026-01-01T00:00:00.000Z' }] });
-  ok(simple.html.includes('id="chat-search-input"') && simple.html.includes('id="chat-new-btn"'), '★ Simple: New conversation and search are in the sidebar');
-  ok(!simple.html.includes('chat-domain-filter-host') && !simple.html.includes('chat-select-btn'), '★ Simple: no "From" filter and no Select');
-  const pro = mount({ pro: true, conversations: [{ id: 'c1', domain: 'articles', title: 'T', createdAt: '2026-01-01T00:00:00.000Z' }] });
-  ok(pro.html.includes('chat-domain-filter-host') && pro.html.includes('chat-select-btn'), 'CONTROL: Pro draws both');
+  // v4.23.0: the "From" filter and Select stand behind one button beside the search field.
+  const LISTED = [{ id: 'c1', domain: 'articles', title: 'T', createdAt: '2026-01-01T00:00:00.000Z' }];
+  const shut = mount({ conversations: LISTED, listTools: false });
+  ok(shut.html.includes('id="chat-search-input"') && shut.html.includes('id="chat-new-btn"') && /id="chat-list-tools" aria-expanded="false"/.test(shut.html), '★ New conversation, search and one button for the rest');
+  ok(!shut.html.includes('chat-domain-filter-host') && !shut.html.includes('chat-select-btn'), '★ no "From" filter and no Select until it is pressed');
+  const opened = mount({ conversations: LISTED, listTools: true });
+  ok(opened.html.includes('chat-domain-filter-host') && opened.html.includes('chat-select-btn'), '★ pressed: both');
+  ok(mount({ conversations: LISTED, listTools: false, domainFilter: 'articles' }).html.includes('chat-domain-filter-host'), '★ a filter in use is never out of sight');
   ok(!!s.field, 'the filter field is a node the fake document actually registered');
   ok(s.field._listeners.some((l) => l.t === 'input'), 'the real input handler is bound to it');
   ok(s.field._listeners.some((l) => l.t === 'keydown'), 'and so is the real keydown handler');

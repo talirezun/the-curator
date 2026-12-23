@@ -133,7 +133,7 @@ function shapeRowHtml(s) {
 }
 
 /**
- * The menu (DOM-free). Nothing in it is Pro-only.
+ * The menu (DOM-free).
  *   o = { domainName, quoted, shapes: [{ shape, est }], def, busy, pct, noKey,
  *         keyLineHtml (TRUSTED: shared/ai-run.js renderRunsOn), runLineHtml
  *         (TRUSTED), noChat, canView, mapOpen, viewNote, views: [{id,name}],

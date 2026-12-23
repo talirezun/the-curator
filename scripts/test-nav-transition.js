@@ -888,7 +888,7 @@ section('§4 Chat: the first paint lands at the bottom; the open thread is kept'
 {
   const box = new Function(`
     let lastRenderedConvId = 'conv-1';
-    let myMountToken = 0; let bootGate = null; let escHandler = null; let stopAgeTicker = null; let stopProWatch = null;
+    let myMountToken = 0; let bootGate = null; let escHandler = null; let stopAgeTicker = null;
     let sendAbort = null; let sendStream = null;
     const state = { sending: false, cancelNotice: null, booted: true, loadError: null, domains: [{ slug: 'a' }] };
     const at = [];
@@ -905,7 +905,7 @@ section('§4 Chat: the first paint lands at the bottom; the open thread is kept'
     function renderShell() { at.push(lastRenderedConvId); }
     function boot() { return Promise.resolve(); } function settleGate(g, f) { f(); }
     function reportAsyncMountFailure() {} function isCurrentMount() { return true; }
-    function subscribeAgeTicker() { return () => {}; } function onProChange() { return () => {}; }
+    function subscribeAgeTicker() { return () => {}; }
     const document = { getElementById: () => null, addEventListener() {}, removeEventListener() {} };
     function requestSettingsSection() {} function navigate() {}
     ${onEnterOf(CHAT, 'chat')}
@@ -1024,7 +1024,7 @@ function dropperOf(src, label) {
   const { sortPagesForList } = await import('../src/public/next/views/domain/model.js');
   const pr = new Function('sortPagesForList', `
     const state = { pagesSort: null };
-    function isPro() { return false; }
+    function pagesAsTable() { return false; }
     function filterPages(e) { return e; } function filterProjectFiles() { return []; }
     function pageRowModel(e) { return e.title; }
     ${fn(DOMAINS, 'pagesRowsNow')}
@@ -1052,6 +1052,9 @@ function dropperOf(src, label) {
   ok(opts({ appliedScopeSlug: null }).preferOpen === true && opts({}).keepComposer === true, '6.5 a plain return re-opens the open conversation, keeping the composer');
   ok(opts({ appliedScopeSlug: 'beta' }).preferOpen === false, '6.6 a HANDOFF (a scope chosen by another page) opens the newest there, not the old thread');
 
+  ok(opts({ appliedScopeSlug: 'beta' }, { ask: 'q' }).autoSelectMostRecent === false && opts({ appliedScopeSlug: 'beta' }, {}).autoSelectMostRecent === true, '6.6a a question handed over (Home) opens no older conversation; any other handoff still does');
+  ok(opts({ appliedScopeSlug: 'beta' }, { conversation: 'c9' }).openId === 'c9' && !('openId' in opts({ appliedScopeSlug: false }, { conversation: 'c9' })), '6.6b a conversation handed over is the one opened, only in its own domain');
+
   // CHAT ch2: an open thread from ANOTHER domain is not re-opened.
   const listBox = new Function(`
     const state = { convToken: 0, domainFilter: null, activeDomain: 'a', activeConversationId: 'other', conversations: [], selectedConvKeys: new Set(), thread: [] };
@@ -1068,6 +1071,10 @@ function dropperOf(src, label) {
   await listBox.loadConversationList(1, { autoSelectMostRecent: true, preferOpen: true, keepComposer: true });
   ok(listBox.calls.includes('select:new') && !listBox.calls.includes('select:other'),
     '6.7 an open thread from ANOTHER domain is not re-opened under this one (' + listBox.calls.join(',') + ')');
+
+  listBox.calls.length = 0;
+  await listBox.loadConversationList(1, { autoSelectMostRecent: true, openId: 'c9', keepComposer: true });
+  ok(listBox.calls.includes('select:c9') && !listBox.calls.includes('select:new'), '6.7a …and the list opens it, not the newest');
 
   // CHAT minor 5: the dropper empties the kept list and thread when Chat is not mounted.
   const dropBox = new Function('mounted', `

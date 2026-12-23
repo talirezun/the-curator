@@ -19,17 +19,17 @@
 
 /** name → why it is gone, and where what it did is pinned now. */
 export const DOMAIN_GONE = Object.freeze({
-  renderStatCards: 'the OVERVIEW stat cards and jump tiles: the header’s ONE state line (both modes; the Pro strip left with "Your brain", P7-5) and the Pages picture — test-domain-page.js §2/§3, test-your-brain-domain.js §3',
+  renderStatCards: 'the OVERVIEW stat cards and jump tiles: the header’s ONE state line (the strip left with "Your brain", P7-5) and the Pages picture — test-domain-page.js §2/§3, test-your-brain-domain.js §3',
   bindStatCardListeners: 'the stat cards were controls (facet and jump tiles); tabs replace both — test-domain-page.js §1, e2e-domain.mjs',
   renderBrowsePanel: 'the ② Pages section: now the Pages TAB (views/domain/page.js pagesPanel) — test-domain-page.js §4, e2e-domain.mjs §3/§9',
-  browseRowHtml: 'the browse row: now a kit Row (Simple) or a kit Table row (Pro) — test-domain-page.js §4',
-  memoryRowHtml: 'the memory browse row: Pro\'s "Project files" lens rows (proProjectFileRow) — test-domain-page.js §4, e2e-domain.mjs §9',
+  browseRowHtml: 'the browse row: now a kit Row, or a kit Table row when Pages is shown as a table — test-domain-page.js §4',
+  memoryRowHtml: 'the memory browse row: the table\'s "Foundations" lens rows (tableProjectFileRow) — test-domain-page.js §4, e2e-domain.mjs §9',
   browseMoreHtml: 'the "Show 150 more" footer row: pagesPanel draws "Showing N of M · Show 150 more" — test-domain-page.js §4',
   browseNoteHtml: 'the "Showing N of M" note: model.js showingLine — test-domain-page.js §4',
   showMoreBrowseRows: 'paging by APPENDING rows: the Pages panel re-renders a wider window (the column patch keeps every other child) — e2e-domain.mjs',
   bindBrowseListeners: 'the browse panel binders: wireDomainPage (views/domains.js) wires the Pages tab — e2e-domain.mjs §3',
   bindBrowseRowClicks: 'row clicks: kit wireRows/wireTable open the reader — e2e-domain.mjs §3/§9',
-  selectBrowseFacet: 'the facet chips and tiles: the type Segmented (Simple: All · People & things · Ideas · Sources) and Pro\'s lens — test-domain-page.js §4',
+  selectBrowseFacet: 'the facet chips and tiles: the type Segmented (All · Entities · Concepts · Summaries) and the table\'s lens — test-domain-page.js §4',
   browseMatches: 'the lens/facet match set: views/domains.js pagesRowsNow over model.js filterPages / filterProjectFiles — test-domain-page.js §4',
   filterBrowseEntries: 'model.js filterPages — test-domain-page.js §4',
   filterMemoryEntries: 'model.js filterProjectFiles — test-domain-page.js §4',

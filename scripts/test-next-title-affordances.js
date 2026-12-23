@@ -367,7 +367,7 @@ section('§4  THE CONVERTED SITES — named, on top of the class guard');
   ok('chat: ...and that index is actually threaded from the thread render, not defaulted away',
     // v4.5.0: the eyebrow is gone (chat-gone.js); the thread render passes its
     // index to answerMetaHtml, which hands it to assistantCostHtml.
-    /answerMetaHtml\(m, eyebrowCtx, i, pro, \{/.test(ch) &&
+    /answerMetaHtml\(m, eyebrowCtx, i\)/.test(ch) &&
     /assistantCostHtml\(m, ctx, index\)/.test(ch));
 }
 

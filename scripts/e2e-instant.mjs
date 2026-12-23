@@ -167,6 +167,8 @@ try {
   must(await call('POST', '/api/domains', { displayName: 'Kites' }), 'domain');
   const source = path.join(base, 'cards.txt'); writeFileSync(source, 'A punched card has 80 columns.\n'.repeat(20));
   await measure('pressed: first source, in Add', async () => {
+    // Home's box is drawn once a domain and a key are there: it follows both changes above by itself.
+    await until('Home\'s ask box', () => !!document.querySelector('[data-hm-act="add"]'));
     await press('[data-hm-act="add"]');
     await until('the file field', () => { const e = document.getElementById('ing-file-input'); return !!e && !e.disabled; }); await delay(800);
     const { root } = await page.send('DOM.getDocument', { depth: -1, pierce: true });

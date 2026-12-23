@@ -239,7 +239,7 @@ export function planKey(o) {
 
 /**
  * CN-24.11: a source of a pinned answer that is NOT in its selection says so,
- * on its row, in Simple AND Pro — "from the earlier answer, not in your
+ * on it — "from the earlier answer, not in your
  * selection" when an earlier answer in this chat quoted it, else "not in your
  * selection". Words come from shared/constellation/model.js (the caller passes
  * them), so this module keeps no copy.

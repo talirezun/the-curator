@@ -447,7 +447,7 @@ ok(!code.syncCss.includes('.sync-domain-footnote {'), 'sync.css: .sync-domain-fo
 // (from GET /api/domains) are still listed". The sidebar list went in both
 // modes (P5-D4); the real names now head Pro's Changes › By domain table, with
 // real per-domain counts from GET /api/sync/pending (test-sync-behaviour.js §B).
-ok(!code.sync.includes('sync-domain-name') && /SM\.byDomainRows\(\{ domains: state\.domains/.test(code.sync),
+ok(!code.sync.includes('sync-domain-name') && /SM\.byDomainRows\(\{ pending: state\.pending/.test(code.sync),
   'sync: the sidebar list is gone; the real domain names feed By domain');
 ok(!code.sync.includes('PER DOMAIN'), 'sync: the heading no longer promises per-domain state');
 

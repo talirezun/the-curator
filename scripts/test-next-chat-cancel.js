@@ -334,7 +334,6 @@ function makeSandbox(opts = {}) {
     // and clears (shared/age-ticker.js). A spy counts the call.
     'let stopAgeTicker = __ageStop;\n' +
     // v4.5.0: the Pro switch's unsubscribe, which the teardown also calls.
-    'let stopProWatch = __proStop;\n' +
     // fix round A (F4, L1): the follow state's module bindings — a turn's start
     // forgets the reader's press, its end settles "↓ End of answer" (both are
     // e2e-chat's subject; here they only have to resolve)
@@ -415,7 +414,7 @@ function makeSandbox(opts = {}) {
     // v4.5.0 (CONTRACT-chat-v4): the composer's quiet line and the model the
     // next answer is asked of. Stubs — their words are scripts/test-chat-page.js's
     // subject; this suite owns cancellation.
-    'quietLineHtml', 'composerQuietText', 'nextAnswerModel', '__proStop',
+    'quietLineHtml', 'composerQuietText', 'nextAnswerModel',
     // v4.5.0: a turn's end gives focus back only when no menu is open, and a
     // new conversation's full repaint waits for one (paintWhenNoMenu).
     'isListboxOpen', 'paintWhenNoMenu',
@@ -439,7 +438,6 @@ function makeSandbox(opts = {}) {
     () => { rendered.head = (rendered.head || 0) + 1; }, async () => {}, () => false,
     () => { rendered.ageStop = (rendered.ageStop || 0) + 1; },
     (t) => '<p class="chp-quiet" id="chat-quiet-line">' + t + '</p>', () => 'quiet', () => ({ id: null }),
-    () => { rendered.proStop = (rendered.proStop || 0) + 1; },
     () => false, (t, k, fn) => fn(),
     KIT_BUTTON_A6.button, () => null, null, null, null, null, null,
   );

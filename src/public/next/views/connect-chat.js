@@ -32,7 +32,6 @@ import { infoTip } from '../shared/button.js';
 import { wireRows } from '../shared/row.js';
 import { showToast } from '../shared/toast.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
-import { isPro } from '../shared/pro.js';
 import { CHAT_DOOR, CHAT_OTHER_ID, pickListHtml, pickCountWords } from '../shared/harness-pick.js';
 import { cachedCatalogue, cachedStatus, loadCatalogue } from './harness-catalogue.js';
 import { requestPlan, requestApply, failureWords, copyPlanFor } from './mcp-install.js';
@@ -71,7 +70,7 @@ export function openConnectChat(o = {}) {
 
 function modelNow() {
   const o = door.opts;
-  return chatDoorModel(door.s, cachedCatalogue(), cachedStatus(), { pro: isPro(), machineWord: o.machineWord, domainCount: o.domainCount });
+  return chatDoorModel(door.s, cachedCatalogue(), cachedStatus(), { machineWord: o.machineWord, domainCount: o.domainCount });
 }
 
 function paint(p = {}) {

@@ -32,8 +32,6 @@ const P = await import(N + 'views/projects/page.js');
 const D = await import(N + 'views/projects/doors.js');
 const L = await import(N + 'views/setup/left.js');
 const ST = await import(N + 'shared/status.js');
-const HM = await import(N + 'views/home/model.js');
-const HP = await import(N + 'views/home/page.js');
 const BP = await import(N + 'views/sync/page.js');
 const CP = await import(N + 'views/chat/page.js');
 const CM = await import(N + 'views/chat/model.js');
@@ -167,22 +165,14 @@ for (const pro of [false, true]) {
     h('claude-code', { state: 'off', entry: 'app-only' }), h('claude-desktop', { state: 'needs-you', failed: true })] },
   { id: 'agents-brain', items: [pj('a', { folderSet: false }), pj('b', { needs: [{ cls: 'instructions', tool: 'codex' }] }), pj('c', { needs: [{ cls: 'instructions-old' }] }), pj('d', { teamToken: 'missing' })] }] };
   const left = L.leftModel(ov, {});
-  for (const from of [0, 3]) {
-    const projects = ['a', 'b', 'c', 'd'].slice(from).map((p) => ({ domain: 'work', project: p, savedAnywhere: true, keptAt: new Date().toISOString(), lastWriteAt: new Date().toISOString(), needs: [], needRows: [] }));
-    const cards = HM.homeCards({ projects, left, domains: [] });
-    screen('Home cards · ' + mode + (from ? ' · the rest' : ''), HP.homePageHtml({ pro, needs: [], cards, sentence: 'x', flow: null, folder: '' }), pro);
-  }
-  const tn = HM.homeCards({ projects: [{ domain: 'work', project: 'b', savedAnywhere: true, keptAt: new Date().toISOString(), needs: [], needRows: [] }], taskNeeds: [{ kind: 'tasks', domain: 'work', project: 'b', title: 'b', tasks: [{ id: 'T-007', why: 'merge' }], fix: { target: { domain: 'work', project: 'b', task: 'T-007' } } }] });
-  const th = HP.homePageHtml({ pro, needs: [], cards: tn, sentence: 'x', flow: null, folder: '' });
-  ok(/class="kit-mk-door kit-mk-need-act" data-state="needs-you"[^>]*data-hm-act="tasks"[^>]*data-hm-task="T-007"/.test(th), 'Home · ' + mode + ': a project whose task waits leads to that task (its fix is not in Setup)');
   const br = BP.backupRowsHtml([{ id: 'connection', icon: 'git', title: 'Connection', opens: true, mark: { kind: 'error', word: 'GitHub token refused' } }, { id: 'x', icon: 'git', title: 'x', mark: { kind: 'off', word: 'Not backed up yet' } }]);
   ok((br.match(/class="kit-mk-door kit-mk-need-act"/g) || []).length === 1 && /data-syn-act="token-open"[^>]*aria-label="GitHub token refused, replace the GitHub token"/.test(br), 'Backup · ' + mode + ': a refused token is the press that replaces it; "Not backed up yet" stays plain');
 }
 {
-  const t = CM.quietLineText({ domainName: 'A', noModel: true });
+  const t = CM.askLineText({ noModel: true });
   const h = CP.quietLineHtml(t);
-  ok(/data-setup-door="[^"]*api-key/.test(h) && parseHtml(h) && textOf(parseHtml(h)).replace(/\s+/g, ' ').trim() === t, 'Ask: "add an API key to ask" opens Setup at the API key', h);
-  ok(!/<button/.test(CP.quietLineHtml(CM.quietLineText({ domainName: 'A', modelLabel: 'M' }))), '…and with a key the line is plain');
+  ok(/data-setup-door="[^"]*api-key/.test(h) && parseHtml(h) && textOf(parseHtml(h)).replace(/\s+/g, ' ').trim() === t, 'Ask: "Add an API key to ask" opens Setup at the API key', h);
+  ok(!/<button/.test(CP.quietLineHtml(CM.askLineText({ modelLabel: 'M' }))), '…and with a key the line is plain');
   const q = P.folderQuietHtml({ reason: 'not set on X', detail: '', fix: D.doorFix(D.projectTarget('work', 'p', 'folder')) });
   screen('The folder line', q, false);
 }

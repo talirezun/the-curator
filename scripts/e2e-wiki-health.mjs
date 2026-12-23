@@ -1026,8 +1026,8 @@ async function scenarios(app, profile) {
     await page.evaluate(() => document.getElementById('dm-plan-discard-btn').click()); await delay(300);
     // Clean: one line and Check again, and AI help still says how far it has got.
     await openDomain(app, 'hclean'); await toHealth(); await delay(600);
-    const clean = await page.evaluate(() => ({ line: (document.querySelector('.yh-lane-clear .yh-lane-head') || {}).innerText || '', titles: [...document.querySelectorAll('.yh-lane-title')].map((e) => e.textContent), again: (document.getElementById('dm-rescan-btn') || {}).innerText || '', reading: (document.querySelector('.dm-health-reading') || {}).innerText || '' }));
-    step(`[${profile.name}] clean (y3): "Nothing to look at · 8 checks · no AI" holds no row (the AI offer is its own Not checked yet card under it, gate #7), Check again, and no button invented`, /Nothing to look at\s+8 checks · no AI/.test(clean.line) && clean.again.trim() === 'Check again' && JSON.stringify(clean.titles) === JSON.stringify(['Nothing to look at', 'Not checked yet']) && !/Possible duplicates|Compare/.test(clean.line) && /nothing to look at$/.test(clean.reading), JSON.stringify(clean));
+    const clean = await page.evaluate(() => ({ line: (document.querySelector('.yh-lane-clear .yh-lane-head') || {}).innerText || '', titles: [...document.querySelectorAll('.yh-lane-title')].map((e) => e.textContent), again: (document.getElementById('dm-rescan-btn') || {}).innerText || '', reading: (document.querySelector('.dm-health-reading') || {}).innerText || '', checks: (document.querySelector('.yh-checks') || {}).innerText || '' }));
+    step(`[${profile.name}] clean (y3): "8 checks, 8 clear" and "Nothing to look at · no AI" holds no row (the AI offer is its own Not checked yet card under it, gate #7), Check again, and no button invented`, /Nothing to look at\s+no AI/.test(clean.line) && /8 checks, 8 clear/.test(clean.checks) && clean.again.trim() === 'Check again' && JSON.stringify(clean.titles) === JSON.stringify(['Nothing to look at', 'Not checked yet']) && !/Possible duplicates|Compare/.test(clean.line) && /nothing to look at$/.test(clean.reading), JSON.stringify(clean));
     await shot('clean'); await audit('clean');
     const n1 = await page.evaluate((s) => { document.querySelector(s).__mark = 1; return true; }, '.dm-health');
     await act(app, profile, 'clean-check-again', { press: SEL.rescan, outcome: [SEL.rescan], settle: 800, runs: true, stay: true });
@@ -1650,8 +1650,9 @@ async function wordAudit(page) {
     // A child is read into its block as it is SEEN: a visually hidden label is a screen
     // reader's (Your brain's count chips, B-5: "4" on screen, "4 repairs" to a reader), and
     // a count chip or the deleting note is its own line, audited on its own.
-    const ownLine = (c) => c.classList && ['kit-count', 'yh-delete-note', 'yh-trace', 'yh-lane-aside'].some((k) => c.classList.contains(k));
-    const seen = (c) => { let t = ''; for (const k of c.childNodes) t += k.nodeType === 3 ? k.nodeValue : (k.classList && k.classList.contains('visually-hidden') ? '' : seen(k)); return t; };
+    // an ⓘ's shut panel is not on screen
+    const ownLine = (c) => c.hidden || c.classList && ['kit-count', 'yh-delete-note', 'yh-trace', 'yh-lane-aside'].some((k) => c.classList.contains(k));
+    const seen = (c) => { let t = ''; for (const k of c.childNodes) t += k.nodeType === 3 ? k.nodeValue : (k.hidden || (k.classList && k.classList.contains('visually-hidden')) ? '' : seen(k)); return t; };
     for (const b of blocks) { let t = ''; for (const c of b.childNodes) t += c.nodeType === 3 ? c.nodeValue : (c.classList && (c.classList.contains('mono') || c.classList.contains('ai-run-model')) ? 'NAME' : (c.classList && c.classList.contains('visually-hidden')) || ownLine(c) ? '' : seen(c)); out.push(t.replace(/\s+/g, ' ').trim()); }
     return out;
   }, SEL.health);

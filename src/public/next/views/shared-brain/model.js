@@ -290,11 +290,6 @@ export function leaveConfirmWords(mirror) {
     + ' — only the connection is removed from this computer. This does not remove you as a GitHub collaborator on the repository; ask the admin for that. You can rejoin any time with a new invite code.';
 }
 
-/** Admin in Simple (P5-D7 as amended by the owner, 2026-11-29 and
- *  2026-11-30): Run synthesis and Invite someone are rows in BOTH modes;
- *  rotating the admin token and removing a member stay Pro's, named in one
- *  sentence + Turn on Pro (what they do is still said in both modes). */
-export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Rotating the admin code and removing a member are in Pro.';
 
 /** The admin's "Invite someone" row (owner, 2026-11-30): permanent, in both
  *  modes, on a GitHub brain; it opens the invite helper. */
@@ -421,37 +416,7 @@ export function shareOf(members, selfId) {
   return { total, mine, pct: total > 0 ? Math.round((mine / total) * 100) : null };
 }
 
-/**
- * Pro's six figures. `cohort` is { members, selfFellowId } once loaded, the
- * string 'loading', null (not loaded) or { error }.
- */
-export function figureTiles(o, now = Date.now()) {
-  const conn = (o && o.conn) || {};
-  const tile = (label, value, sub) => ({ label, value: value === null || value === undefined || value === '' ? '—' : value, sub: sub || '' });
-  const { pending } = pendingOf(conn);
-  const skips = Array.isArray(conn.permanent_skip) ? conn.permanent_skip.length : 0;
-  const c = o && o.cohort;
-  const loaded = c && typeof c === 'object' && Array.isArray(c.members);
-  const share = loaded ? shareOf(c.members, c.selfFellowId) : null;
-  const syn = ms(conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : null;
-  const pulled = ms(conn.last_pull_at) !== null ? 'updated ' + fmtAge(conn.last_pull_at, now) : 'no updates yet';
-  return [
-    tile('To send', conn.read_only ? 'none' : (pending === null ? 'unknown' : fmtCount(pending)), conn.read_only ? 'read-only member' : 'pages ready'),
-    tile('Skipped', fmtCount(skips), 'after failures'),
-    tile('Members', loaded ? fmtCount(c.members.length) : null, loaded ? 'in ' + str(conn.label) : (c === 'loading' ? 'reading…' : (c && c.error ? 'could not be read' : 'not read yet'))),
-    tile('Your share', share && share.pct !== null ? share.pct + '%' : (loaded ? 'none yet' : null), share && share.total > 0 ? fmtCount(share.mine) + ' of ' + fmtCount(share.total) + ' pages' : ''),
-    tile('Your copy', num(o && o.mirrorPages) !== null ? fmtCount(o.mirrorPages) : null, 'pages · ' + pulled),
-    tile('Combine', syn || 'never', syn ? (roleOf(conn) === 'admin' ? 'run by you' : 'run from this computer') : (roleOf(conn) === 'admin' ? 'you run it' : 'run by the admin')),
-  ];
-}
 
-/** The members table's columns (Pro). */
-export const MEMBER_COLUMNS = Object.freeze([
-  { id: 'member', label: 'Member', sort: true },
-  { id: 'pages', label: 'Pages', sort: true, numeric: true },
-  { id: 'share', label: 'Share', sort: true, numeric: true },
-  { id: 'last', label: 'Last send', sort: true, numeric: true },
-]);
 
 /** The members table's rows. `revokeHtml(m)` draws the admin's Revoke…
  *  button for a member (the caller's; never for "you"). */

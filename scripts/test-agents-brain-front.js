@@ -44,9 +44,9 @@ section('§1 M1 — Rename gets its mount token');
   const fn = new Function('wireThisComputerLine', lift(memSrc, 'wireThisComputerLineIn') + '; return wireThisComputerLineIn;')((root, o) => seen.push(o));
   fn({}, () => {}, 7);
   ok('wireThisComputerLineIn hands the mount token to the drawer’s wiring', seen.length === 1 && seen[0].token === 7, JSON.stringify(seen));
-  // v4.22.0 (bda0cb3e): Home passes no onSaved. A saved name is read by the one
-  // "something changed here" rule, so the token is pinned and that route with it.
-  ok('Home calls it with its token', /wireThisComputerLineIn\(root, null, token\);/.test(homeSrc));
+  // v4.23.0: the name left Home and the project's page; Backup is where it is changed, with its token.
+  ok('Home draws no Rename; Backup opens the name drawer with its token', !/wireThisComputerLineIn|thisComputerLineHtml/.test(homeSrc)
+    && /openComputerNameDrawer\(\{ returnFocusTo: t\.id, token,/.test(readFileSync(path.join(NEXT, 'views/sync.js'), 'utf8')));
   ok('a new name reaches Home: the save route is one that means "changed", and Home re-reads the computers on it',
     readFileSync(new URL('../src/public/next/shared/changed.js', import.meta.url), 'utf8').includes("'/computers/this'")
       && homeSrc.includes('loadComputers(changed)') && /\[SETUP_CHANGED, CHANGED\]\) document\.addEventListener\(said,/.test(homeSrc));
@@ -127,9 +127,9 @@ section('§6 M5/M6 — Home’s needs from the server’s summary, in use from t
   const needs = HM.homeNeeds({ projects: [m], now, presence: null, domains: [], team: null, sync: null });
   const row = needs.find((n) => n.brain === 'agents');
   ok('Home draws it as a Needs you row with the server’s snooze key', row && /Instructions old/.test(row.title) && row.snoozeKey === 'agents:projects/exhibit-site:antigravity:instructions-old', JSON.stringify(row));
-  ok('the project card says "Nothing needs you" never a false "No harness resumes" when it has none', (() => {
-    const cards = HM.homeCards({ projects: [HM.mergeNeedsSummary(base, { ...entry, needs: [] })], now, domains: [], team: null, sync: null });
-    return cards.agents.rows[0] && /Nothing needs you/.test(cards.agents.rows[0].word);
+  ok('a project the server checked and found clear counts as checked, and is no need', (() => {
+    const o = { projects: [HM.mergeNeedsSummary(base, { ...entry, needs: [] })], now };
+    return HM.uncheckedSources(o).agents === 0 && HM.homeNeeds(o).length === 0;
   })());
   // M6: use per project.
   const presence = { projects: [{ domain: 'projects', project: 'exhibit-site', inUseNow: false, lastUsedAt: new Date(now - 3 * 36e5).toISOString(),

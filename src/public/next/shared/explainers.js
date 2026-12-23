@@ -285,7 +285,7 @@ const E = {
     points: [
       { icon: 'search', text: 'Each conversation reads one domain; another domain starts a new conversation.' },
       { icon: 'pencil', text: 'A pinned project adds its brief and **Foundations**, read but never changed.' },
-      { icon: 'window', text: '**Length** sets how long answers are; **Model** picks who answers.' },
+      { icon: 'window', text: '**Options** sets the model, the answer length and a project.' },
     ],
     try: 'Ask “What do I know about …?” about something you added.',
     guide: { key: 'chat.page', heading: 'Ask your brain' },
@@ -425,7 +425,7 @@ const E = {
       ],
     },
     points: [
-      { icon: 'layers', text: 'In Pro, **Wiki**, **Foundations** and **All** switch what the table shows.' },
+      { icon: 'layers', text: '**Rows** or **Table** is your choice, kept on this computer.' },
       { icon: 'grow', text: 'Links between pages are what Obsidian draws as the graph.' },
     ],
     guide: { key: 'domains.pages', heading: 'The Pages tab — Wiki · Foundations · All' },
@@ -882,18 +882,11 @@ const E = {
     guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
-  'domains.more-pro': {
-    label: 'What Pro adds here',
-    title: 'More in Pro',
-    lead: 'Pro shows every page in a table with its links and size, and this domain’s own files.',
+  'domains.health-checks': {
+    label: 'Which checks are clear',
+    title: 'The checks',
+    lead: 'Every look at this wiki runs these checks, without AI. A check with nothing open is clear.',
     guide: { key: 'domains.health', heading: 'Wiki health' },
-  },
-
-  'home.page': {
-    label: 'About Home',
-    title: 'Home',
-    lead: 'Everything that needs you, across your three brains, in one list. Each row has one button.',
-    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
   // v4.23.0: Pro's Home (views/home/work).
@@ -907,14 +900,6 @@ const E = {
       { icon: 'file', text: 'Only the newest two handoffs of each agent keep their full text.' },
     ],
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
-  },
-
-  // v4.15.1 (U2): the Agents' brain card's own ⓘ — it was "About Home".
-  'home.agents-brain': {
-    label: 'About Agents\u2019 brain',
-    title: 'Agents\u2019 brain',
-    lead: 'What your agent harnesses saved: each project\u2019s brief and handoffs, and the steps that still need you.',
-    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
   'shared.enable': {
@@ -1031,31 +1016,6 @@ const E = {
     ],
     guide: { key: 'computers.name', heading: 'Backup across computers' },
   },
-  'home.presence': {
-    label: 'About who is working where',
-    title: 'Who is working where',
-    lead: 'Which agent harnesses use The Curator on this computer, and what your other computers saved.',
-    points: [
-      // H8 (fix round 2): "in use now" is defined here, the one place.
-      { icon: 'agent', text: '**in use now**: it called The Curator here within ten minutes.' },
-      // E2: the log's reach is this ⓘ's, never prose on the page.
-      { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
-      { icon: 'computer', text: 'Other computers: what they saved, as of their last change or backup.' },
-    ],
-    guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
-  },
-  // v4.12.0 integration (screen note C6): another computer's node on Home —
-  // the honesty line is this ⓘ, not prose on the node.
-  'home.other-computer': {
-    label: 'About another computer',
-    title: 'Another computer',
-    lead: 'For other computers we only know what they saved — not their setup.',
-    points: [
-      { icon: 'computer', text: 'Saves arrive with its backup, or sooner when kept in step.' },
-      { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
-    ],
-    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
-  },
   // v4.12.1 (N-7, owner 2026-12-05): a check this computer cannot make —
   // Pro's steps-table cell is the marker "can’t check here" and this ⓘ; the
   // harness's own reason (where its skills live) is the tip's `detail`.
@@ -1112,17 +1072,6 @@ const E = {
   // `chat.project` (the PROJECT pin's ⓘ) is RETIRED in v3.72.0: the pin moved
   // onto the composer and its points folded into `chat.page`.
 
-  // ═══ U3 (Home and Team's brain, v4.19.0) ═══
-  'home.other-person': {
-    label: 'About another person',
-    title: 'Another person',
-    lead: 'What this person’s agents shared with your project, as of their last update. It is never live.',
-    points: [
-      { icon: 'clock', text: 'Their changes come while The Curator is open on both computers.' },
-      { icon: 'lock', text: 'Their brief, full handoffs and pages stay with them.' },
-    ],
-    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
-  },
 };
 
 /**
@@ -1151,7 +1100,7 @@ export const SCREEN_WORDS = [
   'This app', 'Checks',
   // v4.12.0 "computers": the new places' own words.
   'Copy the list', 'in use now', 'I use it',
-  // Phase 3 (the Domain page): the Pro Pages lens's middle word.
+  // Phase 3 (the Domain page): the Pages table's middle lens word.
   'Foundations',
   'the brief', 'The brief', 'Foundations', 'Project context', 'Knowledge', 'Handoffs', 'Save history',
   'Agent connections', 'What they read', 'Always read', 'When needed', 'Hidden', 'mirrored',
@@ -1197,6 +1146,8 @@ export const SCREEN_WORDS = [
   'Skills', 'Connection test', 'Tool activity', 'Test connection', 'Default domain for writes',
   // v4.13.0 — Agents' brain: the Handoffs tab and What they read's rows and link.
   'Handoffs', 'Latest handoff', 'Change window or budget…',
+  // v4.23.0: Ask's one options button, and the two forms of the pages list.
+  'Options', 'Rows', 'Table',
 ];
 
 // Frozen DEEPLY: a caller that could assign into this map would be a second,

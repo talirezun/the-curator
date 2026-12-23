@@ -26,13 +26,13 @@ const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 /** name → { view, open(steps) }. `tasks`: is the project shared, with one task in progress? */
 export const PAGES = Object.freeze({
-  home: { view: 'home', ready: '.hm-pc-chip.is-live', what: 'Home, an agent in use now' },
+  home: { view: 'home', ready: '.hm-page:not(:has([aria-busy])) .kit-band-quiet', what: 'Home' },
   projects: { view: 'memory', ready: '#sidebar .cur-sb-row', what: 'the list of projects' },
   tasks: { view: 'memory', tasks: true, project: true, ready: '[data-task], [id^="prj-task-"]', what: 'Tasks, one in progress' },
   project: { view: 'memory', project: true, ready: '.prj-page .rd-tile', what: 'a project where nobody works' },
   setup: { view: 'home', press: ['#rail-setup'], ready: '#su-title', what: 'Setup open over Home' },
   backup: { view: 'sync', ready: '#main h1', what: 'Backup' },
-  ask: { view: 'chat', press: ['.chat-conv-row', '#chat-map-btn'], ready: '.cst canvas', settle: 9000, what: 'Ask, an answer with the map' },
+  ask: { view: 'chat', press: ['.chat-conv-row', '#chat-thread [data-ans-map]'], ready: '.cst canvas', settle: 9000, what: 'Ask, an answer with the map' },
 });
 
 export async function openIdlePages({ headless = true, dpr = 2 } = {}) {

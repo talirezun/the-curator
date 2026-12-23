@@ -87,7 +87,7 @@ section('§2 hostile names');
   // a project with its brain's name
   const same = W.TEAM_JOIN.found('Platform team', 'Platform team');
   ok(same === '✓ Project “Platform team”, in the Shared Brain “Platform team”', 'a project with its brain’s name: each introduced by its own kind');
-  ok(lonely(W.HOME_WORDS.foundJoin('Ana Kos', 'Platform team') + ' ' + W.HOME_WORDS.teamBoxTitle('Platform team'), 'Platform team').out.length === 0, 'and in Home');
+  ok(lonely(W.HOME_WORDS.foundJoin('Ana Kos', 'Platform team'), 'Platform team').out.length === 0, 'and in Home');
   // characters that would break the quoting or the line
   ok(W.cleanName('Say “hi”‮\n now') === 'Say ’hi’ now', 'quotes, direction and line characters inside a name cannot break the quoting');
   ok(W.projectQ('a"b') === 'project “a’b”', 'a straight quote in a name is made safe');

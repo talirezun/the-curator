@@ -166,8 +166,10 @@ section('§4 by domain, display names, the oldest change, held-back files (audit
   const stn = await call('GET', '/status');
   const f = SM.backupFacts({ status: stn.body, overview: r.body, originals: og.body, computers: null });
   const { changesDrawerBody } = await import('../src/public/next/views/sync/page.js');
-  const ch = changesDrawerBody(f).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-  ok(/Early Computing/.test(ch) && !/\bearly\b/.test(ch) && /top of the folder/.test(ch), 'the changes drawer (real route → backupFacts) names domains, never slugs', ch);
+  // v4.23.0: the panel's By domain table, from the real /pending, named from the real /overview.
+  const pending = (await call('GET', '/pending')).body;
+  const ch = changesDrawerBody({ domainRows: SM.byDomainRows({ pending, remote: null, names: SM.domainNames(r.body, og.body) }), dir: 'up' }).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  ok(/Early Computing/.test(ch) && !/\bearly\b/.test(ch) && /top of the folder/.test(ch), 'the changes panel (real routes → the By domain table) names domains, never slugs', ch);
   ok(f.pending === r.body.thisComputer.pending && f.pending >= 4, 'backupFacts reads the real pending', JSON.stringify({ f: f.pending, r: r.body.thisComputer.pending }));
   const odm = SM.originalsDrawerModel(og.body);
   ok(odm && odm.domains.some((d) => d.name === 'Early Computing'), 'the original-files drawer (real /originals) says the display name', JSON.stringify(odm && odm.domains));

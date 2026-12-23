@@ -158,8 +158,6 @@ function staleHealthSlugs() { return []; }
 function seedHealthSummaries() {}
 function onWriteGateEdge() {}
 function subscribeAgeTicker() { return () => {}; }
-// Phase 3: onEnter follows the Pro switch (the page repaints on it). Inert here.
-function onProChange() { return () => {}; }
 // v4.11: the chat door's one-shot request (views/connect-chat.js). Inert here: none pending.
 function takeConnectChatRequest() { return false; }
 function prefetchCatalogue() {}

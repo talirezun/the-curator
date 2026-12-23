@@ -14,10 +14,10 @@
  *      carry — through the REAL goesToBrains over a connection list
  *   §3 every figure carries its unit in the header and the Pages picture (F1)
  *   §4 no entity/concept/summary hue in Simple (B-20), over the real render
- *   §5 Simple/Pro parity over the REAL renderMain, every panel
+ *   §5 Pages as rows and as a table over the REAL renderMain, every panel
  *   §6 the detail panel is reachable and the column keeps its shape (the
  *      Shared Brain host retired at the integration: Team's brain), shown only when
- *      opened; tab/detail/Pro paints have the same children in the same order
+ *      opened; tab/detail/view paints have the same children in the same order
  *   §7 the sidebar foot hook (B-10)
  *   §8 the read-only payload: `sourcesIn` and `source` on the stats, and the
  *      sources-added record from log.md (`include=activity`)
@@ -81,12 +81,10 @@ const LIFT = [
   'domainFilesModel', 'projectsPanelHtml', 'tabLabelFor', 'projectCount', 'focusId', 'switchDomainTab',
   'openDomainDetail', 'closeDomainDetail', 'openDomainTab', 'onDomainMenu', 'onGoesTo', 'currentItemsForFocus', 'activeBrowse',
   'activeProjects', 'browseWindow', 'renderBanner', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
-  'focusOffBody', 'sharedBrainOfDomain',
+  'focusOffBody', 'sharedBrainOfDomain', 'readPagesView', 'pagesAsTable',
 ];
 const sandboxSrc = `
   let state = {};
-  let pro = false;
-  const isPro = () => pro;
   const calls = { setMain: [], fetch: [], nav: [], sbFlow: [], projectLc: [] };
   let sbAnswer = async () => ({ connections: [] });
   const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -136,18 +134,19 @@ const sandboxSrc = `
   ${extractConst(DOM, 'MIRROR_WARNING')}
   ${extractConst(DOM, 'BROWSE_RENDER_CAP')}
   ${extractConst(DOM, 'DOMAIN_TAB_KEY')}
+  ${extractConst(DOM, 'PAGES_VIEW_KEY')}
   ${LIFT.map((n) => extract(DOM, n)).join('\n')}
   return {
     renderMain, domainTabFor, domainPageItems, goesToBrains, goesFromBrain, loadSharedList, switchDomainTab, openDomainDetail,
     closeDomainDetail, onDomainMenu, onGoesTo, calls, localStorage,
-    setState: (s) => { state = s; }, getState: () => state, setPro: (v) => { pro = v; }, setSb: (fn) => { sbAnswer = fn; },
+    setState: (s) => { state = s; }, getState: () => state,  setSb: (fn) => { sbAnswer = fn; },
     last: () => calls.setMain[calls.setMain.length - 1] || '',
   };
 `;
 const NAMES = ['DOMAIN_TABS_ID', 'DOMAIN_TAB_IDS', 'DETAIL_IDS', 'domainTabItems', 'resolveDomainTab', 'domainStateLine', 'healthMark', 'goesToModel',
-  'filterPages', 'filterProjectFiles', 'pageRowModel', 'sortPagesForList', 'proPageRow', 'proProjectFileRow', 'showingLine', 'fileRows',
+  'filterPages', 'filterProjectFiles', 'pageRowModel', 'sortPagesForList', 'tablePageRow', 'tableProjectFileRow', 'showingLine', 'fileRows',
   'projectRowModel', 'totalBytes', 'PAGE_COLUMNS', 'FILE_COLUMNS', 'otherFilesLine', 'kindCounts', 'holdsParts', 'weekBuckets', 'sourcesLine'];
-const PNAMES = ['renderDomainHeader', 'domainMenuOptions', 'moreInProLine', 'pagesPanel', 'projectsPanel', 'asPanel', 'panelAttrs', 'detailAttrs', 'detailBackRow'];
+const PNAMES = ['renderDomainHeader', 'domainMenuOptions', 'pagesPanel', 'projectsPanel', 'asPanel', 'panelAttrs', 'detailAttrs', 'detailBackRow'];
 const sb = new Function(...NAMES, ...PNAMES, 'tabLede', 'notice', 'renderListboxHtml', 'sortRows', 'nextSort', 'fmtCount', 'fmtSize', sandboxSrc)(
   ...NAMES.map((n) => M[n]), ...PNAMES.map((n) => P[n]), P.lede, notice, renderListboxHtml, sortRows, nextSort, globalThis.fmtCount, fmtSize,
 );
@@ -177,9 +176,8 @@ function world(over) {
     files: null, banner: null, lifecycle: null, lifecycleOutcome: null, tab: o.tab === undefined ? null : o.tab, detail: o.detail || null,
   };
 }
-function paint(over, pro) {
-  sb.setPro(!!pro);
-  sb.setState(world(over));
+function paint(over, table) {
+  sb.setState({ ...world(over), pagesView: table ? 'table' : 'rows' });
   sb.calls.setMain.length = 0;
   sb.renderMain(1);
   return sb.last();
@@ -196,7 +194,7 @@ function shown(html) {
     : '<' + n.tag + Object.entries(n.attrs).map(([k, v]) => ' ' + k + '="' + String(v).replace(/"/g, '&quot;') + '"').join('') + '>' + n.children.map(ser).join('') + '</' + n.tag + '>';
   return keep.map(ser).join('');
 }
-const shownPanel = (html) => children(html).filter((c) => !c.hidden && c.panel !== 'dmp-head' && c.panel !== 'dmp-quiet' && c.tag !== 'p').map((c) => c.panel).join(',');
+const shownPanel = (html) => children(html).filter((c) => !c.hidden && c.panel !== 'dmp-head' && c.tag !== 'p').map((c) => c.panel).join(',');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§1 the tabs and the opening tab by state (B-1)');
@@ -204,10 +202,10 @@ section('§1 the tabs and the opening tab by state (B-1)');
 {
   const ids = (h) => [...h.matchAll(/data-kit-tab="([a-z]+)"/g)].map((m) => m[1]).join(',');
   const active = (h) => (/class="kit-tab is-active"[^>]*data-kit-tab="([a-z]+)"/.exec(h) || [])[1];
-  for (const pro of [false, true]) {
-    const h = paint({}, pro);
-    ok(ids(h) === 'add,pages,health', (pro ? 'Pro' : 'Simple') + ': the strip is Add · Pages · Health', ids(h));
-    ok(active(h) === 'pages' && shownPanel(h) === 'pages', (pro ? 'Pro' : 'Simple') + ': with no memory, Pages opens first', active(h) + ' / ' + shownPanel(h));
+  for (const table of [false, true]) {
+    const h = paint({}, table);
+    ok(ids(h) === 'add,pages,health', (table ? 'Table' : 'Rows') + ': the strip is Add · Pages · Health', ids(h));
+    ok(active(h) === 'pages' && shownPanel(h) === 'pages', (table ? 'Table' : 'Rows') + ': with no memory, Pages opens first', active(h) + ' / ' + shownPanel(h));
   }
   const empty = paint({ pages: 0 });
   ok(active(empty) === 'add' && shownPanel(empty) === 'add', 'an EMPTY domain (0 pages) opens on Add', active(empty) + ' / ' + shownPanel(empty));
@@ -308,18 +306,18 @@ function unitFaults(text) {
   return out;
 }
 {
-  for (const pro of [false, true]) {
-    const h = paint({ sbList: CONNS, projects: [{ project: 'site' }, { project: 'book' }], choices: 3 }, pro);
+  for (const table of [false, true]) {
+    const h = paint({ sbList: CONNS, projects: [{ project: 'site' }, { project: 'book' }], choices: 3 }, table);
     const head = (/<div class="dmp-head"[\s\S]*?<div class="dmp-tabs">/.exec(h) || [''])[0];
     const status = words((/<p class="kit-op-status">[\s\S]*?<\/p>/.exec(head) || [''])[0]);
     const goes = words((/<div class="dmp-goes"[\s\S]*?<\/div>/.exec(head) || [''])[0]);
     ok(unitFaults(status).length === 0 && /3 pages from 1 source · last added 2 days ago/.test(status) && /3 choices wait/.test(status),
-      (pro ? 'Pro' : 'Simple') + ': the state line says every figure with its unit', status + ' | ' + unitFaults(status).join(', '));
-    ok(unitFaults(goes).length === 0, (pro ? 'Pro' : 'Simple') + ': the Goes to line says every figure with its unit', goes + ' | ' + unitFaults(goes).join(', '));
+      (table ? 'Table' : 'Rows') + ': the state line says every figure with its unit', status + ' | ' + unitFaults(status).join(', '));
+    ok(unitFaults(goes).length === 0, (table ? 'Table' : 'Rows') + ': the Goes to line says every figure with its unit', goes + ' | ' + unitFaults(goes).join(', '));
     const pic = (/<section class="dmp-picture"[\s\S]*?<\/section>/.exec(h) || [''])[0];
     const visible = words(pic.replace(/<figcaption[\s\S]*?<\/figcaption>/g, ''));
-    ok(pic && unitFaults(visible).length === 0, (pro ? 'Pro' : 'Simple') + ': the Pages picture says every figure with its unit', visible + ' | ' + unitFaults(visible).join(', '));
-    ok(/3 sources in 12 weeks · newest 2 days ago/.test(visible), (pro ? 'Pro' : 'Simple') + ': "3 sources in 12 weeks · newest 2 days ago" from the log record', visible);
+    ok(pic && unitFaults(visible).length === 0, (table ? 'Table' : 'Rows') + ': the Pages picture says every figure with its unit', visible + ' | ' + unitFaults(visible).join(', '));
+    ok(/3 sources in 12 weeks · newest 2 days ago/.test(visible), (table ? 'Table' : 'Rows') + ': "3 sources in 12 weeks · newest 2 days ago" from the log record', visible);
   }
   // CONTROL: the unit check really fails a bare figure.
   ok(unitFaults('312 · last added').length === 1 && unitFaults('312 pages').length === 0, 'CONTROL: a bare figure is caught, a figure with its unit passes');
@@ -331,26 +329,26 @@ function unitFaults(text) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§4 no entity/concept/summary hue in Simple (B-20)');
+section('§4 no entity/concept/summary hue (B-20)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const HUE = /kit-tag-dot|kit-stack-(entity|concept|summary)|--type-(entity|concept|summary)|dm-type-/;
   const s = paint({ sbList: CONNS });
-  ok(!HUE.test(s), 'Simple: the whole domain page draws no type hue', (HUE.exec(s) || [])[0]);
+  ok(!HUE.test(s), 'the whole domain page draws no type hue', (HUE.exec(s) || [])[0]);
   ok(/kit-stack-brain"/.test(s) && /kit-stack-brain-soft/.test(s) && /kit-stack-brain-dim/.test(s), '"What it holds" uses the brain colour\'s three shades');
   const tones = M.holdsParts({ entities: 1, concepts: 1, summaries: 1 }).map((p) => p.tone).join();
   ok(tones === 'brain,brain-soft,brain-dim', 'holdsParts: brain · brain-soft · brain-dim, never the type hues', tones);
   // CONTROL: the check sees a hue when one is drawn.
-  ok(HUE.test(P.pagesPanel({ pro: false, state: 'ready', active: true, rows: [], picture: { parts: [{ label: 'x', value: 1, tone: 'summary' }] } })), 'CONTROL: a summary-hued part is caught');
+  ok(HUE.test(P.pagesPanel({ state: 'ready', active: true, rows: [], picture: { parts: [{ label: 'x', value: 1, tone: 'summary' }] } })), 'CONTROL: a summary-hued part is caught');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§5 Simple/Pro parity over the REAL renderMain, every panel');
+section('§5 rows and table: the same warnings and outcomes over the REAL renderMain, every panel');
 // ═══════════════════════════════════════════════════════════════════════════
-function panelsFor(over, pro) {
+function panelsFor(over, table) {
   const out = {};
-  for (const t of ['add', 'pages', 'health']) out[t] = shown(paint({ ...over, tab: t }, pro));
-  for (const d of ['projects', 'shared']) out['detail:' + d] = shown(paint({ ...over, detail: { slug: (over && over.slug) || 'early-computing', id: d } }, pro));
+  for (const t of ['add', 'pages', 'health']) out[t] = shown(paint({ ...over, tab: t }, table));
+  for (const d of ['projects', 'shared']) out['detail:' + d] = shown(paint({ ...over, detail: { slug: (over && over.slug) || 'early-computing', id: d } }, table));
   return out;
 }
 {
@@ -363,15 +361,15 @@ function panelsFor(over, pro) {
     const s = panelsFor(over, false);
     const p = panelsFor(over, true);
     const faults = pageParityFaults({ simpleTabs: s, proTabs: p, proOnly: [] });
-    ok(faults.length === 0, name + ': every warning, cost, refusal, confirm and outcome Pro shows is on a Simple panel', faults.join('\n'));
+    ok(faults.length === 0, name + ': every warning, cost, refusal, confirm and outcome shown with the table is shown with the rows', faults.join('\n'));
     const head = (h) => words((/<div class="dmp-head"[\s\S]*?<div class="dmp-tabs">/.exec(h) || [''])[0]);
-    ok(head(s.pages) === head(p.pages), name + ': the header says the same words in both modes (one data model)', head(s.pages) + '\n' + head(p.pages));
+    ok(head(s.pages) === head(p.pages), name + ': the header says the same words with both', head(s.pages) + '\n' + head(p.pages));
   }
-  // CONTROL: a never-hide item only Pro draws is caught over these panels.
+  // CONTROL: an item only the table draws is caught over these panels.
   const s = panelsFor({}, false);
   const p = panelsFor({}, true);
-  p.pages += '<div class="kit-notice kit-notice-attention" role="status"><p class="kit-notice-title">Only in Pro</p></div>';
-  ok(pageParityFaults({ simpleTabs: s, proTabs: p, proOnly: [] }).some((f) => /Only in Pro/.test(f)), 'CONTROL: an outcome drawn only in Pro is caught');
+  p.pages += '<div class="kit-notice kit-notice-attention" role="status"><p class="kit-notice-title">Only with the table</p></div>';
+  ok(pageParityFaults({ simpleTabs: s, proTabs: p, proOnly: [] }).some((f) => /Only with the table/.test(f)), 'CONTROL: an outcome drawn only with the table is caught');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -380,11 +378,11 @@ section('§6 the detail panel is reachable; the column keeps its shape (B-3); Sh
 {
   const shapes = [];
   const sh = (h) => JSON.stringify(children(h).map((c) => [c.tag, c.id, c.panel]));
-  for (const pro of [false, true]) {
-    for (const tab of ['add', 'pages', 'health']) shapes.push(sh(paint({ tab, sbList: CONNS }, pro)));
-    shapes.push(sh(paint({ detail: { slug: 'early-computing', id: 'projects' }, sbList: CONNS }, pro)));
+  for (const table of [false, true]) {
+    for (const tab of ['add', 'pages', 'health']) shapes.push(sh(paint({ tab, sbList: CONNS }, table)));
+    shapes.push(sh(paint({ detail: { slug: 'early-computing', id: 'projects' }, sbList: CONNS }, table)));
   }
-  ok(new Set(shapes).size === 1, 'every tab, the Projects detail and both modes paint the SAME children in the same order (the column patch never falls back, so a hosted panel never remounts)', [...new Set(shapes)].join('\n'));
+  ok(new Set(shapes).size === 1, 'every tab, the Projects detail and both views paint the SAME children in the same order (the column patch never falls back, so a hosted panel never remounts)', [...new Set(shapes)].join('\n'));
   const kids = children(paint({ sbList: CONNS }));
   ok(!kids.find((c) => c.id === 'dm-shared-fold') && kids.find((c) => c.id === 'dm-sources-fold'),
     'integration (2026-12-02): the hosted Shared Brain panel is retired from the domain page; Add\'s hosted panel stays');

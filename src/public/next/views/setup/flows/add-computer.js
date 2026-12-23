@@ -54,12 +54,12 @@ export function laneAsked(st, ov) {
 }
 
 /** The card (picture 05a): its eyebrow, question, the r3 words and its two presses — the screen's ONE primary while it is asked. */
-export function laneCardHtml(st, pro) {
+export function laneCardHtml(st) {
   return '<section class="su-nextcard" id="su-lane-card" aria-label="' + esc(LANE_CARD.title) + '">' +
     '<p class="su-card-k">' + icon('curator', { size: 14 }) + '<span>' + esc(LANE_CARD.eyebrow) + '</span></p>' +
     '<p class="su-card-t">' + esc(LANE_CARD.title) + '</p>' +
     '<p class="su-card-s">' + esc(LANE_CARD.text) + '</p>' +
-    (st.laneError ? refusalHtml(st.laneError, pro) : '') +
+    (st.laneError ? refusalHtml(st.laneError) : '') +
     '<div class="su-card-acts">' + button({ kind: 'primary', label: st.laneBusy ? 'Turning it on…' : LANE_CARD.yes, id: 'su-lane-on', disabled: !!st.laneBusy, attrs: { 'data-su-act': 'lane-on' } }) +
       button({ kind: 'quiet', label: LANE_CARD.no, id: 'su-lane-no', attrs: { 'data-su-act': 'lane-no' } }) + '</div></section>';
 }
@@ -110,7 +110,6 @@ export const flow = {
   /** The one Back (the crumb's): the press that goes a step back, or null on the first step. */
   back(st) { return !st.done && st.step > 1 ? 'prev' : st.older && !st.decision ? 'gh-newer' : null; },
   html(st, ctx) {
-    const pro = !!(ctx && ctx.pro);
     const ov = ctx && ctx.overview;
     const rail = railHtml('Add this computer', STEPS, st.step, st.done);
     if (st.done) return rail + outcomeHtml('ready', 'This computer is added. Its handoffs, brief and pages come and go through your backup.');
@@ -123,15 +122,15 @@ export const flow = {
       const said = st.laneDecision === 'on' ? outcomeHtml('ready', LANE_CARD.done) + '<p class="su-acts">' + button({ kind: 'quiet', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-lane-undo', attrs: { 'data-su-act': 'lane-undo' } }) + '</p>'
         : st.laneDecision === 'undone' ? '<p class="su-line" data-never-pro>' + esc(LANE_CARD.off) + '</p>' : '';
       return rail + drawerGroup({ label: 'Backup', route: 'done', rows: [{ kind: 'ready', title: 'Connected to your backup on GitHub', sub: st.settled || '' }] }) +
-        (asked ? laneCardHtml(st, pro) : said) + (st.laneDecision === 'undone' && st.laneError ? refusalHtml(st.laneError, pro) : '') +
-        (st.travel && st.travel.ok !== false ? travelHtml(st.travel, { pro }) : '') +
+        (asked ? laneCardHtml(st) : said) + (st.laneDecision === 'undone' && st.laneError ? refusalHtml(st.laneError) : '') +
+        (st.travel && st.travel.ok !== false ? travelHtml(st.travel, {}) : '') +
         // While the card is asked it holds the screen's one primary; its answer comes first (picture 05a).
         (asked ? '' : '<p class="su-line" data-never-pro>Next: connect an agent harness on this computer. Its connection and skills never travel, so each computer sets them once.</p>' +
           mainActs({ label: 'Continue', id: 'su-continue', attrs: { 'data-su-act': 'next' } }));
     }
     if (st.step === 2) {
       const hs = harnessRows(ov);
-      const rows = hs.map((h) => ({ kind: h.state === 'ready' ? 'ready' : h.state === 'needs-you' ? 'needs-you' : 'off', title: words(h.title, false), sub: words(h.summary, pro),
+      const rows = hs.map((h) => ({ kind: h.state === 'ready' ? 'ready' : h.state === 'needs-you' ? 'needs-you' : 'off', title: words(h.title, false), sub: words(h.summary, false),
         word: h.state === 'needs-you' ? 'Needs you' : undefined,
         action: h.state === 'ready' ? undefined : { kind: 'secondary', label: 'Connect…', attrs: { 'data-su-act': 'harness', 'data-su-value': h.id.slice(8) } } }));
       const gs = secOf(ov, 'get-started');
@@ -145,7 +144,7 @@ export const flow = {
     }
     const needs = folderNeeds(ov);
     return rail + '<p class="su-lead">Each project’s folder on this computer. The Curator finds it where the project’s files name it.</p>' +
-      (needs.length ? drawerGroup({ label: 'Projects', rows: needs.map((p) => ({ kind: p.group === 'idle' ? 'off' : 'needs-you', title: words(p.title, false), sub: words(p.summary, pro),
+      (needs.length ? drawerGroup({ label: 'Projects', rows: needs.map((p) => ({ kind: p.group === 'idle' ? 'off' : 'needs-you', title: words(p.title, false), sub: words(p.summary, false),
         word: p.group === 'idle' ? undefined : 'Needs you', action: { kind: 'secondary', label: 'Set the folder…', attrs: { 'data-su-act': 'folder', 'data-su-value': p.id.slice(8) } } })) })
         : '<p class="su-line" data-never-pro>Every project you use here has its folder.</p>') +
       mainActs({ label: 'Done', id: 'su-ac-done', attrs: { 'data-su-act': 'done' } });
