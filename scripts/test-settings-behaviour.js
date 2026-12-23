@@ -264,9 +264,9 @@ section('§E Simple\'s rows: tasks finish in Simple');
   {
     const tS = await paint('trash', false);
     const panel = panelOf(tS);
-    const fold = (/<details class="cur-fold trash-folder"[\s\S]*?<\/details>/.exec(panel) || [''])[0];
-    ok(fold && /domains\//.test(words(fold)) && /Trash:/.test(words(fold)) && !/state\/|from domains/.test(words(panel.replace(fold, ''))),
-      'Trash: the folder paths are in one closed fold, none in the rows', words(panel).slice(0, 300));
+    const at = tS.indexOf('id="stg-why-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('data-stg-panel="trash"'));
+    ok(/^[^>]* hidden/.test(tip) && /Folder paths/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel)),
+      'Trash: the folder paths end the tab\'s ⓘ (closed until pressed), none on the page', words(panel).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
   }
 }
