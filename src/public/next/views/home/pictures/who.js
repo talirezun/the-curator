@@ -53,7 +53,7 @@ function stateHtml(c) {
  *  (place · project · what its saves prove), the Claude app's chat as a quiet
  *  sub-line, and its state (v4.13.0 m1). */
 function chipHtml(c) {
-  return '<li class="hm-pc-chip' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + agentAttr(c) + agentDoor(c) + '>'
+  return '<li class="hm-pc-agent' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + agentAttr(c) + agentDoor(c) + '>'
     + '<span class="hm-pc-mono" aria-hidden="true">' + esc(c.mono || MONO(c.label)) + '</span>'
     + '<span class="hm-pc-text">' + nameHtml(c) + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '')
     + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + taskHtml(c.task) + '</span>'
@@ -102,7 +102,7 @@ export function whoHtml(m, o = {}) {
   const here = '<article class="hm-pc-node is-here" aria-label="' + esc(m.thisComputer) + ', this computer">'
     + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title"' + place(...SETUP()) + '>' + esc(m.thisComputer) + '</strong>'
     + '<span class="hm-pc-tag">' + esc(PRESENCE_WORDS.thisComputer) + '</span><span class="hm-pc-asof">' + esc(PRESENCE_WORDS.live) + '</span></header>'
-    + (m.chips.length ? '<ul class="hm-pc-chips">' + m.chips.map(chipHtml).join('') + '</ul>'
+    + (m.chips.length ? '<ul class="hm-pc-agents">' + m.chips.map(chipHtml).join('') + '</ul>'
       : '<p class="hm-pc-empty">No agent harness has used The Curator here in the last 14 days.</p>')
     // v4.21.0 (scale): the harnesses not active now are ONE line, never a row each.
     + (m.moreLine ? '<p class="hm-pc-idle" data-pc-more="1"' + place(...SETUP()) + '>' + esc(m.moreLine) + '</p>' : '')
@@ -111,7 +111,7 @@ export function whoHtml(m, o = {}) {
     + '</article>';
   // Screen note C6 (v4.12.0): "we only know what it saved" is the node's ⓘ
   // (home.other-computer), not a line of prose under it.
-  const savesHtml = (list) => '<ul class="hm-pc-chips">' + list.map((s) => '<li class="hm-pc-chip" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + agentAttr(s) + agentDoor(s, true) + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
+  const savesHtml = (list) => '<ul class="hm-pc-agents">' + list.map((s) => '<li class="hm-pc-agent" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + agentAttr(s) + agentDoor(s, true) + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
     + '<span class="hm-pc-text">' + nameHtml(s) + '<span class="hm-pc-line">' + esc(s.line) + '</span>' + taskHtml(s.task) + '</span></li>').join('') + '</ul>';
   // ONE node shape for a computer and a person (picture 09): its icon, its name, when it was last heard from.
   const node = (c, o2) => '<article class="hm-pc-node" ' + o2.attr + ' aria-label="' + esc(c.name) + '">'

@@ -155,15 +155,15 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
   /** One Home as paint() draws it: Default's markup, or Pro's whole page with what paint() handed it. */
   function draw(data, { pro, left = { known: true, projects: [], items: [] }, told = true }) {
     let html = ''; let given = null;
-    const names = ['splitNeeds', 'needsOf', 'modelOf', 'paint'];
+    const names = ['splitNeeds', 'needsOf', 'modelOf', 'setupsAgents', 'paint'];
     const env = {
-      ...HP, HM, homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, snoozeRule: null, snoozeItems: null,
+      ...HP, HM, homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, harnessItems: () => [], snoozeRule: null, snoozeItems: null,
       askModel: () => null, carryCards: () => [], isCurrentMount: () => true, showsWork: () => pro, leaveWork: () => {}, painted: false,
       setMain: (h) => { html = h; }, patchMain: (h) => { html = h; }, loadWork: () => {}, workOn: false, workPage: { renderWork: (el, c) => { given = c; } },
       document: { getElementById: () => ({}) }, goFromWork: () => {}, bind: () => {}, setHomeNeedsCount: () => {},
     };
     new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + names.map((n) => functionSource(src, n)).join('\n') + '\npaint(1);')(env);
-    return pro ? workPageHtml({ data: null, range: 'week', needsHtml: given.needsHtml }) : html;
+    return pro ? workPageHtml({ data: null, range: 'week', ...given }) : html;
   }
   /** Everything on a page that is a need, a warning or a word nobody may miss, as text. The ask box's price is Ask's own. */
   function says(html) {

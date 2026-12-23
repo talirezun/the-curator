@@ -100,12 +100,12 @@ export function workPageHtml(m) {
   const d = m.data;
   const bar = '<div class="wk-bar">' + segmented({ id: 'wk-range', label: 'Time shown', items: WM.RANGES, active: m.range }) + '<span class="wk-picks">' + pickHtml('agent', d) + pickHtml('computer', d) + '</span></div>';
   const failed = m.error ? notice({ tone: 'error', title: 'The save history could not be read', line: d ? 'What you see is from the last reading.' : m.error, actions: [{ label: CHECK_AGAIN, attrs: { 'data-wk-act': 'again' } }] }) : '';
-  const pic = 'home' in m ? picturesHtml(m.home, m) : { who: '', map: '' };
+  const pic = 'home' in m ? picturesHtml(m.home, m) : { who: '', map: '', said: '' };
   const said = '<div class="wk-saves-head"><h2 class="hm-sec-head">Saves</h2><p class="wk-said">' + esc((d ? WM.sentence(d) : 'What your agents saved') + '.') + '</p></div>';
   const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m)
     : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the save history…</span></section>');
   return objectPage({
-    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS,
+    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS + (pic.said ? ' ' + pic.said : ''),
     primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
     body: '<div class="wk-cols' + ('home' in m && !m.home ? ' is-reading' : '') + '">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
   });

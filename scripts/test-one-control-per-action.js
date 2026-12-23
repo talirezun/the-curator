@@ -418,8 +418,8 @@ section('§3 Home and Backup (Simple and Pro)');
   const homeScreen = (name, DATA, levels) => {
     const needsHtml = sideHtml({ levels, unchecked: HM.uncheckedSources(DATA), missing: [], presence: HM.presenceModel(DATA.presence || null), note: HM.footNote(DATA.sync, true), folder: '~/Curator' });
     for (const range of ['day', 'week', 'month']) {
-      const html = screen(name + ' · Pro, ' + range, () => workPageHtml({ data: work(range), range, needsHtml, now: NOW }), true);
-      ok(/data-wk-act="read"/.test(html) && /class="wk-using"/.test(html), 'control: ' + name + ' · Pro, ' + range + ' drew its rows and headlines');
+      const html = screen(name + ' · Pro, ' + range, () => workPageHtml({ data: work(range), range, needsHtml, now: NOW, home: { missing: [], projects: [], domains: [], team: null, sync: null, presence: { ok: true, here: [], others: [], lane: {} }, ...DATA, known: ['you', 'team', 'agents', 'backup', 'presence'], projectCount: 2 } }), true);
+      ok(/data-wk-act="last"/.test(html) && /hm-presence/.test(html) && /hm-map-sec/.test(html) && /class="wk-using"/.test(html), 'control: ' + name + ' · Pro, ' + range + ' drew its rows, the day’s lines and both pictures');
     }
     return defaultHome(name, DATA, levels);
   };

@@ -4,7 +4,8 @@
 // They read NOTHING of their own: all of it is Home's reading (views/home.js homeCache), which Default makes too. No
 // timer: a real event in that reading (a task handed over, a backup that just ran) plays once.
 
-import { whoModel, backupLinkModel, presenceEvents, motionPlan } from './who-model.js';
+import { aliveSentence } from '../model.js';
+import { whoModel, whereSentence, backupLinkModel, presenceEvents, motionPlan } from './who-model.js';
 import { whoHtml, whoWait } from './who.js';
 import { homeMap, mapEvents } from './map-model.js';
 import { mapHtml } from './map.js';
@@ -16,14 +17,16 @@ export { motionBusy };
 /** What the map says it knows: with one of these never read, a "Not set up" could be wrong, so it is not drawn. */
 const MAP_READS = ['you', 'team', 'agents', 'backup', 'presence'];
 
-/** home = views/home.js's reading (null while it is made); o.harnessItems = Setup's agents when read. → { who, map }: markup. PURE. */
+/** home = views/home.js's reading (null while it is made); o.harnessItems = Setup's agents when read. → { who, map }: markup, and `said`: who works, in one sentence. PURE. */
 export function picturesHtml(home, o = {}) {
-  if (!home) return { who: whoWait(), map: '' };
+  if (!home) return { who: whoWait(), map: '', said: '' };
   const now = Number.isFinite(o.now) ? o.now : Date.now();
   const thisName = home.computers && home.computers.thisComputer ? home.computers.thisComputer.name : '';
   const known = Array.isArray(home.known) ? home.known : [];
+  const m = whoModel(home.presence, { now });
   return {
-    who: whoHtml(whoModel(home.presence, { now }), { link: backupLinkModel(home.sync, now) }),
+    said: m ? (aliveSentence(m) || whereSentence(m)) + '.' : '',
+    who: whoHtml(m, { link: backupLinkModel(home.sync, now) }),
     map: MAP_READS.every((part) => known.includes(part)) ? mapHtml(homeMap(home, { harnessItems: o.harnessItems, thisName })) : '',
   };
 }

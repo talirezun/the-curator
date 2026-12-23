@@ -104,13 +104,13 @@
 .hm-pc-asof-wrap { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .hm-pc-asof-wrap > .hm-pc-asof { margin-left: 0; min-width: 0; text-align: right; }
 .hm-pc-asof-wrap > :last-child { flex: none; }
-.hm-pc-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.hm-pc-chip { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface-sunken); }
-.hm-pc-chip[role="link"], .hm-presence [role="link"] { cursor: pointer; }
-.hm-pc-chip[role="link"]:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.hm-pc-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.hm-pc-agent { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface-sunken); }
+.hm-pc-agent[role="link"], .hm-presence [role="link"] { cursor: pointer; }
+.hm-pc-agent[role="link"]:hover { border-color: var(--border-strong); background: var(--surface-hover); }
 .hm-pc-title[role="link"]:hover, .hm-pc-link-node strong[role="link"]:hover, .hm-pc-idle[role="link"]:hover { color: var(--accent-text); text-decoration: underline; }
 .hm-presence [role="link"]:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--ring-focus); }
-.hm-pc-chip.is-live { border-color: var(--border-strong); }
+.hm-pc-agent.is-live { border-color: var(--border-strong); }
 .hm-pc-mono { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--surface-inset); color: var(--text-2); font: 600 var(--text-xs)/1 var(--font-mono); }
 .hm-pc-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .hm-pc-name { color: var(--text); font-weight: 600; }
@@ -183,8 +183,8 @@
 /* In use now: a still ring on the chip's mono tile (v4.19.1: it breathed without end, and drew the whole
    time Home was open). An OUTLINE, never a box or a transform past the tile: those count as the
    tile's overflow (scrollWidth 31 > 26), an outline never does. */
-.hm-pc-chip.is-live .hm-pc-mono { position: relative; }
-.hm-pc-chip.is-live .hm-pc-mono::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
+.hm-pc-agent.is-live .hm-pc-mono { position: relative; }
+.hm-pc-agent.is-live .hm-pc-mono::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
   outline: 1.5px solid var(--text-3); outline-offset: 3px; opacity: .55; }
 /* The token: a task id travelling along the wire, once per real event. */
 .hm-pc-token { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;

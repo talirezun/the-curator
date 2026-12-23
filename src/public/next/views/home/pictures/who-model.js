@@ -207,6 +207,29 @@ export function teamRoutes(people, teams, now = Date.now()) {
   return [...by.values()];
 }
 
+const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/**
+ * v4.19.0 (owner C2, picture 01): Home's first sentence says where the agents are:
+ * "Two agents here, two on your other computers". It counts the agents the map draws (the ones
+ * that asked or saved), never says one is working (that is `aliveSentence`, from a real task), and
+ * carries neither the needs-you count (the band head and the rail) nor the backup time (the
+ * Your backup box). Null while Home has no presence reading to count. PURE.
+ */
+export function whereSentence(m) {
+  const W = HOME_U3.where;
+  if (!m) return W.unknown;
+  const num1 = (k) => (k <= 10 ? NUMBER_WORDS[k] : fmtCount(k));
+  const here = m.chips.filter((c) => !c.chat).length;
+  const there = m.others.reduce((n, c) => n + c.saves.length, 0);
+  const c = m.others.length;
+  const parts = [];
+  parts.push(here ? W.here(num1(here), here) : (c ? W.noHere : W.none));
+  if (c) parts.push(there ? W.there(num1(there).toLowerCase(), c) : W.notThere(c));
+  let t = parts.join(', ');
+  if (m.people.length) t += ', ' + W.people(num1(m.people.length).toLowerCase());
+  return t;
+}
+
 // ── What just happened (contract v4180 §6, §8) ─────────────────────────────
 /** The window an event may still be drawn in (contract §6: the last 2 minutes). */
 export const EVENT_WINDOW_MS = 2 * 60 * 1000;
