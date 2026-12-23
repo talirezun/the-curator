@@ -175,8 +175,10 @@ try {
     await delay(700);
   };
 
-  await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('.kit-op-status'), null, 40000);
-  await until('the health mark', () => /choices? waits?|free repairs?|Healthy|Health not checked yet/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
+  await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
+  // v4.24.0: the figures stand under the tabs' names (shared/tabs.js), no longer in a line under the title.
+  const tabWords = () => page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] [data-kit-tab]')].map((b) => ((b.querySelector('.kit-tab-state') || {}).textContent || '').trim()));
+  await until('the health mark', () => /checks?,|choices? waits?|free repairs?|Healthy|Not checked yet/.test((document.querySelector('[data-kit-tab="health"] .kit-tab-state') || {}).textContent || ''), null, 30000);
   await delay(600);
 
   // ── 1. The page ─────────────────────────────────────────────────────────────
@@ -184,8 +186,8 @@ try {
   const sTabs = await tabsDrawn();
   step('Add · Pages · Health are the tabs (B-1; Projects and Shared Brain are not)', JSON.stringify(sTabs) === '["add","pages","health"]', sTabs);
   step('an install with no remembered tab lands on Pages (the domain has pages)', JSON.stringify(await shown()) === '["pages"]', await shown());
-  const status = await page.evaluate(() => document.querySelector('.kit-op-status').textContent);
-  step('ONE state line from real state, with its health mark', /^23 pages from 4 sources · last added .+(choices? waits?|free repairs?|Healthy|Health not checked yet)/.test(status), status);
+  const said = await tabWords();
+  step('each tab says its state under its name; the line under the title does not say it again', /^Last source .+/.test(said[0]) && said[1] === '23 pages' && !!said[2] && !/23 pages/.test(await page.evaluate(() => (document.querySelector('.kit-op-status') || {}).textContent || '')), said);
   step('Goes to: 2 projects › (the demo domain has two; v4.11.1)', await page.evaluate(() => /2 projects\s*›/.test((document.querySelector('.dmp-goes') || {}).textContent || '')));
   step('Ask ‹domain› is a secondary header button; the header holds no primary', await page.evaluate(() => {
     const a = document.getElementById('dm-ask-btn');
