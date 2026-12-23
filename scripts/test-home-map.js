@@ -139,12 +139,12 @@ section('§5 the event: a backup that just ran, once');
   ok(!/setInterval|setTimeout|fetch\(/.test(wire), 'the map adds no timer and no read');
   const LV = await import('../src/public/next/views/home/pictures/live.js');
   const { viewSteps } = await import('../src/public/next/views/sync/live.js');
-  const at = (id, state, n) => LV.liveView({ frame: viewSteps([{ id, state, startedAt: new Date().toISOString(), ...(n ? { n } : {}) }]) });
+  const step = (id, state, n) => LV.liveView({ frame: viewSteps([{ id, state, startedAt: new Date().toISOString(), ...(n ? { n } : {}) }]) });
   ok(LV.liveView({}) === null && LV.liveView({ phone: { state: 'done', steps: [] } }) === null, '★ nothing goes: nothing moves');
-  ok(at('look', 'doing').busy && !at('look', 'doing').run && at('send', 'doing', 3).run.how === 'going' && at('send', 'doing', 3).run.label === '3' && at('in', 'doing').run.how === 'coming' && at('send', 'done').run === null, '★ the runner goes only while its own step runs, towards GitHub or back; work here breathes', [at('look', 'doing'), at('send', 'doing', 3), at('send', 'done')]);
+  ok(step('look', 'doing').busy && !step('look', 'doing').run && step('send', 'doing', 3).run.how === 'going' && step('send', 'doing', 3).run.label === '3' && step('in', 'doing').run.how === 'coming' && step('send', 'done').run === null, '★ the runner goes only while its own step runs, towards GitHub or back; work here breathes', [step('look', 'doing'), step('send', 'doing', 3), step('send', 'done')]);
   const word = (live, o = {}) => MM.homeMap({ sync: { configured: true, ...o }, presence: { ok: true, cloud: { setUp: true } } }, { live }).nodes;
   const mk = (nodes, id) => nodes.find((n) => n.id === id).mark.word;
-  ok(mk(word(at('send', 'doing')), 'backup') === 'Backing up…' && mk(word(null), 'backup') === 'Connected' && mk(word(null, { needsCount: 1 }), 'backup') === 'Needs you' && mk(word(LV.liveView({ phone: { state: 'doing', steps: [{ id: 'phone', state: 'doing' }] } })), 'cloud') === 'Being refreshed…', '★ the places say what goes on; a backup that needs you says so here too');
+  ok(mk(word(step('send', 'doing')), 'backup') === 'Backing up…' && mk(word(null), 'backup') === 'Connected' && mk(word(null, { needsCount: 1 }), 'backup') === 'Needs you' && mk(word(LV.liveView({ phone: { state: 'doing', steps: [{ id: 'phone', state: 'doing' }] } })), 'cloud') === 'Being refreshed…', '★ the places say what goes on; a backup that needs you says so here too');
 }
 
 section('§6 the cloud node');

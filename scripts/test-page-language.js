@@ -467,7 +467,7 @@ section('§7  ICONS — one set, closed');
     server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',   // v4.22.0: what stands in your cloud, and what travels there (shared/live-steps.js)
     handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
     sync: 'sync', markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock', send: 'send', pull: 'pull',
-    chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
+    chat: 'chat', home: 'home', trash: 'trash', gear: 'settings', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
     more: 'more', x: 'close', plus: 'add', copy: 'copy', ext: 'external', clock: 'time', search: 'search',
     lasso: 'select pages',   // Amendment 7 (owner Q2, 2026-12-06): the ONE added entry
     // v4.17.0 (§3.6, package K): `curator` — the route mark for "through The Curator" — sits after `harness`.

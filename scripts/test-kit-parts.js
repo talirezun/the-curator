@@ -470,7 +470,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     const uses = [...stripCss(read('shared/' + f)).matchAll(/var\(\s*(--(?:brain|st-)[a-z-]*)\s*(,[^)]*)?\)/g)];
     ok(uses.every((u) => u[2] && /var\(--[a-z]/.test(u[2])), 'shared/' + f + ': every kit v2 token it reads falls back to a v1 token', uses.map((u) => u[0]).join(' '));
   }
-  ok(/background:\s*var\(--brain,\s*var\(--accent\)\)/.test(stripCss(read('shared/tabs.css'))), 'tabs.css: the active tab line is the brain accent, falling back to --accent on every shipped page');
+  ok(/var\(--brain-line,\s*var\(--accent-border\)\)/.test(stripCss(read('shared/tabs.css'))) && /background:[^;]*var\(--brain-tint,\s*var\(--accent-tint\)\)/.test(stripCss(read('shared/tabs.css'))), 'tabs.css: the plate of the chosen tab is the brain accent, falling back to --accent on every shipped page');
   // V1 GOLDENS: objectPage / row / statusChip, rendered from the v4.9.0 modules
   // (d7374dc) and stored verbatim in scripts/fixtures/kit-v1/goldens.json —
   // the doc's "byte-identical to v1 without the v2 fields" is what this proves.
@@ -489,9 +489,10 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   const others = walk('.').filter((r) => !KIT_CSS.includes(path.basename(r)) || !r.startsWith('shared'));
   // Pro's Home lines the kit's day tabs up with its boxes, column by column (v4.23.0): its sheet alone may place
   // kit parts, and only inside its own page (every such selector starts at a wk- class).
-  const WORK = path.join('views', 'home', 'work', 'work.css');
+  // v4.24.0: so do the sheets of Pro's pictures, each inside its own parts.
+  const PLACES = new Map([[path.join('views', 'home', 'work', 'work.css'), /^\.wk-/], [path.join('views', 'home', 'pictures', 'pictures.css'), /^\.hm-/], [path.join('views', 'projects', 'pictures', 'pictures.css'), /^\.pp-/]]);
   const kitSel = (r) => [...stripCss(read(r)).matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => x.trim()).filter((x) => /\.kit-[a-z]/.test(x));
-  const leak = others.filter((r) => (r === WORK ? kitSel(r).some((x) => !/^\.wk-/.test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
+  const leak = others.filter((r) => (PLACES.has(r) ? kitSel(r).some((x) => !PLACES.get(r).test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
   ok(leak.length === 0, 'no other stylesheet defines a `kit-` rule (Pro’s Home places them inside its own page only)', leak.join(','));
   const index = read('index.html');
   ok(KIT_CSS.every((f) => index.includes('<link rel="stylesheet" href="/next/shared/' + f + '">')), 'index.html links every kit sheet');

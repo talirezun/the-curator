@@ -69,7 +69,7 @@
 .kit-tab-ic { display: inline-grid; grid-column: 1; color: var(--text-3); transition: color var(--t-state); }
 .kit-tab[aria-selected="true"] .kit-tab-ic { color: var(--brain, var(--accent)); }
 .kit-tabs-bar .kit-tab-label { grid-column: 2; min-width: 0; font-weight: var(--weight-semibold); line-height: 1.25; }
-.kit-tabs-bar .kit-tab > :is(.kit-tab-count, .kit-count) { grid-column: 3; grid-row: 1; }
+.kit-tabs-bar .kit-tab > .kit-tab-count, .kit-tabs-bar .kit-tab > .kit-count { grid-column: 3; grid-row: 1; }
 .kit-tab-state {
   grid-column: 2 / -1;
   grid-row: 2;
@@ -134,7 +134,7 @@
   }
   .kit-tabs-bar :is(.kit-tab-ic, .kit-tab-state) { display: none; }
   .kit-tabs-bar .kit-tab-label { grid-column: 1; font-size: var(--text-md); }
-  .kit-tabs-bar .kit-tab > :is(.kit-tab-count, .kit-count) { grid-column: 1; grid-row: 2; }
+  .kit-tabs-bar .kit-tab > .kit-tab-count, .kit-tabs-bar .kit-tab > .kit-count { grid-column: 1; grid-row: 2; }
 }
 
 /* v4.11.2 (gate F4): a tab pressed with the mouse shows no ring — the

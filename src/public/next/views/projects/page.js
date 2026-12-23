@@ -80,6 +80,7 @@ const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-
  *   tasks: tasksModel()|null, panel: panelInput, tasksError,
  *   last: lastHandoff()'s input|null, deleteHtml, knowNotices,
  *   foot: { canContinue, howMuch },
+ *   computerHtml: the line of this computer (Pro),
  *   pro: (m) → everything under the head (pictures/project.js body; views/memory.js gives it while Pro is on) }
  */
 export function projectPage(m) {
@@ -100,6 +101,7 @@ export function projectPage(m) {
     // An empty line keeps the sentence's place (objectPage drops a blank one), so nothing below it moves when it lands.
     statusSentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),
     statusMark: mark,
+    subline: typeof m.computerHtml === 'string' ? m.computerHtml : '',
     primaryAction: acts,
     moreMenu: typeof m.menuHtml === 'string' ? m.menuHtml : '',
     body: '<div class="prj-stack">' + (m.outcomeHtml || '') + (m.reading ? (m.error ? '' : skeletonBlock(skeletonRows(3), 'Reading this project…')) : past ? tasksHtml(m) : m.pro ? m.pro(m) : nowHtml(m)) + (m.reading && m.error ? errorHtml(m) : '') + '</div>',

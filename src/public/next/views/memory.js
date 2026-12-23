@@ -132,6 +132,8 @@ const thisMachine = () => 'computer';
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
 import { needFix, classOfNeed, commitNeed, projectTarget, FIX_IN_SETUP, projectRowState, statusDoor, stateFix } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
+import { openComputerNameDrawer } from '../shared/computer-name.js';
+import { requestBackupDrawer } from './sync.js';
 import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
@@ -3491,11 +3493,19 @@ function prjProInput(read, m, s) {
     time, older: older ? older.total : 0, travel: prjTravel(), live: prjLive ? prjLive.view() : null,
   };
 }
+/** Something happened here (shared/live-marks.js): the list, the tasks and the check of this project, as the poll and the wake make them. */
+async function prjLookAgain(changed, token) {
+  if (!isCurrentMount(token) || !state.activeProject) return;
+  const jobs = [];
+  if (changed.writes) jobs.push(refreshIndex(token), tasksStore.refresh(state.activeDomain, state.activeProject));
+  if (changed.asks) jobs.push(loadSetup(state.activeDomain, state.activeProject, token));
+  await Promise.all(jobs);
+}
 /** A backup that goes is followed only while Pro's page is on screen; a new state is drawn in place. */
 function prjFollowLive(token) {
   if (prjLive) return;
   prjLive = { stop() {}, view: () => null };
-  import('./home/pictures/live.js').then((mod) => { if (isPro() && isCurrentMount(token)) prjLive = mod.watchLive(() => { if (isCurrentMount(token) && prjTab() === 'now') render(token, 'idle'); }); else prjLive = null; }, () => { prjLive = null; });
+  import('./home/pictures/live.js').then((mod) => { if (isPro() && isCurrentMount(token)) prjLive = mod.watchLive(() => { if (isCurrentMount(token) && prjTab() === 'now') render(token, 'idle'); }, (c) => prjLookAgain(c, token)); else prjLive = null; }, () => { prjLive = null; });
 }
 /** Once per page element: the tabs, the time shown, the parts of the start, a sign of the time line. */
 function prjWirePro(page, token) {
@@ -3507,6 +3517,10 @@ function prjWirePro(page, token) {
   });
   page.addEventListener('click', (e) => {
     const at = (sel) => { const b = e.target && typeof e.target.closest === 'function' ? e.target.closest(sel) : null; return b && page.contains(b) ? b : null; };
+    const here = at('[data-pp-act]');
+    if (here && here.getAttribute('data-pp-act') === 'rename') { openComputerNameDrawer({ returnFocusTo: here.id, token, onSaved: () => maybeLoadComputers(token, true) }); return; }
+    if (here && here.getAttribute('data-pp-act') === 'agents') { prjTab(); state.prjTab.id = 'agents'; render(token); const t = page.querySelector('[data-kit-tab="agents"]'); if (t) t.focus(); return; }
+    if (here) { requestBackupDrawer(); navigate('sync'); return; }
     const part = at('[data-prj-part]');
     if (part) { prjOpenKit(part.getAttribute('data-prj-part'), token); return; }
     const dot = at('[data-save-key]');
@@ -3548,6 +3562,8 @@ function renderProjectsPage() {
       if (m.red.length && m.sentence) m.sentence += ' ' + (m.red.length === 1 ? 'One' : fmtCount(m.red.length)) + ' can’t work.';
     }
   }
+  // Its place is kept while the names are read: nothing under it moves when they land.
+  if (pro) m.computerHtml = pro.computerLineHtml(computersRead) || '<p class="pp-here" aria-hidden="true">\u200b</p>';
   if (pro && read) m.pro = (model) => pro.body(model, prjProInput(read, model, s));
   return projectPage(m);
 }

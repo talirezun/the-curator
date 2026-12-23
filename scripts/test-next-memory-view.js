@@ -2307,6 +2307,7 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     // v4.13.0: teardown destroys the mounted What they read (read-wire.js) — counted, and asserted below.
     // v4.23.0: who waits for the person is asked on arrival, on coming back and after a change here.
     'let prjWaitsDue, changedHandler = null; const CHANGED = \'curator:changed\'; const askWaits = (t) => { (__proLog.waits ||= []).push(t); };\n' +
+    'const prjStopLive = () => { __proLog.liveStopped = (__proLog.liveStopped || 0) + 1; };\n' +
     'const prjUnmountWhatTheyRead = () => { __proLog.readUnmounted = (__proLog.readUnmounted || 0) + 1; };\n' +
     'const __view = {' + liftOnEnter() + '};\n' +
     'return { onEnter: __view.onEnter, wake: () => wakeHandler, token: () => myMountToken,' +
@@ -2363,6 +2364,7 @@ try {
     const probe = mountView();
     probe.onEnter(8)();
     eq('teardown: the mounted What they read is destroyed (prjUnmountWhatTheyRead, v4.13.0)', probe.log.pro.readUnmounted, 1);
+    eq('teardown: the live look of the pictures stops (prjStopLive, v4.24.0)', probe.log.pro.liveStopped, 1);
   }
 
   {

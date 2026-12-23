@@ -9,6 +9,7 @@ import { marker, stateDoor, inUseNowMark } from '../../../shared/status.js';
 import { monoTile } from '../../../shared/handoff.js';
 import { notice } from '../../../shared/notice.js';
 import { CHECK_AGAIN } from '../../../shared/verbs.js';
+import { optionButton } from '../../setup/page.js';
 import { agentsPanel, readsSectionHtml } from '../page.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +20,7 @@ function rowHtml(r, cols) {
   const here = (r.cells && r.cells.here) || { kind: 'off', text: '—' };
   const conn = NOT_CONNECTED.test(here.text) ? marker('off', { word: 'Not connected', solo: true }) : marker('ready', { word: 'Connected', solo: true });
   const cell = (c) => { const x = (r.cells && r.cells[c.id]) || {}; return '<td data-label="' + esc(c.name) + '">' + (c.here ? (x.live ? inUseNowMark() : esc(x.quiet || 'not yet')) : esc(x.quiet || x.text || '—')) + '</td>'; };
-  return '<tr data-harness="' + esc(r.id) + '"' + (r.later ? ' class="is-later"' : '') + '><th scope="row"><span class="pp-ag">' + monoTile(r.mono) + '<span><button type="button" class="pp-ag-n" id="prj-agent-' + esc(r.id.replace(/[^A-Za-z0-9_-]/g, '-')) + '" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span></span></th>'
+  return '<tr data-harness="' + esc(r.id) + '"' + (r.later ? ' class="is-later"' : '') + '><th scope="row"><span class="pp-ag">' + monoTile(r.mono) + '<span>' + optionButton({ cls: 'pp-ag-n', id: 'prj-agent-' + r.id.replace(/[^A-Za-z0-9_-]/g, '-'), extra: ' data-kit-row-open="harness:' + esc(r.id) + '"', inner: esc(r.name) }) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span></span></th>'
     + '<td data-label="Connected">' + conn + '</td>' + cols.map(cell).join('')
     + '<td data-label="On this project, here">' + stateDoor(marker(here.kind, { word: here.text }), here.door || null, { word: here.text, about: r.name, id: 'prj-grid-door-' + r.id }) + '</td></tr>';
 }

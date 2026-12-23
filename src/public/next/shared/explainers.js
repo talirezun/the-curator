@@ -908,7 +908,7 @@ const E = {
     title: 'Handoffs over time',
     lead: 'Every save of this project, one line per agent and computer. A task\u2019s number stands under its save.',
     points: [
-      { icon: 'agent', text: 'A circle is one save, or one day\u2019s; ×5 is five close together.' },
+      { icon: 'agent', text: 'A circle is an agent\u2019s saves; the number under it counts them.' },
       { icon: 'clock', text: 'The ringed one is the latest handoff.' },
       { icon: 'search', text: 'Press a circle to read it.' },
     ],

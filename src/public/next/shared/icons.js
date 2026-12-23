@@ -102,7 +102,7 @@ export const ICON_MEANS = Object.freeze({
   server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',
   handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice', sync: 'sync',
   markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock',
-  send: 'send', pull: 'pull', chat: 'chat', home: 'home', gear: 'settings', trash: 'trash', merge: 'merge', undo: 'undo',
+  send: 'send', pull: 'pull', chat: 'chat', home: 'home', trash: 'trash', gear: 'settings', merge: 'merge', undo: 'undo',
   link: 'link', info: 'info', chev: 'opens', down: 'expand', more: 'more', x: 'close', plus: 'add',
   copy: 'copy', ext: 'external', clock: 'time', search: 'search', lasso: 'select pages',
   widen: 'make wider', narrow: 'make narrower',

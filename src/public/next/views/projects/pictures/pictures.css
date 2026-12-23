@@ -35,7 +35,7 @@
 /* ── Handoffs over time ────────────────────────────────────────────────── */
 .pp-time, .pp-travel { container-type: inline-size; min-width: 0; }
 .pp-lanes ul, .pp-ways ul { list-style: none; margin: 0; padding: 0; }
-.pp-lane { display: grid; grid-template-columns: 150px repeat(7, minmax(0, 1fr)); align-items: center; padding: var(--space-5) var(--space-9); }
+.pp-lane { display: grid; grid-template-columns: 150px repeat(7, minmax(0, 1fr)); align-items: center; padding: var(--space-5) var(--space-10); }
 .pp-lanes li + li { border-top: 1px solid var(--border-subtle); }
 .pp-lane-h { padding-bottom: 0; text-align: center; color: var(--text-3); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); }
 .pp-lane-h .is-now { color: var(--text); font-weight: var(--weight-semibold); }
@@ -51,13 +51,13 @@
 .pp-dot.is-done { border-color: var(--st-done); color: var(--st-done); }
 .pp-cell small { display: flex; flex-direction: column; align-items: center; color: var(--text-3); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); font-variant-numeric: var(--numeric-tabular); }
 .pp-cell small b { color: var(--text-2); font: var(--weight-semibold) var(--text-2xs)/1.4 var(--font-mono); white-space: nowrap; }
-.pp-lanes.is-empty { padding: var(--space-8) var(--space-9) 0; }
-.pp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-6); margin: 0; padding: var(--space-5) var(--space-9); border-top: 1px solid var(--border-subtle); }
+.pp-lanes.is-empty { padding: var(--space-8) var(--space-10) 0; }
+.pp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-6); margin: 0; padding: var(--space-5) var(--space-10); border-top: 1px solid var(--border-subtle); }
 .pp-foot-r { display: inline-flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); margin-left: auto; }
 .pp-lanes.is-empty .pp-foot { margin-top: var(--space-6); padding-inline: 0; }
 
 /* ── How it travels ────────────────────────────────────────────────────── */
-.pp-ways { padding: var(--space-7) var(--space-9); }
+.pp-ways { padding: var(--space-7) var(--space-10); }
 .pp-pcs, .pp-pcs-r { display: flex; flex-wrap: wrap; gap: var(--space-5) var(--space-8); }
 .pp-pcs { justify-content: space-between; padding-bottom: var(--space-6); }
 .pp-pc { display: inline-flex; align-items: center; gap: var(--space-5); color: var(--text-2); }
@@ -82,7 +82,7 @@
 .pp-agents { overflow-x: auto; }
 .pp-agents table { width: 100%; border-collapse: collapse; font: var(--type-body); color: var(--text-2); }
 .pp-agents th, .pp-agents td { padding: var(--space-5) var(--space-6); text-align: left; vertical-align: middle; }
-.pp-agents th:first-child { padding-left: var(--space-9); }
+.pp-agents th:first-child { padding-left: var(--space-10); }
 .pp-agents thead th { vertical-align: bottom; color: var(--text-3); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); }
 .pp-agents thead small, .pp-ag small { display: block; color: var(--text-3); font: var(--type-body-sm); }
 .pp-agents tbody tr { border-top: 1px solid var(--border-subtle); }
@@ -90,12 +90,12 @@
 .pp-ag-n { padding: 0; border: 0; background: none; color: var(--text); font: var(--weight-semibold) var(--text-base)/1.35 var(--font-sans); text-align: left; cursor: pointer; }
 .pp-ag-n:hover { color: var(--accent-text); text-decoration: underline; }
 .pp-ag-n:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
-.pp-agents > .prj-sub { padding: var(--space-5) var(--space-9); margin: 0; border-top: 1px solid var(--border-subtle); }
+.pp-agents > .prj-sub { padding: var(--space-5) var(--space-10); margin: 0; border-top: 1px solid var(--border-subtle); }
 .pp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-7); align-items: start; }
 
 /* ── What they read ────────────────────────────────────────────────────── */
 .pp-read { container-type: inline-size; }
-.pp-read-main { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--space-10); padding: var(--space-8) var(--space-9); }
+.pp-read-main { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: var(--space-10); padding: var(--space-8) var(--space-10); }
 .pp-h { margin: 0 0 var(--space-4); color: var(--text-3); font: var(--type-label); }
 .pp-parts + .pp-h { margin-top: var(--space-7); }
 .pp-parts { display: grid; gap: var(--space-4); }
@@ -114,7 +114,9 @@ button.pp-part:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 .pp-mem .is-start { fill: var(--brain, var(--accent)); } .pp-mem .is-share { fill: var(--text-faint); }
 .pp-mem i { display: inline-block; width: 9px; height: 9px; margin-right: var(--space-3); border-radius: 2px; } .pp-mem i.is-start { background: var(--brain, var(--accent)); } .pp-mem i.is-share { background: var(--text-faint); }
 .pp-mem-left b { font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); }
-.pp-read-q { margin: 0; padding: 0 var(--space-9) var(--space-6); }
+.pp-read-q { margin: 0; padding: 0 var(--space-10) var(--space-6); }
+
+.pp-here { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0; min-height: 22px; } .pp-here strong { color: var(--text); font-weight: var(--weight-medium); }
 
 @container (max-width: 640px) {
   .pp-lane { grid-template-columns: repeat(7, minmax(0, 1fr)); padding-inline: var(--space-5); row-gap: var(--space-3); }

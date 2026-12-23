@@ -2,11 +2,13 @@
 // that goes, and what came or went by itself, shown with the Backup page's own parts and timing: its steps
 // (views/sync/live.js), one after the other (shared/live-steps.js pace), the runner on its route (live-steps.css).
 //
-// Nothing here asks the server anything of its own: the steps are shared/sync-run.js's (read only while a run goes and
-// a page listens, as on Backup), the rest is the minute's status reading the rail makes. Without news nothing moves.
+// The steps are shared/sync-run.js's (read only while a run goes and a page listens, as on Backup). That something
+// happened at all is shared/live-marks.js's look every 5 s: a backup is taken up here, an agent or a task is told to
+// the page, which makes the readings it has anyway. Without news nothing moves and nothing is read.
 
 import { onSyncSteps, syncSteps, currentSyncRun, onSyncRunChange, adoptServerSyncJob } from '../../../shared/sync-run.js';
-import { onSyncStatus } from '../../../shared/sync-status.js';
+import { onSyncStatus, readSyncStatus } from '../../../shared/sync-status.js';
+import { followLive } from '../../../shared/live-marks.js';
 import { pace, route } from '../../../shared/live-steps.js';
 import { fmtCount } from '../../../shared/format.js';
 import { viewSteps, runLine, TRIPS } from '../../sync/live.js';
@@ -34,8 +36,9 @@ export function liveView({ frame = null, auto = false, phone = null, once = null
   };
 }
 
-/** The runs and the news while the pictures are on screen. `repaint()` is called when what liveView() says may differ. */
-export function watchLive(repaint) {
+/** The runs and the news while the pictures are on screen. `repaint()` is called when what liveView() says may differ;
+ *  `happened({ asks, writes })` when an agent asked or something was written here (its promise: the page has read it). */
+export function watchLive(repaint, happened = null) {
   let frame = null; let pacer = null; let once = null; let heard = null; let auto = false; let seenRun = 0;
   let off = false;
   let last = 'null';
@@ -79,7 +82,15 @@ export function watchLive(repaint) {
     else if (heard.auto !== was.auto && d.auto.lastOutcome === 'sent' && isNews(heard.auto, now) && Date.parse(heard.auto) > seenRun) journey('page', 'there', heard.auto);
   };
   const view = () => liveView({ frame, auto, phone: currentSyncRun() ? null : syncSteps().phone, once });
-  const offs = [onSyncSteps(onSteps), onSyncRunChange(onRun), onSyncStatus(onStatus)];
+  /** A backup begins: followed from its first steps. One that is over: what it left, read once. */
+  const onMark = async (c) => {
+    if (off) return;
+    const jobs = [];
+    if (c.job) { if (c.running) { if (!currentSyncRun()) adoptServerSyncJob({ running: c.running }); } else if (!currentSyncRun()) jobs.push(readSyncStatus({ origin: 'live' })); }
+    if ((c.asks || c.writes) && happened) jobs.push(happened(c));
+    await Promise.all(jobs);
+  };
+  const offs = [onSyncSteps(onSteps), onSyncRunChange(onRun), onSyncStatus(onStatus), followLive(onMark)];
   if (currentSyncRun()) onSteps();
   return {
     view,

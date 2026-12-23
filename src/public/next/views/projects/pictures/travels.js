@@ -8,7 +8,7 @@ import { fmtAgeSkew } from '../../../shared/format.js';
 import { route as routeHtml } from '../../../shared/live-steps.js';
 import { LANE_TITLES } from '../../../shared/travel.js';
 import { LAST_CHANGE, KEPT_IN_STEP, KEEP_COMPUTERS_IN_STEP } from '../../../shared/words.js';
-import { projectTarget } from '../doors.js';
+import { optionButton } from '../../setup/page.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -21,10 +21,12 @@ const NEWS_MS = 2 * 60 * 1000;
 /** Where a way is looked after: Setup's place for it. */
 function doorOf(l, o) {
   if (l.fix && typeof l.fix === 'object') return l.fix;
-  if (l.route === 'git') return projectTarget(o.domain, o.project);
   if (l.route === 'here') return { section: 'connect' };
   return l.id === 'lane' ? { section: 'backup', item: 'backup', flow: 'lane' } : { section: 'backup', item: 'backup' };
 }
+
+/** A way's press: Setup's place for it; the repository's files (CLAUDE.md, AGENTS.md) stand on this page's own tab Agents. */
+const goes = (l, o) => (l.route === 'git' && !l.fix ? ' data-pp-act="agents"' : ' data-setup-door="' + esc(JSON.stringify(doorOf(l, o))) + '"');
 
 /**
  * THE PICTURE. `m` = the route's answer; o = { domain, project, now, live: home/pictures/live.js liveView()|null }. '' until it was read.
@@ -50,9 +52,9 @@ export function howItTravelsHtml(m, o = {}) {
     const line = l.route === 'here' ? '<span class="pp-line is-here"></span>'
       : '<span class="pp-line">' + routeHtml({ id: 'pp-way-' + (l.id || l.route), dir: 'h', state: broken ? 'bad' : off ? 'dim' : l.route === 'git' ? '' : 'lit', run }) + (str(l.through) ? '<em>' + esc(l.through) + '</em>' : '') + '</span>';
     const right = live && live.words ? live.words : words || (l.moved && said(l.moved.what) ? said(l.moved.what) + (Number.isFinite(at) ? ', ' + (fmtAgeSkew(l.moved.at, now) || '') : '') : l.route === 'here' ? 'stays here' : '');
-    return '<li class="pp-way" data-lane="' + esc(l.id || l.route) + '" data-state="' + (broken ? 'broken' : off ? 'off' : 'ok') + '"><button type="button" class="pp-way-b" id="prj-way-' + esc(l.id || l.route) + '" data-setup-door="' + esc(JSON.stringify(doorOf(l, o))) + '" aria-label="' + esc([title, arr(l.carries).join(', '), right].filter(Boolean).join(': ') + '. Open it in Setup') + '">'
+    return '<li class="pp-way" data-lane="' + esc(l.id || l.route) + '" data-state="' + (broken ? 'broken' : off ? 'off' : 'ok') + '">' + optionButton({ cls: 'pp-way-b', id: 'prj-way-' + (l.id || l.route), extra: goes(l, o) + ' aria-label="' + esc([title, arr(l.carries).join(', '), right].filter(Boolean).join(': ') + (l.route === 'git' && !l.fix ? '. See what the agents follow' : '. Open it in Setup')) + '"', inner: ''
       + '<span class="pp-way-n">' + icon(ICON[l.route], { size: 15 }) + '<span><strong>' + esc(title) + '</strong><small>' + esc(arr(l.carries).join(', ')) + '</small></span></span>' + line
-      + '<span class="pp-way-s"' + (broken ? ' role="status"' : '') + '>' + (broken ? '<i class="kit-lane-need" aria-hidden="true"></i>' : '') + esc(right) + '</span></button></li>';
+      + '<span class="pp-way-s">' + (broken ? '<i class="kit-lane-need" aria-hidden="true"></i>' : '') + esc(right) + '</span>' }) + '</li>';
   };
   const note = said(m.appClosedNote);
   return '<section class="pp-travel" aria-labelledby="prj-travel-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-travel-h">How it travels</h2></div><div class="prj-card pp-ways">'

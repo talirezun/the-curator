@@ -30,7 +30,8 @@ export function readTabHtml(m) {
   const words = m.read && m.read.brief && m.read.brief.present ? String(m.read.brief.text || '').split(/\s+/).filter(Boolean).length : 0;
   const bar = (t) => '<svg class="pp-bar" viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="' + Math.max(0.6, (t / max) * 100).toFixed(1) + '" height="3"/></svg>';
   const line = (o) => (o.act ? optionButton({ cls: 'pp-part' + (o.cls || ''), id: 'prj-part-' + o.key, inner: o.inner, extra: o.act }) : '<div class="pp-part is-still' + (o.cls || '') + '">' + o.inner + '</div>');
-  const act = (k) => (OPENS[k] ? ' data-prj-part="' + OPENS[k] + '" aria-haspopup="dialog"' : PAGE_OPENS[k] ? ' data-kit-row-open="' + PAGE_OPENS[k] + '" aria-haspopup="dialog"' : '');
+  // The list of the others is the same documents as "only when needed" below it: pressed there, once.
+  const act = (k) => (k === 'index' && when.length ? '' : OPENS[k] ? ' data-prj-part="' + OPENS[k] + '" aria-haspopup="dialog"' : PAGE_OPENS[k] ? ' data-kit-row-open="' + PAGE_OPENS[k] + '" aria-haspopup="dialog"' : '');
   const inner = (ic, name, sub, right, b) => icon(ic, { size: 16 }) + '<strong>' + esc(name) + '</strong><span class="pp-part-s">' + esc(sub) + '</span><em>' + esc(right) + '</em>' + (b || '');
   const parts = p.parts.map((x) => line({ key: x.key, act: act(x.key), cls: ' is-' + x.tone, inner: inner(ICON[x.key] || 'page', NAMES[x.key] || x.label,
     x.key === 'brief' && words ? 'your standing instructions, ' + fmtCount(words) + ' words' : x.key === 'read' ? always.map((d) => d.title || d.slug).slice(0, 3).join(', ') : '', '≈ ' + String(fmtTokens(x.tokens)).replace(/^≈\s*/, ''), bar(x.tokens)) })).join('');

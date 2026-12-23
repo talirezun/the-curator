@@ -10,6 +10,8 @@
 import { tabs, tabPanelAttrs } from '../../../shared/tabs.js';
 import { monoTile } from '../../../shared/handoff.js';
 import { linkButton } from '../../../shared/button.js';
+import { icon } from '../../../shared/icons.js';
+import { RENAME } from '../../../shared/verbs.js';
 import { fmtAgeSkew, fmtCount } from '../../../shared/format.js';
 import { EARLIER_WORK, EVERY_SAVE } from '../../../shared/words.js';
 import { errorHtml, notices, needsSections, needsOf, railHtml, tasksHtml, lastHandoffHtml, folderQuietHtml, flow } from '../page.js';
@@ -24,6 +26,16 @@ import { readTabHtml } from './read-tab.js';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const TABS = Object.freeze(['now', 'agents', 'read']);
 export { overTimeModel, RANGES } from './over-time.js';
+
+/** Under the title: this computer's name, Rename, and how many there are, which leads to Backup's connection. '' until read. */
+export function computerLineHtml(c) {
+  const name = c && c.thisComputer && typeof c.thisComputer.name === 'string' ? c.thisComputer.name.trim() : '';
+  if (!name) return '';
+  const n = 1 + (Array.isArray(c.others) ? c.others.filter((o) => o && o.name).length : 0);
+  return '<p class="pp-here">' + icon('computer', { size: 14 }) + '<span>This computer: <strong>' + esc(name) + '</strong></span>'
+    + linkButton({ label: RENAME, id: 'prj-rename-computer', attrs: { 'data-pp-act': 'rename', 'aria-haspopup': 'dialog', 'aria-label': RENAME + ' this computer: ' + name } })
+    + (n > 1 ? linkButton({ label: fmtCount(n) + ' computers ›', id: 'prj-computers', attrs: { 'data-pp-act': 'computers', 'aria-label': fmtCount(n) + ' computers: open Backup' } }) : '') + '</p>';
+}
 
 /** Which tab answers a need: an agent's own setup stands in its row; what they read, there; anything else is this project's. */
 function placed(m, x) {

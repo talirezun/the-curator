@@ -460,7 +460,7 @@ function paint(token) {
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
   if (work) {
     if (!workPage) loadWork(token);
-    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork, home: homeCache, harnessItems: setupsAgents() }); }
+    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork, home: homeCache, harnessItems: setupsAgents(), look: () => rereadPresence(token) }); }
   }
   bind();
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);

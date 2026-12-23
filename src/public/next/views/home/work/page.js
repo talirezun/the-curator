@@ -282,7 +282,8 @@ export function renderWork(el, c) {
   on(document, 'visibilitychange', () => { if (isHidden()) looked(); else { seenAgain(); lookAgain(); } });
   on(window, 'pagehide', looked);
   since = ''; seenAgain();
-  live = watchLive(paint);
+  // An agent asked or something was written: the look at the agents, which knows a new save too (renderWork reads it).
+  live = watchLive(paint, () => (ctx && ctx.look ? ctx.look() : null));
   paint();
   load();
 }

@@ -69,7 +69,7 @@ section('§2 handoffs over time');
   ok(one.total === 33 && cells(one).reduce((n, c) => n + c.count, 0) === 33 && cells(one).filter((c) => c.latest).length === 1 && [...one.byKey.values()].reduce((n, b) => n + b.saves.length, 0) === 33, '★ all 33 are counted, one sign is the latest, and each sign opens its saves');
   const h = OT.overTimeHtml({ model: one, days: 7, footHtml: '<b>F</b>' });
   const dots = [...dom(h).querySelectorAll('[data-save-key]')];
-  ok(dots.length === cells(one).length && dots.every((x) => x.tagName === 'BUTTON' && /saves?, the newest/.test(x.getAttribute('aria-label')) && x.title), 'every sign is a press that says what it is (' + dots.length + ')');
+  ok(dots.length === cells(one).length && dots.every((x) => x.tagName === 'BUTTON' && /saves?, the newest/.test(x.getAttribute('aria-label')) && x.getAttribute('title')), 'every sign is a press that says what it is (' + dots.length + ')');
   ok(JSON.stringify(cells(OT.overTimeModel(null, { ...side, saves: { ok: true, saves } })).map((c) => c.key)) === JSON.stringify(cells(one).map((c) => c.key)), 'its name stays the same from paint to paint');
   const wide = OT.overTimeModel(null, { ...side, days: 30, asked: 7, saves: { ok: true, saves: [sv(60 * 24 * 9, 'Codex', 'codex', 'm')] } });
   ok(wide.note === 'No save in the last 7 days, so this shows 30.' && wide.lanes.length === 1 && wide.columns.length === 7, '★ nothing in 7 days: 30, and the picture says so (never "No save yet" while there is one)', wide);
@@ -87,7 +87,7 @@ section('§3 the last handoff and who can continue');
   const h = C.whoCanContinueHtml({ last, mono: 'CX', picks }); const d = dom(h);
   ok(/Offline queue merged\s*The offline queue is merged\.\s*Next: the field app\s*2 next steps\s*1 open question\s*1 more part/.test(words(d)), '★ its headline, where it stands, what comes next, and how much more there is', words(d).slice(0, 400));
   ok(d.querySelectorAll('.kit-ho-pick').length === 2 && d.querySelectorAll('.kit-ho-line').length === 2 && /is-done/.test(h) && /is-need/.test(h), '★ a line to each agent, in the colour of its state');
-  ok(/data-kit-row-open="note:latest"/.test(h) && d.querySelectorAll('[data-kit-row-open^="harness:"]').length === 2 && /data-setup-door="[^"]*antigravity/.test(h), 'the handoff opens whole; an agent opens itself; a missing step leads into Setup');
+  ok(/data-kit-row-open="note:latest"/.test(h) && (h.match(/data-kit-row-open="harness:/g) || []).length === 2 && /data-setup-door="[^"]*antigravity/.test(h), 'the handoff opens whole; an agent opens itself; a missing step leads into Setup');
   ok(!/Copy/.test(words(d)), 'the page’s Copy “continue” is not drawn a second time');
   ok(!/Can continue/.test(words(C.whoCanContinueHtml({ last, picks, checking: true })).replace(/Who can continue/g, '')), 'while this computer is still checked, nobody is said to be able');
   ok(C.whoCanContinueHtml({ last: null, picks }) === '' && /is-alone/.test(C.whoCanContinueHtml({ last, picks: [] })) && /Offline queue merged/.test(C.whoCanContinueHtml({ last: { ...last, text: null }, picks })), 'no handoff: no card; no agent: the handoff alone; its text not read yet: its headline stands');
@@ -99,7 +99,7 @@ const way = { here: { name: 'Studio Mac', live: true }, others: [{ name: 'Travel
 {
   const o = { domain: 'work', project: 'p', now: NOW };
   const h = TR.howItTravelsHtml(way, o); const d = dom(h);
-  ok(/Studio Mac/.test(h) && /Travel MacBook/.test(h) && d.querySelectorAll('.pp-way').length === 3 && [...d.querySelectorAll('.pp-way button')].every((b) => b.getAttribute('data-setup-door')), '★ the computers, and each way a press to the place that looks after it', words(h));
+  ok(/Studio Mac/.test(h) && /Travel MacBook/.test(h) && d.querySelectorAll('.pp-way').length === 3 && [...d.querySelectorAll('.pp-way button')].every((b) => b.getAttribute('data-setup-door') || b.getAttribute('data-pp-act') === 'agents') && /id="prj-way-git" data-pp-act="agents"/.test(h), '★ the computers, and each way a press to the place that looks after it (the repository’s files: the tab Agents)', words(h));
   ok((h.match(/kl-run is-there/g) || []).length === 1 && !/kl-run/.test(TR.howItTravelsHtml(way, { ...o, now: NOW + 10 * 60e3 })), 'what just arrived makes its one journey; ten minutes later nothing moves');
   const live = TR.howItTravelsHtml(way, { ...o, live: { words: 'Sending 3 changes to GitHub…', run: { icon: 'page', label: '3', how: 'going' } } });
   ok(/kl-run is-going/.test(live) && /Sending 3 changes to GitHub…/.test(live), '★ a backup that goes: the Backup page’s runner and its words, on the way of the backup');
@@ -116,6 +116,12 @@ const input = (o = {}) => ({ tab: 'now', now: NOW, mono: 'CX', lastAt: new Date(
   reading: { ss, picture: RM.pictureModel({ ss, now: NOW }), read: { domain: 'work', brief: { present: true, text: 'one two three' }, foundations: { documents: [{ slug: 'a', title: 'Architecture', bytes: 40000 }] } }, stats: {} },
   time: { model: OT.overTimeModel(null, { ...side, saves: savesAnswer('day') }), days: 7 }, older: 49, travel: way, live: null, ...o });
 const pageOf = (m, x) => PG.projectPage({ title: 'p', domain: 'work', project: 'p', sentence: 's', menuHtml: '', red: [], needs: [], last, foot: {}, ...m, pro: (mm) => PJ.body(mm, x) });
+{
+  const c = { thisComputer: { name: 'Studio <Mac>' }, others: [{ name: 'Mac mini' }, { name: '' }, { name: 'PC' }] };
+  const h = PJ.computerLineHtml(c);
+  ok(/This computer: <strong>Studio &lt;Mac&gt;<\/strong>/.test(h) && /data-pp-act="rename"/.test(h) && />3 computers ›</.test(h) && /data-pp-act="computers"/.test(h), '★ under the title: this computer, Rename, and how many there are, a press to Backup');
+  ok(!/computers ›/.test(PJ.computerLineHtml({ thisComputer: c.thisComputer, others: [] })) && PJ.computerLineHtml(null) === '', 'one computer: no number; not read: nothing');
+}
 {
   for (const [tab, must] of [['now', ['The last handoff', 'Who can continue on this computer', 'Handoffs, last 7 days', 'How it travels', 'Earlier work (49)', 'Every save']], ['agents', ['Which agent can continue here', 'On this project, here', 'What they follow', 'Instruction files', 'Skills']], ['read', ['What an agent gets at its start', 'Brief', 'your standing instructions, 3 words', '≈ 7.6k', 'Only when needed', 'left for the work', 'Change window or budget…', 'Edit the brief']]]) {
     const h = pageOf({}, input({ tab })); const w = words(h);

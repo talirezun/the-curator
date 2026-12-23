@@ -227,7 +227,10 @@ section('§9 what is gone');
   const all = [['memory.js', MV]].concat(readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
   const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
   for (const [what, re] of [['the Pro switch', /\bisPro\b|\bonProChange\b|shared\/pro\.js/], ['“More in Pro”', /More in Pro|Turn on Pro/], ['the tabs', /wireTabs|kit-tab|curator-projects-tab/], ['“How it travels”', /How it travels/], ['the time line', /panelTimeline|handoffsTimeline|\brelay\(/], ['the page of all agent harnesses', /agentsHere/]]) {
-    const hit = all.filter(([, s]) => re.test(code(s))).map(([f]) => f);
+    // v4.24.0 (owner, DECISIONS 27): Pro's project page has tabs. memory.js reads the switch and hands the page Pro's body;
+    // Default's page itself knows neither (its markup below).
+    const pros = what === 'the Pro switch' || what === 'the tabs';
+    const hit = all.filter(([f, s]) => re.test(code(s)) && !(pros && f === 'memory.js')).map(([f]) => f);
     ok(hit.length === 0, what + ': nowhere in the project’s page', hit.join(', '));
   }
   ok(!/role="tab"|data-viz="relay"|Agents’ brain \/|Rename/.test(full + noPlan), 'no tab, no time line, no breadcrumb, no Rename in the markup');
