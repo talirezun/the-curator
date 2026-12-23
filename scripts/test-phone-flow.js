@@ -111,7 +111,7 @@ async function fetchImpl(url, init = {}) {
 GA.__setGithubAccessForTest({ fetchImpl, now: () => Date.parse('2026-12-20T10:00:00Z') });
 const gitCalls = [];
 CD.__setCloudDeployForTest({ fetchImpl, sleep: async () => {}, backupRepo: async () => 'ana-demo/my-knowledge', backupRunning: async () => false,
-  git: async (args) => { gitCalls.push(args.join(' ')); return { code: 0, stdout: '', stderr: '' }; }, checkTries: 1 });
+  git: async (args) => { gitCalls.push(args.join(' ')); return { code: 0, stdout: '', stderr: '' }; } });
 
 // ── §2 the routes ─────────────────────────────────────────────────────────
 section('§2 the routes over HTTP');
@@ -203,7 +203,7 @@ try {
     const REAL = path.join(TMP, 'real-backup'); const REAL_GIT = path.join(REAL, 'git'); const REAL_CFG = path.join(REAL, 'sync-config.json');
     mkdirSync(REAL_GIT, { recursive: true });
     SY.__setSyncTestOverrides({ gitDir: REAL_GIT, configFile: REAL_CFG });
-    CD.__setCloudDeployForTest({ fetchImpl, sleep: async () => {}, backupRunning: async () => false, git: async () => ({ code: 0, stdout: '', stderr: '' }), checkTries: 1 });
+    CD.__setCloudDeployForTest({ fetchImpl, sleep: async () => {}, backupRunning: async () => false, git: async () => ({ code: 0, stdout: '', stderr: '' }) });
     __setSetupDeps({ backup: { configured: true, lastBackupAt: '2026-12-20T09:42:00.000Z', repoUrl: 'github.com/ana-demo/my-knowledge', computers: [] } });
     try {
       for (const saved of ['https://github.com/ana-demo/my-knowledge', 'https://github.com/ana-demo/my-knowledge.git', 'git@github.com:ana-demo/my-knowledge.git', 'ssh://git@github.com/ana-demo/my-knowledge']) {
@@ -225,7 +225,7 @@ try {
     } finally {
       SY.__setSyncTestOverrides({});
       CD.__setCloudDeployForTest({ fetchImpl, sleep: async () => {}, backupRepo: async () => 'ana-demo/my-knowledge', backupRunning: async () => false,
-        git: async (args) => { gitCalls.push(args.join(' ')); return { code: 0, stdout: '', stderr: '' }; }, checkTries: 1 });
+        git: async (args) => { gitCalls.push(args.join(' ')); return { code: 0, stdout: '', stderr: '' }; } });
       __setSetupDeps({ backup: { configured: true, lastBackupAt: '2026-12-20T09:42:00.000Z', repoUrl: 'https://github.com/ana-demo/my-knowledge', computers: [] } });
     }
   }
@@ -567,6 +567,75 @@ section('§4b the picture of step 3: only real steps, slow, refused, closed, pre
   ok(w3.st.end && w3.st.end.code === 'cf-busy' && w3.shots.at(-1).h.includes('asked us to slow down'), 'closed over its end: the end is shown, once');
   const w4 = world(); w4.status = w.status; w4.st = PF.flow.init(); await PF.flow.load(w4.st, w4.api);
   ok(!w4.st.live && w4.st.step === 1, '…and not again');
+}
+
+// ── §4c v4.23.0: sent, and Cloudflare still switching over ─────────────────
+section('§4c Cloudflare switches over slowly: waited for in words, never red, one Check again');
+{
+  const el = (v) => ({ getAttribute: () => v, id: '' });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const HOUSE = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', domains: ['work'], running: null, last: null };
+  const good = { ok: true, version: '5', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T08:00:00Z', apps: { claude: null, chatgpt: null } };
+  const upSteps = (state, extra) => ['token', 'account', 'upload', 'secrets', 'check'].map((id) => ({ id, words: CD.STEP_WORDS[id], state: id === 'check' ? state : 'done', ...(id === 'check' ? extra : {}) }));
+  const world = () => {
+    const w = { status: structuredClone(HOUSE), sent: [], checks: [good], shots: [], token: CF_TOKEN, answer: null };
+    w.st = PF.flow.init(); w.st.status = w.status; w.st.cfShape = true;
+    w.html = () => PF.flow.html(w.st, {});
+    w.api = { value: () => w.token, clear: () => { w.token = ''; }, focus: (id) => { w.at = id; return w.html().includes('id="' + id + '"'); }, isCurrent: (x) => x === w.st, changed() {}, github() {}, finish() {}, render: () => { w.shots.push(w.html()); },
+      get: async (u) => { w.sent.push(u); return structuredClone(w.status); }, put: async (u) => { w.sent.push(u); return { ok: true, cloudIndex: null }; },
+      post: (u) => { w.sent.push(u); return /update$|deploy$/.test(u) ? new Promise((r) => { w.answer = r; }) : Promise.resolve(w.checks.length > 1 ? w.checks.shift() : w.checks[0]); } };
+    return w;
+  };
+  const isRed = (h) => /su-refusal|role="alert"|did not answer/.test(h);
+  const again = /id="su-ph-recheck"/;
+  const said = PF.PHONE_WORDS.switching;
+  // Update: waiting, said on the step.
+  let w = world(); w.st.page = 'update';
+  let p = PF.flow.press('ph-update-go', el(), w.st, w.api);
+  w.status.running = { kind: 'update', steps: upSteps('doing', { tries: 4, asking: false, switching: true }) }; await wait(1100);
+  ok(w.html().includes(said) && !isRed(w.html()), '★ Update: while the old server answers, the step says that Cloudflare is switching over and nothing is wrong');
+  // Not switched after 4 minutes.
+  w.status.running = null; w.checks = [{ ...good, version: '4', switching: true, updateAvailable: false }];
+  w.answer({ ok: true, pending: true, words: CD.CF_WORDS.switching[0], fix: CD.CF_WORDS.switching[1], steps: upSteps('waiting') }); await p;
+  let h = w.html();
+  ok(w.st.page === null && w.token === '' && h.includes(PF.PHONE_WORDS.notSwitched) && again.test(h) && !isRed(h) && !h.includes('Your server is updated.') && !h.includes('su-ph-update'), '★ not switched after 4 minutes: no error, one Check again, no Update offered', h.slice(0, 600));
+  ok(primaries(h) === 1 && screenFaults('<div class="su-flow">' + h + '</div>', { pro: false }).length === 0, 'one primary, no two controls for one action');
+  w.sent.length = 0; await PF.flow.press('ph-recheck', el(), w.st, w.api);
+  ok(w.sent.join() === '/api/cloud/check' && again.test(w.html()), '★ Check again only asks: no upload, no token; still switching: it stays', w.sent);
+  ok(w.shots.some((x) => x.includes('Asking your server…') && /id="su-ph-recheck"[^>]*disabled|disabled[^>]*id="su-ph-recheck"/.test(x)), 'the pressed button stays in its place while it asks');
+  w.checks = [good]; await PF.flow.press('ph-recheck', el(), w.st, w.api); h = w.html();
+  ok(!again.test(h) && h.includes('Your server is updated.') && h.includes('Your server answers'), '★ switched: said, and the button is gone');
+  // Opened again later: asked once, by itself.
+  for (const [name, c, want] of [['still the old one', { ...good, switching: true }, true], ['the new one', { ...good, apps: null }, false], ['a key not accepted yet', { ok: false, code: 'switching', words: CD.CF_WORDS.switching[0], fix: CD.CF_WORDS.switching[1] }, true]]) {
+    w = world(); w.checks = [c]; await PF.flow.load(w.st, w.api); h = w.html();
+    ok(w.sent.filter((u) => u.endsWith('/check')).length === 1 && again.test(h) === want && h.includes(PF.PHONE_WORDS.notSwitched) === want && !isRed(h), 'opened later, ' + name + ': found out by itself, asked once', w.sent);
+  }
+  // Closed in the middle of an Update and opened again.
+  w = world(); w.status.running = { kind: 'update', steps: upSteps('doing', { tries: 2, asking: true, switching: true }) }; w.checks = [{ ...good, apps: null }];
+  p = PF.flow.load(w.st, w.api); await wait(50); h = w.html();
+  ok(h.includes(said) && !h.includes('su-ph-cf-token') && !isRed(h) && !w.sent.some((u) => u.endsWith('/check')), '★ opened while an Update waits: its steps, no form, no false “did not answer”', h.slice(0, 400));
+  w.status.running = null; await p;
+  ok(w.st.page === null && w.html().includes('Your server answers') && !w.st.busy, 'and at its end how the server is');
+  // An updated server that is truly silent: red, on the row's page, with a way on.
+  w = world(); w.st.page = 'update'; w.checks = [{ ok: false, code: 'admin-failed', words: CD.CF_WORDS['admin-failed'][0], fix: CD.CF_WORDS['admin-failed'][1] }];
+  p = PF.flow.press('ph-update-go', el(), w.st, w.api); await wait(20);
+  w.answer({ ok: false, code: 'not-answering', words: CD.CF_WORDS['sent-silent'][0], fix: CD.CF_WORDS['sent-silent'][1], steps: upSteps('failed') }); await p; h = w.html();
+  ok(isRed(h) && again.test(h) && w.token === '', 'a sent server that is silent is told, and can be asked again without a new token');
+  // The first set-up's picture.
+  const IDS = ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check', 'index'];
+  const mk = (c, i) => IDS.map((id) => ({ id, state: id === 'check' ? c : id === 'index' ? i : 'done', ...(id === 'check' ? { tries: 9, asking: false, switching: true } : {}) }));
+  ok(PF.liveLineOf(mk('doing', 'waiting')).more === said, 'the picture says the same while it waits');
+  w = world(); w.status = { ...STATUS, running: null, last: null }; w.st.status = STATUS; w.st.step = 3; w.st.domains = ['work'];
+  p = PF.flow.press('ph-deploy', el(), w.st, w.api); await wait(30);
+  w.status = structuredClone(HOUSE); w.status.running = { kind: 'deploy', steps: mk('doing', 'waiting') }; await wait(200);
+  w.answer({ ok: true, pending: true, words: CD.CF_WORDS.switching[0], fix: CD.CF_WORDS.switching[1], address: HOUSE.address, cloudIndex: { ok: true }, steps: mk('waiting', 'done') }); await p; h = w.html();
+  ok(h.includes(CD.CF_WORDS.switching[0]) && h.includes('>Check again<') && !isRed(h) && !/kl-run|is-running|is-failed|is-bad/.test(h), '★ the picture at the end: still, no red, one Check again', h.slice(0, 900));
+  w.status.running = null; w.checks = [{ ...good, switching: true }]; await PF.flow.press('ph-again', el(), w.st, w.api);
+  ok(w.st.end.pending === true && !isRed(w.html()), 'Check again, still switching: the same, no red');
+  w.checks = [good]; await PF.flow.press('ph-again', el(), w.st, w.api);
+  ok(w.st.end.ok === true, 'Check again, switched: done');
+  const css = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
+  ok(/\n\.su-ph-progress \{ margin-top: var\(--space-8\); \}/.test(css), 'the progress list keeps its distance from the line above it');
 }
 
 // ── §5 the tokens never leave ─────────────────────────────────────────────

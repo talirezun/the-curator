@@ -71,6 +71,7 @@ The three permissions only let The Curator send, update and delete your server, 
 | Cloudflare could not be reached | Check this computer's internet, press again |
 | This copy of The Curator is incomplete, or (in 4.21.0) "has no server to send" | The 4.21.0 Mac and Windows apps lacked the server file: update to 4.21.1 or newer. On a newer version, download the app again from https://github.com/talirezun/the-curator/releases/latest and install it over the old copy; pages, keys and settings stay |
 | Your server does not answer yet | A new address can take a minute or two; press **Check again** |
+| Your new server was sent, and Cloudflare has not switched over to it yet | Nothing is wrong. Wait a few minutes, press **Check again** (it only asks; no new token) |
 | Your server answers, but GitHub does not have everything yet | Press **Send it again**, or **Continue**: the next **Back up now** sends the copy |
 
 If something fails before the server answers, The Curator takes back what that press made, so nothing half-made stays on Cloudflare.
@@ -159,7 +160,7 @@ Setup → **Claude & ChatGPT**, press **Change** beside **Reads**. The list from
 
 ## The row says "Update available". What do I do?
 
-A newer Curator carries a newer server; nothing updates by itself. After updating to 4.22.0, update the server once. First update The Curator on every computer, or an older one can put the old server back. Press the amber **◆ Update ›**. Then the same Cloudflare steps as step 3 (**Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste) and **Update my server**. Your server keeps its keys and sign-ins, and is then called **My Curator Cloud MCP**. It says "Your server is updated." If it says your server is newer than this copy of The Curator, update this computer first. An update is optional and is never counted in "Setup · N left".
+A newer Curator carries a newer server; nothing updates by itself. After updating to 4.22.0, update the server once. First update The Curator on every computer, or an older one can put the old server back. Press the amber **◆ Update ›**. Then the same Cloudflare steps as step 3 (**Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste) and **Update my server**. Your server keeps its keys and sign-ins, and is then called **My Curator Cloud MCP**. It says "Your server is updated." Cloudflare can take a few minutes to switch over; the page waits up to 4 minutes and says nothing is wrong. After that, press **Check again** or open the page again later: no new token, nothing is sent again. If it says your server is newer than this copy of The Curator, update this computer first. An update is optional and is never counted in "Setup · N left".
 
 ## How do I remove it?
 

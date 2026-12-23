@@ -112,7 +112,7 @@ The Curator creates your server on your own Cloudflare account. For that it need
 4. Press **Create my server**, and watch it being built. The picture shows **This computer**, **Your Cloudflare** and **GitHub**, and a thing moves only while that step really runs:
    - your computer sends the Cloudflare token, and Cloudflare checks it and finds your account;
    - your Cloudflare fills from the bottom up: **Sign-ins**, **Server**, **Keys**, **Address**;
-   - your new server is asked if it is there. A new address can take a minute or two: the page then says *Cloudflare needs a minute or two for a new address* and how often it has asked;
+   - your new server is asked if it is there. A new address can take a minute or two: the page then says *Cloudflare needs a minute or two for a new address* and how often it has asked. While Cloudflare is still switching over, it says so, and that nothing is wrong;
    - the copy your phone reads goes to GitHub.
 
 One line under the picture always says what is happening now, for example *Sending your server to Cloudflare…*. Under it stands *Cloudflare token pasted. It is used once and not kept.* You may close Setup meanwhile: the work goes on, and opening the row shows it again.
@@ -138,6 +138,7 @@ When the line says **Your server answers · Next: add it to Claude or ChatGPT.**
 | *This copy of The Curator is incomplete: the server it should send is missing* | Version 4.21.0 of the Mac and Windows apps had this fault. Update to 4.21.1 or newer (Settings › General › *Check for updates*). On a newer version, download the app again from the [latest release](https://github.com/talirezun/the-curator/releases/latest) and install it over the old copy: your pages, keys and settings stay. Then press **Try again** |
 | *Too many sign-ins were started today* (later, after set-up) | Your server takes 30 new sign-ins a day, so a stranger cannot use up Cloudflare's free daily limit. In The Curator press **Show a code**: that opens them again at once. Then start again in Claude or ChatGPT. Apps already signed in keep working |
 | *Your server does not answer yet* | A new workers.dev address can take a minute or two. Press **Check again** |
+| *Your new server was sent, and Cloudflare has not switched over to it yet* | Nothing is wrong. Wait a few minutes, then press **Check again**: it only asks, sends nothing and needs no new token. If you close the page, opening it again asks by itself |
 | *Your server answers, but GitHub does not have everything yet* | Press **Send it again**, or **Continue**: the next **Back up now** sends the copy |
 
 If anything fails before the server answers, The Curator takes back what that press made on Cloudflare, so nothing half-made is left behind.
@@ -264,7 +265,7 @@ In the Setup list the row says **Connected** with *as of backup 10:42* under it.
 1. **Update The Curator on every computer first**: a computer still on an older version can offer **Update** and put the old server back.
 2. Press **Update**.
 3. Create a new Cloudflare token with **Create the Cloudflare token** (the same filled-in page as in step 3), and paste it.
-4. Press **Update my server**. Your server keeps its address, its keys and your sign-ins. When it is done: *Your server is updated.*
+4. Press **Update my server**. Your server keeps its address, its keys and your sign-ins. When it is done: *Your server is updated.* Cloudflare can take a few minutes to switch over: the page waits up to 4 minutes and says so. If that is not enough, it is no error: press **Check again** later, or open the page again. It needs no new token.
 
 The server is then called **My Curator Cloud MCP**, and the apps you added before keep their old label. If your server is newer than this copy of The Curator, the app says *Your server is newer than this copy of The Curator* and asks you to update this computer first.
 

@@ -47,9 +47,10 @@ function stub() {
   const address = 'https://curator-a1b2c3.example.workers.dev/mcp';
   window.fetch = async (u, i = {}) => {
     const p = new URL(typeof u === 'string' ? u : u.url, location.href).pathname;
-    if (p === '/api/cloud/status') return J({ ok: true, setUp: X.setUp, before: { backup: true, onGitHub: true, backedUp: true }, readToken: true, domainsHere: ['early-computing'], domains: ['early-computing'], adminHere: true, address, tokenLink: '', running: X.running ? { kind: 'deploy', steps: X.running } : null, last: null });
-    if (p === '/api/cloud/check') { X.checks = (X.checks || 0) + 1; return J({ ok: true, version: '5', asOf: new Date().toISOString(), lastAskedAt: X.asked, codeActive: X.codeActive !== false, apps: X.apps }); }
+    if (p === '/api/cloud/status') return J({ ok: true, setUp: X.setUp, before: { backup: true, onGitHub: true, backedUp: true }, readToken: true, domainsHere: ['early-computing'], domains: ['early-computing'], adminHere: true, address, tokenLink: '', running: X.running ? { kind: X.kind || 'deploy', steps: X.running } : null, last: null });
+    if (p === '/api/cloud/check') { X.checks = (X.checks || 0) + 1; return J({ ok: true, version: '5', ...(X.server || {}), asOf: new Date().toISOString(), lastAskedAt: X.asked, codeActive: X.codeActive !== false, apps: X.apps }); }
     if (p === '/api/cloud/deploy') { X.posts++; const out = await new Promise((r) => { X.hold = r; }); X.running = null; if (out.address) X.setUp = true; return J(out, out.ok ? 200 : 422); }
+    if (p === '/api/cloud/update') { const out = await new Promise((r) => { X.hold = r; }); X.running = null; return J(out); }
     if (p === '/api/cloud/pairing-code') return J({ ok: true, code: '48217730', expiresAt: new Date(Date.now() + 6e5).toISOString() });
     if (p === '/api/github-access/refresh') return J({ ok: true, rows: [{ id: 'phone', kind: 'phone', saved: true, state: 'ok', owner: 'demo', repos: [] }] });
     return real(u, i);
@@ -172,6 +173,29 @@ try {
     step('refused: it stands at its place, the reason and one button in sight', m.all === 0 && seen && /missing a permission/.test(m.line) && /Nothing was left/.test(m.more) && m.focus === 'su-ph-again' && fits(m), m); await shot(pic + '-3-refused');
     await key('Enter');
     step('keyboard: Enter opens the form again, the token gone', await X(() => !document.querySelector('.kl-live') && document.getElementById('su-ph-cf-token').value === '' && document.activeElement.id === 'su-ph-cf-create'), await X(() => document.activeElement.id));
+  }
+
+  // v4.23.0: Update, and Cloudflare still switching over: said in words, no red, one Check again; the list stands clear of the step above it.
+  for (const [name, w, h, big] of [['docked', 1440, 900, false], ['wide', 1440, 900, true], ['375 px', 375, 812, false]]) {
+    console.log('\nUpdate, still switching over: ' + name); const pic = 'update-' + name.replace(/[^a-z0-9]+/g, '-');
+    await page.setViewport(w, h, 1);
+    await start(true); await X(() => { window.__x.server = { version: '4', updateAvailable: true }; window.__x.kind = 'update'; window.__x.apps.claude = { signedInAt: new Date().toISOString(), askedAt: null }; });
+    await wide(big);
+    // Asked again with the older server: the row offers Update.
+    await X(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'claude-code' } }))); await delay(400);
+    await X(() => document.dispatchEvent(new CustomEvent('curator:open-setup', { detail: { section: 'connect', item: 'phone', flow: 'phone' } })));
+    await press('su-ph-update'); await type('su-ph-cf-token', CF); await press('su-ph-update-go');
+    await X(() => { window.__x.running = ['token', 'account', 'upload', 'secrets', 'check'].map((id) => ({ id, words: id === 'check' ? 'Checking that it answers' : id, state: id === 'check' ? 'doing' : 'done', ...(id === 'check' ? { tries: 4, asking: false, switching: true } : {}) })); });
+    await until('the words', () => /still switching over/.test((document.querySelector('.su-ph-progress') || {}).textContent || ''));
+    const g = await X(() => { const a = [...document.querySelectorAll('#su-ph-cf-3 .su-gs-then')].pop().getBoundingClientRect(); const l = document.querySelector('.su-ph-progress'); l.scrollIntoView({ block: 'center' }); const b = l.getBoundingClientRect(); const a2 = [...document.querySelectorAll('#su-ph-cf-3 .su-gs-then')].pop().getBoundingClientRect(); return { gap: Math.round(b.top - a2.bottom), h: a.height, side: document.documentElement.scrollWidth <= innerWidth }; });
+    step('the text of step 3 keeps its space to the line below it', g.gap >= 12 && g.side, g); await shot(pic + '-waiting');
+    await X(() => { window.__x.server = { version: '4', switching: true, updateAvailable: false }; window.__x.hold({ ok: true, pending: true, words: 'w', fix: 'f', steps: [] }); });
+    await has('su-ph-recheck'); await delay(300); await shot(pic + '-pending');
+    const q = await X(() => { const f = document.querySelector('#setup-dock .su-flow'); return { text: /has not switched over to it yet; nothing is wrong/.test(f.textContent), red: !!f.querySelector('[role="alert"], .su-refusal'), upd: !!document.getElementById('su-ph-update') }; });
+    step('not switched yet: in words, no red, no Update beside Check again', q.text && !q.red && !q.upd, q);
+    const n = await X(() => window.__x.checks); await X(() => { window.__x.server = null; }); await press('su-ph-recheck');
+    await until('updated', () => /Your server is updated/.test(document.querySelector('#setup-dock .su-flow').textContent));
+    step('Check again asks once and says it is updated', await X((c) => window.__x.checks === c + 1 && !document.getElementById('su-ph-recheck'), n)); 
   }
 
   // AN OUTCOME IS NEVER HIDDEN (v4.21.1): e2e-setup-outcome asks it of step 2, Update and Remove; step 3 is a picture, so it is asked here.
