@@ -26,6 +26,8 @@ import { atWords, clockOf, dayHead, dayOf, dayStartOf, shortAt } from './moments
 import { monogram } from './model.js';
 import { harnessHalf, pullWords, isFinished, finishedWaits, questionOf } from './tasks.js';
 
+import { namesOf, rowOfAgent } from '../../shared/agent-rows.js';
+
 export { plainGoal };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -139,13 +141,13 @@ function peopleOf(resp, tm, now, past) {
     return list.sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
   }
   return agents.slice().sort((a, b) => Number(b.role === 'orchestrator') - Number(a.role === 'orchestrator') || String(a.name).localeCompare(String(b.name)))
-    .map((a) => ({ id: 'a' + idOf(a.agent), agent: a.agent, name: harnessHalf(a.name) || a.agent, you: false, face: monogram(a.harness, a.name), mono: true, plans: a.role === 'orchestrator',
+    .map((a) => ({ id: 'a' + idOf(a.agent), agent: a.agent, names: namesOf(a), name: harnessHalf(a.name) || a.agent, you: false, face: monogram(a.harness, a.name), mono: true, plans: a.role === 'orchestrator',
       asOf: [a.here ? 'this computer' : str(a.computer), past ? 'as plan ' + past.version + ' said' : str(a.lastSaved) ? 'saved ' + (fmtAgeSkew(a.lastSaved, now) || 'earlier') : 'no save yet'].filter(Boolean).join(' · '), agents: '' }));
 }
 
 /** Whose row a task stands in. */
 function rowOf(t, tm, rows) {
-  if (!tm) { const r = rows.find((x) => x.agent === t.byAgent); return r ? r.id : 'none'; }
+  if (!tm) { const r = rowOfAgent(rows, t.byAgent); return r ? r.id : 'none'; }
   const p = t.declinedBy && !t.offeredTo ? null : t.offeredTo || t.person;
   const id = p ? 'p' + p.person : '';
   return rows.some((x) => x.id === id) ? id : 'none';
@@ -362,7 +364,7 @@ function buildersOf(p) {
   const agents = arr(p.resp.orchestration && p.resp.orchestration.agents).filter((a) => a && a.role !== 'excluded');
   const rank = DESK(p);
   return agents.map((a) => {
-    const mine = p.tasks.filter((t) => t.byAgent === a.agent);
+    const mine = p.tasks.filter((t) => namesOf(a).includes(t.byAgent));
     const desk = mine.filter((t) => rank(t) < 9).sort((x, y) => rank(x) - rank(y));
     return { a, name: harnessHalf(a.name) || a.agent, mono: monogram(a.harness, a.name), task: desk[0] || null, also: desk.slice(1).filter((t) => !isFinished(t) && !p.needIds.has(t.id)), next: mine.find((t) => t.state === 'todo') || null, won: mine.filter(isFinished) };
   }).filter((b) => b.a.role !== 'orchestrator' || b.task || b.next || (b.won.length && p.tasks.every((t) => isFinished(t) || t.state === 'canceled')))
@@ -391,9 +393,11 @@ function builderHtml(b, p, finished) {
   const where = [a.here ? 'this computer' : str(a.computer), p.past || finished ? '' : inUse ? 'in use now' : ago || 'no save yet'].filter(Boolean).join(' · ');
   const need = !!t && p.needIds.has(t.id);
   const cant = !p.past && a.here === true && p.cantWork.has(a.harness);
-  const k = finished || (t && isFinished(t)) ? 'done' : cant ? 'cant' : need ? 'need' : t && t.state === 'in-progress' && inUse ? 'live' : t ? 'on' : 'off';
+  // v4.24.0: on a finished plan an agent that had no task built nothing: no green, no tick, no "0 merged".
+  const idle = finished && !b.won.length;
+  const k = idle ? 'off' : finished || (t && isFinished(t)) ? 'done' : cant ? 'cant' : need ? 'need' : t && t.state === 'in-progress' && inUse ? 'live' : t ? 'on' : 'off';
   const asks = need && t.state === 'blocked' && questionOf(t).by === 'agent' && !!questionOf(t).text;
-  const mk = finished ? marker('ready', { word: finishedWord(p).toLowerCase(), count: b.won.length, countFirst: true }) : cant ? marker('error', { word: 'Can’t work' })
+  const mk = idle ? marker('off', { word: 'No task' }) : finished ? marker('ready', { word: finishedWord(p).toLowerCase(), count: b.won.length, countFirst: true }) : cant ? marker('error', { word: 'Can’t work' })
     : asks ? marker('needs-you', { word: 'Asks you' }) : t ? marker(t.mark.kind, { word: t.mark.word }) : marker('off', { word: p.tasks.length ? 'No task' : 'Ready to start' });
   const line = t && !finished ? deskLine(t, p) : '';
   return '<li class="lv-b" data-k="' + k + '"' + (t && !finished ? ' data-pn-open="' + esc(t.id) + '"' : '') + '>' + monoTile(b.mono)
@@ -493,7 +497,7 @@ function whoThen(ref, resp, m) {
     const p = arr(team.people).find((x) => (s.startsWith('@#') ? String(x.person) === s.slice(2) : s[0] === '@' ? str(x.login).toLowerCase() === s.slice(1).toLowerCase() : String(x.person) === /^u(\d+)/.exec(s)[1]));
     return p ? { person: { person: p.person, name: p.name, here: p.here === true }, name: p.name, mono: '' } : { person: null, name: s, mono: '' };
   }
-  const a = arr(resp.orchestration && resp.orchestration.agents).find((x) => x && x.agent === s);
+  const a = rowOfAgent(arr(resp.orchestration && resp.orchestration.agents), s);
   const me = team ? arr(team.people).find((x) => x.here) : null;
   const known = a || m.all.find((t) => t.byAgent === s);
   const name = a ? a.name : known ? known.by : s.split('/')[0];

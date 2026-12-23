@@ -10815,7 +10815,7 @@ export function normaliseOrchestration(o) {
   const orchestrator = pair(o.orchestrator);
   if (typeof o.on !== 'boolean') return null;
   if (o.on && !orchestrator) return null;
-  const excluded = Array.isArray(o.excluded) ? [...new Set(o.excluded.map(pair).filter(Boolean))].slice(0, 64) : [];
+  const excluded = Array.isArray(o.excluded) ? [...new Set(o.excluded.map(pair).filter(Boolean))].slice(0, 512) : [];
   return {
     v: Number.isInteger(o.v) ? o.v : ORCHESTRATION_FORMAT,
     on: o.on, orchestrator, excluded,

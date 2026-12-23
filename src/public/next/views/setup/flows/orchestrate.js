@@ -5,10 +5,11 @@
 // no page button, no drawer). It is reached by the project's own Setup line
 // ("Orchestrate this project · Off ›") and by the project's own page in Setup.
 //   1 Who plans    one press on an agent (harness · computer, its lab, in use
-//                  now / last save). The merge rule is said ONCE, here, where
+//                  now / last save), one row per real agent and computer
+//                  (shared/agent-rows.js). The merge rule is said ONCE, here, where
 //                  the person hands over the role (§9).
-//   2 Who builds   every other agent of the project, already ticked; untick to
-//                  leave one out. Where another computer's agents get their
+//   2 Who builds   the other agents of the project. Ticked at first: those that
+//                  saved here in the last 14 days (firstOut); later: as saved. Where another computer's agents get their
 //                  tasks from (kept in step, or Back up now). "Orchestrate ‹p›".
 //   Done           the outcome + Undo (Setup's undo log, 30 days, this
 //                  computer), the ONE next thing — Copy "continue" prompt — and
@@ -27,11 +28,14 @@ import { button } from '../../../shared/button.js';
 import { ORCHESTRATE_THIS_PROJECT } from '../../../shared/words.js';
 import { continuePrompt } from '../../projects/model.js';
 import { copyButton } from '../level.js';
+import { agentRows, namesOf, rowOfAgent } from '../../../shared/agent-rows.js';
 import { esc, railHtml, mainActs, outcomeHtml, refusalHtml, optionButton, saidLine, undoButton, undoHtml, undoPress } from './common.js';
 
 export const STEPS = Object.freeze(['Who plans', 'Who builds']);
 /** §9, said once, where the role is handed over. */
 export const MERGE_RULE = 'It merges ordinary pull requests after an agent from another lab reviews them. Anything that touches money, security or your data waits for you.';
+/** Why some are not ticked at first, said where the ticks stand. */
+export const FIRST_RULE = 'Ticked are the agents that saved here in the last 14 days. Tick an older one if it should build too.';
 export const COPY_CONTINUE = 'Copy “continue” prompt';
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -50,8 +54,31 @@ const orchUrl = (d, p) => '/api/memory/' + encodeURIComponent(d) + '/' + encodeU
 export function agentsOf(data) {
   if (!data || typeof data !== 'object') return [];
   const list = data.on === true && data.orchestration ? arr(data.orchestration.agents) : arr(data.agents);
-  const seen = new Set();
-  return list.filter((a) => a && str(a.agent) && !seen.has(a.agent) && seen.add(a.agent));
+  return agentRows(list);
+}
+
+/** Is this row left out? Only when every one of its save names is. Pure. */
+export const isOut = (out, a) => namesOf(a).every((n) => out.has(n));
+
+/**
+ * WHO IS NOT TICKED when a project is orchestrated for the first time (v4.24.0): an agent that has not saved here
+ * for 14 days. When that would leave nobody to build, the one that
+ * saved last stays ticked. → the save names left out. Pure.
+ */
+const FRESH_MS = 14 * 24 * 60 * 60 * 1000;
+const isFresh = (a, now) => a.presence === 'in-use-now' || now - (Date.parse(a.lastSaved || '') || 0) <= FRESH_MS;
+export function firstOut(list, planner, now = Date.now()) {
+  const others = list.filter((a) => !namesOf(a).includes(planner));
+  const fresh = others.filter((a) => isFresh(a, now));
+  const last = others.slice().sort((a, b) => (Date.parse(b.lastSaved || '') || 0) - (Date.parse(a.lastSaved || '') || 0)).slice(0, 1);
+  const on = fresh.length ? fresh : last;
+  return new Set(others.filter((a) => !on.includes(a)).flatMap(namesOf));
+}
+/** Who plans was changed before the first save: the first ticks follow, a tick the person set stays. */
+function firstTicks(st) {
+  const list = agentsOf(st.data);
+  st.out = firstOut(list, st.planner, st.now);
+  for (const [agent, on] of st.set) { const a = rowOfAgent(list, agent); if (a) for (const n of namesOf(a)) { if (on) st.out.delete(n); else st.out.add(n); } }
 }
 
 /** "Anthropic · in use now" / "Google · 14 min ago" — the agent's lab and when it was last at work. Pure. */
@@ -106,7 +133,7 @@ export const flow = {
   steps: STEPS,
   init(t) {
     const a = (t && t.args) || {};
-    return { domain: a.domain || '', project: a.project || '', step: 1, data: null, lane: null, planner: null, out: new Set(),
+    return { domain: a.domain || '', project: a.project || '', step: 1, data: null, lane: null, planner: null, out: new Set(), set: new Map(),
       busy: false, error: null, done: null, runId: null, undo: null, changing: false, now: Date.now() };
   },
   async load(st, api) {
@@ -115,9 +142,12 @@ export const flow = {
     st.data = d && typeof d === 'object' && d.ok !== false ? d : { ok: false };
     st.lane = lane && typeof lane === 'object' && lane.ok !== false ? lane : null;
     if (!st.planner) st.planner = defaultPlanner(st.data);
-    // A1: the Tasks answer names who is left out by each agent's `role: 'excluded'` (no `excluded` list).
-    const ex = st.data.on === true && st.data.orchestration ? arr(st.data.orchestration.agents).filter((a) => a && a.role === 'excluded').map((a) => a.agent) : [];
-    st.out = new Set(ex.filter((x) => typeof x === 'string' && x));
+    // As saved (every save name, so nothing that was ticked or left out changes by opening the page); the first time: firstOut.
+    if (st.data.on === true && st.data.orchestration) {
+      const list = agentsOf(st.data);
+      const kept = Array.isArray(st.data.orchestration.excluded) ? st.data.orchestration.excluded : list.filter((a) => a.role === 'excluded').flatMap(namesOf);
+      st.out = new Set(kept.filter((x) => rowOfAgent(list, x)));
+    } else { st.now = Date.now(); firstTicks(st); }
     st.now = Date.now();
     api.render();
   },
@@ -134,13 +164,13 @@ export const flow = {
     const err = st.error ? refusalHtml(st.error) : '';
     // ── Done (picture 02d) ──
     if (st.done) {
-      const away = builders.filter((b) => b.here === false && !st.out.has(b.agent)).map(computerOf).filter((x, i, a) => x && a.indexOf(x) === i);
+      const away = builders.filter((b) => b.here === false && !isOut(st.out, b)).map(computerOf).filter((x, i, a) => x && a.indexOf(x) === i);
       const where = planner && planner.here === false ? ' on ' + computerOf(planner) : ' on this computer';
       return (ctx && ctx.wide ? '' : railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, true)) +
         (st.done === 'off'
           ? outcomeHtml('ready', p + ' is no longer orchestrated. The Spec and every handoff stay.') +
             (planner && planner.here === false ? saidLine('It reaches ' + computerOf(planner) + ' at the next Back up now on both computers.') : '')
-          : outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(planner, builders.filter((b) => !st.out.has(b.agent))))) +
+          : outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(planner, builders.filter((b) => !isOut(st.out, b))))) +
         undoHtml(st, p) + (undoButton(st) ? '<p class="su-acts">' + undoButton(st) + '</p>' : '') + err +
         (st.done === 'on'
           ? '<p class="su-line" data-never-pro>Next: say “continue” to ' + esc(harnessOf(planner && planner.name) || 'the orchestrator') + esc(where) + '. It writes the first tasks.</p>' +
@@ -150,13 +180,13 @@ export const flow = {
               : '<p class="su-line" data-never-pro>To turn it off later, open this same Orchestrate line.</p>')
           : '');
     }
-    if (list.length < 2) {
+    if (list.length < 2 && st.data.on !== true) {
       return '<p class="su-line" data-never-pro>' + esc(p + ' has ' + (list.length ? 'one agent' : 'no agent') + ' yet. Orchestration needs 2 or more agents on the project: connect another, then come back.') + '</p>';
     }
     // ── Already on, not changing ──
     if (st.data.on === true && !st.changing) {
       const orch = st.data.orchestration && st.data.orchestration.orchestrator ? list.find((a) => a.agent === st.data.orchestration.orchestrator.agent) || st.data.orchestration.orchestrator : null;
-      const bs = list.filter((a) => (!orch || a.agent !== orch.agent) && !st.out.has(a.agent));
+      const bs = list.filter((a) => (!orch || a.agent !== orch.agent) && !isOut(st.out, a));
       return outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(orch, bs)) + err +
         '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself. Turning it off keeps the Spec and every handoff.</p>' +
         '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Change who plans', id: 'su-orch-change', attrs: { 'data-su-act': 'change' } }) +
@@ -167,10 +197,11 @@ export const flow = {
         list.map((a) => optionButton({ cls: 'su-opt', radio: true, on: a.agent === st.planner, id: 'su-orch-p-' + idOf(a.agent), act: 'plan', value: a.agent,
           inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(a.name || a.agent) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
         '<p class="su-line" data-never-pro>' + icon('info', { size: 14 }) + ' ' + esc(MERGE_RULE) + '</p>';
-    const note = computersNote(builders.filter((b) => !st.out.has(b.agent)), laneOn);
+    const note = computersNote(builders.filter((b) => !isOut(st.out, b)), laneOn);
     const whoBuilds = '<div class="su-pick" role="group" aria-label="Who builds"><p class="su-ph">Who builds</p>' +
-      builders.map((a) => '<label class="su-opt"><input type="checkbox" class="cur-check" id="su-orch-b-' + idOf(a.agent) + '" data-su-act="build" data-su-value="' + esc(a.agent) + '"' + (st.out.has(a.agent) ? '' : ' checked') + '>' +
-        '<b>' + esc(a.name || a.agent) + '</b><span>' + esc(str(a.lab)) + '</span></label>').join('') + '</div>' +
+      builders.map((a) => '<label class="su-opt"><input type="checkbox" class="cur-check" id="su-orch-b-' + idOf(a.agent) + '" data-su-act="build" data-su-value="' + esc(a.agent) + '"' + (isOut(st.out, a) ? '' : ' checked') + '>' +
+        '<b>' + esc(a.name || a.agent) + '</b><span>' + esc(agentSub(a, st.now)) + '</span></label>').join('') + '</div>' +
+      (st.data.on !== true && builders.some((b) => isOut(st.out, b) && !isFresh(b, st.now)) ? '<p class="su-line" data-never-pro>' + esc(FIRST_RULE) + '</p>' : '') +
       (note ? '<p class="su-line" data-never-pro>' + icon('curator', { size: 14 }) + ' ' + esc(note) + '</p>' : '') +
       '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>';
     const go = mainActs({ label: st.busy ? 'Saving…' : 'Orchestrate ' + p, id: 'su-orch-go', disabled: st.busy || !planner, attrs: { 'data-su-act': 'go' } });
@@ -190,8 +221,13 @@ export const flow = {
       if (act === 'undo-go' && st.undo && st.undo.result && st.undo.result.ok !== false) { st.done = null; st.step = 1; st.data = null; await flow.load(st, api); }
       return;
     }
-    if (act === 'plan') { st.planner = v; st.out.delete(v); st.error = null; api.render(); return; }
-    if (act === 'build') { if (el.checked) st.out.delete(v); else st.out.add(v); api.render(); return; }
+    const names = (x) => namesOf(rowOfAgent(agentsOf(st.data), x) || { agent: x });
+    if (act === 'plan') {
+      st.planner = v; st.error = null;
+      if (st.data && st.data.on === true) for (const n of names(v)) st.out.delete(n); else firstTicks(st);
+      api.render(); return;
+    }
+    if (act === 'build') { st.set.set(v, !!el.checked); for (const n of names(v)) { if (el.checked) st.out.delete(n); else st.out.add(n); } api.render(); return; }
     if (act === 'next') { if (st.planner) { st.step = 2; st.error = null; api.render(); api.focus('su-title'); } return; }
     if (act === 'prev') { st.step = 1; api.render(); return; }
     if (act === 'change') { st.changing = true; st.step = 1; api.render(); api.focus('su-orch-p-' + idOf(st.planner)); return; }

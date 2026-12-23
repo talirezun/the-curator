@@ -87,3 +87,24 @@ export function writeYears(domains, now, days) {
   });
   return n;
 }
+
+/**
+ * v4.24.0: A PROJECT OF SOME MONTHS, shaped as a real one is (the owner's pages of 2026-12-23 broke on it and on no
+ * suite): one agent that left 30 old save names behind, a second agent on two computers, one that saved long ago, long
+ * lines and long names. `here`: this computer's machine id. Invented words.
+ */
+export const LONG_PROJECT = 'exhibit-site';
+export const LONG_TEXT = 'The kiosk copy = the site’s copy = 4f1c09e2 (build 412), checked on both screens; at the time of saving the printer’s own test still runs (job 51369898144). '
+  + 'The large type went out the same day at 03:17. No spare screen, cable or lamp of ours is left in the hall. Everything for the opening week (the captions in the curators’ own words, the plan, the pictures with their licences, the text of the leaflet, the open questions) is in notes/2026-06-23-opening-week/START-HERE-FIRST.md.';
+export const oldNames = (n = 30) => Array.from({ length: n }, (_, i) => `session-2026-0${1 + (i % 6)}-${String(1 + (i % 27)).padStart(2, '0')}-exhibit-part-${i + 1}`);
+export function writeLongProject(domains, now, { here, there = THERE, project = LONG_PROJECT, domain = 'projects' } = {}) {
+  const DAY = 24 * HOUR;
+  writeComputer(domains, there.split('-').pop(), 'Travel MacBook with the long name');
+  const pair = (scope, machine, harness, times, body) => writePair(domains, { domain, project, scope, machine, saves: times.map((t, i) => ({ at: t, harness, headline: i === times.length - 1 ? 'The plan for the opening week is ready; the captions for the other seven machines, the opening hours page and the leaflet come next (notes/2026-06-23-opening-week/START-HERE-FIRST.md)' : HEADLINES[i % HEADLINES.length], ...(body ? { body: body + '\n\n## Next steps\n1. Check the printer’s run 51369898144 and the page of the opening week\n2. Captions for the other seven\n' } : {}) })) });
+  pair('claude-code', here, 'Claude Code (desktop app)', [now - 3 * DAY, now - DAY, now - HOUR], LONG_TEXT);
+  pair('antigravity', there, 'Antigravity', [now - 6 * DAY]);
+  pair('antigravity', here, 'Antigravity', [now - 12 * DAY]);
+  pair('opencode', there, 'OpenCode', [now - 70 * DAY]);
+  oldNames().forEach((name, i) => pair(name, here, 'Claude Code', [now - (15 + i * 2) * DAY]));
+  return { rows: 4, names: 34 };
+}

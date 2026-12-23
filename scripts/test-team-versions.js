@@ -73,13 +73,15 @@ async function offDigest(root) {
   const { tasksPayload, orchestrationOverview } = await import(W.mod('src/brain/orchestration-view.js'));
   const D = 'work'; W.makeDomain(D);
   const out = []; const take = (x) => out.push(x);
+  // v4.24.0 adds two fields to the Tasks answer (every save name of a row, the names left out); every other byte is still v4.18.1's.
+  const added = (t) => JSON.parse(JSON.stringify(t, (k, v) => (k === 'names' || (k === 'excluded' && Array.isArray(v)) ? undefined : v)));
   const M = WS.machineId();
   for (const P of ['plain', 'app']) {
     await WS.createProject(D, P, {});
     take(await WS.saveProjectBriefText(D, P, `# ${P}\n\n## Goal\n\nBuild it.\n`));
     for (const sc of ['claude-code', 'codex']) take(await MCP.saveWorkingStateHandler({ domain: D, project: P, scope: sc, headline: `start ${sc}`, now_state: 'Now.', harness: sc }, STORAGE));
     take(await MCP.getProjectContextHandler({ domain: D, project: P, scope: 'codex' }, STORAGE));
-    take(await tasksPayload(D, P));
+    take(added(await tasksPayload(D, P)));
   }
   const P = 'app'; const O = `claude-code/${M}`; const A = `codex/${M}`;
   take(await WS.setOrchestration(D, P, { on: true, orchestrator: O, excluded: [], expect: 0 }));
@@ -93,7 +95,7 @@ async function offDigest(root) {
   // v4.20.0 (F58) adds one field to this answer; every other byte of it is still v4.18.1's.
   const { github, ...board } = await tasksPayload(D, P);
   if (!root) ok(JSON.stringify(github) === '{"ask":true}', 'control: the one field added since is `github`', github);
-  take(board);
+  take(added(board));
   take(await WS.readOrchestration(D, P));
   take((await orchestrationOverview({})).map((x) => [x.project, x.on, x.eligible, x.board]));
   take(await WS.setOrchestration(D, P, { on: false, expect: 1 }));
