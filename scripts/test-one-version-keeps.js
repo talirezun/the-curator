@@ -91,6 +91,14 @@ console.log('\n§3 a word or a door that said too little');
   ok(line(undefined).line === '8 checks, 8 clear' && line('mirror').line === '8 checks, 6 clear, 2 not run' && line('unreadable').line === '8 checks, 7 clear, 1 not run' && !line('unreadable').clear.includes('the page list'), '★ Health: a check that was not run is not clear', [line('mirror'), line('unreadable')]);
   ok(/checksLine\(free\.concat\(choices\), report\)/.test(functionSource(src('domains.js'), 'renderYourBrainHealth')), 'the page hands it the report');
 
+  // Pro's Home left open overnight: Home repaints once a minute, and the first repaint of a new day reads once.
+  const WM = await mod('home/work/model.js');
+  let looks = 0; const host = {};
+  const repaint = lift('home/work/page.js', ['renderWork'], { WM, ctx: null, host, paint: () => {}, data: { today: '2026-12-22' }, dayAsked: '', lookAgain: () => { looks++; } }, 'return (el) => { renderWork(el, {}); return (d) => { data = d; }; };');
+  const setData = repaint(host); repaint(host); repaint(host);
+  const first = looks; setData({ today: WM.dayOf(Date.now()) }); repaint(host);
+  ok(first === 1 && looks === 1, '★ Pro’s Home: a new day is read once, not at every repaint', [first, looks]);
+
   // What they read › Refresh: the panel is closed before the answer.
   const refresh = async (r, open) => {
     const said = []; const st = { kind: open ? 'documents' : null };

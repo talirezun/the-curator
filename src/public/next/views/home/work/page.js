@@ -9,7 +9,7 @@
 // (or a new day began, seen at one of Home's repaints). No timer, no polling; nothing is read while the window is hidden.
 
 import { openReader, currentMountToken } from '../../../app.js';
-import { button, iconButton, linkButton, infoTip } from '../../../shared/button.js';
+import { button, iconButton, infoTip } from '../../../shared/button.js';
 import { objectPage } from '../../../shared/object-page.js';
 import { segmented, wireSegmented, tabs, tabPanelAttrs, wireTabs } from '../../../shared/tabs.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes } from '../../../shared/listbox.js';
@@ -70,7 +70,7 @@ export function gridHtml(d, { allRows = false, now = Date.now() } = {}) {
 
 function saveHtml(s) {
   const read = s.full
-    ? linkButton({ label: 'Read it', id: 'wk-read-' + s.i, attrs: { 'data-wk-act': 'read', 'data-wk-i': s.i, 'aria-label': 'Read it: ' + s.title } })
+    ? button({ kind: 'quiet', size: 'sm', label: 'Read it', id: 'wk-read-' + s.i, attrs: { 'data-wk-act': 'read', 'data-wk-i': s.i, 'aria-label': 'Read it: ' + s.title } })
     : '<span class="wk-only">headline only</span>';
   return '<li class="wk-save' + (s.other ? ' is-other' : '') + '"><time>' + s.time + '</time><span class="wk-who" title="' + esc(s.who) + '">' + monoTile(s.mono) + '<span class="visually-hidden">' + esc(s.who) + '</span></span>'
     + row({ title: s.title, meta: s.project + (s.where ? ' · ' + s.where : ''), wrap: true, wrapMeta: true, control: read }) + '</li>';
