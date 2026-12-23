@@ -648,3 +648,22 @@ scripts/test-doors-{agents,others}.js, test-one-control-per-action.js (G1/G2/G7)
 test-setup-{four-harnesses,hardening}.js, test-bin-capability.js, test-skills-status.js, test-mcpb-*.js
 docs/multi-harness-architecture.md — the public technical model (channels, one writer per file, Setup)
 ```
+
+## v4.24.0 additions — Pro's pictures, one list of models, the kept token, signing
+
+```
+src/brain/all-projects.js + src/routes/all-projects.js : All projects (Pro), from readings that exist; nothing written
+src/brain/live-marks.js + public/next/shared/live-marks.js : three words asked every 5-10 s while a live picture is visible
+src/brain/model-choice.js, model-results.js(.json), openrouter-hosts.js, agreed-prices.js + src/routes/models.js : the one list of models, its test results, no-storage hosts, agreed prices
+public/next/shared/model-chooser.js, views/settings/{ai-tab,models-card}.js : the list drawn; Settings' AI tab
+public/next/shared/{agent-rows,agent-place,short-list}.js : one row per agent and computer; where an agent lives; short lists
+public/next/views/home/pictures/ : Pro's Home pictures (who works where, how knowledge moves)
+public/next/views/projects/pictures/ : a project's three tabs in Pro · views/projects/all/ : All projects
+src/brain/{shell-keys,drop-shell-keys,same-user}.js : keys of the shell left alone; is this press from my user account
+mcp/shared-label.js : a Shared Brain copy says whose words it holds
+desktop/signing/ : signing, ready and off (plan, signed config, build, dry run; not packed)
+scripts/check-signing.mjs, free-port.sh, model-test-round.mjs, model-round/{guard,world}.mjs
+scripts/test-{home-who,home-map,project-pictures,agent-rows,old-save-names,all-projects,live-marks,continue,first-ten,agent-proof,orchestrate-start,agent-place,short-list,cloud-token,edges-v4240,desktop-signing,model-choice,model-chooser,model-round,no-raw-hex}.js
+scripts/e2e-{all-projects,home-pictures,real-shape}.mjs, test-helpers/{squeezed,yaml-mini}.*
+```
+

@@ -20,6 +20,7 @@
 ```
 
 **Key priority:** `.curator-config.json` (Settings UI) takes precedence over `.env` for API keys.
+**A key that only stands in the shell is not used (v4.24.0).** `server.js` and `mcp/server.js` take `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` inherited from the shell (or Windows' user variables) out of their own environment before `.env` is read (`src/brain/shell-keys.js`); the shell is untouched. A developer who means to hand the app its keys that way sets `CURATOR_USE_SHELL_KEYS=1`. `CURATOR_SHELL_KEYS_LEFT` is internal (names only, so a restarted server can still say why).
 **LLM selection:** dispatch is still on `getActiveProvider()`, but **last-saved-wins is retired** (v3.45.0, "Option B"). Saving a key sets the active provider **only when nothing is active yet** — i.e. on the first key of a fresh install; after that the key is saved and the build lane does not move, and the save reports the deferral rather than performing it. **Choosing the build model is the writer from then on**: `POST /api-keys/build-model` sets both the model and, with it, the provider — one gesture, at the surface whose whole subject is what builds your knowledge. **Disconnecting the ACTIVE provider falls to the cheapest measured connected provider** (`clearApiKey` takes a `rank` and a `canActivate`, verifies the ranked proposal is the same SET before trusting it, and records `null` — the decision — when every candidate is refused, because an ABSENT field is what the legacy ladder re-infers from). Set **`ACTIVE_PROVIDER_DERIVED = false`** in [src/brain/config.js](../../src/brain/config.js) to restore last-saved-wins wholesale. `getProviderInfo()` in `llm.js` honours the resolved provider, falling back to whichever provider still has a usable key if the active one's key is missing. Gemini-first-if-both applies only to **legacy configs with no `activeProvider` field**. The cost is stated rather than hidden: a user pasting a key in order to SWITCH now needs one more click — taken knowingly, because the silent version moved the build lane and the bill without asking.
 **Default models:** pinned in `DEFAULTS` in [src/brain/llm.js](../../src/brain/llm.js) — currently `gemini-3.5-flash-lite` (since 2026-11-07; 2.5 retired) / `claude-haiku-4-5` (Haiku is the low-cost tier chosen to match Flash Lite's cost profile; opt into Sonnet with `LLM_MODEL` in `.env`). `claude-haiku-5-5` (added 2026-10-08, $0.10/$0.50 up to 100k prompt tokens, $0.50/$2.50 above) is cheaper and may build, but is deliberately NOT the default (the default moves only when it is retired). Its tiered price is charged per call through `priceUsageUsd` and estimated through `estimateCallRates` (`TIERED_PRICES` in `llm.js`). The Anthropic catalogue is the current generation and the one before it (Haiku 5.5/4.5, Sonnet 5.5/5, Opus 5.5/5); older ids are in `RETIRED_MODELS`, and a stored pick of one is moved forward at server start (`migrateRetiredModelSelections`, notes in `.curator-config.json` → `modelMigrationNotes`, served on `GET /api/config/model-retirement`, cleared by `POST /api/config/model-retirement/dismiss`). Full record: [docs/model-lifecycle.md](../model-lifecycle.md#the-anthropic-55-generation-and-tiered-pricing-2026-10-08).
 
@@ -45,6 +46,16 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites hit real
 
 # THE LIVE GITHUB CHECK FOR TEAM PROJECTS (a person runs it; two tokens, asked there, never in a chat; an empty private repository you delete after):
 node scripts/live-team-check.mjs        # who pushed? GitHub must name the real account. Run so far (2026-12-15): two organizations, two personal accounts (the last complete). Still unmeasured: a fine-grained token for the second person, a member with read only. A person runs it, never an agent; see CONTRIBUTING, "Testing Team projects"
+
+# SIGNING, ready and off (v4.24.0); how: desktop/signing/README.md
+node scripts/check-signing.mjs --mac "<The Curator.app>"          # what Apple would refuse in a BUILT app (also --dmg, --win); reads only
+node scripts/run-tests.js test-desktop-signing.js                  # the pure judging and the signing plan
+
+# THE TEST ROUND FOR MODELS (v4.24.0). COSTS MONEY with --run; without it, a plan. Hard limit $10 per round id, ledger ~/.curator-model-round/
+node scripts/model-test-round.mjs
+
+# FREE THE APP'S PORT, ending only this install's own server (v4.24.0; the Mac launcher uses it)
+bash scripts/free-port.sh 3333 "$PWD"
 
 # THE PHONE AND WEB SERVER BUNDLE (v4.21.0):
 node scripts/build-cloud.mjs            # builds cloud/dist/worker.mjs from cloud/worker + mcp/tools (committed; no app version embedded)

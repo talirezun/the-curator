@@ -52,7 +52,7 @@ export function readTabHtml(m) {
   return '<section aria-labelledby="prj-read-h">' + head + (p.overLine ? notice({ tone: 'attention', title: 'The start does not fit this window.', line: p.overLine }) : '')
     + '<div class="prj-card pp-read"><div class="pp-read-main"><div><h3 class="pp-h">Always read, at the start</h3><div class="pp-parts">' + parts + '</div>' + (needed ? '<h3 class="pp-h">Only when needed</h3><div class="pp-parts">' + needed + '</div>' : '') + '</div>' + mem + '</div>'
     + (quiet ? '<p class="prj-sub pp-read-q">' + esc(quiet) + '</p>' : '')
-    + '<div class="pp-foot"><span class="prj-sub">Memory size</span>' + segmented({ id: 'prj-window', label: 'An agent’s memory, in tokens', items: sizes.map((c) => ({ id: c.id, label: c.label })), active: String(p.windowTokens) })
+    + '<div class="pp-foot"><span class="prj-sub">Context window</span>' + segmented({ id: 'prj-window', label: 'Context window, in tokens', items: sizes.map((c) => ({ id: c.id, label: c.label })), active: String(p.windowTokens) })
     + (m.readonly ? '' : button({ kind: 'quiet', size: 'sm', label: CHANGE_WINDOW, id: 'prj-read-budget', attrs: { 'data-prj-part': 'budget' } })
       + '<span class="pp-foot-r">' + button({ kind: 'secondary', size: 'sm', label: 'Edit the brief', id: 'prj-read-brief', attrs: { 'data-prj-part': 'brief-edit' } }) + button({ kind: 'secondary', size: 'sm', label: 'Add a document…', id: 'prj-read-doc', attrs: { 'data-prj-part': 'doc-add' } }) + button({ kind: 'secondary', size: 'sm', label: 'Add a brain…', id: 'prj-read-brain', attrs: { 'data-prj-part': 'brain-add' } }) + '</span>') + '</div></div></section>';
 }

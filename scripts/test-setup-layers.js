@@ -96,7 +96,9 @@ section('§3 the number');
 
 section('§4 the pages');
 {
-  const left = eye(page(screen('team', 'left')));
+  // The first run of the fixture was minutes ago: just after midnight that is rightly "Yesterday" (red once, 2026-12-24 00:00).
+  const justPastMidnight = new Date().getHours() === 0 && new Date().getMinutes() < 30;
+  const left = eye(page(screen('team', 'left'))).replace(justPastMidnight ? 'Codex connected Yesterday' : /$^/, 'Codex connected Today');
   ok(/What is left Needs you engine-sim · agent instructions CLAUDE\.md has no Curator section, so Claude Code \(terminal\) doesn’t know to read this project\. Update… You see every change before anything is written\. Shared Brain · Platform team GitHub refused its token 2 hr ago Replace… When you have time exhibit-site · agent instructions Update available Update… Recent changes Codex connected Today, \d\d:\d\d Undo field-guide · agent instructions updated Yesterday, 09:12 Undo/.test(left), 'picture 01', left);
   const gh = eye(page(screen('team', 'backup')));
   ok(/^GitHub and your computers Open Backup › Studio Mac and 2 other computers Last backup 8 min ago · Travel MacBook and Mac mini · Rename › Add another computer… Keep your computers in step .*Turn off GitHub access Backup reads and writes 8 months left Replace…/.test(gh) && /Tokens stay on this computer\. Your other computers have their own\. GitHub token details [^]*checked/.test(gh), 'picture 02', gh);

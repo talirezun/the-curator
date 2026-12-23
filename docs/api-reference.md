@@ -7072,8 +7072,8 @@ never hold a token or Cloudflare's own text.
 | Route | Body | Answer |
 |---|---|---|
 | `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, appOlder (the server is newer than this copy: its pairing and update are refused `app-older`), adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
-| `POST /deploy` | `{ token, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address, checks it and sends the index. `{ ok, address, steps }` (a step has `tries`, `asking` and, while the old server still answers, `switching`; `pending: true` with `words` and `fix`: sent, not switched over after 4 minutes, no error; a failure carries `clean` or `left` and `worker`). The Cloudflare token is used for this call and not kept |
-| `POST /update` | `{ token }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent. `pending` as for `/deploy` |
+| `POST /deploy` | `{ token, keep?, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address, checks it and sends the index. `{ ok, address, steps }` (a step has `tries`, `asking` and, while the old server still answers, `switching`; `pending: true` with `words` and `fix`: sent, not switched over after 4 minutes, no error; a failure carries `clean` or `left` and `worker`). The Cloudflare token is used for this call and not kept |
+| `POST /update` | `{ token?, keep? }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent. `pending` as for `/deploy` |
 | `POST /remove` | `{ token }` | Deletes the Worker, its KV, the `curator-cloud` branch and this computer's `refs/curator-cloud/*`, then forgets locally. A partial removal is **207** `remove-partial` with `effects: [{ id, done }]` |
 | `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, switching (the version sent within the hour is not the one that answered; no update is offered), asOf, lastAskedAt, updateAvailable, signInsClosed, apps (null: an older server), codeActive, … }` (`signInsClosed`: the server's 30 new sign-ins a day are used up; a pairing code opens them again). Called when the person opens the row; there is no timer |
 | `POST /pairing-code` | `{ timeZone? }` (an IANA zone, else 400) | `{ ok, code: "8 digits", expiresAt }`; the zone sets the server's "as of backup HH:MM" |
@@ -8658,3 +8658,24 @@ item }`; DELETE `{ key }` → `{ ok }`. Keys: `you:<domain>:health-choices`,
 `not-snoozable` (a Backup need, a Team's brain send, a failure, refusal or
 cost, "Saves under another name", "Not connected", any other key); 400
 `invalid-body`; 409 `too-many` (200 live entries).
+
+## v4.24.0 routes
+
+All reads refuse a declared cross-site request (`sameSiteOnly`); no answer holds a key or token.
+
+| Route | What |
+|---|---|
+| `GET /api/all-projects?since=<ISO>` | All projects (Pro): projects, tasks, who has them, last sign of life; `missing` names what could not be read. Only `since` is accepted |
+| `GET /api/presence/marks` | `{ ok, asks, writes, job, running, sentAt }`: words to compare, never to read |
+| `GET /api/work` | gains `since=<ISO>` and answers `since: { from, rows (at most 5, one per project), more }` |
+| `GET /api/models?domain=&ask=<provider>\|<id>` | The one list of models for Settings, Ask and Add. Reads only |
+| `POST /api/models/agree-price` | `{ id, input, output }` (dollars per million); 409 when the price moved again. `POST /api/config/api-keys/planning-model` is gone |
+| `GET /api/continue/:domain/:project` | The "Continue…" panel's facts and a ticket (15 minutes) |
+| `POST /api/continue/:domain/:project/open` | `{ agent, what, own?, ticket }`, own Origin required; no link, folder or text is accepted |
+| `GET /api/agent-proof?harness=<id>&since=<ISO>` | Did this agent read the brain since then |
+| `GET /api/cloud/status` | gains `tokenKept: { since } \| null`, `updatesOn`, `updatesOnName` |
+| `POST /api/cloud/deploy`, `/update`, `/remove` | `/update` and `/remove` without `token` use the kept one (409 `cf-none-kept`); `keep` (deploy, update) says whether to keep a pasted one; answers gain `tokenKept`, a refusal of the kept token `keptEnded: true`; Remove may answer 403 `cf-paste-needed`, 409 `cf-record-moved` |
+| `POST /api/cloud/forget-token` | `{}`: deletes the kept token |
+| `GET /api/setup/connect/overview` | gains `places` (window or terminal per agent) |
+| `GET /api/memory/:domain/:project/tasks` | `agents` is one row per agent and computer, with `names`; on: `orchestration.excluded` takes any existing `<scope>/<machine>`, up to 512 |
+

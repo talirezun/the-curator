@@ -679,7 +679,7 @@ As of v3.1.0, `mcp/storage/local.js` imports `getCuratorConfigFile()` and `getDe
 
 `paths.js` exports one accessor per user-data file — `getCuratorConfigFile()`, `getSyncConfigFile()`, `getSyncGitDir()`, `getSharedBrainConfigFile()`, `getDefaultDomainsDir()` — each a thin `userDataPath(...)` join, each previously a `path.join(PROJECT_ROOT, <name>)` computed independently inside `config.js`, `sync.js`, and `sharedbrain-config.js`. In a repo install every one of these resolves to the exact same absolute string as before.
 
-`getCredentialFiles()` returns the five files that must be owner-only (0600) as `{rel, abs}` pairs — `.curator-config.json`, `.sync-config.json`, `.sharedbrain-config.json`, `.env` (anchored to `APP_ROOT`, since it's a developer file that lives with the source, not user data), and `.knowledge-git/config` (git embeds the Backup PAT in the remote URL there) — followed (v4.1.2) by every kept copy of a damaged settings file that exists (`.curator-config.json.unreadable-*`, `.sharedbrain-config.json.unreadable-*`: byte copies, so they hold the same keys). This single list now backs **both** the startup `chmod` sweep in `src/server.js` and the System Check credential-permission probe in `src/brain/diagnostics.js` — previously two independently-maintained lists that had to be kept in step by hand.
+`getCredentialFiles()` returns the seven fixed files that must be owner-only (0600) as `{rel, abs}` pairs — `.curator-config.json`, `.sync-config.json`, `.sharedbrain-config.json`, `.cloud-admin.json`, `.cloud-token.json`, `.env` (anchored to `APP_ROOT`, since it's a developer file that lives with the source, not user data), and `.knowledge-git/config` (git embeds the Backup PAT in the remote URL there) — followed (v4.1.2) by every kept copy of a damaged settings file that exists (`.curator-config.json.unreadable-*`, `.sharedbrain-config.json.unreadable-*`: byte copies, so they hold the same keys). This single list now backs **both** the startup `chmod` sweep in `src/server.js` and the System Check credential-permission probe in `src/brain/diagnostics.js` — previously two independently-maintained lists that had to be kept in step by hand.
 
 ### The migration seam (not yet wired to anything)
 
@@ -965,6 +965,7 @@ The state here changed twice in one day, so read it as three separate facts rath
 
 - **Ad-hoc signed, deliberately, and that is not the same as unsigned.** `mac.identity: null` is set on purpose — without it, electron-builder auto-discovers any identity in the developer's own keychain and silently produces a locally-signed artifact that works on exactly one Mac. But `identity: null` makes electron-builder **skip signing entirely**, which leaves Electron's linker-signed stub declaring resources the bundle does not have: `Sealed Resources=none`, `codesign --verify --deep --strict` **failing**, and macOS showing *"The Curator is damaged and can't be opened"* — a Gatekeeper class with **no Open Anyway button at all**, whose only escape is a terminal `xattr` command. `desktop/lib/adhoc-sign.mjs`, run from the `afterPack` hook, therefore produces a real ad-hoc signature: `Sealed Resources version=2 rules=13 files=5563`, verify exit 0, and `syspolicy_check` down to **one** fatal finding (notarization) instead of two. **A valid signature and a working app are different claims and no static check separates them** — the first hardened attempt passed `--verify --deep --strict` and still died at dyld time on `Library not loaded: @rpath/Electron Framework`.
 - **`hardenedRuntime: true`, an entitlements file, and four `NS*UsageDescription` strings are present and entirely inert**, because electron-builder skips signing and `adhoc-sign.mjs` omits `--options runtime`. `assertAdhocOnly` **refuses the build** if that flag ever appears, having measured exactly the dyld failure above. Hardened runtime must return when Developer ID signing lands, because notarization requires it — this is a temporary inversion recorded as one, not a setting.
+- **The signed build is ready beside it (v4.24.0), and off:** `desktop/signing/` with hardened runtime and `allow-jit` alone; it switches on when the certificate secrets exist (`desktop/signing/README.md`).
 - **No notarization.** Requires paid Apple Developer enrolment; there is no `afterSign` hook. A first launch still needs the Privacy & Security exception. **Which dialog macOS actually shows has never been observed** — it is inferred from the signature state.
 - **Auto-update exists, and it is not `electron-updater`.** `electron-updater` is not installed and not wired; `publish: null`. That is not a gap to close later by configuration: `MacUpdater` drives Squirrel.Mac, which validates each download against the **running** app's designated requirement — and for an ad-hoc signature `codesign` derives that from the code-directory hash of that exact build, so every genuine update fails deterministically, inside Electron's own binary where no config reaches. The app instead downloads, verifies and swaps itself through `desktop/lib/update-{plan,release,engine}.js`, exposed as the `prepareUpdate` / `installUpdate` hooks. Full reasoning: [desktop-app-decisions.md § D16](desktop-app-decisions.md#d16--the-app-updates-itself-and-electron-updater-cannot-be-the-mechanism).
 - **Version identity is enforced at pack time.** `npm run dist` reads the **root** manifest and injects `--config.extraMetadata.version`; the CI workflow injects the git tag instead. `desktop/package.json` stays at `0.0.0` as a permanent sentinel rather than a number anyone maintains. `desktop/lib/after-pack.mjs` then reads the packed `Info.plist` **back off disk** and throws on disagreement, so a wrong version cannot produce a `.dmg` at all — verified by building with an injected `9.9.9`, which is refused. This exists because `v3.30.0` shipped assets named `TheCurator-3.30.0-*` around a bundle reporting `0.0.0`.
@@ -2441,7 +2442,7 @@ The full format, its limits and measurements are in [docs/dev/cloud-index.md](de
 
 ### Deploy, update, remove
 
-`cloud-deploy.js` speaks the Cloudflare API with the token the person pastes; the token lives only in that call's closure and is never stored, logged or returned.
+`cloud-deploy.js` speaks the Cloudflare API with the token the person pastes, or with the one this computer keeps (v4.24.0, only with their yes, `.cloud-token.json`); it is never logged or returned.
 
 | Step | Call | Permission |
 |---|---|---|
@@ -2464,7 +2465,7 @@ The token page is pre-filled by URL (`CF_TOKEN_LINK`: `permissionGroupKeys` for 
 | Admin secret | `.cloud-admin.json` in user data (`paths.js getCloudAdminSecretPath`), 0600, atomic, in `getCredentialFiles()` and Backup's credential names | This computer only. Pairing codes and sign-out work where it is; **Update** from another computer makes a new one there |
 | Publish record | `cloud-published.json` in user data | This computer only (Home's "as of backup") |
 | GitHub read token | `.curator-config.json` key `cloudReadToken` (GitHub access row `phone`) | This computer only; sent to the server as a secret |
-| Cloudflare token | nowhere | — |
+| Cloudflare token | `.cloud-token.json` in user data (`paths.js getCloudTokenPath`), 0600, atomic, bound to its server and account; only with the person's yes (v4.24.0) | This computer only; refused by Backup. The synced settings name the computer that keeps one (`updatesOn`, no secret) |
 
 A damaged settings file of ours or a damaged `.curator-config.json` refuses every write and every mutating route with `config_unreadable` (409).
 
@@ -2476,7 +2477,7 @@ A cross-domain search on a large brain costs a cold isolate about 26 to 30 ms CP
 
 - The address is public; nothing answers without an OAuth grant, and a grant needs a pairing code shown only on the computer holding the admin secret.
 - The server can only read: no write tool, a read-only token scoped to one repository, an allow-listed path chokepoint. Prompt injection in a page can make an AI say something, never change something.
-- Tokens: the GitHub read token only in the Worker's secrets and this computer's config; the Cloudflare token never stored; neither ever in a page, an address, a log or an answer (`test-cloud-deploy`, `test-phone-flow` scan every answer and printed line).
+- Tokens: the GitHub read token only in the Worker's secrets and this computer's config; the Cloudflare token only in a 0600 file of this computer, if the person lets it; neither ever in a page, an address, a log or an answer (`test-cloud-deploy`, `test-phone-flow` scan every answer and printed line).
 - Routes under `/api/cloud` sit behind the app's cross-origin and Host-header guards like every other route.
 
 ### Limits (the free plan: 10 ms CPU and 50 subrequests per call)
@@ -2488,6 +2489,18 @@ A cross-domain search on a large brain costs a cold isolate about 26 to 30 ms CP
 ### Tests
 
 `test-cloud-index.js`, `test-cloud-publish.js`, `test-cloud-worker.js` (the BUILT dist in Node, with the real OAuth flow), `test-cloud-parity.js`, `test-cloud-deploy.js`, `test-phone-flow.js`, all OFFLINE.
+
+## v4.24.0: Pro's pictures, one list of models, Continue…
+
+- **Readings, not new readers.** `GET /api/all-projects?since=` (`src/brain/all-projects.js`) composes the tasks of the project page, the save history of Pro's Home and the kept presence reading. `GET /api/presence/marks` (`src/brain/live-marks.js`) answers three words to compare (usage log size and time, the write epoch, the sync-job counter): no file opened, no process. `shared/live-marks.js` asks it every 5 s, at most 10 s apart, only while a live picture of Pro is on screen and the window visible.
+- **Models.** `GET /api/models` (`src/brain/model-choice.js`, reads only) is the one list behind Settings, Ask and Add; `POST /api/models/agree-price` records a raised OpenRouter price the person agreed to (`src/brain/agreed-prices.js`). Choosing still goes through `POST /api/config/api-keys/build-model`; Ask's pick lives in the browser.
+- **Continue…** `GET /api/continue/:domain/:project` gives the panel's facts and a ticket; `POST …/open` hands a link from the closed table (`src/brain/agent-links.js`) to the vendor's program. It ships off (`OPEN_WITH_WORDS`).
+- **Proof after connecting.** `GET /api/agent-proof?harness&since` reads the usage log; nothing written.
+- **Frames.** Every reply carries `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+
+Decisions and their reasons: [dev/decisions-app.md](dev/decisions-app.md#v4240-pro-has-the-pictures-back-and-the-app-is-ready-for-everybody).
+
+---
 
 ## The neutral command (`bin/curator.js`, `src/cli/**`) — v3.63.0
 
@@ -2691,7 +2704,7 @@ Single source of truth for where user data lives. See [Where user data lives](#w
 | `isBundleInstall()` / `isRepoInstall()` | Positive bundle detection (`BUNDLE_MARKER_FILE` present, or `APP_ROOT` sits inside a `*.app/Contents` path). `isRepoInstall()` is `!isBundleInstall()` — unknown layouts default to repo. |
 | `getAppSupportDir()` | The macOS Application Support path bundle mode would use, independent of which mode is actually active. |
 | `getCuratorConfigFile()`, `getSyncConfigFile()`, `getSyncGitDir()`, `getSharedBrainConfigFile()`, `getDefaultDomainsDir()` | Named user-data locations — each a thin `userDataPath(...)` join. Call these per-use; don't snapshot into a module-level `const` (defeats both test seams for anything imported before they're set). |
-| `getCredentialFiles()` | The 5 files that must be 0600, as `{rel, abs}` pairs, plus (v4.1.2) each existing `<settings file>.unreadable-*` kept copy. Shared by the `server.js` startup chmod sweep and the `diagnostics.js` System Check probe. |
+| `getCredentialFiles()` | The 7 files that must be 0600, as `{rel, abs}` pairs, plus (v4.1.2) each existing `<settings file>.unreadable-*` kept copy. Shared by the `server.js` startup chmod sweep and the `diagnostics.js` System Check probe. |
 | `userDataDirExists()` | True only if the path exists **and** is a real directory (a regular file there is not "exists"). |
 | `getUserDataDirState()` | `'ready' \| 'empty' \| 'missing' \| 'blocked'` — the seam a future first-launch migration will key off. Not yet called anywhere in v3.1.0. |
 | `__setUserDataDirOverride(dir)` | Test-only, in-process. Pass `null` to clear. |
