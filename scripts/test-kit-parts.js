@@ -263,7 +263,7 @@ section('§5  TABS and SEGMENTED');
   const kept = bar.querySelectorAll('[role="tab"]');
   ok(patchTabs(bar, { id: 'l', items: [{ ...LIVE[0], state: 'just now' }, { ...LIVE[1], need: 0 }] }) === true && bar.querySelectorAll('[role="tab"]').every((t, i) => t === kept[i])
     && kept[0].querySelector('.kit-tab-state').textContent === 'just now' && !kept[1].querySelector('.kit-count-need') && kept[0].getAttribute('aria-selected') === 'true', 'patchTabs: a new state, a need that is gone; the same nodes, the same tab chosen');
-  ok(patchTabs(bar, { id: 'l', items: LIVE.slice(0, 1) }) === false && patchTabs(bar, { id: 'l', items: [LIVE[1], LIVE[0]] }) === false && patchTabs(bar, { id: 'zz', items: LIVE }) === false, 'patchTabs refuses other tabs: the caller paints the strip again');
+  ok(patchTabs(bar, { id: 'l', items: LIVE.slice(0, 1) }) === false && patchTabs(bar, { id: 'l', items: [LIVE[1], LIVE[0]] }) === false && patchTabs(bar, { id: 'zz', items: LIVE }) === false && patchTabs(bar, { id: 'l', items: LIVE.map(({ id, label }) => ({ id, label })) }) === false, 'patchTabs refuses other tabs: the caller paints the strip again');
   const changes = [];
   wireTabs(strip, (id) => changes.push(id));
   const key = (el, k) => el.dispatch('keydown', { key: k });
