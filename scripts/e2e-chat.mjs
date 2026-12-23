@@ -304,6 +304,37 @@ try {
   step('the empty state: ONE sentence and an example question', await page.evaluate(() =>
     /^Ask your Early Computing pages anything \(23 pages\)\. Each answer numbers the pages it cites/.test(document.getElementById('chat-empty-lede').textContent) && !!document.querySelector('[data-chat-example]')),
   await page.evaluate(() => document.getElementById('chat-empty-lede').textContent));
+  // ── Ask with nothing typed: the box says it waits, and nothing is sent ──
+  {
+    const look = () => page.evaluate((b, t) => { const x = document.querySelector(b); const i = document.getElementById(t); const c = getComputedStyle(x); const r = x.getBoundingClientRect(); const l = document.getElementById('kit-copy-live');
+    return { focus: document.activeElement === i, words: i.placeholder, border: c.borderTopColor, ring: c.boxShadow, ink: getComputedStyle(i, '::placeholder').color, at: [r.top - x.parentElement.getBoundingClientRect().top, r.width, r.height, x.querySelector('.btn-primary').getBoundingClientRect().top - r.top].map(Math.round).join(), said: l ? l.textContent : '' }; }, '#chat-composer', 'chat-input');
+    await page.evaluate(() => { window.__posts = 0; const f = window.fetch; window.fetch = (u, o) => { if (o && o.method === 'POST') window.__posts++; return f(u, o); }; });
+    const W = 'Type your question, then press Ask';
+    const waits = (was, n) => n.focus && n.words === W && n.border !== was.border && n.ring !== was.ring && n.ink !== was.ink && n.at === was.at && n.said === W + '.';
+    for (const t of ['light', 'dark']) for (const [w, hh] of [[1360, 1000], [375, 812]]) {
+      await setTheme(t); await page.setViewport(w, hh, 1); await delay(700);
+      await page.evaluate((x) => { const i = document.getElementById(x); i.scrollIntoView({ block: 'center' }); i.focus(); }, 'chat-input'); await delay(400);
+      const was = await look();
+      const asks = await page.evaluate(() => window.__posts);
+      await press('#chat-send-btn'); await delay(500);
+      const one = await look(); await shot('waits-' + w + '-' + t);
+      step('★ ' + w + ' px, ' + t + ': Ask with nothing typed: the box says what it waits for, in place, and nothing is asked', waits(was, one) && await page.evaluate(() => window.__posts) === asks, JSON.stringify({ was, one }));
+      await page.evaluate(() => { const l = document.getElementById('kit-copy-live'); if (l) l.textContent = ''; });
+      await press('#chat-send-btn'); await delay(500);
+      step('…a second press answers the same', waits(was, await look()), JSON.stringify(await look()));
+      await page.evaluate((x) => document.getElementById(x).blur(), 'chat-input'); await delay(400);
+      const left = await look();
+      step('…leaving the box puts its usual words back', left.words === was.words && left.ring !== one.ring, JSON.stringify(left));
+      await page.evaluate((x) => { const l = document.getElementById('kit-copy-live'); if (l) l.textContent = ''; document.getElementById(x).focus(); }, 'chat-input'); for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 2 }); await delay(500);
+      step('…and the keyboard answers the same', waits(was, await look()), JSON.stringify(await look()));
+      await page.send('Input.insertText', { text: 'W' }); await delay(400);
+      const typed = await look();
+      step('…the first letter ends it', typed.words === was.words && typed.border === was.border, JSON.stringify(typed));
+      await page.evaluate((x) => { const i = document.getElementById(x); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }, 'chat-input');
+    }
+    await setTheme('dark'); await page.setViewport(1360, 1000, 1); await delay(500);
+  }
+
   await press('[data-chat-example]');
   step('the example fills the composer and focus goes there', await page.evaluate(() => document.activeElement.id === 'chat-input' && /main ideas/.test(document.getElementById('chat-input').value)));
   step('the composer: the text box, the domain, Options (shut) and Ask', await page.evaluate(() =>

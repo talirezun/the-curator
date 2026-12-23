@@ -246,6 +246,39 @@ try {
     step('the waiting changes are said once, with the ONE Back up now', b.n === 1 && b.t === 1, JSON.stringify(b));
   }
 
+  // ── Ask with nothing typed: the box says it waits, and nothing is sent ──
+  {
+    const look = () => page.evaluate((b, t) => { const x = document.querySelector(b); const i = document.getElementById(t); const c = getComputedStyle(x); const r = x.getBoundingClientRect(); const l = document.getElementById('kit-copy-live');
+    return { focus: document.activeElement === i, words: i.placeholder, border: c.borderTopColor, ring: c.boxShadow, ink: getComputedStyle(i, '::placeholder').color, at: [r.top - x.parentElement.getBoundingClientRect().top, r.width, r.height, x.querySelector('.btn-primary').getBoundingClientRect().top - r.top].map(Math.round).join(), said: l ? l.textContent : '' }; }, '#hm-askbox', 'hm-ask-text');
+    const W = 'Type your question, then press Ask';
+    const waits = (was, n) => n.focus && n.words === W && n.border !== was.border && n.ring !== was.ring && n.ink !== was.ink && n.at === was.at && n.said === W + '.';
+    for (const t of ['light', 'dark']) for (const [w, hh] of [[1440, 1000], [375, 812]]) {
+      await page.evaluate((x) => document.documentElement.setAttribute('data-theme', x), t); await page.setViewport(w, hh, 1); await delay(700);
+      await page.evaluate((x) => { const i = document.getElementById(x); i.scrollIntoView({ block: 'center' }); i.focus(); }, 'hm-ask-text'); await delay(400);
+      const was = await look(); let now = null;
+      const asks = await page.evaluate(() => window.__asked.length);
+      await pressAt('#hm-ask'); await delay(500);
+      const one = await look(); await shot('waits-' + w + '-' + t);
+      step('★ ' + w + ' px, ' + t + ': Ask with nothing typed: the box says what it waits for, in place, and nothing is asked', waits(was, one) && await page.evaluate(() => window.__asked.length) === asks, JSON.stringify({ was, one }));
+      await page.evaluate(() => { const l = document.getElementById('kit-copy-live'); if (l) l.textContent = ''; });
+      await pressAt('#hm-ask'); await delay(500);
+      step('…a second press answers the same', waits(was, now = await look()), JSON.stringify({ was, now }));
+      await page.evaluate(() => { window.__reads = 0; const f = window.fetch; window.fetch = (u, o) => f(u, o).then((r) => { if (/\/api\/presence/.test(String(u))) window.__reads++; return r; }); document.dispatchEvent(new CustomEvent('curator:changed')); });
+      await until('Home to read again', () => window.__reads > 0); await delay(1500);
+      step('★ …and it stands while Home reads again', waits(was, now = await look()), JSON.stringify({ was, now }));
+      await page.evaluate((x) => document.getElementById(x).blur(), 'hm-ask-text'); await delay(400);
+      const left = await look();
+      step('…leaving the box puts its usual words back', left.words === was.words && left.ring !== one.ring, JSON.stringify(left));
+      await page.evaluate((x) => { const l = document.getElementById('kit-copy-live'); if (l) l.textContent = ''; document.getElementById(x).focus(); }, 'hm-ask-text'); await key('Enter', 'Enter', 13, 2); await delay(500);
+      step('…and the keyboard answers the same', waits(was, now = await look()), JSON.stringify({ was, now }));
+      await page.send('Input.insertText', { text: 'W' }); await delay(400);
+      const typed = await look();
+      step('…the first letter ends it', typed.words === was.words && typed.border === was.border, JSON.stringify(typed));
+      await page.evaluate((x) => { const i = document.getElementById(x); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); }, 'hm-ask-text');
+    }
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light')); await page.setViewport(1440, 1000, 1); await delay(500);
+  }
+
   // ── the ask box ──
   {
     await pressAt('#hm-ask');

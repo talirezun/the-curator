@@ -90,13 +90,15 @@ function liveRegion() {
   return el;
 }
 
-function announce(ok) {
+/** Say one line to a screen reader (the app's one hidden status line). */
+export function say(words) {
   const el = liveRegion();
   if (!el) return;
   // A new text node each time, so the same words are said again on a second press.
   el.textContent = '';
-  setTimeout(() => { el.textContent = ok ? COPY_SAID.ok : COPY_SAID.failed; }, 30);
+  setTimeout(() => { el.textContent = words; }, 30);
 }
+const announce = (ok) => say(ok ? COPY_SAID.ok : COPY_SAID.failed);
 
 /** Wrap a plain button's label in the two-label face, once. */
 function ensureFace(btn) {

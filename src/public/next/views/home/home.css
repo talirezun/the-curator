@@ -77,6 +77,9 @@
 /* The box itself shows the focus (its border and lift), never a second ring inside it. */
 .hm-ask-text:focus, .hm-ask-text:focus-visible { outline: none; box-shadow: none; }
 .hm-ask-text::placeholder { color: var(--text-3); opacity: 1; }
+/* Ask pressed with nothing typed (shared/empty-ask.js): the box says it waits for the question. */
+.hm-ask:has([data-waits]) { border-color: var(--accent); box-shadow: var(--ring-focus); }
+.hm-ask-text[data-waits]::placeholder { color: var(--accent-text); }
 .hm-ask-bar { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-4); }
 .hm-ask-in { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; padding-left: var(--space-5); border: 1px solid var(--border-strong); border-radius: var(--radius-full); }
 .hm-ask-in .lb-btn { height: var(--control-sm); padding-left: var(--space-3); border: 0; border-radius: var(--radius-full); background: transparent; }

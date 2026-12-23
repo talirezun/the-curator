@@ -44,6 +44,7 @@ import { renderViewHeader, renderReadoutGroup } from '../shared/text.js';
 import { explainerHtml } from '../shared/explainer.js';
 import { renderMarkdown } from '../shared/markdown.js';
 import { writeClipboard } from '../shared/copy.js';
+import { waitForQuestion } from '../shared/empty-ask.js';
 // v3.72.0 (P2 + P3): the answer renderer — numbered inline citation markers
 // and ONE Sources list under the answer, in the page-type channel. Replaces
 // the raw `[source:]` path tags AND the title-chip row that repeated them.
@@ -2130,7 +2131,8 @@ async function sendCurrentMessage() {
   const ta = document.getElementById('chat-input');
   if (!ta || state.sending) return;
   const text = ta.value.trim();
-  if (!text || !state.activeDomain) return;
+  if (!state.activeDomain) return;
+  if (!text) { waitForQuestion(ta); return; }
   // CN-24 (amendment 5): with pages selected on the map the ask reads exactly
   // them — and is sent only from the ONE priced button's state: while the plan
   // for this selection and this instruction is pending, over 200 pages, or

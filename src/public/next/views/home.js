@@ -40,6 +40,7 @@ import { drawerContent } from '../shared/drawer.js';
 import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
+import { waitForQuestion } from '../shared/empty-ask.js';
 import { renderListboxHtml, mountListbox, isListboxOpen, closeAllListboxes } from '../shared/listbox.js';
 import { onSetupOverview, setupOverview, setupLeftNow, setupTold, refreshSetup, SETUP_CHANGED } from './setup/wire.js';
 import { CHANGED } from '../shared/changed.js';
@@ -380,7 +381,7 @@ function askNow() {
   const a = homeCache ? askModel(homeCache) : null;
   if (!text || !a) { navigate('chat'); return; }
   const q = text.value.trim();
-  if (!q) { text.focus(); return; }
+  if (!q) { waitForQuestion(text); return; }
   draft = '';
   requestChatScope(a.slug, { ask: q, price: askPrice });
   navigate('chat');

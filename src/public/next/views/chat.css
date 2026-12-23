@@ -964,6 +964,9 @@
 .chat-input:focus,
 .chat-input:focus-visible { outline: none; box-shadow: none; }
 .chat-input::placeholder { color: var(--text-3); }
+/* Ask pressed with nothing typed (shared/empty-ask.js): the box says it waits for the question. */
+.chat-composer:has([data-waits]) { border-color: var(--accent); box-shadow: var(--ring-focus); }
+.chat-input[data-waits]::placeholder { color: var(--accent-text); }
 /* Disabled while a send is in flight. Gains `cursor: not-allowed` with the
    rest of the tree: a textarea's default text cursor over a field that
    refuses input says nothing about why it refuses. */
