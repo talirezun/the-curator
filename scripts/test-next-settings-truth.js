@@ -149,7 +149,7 @@ section('§4. The Verify confirm re-reads its model; old check results say they 
   ok(/Checked before your last provider, key or model change/.test(stale),
     '★ after a key / provider / model change the old rows SAY they predate it');
   const tab = readFileSync(new URL('../src/public/next/views/settings/ai-tab.js', import.meta.url), 'utf8');
-  ok(/keysChanged: markSystemCheckStale/.test(settings) && (tab.match(/h\.keysChanged\(\)/g) || []).length === 3, 'a key action, a picked model and a taken suggestion each mark the check stale (views/settings/ai-tab.js)');
+  ok(/keysChanged: markSystemCheckStale/.test(settings) && (tab.match(/h\.keysChanged\(\)/g) || []).length === 4, 'a key action, a picked model, a taken suggestion and a press in a model’s notice each mark the check stale (views/settings/ai-tab.js)');
 }
 
 // ─────────────────────────────────────────────────────────────────────────

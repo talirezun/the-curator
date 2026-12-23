@@ -580,7 +580,8 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
         : `${name}: nothing but the lede and its ⓘ fold sits between each heading and its body`);
   }
   // v3.89.0: 8 → 6 for the same reason.
-  ok(gapsSeen >= 3, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
+  // v4.24.0: 2. The AI tab has its own parts (settings/ai-tab.js), the folder lives in Setup.
+  ok(gapsSeen >= 2, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
 
   // POSITIVE CONTROL. A detector that can never say "loose" is the same green
   // as a clean page. Inject the exact shape the rule forbids — a bare
@@ -589,7 +590,7 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
   // two Shared Brain surfaces used for precisely this, so it is the shape a
   // regression would actually take.
   {
-    const clean = run('renderHealthLimits', baseState());
+    const clean = run('renderGeneral', baseState());
     ok(looseInGap(blockGaps(clean)[0]) === '', 'CONTROL: the real block reads clean…');
     const dirty = clean.replace('<div class="settings-block-body">',
       '<p class="settings-hint-text">A sentence nobody decided to put anywhere.</p><div class="settings-block-body">');

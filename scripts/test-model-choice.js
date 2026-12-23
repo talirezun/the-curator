@@ -344,7 +344,7 @@ console.log('§7b a test that everybody passes ranks nobody');
   T.models['a/old2'] = { version: null }; T.models['a/small'] = { version: 'a/small-20260901', build: { round: 'easy', failed: '3 of 9 test plans could not be used' }, ask: { round: 'easy', questions: 20, right: 20, honest: 4 } };
   MR.__setModelResults(T);
   const p = MC.modelChoices({ job: 'build', list: true, article, planned: true }).build;
-  const r = row(p, 'a/good');
+  const r = row(p, SOLAR);
   ok(p.picks[0].id === 'claude-haiku-5-5' && p.picks[0].word === 'Keeps the most facts' && r.state === 'can-build' && r.facts === undefined && /passed our short test of 23 December/.test(r.note), '★ 100 of 100 in an easy test is not set beside 88 in a hard one', J([p.picks.map((x) => [x.id, x.word]), r]));
   const a = MC.modelChoices({ job: 'ask', list: true, article, planned: true }).ask;
   ok(row(a, 'a/small') && a.picks.every((x) => x.word !== 'Most right answers'), '★ a model that writes broken plans but answers well stays for Ask; no word for a tie', J(a.picks.map((x) => [x.id, x.word])));

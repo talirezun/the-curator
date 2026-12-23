@@ -669,8 +669,8 @@ ok(Array.isArray(rows.offerable.gemini) && rows.offerable.gemini.length > 0,
   'offerable rows still serialise for a connected provider');
 ok(rows.offerable.gemini.every(e => Object.hasOwn(e, 'measuredBy')),
   'every offerable row carries measuredBy');
-ok(rows.offerable.gemini.every(e => e.measuredBy === (e.id === 'gemini-3.8-flash' ? null : 'curator')),
-  'every HAND-TYPED Gemini row reports "curator", Flash 3.8 (v4.24.0, not tested yet) reports null');
+ok(rows.offerable.gemini.every(e => e.measuredBy === (/^gemini-3\.[78]-flash$/.test(e.id) && !NEW.isBuildLaneModel('gemini', 'gemini-3.8-flash') ? null : 'curator')),
+  'every HAND-TYPED Gemini row reports "curator"; while Flash 3.8 is not tested, it and the name it answers (3.7) report null');
 const firstRow = rows.offerable.gemini[0];
 for (const f of ['id', 'label', 'input', 'output', 'maxOutput', 'thinks', 'suitability', 'note']) {
   ok(Object.hasOwn(firstRow, f), `the existing field \`${f}\` survives the join (spread, never mutate)`);
