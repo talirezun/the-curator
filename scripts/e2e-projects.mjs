@@ -237,7 +237,7 @@ try {
   // ── Pro: All projects first, and a project with its three tabs (v4.24.0, DECISIONS 25 and 27) ──
   const setPro = (v) => page.evaluate(async (x) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: x }) }); }, v);
   await setPro('pro');
-  await page.navigate(origin); await until('Pro: All projects', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('.ap-page'), null, 40000); await settled();
+  await page.navigate(origin); await until('Pro: All projects', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('.ap-page'), null, 40000); await delay(1500);
   step('Pro on: All projects stands first', await page.evaluate(() => document.getElementById('mem-all-projects').getAttribute('aria-current') !== null));
   await page.evaluate((p) => [...document.querySelectorAll('#sidebar [data-mem-project]')].find((x) => x.dataset.memProject === p).click(), P);
   await until('the three tabs', () => document.querySelectorAll('.prj-page [data-kit-tab]').length === 3 && !!document.querySelector('.pp-tab .pp-lanes') && !!document.querySelector('.pp-tab .pp-ways') && !!document.querySelector('.pp-tab .lv'), null, 40000);

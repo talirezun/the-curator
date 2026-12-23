@@ -25,7 +25,7 @@ let passed = 0; let failed = 0;
 const it = async (name, fn) => { try { await fn(); passed++; console.log('  ✓ ' + name); } catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e.stack || e)); } };
 
 console.log('§1 the look');
-const { createLiveMarks, LOOK_MS, DUTY } = await import('../src/public/next/shared/live-marks.js');
+const { createLiveMarks, LOOK_MS, DUTY, SEEN_MS } = await import('../src/public/next/shared/live-marks.js');
 function rig() {
   const r = { hidden: false, words: { ok: true, asks: 'a', writes: '1', job: '0' }, reads: 0, t: 0, timer: null, wait: null, errors: 0 };
   r.marks = createLiveMarks({ read: async () => { r.reads++; if (r.away) throw new Error('away'); return { ...r.words }; }, hidden: () => r.hidden, now: () => r.t, error: () => { r.errors++; },
@@ -54,8 +54,9 @@ await it('the pages read by themselves: what changed until then is not told agai
 });
 await it('hidden between two looks without a word: the look asks nothing', async () => { const r = rig(); r.marks.follow(() => {}); await r.tick(); r.hidden = true; await r.tick(); assert.equal(r.reads, 1); assert.equal(r.timer, null); });
 await it('the last follower left: no timer', async () => { const r = rig(); const off = r.marks.follow(() => {}); await r.tick(); off(); assert.equal(r.timer, null); });
-await it('a reading that takes 2 s makes the next look wait ' + DUTY + ' times that', async () => {
-  const r = rig(); r.marks.follow(async () => { r.t += 2000; }); await r.tick(); r.words.asks = 'b'; await r.tick(); assert.equal(r.wait, 2000 * DUTY);
+await it('readings of 300 ms: the next look after 6 s; of 1.5 s: after 10 s and no later; of 3 s, a slow computer: after 60 s', async () => {
+  for (const [ms, wait] of [[300, 300 * DUTY], [1500, SEEN_MS], [3000, 60000]]) { const r = rig(); r.marks.follow(async () => { r.t += ms; }); await r.tick(); r.words.asks = 'b'; await r.tick(); assert.equal(r.wait, wait); }
+  assert.ok(SEEN_MS <= 10000);
 });
 await it('a follower that throws, and a server that is away, stop nothing', async () => {
   const r = rig(); r.marks.follow(() => { throw new Error('x'); }); await r.tick(); r.words.asks = 'b'; await r.tick(); assert.equal(r.errors, 1); assert.equal(r.wait, LOOK_MS);

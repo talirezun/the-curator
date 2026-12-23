@@ -5,13 +5,17 @@
 // screen (Home, a project). Simple never does. A word that changed is told to the followers, and they make the
 // readings they have anyway; the same words tell nobody anything.
 //
-// NEVER A BUSY LOOP. The next look waits for the readings of this one, and at least DUTY times as long as they took:
+// NEVER A BUSY LOOP. The next look waits for the readings of this one, and longer when they took long (DUTY, SEEN_MS):
 // a slow computer, or an agent that asks without a pause, slows the looking down by itself.
 
 import { CHANGED } from './changed.js';
 
 export const LOOK_MS = 5000;
 export const DUTY = 20;
+/** The longest wait after readings of an ordinary length, so an event is seen within about ten seconds; after readings
+ *  longer than SLOW_MS the computer has other things to do, and the wait may grow to MAX_MS. */
+export const SEEN_MS = 10000;
+export const SLOW_MS = 2000;
 const MAX_MS = 60000;
 
 export function createLiveMarks(env) {
@@ -36,7 +40,7 @@ export function createLiveMarks(env) {
         }
       }
     } catch { /* the server is away: the next look asks again */ } finally { looking = false; }
-    arm(Math.min(MAX_MS, Math.max(LOOK_MS, took * DUTY)));
+    arm(Math.min(took > SLOW_MS ? MAX_MS : SEEN_MS, Math.max(LOOK_MS, took * DUTY)));
   }
   return {
     /** Follow; → stop following. The first look only learns the words. */
