@@ -1,19 +1,18 @@
 // shared/pro.js — the app-wide Pro switch (v4.2, build contract 2026-11-26).
 //
 // ── WHAT PRO IS ─────────────────────────────────────────────────────────────
-// One switch for the whole app. Off (the default, for everyone, existing
-// installs too) each view shows its simple design; on, it shows every detail
-// and control. Pro only REVEALS: it never removes, relabels or changes what a
-// control does, and a warning, a cost, an outcome, a refusal, a confirm or
-// anything needed to finish a task is NEVER Pro-only
-// (scripts/test-pro-guard.js holds that line).
+// One switch, two first pages (v4.23.0, owner 2026-12-22). Off (the default,
+// for everyone): Home shows your knowledge and the next thing to do. On: Home
+// shows the work of all your agents over time (views/home/work/). EVERY OTHER
+// SCREEN HAS ONE VERSION, complete for everyone, so only Home and the switch
+// itself read this state (scripts/test-pro-guard.js §5 holds that line), and a
+// warning, a cost, an outcome, a refusal, a confirm or a need stands on both
+// Homes alike: Home draws its needs once and hands them to the Pro page.
 //
-// ── HOW A VIEW USES IT ──────────────────────────────────────────────────────
-// Preferred: one render path. Put `proAttr()` on the Pro-only markup; one CSS
-// rule (shared/pro.css) hides it while <html data-pro> is not "on", so a flip
-// needs no re-render and nothing re-fetches. Only content that is not in the
-// DOM until opened (a listbox menu, a popover) reads `isPro()` and re-renders
-// on `onProChange`. A view never stores its own Pro state.
+// ── HOW HOME USES IT ────────────────────────────────────────────────────────
+// `isPro()` when it paints, `onProChange` to paint again. Nobody stores a Pro
+// state of their own. (proAttr, proMarkAttr, proDrawnAttr and moreInProLine
+// served the pages that showed more in Pro; no view may take them up again.)
 //
 // ── ONE STATE, TWO CONTROL SHAPES (the Setup release, owner §D C2-final) ────
 // The rail draws Pro as a framed TILE (app.js proTileHtml: the whole tile is
@@ -36,7 +35,7 @@
 // suites import this module in plain Node and drive it with fakes.
 
 import { showToast, dismissToast } from './toast.js';
-import { PRO_VIEW_TIP } from './words.js';
+import { PRO_VIEW_TIP, PRO_ON_ELSEWHERE } from './words.js';
 
 // v4.15.1 (cold gate on Setup): "PRO" read as a paid plan. The tooltip AND
 // the accessible description say it is a free view, from ONE source.
@@ -297,6 +296,16 @@ function closestOf(target, sel) {
   return target && typeof target.closest === 'function' ? target.closest(sel) : null;
 }
 
+/** Only Home changes. Pressed on another page, the switch would seem to do nothing, so it says what it did. */
+function sayWhatChanged(on) {
+  const t = toastApi();
+  try {
+    if (!on) { t.dismissToast(TOAST_ON_KEY); return; }
+    const d = doc();
+    if (d && typeof d.querySelector === 'function' && d.querySelector('.rail-btn[data-view="home"]:not(.active)')) t.showToast({ key: TOAST_ON_KEY, tone: 'neutral', title: 'Pro is on', lines: [PRO_ON_ELSEWHERE] });
+  } catch { /* the switch itself shows the state */ }
+}
+
 function onDocClick(e) {
   const t = e && e.target;
   const el = closestOf(t, '[data-pro-more], [data-pro-undo], [data-pro-switch], [data-pro-toggle]');
@@ -305,7 +314,9 @@ function onDocClick(e) {
   if (el.hasAttribute('data-pro-undo')) { e.preventDefault(); undoFromToast(); return; }
   // A switch, or the rail item that holds one (its caption is part of it).
   if (typeof el.hasAttribute === 'function' && el.hasAttribute('disabled')) return;
-  setPro(!_on);
+  const on = !_on;
+  setPro(on);
+  sayWhatChanged(on);
 }
 
 function scrollerOf(el) {

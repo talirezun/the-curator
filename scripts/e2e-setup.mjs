@@ -331,7 +331,7 @@ try {
   step('O8: an existing person never gets Setup by itself', !(await dockOpen()));
   // UX1-3: Pro is a free view — the tile says so (tooltip + accessible description), and so does Home.
   const proWords = await page.evaluate(() => { const t = document.getElementById('rail-pro-switch'); const q = document.querySelector('.hm-page .kit-band-pro'); return { title: t.getAttribute('title'), desc: t.getAttribute('aria-description'), home: q ? q.textContent.replace(/\s+/g, ' ').trim() : null }; });
-  step('UX1-3: the PRO tile\'s tooltip and accessible description: "Pro view: more detail and controls. Free."', proWords.title === 'Pro view: more detail and controls. Free.' && proWords.desc === proWords.title, JSON.stringify(proWords));
+  step('UX1-3: the PRO tile\'s tooltip and accessible description: "Pro: Home shows the work of all your agents over time. Free."', proWords.title === 'Pro: Home shows the work of all your agents over time. Free.' && proWords.desc === proWords.title, JSON.stringify(proWords));
   step('UX1-3: Home says "More detail in Pro view (free) · Turn on", never "More in Pro · Turn on Pro"', proWords.home === 'More detail in Pro view (free) Turn on', JSON.stringify(proWords.home));
   const ov = await page.evaluate(async () => (await fetch('/api/setup/connect/overview')).json());
   await until('the rail\'s reading', () => / — /.test(document.getElementById('rail-setup').getAttribute('aria-label') || ''), null, 10000).catch(() => '');

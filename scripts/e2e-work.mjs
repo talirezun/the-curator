@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+/**
+ * e2e-work.mjs — PRO'S HOME in a real browser (LIVE_LOCAL; v4.23.0, owner's pictures 4 and 5).
+ *
+ * The app on a free port over a synthetic save history (test-helpers/work-world.mjs) in temp folders with a fake
+ * HOME; real pointer presses at coordinates (elementFromPoint + CDP mouse events) and real keys. It checks:
+ *   · the page answers from its own reading: boxes, sentence and headlines agree with GET /api/work
+ *   · every press answers, by pointer and by keyboard; focus never lands on the body
+ *   · coming back and "something changed" together are ONE reading, none while the window is hidden, none by itself
+ *   · no git is started; no sideways scroll at 375 and 900 px; no layout shift when the reading arrives
+ *
+ *   node scripts/e2e-work.mjs [--shots <dir>] [--alone]
+ *   --alone   draw the page into an empty column itself (before Home's own page calls it)
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { writeWeek, HERE } from './test-helpers/work-world.mjs';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+const ALONE = args.includes('--alone');
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+let passed = 0, failed = 0;
+function step(name, ok, detail) {
+  if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name); } else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail !== undefined ? ' — ' + String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 700) : '')); }
+}
+if (!findBrowser()) { console.log('⊘ e2e-work: no Chrome / Chromium / Edge found — skipped (it needs a real browser).'); process.exit(0); }
+
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-work-'));
+const NOW = Date.now();
+async function world(kind) {
+  const dir = path.join(base, kind);
+  const ud = path.join(dir, 'ud'), domains = path.join(dir, 'domains'), home = path.join(dir, 'home');
+  for (const d of [ud, domains, home]) mkdirSync(d, { recursive: true });
+  writeFileSync(path.join(ud, '.curator-install-id'), 'aa11bb\n'); writeFileSync(path.join(ud, '.curator-machine-id'), HERE + '\n');
+  writeFileSync(path.join(ud, '.curator-config.json'), JSON.stringify({ uiDetail: 'pro', computerName: 'Studio Mac' }), { mode: 0o600 });
+  writeWeek(domains, NOW, kind);
+  const call = (extra) => JSON.stringify({ ts: new Date(NOW - 60e3).toISOString(), ...extra, sid: '5e5520000001' }) + '\n';
+  writeFileSync(path.join(ud, '.mcp-usage.jsonl'), call({ ev: 'session', client: 'claude-code', app: 'claude-code' }) + call({ tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 9, project: 'exhibit-site' }));
+  const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+  const env = { ...process.env, PORT: String(port), CURATOR_NO_OPEN: '1', CURATOR_TEST_USER_DATA_DIR: ud, CURATOR_TEST_DOMAINS_DIR: domains, CURATOR_TEST_SETUP_HOME: home, HOME: home, DOTENV_CONFIG_PATH: path.join(dir, 'none') };
+  for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+  const child = spawn(process.execPath, [path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'ignore', 'pipe'] });
+  let log = ''; child.stderr.on('data', (d) => { log += d; });
+  const origin = `http://localhost:${port}`;
+  for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
+  return { origin, domains, child, log: () => log };
+}
+
+let browser = null; let conn = null; const kids = [];
+try {
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await CdpPage.create(conn);
+  const until = async (label, fn, arg, ms = 15000) => {
+    const t0 = Date.now();
+    for (;;) { let v = null; try { v = await page.evaluate(fn, arg); } catch { v = null; } if (v) return v; if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label); await delay(80); }
+  };
+  const open = async (origin) => {
+    await page.navigate(origin + '/api/version');
+    await page.evaluate((v) => {
+      localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'light'); localStorage.setItem('curator-next-view', v); localStorage.setItem('curator-next-pro', 'on');
+      localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1');
+    }, ALONE ? 'settings' : 'home');
+    await page.navigate(origin);
+    if (ALONE) {
+      await until('the app', () => !!document.querySelector('#view-root')?.firstElementChild && !!document.querySelector('#rail [data-view="home"]'), null, 30000);
+      await delay(1500);
+      await page.evaluate(async () => {
+        const root = document.getElementById('view-root');
+        document.querySelectorAll('#model-retirement-banner').forEach((x) => x.remove());
+        root.innerHTML = '<div class="main-inner"><div id="alone"></div></div>'; window.__went = [];
+        const row = (t, d, b, lv) => '<li class="hm-need" data-level="' + lv + '"><span class="hm-need-text"><span class="hm-need-title">' + t + '</span><span class="hm-need-detail">' + d + '</span></span><span class="hm-need-fix"><button type="button" class="btn btn-xs btn-secondary kit-btn">' + b + '</button></span></li>';
+        window.__needs = '<section class="hm-needs hm-lvl hm-lvl-amber"><h2 class="hm-sec-head">Needs you <span class="hm-lvl-count">2</span></h2><ul class="hm-needs-list">' + row('“May I test on the real kiosk on Thursday?”', 'Project exhibit-site · Antigravity asks you', 'Review…', 'amber') + row('Travel MacBook saved newer handoffs', 'Projects exhibit-site and star-atlas · Back up now brings them here', 'Back up now', 'amber') + '</ul></section>'
+          + '<section class="hm-needs hm-lvl hm-lvl-grey"><h2 class="hm-sec-head">When you have time <span class="hm-lvl-count">1</span></h2><ul class="hm-needs-list">' + row('Project exhibit-site', 'Update available · agent instructions', 'Fix in Setup', 'grey') + '</ul></section>';
+        window.__work = await import('/next/views/home/work/page.js');
+        window.__work.renderWork(document.getElementById('alone'), { needsHtml: window.__needs, go: (a, t) => window.__went.push([a, t]) });
+      });
+    }
+    await until('the reading', () => !!document.querySelector('.wk-boxes'));
+    await delay(400);
+  };
+  const shot = async (name, full = false) => {
+    if (!SHOTS) return;
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const pressAt = async (sel) => {
+    const h = await page.evaluate((x) => {
+      const el = document.querySelector(x); if (!el) return null; el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; const hit = document.elementFromPoint(cx, cy);
+      return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
+    }, sel);
+    if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
+    await page.click(h.x, h.y);
+  };
+  const seen = () => page.evaluate(() => ({
+    day: (document.getElementById('wk-day-h') || {}).textContent, n: (document.querySelector('.wk-n') || {}).textContent, status: document.querySelector('.wk-page .kit-op-status').textContent,
+    rows: document.querySelectorAll('.wk-project').length, focus: document.activeElement === document.body ? 'BODY' : document.activeElement.id || document.activeElement.className,
+  }));
+  const wide = () => page.evaluate(() => { const m = document.getElementById('main'); return document.scrollingElement.scrollWidth <= innerWidth + 1 && m.scrollWidth <= m.clientWidth + 1; });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__asked = []; const f0 = window.fetch; window.fetch = function (u) { if (String(u && u.url || u).includes('/api/work')) window.__asked.push(String(u)); return f0.apply(this, arguments); };
+    window.__shift = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput && (e.sources || []).some((x) => x.node && x.node.closest && x.node.closest('.wk-page'))) window.__shift += e.value; }).observe({ type: 'layout-shift', buffered: true });` });
+
+  await page.setViewport(1440, 960, 1);
+  const N = await world('normal'); kids.push(N.child);
+  await open(N.origin);
+  const api = await (await fetch(N.origin + '/api/work?range=week')).json();
+  let s = await seen();
+  step('the sentence, the lines and the day are the reading’s', s.status.startsWith(api.totals.saves + ' saves on ' + api.totals.projects + ' projects in the last 7 days') && s.rows === api.rows.length && s.n.includes(api.list.total + ' save'), [s, api.totals]);
+  step('one reading when the page opens', (await page.evaluate(() => window.__asked.length)) === 1, await page.evaluate(() => window.__asked));
+  step('nothing moves when the reading arrives (layout shift ≤ 0.1)', (await page.evaluate(() => window.__shift)) <= 0.1, await page.evaluate(() => window.__shift));
+  step('who works now stands on its project', await page.evaluate(() => /exhibit-site/.test(document.querySelector('.wk-using')?.closest('.wk-project').textContent || '')));
+  await shot('week-light');
+
+  const other = api.days[3];
+  await pressAt('.wk-project .wk-box[data-wk-day="' + other + '"]');
+  await until('the pressed day', (d) => document.querySelector('[data-kit-tab="' + d + '"]').getAttribute('aria-selected') === 'true' && document.querySelectorAll('.wk-box.is-on[data-wk-day="' + d + '"]').length > 0, other);
+  const listed = await (await fetch(N.origin + '/api/work?range=week&day=' + other)).json();
+  await delay(200); s = await seen();
+  step('a press on a box lists that day', s.n.includes(listed.list.total + ' save'), [s, listed.list.total]);
+  await page.evaluate((d) => document.querySelector('[data-kit-tab="' + d + '"]').focus(), other);
+  for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  await delay(400);
+  s = await seen();
+  step('the arrow keys go from day to day, focus on the day', s.focus === 'wk-day-tab-' + api.days[4], s);
+  for (let i = 0; i < 2; i++) { await pressAt('#wk-step-on'); await delay(400); }
+  s = await seen();
+  step('› to the last day: its button is off and the focus is on the day’s name, not the body', s.focus === 'wk-day-h', s);
+
+  if (listed.list.total > 7) {
+    await pressAt('[data-kit-tab="' + other + '"]'); await delay(400);
+    await pressAt('#wk-all'); await delay(300); s = await seen();
+    step('Show all shows all, focus kept', s.n === listed.list.total + ' saves' && s.focus !== 'BODY', s);
+  }
+  await pressAt('[data-kit-tab="' + api.day + '"]'); await delay(400);
+  await pressAt('[data-wk-act="read"]');
+  const text = await until('the handoff', () => document.querySelector('#reader-root .kit-drawer-prose')?.textContent);
+  step('Read it opens the full text in the reader', /TEXT OF /.test(text), text.slice(0, 200));
+  await delay(400); await shot('read-it');
+  await page.pressKey('Escape'); await delay(500);
+  s = await seen();
+  step('closing it gives the focus back to its press', /^wk-read-/.test(s.focus), s);
+
+  await pressAt('#wk-computer'); await delay(200);
+  await pressAt('.lb-opt:last-child'); await delay(500);
+  s = await seen();
+  step('one computer: the sentence says so, focus stays on the choice', / from /.test(s.status) && s.focus === 'wk-computer', s);
+  await pressAt('#wk-computer'); await delay(200); await pressAt('.lb-opt'); await delay(400);
+
+  for (const [i, r] of ['day', 'week', 'month'].entries()) {
+    if (r !== 'week') await pressAt('[data-kit-seg="' + r + '"]'); else await pressAt('[data-kit-seg="week"]');
+    await delay(500);
+    const want = await (await fetch(N.origin + '/api/work?range=' + r + '&day=' + api.day)).json();
+    s = await seen();
+    step(r + ': the page is that reading', s.status.startsWith(want.totals.saves + ' save'), [s, want.totals]);
+    await shot((i + 1) + '-' + r);
+  }
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await delay(200); await shot('month-dark');
+  await pressAt('[data-kit-seg="week"]'); await delay(400); await shot('week-dark');
+  for (const w of [900, 375]) {
+    await page.setViewport(w, 900, 1); await delay(500);
+    for (const r of ['day', 'month', 'week']) { await pressAt('[data-kit-seg="' + r + '"]'); await delay(400); step(w + ' px, ' + r + ': nothing scrolls sideways', await wide()); await shot(w + '-' + r); }
+  }
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light')); await page.setViewport(1440, 960, 1); await delay(300);
+
+  // When it reads.
+  const asked = () => page.evaluate(() => window.__asked.length);
+  let a0 = await asked();
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new CustomEvent('curator:changed')); setTimeout(() => window.dispatchEvent(new Event('focus')), 60); }); await delay(900);
+  step('coming back and "something changed" together are one reading', (await asked()) === a0 + 1, [a0, await asked()]);
+  a0 = await asked();
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); window.dispatchEvent(new Event('focus')); document.dispatchEvent(new CustomEvent('curator:changed')); }); await delay(700);
+  step('none while the window is hidden', (await asked()) === a0);
+  appendFileSync(path.join(N.domains, 'projects/state/star-atlas/claude-code', HERE, 'journal.jsonl'), JSON.stringify({ at: new Date().toISOString(), scope: 'claude-code', machine: HERE, harness: 'claude-code', headline: 'Saved while nobody looked', bytes: 9 }) + '\n');
+  await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }); await delay(900);
+  step('one when it is seen again, with the save made meanwhile', (await asked()) === a0 + 1 && (await page.evaluate(() => document.querySelector('.wk-page .kit-op-status').textContent)).startsWith((api.totals.saves + 1) + ' saves'), [a0, await asked()]);
+  a0 = await asked(); await delay(4000);
+  step('left alone it asks nothing', (await asked()) === a0);
+
+  if (ALONE) {
+    await pressAt('#wk-open-0'); await pressAt('#wk-ask'); await pressAt('#wk-add');
+    const went = await page.evaluate(() => window.__went.map(([a, t]) => a + (t ? ':' + t.domain + '/' + t.project : '')).join());
+    step('›, Ask and Add a source go through Home', went === 'open:projects/exhibit-site,ask,add', went);
+    const kept = await page.evaluate(() => { const n = document.querySelector('.wk-side .hm-need'); n.__mark = 1; window.__work.renderWork(document.getElementById('alone'), { needsHtml: window.__needs, go: () => {} }); return document.querySelector('.wk-side .hm-need').__mark === 1; });
+    step('Home’s repaint keeps the needs’ own nodes (their presses stay bound) and asks nothing', kept && (await asked()) === a0);
+    await page.evaluate(() => { window.__work.disposeWork(); window.dispatchEvent(new Event('focus')); document.dispatchEvent(new CustomEvent('curator:changed')); }); await delay(600);
+    step('a page that left asks nothing', (await asked()) === a0);
+  }
+  const git = await (await fetch(N.origin + '/api/diagnostics/spawns')).json();
+  step('no git was started by the save history', !JSON.stringify(git).includes('work-history'), git);
+  const T = await world('thin'); kids.push(T.child);
+  await open(T.origin);
+  await shot('thin-week-light');
+  step('a thin week is told whole', (await seen()).rows === 3);
+  step('the servers wrote no error', !/Error|\[work\]/.test(N.log() + T.log()), (N.log() + T.log()).slice(-500));
+} catch (err) { failed++; console.log('  \x1b[31m✗\x1b[0m stopped: ' + ((err && err.stack) || err)); } finally {
+  try { if (conn) await conn.close(); } catch { /* gone */ }
+  try { if (browser) await browser.close(); } catch { /* gone */ }
+  for (const k of kids) k.kill();
+  await delay(300);
+  rmSync(base, { recursive: true, force: true });
+}
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,247 @@
+// views/home/work/page.js — v4.23.0: PRO'S HOME, one page (owner's pictures 4 and 5): "what happened across all my
+// projects, and where did another agent or computer step in?"
+//
+//   renderWork(host, { needsHtml, go })   draw, or bring the page up to date (Home calls it at each of its repaints)
+//   disposeWork()                         the page leaves
+//
+// Home owns the needs: `needsHtml` is its own drawing, set at the side as given; Home binds its presses. The rest is
+// GET /api/work, read when the page opens, on a press here, and once when the person comes back or something changed.
+// No timer, no polling; nothing is read while the window is hidden.
+
+import { openReader, currentMountToken } from '../../../app.js';
+import { button, iconButton, linkButton, infoTip } from '../../../shared/button.js';
+import { objectPage } from '../../../shared/object-page.js';
+import { segmented, wireSegmented, tabs, tabPanelAttrs, wireTabs } from '../../../shared/tabs.js';
+import { renderListboxHtml, mountListbox, closeAllListboxes } from '../../../shared/listbox.js';
+import { row } from '../../../shared/row.js';
+import { notice } from '../../../shared/notice.js';
+import { monoTile } from '../../../shared/handoff.js';
+import { skeletonRows } from '../../../shared/skeleton.js';
+import { IN_USE_NOW } from '../../../shared/status.js';
+import { fmtCount } from '../../../shared/format.js';
+import { CHECK_AGAIN } from '../../../shared/verbs.js';
+import { patchInPlace } from '../../../shared/morph.js';
+import { drawerContent, drawerNote } from '../../../shared/drawer.js';
+import { renderMarkdown } from '../../../shared/markdown.js';
+import { writeClipboard } from '../../../shared/copy.js';
+import { showToast } from '../../../shared/toast.js';
+import { CHANGED } from '../../../shared/changed.js';
+import { isHidden } from '../../../shared/while-visible.js';
+import { continuePrompt } from '../../projects/model.js';
+import * as WM from './model.js';
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// ── Markup ───────────────────────────────────────────────────────────────
+
+const markHtml = (m) => '<i' + (m ? ' class="wk-v' + m.shade + (m.other ? ' is-' + m.other : '') + '"' : '') + '></i>';
+function boxHtml(b) {
+  return '<span class="wk-box' + (b.on ? ' is-on' : '') + '"' + (b.day ? ' data-wk-day="' + b.day + '"' : '') + (b.tip ? ' title="' + esc(b.tip) + '"' : '') + '>' + b.parts.map(markHtml).join('') + '</span>';
+}
+function projectHtml(r, i) {
+  const who = r.using.map((u) => u.name).join(', ');
+  return '<li class="wk-project" data-wk-project="' + esc(r.key) + '">'
+    + '<div class="wk-name"><strong>' + esc(r.project) + '</strong>' + (r.two ? '<span>domain ' + esc(r.domain) + '</span>' : '') + '<span>' + esc(r.line) + '</span></div>'
+    + '<div class="wk-boxes" role="img" aria-label="' + esc(r.spoken) + '">' + r.boxes.map(boxHtml).join('') + '</div>'
+    + '<div class="wk-end">' + (who ? '<span class="wk-using" title="' + esc(who) + '">' + r.using.slice(0, 2).map((u) => monoTile(u.mono)).join('') + '<span class="visually-hidden">' + esc(who) + ' </span>' + IN_USE_NOW + '</span>' : '')
+      + iconButton({ icon: 'copy', label: 'Copy the “continue” prompt for ' + r.project, id: 'wk-copy-' + i, attrs: { 'data-wk-act': 'copy', 'data-wk-i': i } })
+      + iconButton({ icon: 'chev', label: 'Open project ' + r.project, id: 'wk-open-' + i, attrs: { 'data-wk-act': 'open', 'data-wk-i': i } }) + '</div></li>';
+}
+
+/** The boxes: one line per project, one box per day (an hour, in a day). */
+export function gridHtml(d, { allRows = false, now = Date.now() } = {}) {
+  const hs = WM.heads(d);
+  const head = d.range === 'day'
+    ? '<div class="wk-heads" aria-hidden="true">' + hs.map((h) => '<span>' + h.label + '</span>').join('') + '</div>'
+    : '<div class="wk-heads">' + tabs({ id: 'wk-day', label: 'Day listed below', active: d.day, items: hs.map((h) => ({ id: h.day, label: h.label, panelId: 'wk-day-panel', countHtml: '<span class="visually-hidden">' + esc(h.rest) + '</span>' })) }) + '</div>';
+  const list = allRows ? d.rows : d.rows.slice(0, WM.ROWS_FIRST);
+  const others = WM.othersLine(d);
+  const body = d.rows.length
+    ? '<ul class="wk-projects">' + list.map((r, i) => projectHtml(WM.projectRow(r, d, now), i)).join('') + '</ul>'
+      + (list.length < d.rows.length ? '<p class="wk-more">' + button({ kind: 'quiet', size: 'sm', label: 'Show all ' + fmtCount(d.rows.length) + ' projects', id: 'wk-all-rows', attrs: { 'data-wk-act': 'all-rows' } }) + '</p>' : '')
+      + '<p class="wk-key"><span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + [1, 2, 3, 4].map((n) => markHtml({ shade: n })).join('') + '</span>' + WM.SHADES[d.range].words + '</span>'
+      + '<span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + markHtml({ shade: 1, other: 'all' }) + '</span>another agent or computer</span></p>'
+    : '<p class="wk-empty">' + (d.projectsHere ? 'No agent saved a handoff here in this time.' : 'Each project gets a line here after an agent’s first save.') + '</p>';
+  return '<section class="wk-card wk-grid" data-range="' + d.range + '" aria-label="Saves by project">' + (d.rows.length ? head : '') + body
+    + (others ? '<p class="wk-others">' + esc(others) + '</p>' : '') + '</section>';
+}
+
+function saveHtml(s) {
+  const read = s.full
+    ? linkButton({ label: 'Read it', id: 'wk-read-' + s.i, attrs: { 'data-wk-act': 'read', 'data-wk-i': s.i, 'aria-label': 'Read it: ' + s.title } })
+    : '<span class="wk-only">headline only</span>';
+  return '<li class="wk-save' + (s.other ? ' is-other' : '') + '"><time>' + s.time + '</time><span class="wk-who" title="' + esc(s.who) + '">' + monoTile(s.mono) + '<span class="visually-hidden">' + esc(s.who) + '</span></span>'
+    + row({ title: s.title, meta: s.project + (s.where ? ' · ' + s.where : ''), wrap: true, wrapMeta: true, control: read }) + '</li>';
+}
+/** The headlines of the chosen day, newest first. */
+export function dayHtml(d, { all = false } = {}) {
+  const list = d.list.saves.map(WM.saveLine);
+  const shown = all ? list : list.slice(0, WM.LIST_FIRST);
+  const step = (by, face, name, off) => button({ kind: 'quiet', size: 'sm', label: face, id: 'wk-step' + (by < 0 ? '-back' : '-on'), disabled: off, attrs: { 'data-wk-act': 'step', 'data-wk-by': by, 'aria-label': name } });
+  const first = d.range === 'day' ? d.firstDay : d.days[0];
+  const n = d.list.total;
+  return '<section class="wk-card wk-list" id="wk-day-panel"' + (d.range === 'day' ? ' aria-labelledby="wk-day-h"' : tabPanelAttrs('wk-day', d.day).replace(/ id="[^"]*"/, '')) + '>'
+    + '<header class="wk-list-head"><h2 id="wk-day-h">' + esc(WM.dayWords(d.day)) + '</h2>' + step(-1, '‹', 'The day before', d.day <= first) + step(1, '›', 'The day after', d.day >= d.today)
+    + '<span class="wk-n">' + (!n ? '' : shown.length < n ? fmtCount(shown.length) + ' of ' + WM.saves(n) : WM.saves(n)) + '</span></header>'
+    + (n ? '<ul class="wk-saves">' + shown.map(saveHtml).join('') + '</ul>' : '<p class="wk-empty">No saves on this day.</p>')
+    + (shown.length < list.length ? '<p class="wk-more">' + button({ kind: 'quiet', size: 'sm', label: 'Show ' + (list.length < n ? 'the newest ' : 'all ') + WM.saves(list.length), id: 'wk-all', attrs: { 'data-wk-act': 'all' } }) + '</p>' : '') + '</section>';
+}
+
+const pickCfg = (kind, d) => ({
+  id: 'wk-' + kind, ariaLabel: kind === 'agent' ? 'Agent' : 'Computer', value: d[kind] || '',
+  options: [{ value: '', label: kind === 'agent' ? 'All agents' : 'All computers' }].concat(d[kind + 's'].map((x) => ({ value: x.id, label: x.name, detail: fmtCount(x.n) }))),
+});
+/** A choice of one is no choice. */
+const pickHtml = (kind, d) => (d && d[kind + 's'].length > 1 ? '<span class="wk-pick" data-morph-owned data-wk-pick="' + kind + '">' + renderListboxHtml(pickCfg(kind, d)) + '</span>' : '');
+
+/** The whole page. m = { data|null, error, range, all, allRows, needsHtml, now } */
+export function workPageHtml(m) {
+  const d = m.data;
+  const bar = '<div class="wk-bar">' + segmented({ id: 'wk-range', label: 'Time shown', items: WM.RANGES, active: m.range }) + '<span class="wk-picks">' + pickHtml('agent', d) + pickHtml('computer', d) + '</span></div>';
+  const failed = m.error ? notice({ tone: 'error', title: 'The save history could not be read', line: d ? 'What you see is from the last reading.' : m.error, actions: [{ label: CHECK_AGAIN, attrs: { 'data-wk-act': 'again' } }] }) : '';
+  const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m) + dayHtml(d, m)
+    : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the save history…</span></section>');
+  return objectPage({
+    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: (d ? WM.sentence(d) : 'What your agents saved, across all projects') + '.',
+    primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
+    body: '<div class="wk-cols"><div class="wk-main">' + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside></div>',
+  });
+}
+
+// ── The page on screen ───────────────────────────────────────────────────
+
+/** Coming back and "something changed" arrive together: they are one reading. */
+export const SETTLE_MS = 150;
+const view = { range: 'week', agent: '', computer: '', day: '', all: false, allRows: false };   // this visit's choices
+let data = null;
+let error = '';
+let ctx = null;
+let host = null;
+let off = [];
+let seq = 0;
+let due = false;
+let settle = null;
+
+function paint() {
+  if (!host) return;
+  const at = host.contains(document.activeElement) ? document.activeElement : null;
+  const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml }) + '</div>';
+  const next = document.createElement('div');
+  next.innerHTML = html;
+  const live = host.firstElementChild;
+  if (!live || !live.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
+  else patchInPlace(live, next.firstElementChild);
+  for (const kind of ['agent', 'computer']) mountPick(kind);
+  // The press that ended the list (the last day back, "Show all") took its own button away: focus goes to the day's name.
+  if (at && (at.disabled || !at.isConnected) && [at, document.body, null].includes(document.activeElement)) focusOn(host.querySelector('#wk-day-h'));
+}
+function mountPick(kind) {
+  const el = host.querySelector('[data-wk-pick="' + kind + '"]');
+  if (!el || !data) return;
+  const cfg = pickCfg(kind, data);
+  const key = JSON.stringify([cfg.value, cfg.options]);
+  if (el.__wkKey === key) return;
+  if (el.__wkKey !== undefined) {
+    const had = el.contains(document.activeElement);
+    el.innerHTML = renderListboxHtml(cfg);
+    if (had) el.querySelector('button').focus({ preventScroll: true });
+  }
+  el.__wkKey = key;
+  mountListbox({ ...cfg, onChange: (v) => { view[kind] = v; view.all = false; load(); } });
+}
+
+/** One reading; the newest asked for wins. What is on screen stays until the answer is here. */
+async function load() {
+  due = false;
+  const mine = ++seq;
+  const q = new URLSearchParams({ range: view.range });
+  for (const k of ['agent', 'computer', 'day']) if (view[k]) q.set(k, view[k]);
+  let d = null;
+  let said = 'The Curator could not read it just now.';
+  try {
+    const r = await fetch('/api/work?' + q, { headers: { Accept: 'application/json' } });
+    const j = await r.json();
+    if (r.ok && j && j.ok === true) d = j; else if (j && typeof j.error === 'string') said = j.error;
+  } catch { /* said below */ }
+  if (mine !== seq || !host) return;
+  if (d) { data = d; error = ''; view.agent = d.agent || ''; view.computer = d.computer || ''; if (view.day && view.day !== d.day) view.day = ''; } else error = said;
+  paint();
+}
+function lookAgain() {
+  due = true;
+  if (isHidden() || settle) return;
+  settle = setTimeout(() => { settle = null; if (due && host && !isHidden()) load(); }, SETTLE_MS);
+}
+
+async function readSave(btn, s) {
+  const token = currentMountToken();
+  let j = null;
+  try {
+    j = await (await fetch('/api/memory/' + encodeURIComponent(s.domain) + '/' + encodeURIComponent(s.project) + '/handoff?' + new URLSearchParams({ stream: s.stream, computer: s.machine, at: s.at }))).json();
+  } catch { j = null; }
+  if (!host || token !== currentMountToken()) return;
+  const line = WM.saveLine(s, 0);
+  const text = j && j.ok === true && typeof j.text === 'string' ? j.text : '';
+  // A newer save may have replaced the text since the list was read.
+  if (!text) { showToast({ key: 'wk-read', tone: 'attention', title: 'The full text is no longer kept', lines: ['The agent has saved again since. The project’s page has its latest handoff.'] }); lookAgain(); return; }
+  openReader(drawerContent({
+    brain: 'agents', kicker: 'Handoff', title: line.title, line: line.who + ' on ' + s.computer + ' · project ' + s.project + ' · ' + WM.momentWords(s.at),
+    body: (j.previous ? drawerNote('A newer handoff has replaced this one.') : '') + (j.truncated ? drawerNote('This handoff is longer than The Curator shows. Its end is missing here.') : '') + '<div class="kit-drawer-prose">' + renderMarkdown(WM.handoffText(text)) + '</div>',
+    returnFocusTo: btn.id,
+  }), token);
+}
+
+function press(e) {
+  const box = e.target.closest('[data-wk-day]');
+  // A press on a box is the pointer's short way to its day; the keyboard has the days above.
+  if (box) { const t = host.querySelector('[data-kit-tab="' + box.getAttribute('data-wk-day') + '"]'); if (t) t.click(); return; }
+  const btn = e.target.closest('[data-wk-act]');
+  if (!btn || !host.contains(btn)) return;
+  const i = Number(btn.getAttribute('data-wk-i'));
+  switch (btn.getAttribute('data-wk-act')) {
+    case 'ask': ctx.go('ask'); return;
+    case 'add': ctx.go('add'); return;
+    case 'open': { const r = data.rows[i]; if (r) ctx.go('open', { domain: r.domain, project: r.project }); return; }
+    case 'copy': {
+      const r = data.rows[i];
+      if (r) writeClipboard(continuePrompt(r.domain, r.project)).then((ok) => showToast(ok ? { key: 'wk-copy', tone: 'neutral', title: 'Copied', lines: ['Paste it into your agent harness to continue project ' + r.project + '.'] }
+        : { key: 'wk-copy', tone: 'attention', title: 'Couldn’t copy', lines: ['Open project ' + r.project + ' and copy the prompt there.'] }));
+      return;
+    }
+    case 'read': { const s = data.list.saves[i]; if (s) readSave(btn, s); return; }
+    case 'step': pickDay(WM.dayPlus(data.day, Number(btn.getAttribute('data-wk-by')))); return;
+    case 'all': view.all = true; paint(); return;
+    case 'all-rows': { view.allRows = true; paint(); focusOn(host.querySelector('#wk-open-' + WM.ROWS_FIRST)); return; }
+    case 'again': load(); return;
+    default:
+  }
+}
+function focusOn(el) { if (!el) return; if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); }
+function pickDay(day) { view.day = day; view.all = false; load(); }
+
+export function renderWork(el, c) {
+  ctx = c;
+  if (host === el) { paint(); return; }
+  disposeWork();
+  ctx = c;
+  host = el;
+  view.day = ''; view.all = false; view.allRows = false;   // every visit starts at the newest day
+  const on = (t, name, fn) => { t.addEventListener(name, fn); off.push(() => t.removeEventListener(name, fn)); };
+  on(host, 'click', press);
+  off.push(wireSegmented(host, (id, b, group) => { if (group.getAttribute('data-kit-segmented') === 'wk-range') { view.range = id; view.all = false; load(); } }));
+  off.push(wireTabs(host, (id, b, group) => { if (group.getAttribute('data-kit-tabs') === 'wk-day') pickDay(id); }));
+  on(window, 'focus', lookAgain);
+  on(document, CHANGED, lookAgain);
+  on(document, 'visibilitychange', () => { if (!isHidden()) lookAgain(); });
+  paint();
+  load();
+}
+export function disposeWork() {
+  if (settle) { clearTimeout(settle); settle = null; }
+  for (const f of off) f();
+  off = [];
+  if (host) closeAllListboxes();
+  host = null; ctx = null; due = false; seq++;
+}
