@@ -281,8 +281,8 @@ try {
   await until('the connection drawer', () => /Connected to/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000);
   await delay(600);
   const b5 = await words('#reader-root');
-  step('b5 G4: GitHub token works; "can’t undo a backup"; no branch, no git client prose in Simple', /GitHub token works/.test(b5) && /can’t undo a backup/.test(b5) && !/\bbranch\b|git client/i.test(b5), b5.slice(0, 400));
-  step('b5 H4: the folder has its row; with no path recorded it is “your knowledge folder”, never “not recorded yet”; Show in Finder opens it', /This folder\s*your knowledge folder/.test(b5) && !/not recorded yet/.test(b5) && !/\/var\/folders|\/Users\//.test(b5) && /Show in Finder/.test(b5), b5.slice(0, 400));
+  step('b5 G4: "can’t undo a backup"; nothing about a token that works, no git client prose', !/GitHub token/.test(b5) && /can’t undo a backup/.test(b5) && !/git client/i.test(b5), b5.slice(0, 400));
+  step('b5 H4: the folder has its row; with no path recorded it is “your knowledge folder”, never “not recorded yet”; Show in Finder is Setup › Start’s (v4.24.0)', /This folder\s*your knowledge folder/.test(b5) && !/not recorded yet/.test(b5) && !/\/var\/folders|\/Users\//.test(b5) && !/Show in Finder/.test(b5), b5.slice(0, 400));
   await shot('b5-connection-drawer', { keepScroll: true });
   await esc();
   await pressAt('#syn-cn-rename');
@@ -504,13 +504,12 @@ try {
   await esc();
   // s1: the automatic-backup switch, the REAL route on a connected computer.
   await go('sync', backupReady);
-  await pressAt('#syn-open-connection');
   await until('the automatic-backup switch', () => !!document.getElementById('syn-auto-switch'), null, 10000);
   const autoBefore = await page.evaluate(async () => (await fetch('/api/sync/auto')).json());
   await pressAt('#syn-auto-switch');
   await until('the switch is on', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'true'; }, null, 10000).catch(() => null);
   const autoAfter = await page.evaluate(async () => (await fetch('/api/sync/auto')).json());
-  const s1row = await page.evaluate(() => ((document.getElementById('syn-auto-switch') || {}).closest?.('.kit-drawer-row') || {}).textContent?.replace(/\s+/g, ' ') || '');
+  const s1row = await page.evaluate(() => ((document.getElementById('syn-auto-switch') || {}).closest?.('.kit-row') || {}).textContent?.replace(/\s+/g, ' ') || '');
   step('s1: the switch turns automatic backup on through the REAL PUT /api/sync/auto (off by default)', autoBefore.enabled === false && autoAfter.enabled === true && /within 15 min/.test(s1row), JSON.stringify({ autoBefore: autoBefore.enabled, autoAfter: autoAfter.enabled, s1row }));
   await shot('s1-auto-backup-on', { keepScroll: true });
   await pressAt('#syn-auto-switch');
@@ -528,9 +527,9 @@ try {
     let why = null;
     for (let i = 0; i < 40 && !why; i++) { await delay(1000); why = (await page.evaluate(async () => (await fetch('/api/sync/auto')).json())).pausedWhy; }
     await go('sync', backupReady);
-    await until('the paused row', () => /Automatic backup paused —/.test(((document.getElementById('syn-open-auto') || {}).closest?.('.kit-row') || document.body).textContent || ''), null, 15000).catch(() => null);
+    await until('the paused row', () => /Automatic backup paused —/.test(((document.getElementById('syn-auto-switch') || {}).closest?.('.kit-row') || document.body).textContent || ''), null, 15000).catch(() => null);
     const s2 = await page.evaluate(() => {
-      const t = document.getElementById('syn-open-auto'); const r = t && (t.closest('.kit-row') || t.parentElement);
+      const t = document.getElementById('syn-auto-switch'); const r = t && (t.closest('.kit-row') || t.parentElement);
       if (!r) return null;
       const rb = r.getBoundingClientRect(); const card = (r.closest('[data-syn-list]') || r).getBoundingClientRect();
       const out = [...r.querySelectorAll('*')].filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && (b.right > rb.right + 1 || b.left < rb.left - 1); }).length;

@@ -271,27 +271,27 @@ try {
   await until('the connection drawer', () => /Connected to/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 10000);
   await delay(400);
   const cd = await words('#reader-root');
-  step('D: the GitHub token with Open GitHub access · the no-undo note · Disconnect… bottom left',
-    /GitHub token/.test(cd) && /on this computer only/.test(cd) && /Open GitHub access/.test(cd) && !/Replace GitHub token/.test(cd) && /can’t undo a backup/.test(cd) && await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-foot-start [data-syn-dr="disconnect"]')), cd.slice(0, 300));
+  step('D: the facts · the no-undo note · Disconnect… bottom left; nothing about a token that works (v4.24.0)',
+    /Repository/.test(cd) && !/GitHub token/.test(cd) && /can’t undo a backup/.test(cd) && await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-foot-start [data-syn-dr="disconnect"]')), cd.slice(0, 300));
   await shot('b5-connection-drawer');
-  // v4.13.0 (N-5, §6-4): the ONE automatic-backup switch — off by default, a real press turns it on.
+  await key('Escape', 'Escape', 27); await delay(400);
+  // v4.13.0 (N-5, §6-4): the ONE automatic-backup switch, in its row (v4.24.0) — off by default, a real press turns it on.
   await until('the automatic-backup switch', () => !!document.getElementById('syn-auto-switch'), null, 10000);
-  const sw0 = await page.evaluate(() => { const s = document.getElementById('syn-auto-switch'); return { checked: s.getAttribute('aria-checked'), row: (s.closest('.kit-drawer-row') || {}).textContent.replace(/\s+/g, ' ') }; });
-  step('D v4.13.0: the switch reads "Back up automatically while The Curator is open · every 15 min · sends only", OFF by default',
-    sw0.checked === 'false' && /Back up automatically while The Curator is open · every 15 min · sends only/.test(sw0.row) && /every backup is a press/.test(sw0.row), JSON.stringify(sw0));
+  const sw0 = await page.evaluate(() => { const s = document.getElementById('syn-auto-switch'); return { checked: s.getAttribute('aria-checked'), row: (s.closest('.kit-row') || {}).textContent.replace(/\s+/g, ' ') }; });
+  step('D v4.13.0: the switch says what it does, OFF by default',
+    sw0.checked === 'false' && /Automatic backup/.test(sw0.row) && /every backup is a press/.test(sw0.row), JSON.stringify(sw0));
   await press('#syn-auto-switch');
   await until('the switch is on', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'true'; }, null, 10000);
-  const sw1 = await page.evaluate(() => ({ row: (document.getElementById('syn-auto-switch').closest('.kit-drawer-row') || {}).textContent.replace(/\s+/g, ' '), focus: document.activeElement && document.activeElement.id }));
+  const sw1 = await page.evaluate(() => ({ row: (document.getElementById('syn-auto-switch').closest('.kit-row') || {}).textContent.replace(/\s+/g, ' '), focus: document.activeElement && document.activeElement.id }));
   step('D v4.13.0: a real press turns it on (PUT {enabled:true} only), the line says when it runs, focus stays on the switch',
     /the first automatic backup is within 15 min/.test(sw1.row) && sw1.focus === 'syn-auto-switch' && calls.some((c) => c.at === '/api/sync/auto' && c.method === 'PUT' && c.body === '{"enabled":true}') === AUTO_STUB,
     JSON.stringify({ sw1, calls: calls.filter((c) => c.at === '/api/sync/auto') }));
   step('D v4.13.0: the switch row lays out as a drawer line (its words one or two lines wide, never a ragged column)',
-    await page.evaluate(() => { const t = document.querySelector('#reader-root .syn-auto-item .kit-drawer-row-title'); const r = t && t.getBoundingClientRect(); return !!r && r.width > 250 && r.height < 48; }));
+    await page.evaluate(() => { const t = document.getElementById('syn-auto-switch').closest('.kit-row'); const r = t && t.getBoundingClientRect(); return !!r && r.width > 250 && r.height < 90; }));
   await shot('b5b-connection-auto-on');
   await press('#syn-auto-switch');
   await until('the switch is off again', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'false'; }, null, 10000);
   step('D v4.13.0: pressed again, it is off again', true);
-  await key('Escape', 'Escape', 27);
   await delay(400);
 
   // ═══ E. the name drawer (e1) ════════════════════════════════════════════

@@ -232,7 +232,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
   // domain for writes stays (General, both modes); connecting is Setup's.
   for (const pro of [false, true]) {
     const gen = await paint('general', pro);
-    ok(/select-default-domain/.test(gen) && /Default domain for agents/.test(words(gen)), (pro ? 'Pro' : 'Simple') + ': the default domain for agents\' writes is a preference on General, its picker drawn');
+    ok(/select-default-domain/.test(gen) && /Default domain/.test(words(gen)), (pro ? 'Pro' : 'Simple') + ': the default domain for agents\' writes is a preference on General, its picker drawn');
     ok(!/data-mcpi-act|Connect an agent|Install for me/.test(gen), (pro ? 'Pro' : 'Simple') + ': General draws no connect or install control');
   }
 
@@ -251,7 +251,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
     const tS = await paint('trash', false);
     const panel = panelOf(tS);
     const at = tS.indexOf('id="settings-block-info-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('settings-block-body', at));
-    ok(/^[^>]* hidden/.test(tip) && /What each one holds, and where it goes back to/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel)),
+    ok(/^[^>]* hidden/.test(tip) && /What each one holds, and where it goes back to/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel.slice(panel.indexOf('settings-block-body')))),
       'Trash: the folder paths end the tab\'s ⓘ (closed until pressed), none on the page', words(panel).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
   }
@@ -338,10 +338,10 @@ section('§K the screen review (REVIEW-screen-v460) items, on the real page');
   // 3. Software update states where you are, in both modes.
   for (const pro of [false, true]) {
     const g = await paint('general', pro);
-    ok(/data-stg-update-state/.test(g) && /Not checked yet · running v4\.5\.0/.test(words(g)), '3. ' + (pro ? 'Pro' : 'Simple') + ': the update row says "Not checked yet · running v4.5.0" beside Check for updates');
+    ok(/data-stg-update-state/.test(g) && /You have v4\.5\.0/.test(words(g)) && !/Not checked/.test(words(g)), '3. ' + (pro ? 'Pro' : 'Simple') + ': the update row says what you have; before a check there is no state');
     const c = await paint('general', pro, (st) => { st.updateCheck = { current: '4.5.0', latest: '4.5.0', updateAvailable: false }; });
-    ok(/You’re up to date · running v4\.5\.0/.test(words(c)) && (words(c).match(/You’re up to date/g) || []).length === 1,
-      '3. ' + (pro ? 'Pro' : 'Simple') + ': after a check, "You’re up to date · running v4.5.0" — said once (no second box)', words(c).slice(0, 300));
+    ok(/You have v4\.5\.0/.test(words(c)) && (words(c).match(/up to date/gi) || []).length === 1,
+      '3. ' + (pro ? 'Pro' : 'Simple') + ': after a check, "Up to date", said once (no second box)', words(c).slice(0, 300));
   }
   // 4. v4.17.0 (consistency audit §2: Pro ×3, Theme ×2 on one screen): the
   // Pro switch and the theme are the rail's, once each — General draws neither.

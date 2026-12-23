@@ -116,7 +116,7 @@ section('§4 the pages');
   ok(/You were invited .* You want to invite others/.test(eye(page(screen('one', 'team')))) && !/AgentLink/.test(screen('one', 'team')), 'no team yet: two ways in; messaging is not named');
   const msg = oneComputer(); msg.sections.find((s) => s.id === 'messaging').state = 'ready';
   ok(/Messages AgentLink/.test(eye(page(setupScreen(msg, { at: 'team' })))), 'AgentLink connected: one line');
-  ok(/API key Gemini Knowledge folder ~\/Documents\/Curator Change…/.test(eye(page(screen('team', 'get-started')))), 'Start, all there: whose key, which folder', eye(page(screen('team', 'get-started'))));
+  ok(/API key Gemini Knowledge folder .*~\/Documents\/Curator Change…/.test(eye(page(screen('team', 'get-started')))), 'Start, all there: whose key, which folder', eye(page(screen('team', 'get-started'))));
   ok(/^Connect another agent harness Codex Connect… Antigravity Connect… OpenCode Connect… Cursor or any other Connect…$/.test(eye(page(screen('one', 'connect')))), 'Connect another…: those not in the list, and any other', eye(page(screen('one', 'connect'))));
   const hid = oneComputer(); hid.sections.find((s) => s.id === 'connect').hidden = [{ harness: 'codex', title: 'Codex' }];
   const h = eye(page(setupScreen(hid, { at: 'connect' })));

@@ -176,7 +176,6 @@ const REAL = [
   // explainer key now); the two footnote consts renderHealthLimits and
   // renderMcp print VISIBLY are lifted real instead.
   constSource(/const SCAN_LIMIT_REFUSAL =[\s\S]*?;\n/, 'SCAN_LIMIT_REFUSAL'),
-  constSource(/const MCP_DOMAIN_CONSEQUENCE =[\s\S]*?;\n/, 'MCP_DOMAIN_CONSEQUENCE'),
   constSource(/const BACKGROUND_MODE_LABELS = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS'),
   extractFunction(src, 'settingsBlock'),
   // (v3.71.1: `infoMark` is gone from settings.js; the REAL explainer kit is

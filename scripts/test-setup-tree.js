@@ -214,7 +214,7 @@ ok(title() === 'GitHub and your computers' && on() === T.rowId('layer:github') &
 await go('layer:team');
 ok(!!$('su-li-team-join') && /Join with an invitation/.test(right()), 'Team offers Join with an invitation (it is nowhere else)');
 await go('layer:start');
-ok(title() === 'Start' && !/domains?\b/i.test(right()) && /Knowledge folder/.test(right()), 'Start: the key and the folder; how many domains there are is Your brain’s (v4.24.0)', right());
+ok(title() === 'Start' && !/\d domains?\b/i.test(right()) && /Knowledge folder/.test(right()), 'Start: the key and the folder; how many domains there are is Your brain’s (v4.24.0)', right());
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3 “Open the project ›” and the other doors');

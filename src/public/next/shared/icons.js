@@ -100,11 +100,11 @@ export const ICON_NAMES = Object.freeze(Object.keys(BODIES));
 /** What each icon names — the kit page's caption and the docs' table. */
 export const ICON_MEANS = Object.freeze({
   you: 'your brain', team: 'team’s brain', agents: 'agents’ brain',
-  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness in the terminal', window: 'app on this computer', curator: 'the Curator', folder: 'folder', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
+  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness in the terminal', curator: 'the Curator', folder: 'folder', window: 'app on this computer', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
   server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',
   handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice', sync: 'sync',
   markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock',
-  send: 'send', pull: 'pull', chat: 'chat', home: 'home', gear: 'settings', trash: 'trash', merge: 'merge', undo: 'undo',
+  send: 'send', pull: 'pull', chat: 'chat', home: 'home', trash: 'trash', gear: 'settings', merge: 'merge', undo: 'undo',
   link: 'link', info: 'info', chev: 'opens', down: 'expand', more: 'more', x: 'close', plus: 'add',
   copy: 'copy', ext: 'external', clock: 'time', search: 'search', lasso: 'select pages',
   widen: 'make wider', narrow: 'make narrower',

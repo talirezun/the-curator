@@ -101,7 +101,7 @@ const head = (tab, extra) => P.renderDomainHeader({ title: 'Early <Computing>', 
   ok(/data-brain="you"/.test(s) && /Your brain<\/span>[\s\S]*Domains<\/span>/.test(s), 'the brain kicker: Your brain / Domains');
   ok(/kit-op-title-row"><span class="cur-sb-dot cur-sb-dot-2"/.test(s), 'the domain\'s identity dot leads the title (its RECORDED slot)');
   ok(/data-explainer="domains\.page"/.test(s), 'the ⓘ after the name (domains.page)');
-  ok(!/kit-op-status/.test(s) && (words(s).match(/23 pages/g) || []).length === 1 && /Last source 2 weeks ago/.test(words(s)) && /8 checks, 5 clear/.test(words(s)), 'the pages, the last source and Health stand once, under their tabs', words(s));
+  ok(!/kit-op-status/.test(s) && (words(s).match(/23 pages(?! to send)/g) || []).length === 1 && /Last source 2 weeks ago/.test(words(s)) && /8 checks, 5 clear/.test(words(s)), 'the pages, the last source and Health stand once, under their tabs', words(s));
   ok(/kit-tabs-live[^>]*data-brain="you"/.test(s) && /data-kit-tab="health"[\s\S]*kit-count-need[\s\S]*3[\s\S]*choices wait/.test(s), 'the bar wears Your brain\'s colour; Health is amber only because choices wait');
   ok(/id="dm-ask-btn"[^>]*>[\s\S]*Ask Early &lt;Computing&gt;</.test(s) && /data-kit-btn="secondary"[^>]*id="dm-ask-btn"|id="dm-ask-btn"[^>]*data-kit-btn="secondary"/.test(s),
     'Ask ‹domain› is a SECONDARY header button (B-19)');

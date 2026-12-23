@@ -175,8 +175,8 @@ try {
     await delay(700);
   };
 
-  await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('.kit-op-status'), null, 40000);
-  await until('the health mark', () => /choices? waits?|free repairs?|Healthy|Health not checked yet/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
+  await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
+  await until('the health mark', () => /8 checks|choices? waits?|free repairs?|Healthy|Not checked yet/.test(document.querySelector('[data-kit-tab="health"] .kit-tab-state').textContent), null, 30000);
   await delay(600);
 
   // ── 1. The page ─────────────────────────────────────────────────────────────
@@ -184,8 +184,8 @@ try {
   const sTabs = await tabsDrawn();
   step('Add · Pages · Health are the tabs (B-1; Projects and Shared Brain are not)', JSON.stringify(sTabs) === '["add","pages","health"]', sTabs);
   step('an install with no remembered tab lands on Pages (the domain has pages)', JSON.stringify(await shown()) === '["pages"]', await shown());
-  const status = await page.evaluate(() => document.querySelector('.kit-op-status').textContent);
-  step('ONE state line from real state, with its health mark', /^23 pages from 4 sources · last added .+(choices? waits?|free repairs?|Healthy|Health not checked yet)/.test(status), status);
+  const status = await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] .kit-tab-state')].map((e) => e.textContent).join(' · '));
+  step('each tab says its state, from real state', /^Last source .+ · 23 pages · (8 checks, |\d+ choices? waits?|\d+ free repairs?|Healthy|Not checked yet)/.test(status), status);
   step('Goes to: 2 projects › (the demo domain has two; v4.11.1)', await page.evaluate(() => /2 projects\s*›/.test((document.querySelector('.dmp-goes') || {}).textContent || '')));
   step('Ask ‹domain› is a secondary header button; the header holds no primary', await page.evaluate(() => {
     const a = document.getElementById('dm-ask-btn');

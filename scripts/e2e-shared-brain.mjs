@@ -164,7 +164,7 @@ try {
     localStorage.setItem('curator-next-view', 'domains'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
     sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
   await page.navigate(A.origin);
-  await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('.kit-op-status'), null, 40000);
+  await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
   await delay(800);
 
   // ── 1. Simple, a new admin brain — from Your brain's Goes to ────────────

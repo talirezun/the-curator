@@ -311,6 +311,7 @@ for (const f of FILES) {
 }
 ok(FILES.every((f) => scanPanels(f.rel, f.src).problems.length === 0),
   'every header info, overview infoText, block ⓘ and standalone mark names an explainer; no sidebar-title ⓘ');
+const settingsCode = code(byRel['views/settings.js'].src);
 // The Shared Brain section on the domain page has NO header of its own, so
 // the domain page's ④ ⓘ is the only one there (the possible double ⓘ).
 const sharedCode = code(byRel['views/shared.js'].src);
@@ -390,9 +391,6 @@ ok(/'<p class="settings-block-footnote">' \+ escapeHtml\(SCAN_LIMIT_REFUSAL\) \+
   '…and renderHealthLimits prints it in the block body');
 ok(!/over the ceiling/.test(allExplainerText), '…and no explainer carries it');
 // Default domain: the consequence.
-ok(/const MCP_DOMAIN_CONSEQUENCE = [\s\S]{0,200}Ask every time[\s\S]{0,60}name the domain/.test(settingsCode) &&
-   /renderDescription\(MCP_DOMAIN_CONSEQUENCE\)/.test(settingsCode),
-  'MCP default domain: the mis-aimed-write consequence is printed under the listbox');
 // Shared Brain token: expiry.
 ok(/const TOKEN_EXPIRY_NOTE = 'When the GitHub token ends, Send and Get updates stop\. Setup › GitHub access shows how long it still works\.'/.test(sharedCode) &&
    /escapeHtml\(TOKEN_EXPIRY_NOTE\)/.test(fnBody(sharedCode, 'sbBlock')),

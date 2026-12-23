@@ -84,7 +84,7 @@ const FNS = ['browseBandPass', 'formatIsoDay', 'formatSyncedAt', 'formatModelPri
   'openLiveConfirm',
   'onSaveDefaultDomain', 'scanCeilingHint', 'formatTokenCount', 'renderHealthLimits'];
 const CONSTS = ['MODEL_PRICE_BANDS', 'SETTINGS_SECTIONS',
-  'SCAN_LIMIT_REFUSAL', 'MCP_DOMAIN_CONSEQUENCE'];
+  'SCAN_LIMIT_REFUSAL'];
 const state = {};
 const H = { fetches: [], renders: 0, acrossLoads: [], fetchImpl: null };
 const INJECT = {

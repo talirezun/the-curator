@@ -278,7 +278,7 @@ try {
   // v4.19.1: a project's page in Setup lists every agent harness here (a cut after six rows hid two of five without a word).
   const IT = await import('../src/public/next/views/setup/items.js');
   const row = (id, state, words) => ({ id, state, words: { simple: words, pro: words } });
-  const agents = ['Claude app', 'Claude Code (terminal)', 'Codex', 'Antigravity', 'OpenCode'];
+  const agents = ['Claude app', 'Claude Code', 'Codex', 'Antigravity', 'OpenCode'];
   const ans = (extra = []) => ({ ok: true, id: 'project:exhibit/exhibit-site', kind: 'project', title: { simple: 'exhibit-site', pro: 'exhibit-site' }, actions: [], rows: [row('folder', 'ready', 'Project folder set'),
     row('file:CLAUDE.md', 'ready', 'Curator section up to date'), row('file:AGENTS.md', 'ready', 'Curator section up to date'), ...agents.map((a, i) => row('harness:h' + i, i === 4 ? 'off' : 'ready', a + ' · x')), ...extra] });
   const { projectParts } = await import('../src/public/next/views/setup/wide.js');

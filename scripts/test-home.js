@@ -487,7 +487,7 @@ section('§15 v4.13.0 the ONE automatic-backup switch (Backup › Connection, §
   // v4.24.0: the switch stands in its row on the Backup page.
   const rowsF = SM.backupFacts({ status: { configured: true, repoUrl: 'https://github.com/you/my-brain' }, remote: null, overview: null, originals: null, computers: null });
   const body = (a, busy) => SPg.backupRowsHtml(SM.backupRows(rowsF, Date.now(), { auto: a }), busy);
-  ok(/role="switch"[^>]*aria-checked="false"/.test(body(off)) && /Automatic backup Off: every backup is a press of Back up now/.test(words(body(off)).replace(/ About[^.]*?(?= Off:)/, '')), 'the row draws the switch and says what it does', words(body(off)));
+  ok(/role="switch"[^>]*aria-checked="false"/.test(body(off)) && /^Automatic backup .*Off: every backup is a press of Back up now/.test(words(body(off))), 'the row draws the switch and says what it does', words(body(off)));
   ok(!/role="switch"/.test(body(null)), 'no `auto` → no switch');
   ok(/role="switch"[^>]*aria-disabled="true"/.test(body(off, true)), 'while a backup runs the switch waits (aria-disabled)');
   const DM = await import('../src/public/next/views/domain/model.js');

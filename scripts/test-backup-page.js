@@ -154,7 +154,7 @@ section('§4 the rows (b1 · b2)');
   ok(JSON.stringify(ids(s.rowsHtml)) === '["originals","connection"]', 'safe: no Changes row at 0; originals, then Connection', ids(s.rowsHtml).join(','));
   ok(JSON.stringify(ids(render(NEEDY()).rowsHtml)) === '["originals","connection"]' && /data-syn-act="open-changes"[^>]*>14 to send</.test(render(NEEDY()).picture), 'with changes: the picture’s "14 to send" opens them; no row says it again');
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
-  ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
+  ok(/data-kit-row-open="originals"/.test(s.rowsHtml) && !/See which files/.test(s.rowsHtml), 'the originals row opens its panel: one way in (v4.24.0)');
   // H9 (fix round 2): a plain verdict on the row, and ONE at the drawer's top.
   ok(/412 MB · a lost disk loses them/.test(text(s.rowsHtml)), 'H9: the originals row says how much and what a lost disk means', text(s.rowsHtml));
   const od = SM.originalsDrawerModel(FX.originals, { thisName: 'Mac mini' });
