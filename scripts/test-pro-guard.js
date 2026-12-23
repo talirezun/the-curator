@@ -185,7 +185,7 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
     'automatic backup paused': [{ ...base, sync: { configured: true, needs: [], auto: { enabled: true, paused: 'waiting-for-back-up-now' } } }, /automatic backup paused/],
     'a bad day': [{ ...base, taskNeeds: question, sync: { configured: true, needs: [{ id: 'last-run-failed' }, { id: 'secret-in-repo' }], auto: { enabled: true, paused: 'failed' } } }, /The last backup failed/, { left: { known: true, projects: [], items: [item('harness:codex', 'red', 'Codex'), item('project:d/p', 'grey', 'p')] } }],
     'nothing could be read': [{ ...base, domains: [], team: null, sync: null, missing: ['you', 'team', 'agents', 'tasks', 'backup'], known: [] }, /could not be read just now/],
-    'Setup could not be read': [base, /Setup could not be read just now/, { left: { known: false, projects: [], items: [] } }],
+    'Setup could not be read': [base, /Setup could not be read just now, so this list may miss something/, { left: { known: false, projects: [], items: [] } }],
     'Setup is still being read': [base, /Setup not checked yet/, { left: { known: false, projects: [], items: [] }, told: false }],
   };
   for (const [name, [data, must, o]] of Object.entries(days)) {

@@ -316,7 +316,7 @@ function needsOf(data) {
   // Setup's first reading: under way, or told and empty (it could not be read).
   const noSetup = !left || !left.known;
   return { loading: false, levels: HM.homeLevels(split.active, left), snoozed: HM.snoozedLine(split),
-    unchecked: { ...HM.uncheckedSources({ ...data, left }), setup: noSetup }, missing: noSetup && setupTold() ? data.missing.concat('setup') : data.missing, known: data.known,
+    unchecked: { ...HM.uncheckedSources({ ...data, left }), setup: noSetup }, missing: noSetup && setupTold() ? data.missing.concat('setup') : data.missing, known: noSetup ? data.known.filter((part) => part !== 'setup') : data.known,
     presence: HM.presenceModel(data.presence), note: HM.footNote(data.sync, HM.yourDomains(data.domains).length > 0), folder: data.folder };
 }
 
