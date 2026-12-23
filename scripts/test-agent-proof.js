@@ -16,7 +16,7 @@ const r = ask([log('list_domains', 5), log('search_wiki', 9, { domain: 'articles
 ok(r.state === 'read' && r.domain === 'articles' && r.at === at(9), 'a search is a reading, with its domain and time');
 ok(ask([log('search_wiki', -5)]).state === 'nothing', 'a reading before the press proves nothing');
 ok(ask([log('search_wiki', 5, { sid: B })]).state === 'nothing', 'another agent’s reading is not this one’s');
-ok(ask([log('search_wiki', 5, { via: 'self-test' })]).state === 'nothing', 'the app’s own self-test proves nothing');
+const self = ask([log('search_wiki', 5, { via: 'self-test' })]); ok(self.state === 'nothing' && !self.someoneElse, 'the app’s own self-test proves nothing');
 ok(ask([log('search_wiki', 5, { ok: false })]).state === 'refused', 'a call that failed is said');
 ok(ask([log('save_working_state', 5)]).state === 'called', 'a save is not a reading');
 const un = proofFrom([log('search_wiki', 5, { sid: 'cccccccccccc' })], { harness: 'codex', since: t0 });

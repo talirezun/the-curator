@@ -50,7 +50,7 @@ function footHtml(s) {
   const folder = f.folder ? 'the folder <b>' + esc(f.folder) + '</b>' : 'the project’s folder';
   const opens = rows.some((a) => a.opens); const copies = rows.filter((a) => !a.opens);
   return (opens ? '<p class="ct-foot">Opens in ' + folder + ', the words already typed. You press Enter there.</p>' : '')
-    + (copies.length ? '<p class="ct-foot">' + (opens ? esc(copies.map((a) => a.name).join(', ')) + ': paste' : 'Paste') + ' the words into a new chat in ' + folder + '.</p>' : '')
+    + (copies.length ? '<p class="ct-foot">' + (opens ? esc(copies.map((a) => a.name).join(', ')) + ': paste' : 'Paste') + ' the words into a new conversation in ' + folder + '.</p>' : '')
     + (f.folder ? '' : '<p class="ct-foot">The Curator does not know this project’s folder on this computer. ' + button({ kind: 'quiet', size: 'sm', label: 'Prepare the folder', id: 'ct-folder', attrs: { 'data-setup-door': JSON.stringify({ ...projectTarget(f.domain, f.project), flow: 'prepare', args: { domain: f.domain, project: f.project } }) } }) + '</p>');
 }
 
