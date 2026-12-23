@@ -4,7 +4,7 @@
 import { objectPage } from '../../../shared/object-page.js';
 import { button, linkButton } from '../../../shared/button.js';
 import { icon } from '../../../shared/icons.js';
-import { marker, markerShape } from '../../../shared/status.js';
+import { marker, markerShape, stateDoor } from '../../../shared/status.js';
 import { share } from '../../../shared/live-steps.js';
 import { notice } from '../../../shared/notice.js';
 import { skeletonRows, skeletonBlock } from '../../../shared/skeleton.js';
@@ -21,7 +21,8 @@ const TOK = Object.freeze({ todo: markerShape('off', 14), need: markerShape('nee
 
 function act(l, p) {
   const data = { 'data-ap-task': l.id, 'data-domain': p.domain, 'data-project': p.project };
-  const need = l.act ? button({ kind: 'secondary', size: 'sm', label: l.act.label, icon: l.act.kind === 'pr' ? 'ext' : undefined, id: idOf(l.key) + '-act', attrs: { ...data, 'data-ap-act': l.act.kind, ...(l.act.url ? { 'data-href': l.act.url } : {}) } }) : '';
+  // What this person must do is the app's one amber action (status.js stateDoor).
+  const need = l.act ? stateDoor('', null, { word: l.act.label, about: l.id, act: l.act.kind === 'pr' ? 'in the browser' : 'open', id: idOf(l.key) + '-act', attrs: { ...data, 'data-ap-act': l.act.kind, ...(l.act.url ? { 'data-href': l.act.url } : {}) } }) : '';
   const copy = l.copy ? button({ kind: 'secondary', size: 'sm', label: 'Copy “continue”', icon: 'copy', id: idOf(l.key) + '-copy', attrs: { ...data, 'data-ap-act': 'copy' } }) : '';
   return need || copy ? '<div class="ap-act' + (need ? ' is-need' : '') + '">' + need + copy + '</div>' : '';
 }
@@ -71,7 +72,7 @@ export function allProjectsHtml(m, o = {}) {
   const bad = o.error ? notice({ tone: 'error', title: 'Your projects could not be read just now.', line: m ? 'What you see is from the last reading.' : String(o.error), actions: [{ label: 'Try again', attrs: { 'data-ap-act': 'again' } }] }) : '';
   if (!m) return page('', bad || skeletonBlock(skeletonRows(4), 'Reading your projects…'));
   const moved = new Set(m.moved.map((x) => x.key));
-  const needs = m.needs.n ? button({ kind: 'secondary', label: m.needs.n + (m.needs.n === 1 ? ' waits for you' : ' wait for you'), id: 'ap-needs', attrs: { 'data-ap-act': 'find', 'data-ap-find': m.needs.key } }) : '';
+  const needs = m.needs.n ? stateDoor('', null, { word: m.needs.n + (m.needs.n === 1 ? ' waits for you' : ' wait for you'), id: 'ap-needs', act: 'go there', attrs: { 'data-ap-act': 'find', 'data-ap-find': m.needs.key } }) : '';
   const out = [bad];
   if (m.missing.length) out.push(notice({ tone: 'info', title: 'Not everything could be read.', line: 'Missing: ' + [...new Set(m.missing)].join(', ') + '.' }));
   if (!m.plans.length && !m.rows.length) out.push('<div class="ap-card ap-none"><p>No project has a save yet. A project begins with the first save of an agent, or with New project.</p></div>');

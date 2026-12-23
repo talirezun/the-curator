@@ -30,6 +30,12 @@ export function readSeen(store) {
 }
 export function keepSeen(store, m) { try { store.setItem(SEEN_KEY, JSON.stringify(lookOf(m))); } catch { /* a full or closed store: the next opening does not glide */ } }
 
+/** The ring of an agent in use now: four breaths, live-steps' time and curve; then it stands still until the next reading. */
+function breathe(el) {
+  if (!el || typeof el.animate !== 'function' || reducedMotion() || isHidden()) return;
+  try { el.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 1500, iterations: 4, easing: 'cubic-bezier(0.45, 0, 0.15, 1)', pseudoElement: '::after' }); } catch { /* a still ring says it too */ }
+}
+
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const local = () => { try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; } };
 
@@ -56,6 +62,7 @@ export function mountAllProjects({ token, open }) {
     if (d) { model = pageModel(d, seen); error = ''; }
     paint();
     if (d && !isHidden()) keepSeen(local(), model);
+    if (d) { const page = root(); if (page) page.querySelectorAll('.is-live').forEach(breathe); }
     if (d && first) await glide();
     if (d) askGitHub().catch(() => {});
   }
