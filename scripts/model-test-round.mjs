@@ -201,23 +201,31 @@ export async function testRound(o) {
   }
 }
 
+/** Did the round tell models apart? When every model gets (nearly) everything it is a pass, never a ranking: no word such as "the most". */
+const apart = (values, by) => values.length >= 2 && Math.max(...values) - Math.min(...values) >= by;
 /** Puts complete parts into the shipped file; what was there before moves to `earlier`, nothing is lost. */
 export function writeResults(out, results, day) {
   const t = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : { version: 1, rounds: {}, models: {} };
   const bId = 'build-' + day; const aId = 'ask-' + day;
   t.rounds[bId] = { job: 'build', date: day, articles: ARTICLES.length, runs: 1, what: 'three invented articles into an invented wiki of 240 pages; facts counted by the program' };
   t.rounds[aId] = { job: 'ask', date: day, questions: PARTS.ask, what: '20 invented questions, four of them without an answer in the wiki' };
+  t.rounds[bId].compares = apart(results.filter((r) => r.articles).map((r) => r.articles.facts), 10);
+  t.rounds[aId].compares = apart(results.filter((r) => r.ask).map((r) => r.ask.right), 2);
   for (const r of results) {
+    if (!r.plan && !r.ask) continue; // nothing was finished for it
     const old = t.models[r.id] || {};
     const next = { ...old, version: r.version || old.version || null, ...(r.through ? { through: r.through } : {}) };
     const move = (part) => { if (old[part] && old[part].round !== (part === 'build' ? bId : aId)) next.earlier = [...(old.earlier || []), { version: old.version, [part]: old[part] }]; };
     const failedPlan = r.plan && r.plan.ok < r.plan.of;
-    if (failedPlan) { move('build'); next.build = { round: bId, plans: r.plan.ok, failed: `${r.plan.of - r.plan.ok} of ${r.plan.of} test plans could not be used` }; }
+    // An easier test never takes the place of a harder one that did tell models apart (Haiku 5.5: 88 of 100, Flash Lite 3.5: 39).
+    const harder = (part, id) => old[part] && !old[part].failed && t.rounds[old[part].round] && t.rounds[old[part].round].compares !== false && t.rounds[id].compares === false && old.version === next.version;
+    const keepBuild = !failedPlan && harder('build', bId); const keepAsk = harder('ask', aId);
+    if (keepBuild) { /* stays */ } else if (failedPlan) { move('build'); next.build = { round: bId, plans: r.plan.ok, failed: `${r.plan.of - r.plan.ok} of ${r.plan.of} test plans could not be used` }; }
     else if (r.plan && r.articles) {
       move('build');
       next.build = { round: bId, plans: r.plan.ok, ...(r.articles.facts >= FACTS_TO_BUILD ? { passed: true } : { failed: `kept only ${r.articles.facts} of 100 facts` }), facts: r.articles.facts, seconds: r.articles.seconds };
     } else if (old.build && old.version !== next.version) { move('build'); delete next.build; } // a result stays with the version it was measured on
-    if (r.ask) { move('ask'); next.ask = { round: aId, questions: r.ask.questions, right: r.ask.right, honest: r.ask.honest, seconds: r.ask.seconds }; }
+    if (keepAsk) { /* stays */ } else if (r.ask) { move('ask'); next.ask = { round: aId, questions: r.ask.questions, right: r.ask.right, honest: r.ask.honest, seconds: r.ask.seconds }; }
     else if (old.ask && old.version !== next.version) { move('ask'); delete next.ask; }
     t.models[r.id] = next;
   }
@@ -226,7 +234,7 @@ export function writeResults(out, results, day) {
   for (const [, m] of asked) delete m.ask.word;
   const top = Math.max(...asked.map(([, m]) => m.ask.right));
   const first = asked.filter(([, m]) => m.ask.right === top);
-  if (asked.length > 1 && first.length === 1) first[0][1].ask.word = 'Most right answers';
+  if (t.rounds[aId].compares && asked.length > 1 && first.length === 1) first[0][1].ask.word = 'Most right answers';
   writeFileSync(out, JSON.stringify(t, null, 2) + '\n');
   return t;
 }

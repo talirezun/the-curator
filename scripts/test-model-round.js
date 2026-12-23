@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createGuard, readLedger, ROUND_MAX_USD, RoundLimit } from './model-round/guard.mjs';
 import { ARTICLES, articleText, factsKept, answerRight, questions, wikiPages } from './model-round/world.mjs';
-import { testRound } from './model-test-round.mjs';
+import { testRound, writeResults } from './model-test-round.mjs';
 
 let pass = 0, fail = 0;
 const ok = (c, name, detail) => { if (c) { pass++; return; } fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + String(detail).slice(0, 700) : ''}`); };
@@ -112,6 +112,18 @@ writeFileSync(path.join(TMP, 'r.json'), J({ version: 1, rounds: { old: { date: '
   const t = JSON.parse(readFileSync(path.join(TMP, 'r.json'), 'utf8')); const g = t.models[GOOD]; const b = t.models[BAD];
   ok(g.version === GOOD + '-v1' && g.build.passed === true && g.build.plans === 9 && g.build.facts === 100 && t.rounds[g.build.round].date === new Date().toISOString().slice(0, 10), '★ a pass: date, exact version, nine plans, the facts that arrived', J(g));
   ok(g.ask.questions === 20 && g.ask.right >= 18 && g.ask.honest === 4, 'and the twenty questions', J(g.ask));
+  ok(t.rounds[g.build.round].compares === false && g.ask.word === undefined, '★ a round that does not tell models apart says so, and gives no word');
+  {
+    const f = path.join(TMP, 'h.json'); const hard = { version: 'm', build: { round: 'hard', facts: 88 } };
+    writeFileSync(f, J({ version: 1, rounds: { hard: { date: '2026-11-07' } }, models: { m: hard } }));
+    const R = (id, facts, right, ok2 = 9) => ({ id, version: id, plan: { ok: ok2, of: 9 }, ...(ok2 === 9 ? { articles: { facts, seconds: 9 } } : {}), ask: { questions: 20, right, honest: 4, seconds: 2 } });
+    let w2 = writeResults(f, [R('m', 100, 20), R('n', 98, 20), { id: 'none', version: 'none' }], '2026-12-23');
+    ok(w2.models.m.build.facts === 88 && w2.models.n.build.passed && !w2.models.none, '★ an easy round never replaces a harder result, and a model without a finished part gets no entry', J(w2.models));
+    w2 = writeResults(f, [R('m', 0, 20, 5), R('n', 98, 20)], '2026-12-23');
+    ok(w2.models.m.build.failed, 'but a failure counts', J(w2.models.m));
+    w2 = writeResults(f, [R('p', 10, 12), R('n', 98, 20)], '2026-12-24');
+    ok(w2.rounds['ask-2026-12-24'].compares && w2.models.n.ask.word === 'Most right answers' && w2.models.p.build.failed === 'kept only 10 of 100 facts', 'a round that tells them apart gives the word; hardly any facts is no pass', J(w2.models));
+  }
   ok(g.earlier && g.earlier[0].build.facts === 5 && t.rounds.old, 'what was there before is kept');
   ok(b.build.failed === '9 of 9 test plans could not be used' && b.build.passed === undefined, '★ replies the app cannot use: failed, and no article is paid for', J(b));
   ok(r.guard.spent > 0 && r.guard.spent < 1 && Math.abs(r.guard.reserved) < 1e-9 && r.guard.calls === net.paid.length, 'every call is in the ledger', J([r.guard, net.paid.length]));

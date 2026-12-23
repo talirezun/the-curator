@@ -2,29 +2,82 @@
   "version": 1,
   "note": "What The Curator's own tests showed, one entry per model. It ships with the app. scripts/model-test-round.mjs writes the newest round into it. A result counts only for the maker's version it was measured on.",
   "rounds": {
-    "build-2026-11-07": { "job": "build", "date": "2026-11-07", "articles": 6, "runs": 2, "what": "six articles, two runs each, into a wiki of 3,407 pages" },
-    "ask-2026-12-08": { "job": "ask", "date": "2026-12-08", "questions": 31, "what": "31 questions on a wiki of 3,500 pages" },
-    "plan-2026-08-27": { "job": "plan", "date": "2026-08-27", "what": "the plan of one article, nine times" }
+    "build-2026-11-07": {
+      "job": "build",
+      "date": "2026-11-07",
+      "articles": 6,
+      "runs": 2,
+      "what": "six articles, two runs each, into a wiki of 3,407 pages"
+    },
+    "ask-2026-12-08": {
+      "job": "ask",
+      "date": "2026-12-08",
+      "questions": 31,
+      "what": "31 questions on a wiki of 3,500 pages"
+    },
+    "plan-2026-08-27": {
+      "job": "plan",
+      "date": "2026-08-27",
+      "what": "the plan of one article, nine times"
+    },
+    "build-2026-12-23": {
+      "job": "build",
+      "date": "2026-12-23",
+      "articles": 3,
+      "runs": 1,
+      "what": "three invented articles into an invented wiki of 240 pages; facts counted by the program",
+      "compares": false
+    },
+    "ask-2026-12-23": {
+      "job": "ask",
+      "date": "2026-12-23",
+      "questions": 20,
+      "what": "20 invented questions, four of them without an answer in the wiki",
+      "compares": false
+    }
   },
   "models": {
     "claude-haiku-5-5": {
       "version": "claude-haiku-5-5",
-      "build": { "round": "build-2026-11-07", "facts": 88, "factsStrict": 78, "seconds": 87 }
+      "build": {
+        "round": "build-2026-11-07",
+        "facts": 88,
+        "factsStrict": 78,
+        "seconds": 87
+      }
     },
     "gemini-3.5-flash-lite": {
       "version": "gemini-3.5-flash-lite",
-      "build": { "round": "build-2026-11-07", "facts": 39, "factsStrict": 24, "seconds": 15 },
-      "ask": { "round": "ask-2026-12-08", "questions": 31, "lacked": 11 }
+      "build": {
+        "round": "build-2026-11-07",
+        "facts": 39,
+        "factsStrict": 24,
+        "seconds": 15
+      },
+      "ask": {
+        "round": "ask-2026-12-08",
+        "questions": 31,
+        "lacked": 11
+      }
     },
     "gemini-3.1-flash-lite": {
       "version": "gemini-3.1-flash-lite",
-      "build": { "round": "build-2026-11-07", "facts": 28, "factsStrict": 16, "seconds": 15 }
+      "build": {
+        "round": "build-2026-11-07",
+        "facts": 28,
+        "factsStrict": 16,
+        "seconds": 15
+      }
     },
     "gemini-3.7-flash": {
       "version": "gemini-3.7-flash",
       "nowServes": "gemini-3.8-flash",
       "nowServesLabel": "Flash 3.8",
-      "ask": { "round": "ask-2026-12-08", "questions": 31, "word": "Most complete" }
+      "ask": {
+        "round": "ask-2026-12-08",
+        "questions": 31,
+        "word": "Most complete"
+      }
     },
     "gemini-3.5-flash": {
       "version": "gemini-3.5-flash",
@@ -33,11 +86,83 @@
     },
     "z-ai/glm-4.7": {
       "version": null,
-      "build": { "round": "plan-2026-08-27", "failed": "wrote broken pages in 9 of 9 tests" }
+      "build": {
+        "round": "plan-2026-08-27",
+        "failed": "wrote broken pages in 9 of 9 tests"
+      }
     },
     "minimax/minimax-m3": {
       "version": null,
-      "build": { "round": "plan-2026-08-27", "failed": "wrote broken pages in 9 of 9 tests" }
+      "build": {
+        "round": "plan-2026-08-27",
+        "failed": "wrote broken pages in 9 of 9 tests"
+      }
+    },
+    "upstage/solar-mini-4-5": {
+      "version": "upstage/solar-mini-4-5-20261125",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 100,
+        "seconds": 10
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 2
+      }
+    },
+    "qwen/qwen4-35b-a3b": {
+      "version": "qwen/qwen4-35b-a3b-20261203",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 100,
+        "seconds": 24
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 6
+      }
+    },
+    "z-ai/glm-5.3-flash": {
+      "version": "z-ai/glm-5.3-flash-20260826",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 100,
+        "seconds": 135
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 8
+      }
+    },
+    "tencent/hy4-flash": {
+      "version": "tencent/hy4-flash-20261116",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 6,
+        "failed": "3 of 9 test plans could not be used"
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 14
+      }
     }
   }
 }

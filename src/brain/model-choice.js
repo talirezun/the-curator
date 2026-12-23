@@ -87,8 +87,9 @@ export function hiddenReason(row, job, ctx) {
   const f = provider === 'openrouter' ? llm.openRouterFacts(id) : null;
   if (entry.free === true) return 'free: its host may use your text to train, and OpenRouter allows 50 questions a day';
   const failed = buildFailure(id, f && f.version);
-  if (failed) return failed;
   const res = currentResult(id, f && f.version);
+  // Plans it cannot write say nothing about answers: a model that answered our questions stays for Ask.
+  if (failed && !(job === 'ask' && res.ask && !res.ask.failed)) return failed;
   if (provider !== 'openrouter') {
     // Google answers an old name with a newer model: the newer one is the honest line.
     const r = /now answers with (.+?)(;|$)/.exec(res.why || '');
@@ -193,16 +194,17 @@ function rowWire(row, job, ctx) {
   const p = entryAt(entry, ctx.nowMs);
   const testUsd = job === 'build' && !canBuild && isNum(p.input) && isNum(p.output)
     ? TEST_RUN.runs * (TEST_RUN.inputTokens * p.input + TEST_RUN.outputTokens * p.output) / 1e6 : null;
-  const facts = job === 'build' && res.build && isNum(res.build.facts) ? { facts: res.build.facts, seconds: res.build.seconds || null } : null;
+  const passed = job === 'build' && res.build && res.build.passed && !compares(res.build.round); // a pass in a test everybody passes: no figure beside those of a harder one
+  const facts = !passed && job === 'build' && res.build && isNum(res.build.facts) ? { facts: res.build.facts, seconds: res.build.seconds || null } : null;
   const round = (job === 'build' ? res.build && res.build.round : res.ask && res.ask.round) || null;
   const notes = [];
   if (job === 'ask') {
     if (res.ask && isNum(res.ask.lacked)) notes.push(`in our test ${res.ask.lacked} of ${res.ask.questions} answers lacked one figure`);
-    else if (res.ask && isNum(res.ask.right)) notes.push(`in our test ${res.ask.right} of ${res.ask.questions} answers were right`);
+    else if (res.ask && isNum(res.ask.right)) notes.push(`in our ${compares(res.ask.round) ? '' : 'short '}test ${res.ask.right} of ${res.ask.questions} answers were right`);
     else if (!res.ask) notes.push(res.why || 'answers not compared yet');
   } else {
     const mine = ownTest(row, f, ctx.nowMs);
-    if (!facts) notes.push(mine || res.why || (canBuild ? 'facts not counted yet' : 'not tested for building'));
+    if (!facts) notes.push(mine || (passed ? `passed our short test of ${dayWords((roundOf(res.build.round) || {}).date, ctx.nowMs)}` : '') || res.why || (canBuild ? 'facts not counted yet' : 'not tested for building'));
   }
   return {
     provider, id: entry.id, ...n, by: makerWords(n),
@@ -233,10 +235,13 @@ function ownTest(row, facts, nowMs) {
 
 const byPrice = (a, b) => (a.usd === null ? Infinity : a.usd) - (b.usd === null ? Infinity : b.usd) || a.label.localeCompare(b.label);
 
+/** Did this round tell models apart? One that everybody passes gives no word and no order. */
+function compares(round) { const r = roundOf(round); return !!r && r.compares !== false; }
+
 /** The rows one round compared with each other, newest round first; a round of one compares nothing. */
 function comparedRows(rows, value) {
   const by = new Map();
-  for (const r of rows) if (r.round && isNum(value(r))) { if (!by.has(r.round)) by.set(r.round, []); by.get(r.round).push(r); }
+  for (const r of rows) if (r.round && compares(r.round) && isNum(value(r))) { if (!by.has(r.round)) by.set(r.round, []); by.get(r.round).push(r); }
   const day = (id) => { const x = roundOf(id); return (x && x.date) || ''; };
   return [...by].filter(([, l]) => l.length >= 2).sort((a, b) => (day(a[0]) < day(b[0]) ? 1 : -1)).map(([, l]) => l)[0] || [];
 }
