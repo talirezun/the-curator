@@ -52,6 +52,20 @@ export function handsOf(saves) {
   return out.slice(-HANDS).map(({ key, ...h }) => h);
 }
 
+/**
+ * Old saves say only "Claude". On a computer whose newer saves say which Claude it is, they are that one: the rule of
+ * shared/agent-rows.js, over all projects. → (hands) => hands. Pure.
+ */
+export function namedClaude(projects) {
+  const known = new Map();   // computer → { at, name }
+  for (const p of projects || []) for (const s of p.saves) {
+    if (s.agent.id !== 'claude-code' || !s.agent.name || s.agent.name === CLAUDE) continue;
+    const k = known.get(s.computer.name);
+    if (!k || s.at > k.at) known.set(s.computer.name, { at: s.at, name: s.agent.name });
+  }
+  return (hands) => hands.map((h) => (h.name === CLAUDE && known.has(h.computer) ? { ...h, name: known.get(h.computer).name } : h));
+}
+
 /** What a line needs of the project page's answer; the goal, the decisions and the handoffs' texts stay there. Pure. */
 export function planOf(domain, project, a) {
   const o = a.orchestration;
@@ -110,6 +124,7 @@ export async function allProjects(o = {}, now = Date.now()) {
     part('agents', async () => (await import('../routes/computers.js')).presenceKept(now), null),
   ]);
   const saved = new Map(work.projects.map((p) => [p.domain + '/' + p.project, p]));
+  const named = namedClaude(work.projects);
   const plans = [];
   const rows = [];
   for (const p of listed) {
@@ -129,7 +144,7 @@ export async function allProjects(o = {}, now = Date.now()) {
     if (!p.writtenAt && !saves.length) continue;   // nothing was ever saved: its own page says how to begin
     rows.push({
       domain: p.domain, project: p.project, at: p.writtenAt || null, saves: count,
-      hands: saves.length ? handsOf(saves) : await part('who had ' + p.project, () => oldHand(p), []),
+      hands: named(saves.length ? handsOf(saves) : await part('who had ' + p.project, () => oldHand(p), [])),
       next: await part('the last handoff of ' + p.project, () => nextOf(p), ''),
     });
   }

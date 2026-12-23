@@ -2,8 +2,8 @@
    Movement is live-steps.css's own: its curve, its 0.8 s journey, its breath; transform and opacity only. An agent in use
    has a still ring that takes four breaths at each reading (wire.js breathe): no loop, so a page where nothing happens draws nothing. Widths follow the page's own box: Setup may stand beside it. */
 .ap-page { container-type: inline-size; min-width: 0; --ap-cols: minmax(0, 230px) minmax(0, 1fr) minmax(0, 236px); }
-.ap-page p, .ap-page ol, .ap-page ul { margin: 0; padding: 0; }
-.ap-page ol, .ap-page ul { list-style: none; }
+:where(.ap-page) :is(p, ol, ul, h2, h3) { margin: 0; padding: 0; }
+:where(.ap-page) :is(ol, ul) { list-style: none; }
 .ap-card { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); min-width: 0; }
 .ap-none { padding: var(--space-10); color: var(--text-2); }
 .ap-quiet { color: var(--text-3); }

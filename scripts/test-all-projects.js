@@ -84,6 +84,7 @@ try {
   ok(long.length <= 221 && /…$/.test(long) && !/[\s,]…$/.test(long), 'a long step ends at a word', long);
   ok(d.rows.find((r) => r.project === 'spring-fair').hands.length === 1, 'a project older than the history still names who had it', d.rows.find((r) => r.project === 'spring-fair'));
   ok(A.handsOf([{ agent: { id: null, name: '' }, computer: { key: 'a', name: 'A' } }, { agent: { id: 'codex', name: 'Codex' }, computer: { key: 'a', name: 'A' } }]).length === 1, 'a save that names nobody is no change of hands');
+  ok(A.namedClaude([{ saves: [{ at: 2, agent: { id: 'claude-code', name: 'Claude app' }, computer: { name: 'A' } }] }])([{ id: 'claude-code', name: 'Claude', computer: 'A' }, { id: 'claude-code', name: 'Claude', computer: 'B' }]).map((h) => h.name).join() === 'Claude app,Claude', 'an old save that says only “Claude” is the Claude known on that computer, and no other');
   ok((await A.allProjects({ since: now - 10 * H }, now + 1000)).rows.find((r) => r.project === 'engine-sim').saves === 1, 'new saves are counted from the last look');
   ok(!JSON.stringify(d).includes('It opens.') && !JSON.stringify(d).includes('Things stand well'), 'no goal and no handoff text travels with it');
 

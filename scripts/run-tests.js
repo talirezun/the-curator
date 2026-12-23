@@ -895,6 +895,8 @@ const LIVE_LOCAL = [
   'e2e-page-size.mjs',
   // e2e-work.mjs: Pro's Home in a real browser (v4.23.0): presses, keys, focus, one reading when one comes back and something changed, none while hidden, 375 and 900 px.
   'e2e-work.mjs',
+  // e2e-all-projects.mjs: All projects in a real browser (v4.24.0): a report moves the same sign without a reload, the glide on opening, every press, one reading a minute, no git, Simple never asks.
+  'e2e-all-projects.mjs',
   // e2e-button-centring.mjs: v4.17.0 K (owner A4) — every kit button measured with getBoundingClientRect in the real app, light and dark: label centre within 0.5 px of the button centre at every size, the icon on the centre, kit-seg and listbox the height of their tier. Self-skips at exit 0 without a browser.
   'e2e-button-centring.mjs',
   // e2e-first-screen.mjs (v4.21.1, P13 and P14): a new computer in a real browser: the three ways to begin, a brain brought from a repository that receives nothing, and a Windows PC where the Claude app was never opened.
