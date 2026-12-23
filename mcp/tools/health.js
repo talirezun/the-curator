@@ -477,7 +477,7 @@ function noOpReport(type, reason, domainName, missing) {
 
 /** No key at all, because the only one was the environment's: said as it is here (this server never reads `.env`). */
 export function noKeyWords(err, why = mcpWhy()) {
-  return why && /^No LLM API key found\./.test(String(err && err.message)) ? `No AI key. ${why}` : err.message;
+  return why && /^No LLM API key found\./.test(String(err && err.message)) ? `No API key. ${why}` : err.message;
 }
 
 export const scanSemanticDuplicatesDefinition = {
