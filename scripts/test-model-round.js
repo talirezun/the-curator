@@ -196,6 +196,9 @@ console.log('§5 a crash and a restart');
     const has = outs.filter((o) => /HAS/.test(o)).length; if (has > 1) twice++; if (has === 0) none++;
   }
   ok(twice === 0 && none === 0, '★ three starts at once over a dead lock, twelve times: exactly one runs', J([twice, none]));
+  writeFileSync(led + '.lock', String(dead)); let e = null;
+  try { createGuard({ limitUsd: 10, rates: () => ({ input: 1, output: 10 }), price: (m, u) => u.usd, ledger: led, afterLook: () => writeFileSync(led + '.lock', String(process.ppid)) }); } catch (x) { e = x; }
+  ok(e && /already running/.test(e.message) && readFileSync(led + '.lock', 'utf8') === String(process.ppid), '★ another start took it between the look and the taking: it keeps it', e && e.message);
   const home = spawnSync(process.execPath, ['--input-type=module', '-e', `import { LEDGER_DIR } from ${J(new URL('./model-round/guard.mjs', import.meta.url).href)}; console.log(LEDGER_DIR);`], { encoding: 'utf8', env: { ...process.env, HOME: '/nowhere' } }).stdout.trim();
   ok(home === path.join(os.userInfo().homedir, '.curator-model-round'), '★ another HOME is not another ledger', home);
 }

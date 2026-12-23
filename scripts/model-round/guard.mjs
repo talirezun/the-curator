@@ -66,11 +66,12 @@ export function readLedger(file) {
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const holder = (file) => { try { return Number(readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
-function takeLock(file) {
+function takeLock(file, afterLook) {
   const busy = (pid) => new Error(`This round is already running (process ${pid || 'unknown'}, lock ${file}). Nothing was sent.`);
   try { writeFileSync(file, String(process.pid), { flag: 'wx', mode: 0o600 }); return; } catch (e) { if (e.code !== 'EEXIST') throw e; }
   const pid = holder(file);
   if (pid !== null && (!(pid > 0) || alive(pid))) throw busy(pid);
+  if (afterLook) afterLook(); // the suite puts another start exactly here
   // Its process is gone. Two starts may see that at the same moment: only the one that makes this second
   // file may replace the lock, and it looks again first. The lock itself is never deleted and made anew.
   const take = file + '.take';
@@ -87,14 +88,14 @@ function takeLock(file) {
  * most(model)  → the most output tokens this model can write in one reply, thinking included, or null (then no call is made).
  * price(model, usage) → USD | null
  */
-export function createGuard({ limitUsd = ROUND_MAX_USD, perModelUsd = Infinity, rates, price, most = null, ledger = null }) {
+export function createGuard({ limitUsd = ROUND_MAX_USD, perModelUsd = Infinity, rates, price, most = null, ledger = null, afterLook = null }) {
   if (!(limitUsd > 0) || limitUsd > ROUND_MAX_USD) throw new Error(`The limit must be above $0 and at most $${ROUND_MAX_USD}.`);
   const lock = ledger ? ledger + '.lock' : null;
   let had = empty();
   let fd = null;
   if (ledger) {
     mkdirSync(path.dirname(ledger), { recursive: true });
-    takeLock(lock);
+    takeLock(lock, afterLook);
     try {
       had = readLedger(ledger);
       fd = openSync(ledger, 'a', 0o600);
