@@ -52,7 +52,7 @@ const D = 'big';
 }
 const use = (model) => writeFileSync(path.join(H.UD, '.curator-config.json'), J({ geminiApiKey: 'zz-fake-gemini-key-for-tests', activeProvider: 'gemini', selectedModels: { gemini: model } }));
 
-for (const model of ['gemini-3.7-flash', 'gemini-3.6-flash']) // (Flash 3.8 does not build yet; its Ask price is below) {
+for (const model of ['gemini-3.7-flash', 'gemini-3.6-flash']) { // Flash 3.8 does not build yet; its Ask price is below
   use(model);
   const at = async (ms) => {
     set = ms;

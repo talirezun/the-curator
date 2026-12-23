@@ -436,7 +436,7 @@ section('§m the minors');
   // fix round A (F1): the re-ask may wait for a selection's plan before it sends, so the restore is
   // handed to reaskMessage as its `after` (run once the send has read the pick). Retired by name:
   // the adjacency form "reaskMessage(messageIndex, question); if (once) restoreChatModel(once);".
-  ok(/const once = mode === 'reask' \? snapshotChatModel\(\) : null;[\s\S]{0,400}if \(mode === 'reask'\) reaskMessage\(messageIndex, question, once \? \(\) => restoreChatModel\(once\) : null\);/.test(pickFn)
+  ok(/const once = snapshotChatModel\(\);\s*if \(selectChatModel\(row\.id, row\.provider\)\) reaskMessage\(x\.messageIndex, x\.question, \(\) => restoreChatModel\(once\)\);/.test(pickFn)
     && /function reaskMessage\(index, question, after\)[\s\S]{0,2400}sendCurrentMessage\(\);\s*return done\(\);/.test(CHAT),
     'SOURCE 4. the dialog\'s pick restores after the re-ask has sent — reaskMessage runs `after` once the send read it (one rule in both modes: no mode branch in task code)');
 
