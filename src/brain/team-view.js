@@ -587,7 +587,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
   };
   ensure(ownerId); ensure(me);
   for (const c of all) {
-    const mj = readable.includes(c) ? parseMe(c.files[`${P}me.json`]) : null;
+    const mj = usable.includes(c) ? parseMe(c.files[`${P}me.json`]) : null;
     if (!mj) { if (c.newer && people.has(c.person)) people.get(c.person).state = 'newer'; continue; }
     const p = ensure(c.person);
     const mb = parseMember(c.files['member.json']);
@@ -617,7 +617,13 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     p.share = m.share;
     if (m.leftAt && (!m.joinedAt || m.leftAt >= m.joinedAt)) p.state = 'left';
   }
-  if (R) for (const r of R.removed) if (people.has(r.person)) people.get(r.person).state = 'removed';
+  // A removed person stays known also where only a NEWER part of theirs is kept: read before the removal was heard of,
+  // or their computer's last one, which holds this project no more. It is not read, so only GitHub's name is known here.
+  if (R) for (const r of R.removed) {
+    const p = ensure(r.person);
+    p.state = 'removed';
+    if (!p.login) p.login = (readable.find((c) => c.person === r.person && isLogin(c.login)) || {}).login || null;
+  }
   const names = [...people.values()].map((p) => (p.name || '').toLowerCase());
   for (const p of people.values()) {
     const twice = p.name && names.filter((n) => n === p.name.toLowerCase()).length > 1;

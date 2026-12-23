@@ -363,7 +363,7 @@ try {
     await TC.pressPlanner(page, W, a2, 'person:300');
     for (const c of [a, a2, a]) await TC.pressBackup(page, W, c);
     for (const c of [a, a2]) {
-      const r = await sees(c, (v) => v.team.people.some((p) => p.name === 'Cara Lund' && p.state === 'removed') && !v.team.plannerOffer, 60_000);
+      const r = await sees(c, (v) => v.team.people.some((p) => p.person === 300 && p.state === 'removed') && !v.team.plannerOffer, 60_000);
       step(`${c.name}: Cara stays removed and is not asked to plan`, !!r, r ? undefined : await TC.teamNow(c).then((v) => ({ people: v.team.people.map((p) => p.name + ':' + p.state), offer: v.team.plannerOffer })));
     }
     const told = await Promise.all([a, a2].map(async (c) => json((await TC.teamNow(c)).team.notices)));

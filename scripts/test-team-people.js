@@ -252,6 +252,22 @@ section('remove, take back, and the planner removed');
   await W.send(ana); await W.send(car); W.receive(ben); W.receive(ana); W.receive(car);
   const v = await view(ben, B);
   ok(v.people.find((p) => p.id === 300).state === 'removed' && !JSON.stringify(v).includes('AFTERREMOVAL') && v.tasks.find((t) => t.id === 'T-009').givenBackBy === 'u300', 'nothing new from her is read', v.people.find((p) => p.id === 300));
+  {
+    // A computer that read Cara's NEXT part before it heard of the removal (Ana's second computer, before its Backup):
+    // it holds no part of hers that may be read, and still says who was removed, by the name GitHub gave.
+    const n = `u300/${car.id}`; const was = W.hub.branches[n]; const said = W.hub.says[n];
+    W.hub.branches[n] = { ...was, commit: 'f'.repeat(40), files: { ...was.files, 'member.json': was.files['member.json'].replace('Cara Lund', 'NEWNAME') } };
+    W.hub.says[n] = { ...said, frozen: false, verified: true, login: 'cara-demo' };
+    W.receive(ben);
+    const w = await view(ben, B); const x = w.people.find((p) => p.id === 300);
+    ok(x && x.state === 'removed' && x.shown === 'cara-demo' && !x.agents.length && !x.computers.length && !JSON.stringify(w).includes('NEWNAME') && !JSON.stringify(w).includes('AFTERREMOVAL'), 'who heard of the removal late still sees her as removed, and nothing new of hers', x || w.people.map((p) => [p.shown, p.state]));
+    // What her computer really sends once it knows (e2e-team-people, trace of 2026-12-23): her name, and nothing of the project.
+    W.hub.branches[n] = { ...was, commit: 'e'.repeat(40), files: { 'format.json': was.files['format.json'], 'member.json': was.files['member.json'] } };
+    W.receive(ben);
+    const y = (await view(ben, B)).people.find((p) => p.id === 300);
+    ok(y && y.state === 'removed' && y.shown === 'cara-demo', '…also when only the last, empty part of hers is here', y);
+    W.hub.branches[n] = was; W.hub.says[n] = said; W.receive(ben);
+  }
   const c = await team(car, C);
   ok(!c.on && c.state === 'removed' && /removed you/.test(c.notice) && !/Ana/.test(c.notice) && c.noticeItem.code === 'removed' && c.noticeItem.person === 100 && (await ctx(car, C, 'antigravity')) === undefined, 'Cara is told, and her agents have no team tasks', c.notice);
   const pr = await press(car, C, 'setTeamShare', { handoffs: false });
