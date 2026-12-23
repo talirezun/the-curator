@@ -7434,7 +7434,7 @@ async function startTrial(row) {
   dropTrial();
   const mineMsg = state.thread[at.index];
   const mine = { label: modelDisplayLabel(mineMsg.model, state.offerable, state.availableProviders) || nextAnswerModel().label, message: mineMsg };
-  const t = { question: at.question, mine, row, phase: 'waiting', conv: state.activeConversationId };
+  const t = { question: at.question, mine, setting: nextAnswerModel().label, row, phase: 'waiting', conv: state.activeConversationId };
   const ac = new AbortController();
   trialAbort = ac;
   state.trial = t;
@@ -7455,7 +7455,7 @@ function useTried() {
   dropTrial();
   renderThreadOnly(myMountToken);
   patchComposerNotice();
-  showToast({ key: 'ask-model', tone: 'success', title: t.row.label + ' answers in Ask', lines: [t.row.price + ' an answer · before: ' + t.mine.label] });
+  showToast({ key: 'ask-model', tone: 'success', title: t.row.label + ' answers in Ask', lines: [t.row.price + ' an answer · before: ' + (t.setting || t.mine.label)] });
 }
 
 /**

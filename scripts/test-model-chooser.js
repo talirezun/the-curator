@@ -118,6 +118,7 @@ console.log('§4 Try once');
   const trial = { question: 'Q1', mine: { label: 'Flash', message: thread[1] }, row: { label: 'Haiku' }, phase: 'done', reply: { content: 'B', priced: { costUsd: 0.004 }, elapsedMs: 6000 } };
   const h = O.trialHtml(trial, (m) => '<p>' + m.content + '</p>');
   ok(/2\.1 ¢ · 9 s/.test(h) && /0\.4 ¢ · 6 s/.test(h) && /Your setting is still Flash/.test(h) && /Keep Flash/.test(h) && /Use Haiku for Ask/.test(h), '★ side by side: what each cost and took, and the setting has not changed', text(h));
+  { const o = text(O.trialHtml({ ...trial, setting: 'Other' }, () => '')); ok(/answered before/.test(o) && !/ your setting /.test(o) && /Your setting is still Other/.test(o) && /Keep Other/.test(o), 'an answer of an earlier setting is not called "your setting"', o); }
   ok(!/data-try-use/.test(O.trialHtml({ ...trial, phase: 'waiting', reply: null }, () => '')) && /Stop/.test(O.trialHtml({ ...trial, phase: 'waiting' }, () => '')), 'while it answers: Stop, and nothing to take over');
   ok(/for up to 3 ¢ more/.test(O.tryNextHtml({ label: 'Haiku', usd: 0.03 }, 'Flash')), 'no question yet: the price of the second answer is said before');
   H.close();

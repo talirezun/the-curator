@@ -36,19 +36,20 @@ export function costAndTime(m) {
 }
 export function secondsWords(ms) { const s = ms / 1000; return s < 10 ? s.toFixed(1).replace(/\.0$/, '') + ' s' : s < 90 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s'; }
 
-/** t = { question, mine: {label, message}, row, phase: 'waiting'|'done'|'error', reply?, error? }; render = Markdown → TRUSTED html */
+/** t = { question, mine: {label, message}, setting?: the label of the model Ask uses now, row, phase: 'waiting'|'done'|'error', reply?, error? }; render = Markdown → TRUSTED html */
 export function trialHtml(t, render) {
   if (!t) return '';
   const one = (label, tag, cls, body, meta) => '<article class="mdl-try-one' + cls + '"><header><span>' + esc(label) + '</span> <span class="mdl-word' + (cls ? '' : ' is-quiet') + '">' + tag + '</span>' +
     (meta ? '<span class="mdl-meta">' + esc(meta) + '</span>' : '') + '</header>' + body + '</article>';
   const right = t.phase === 'waiting' ? '<div class="mdl-wait" aria-live="polite"><span class="mdl-wait-line"></span><span class="mdl-wait-line"></span><span class="mdl-wait-word">' + esc(t.row.label) + ' is reading your wiki…</span></div>'
     : t.phase === 'error' ? notice({ tone: 'error', title: 'No second answer', line: t.error }) : render(t.reply);
-  const keep = button({ kind: 'secondary', size: 'md', label: t.phase === 'waiting' ? 'Stop' : 'Keep ' + t.mine.label, attrs: { 'data-try-keep': '1' } });
+  const setting = t.setting || t.mine.label; // the answer that is there may be from an earlier setting
+  const keep = button({ kind: 'secondary', size: 'md', label: t.phase === 'waiting' ? 'Stop' : 'Keep ' + setting, attrs: { 'data-try-keep': '1' } });
   const use = t.phase === 'done' ? button({ kind: 'primary', size: 'md', label: 'Use ' + t.row.label + ' for Ask', attrs: { 'data-try-use': '1' } }) : '';
   return '<section class="mdl-try" id="chat-trial" tabindex="-1" aria-label="Two models, one question"><p class="mdl-try-q">' + esc(t.question) + '</p>' +
-    '<div class="mdl-try-two">' + one(t.mine.label, 'your setting', '', render(t.mine.message), costAndTime(t.mine.message)) +
+    '<div class="mdl-try-two">' + one(t.mine.label, setting === t.mine.label ? 'your setting' : 'answered before', '', render(t.mine.message), costAndTime(t.mine.message)) +
       one(t.row.label, 'tried once', ' is-tried', right, t.phase === 'done' ? costAndTime(t.reply) : '') + '</div>' +
-    '<div class="mdl-try-foot"><span class="mdl-meta">Your setting is still ' + esc(t.mine.label) + '. The second answer is not saved in the conversation.</span><span class="mdl-acts">' + keep + use + '</span></div></section>';
+    '<div class="mdl-try-foot"><span class="mdl-meta">Your setting is still ' + esc(setting) + '. The second answer is not saved in the conversation.</span><span class="mdl-acts">' + keep + use + '</span></div></section>';
 }
 
 /** Above the box when there is no question yet: both models will answer the next one. */
