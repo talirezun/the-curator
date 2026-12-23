@@ -18,16 +18,17 @@
 .ct-foot { margin: 0; font: var(--type-caption); line-height: 1.5; color: var(--text-2); }
 .ct-foot + .ct-foot { margin-top: 4px; }
 .ct-said:empty { display: none; }
-.ct-said-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--text); animation: ct-in var(--dur-slow) var(--ease-out); }
+.ct-said-in { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; color: var(--text); animation: ct-in var(--dur-slow) var(--ease-out); }
 .ct-said-mk { display: inline-flex; }
 @keyframes ct-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .ct-said-in { animation: none; } }
 
 /* Setup › Orchestrate, "Where do yours work?": three small pictures (views/setup/flows/orchestrate-start.js). */
 .os-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
-.os-opt { display: grid; justify-items: start; align-content: start; gap: 6px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: left; }
-.os-opt:hover { border-color: var(--border-strong); }
-.os-opt b, .os-opt span { flex: none; }
+.os-pick .os-opt { display: grid; justify-items: start; align-content: start; gap: 6px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); text-align: left; }
+.os-pick .os-opt:hover { border-color: var(--border-strong); }
+.os-pick .os-pick .os-opt b, .os-pick .os-opt span { flex: none; min-width: 0; }
+.os-pick .os-opt .os-pic { width: 120px; height: 52px; }
 .os-pic { display: block; max-width: 100%; margin-bottom: 4px; }
 .os-pc { fill: none; stroke: var(--text-3); stroke-width: 1.6; }
 .os-line { fill: none; stroke: var(--border-strong); stroke-width: 1.6; stroke-linecap: round; }

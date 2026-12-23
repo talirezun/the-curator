@@ -33,7 +33,8 @@ function articleHtml(s) {
   return '<p class="ft-line">Something you read lately: a PDF, a text or a Markdown file. The Curator reads it and writes pages about it.</p>'
     + '<input type="file" id="ft-file" class="visually-hidden" accept="' + SOURCE_ACCEPT + '" tabindex="-1" aria-hidden="true">'
     + '<div class="ft-acts">' + button({ kind: s.file ? 'secondary' : 'primary', label: s.file ? 'Another file…' : 'Choose an article…', id: 'ft-pick', attrs: act('pick') })
-    + (s.file ? '<span class="ft-file">' + esc(s.file.name) + '</span>' + button({ kind: 'primary', label: s.price ? 'Read it · ' + s.price : 'Reading the price…', id: 'ft-add', disabled: !s.price, attrs: act('add') }) : '') + '</div>' + errHtml(s);
+    + (s.file ? '<span class="ft-file">' + esc(s.file.name) + '</span>' + button({ kind: 'primary', label: s.price ? 'Read it · ' + s.price : s.error ? 'Read it' : 'Reading the price…', id: 'ft-add', disabled: !s.price, attrs: act('add') }) : '') + '</div>'
+    + (s.file && s.place ? '<p class="ft-hint">It goes into your domain “' + esc(s.place) + '”.</p>' : '') + errHtml(s);
 }
 const pagesHtml = (pages) => (pages.length ? '<ul class="ft-pages">' + pages.map((p) => '<li>' + icon('page', { size: 14 }) + '<b>' + esc(p.name) + '</b><small>' + esc(p.kind) + '</small></li>').join('') + '</ul>' : '');
 
@@ -55,5 +56,13 @@ export function firstHtml(s) {
   return '<section class="ft" aria-labelledby="ft-h"><header class="ft-head"><h2 id="ft-h" tabindex="-1">Your first ten minutes</h2>' + button({ kind: 'quiet', size: 'sm', label: 'Not now', id: 'ft-no', attrs: act('no') }) + '</header><ol class="ft-steps">'
     + steps.map(([id, title, done], i) => '<li class="ft-step' + (i === at ? ' is-now' : i < at ? ' is-done' : '') + '"' + (i === at ? ' aria-current="step"' : '') + '><span class="ft-n" aria-hidden="true">' + (i < at ? markerShape('ready') : i + 1) + '</span><div class="ft-body"><h3>' + esc(title) + (i < at && done ? ' <small>' + esc(done) + '</small>' : '') + '</h3>'
       + (i !== at ? '' : id === 'key' ? keyHtml(s) : id === 'article' ? articleHtml(s) : askHtml(s)) + '</div></li>').join('') + '</ol></section>';
+}
+/** Home's needs while the steps are shown: the key and the first domain are the steps themselves, so they are not said twice. '' when nothing else is left. */
+export function needsBeside(m, draw) {
+  const own = (it) => /^left:start:(domain|api-key|source|first-source)$/.test(String(it.key || ''));
+  const lv = m.levels || {}; const levels = {}; let n = 0;
+  for (const [k, v] of Object.entries(lv)) levels[k] = Array.isArray(v) ? v.filter((it) => !own(it)) : v;
+  for (const k of ['red', 'amber', 'grey']) n += (levels[k] || []).length;
+  return n || (m.missing || []).length ? draw({ ...m, levels }) : '';
 }
 export const firstHost = () => '<div id="hm-first" data-morph-owned></div>';

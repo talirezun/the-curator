@@ -17,7 +17,7 @@ const host = () => document.getElementById('hm-first');
 function draw() {
   const el = host(); if (!el || !S) return;
   const had = document.activeElement; const id = had && el.contains(had) ? had.id : ''; const at = id === 'ft-key' ? had.selectionStart : null;
-  const bar = el.querySelector('progress'); const next = document.createElement('template'); next.innerHTML = firstHtml(S);
+  const bar = el.querySelector('progress'); const next = document.createElement('template'); next.innerHTML = firstHtml({ ...S, place: S.domains[0] ? S.domains[0].displayName || S.domains[0].slug : '' });
   // While it reads, only the words and the bar change: nothing jumps.
   const nb = next.content.querySelector('progress');
   if (bar && nb) { bar.value = nb.value; const a = bar.parentNode.querySelector('span'); const b = nb.parentNode.querySelector('span'); if (a.textContent !== b.textContent) a.textContent = b.textContent; return; }
@@ -60,7 +60,9 @@ async function price() {
   S.price = null; S.error = ''; draw();
   const f = file;
   try {
-    const j = await json('/api/ingest-queue/estimate', { domain: (S.domains[0] || {}).slug || '', files: [{ name: f.name, size: f.size }] });
+    // An article needs a place: without a domain there is one now, and its name is on the step.
+    if (!S.domains[0]) S.domains = [await json('/api/domains', { displayName: DOMAIN_NAME })];
+    const j = await json('/api/ingest-queue/estimate', { domain: S.domains[0].slug, files: [{ name: f.name, size: f.size }] });
     if (f !== file) return;
     const r = (j && j.runsOn) || {};
     S.price = r.free === true ? 'free' : Number.isFinite(r.usdHigh) ? 'up to ' + formatUsdHonest(r.usdHigh) : 'price not known';
@@ -72,8 +74,7 @@ async function add() {
   if (S.busy || !file) return;
   S.busy = 'adding'; S.error = ''; S.progress = null; S.pages = []; draw();
   try {
-    let d = S.domains[0];
-    if (!d) { d = await json('/api/domains', { displayName: DOMAIN_NAME }); S.domains = [d]; }
+    const d = S.domains[0];
     const form = new FormData(); form.append('domain', d.slug); form.append('file', file);
     const res = await fetch('/api/ingest', { method: 'POST', body: form });
     if (!/event-stream/.test(res.headers.get('content-type') || '')) { const j = await res.json().catch(() => ({})); throw new Error(j.duplicate ? 'This article is in your brain already. Choose another one.' : j.error || 'It could not be added just now.'); }

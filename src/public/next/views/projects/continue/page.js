@@ -9,7 +9,7 @@ import { projectTarget } from '../doors.js';
 import { fmtAge } from '../../../shared/format.js';
 import { skeletonBlock, skeletonRows } from '../../../shared/skeleton.js';
 import { monogram } from '../model.js';
-import { busyWords, CONTINUE, OWN_MAX, waitingWords, whatChoices, whoRows } from './model.js';
+import { busyWords, CONTINUE, makerName, OWN_MAX, waitingWords, whatChoices, whoRows } from './model.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -22,7 +22,7 @@ export function continueButton(domain, project, o = {}) {
 export function factLine(a, f, what, now = Date.now()) {
   const l = f.last;
   const out = [];
-  if (what === 'check' && a.other !== null) out.push(a.other ? 'another company than ' + l.name + '’s' : 'the same company as ' + l.name + '’s');
+  if (what === 'check' && a.other !== null) out.push(a.other ? 'another company than ' + makerName(l.name) + '’s' : 'the same company as ' + makerName(l.name) + '’s');
   else out.push('this computer');
   if (a.live) out.push('in use now');
   else if (a.usedAt) { const g = fmtAge(a.usedAt, now); if (g) out.push('used ' + g); }
@@ -51,7 +51,7 @@ function footHtml(s) {
   const opens = rows.some((a) => a.opens); const copies = rows.filter((a) => !a.opens);
   return (opens ? '<p class="ct-foot">Opens in ' + folder + ', the words already typed. You press Enter there.</p>' : '')
     + (copies.length ? '<p class="ct-foot">' + (opens ? esc(copies.map((a) => a.name).join(', ')) + ': paste' : 'Paste') + ' the words into a new chat in ' + folder + '.</p>' : '')
-    + (f.folder ? '' : '<p class="ct-foot">The Curator does not know this project’s folder on this computer. ' + button({ kind: 'quiet', size: 'sm', label: 'Choose the folder', id: 'ct-folder', attrs: { 'data-setup-door': JSON.stringify(projectTarget(f.domain, f.project, 'folder')) } }) + '</p>');
+    + (f.folder ? '' : '<p class="ct-foot">The Curator does not know this project’s folder on this computer. ' + button({ kind: 'quiet', size: 'sm', label: 'Prepare the folder', id: 'ct-folder', attrs: { 'data-setup-door': JSON.stringify({ ...projectTarget(f.domain, f.project), flow: 'prepare', args: { domain: f.domain, project: f.project } }) } }) + '</p>');
 }
 
 /** THE PANEL'S BODY. */

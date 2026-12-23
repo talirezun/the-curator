@@ -72,6 +72,9 @@ export function whatChoices(f) {
   ];
 }
 
+/** The Claude app and Claude Code are one company's: "another company than Claude's". */
+export const makerName = (name) => (/^Claude\b/.test(name || '') ? 'Claude' : name);
+
 const t = (a) => Date.parse((a && a.usedAt) || '') || 0;
 /**
  * WHO, in order: for a check the agents of another company first, else the one that did the last work, then the newest.
