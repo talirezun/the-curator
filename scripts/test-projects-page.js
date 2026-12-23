@@ -1868,6 +1868,8 @@ section('v4.18.0 the instruction update is said once (Agent harnesses tab)');
   const same = read([file('AGENTS.md', git('ok', 7), ['Antigravity', 'Codex', 'OpenCode']), file('CLAUDE.md', git('ok', 1), ['Claude app'])]);
   ok((text(same).match(/from the project’s repository/g) || []).length === 1 && !/kit-row-meta-tags/.test(same) && !/a1b2c3d/.test(same), 'two files from the repository: said once, no route beside the readers', text(same));
   ok(/read by Antigravity, Codex, OpenCode · changed 1 week ago/.test(text(same)) && /read by Claude app · changed/.test(text(same)), '… each row: who reads it, when it changed', text(same));
+  const pro = P.readsSectionHtml({ files: [file('AGENTS.md', git('ok', 7), ['Codex']), file('CLAUDE.md', git('ok', 1), ['Claude app'])], skills: [], machineWord: 'computer', pro: true });
+  ok((pro.match(/class="prj-reads-git" title="git main @ a1b2c3d"><span>git main @ a1b2c3d</g) || []).length === 2 && (text(pro).match(/from the project’s repository/g) || []).length === 1 && !/prj-reads-git/.test(same), 'Pro: branch and commit under each file, whole on hover; Default has neither', text(pro));
   const mixed = read([file('AGENTS.md', git('uncommitted', 0), ['Codex']), file('CLAUDE.md', git('ok', 1), ['Claude app'])]);
   ok(/read by Codex<\/span><span class="kit-route"/.test(mixed) && /not committed yet · your other computers won’t get it/.test(text(mixed).split('CLAUDE.md')[0].split('AGENTS.md')[1]), '… a file that is not committed says so on its own row, in full', text(mixed));
 }

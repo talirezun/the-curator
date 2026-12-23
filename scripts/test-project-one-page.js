@@ -226,7 +226,10 @@ section('§9 what is gone');
   const dir = join(NEXT, 'views/projects');
   const all = [['memory.js', MV]].concat(readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
   const code = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
-  for (const [what, re] of [['the Pro switch', /\bisPro\b|\bonProChange\b|shared\/pro\.js/], ['“More in Pro”', /More in Pro|Turn on Pro/], ['the tabs', /wireTabs|kit-tab|curator-projects-tab/], ['“How it travels”', /How it travels/], ['the time line', /panelTimeline|handoffsTimeline|\brelay\(/], ['the page of all agent harnesses', /agentsHere/]]) {
+  // v4.24.0 (owner, 2026-12-23): in Pro v4.22.0's screens are the base. memory.js alone asks the switch and hands the answer on.
+  const asks = all.filter(([f, s]) => f !== 'memory.js' && /\bisPro\b|\bonProChange\b|shared\/pro\.js/.test(code(s))).map(([f]) => f);
+  ok(asks.length === 0, 'the Pro switch is asked in memory.js only: a part of the page is told', asks.join(', '));
+  for (const [what, re] of [['“More in Pro”', /More in Pro|Turn on Pro/], ['the tabs', /wireTabs|kit-tab|curator-projects-tab/], ['“How it travels”', /How it travels/], ['the time line', /panelTimeline|handoffsTimeline|\brelay\(/], ['the page of all agent harnesses', /agentsHere/]]) {
     const hit = all.filter(([, s]) => re.test(code(s))).map(([f]) => f);
     ok(hit.length === 0, what + ': nowhere in the project’s page', hit.join(', '));
   }

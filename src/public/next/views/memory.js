@@ -137,6 +137,7 @@ import { CHANGED } from '../shared/changed.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { routeOf } from '../shared/route.js';
+import { isPro } from '../shared/pro.js';
 import { runsInWords } from '../shared/harness-pick.js';
 import { cachedCatalogue, loadCatalogue } from './harness-catalogue.js';
 // ── THE PROJECTS PAGE (phase 2, 2026-11-27) ─────────────────────────────────
@@ -3103,6 +3104,7 @@ function prjAgentsModel() {
     machineWord: word,
     hereName: prjHereName(),
     grid,
+    pro: isPro(),
     routes: !!routes,
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, readers: f.readers, door: stateFix(f.word, { domain, project, part: 'instructions' }), route: routes && routes[f.name] ? routeOf(f, routes[f.name]) : null })),
     folderNeed,

@@ -89,7 +89,11 @@ try {
     if (w > 600) step('a long project name is read whole beside its state', await page.evaluate(() => { const l = [...document.querySelectorAll('#sidebar .cur-sb-name')]; return l.some((x) => /redesign/.test(x.textContent)) && l.every((x) => x.scrollWidth <= x.clientWidth + 1); }));
     await press('#prj-open-agents'); await until('the file rows', () => /AGENTS\.md/.test((document.querySelector('#prj-agents-reads') || {}).textContent || '') && /changed/.test(document.querySelector('#prj-agents-reads').textContent));
     const rows = await page.evaluate(() => [...document.querySelectorAll('#prj-agents-reads .kit-row')].filter((r) => /AGENTS|CLAUDE/.test(r.textContent)).map((r) => ({ h: Math.round(r.getBoundingClientRect().height), text: r.textContent.replace(/\s+/g, ' ') })));
-    step('AGENTS.md and CLAUDE.md are rows of normal height', rows.length === 2 && rows.every((r) => r.h <= (w === 375 ? 110 : 90) && /read by/.test(r.text)), rows);
+    step('AGENTS.md and CLAUDE.md are rows of normal height', rows.length === 2 && rows.every((r) => r.h <= (w === 375 ? 125 : 105) && /read by/.test(r.text)), rows);
+    // Pro: branch and commit under each file, whole or not at all; a cell's sign stands beside its word.
+    const small = await page.evaluate(() => ({ git: [...document.querySelectorAll('.prj-reads-git')].map((g) => { const a = g.getBoundingClientRect(); const t = g.firstElementChild; const b = t.getBoundingClientRect(); return { shown: b.top < a.bottom - 2, whole: b.right <= a.right + 1, text: t.textContent }; }),
+      cells: [...document.querySelectorAll('#reader-root .prj-grid-main')].filter((c) => { const s = c.querySelector('svg'); const x = c.querySelector('.prj-grid-word'); return s && x && s.getBoundingClientRect().bottom <= x.getBoundingClientRect().top; }).map((c) => c.textContent) }));
+    step('branch and commit under each file, never cut; no sign alone over its word', small.git.length === 2 && small.git.every((x) => /^git main @ [0-9a-f]{7}/.test(x.text) && (x.whole || !x.shown)) && (w === 375 || small.git.every((x) => x.shown)) && !small.cells.length, small);
     await good('Which agent can continue here', '#reader-root .reader-panel');
     await page.evaluate(() => { const s = document.querySelector('#reader-root .kit-drawer-scroll'); s.scrollTop = 1e6; }); await shot('panel-' + w);
     if (w === 375) continue;
@@ -107,7 +111,7 @@ try {
   await page.setViewport(900, 1000, 1); await fresh(); await press('#prj-open-agents'); await press('#prj-check-again');
   await until('its route', () => /not committed yet/.test((document.querySelector('#prj-agents-reads') || {}).textContent || ''));
   const own = await page.evaluate(() => { const r = [...document.querySelectorAll('#prj-agents-reads .kit-row')].find((x) => /CLAUDE/.test(x.textContent)); return { h: Math.round(r.getBoundingClientRect().height), text: r.textContent.replace(/\s+/g, ' ') }; });
-  step('it says so on its own row, in full, in a row of normal height', own.h <= 110 && /won’t get it/.test(own.text), own);
+  step('it says so on its own row, in full, in a row of normal height', own.h <= 125 && /won’t get it/.test(own.text), own);
   await good('… and', '#reader-root .reader-panel'); await shot('uncommitted-900');
   g('add', '.'); g('commit', '-qm', 'One more line');
 
