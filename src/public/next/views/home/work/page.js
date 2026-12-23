@@ -45,7 +45,7 @@ function projectHtml(r, i) {
   return '<li class="wk-project" data-wk-project="' + esc(r.key) + '">'
     + '<div class="wk-name"><strong>' + esc(r.project) + '</strong>' + (r.two ? '<span>domain ' + esc(r.domain) + '</span>' : '') + '<span>' + esc(r.line) + '</span></div>'
     + '<div class="wk-boxes" role="img" aria-label="' + esc(r.spoken) + '">' + r.boxes.map(boxHtml).join('') + '</div>'
-    + '<div class="wk-end">' + (who ? '<span class="wk-using" title="' + esc(who) + '">' + r.using.slice(0, 2).map((u) => monoTile(u.mono)).join('') + '<span class="visually-hidden">' + esc(who) + ' </span>' + IN_USE_NOW + '</span>' : '')
+    + '<div class="wk-end">' + (who ? '<span class="wk-using" title="' + esc(who) + '">' + r.using.slice(0, 2).map((u) => monoTile(u.mono)).join('') + (r.using.length > 2 ? '<span aria-hidden="true">+' + (r.using.length - 2) + '</span>' : '') + '<span class="visually-hidden">' + esc(who) + ' </span>' + IN_USE_NOW + '</span>' : '')
       + iconButton({ icon: 'copy', label: 'Copy the “continue” prompt for ' + r.project, id: 'wk-copy-' + i, attrs: { 'data-wk-act': 'copy', 'data-wk-i': i } })
       + iconButton({ icon: 'chev', label: 'Open project ' + r.project, id: 'wk-open-' + i, attrs: { 'data-wk-act': 'open', 'data-wk-i': i } }) + '</div></li>';
 }
@@ -58,13 +58,14 @@ export function gridHtml(d, { allRows = false, now = Date.now() } = {}) {
     : '<div class="wk-heads">' + tabs({ id: 'wk-day', label: 'Day listed below', active: d.day, items: hs.map((h) => ({ id: h.day, label: h.label, panelId: 'wk-day-panel', countHtml: '<span class="visually-hidden">' + esc(h.rest) + '</span>' })) }) + '</div>';
   const list = allRows ? d.rows : d.rows.slice(0, WM.ROWS_FIRST);
   const others = WM.othersLine(d);
+  const shown = list.map((r) => WM.projectRow(r, d, now));
   const body = d.rows.length
-    ? '<ul class="wk-projects">' + list.map((r, i) => projectHtml(WM.projectRow(r, d, now), i)).join('') + '</ul>'
+    ? '<ul class="wk-projects">' + shown.map(projectHtml).join('') + '</ul>'
       + (list.length < d.rows.length ? '<p class="wk-more">' + button({ kind: 'quiet', size: 'sm', label: 'Show all ' + fmtCount(d.rows.length) + ' projects', id: 'wk-all-rows', attrs: { 'data-wk-act': 'all-rows' } }) + '</p>' : '')
       + '<p class="wk-key"><span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + [1, 2, 3, 4].map((n) => markHtml({ shade: n })).join('') + '</span>' + WM.SHADES[d.range].words + '</span>'
       + '<span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + markHtml({ shade: 1, other: 'all' }) + '</span>another agent or computer</span></p>'
     : '<p class="wk-empty">' + (d.projectsHere ? 'No agent saved a handoff here in this time.' : 'Each project gets a line here after an agent’s first save.') + '</p>';
-  return '<section class="wk-card wk-grid" data-range="' + d.range + '" aria-label="Saves by project">' + (d.rows.length ? head : '') + body
+  return '<section class="wk-card wk-grid" data-range="' + d.range + '"' + (shown.some((r) => r.using.length > 2) ? ' data-using="many"' : '') + ' aria-label="Saves by project">' + (d.rows.length ? head : '') + body
     + (others ? '<p class="wk-others">' + esc(others) + '</p>' : '') + '</section>';
 }
 

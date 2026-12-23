@@ -15,7 +15,9 @@
 .wk-more { margin: 0; padding: var(--space-3) var(--space-6); border-top: 1px solid var(--border-subtle); }
 
 /* ── The boxes: name · boxes · what one can do ───────────────────────── */
-.wk-grid { --wk-name: 10.5rem; --wk-end: 10.5rem; --wk-gap: 6px; }
+/* The end holds two agents in use now, the words and both presses; with a third, "+1" too. */
+.wk-grid { --wk-name: 10.5rem; --wk-end: 11.5rem; --wk-gap: 6px; }
+.wk-grid[data-using="many"] { --wk-end: 13rem; }
 .wk-heads, .wk-project { display: grid; grid-template-columns: var(--wk-name) minmax(0, 1fr) var(--wk-end); align-items: center; }
 .wk-heads .kit-tabs, .wk-boxes { grid-column: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--wk-gap); min-width: 0; }
 .wk-grid[data-range="month"] { --wk-gap: 2px; }
@@ -79,14 +81,16 @@
   .wk-side { order: -1; }
 }
 @container work (max-width: 599px) {
-  .wk-heads, .wk-project { grid-template-columns: minmax(0, 1fr) auto; }
+  .wk-heads, .wk-project { grid-template-columns: minmax(0, 1fr) auto auto; }
   .wk-heads { padding: 0 var(--space-4); }
   .wk-heads .kit-tabs, .wk-boxes { grid-column: 1 / -1; }
   .wk-grid { --wk-gap: 3px; }
   .wk-project { padding: var(--space-5) var(--space-4); row-gap: var(--space-4); }
   .wk-name { padding: 0; }
-  .wk-boxes { order: 1; }
-  .wk-end { padding: 0; }
+  .wk-boxes { order: 2; }
+  /* Who is at work gets a line of its own: beside the name there is no room for it. */
+  .wk-end { display: contents; }
+  .wk-using { grid-column: 1 / -1; order: 1; }
   .wk-box { padding: 2px; }
   .wk-grid[data-range="day"] .wk-heads { grid-template-columns: repeat(24, minmax(0, 1fr)); padding: var(--space-4); }
   .wk-grid[data-range="day"] .wk-heads span:first-child { grid-column: 1; }

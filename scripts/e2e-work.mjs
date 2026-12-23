@@ -121,6 +121,32 @@ try {
   step('who works now stands on its project', await page.evaluate(() => /exhibit-site/.test(document.querySelector('.wk-using')?.closest('.wk-project').textContent || '')));
   await shot('week-light');
 
+  // Agents in use now, one to twelve on the first line: they stand beside the last day's box (at 375 px on a line of their own), never over it or the name.
+  await page.evaluate(() => { const f = window.fetch; window.__using = 0; window.fetch = (u, o) => f(u, o).then(async (r) => {
+    if (!window.__using || !String((u && u.url) || u).includes('/api/work')) return r;
+    const j = await r.json(); j.rows[0].now = Array.from({ length: window.__using }, (_, i) => ({ id: ['claude-code', 'codex', 'opencode'][i % 3], name: ['Claude Code', 'Codex', 'opencode'][i % 3] + ' ' + (i + 1), at: new Date().toISOString() }));
+    return new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json' } }); }); });
+  for (const n of [1, 2, 3, 12]) {
+    const bad = []; const said = [];
+    for (const w of [1440, 1280, 1000, 900, 375]) {
+      await page.setViewport(w, 960, 1); await page.evaluate((x) => { window.__using = x; }, n);
+      for (const range of ['month', 'week']) {
+        await pressAt('[data-kit-segmented="wk-range"] [data-kit-seg="' + range + '"]');
+        await until(range + ' with ' + n, (q) => document.querySelector('.wk-grid').getAttribute('data-range') === q[0] && (document.querySelector('.wk-using')?.title || '').split(', ').length === q[1], [range, n]);
+        await delay(200);
+        const m = await page.evaluate(() => { const li = document.querySelector('.wk-using').closest('.wk-project'); const at = (x) => li.querySelector(x).getBoundingClientRect(); const u = at('.wk-using'), b = at('.wk-boxes'), nm = at('.wk-name'), c = document.querySelector('.wk-grid').getBoundingClientRect();
+          const beside = u.top < b.bottom && u.bottom > b.top; const over = [...li.querySelectorAll('.wk-name > *')].some((x) => { const g = document.createRange(); g.selectNodeContents(x); const r = g.getBoundingClientRect(); return r.right > u.left && r.left < u.right && r.bottom > u.top && r.top < u.bottom; }); return { over, gap: Math.round(beside ? u.left - b.right : Math.min(Math.abs(u.top - nm.bottom), Math.abs(b.top - u.bottom))), inside: li.querySelector('.wk-end').lastElementChild.getBoundingClientRect().right <= c.right, face: li.querySelector('.wk-using').innerText.replace(/\s+/g, ' '), beside }; });
+        said.push(w + ' ' + range + ' ' + m.gap); if (m.gap < 4 || m.over || m.beside === (w === 375) || !m.inside || !(await wide())) bad.push([w, range, m]);
+        if (n > 2 && !m.face.includes('+' + (n - 2))) bad.push([w, range, 'no +' + (n - 2), m.face]);
+      }
+      if (n === 3 && (w === 1280 || w === 375)) await shot('three-in-use-' + w);
+    }
+    step(n + ' in use now: beside the boxes at every width (px: ' + said.join(', ') + ')', bad.length === 0, bad);
+  }
+  await page.evaluate(() => { window.__using = 0; }); await page.setViewport(1440, 960, 1);
+  await pressAt('[data-kit-segmented="wk-range"] [data-kit-seg="month"]'); await until('the month', () => document.querySelector('.wk-grid').getAttribute('data-range') === 'month');
+  await pressAt('[data-kit-segmented="wk-range"] [data-kit-seg="week"]'); await until('the week again', () => document.querySelector('.wk-grid').getAttribute('data-range') === 'week'); await delay(300);
+
   const other = api.days[3];
   await pressAt('.wk-project .wk-box[data-wk-day="' + other + '"]');
   await until('the pressed day', (d) => document.querySelector('[data-kit-tab="' + d + '"]').getAttribute('aria-selected') === 'true' && document.querySelectorAll('.wk-box.is-on[data-wk-day="' + d + '"]').length > 0, other);
