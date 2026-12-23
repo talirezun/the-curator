@@ -2,9 +2,13 @@
  * src/brain/cloud-deploy.js — v4.21.0 (Phone & web): put this person's server
  * on THEIR free Cloudflare account, update it in place, and remove it.
  *
- * THE CLOUDFLARE TOKEN IS USED ONCE AND NOT KEPT. It arrives as an argument,
- * lives in this call's closure, is sent only to api.cloudflare.com in an
- * Authorization header, and is in no file, log line, answer or error. Every
+ * THE CLOUDFLARE TOKEN arrives as an argument, lives in this call's closure,
+ * is sent only to api.cloudflare.com in an Authorization header, and is in no
+ * log line, answer or error. It is kept only when the person ticked that
+ * (`keep`), after Cloudflare accepted it, in a file of its own on this computer
+ * (cloud-config.js keepCfToken); update and remove then need no other. A kept
+ * token that Cloudflare REFUSES is deleted and the refusal says so; one that
+ * could not be asked about (offline, busy, down) stays. Every
  * Cloudflare failure becomes a plain sentence and its fix (CF_WORDS), never
  * Cloudflare's own text.
  *
@@ -32,7 +36,7 @@
  * stay; no GitHub token is sent). A computer without the admin secret makes a
  * new one, so pairing codes move to it (`adminOn`).
  *
- * Remove (a fresh token): delete the worker (`force`, which also deletes any
+ * Remove (the kept token, or a fresh one): delete the worker (`force`, which also deletes any
  * Durable Object namespace it implements), delete the KV namespace, delete the
  * `curator-cloud` branch through Backup's git (laneGit: argv only, the
  * limiter, sanitized errors), forget the admin secret and what was published,
@@ -49,6 +53,7 @@ import { appPath } from './paths.js';
 import { installId } from './working-state.js';
 import {
   readCloudSettings, writeCloudSettings, writeCloudRemoved, readAdminSecret, makeAdminSecret, settleAdminSecret, clearAdminSecret,
+  cfTokenShape, keepCfToken, readCfToken, cfTokenKept, clearCfToken, dropCfTokenOfRemoved,
   readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable, markRemoveLeft, readRemoveLeft, clearRemoveLeft,
 } from './cloud-config.js';
 
@@ -107,6 +112,7 @@ export const CF_TOKEN_NAME = 'The Curator - Claude and ChatGPT';
 export const CF_TOKEN_LINK = 'https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys='
   + encodeURIComponent(JSON.stringify(CF_PERMISSIONS.map(({ key, type }) => ({ key, type }))))
   + '&accountId=*&zoneId=all&name=' + encodeURIComponent(CF_TOKEN_NAME);
+export const CF_TOKENS_LINK = 'https://dash.cloudflare.com/profile/api-tokens';
 export const CF_SIGNUP_LINK = 'https://dash.cloudflare.com/sign-up';
 export const CF_WORKERS_LINK = 'https://dash.cloudflare.com/?to=/:account/workers-and-pages';
 export const GITHUB_TOKENS_LINK = 'https://github.com/settings/personal-access-tokens';
@@ -115,6 +121,7 @@ export const CLAUDE_CONNECTORS_LINK = 'https://claude.ai/settings/connectors';
 /** Every refusal: the sentence and its fix. Never Cloudflare's own words, never a token. */
 export const CF_WORDS = Object.freeze({
   'cf-shape': ['That doesn’t look like a Cloudflare token.', 'Copy the whole token from Cloudflare’s page (the line under “Copy”) and paste it again.'],
+  'cf-none-kept': ['No Cloudflare token is kept on this computer.', 'Create one with “Create the Cloudflare token” and paste it here.'],
   'cf-token-refused': ['Cloudflare did not accept this token.', 'Create a new token with “Create the Cloudflare token”, copy all of it, and paste it here.'],
   'cf-token-inactive': ['This Cloudflare token is switched off or has ended.', 'Create a new token with “Create the Cloudflare token” and paste it here.'],
   'cf-permission': ['This Cloudflare token is missing a permission.', 'Create the token again: the link fills in all three permissions for you.'],
@@ -189,10 +196,8 @@ export function workerBundle() {
 
 // ── Cloudflare ──────────────────────────────────────────────────────────
 
-/** A token we may send: Cloudflare tokens are 40 characters (newer ones carry a prefix). Pure. */
-export function cfTokenShape(v) {
-  return typeof v === 'string' && /^[A-Za-z0-9_-]{30,200}$/.test(v.trim());
-}
+/** A token we may send (cloud-config.js holds the rule). */
+export { cfTokenShape };
 
 /**
  * One request to Cloudflare's API. → { status, body } (status 0: no answer).
@@ -227,6 +232,51 @@ export function cfFailure(r) {
   return 'cf-refused';
 }
 
+/** A failed answer as a refusal. `vague`: Cloudflare named no reason of its own, so nothing is concluded about the token. */
+const cfRefusal = (r) => refusal(cfFailure(r), cfCodes(r).length ? {} : { vague: true });
+
+// ── The token this computer keeps ───────────────────────────────────────
+
+/** What Cloudflare says of a token that will never work for this server again. */
+const TOKEN_ENDED = new Set(['cf-token-refused', 'cf-token-inactive', 'cf-permission', 'cf-no-account', 'cf-other-account']);
+const ended = (out) => !!out && out.ok !== true && TOKEN_ENDED.has(out.code) && !out.vague;
+
+/** The settings name the computer that keeps a token. Only when it changed; a settings file that cannot be written loses nothing here. */
+function noteUpdatesOn(kept) {
+  try {
+    const s = readCloudSettings();
+    if (!s || !s.on) return;
+    const me = installId();
+    if (kept ? s.updatesOn !== me : s.updatesOn === me) writeCloudSettings({ ...s, updatesOn: kept ? me : null });
+  } catch { /* the token's own file is what counts */ }
+}
+/** The person's answer to "Keep it on this computer", once the token has proved itself. → was it kept? */
+function settleToken(worker, token, keep) {
+  let kept = false;
+  if (keep === true) { try { keepCfToken({ worker, token }); kept = true; } catch { kept = false; } }
+  if (!kept) clearCfToken();
+  return kept;
+}
+/** Run with the pasted token, or with the kept one when none was pasted. A kept token Cloudflare refuses goes, and that is said. */
+async function withToken(worker, pasted, fn) {
+  const own = pasted === null || pasted === undefined || pasted === '';
+  const token = own ? readCfToken(worker) : pasted;
+  if (own && !token) return refusal('cf-none-kept');
+  if (!cfTokenShape(token)) return refusal('cf-shape');
+  const { vague, tokenEnded, ...out } = await fn(token.trim(), own);
+  if (!own || !(tokenEnded || ended({ ...out, vague }))) return out;
+  const gone = clearCfToken();
+  noteUpdatesOn(false);
+  return { ...out, keptEnded: true, words: out.words + (gone ? ' The copy kept on this computer is deleted.' : ' The copy kept on this computer could not be deleted.') };
+}
+/** "Stop keeping it". → { ok } ; ok only when the file is gone. */
+export function forgetToken() {
+  if (_running && !_running.st.free) return refusal('busy');
+  if (!clearCfToken()) return refusal('failed', { words: 'The Cloudflare token could not be deleted from this computer.', fix: 'Delete it at Cloudflare: it then opens nothing.' });
+  noteUpdatesOn(false);
+  return { ok: true };
+}
+
 const STEPS = Object.freeze({
   deploy: ['token', 'account', 'storage', 'upload', 'secrets', 'address', 'check', 'index'],
   update: ['token', 'account', 'upload', 'secrets', 'check'],
@@ -258,7 +308,7 @@ async function reach(token, wantAccount, st) {
   st.set('token', 'done');
   st.set('account', 'doing');
   const a = await cf(token, 'GET', '/accounts?per_page=50');
-  if (!succeeded(a)) return refusal(cfFailure(a));
+  if (!succeeded(a)) return cfRefusal(a);
   const accounts = (Array.isArray(a.body.result) ? a.body.result : []).filter((x) => x && /^[a-f0-9]{32}$/.test(String(x.id)))
     .map((x) => ({ id: x.id, name: typeof x.name === 'string' ? x.name.slice(0, 120) : '' }));
   if (!accounts.length) return refusal('cf-no-account');
@@ -271,7 +321,7 @@ async function reach(token, wantAccount, st) {
   const s = await cf(token, 'GET', `/accounts/${account.id}/workers/subdomain`);
   if (!succeeded(s)) {
     if (s.status === 404 || cfCodes(s).includes(10007)) return refusal('cf-no-subdomain', { link: CF_WORKERS_LINK });
-    return refusal(cfFailure(s));
+    return cfRefusal(s);
   }
   const subdomain = s.body.result && typeof s.body.result.subdomain === 'string' ? s.body.result.subdomain.toLowerCase() : '';
   if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) return refusal('cf-no-subdomain', { link: CF_WORKERS_LINK });
@@ -440,13 +490,13 @@ async function oneAtATime(kind, onStep, fn) {
 // ── Deploy ──────────────────────────────────────────────────────────────
 
 /**
- * Create the server. `cfToken` is used for this call only.
+ * Create the server. `cfToken` is used for this call, and kept on this computer only with `keep: true`.
  * `domains`: the ticked domains. `accountId`: when the token reaches several.
  * `sendIndex`: () => null (nothing to send) | { ok, line? }, the last step; the server stands also when it fails.
  * → { ok: true, address, worker, version, cloudIndex, steps } (`pending` + words, fix in place of `version`: Cloudflare has not switched over yet)
  *   | refusal (+ steps; + clean: true, nothing was left on the account; + left: what could not be taken away)
  */
-export function deploy({ cfToken, domains, accountId = null, onStep = null, sendIndex = null } = {}) {
+export function deploy({ cfToken, keep = false, domains, accountId = null, onStep = null, sendIndex = null } = {}) {
   return oneAtATime('deploy', onStep, async (st) => {
     if (!cfTokenShape(cfToken)) return refusal('cf-shape');
     const token = cfToken.trim();
@@ -462,7 +512,7 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null, send
     if (!bundle || !bundle.length) return refusal('no-bundle');
 
     const where = await reach(token, accountId, st);
-    if (!where.ok) return { ...where, clean: true };
+    if (!where.ok) { const { vague, ...no } = where; return { ...no, clean: true }; }
     const worker = 'curator-' + randomBytes(3).toString('hex');
     const made = { kvId: null, script: false };
     const undo = async () => {
@@ -502,66 +552,76 @@ export function deploy({ cfToken, domains, accountId = null, onStep = null, send
     st.set('address', 'done');
 
     // From here the server exists and works: keep it, and say so.
+    const tokenKept = settleToken(worker, token, keep);
     const own = writeCloudSettings({
       on: true, worker, subdomain: where.subdomain, accountId: where.accountId, kvId: made.kvId, domains: ticked,
-      deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag, adminOn: installId(),
+      deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag, adminOn: installId(), updatesOn: tokenKept ? installId() : null,
     });
     st.set('check', 'doing');
     const c = await check(own, secret, st, { first: true });
-    if (!c.ok) return { ...c, address: own.address, worker };
+    if (!c.ok) return { ...c, address: own.address, worker, tokenKept };
     st.set('check', c.pending ? 'waiting' : 'done', { asking: false });
-    if (c.gone) return { ok: true, ...pendingWords(), address: own.address, worker };
+    if (c.gone) return { ok: true, ...pendingWords(), address: own.address, worker, tokenKept };
     if (!c.pending) settleAdminSecret({ worker, secret });
 
     st.set('index', 'doing');
     const cloudIndex = sendIndex ? await sendIndex() : null;
     st.set('index', cloudIndex && cloudIndex.ok === false ? 'failed' : 'done');
-    return { ok: true, ...(c.pending ? pendingWords() : { version: c.version }), address: own.address, worker, cloudIndex };
+    return { ok: true, ...(c.pending ? pendingWords() : { version: c.version }), address: own.address, worker, tokenKept, cloudIndex };
   });
 }
 
 // ── Update in place ─────────────────────────────────────────────────────
 
-/** Send this version of the server; the secrets stay. → { ok, version, steps } | { ok, pending, words, fix, steps } | refusal ('not-answering': it was sent) */
-export function update({ cfToken, onStep = null } = {}) {
-  return oneAtATime('update', onStep, async (st) => {
-    if (!cfTokenShape(cfToken)) return refusal('cf-shape');
-    const token = cfToken.trim();
+/**
+ * Send this version of the server; the secrets stay. Without `cfToken` the one kept on this computer is used; `keep` answers for a pasted one.
+ * → { ok, version, steps } | { ok, pending, words, fix, steps } | refusal ('not-answering': it was sent; `keptEnded`: the kept token is refused and deleted)
+ */
+export function update({ cfToken = null, keep = false, onStep = null } = {}) {
+  return oneAtATime('update', onStep, (st) => {
     const s = readCloudSettings();
     if (!s || !s.on) return refusal('not-set-up');
-    const repo = await backupRepo();
-    if (!repo) return refusal('no-backup');
-    const bundle = workerBundle();
-    if (!bundle || !bundle.length) return refusal('no-bundle');
-    if (appIsOlder(s.deployedVersion)) return refusal('app-older');
-    st.mustMatch = true;
-    const where = await reach(token, s.accountId, st);
-    if (!where.ok) return where;
-    // Another computer may have taken the key over since: a key the server refuses is no key.
-    let mine = readAdminSecret(s.worker);
-    if (mine && [401, 403].includes((await admin(s, mine.secret, 'status', null, 'GET')).status)) mine = null;
-    st.set('upload', 'doing');
-    const up = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}`, { form: uploadForm({ bundle, kvId: s.kvId, repo, migrateFrom: s.migrationTag, keepSecrets: true }) });
-    if (!succeeded(up)) return refusal(cfFailure(up));
-    st.set('upload', 'done');
-    st.set('secrets', 'doing');
-    // A computer without a working admin secret makes a new one: pairing codes move here.
-    if (!mine) {
-      const secret = makeAdminSecret(s.worker, { fresh: true });
-      const r = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}/secrets`, { json: { name: WORKER_CONTRACT.secrets.admin, text: secret, type: 'secret_text' } });
-      if (!succeeded(r)) { clearAdminSecret(); return refusal(cfFailure(r)); }
-      mine = { worker: s.worker, secret, fresh: true };
-    }
-    st.set('secrets', 'done');
-    const own = writeCloudSettings({ ...s, subdomain: where.subdomain, deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag || s.migrationTag, adminOn: installId() });
-    st.set('check', 'doing');
-    const c = await check(own, mine.secret, st, { first: false });
-    if (!c.ok) return c;
-    st.set('check', c.pending ? 'waiting' : 'done', { asking: false });
-    if (c.pending) return { ok: true, ...pendingWords(), address: own.address };   // a new key is settled by the first call it opens (adminHere)
-    const tokenResent = mine.fresh ? await keyAccepted(own, mine) : null;
-    return { ok: true, address: own.address, version: c.version, ...(tokenResent !== null ? { tokenResent } : {}) };
+    return withToken(s.worker, cfToken, (token, own) => sendUpdate(st, s, token, own ? null : keep === true));
   });
+}
+/** `keep`: the person's answer for a pasted token, or null when the kept one is used (it simply stays). */
+async function sendUpdate(st, s, token, keep) {
+  const me = installId();
+  const repo = await backupRepo();
+  if (!repo) return refusal('no-backup');
+  const bundle = workerBundle();
+  if (!bundle || !bundle.length) return refusal('no-bundle');
+  if (appIsOlder(s.deployedVersion)) return refusal('app-older');
+  st.mustMatch = true;
+  const where = await reach(token, s.accountId, st);
+  if (!where.ok) return where;
+  // Another computer may have taken the key over since: a key the server refuses is no key.
+  let mine = readAdminSecret(s.worker);
+  if (mine && [401, 403].includes((await admin(s, mine.secret, 'status', null, 'GET')).status)) mine = null;
+  st.set('upload', 'doing');
+  const up = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}`, { form: uploadForm({ bundle, kvId: s.kvId, repo, migrateFrom: s.migrationTag, keepSecrets: true }) });
+  if (!succeeded(up)) return cfRefusal(up);
+  st.set('upload', 'done');
+  const tokenKept = keep === null ? true : settleToken(s.worker, token, keep);
+  if (keep !== null) noteUpdatesOn(tokenKept);
+  st.set('secrets', 'doing');
+  // A computer without a working admin secret makes a new one: pairing codes move here.
+  if (!mine) {
+    const secret = makeAdminSecret(s.worker, { fresh: true });
+    const r = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}/secrets`, { json: { name: WORKER_CONTRACT.secrets.admin, text: secret, type: 'secret_text' } });
+    if (!succeeded(r)) { clearAdminSecret(); return cfRefusal(r); }
+    mine = { worker: s.worker, secret, fresh: true };
+  }
+  st.set('secrets', 'done');
+  const own = writeCloudSettings({ ...s, subdomain: where.subdomain, deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag || s.migrationTag, adminOn: me,
+    updatesOn: tokenKept ? me : s.updatesOn === me ? null : s.updatesOn });
+  st.set('check', 'doing');
+  const c = await check(own, mine.secret, st, { first: false });
+  if (!c.ok) return { ...c, tokenKept };
+  st.set('check', c.pending ? 'waiting' : 'done', { asking: false });
+  if (c.pending) return { ok: true, ...pendingWords(), address: own.address, tokenKept };   // a new key is settled by the first call it opens (adminHere)
+  const tokenResent = mine.fresh ? await keyAccepted(own, mine) : null;
+  return { ok: true, address: own.address, version: c.version, tokenKept, ...(tokenResent !== null ? { tokenResent } : {}) };
 }
 
 // ── Remove ──────────────────────────────────────────────────────────────
@@ -570,57 +630,61 @@ export function update({ cfToken, onStep = null } = {}) {
  * Remove everything. → { ok, effects: [{ id, done, words }], byHand: [{ words, link }], steps }
  * `ok` only when every effect is done; a part not done can be removed again.
  */
-export function remove({ cfToken, onStep = null } = {}) {
-  return oneAtATime('remove', onStep, async (st) => {
+export function remove({ cfToken = null, onStep = null } = {}) {
+  return oneAtATime('remove', onStep, (st) => {
     const s = readCloudSettings();
     // AUDIT421 I2: the server is gone but the branch was left: finish that, with no Cloudflare token.
     if ((!s || !s.on) && readRemoveLeft()) return finishRemoval(st);
-    if (!cfTokenShape(cfToken)) return refusal('cf-shape');
-    const token = cfToken.trim();
     if (!s || !s.on) return refusal('not-set-up');
-    st.mustMatch = true;
-    const where = await reach(token, s.accountId, st);
-    if (!where.ok) return where;
-    const effects = [];
-    const gone = (r) => succeeded(r) || r.status === 404 || cfCodes(r).includes(10007) || cfCodes(r).includes(10013);
-
-    st.set('server', 'doing');
-    const del = await cf(token, 'DELETE', `/accounts/${s.accountId}/workers/scripts/${s.worker}?force=true`);
-    effects.push({ id: 'server', done: gone(del), words: 'Your server on Cloudflare is deleted.' });
-    st.set('server', gone(del) ? 'done' : 'failed');
-
-    st.set('storage', 'doing');
-    const kv = s.kvId ? await cf(token, 'DELETE', `/accounts/${s.accountId}/storage/kv/namespaces/${s.kvId}`) : { status: 404, body: null };
-    effects.push({ id: 'storage', done: gone(kv), words: 'Its sign-in storage is deleted.' });
-    st.set('storage', gone(kv) ? 'done' : 'failed');
-
-    st.set('branch', 'doing');
-    const branch = await deleteIndexBranch();
-    effects.push({ id: 'branch', done: branch.done, words: 'The hidden index branch on GitHub is deleted.', ...(branch.code ? { code: branch.code } : {}) });
-    st.set('branch', branch.done ? 'done' : 'failed');
-
-    st.set('local', 'doing');
-    const serverGone = effects[0].done && effects[1].done;
-    if (serverGone) {
-      // Off everywhere now (no computer publishes again). What this computer published is
-      // forgotten only with the branch; until then a note keeps Remove able to finish it.
-      clearAdminSecret();
-      writeCloudRemoved();
-      if (branch.done) { clearPublished(); clearRemoveLeft(); } else markRemoveLeft(['branch']);
-    }
-    effects.push({ id: 'local', done: serverGone, words: 'This computer forgot the server and its key.' });
-    st.set('local', serverGone ? 'done' : 'failed');
-
-    const ok = effects.every((e) => e.done);
-    return {
-      ...(ok ? { ok: true } : serverGone ? refusal('remove-partial', { words: CF_WORDS['remove-branch-left'][0], fix: CF_WORDS['remove-branch-left'][1], left: ['branch'] }) : refusal('remove-partial')),
-      effects, byHand: BY_HAND,
-    };
+    return withToken(s.worker, cfToken, (token) => removeAll(st, s, token));
   });
+}
+async function removeAll(st, s, token) {
+  st.mustMatch = true;
+  const where = await reach(token, s.accountId, st);
+  if (!where.ok) return where;
+  const effects = [];
+  const gone = (r) => succeeded(r) || r.status === 404 || cfCodes(r).includes(10007) || cfCodes(r).includes(10013);
+
+  st.set('server', 'doing');
+  const del = await cf(token, 'DELETE', `/accounts/${s.accountId}/workers/scripts/${s.worker}?force=true`);
+  effects.push({ id: 'server', done: gone(del), words: 'Your server on Cloudflare is deleted.' });
+  st.set('server', gone(del) ? 'done' : 'failed');
+
+  st.set('storage', 'doing');
+  const kv = s.kvId ? await cf(token, 'DELETE', `/accounts/${s.accountId}/storage/kv/namespaces/${s.kvId}`) : { status: 404, body: null };
+  effects.push({ id: 'storage', done: gone(kv), words: 'Its sign-in storage is deleted.' });
+  st.set('storage', gone(kv) ? 'done' : 'failed');
+
+  st.set('branch', 'doing');
+  const branch = await deleteIndexBranch();
+  effects.push({ id: 'branch', done: branch.done, words: 'The hidden index branch on GitHub is deleted.', ...(branch.code ? { code: branch.code } : {}) });
+  st.set('branch', branch.done ? 'done' : 'failed');
+
+  st.set('local', 'doing');
+  const serverGone = effects[0].done && effects[1].done;
+  if (serverGone) {
+    // Off everywhere now (no computer publishes again). What this computer published is
+    // forgotten only with the branch; until then a note keeps Remove able to finish it.
+    clearAdminSecret();
+    clearCfToken();
+    writeCloudRemoved();
+    if (branch.done) { clearPublished(); clearRemoveLeft(); } else markRemoveLeft(['branch']);
+  }
+  effects.push({ id: 'local', done: serverGone, words: 'This computer forgot the server and its keys.' });
+  st.set('local', serverGone ? 'done' : 'failed');
+
+  const ok = effects.every((e) => e.done);
+  return {
+    ...(ok ? { ok: true } : serverGone ? refusal('remove-partial', { words: CF_WORDS['remove-branch-left'][0], fix: CF_WORDS['remove-branch-left'][1], left: ['branch'] }) : refusal('remove-partial')),
+    effects, byHand: BY_HAND,
+    ...(!serverGone && [del, kv].some((r) => !gone(r) && ended(cfRefusal(r))) ? { tokenEnded: true } : {}),   // withToken's, never sent
+  };
 }
 
 const BY_HAND = Object.freeze([
   Object.freeze({ id: 'github-token', words: 'Delete the Claude & ChatGPT token on GitHub.', link: GITHUB_TOKENS_LINK }),
+  Object.freeze({ id: 'cloudflare-token', words: 'Delete the Cloudflare tokens “' + CF_TOKEN_NAME + '”.', link: CF_TOKENS_LINK }),
   Object.freeze({ id: 'claude', words: 'Remove “My Curator Cloud MCP” from your connectors on claude.ai.', link: CLAUDE_CONNECTORS_LINK }),
   // WP8 W20: ChatGPT needs its plugin removed too.
   Object.freeze({ id: 'chatgpt', words: 'Remove “My Curator Cloud MCP” from your plugins on chatgpt.com.', link: 'https://chatgpt.com/' }),
@@ -638,7 +702,7 @@ async function finishRemoval(st) {
     { id: 'server', done: true, words: 'Your server on Cloudflare is deleted.' },
     { id: 'storage', done: true, words: 'Its sign-in storage is deleted.' },
     { id: 'branch', done: branch.done, words: 'The hidden index branch on GitHub is deleted.', ...(branch.code ? { code: branch.code } : {}) },
-    { id: 'local', done: true, words: 'This computer forgot the server and its key.' },
+    { id: 'local', done: true, words: 'This computer forgot the server and its keys.' },
   ];
   return {
     ...(branch.done ? { ok: true } : refusal('remove-partial', { words: CF_WORDS['remove-branch-left'][0], fix: CF_WORDS['remove-branch-left'][1], left: ['branch'] })),
@@ -739,6 +803,7 @@ export function cloudStatus() {
   const s = readCloudSettings();
   if (!s || !s.on) {
     const left = readRemoveLeft();
+    dropCfTokenOfRemoved();
     // v4.22.0: a first set-up is not "set up" until its server stands, and its steps are read here all the same.
     return { setUp: false, running: runningJob(), last: _last, tokenLink: CF_TOKEN_LINK, signUpLink: CF_SIGNUP_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
       // AUDIT421 I2: Remove deleted the server but not the index branch; the row says so and offers to finish.
@@ -748,6 +813,8 @@ export function cloudStatus() {
   return {
     setUp: true, address: s.address, worker: s.worker, domains: s.domains, deployedAt: s.deployedAt, deployedVersion: s.deployedVersion,
     updateAvailable: serverIsOlder(s.deployedVersion), appOlder: appIsOlder(s.deployedVersion), adminHere: !!mine, setUpOn: s.adminOn,
+    // Only that one is kept and since when; `updatesOn`: another computer of the person keeps one.
+    tokenKept: cfTokenKept(s.worker), updatesOn: s.updatesOn && s.updatesOn !== installId() ? s.updatesOn : null,
     tokenLink: CF_TOKEN_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
     running: runningJob(), last: _last,
   };

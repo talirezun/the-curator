@@ -2,9 +2,11 @@
  * src/routes/cloud.js — v4.21.0 (Phone & web), at /api/cloud.
  *
  *   GET  /status        the row's local answer and, while one runs, its steps. Asks nobody, holds no secret
- *   POST /deploy        { token, domains: [..], account? }  create the server (the Cloudflare token is used once)
- *   POST /update        { token }                           send this version; the secrets stay
- *   POST /remove        { token }                           delete the server, its storage and the index branch
+ *   POST /deploy        { token, keep?, domains: [..], account? }  create the server
+ *   POST /update        { token?, keep? }                   send this version; the secrets stay
+ *   POST /remove        { token? }                          delete the server, its storage and the index branch
+ *     without `token` the Cloudflare token kept on this computer is used; `keep: true` keeps the one sent (v4.24.0)
+ *   POST /forget-token  {}   delete the kept Cloudflare token from this computer
  *   POST /check         {}   ask the server how it is (a person opened the row)
  *   POST /pairing-code  { timeZone? }   a pairing code, from the server (admin channel)
  *   POST /sign-out-all  {}   sign out every phone and web app (admin channel)
@@ -25,9 +27,10 @@ import { cloudConfigUnreadable, setCloudDomains, readCloudSettings } from '../br
 import { sendAfterPress } from '../brain/cloud-publish.js';
 import { runSyncJob } from '../brain/sync-job.js';
 import { backupFacts } from './setup-overview.js';
-import { hasPhoneToken } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
-import { backupRepo, deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal, cleanTimeZone } from '../brain/cloud-deploy.js';
+import { getDomainsDir, hasPhoneToken } from '../brain/config.js';
+import { readComputerFiles } from '../brain/computers.js';
+import { backupRepo, deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal, cleanTimeZone, forgetToken } from '../brain/cloud-deploy.js';
 
 const router = express.Router();
 
@@ -35,6 +38,7 @@ const STATUS = {
   bad_request: 400, 'cf-shape': 400, 'no-domains': 400,
   config_unreadable: 409, busy: 409, 'already-set-up': 409, 'not-set-up': 409, 'no-backup': 409, 'no-read-token': 409, 'read-token-unreadable': 409,
   'no-admin': 409, 'app-older': 409, 'backup-running': 409, 'cf-choose-account': 409, 'cf-no-subdomain': 409, 'cf-no-account': 409, 'cf-other-account': 409,
+  'cf-none-kept': 409,
   'cf-token-refused': 422, 'cf-token-inactive': 422, 'cf-permission': 422, 'remove-partial': 207,
   'cf-busy': 503, 'cf-down': 502, offline: 502, 'admin-failed': 502, 'admin-refused': 502, 'not-answering': 504, switching: 503,
   'cf-too-large': 422, 'cf-limit': 422, 'cf-refused': 502, 'no-bundle': 500, failed: 500,
@@ -63,6 +67,14 @@ const noWrites = (what) => (req, res, next) => {
 };
 const readable = (_req, res, next) => (cloudConfigUnreadable() ? send(res, refusal('config_unreadable')) : next());
 const tokenOf = (b) => (typeof b.token === 'string' ? b.token : null);
+/** The optional pair of a body: a token that is text, a `keep` that is a yes or no. */
+const tokenOk = (b) => (b.token === undefined || typeof b.token === 'string') && (b.keep === undefined || typeof b.keep === 'boolean');
+
+/** The name of another computer of the person, from its own small file, or null. */
+async function computerNamed(id) {
+  if (!id) return null;
+  try { return ((await readComputerFiles(getDomainsDir())).find((c) => c.id === id) || {}).name || null; } catch { return null; }
+}
 
 // v4.21.0 (WP5): what Setup's Phone & web step needs before it starts: Backup on GitHub and backed up once, the read
 // token saved (yes/no, never the token), and the domains that may be ticked (never a Shared Brain copy). Files only.
@@ -72,14 +84,15 @@ router.get('/status', sameSiteOnly, wrap(async (_req, res) => {
   const onGitHub = !!(bk.configured && (await backupRepo()));
   let domains = [];
   try { domains = (await listDomains()).filter((d) => typeof d === 'string' && !d.startsWith('shared-')); } catch { domains = []; }
-  res.json({ ok: true, ...cloudStatus(), before: { backup: bk.configured === true, onGitHub, backedUp: !!bk.lastBackupAt, lastBackupAt: bk.lastBackupAt || null }, readToken: hasPhoneToken(), domainsHere: domains });
+  const now = cloudStatus();
+  res.json({ ok: true, ...now, ...(now.updatesOn ? { updatesOnName: await computerNamed(now.updatesOn) } : {}), before: { backup: bk.configured === true, onGitHub, backedUp: !!bk.lastBackupAt, lastBackupAt: bk.lastBackupAt || null }, readToken: hasPhoneToken(), domainsHere: domains });
 }));
 
 router.post('/deploy', gate, readable, noWrites('set up Claude & ChatGPT'), wrap(async (req, res) => {
-  const b = bodyOf(req, ['token', 'domains', 'account?']);
-  if (!b || tokenOf(b) === null || !Array.isArray(b.domains) || b.domains.length > 500 || !b.domains.every((d) => typeof d === 'string')
+  const b = bodyOf(req, ['token', 'domains', 'account?', 'keep?']);
+  if (!b || tokenOf(b) === null || !tokenOk(b) || !Array.isArray(b.domains) || b.domains.length > 500 || !b.domains.every((d) => typeof d === 'string')
     || (b.account !== undefined && !(typeof b.account === 'string' && /^[a-f0-9]{32}$/.test(b.account)))) return bad(res);
-  send(res, await deploy({ cfToken: b.token, domains: b.domains, accountId: b.account || null, sendIndex: sendIndexNow }));
+  send(res, await deploy({ cfToken: b.token, keep: b.keep === true, domains: b.domains, accountId: b.account || null, sendIndex: sendIndexNow }));
 }));
 
 /**
@@ -108,23 +121,26 @@ router.put('/domains', gate, readable, noWrites('change what Claude & ChatGPT re
 }));
 
 router.post('/update', gate, readable, noWrites('update Claude & ChatGPT'), wrap(async (req, res) => {
-  const b = bodyOf(req, ['token']);
-  if (!b || tokenOf(b) === null) return bad(res);
-  const out = await update({ cfToken: b.token });
+  const b = bodyOf(req, ['token?', 'keep?']);
+  if (!b || !tokenOk(b)) return bad(res);
+  const out = await update({ cfToken: tokenOf(b), keep: b.keep === true });
   if (out.ok) out.cloudIndex = await sendIndexNow();
   send(res, out);
 }));
 
 router.post('/remove', gate, readable, noWrites('remove Claude & ChatGPT'), wrap(async (req, res) => {
-  const b = bodyOf(req, ['token']);
-  if (!b || tokenOf(b) === null) return bad(res);
-  const out = await remove({ cfToken: b.token });
+  const b = bodyOf(req, ['token?']);
+  if (!b || !tokenOk(b)) return bad(res);
+  const out = await remove({ cfToken: tokenOf(b) });
   // Off here: the other computers hear it now, so none of them sends the index again.
   if (out.effects && out.effects.some((e) => e.id === 'local' && e.done)) out.cloudIndex = await sendIndexNow();
   // A partial removal still lists what was done and what is left.
   if (!out.ok && out.code === 'remove-partial') return res.status(207).json(out);
   send(res, out);
 }));
+
+// v4.24.0: possible at any time, also while a settings file cannot be read: it only deletes.
+router.post('/forget-token', gate, wrap(async (req, res) => (bodyOf(req, []) ? send(res, forgetToken()) : bad(res))));
 
 const empty = (req) => { const b = bodyOf(req, []); return !!b; };
 router.post('/check', gate, wrap(async (req, res) => (empty(req) ? send(res, await serverStatus()) : bad(res))));

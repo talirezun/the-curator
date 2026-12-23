@@ -51,7 +51,8 @@ export const CREDENTIAL_GITIGNORE_RULES = [
 // here, at the staging guard (stageAll → dropUnsafeFromIndex), and on purpose
 // NOT added to CREDENTIAL_GITIGNORE_RULES: a new rule there would rewrite every
 // connected install's .gitignore and push that change from each computer.
-const KEPT_COPY_BASENAMES = ['.curator-config.json.unreadable-*', '.sharedbrain-config.json.unreadable-*'];
+// v4.24.0: the same for the Cloudflare token this computer keeps (paths.js getCloudTokenPath).
+const KEPT_COPY_BASENAMES = ['.curator-config.json.unreadable-*', '.sharedbrain-config.json.unreadable-*', '.cloud-token.json'];
 
 // ── Kept copies that stay on this computer (v4.22.0) ─────────────────────────
 //
