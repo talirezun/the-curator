@@ -35,6 +35,7 @@
  * and EXECUTED; views/chat-list.js and shared/sidebar.js are imported REAL.
  */
 
+import './test-helpers/ask-model-globals.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

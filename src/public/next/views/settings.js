@@ -179,7 +179,7 @@ import { browserPlatform } from '../shared/platform.js';
 // SECTION_INFO — Settings is where setup starts, and nothing said "begin in
 // Providers & keys". Adds exactly that one entry; every other section keeps
 // its own hand-written prose (P4 owns only SECTION_INFO.general).
-import { explainerMark } from '../shared/explainer.js';
+import { explainerHtml, explainerMark } from '../shared/explainer.js';
 // ── THE SIDEBAR, AND IT IS THE DOMAINS SIDEBAR ───────────────────────────
 // Settings had the app's third answer to "a title, some actions, and a list
 // you select from": rows 48.8px tall against Domains' 63.8, no action in the
@@ -311,6 +311,44 @@ const SECTION_TITLES = Object.fromEntries(SETTINGS_SECTIONS.map(([id, label]) =>
 // DOM-free and fetch-free on purpose, so scripts/test-next-confirm-dialog.js
 // can execute them directly rather than asserting on the shape of the
 // source that renders them.
+
+/**
+ * What each section IS, in one place, behind the header's info mark.
+ *
+ * Every string here used to be a `<p class="view-body">` rendered as the first
+ * thing inside its section body — i.e. a paragraph directly under the <h1>, on
+ * four of the five sections. They are RELOCATED rather than cut: each explains
+ * a model the screen below it does not (which of two jobs a key serves; that
+ * the MCP bridge runs without the app; that a ceiling REFUSES rather than
+ * truncates; that the folder is an Obsidian vault).
+ *
+ * `general` USED to be deliberately absent (every other section's copy hint
+ * text sitting beside its own control, in-context labelling rather than a
+ * view description) — G5 (v3.71.0, COPY.md §3) closes that gap: Settings is
+ * where setup starts, and nothing on the section a user lands on first said
+ * "begin in Providers & keys". Its entry is assigned separately, just below
+ * this literal, rather than written inline in it: the literal below is pure
+ * data (every other value a plain string), which `scripts/test-next-view-
+ * header.js` §8 relies on to `eval` it standalone for the html-entry grid
+ * check — a call to the shared `explainerHtml` inside the literal would make
+ * that isolated eval throw on a free identifier it never injects.
+ *
+ * NOTHING THAT WARNS OR COSTS BELONGS HERE. The cross-write banner, the
+ * fallback-model banner (a silent change to what the user is billed) and every
+ * inline error stay in the body, unfolded, exactly where they were.
+ */
+const SECTION_INFO = Object.freeze({
+  // v3.71.1: every section's ⓘ is a KEY into shared/explainers.js, never
+  // prose — a section cannot carry a panel that is not an explainer. The
+  // MCP entry's old tool count is gone (count tools from mcp/tools/index.js,
+  // never from prose), and Health's entry also replaces its one block's ⓘ.
+  general: 'settings.general',
+  providers: 'settings.providers',
+  mcp: 'settings.mcp',
+  health: 'settings.health',
+  storage: 'settings.storage',
+  trash: 'settings.trash',
+});
 
 /**
  * Compare two dotted version strings. Returns >0 if a is newer than b, <0
@@ -492,30 +530,6 @@ function updatesAreBusy(s, inApp) {
   const appBusy = !!inApp && (inApp.phase === 'streaming' || inApp.phase === 'relaunching');
   return gitBusy || appBusy;
 }
-
-
-// ── Model lifecycle: the decision, as pure functions ─────────────────────
-// DOM-free and fetch-free for the same reason classifyUpdate() above is —
-// scripts/test-next-model-fallback.js executes these directly rather than
-// asserting on the shape of the markup that renders them.
-//
-// WHY THIS EXISTS AT ALL. `GET /api/config/api-keys` returns
-// `fallback: getFallbackStatus()` (src/routes/config.js) and
-// `activeModel: getProviderInfo()?.model`. Until this was written, /next
-// read NEITHER — `grep -rn "\.fallback\b" src/public/next/` returned zero
-// hits — which is this project's named dead-data shape: a backend field
-// computed, returned, and read by nobody.
-//
-// It is not cosmetic. The v2.4.0 model-lifecycle safety net exists because
-// providers RETIRE models: when the pinned default 404s, llm.js walks
-// FALLBACK_CHAINS onto the next live model and keeps working. That is a
-// silent change to what the user is BILLED. v3.0.15 added the cost
-// comparison precisely because every Gemini rung costs more than the
-// default (2.5x input / 3.75x output on the first rung), and v3.6.0 found
-// four of five Anthropic rungs dead — silently landing users on Sonnet at
-// 3x Haiku's price, the exact inverse of the chain's documented promise to
-// reach the cheapest still-working model. Without a surface, the user is
-// billed more and sees nothing, anywhere.
 
 
 // ── Module state ─────────────────────────────────────────────────────────
@@ -2804,55 +2818,6 @@ function renderLiveResult() {
   );
 }
 
-// ── Providers & keys ──────────────────────────────────────────────────────
-//
-// ── THE SCREEN IS ORGANISED BY JOB, NOT BY PROVIDER ─────────────────────────
-//
-// THE REPORT. "I don't know how to add additional models to the chat… it's
-// really hard to distinguish between model families… it is truly hard to get
-// your head around which model does what, which is appropriate for what, how to
-// set the models. This is truly complicated."
-//
-// THE DIAGNOSIS. There are genuinely TWO JOBS here and, until this change, the
-// screen never named either of them:
-//
-//   BUILDING THE WIKI — ingest, Health scans and Compile. ONE model does all
-//     three; there is no second knob (see renderModelPickerScope's docblock for
-//     why an override on the other two is not merely unused but INEXPRESSIBLE).
-//     It has to be a model somebody measured against the real ingest prompt,
-//     because a model that quietly emits JSON the parser cannot repair writes
-//     broken pages while looking fine.
-//   ANSWERING QUESTIONS — chat. Any model can do it. Nothing is at risk but the
-//     cost of one answer, and the choice is per message, in the composer.
-//
-// EVERY CONFUSING ARTEFACT ON THE OLD SCREEN FOLLOWED FROM THAT SPLIT BEING
-// INVISIBLE. The `chat only — not for ingest` badge, `never measured here`,
-// "Test on my knowledge", the two admission standards — each of them was CORRECT and
-// each of them explained a piece of MACHINERY instead of stating the CHOICE. So
-// the machinery is not deleted; it is put underneath a sentence that says what
-// the user is actually deciding.
-//
-// THE ORDER IS THE ARGUMENT, and it is deliberately not the old one:
-//
-//   1. THE BUILD MODEL — one choice, one list, across every connected provider.
-//      Provider is a LABEL on a row here, not the structure of the page.
-//   2. CHAT — a statement and a pointer, never a second picker. Duplicating the
-//      composer's control here would recreate exactly the "which one of these
-//      am I setting?" question this change exists to remove.
-//   3. CONNECTIONS — the keys. Below the two jobs, because a key is plumbing:
-//      you touch it once and then you are choosing models for the rest of the
-//      product's life.
-//   4. EVERY MODEL, BY PROVIDER — the reference shelf. The full catalogue with
-//      search, and the one path from "nobody has measured this" into the build
-//      list. Folded, because it answers a question most users never ask.
-//
-// WHAT IS DELIBERATELY NOT HIDDEN. Nothing is removed from the catalogue and no
-// measured warning moves behind a click. A model's ABSENCE from the build list
-// is now the message that it cannot build a wiki — which is why the per-row
-// `chat only — not for ingest` badge could go: it was true of 194 of ~199 rows,
-// and a flag on 97% of a list carries no information (the finding v3.16.1
-// recorded about the caution flag, one level up).
-
 
 /**
  * ── ONE NUMBERED BLOCK ─────────────────────────────────────────────────────
@@ -2942,129 +2907,6 @@ function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml) 
     '</div>'
   );
 }
-
-
-// ── The per-provider MODEL LIST ─────────────────────────────────────────────
-//
-// WHY THIS EXISTS. Until v3.12.0 The Curator ran exactly one model per
-// provider — the cheapest tier — and a user who wanted more capability out of
-// a large wiki, on their own key, had no way to ask and no way to see what
-// asking would cost. `GET /api/config/api-keys` now carries an `offerable`
-// catalogue: every model probed live against this repo's REAL ingest outline
-// prompt, ordered cheapest-first, each entry carrying the MEASURED reason
-// behind its verdict. This renders that catalogue.
-//
-// THE SPAN IS 50x ON INPUT AND 62x ON OUTPUT across the two catalogues, so a
-// user choosing blind can multiply their bill without noticing. Every row
-// therefore carries its own price, and the price is the LIVE `input`/`output`
-// the route resolved — never `standardInput`/`standardOutput`, which are the
-// post-promotion figures and are NOT what anyone is billed today. Two of the
-// Gemini models are on a promotion that doubles on 2027-01-01; a promo shown
-// as if it were permanent is the exact trap the backend's promotional-price
-// table was built to avoid, so the rise is rendered beside the price.
-//
-// NOTES ARE SHOWN VERBATIM, NOT PARAPHRASED. `note` is the measured finding
-// (JSON reliability, outline coverage, hidden reasoning spend, tokenizer
-// premium) written upstream to be read by a user. Rewriting it into marketing
-// copy would delete the only thing that makes an honest choice possible. Nor
-// is any model hidden: `chat-only`, `caution` and `dominated` entries are all
-// listed and LABELLED, because hiding a working model decides for someone what
-// they may spend their own key on — see OFFERABLE_MODELS' docblock in llm.js.
-//
-// ── IT IS NOW A CONTROL, AND THE WRITE IS NEVER OPTIMISTIC ────────────────
-// v3.13.0 landed the missing half of this feature: POST
-// /api/config/api-keys/model persists a per-provider model pick (server-side,
-// read by resolveProviderDefault on every LLM call — INGEST and HEALTH SCANS
-// included, both of which the server starts on its own with no browser in the
-// loop), and every non-selected row below renders a real "Use this" button
-// (`data-pick-model` / `data-pick-provider`, wired to `onPickModel`).
-// `renderModelPickerScope()` still carries the honesty line this section was
-// built around, because the underlying hazard it guards against did not go
-// away when the endpoint arrived — it only moved from "there is no control"
-// to "the control must never lie while a write is in flight":
-//   · `onPickModel` never writes an optimistic selection into `state.keys`.
-//     The rendered "your choice" / "in use" badges move ONLY after the POST
-//     resolves and `loadKeys()` has re-read the server's own answer — which
-//     is not necessarily the id just sent, since a stored pick that stops
-//     being offerable falls back server-side and the header must say so.
-//   · A picker showing "selected: Opus 5" while the wire still confirms
-//     Haiku 4.5 is billing is exactly the dead-data shape this repo keeps
-//     re-finding under a new name (v3.6.1 finding 5, v3.9.0 finding 7,
-//     v3.9.1 finding 9) — a selection nobody's server obeys, with no symptom
-//     to notice. The two-source display (`models[p.id]` = what actually
-//     runs, `selectedModels[p.id]` = what the user asked for, straight off
-//     the wire) is what keeps that claim honest now that it can be acted on.
-// See `renderModelPicker()` and `onPickModel()` below for the mechanics.
-//
-// ── `MODEL_SUITABILITY_BADGES` IS GONE, AND IT IS A DELETION, NOT A MOVE ───
-// It held two labels and both have stopped being labels:
-//
-//   'chat-only' -> 'chat only — not for ingest'. True of 194 of ~199 rows once
-//     the live catalogue landed. A flag on 97% of a list carries no
-//     information — the finding v3.16.1 recorded about the caution flag, one
-//     level up. What replaced it is STRUCTURAL: a model's absence from the
-//     build list is the claim, and the shelf's lane heading states it once for
-//     the group instead of ~194 times per screen.
-//   'caution' -> 'caution'. It printed the WORD beside a line that already
-//     opened with the REASON: `cautionReason` is the first clause of
-//     `formatModelSummary`, unfolded, and `defineOfferableModel` REFUSES to
-//     build a flagged entry without one. The badge was a label for text sitting
-//     directly beneath it. The visual signal it bought is kept by styling that
-//     line (`model-row-derived-warn`), which is strictly more information.
-//
-// The underlying `suitability` FIELD is untouched: it is enforced at two layers
-// server-side, it is what `modelLaneOf` reads, and suites pin it. Only these
-// two display strings are gone, and the const with them — a table nothing reads
-// is the dead-data shape this file's own comments keep naming.
-
-
-/**
- * The list body: one flat `<ul>`, or two lane-labelled groups.
- *
- * ── WHY GROUP AT ALL ─────────────────────────────────────────────────────
- * A provider whose catalogue is fetched at runtime can list ~190 models, of
- * which a handful build the wiki and the rest are chat only. Flat, the three
- * that answer "what runs my ingest?" are lost among the ones that cannot, and
- * the question this whole screen exists to answer becomes the hardest one on
- * it. Grouping puts the lane — the fact that decides what a model may be used
- * FOR — above the rows instead of on each of them.
- *
- * ── THE RULE IS DERIVED, NOT KEYED ON A PROVIDER ─────────────────────────
- * Group when the list contains BOTH lanes; render flat when it contains only
- * one. So a catalogue of seven build-lane models renders exactly as it did
- * before this function existed (no headings, one <ul>), and a provider id
- * appears nowhere in the decision. `suitability === 'chat-only'` is the same
- * field `isBuildLaneAllowed` reads server-side, so the two cannot disagree
- * about which group a model belongs in.
- *
- * ── THE INDEX PASSED DOWN IS THE ORIGINAL ONE, AND IS NO LONGER LOAD-BEARING
- * It used to be: `renderModelOption` badged `index === 0` as the cheapest, so
- * re-numbering per group would have produced two "cheapest" markers, one of
- * them false. That badge is now decided by IDENTITY against `ctx.cheapestId`,
- * computed from the delivered list before any filter or sort — because
- * position-in-the-rendered-list was ALSO wrong under "Most expensive first",
- * which no amount of careful index-passing could fix. The original position is
- * still carried rather than renumbered, so nothing downstream that reads it
- * silently changes meaning; no badge depends on it.
- *
- * ── AND THE COLLAPSE IS ABOUT LENGTH, NOT ABOUT LANE ─────────────────────
- * The chat group folds into a <details> only when it is long enough to bury
- * what follows it. Below the threshold it renders open, because a disclosure
- * hiding four rows costs a click and buys nothing. The build group is NEVER
- * folded: it is the shortest and the most consequential.
- */
-/**
- * ── THE FILTER: a pure decision core, and the reason it is pure ────────────
- *
- * A synced OpenRouter catalogue is ~190 models. Grouping alone does not answer
- * "I know I want Kimi" — the maintainer asked for a filter, and the honest
- * answer is mostly SEARCH.
- *
- * These three functions decide WHAT is shown and IN WHAT ORDER, and nothing
- * else: no DOM, no state, no fetch. That is the v3.11.0 loading-gate shape
- * (`shouldShowLoader` / `settleDelayMs`) and it exists so the two rules below
- * can be driven exhaustively offline rather than inspected through markup.
- */
 
 
 // ── MCP bridge ────────────────────────────────────────────────────────────

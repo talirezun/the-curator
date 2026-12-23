@@ -74,6 +74,8 @@ import { readAskModel, takeTryOnce } from '../shared/ask-model.js';
 import { trialHtml, tryNextHtml, askOnce, lastAnswered, secondsWords } from './chat/try-once.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import { showToast } from '../shared/toast.js';
+import { writeClipboard } from '../shared/copy.js';
+import { notice as kitNotice } from '../shared/notice.js';
 import { formatDurationMs } from '../shared/model-summary.js';
 // v3.72.0 (P4): the ONE model-row body, shared by the Model menu and the
 // browse dialog — see the model-row region below.
@@ -821,7 +823,7 @@ function onAskViewClick(e) {
   if (t.closest('[data-try-keep]')) { dropTrial(); renderThreadOnly(myMountToken); return; }
   if (t.closest('[data-try-use]')) { useTried(); return; }
   if (t.closest('[data-try-next-off]')) { state.tryNext = null; patchComposerNotice(); patchSendPrice(); return; }
-  if (t.closest('#chat-gone-choose')) { openAskChooser({ returnFocusTo: 'chat-gone-choose' }); return; }
+  if (t.closest('[data-ask-gone]')) { openAskChooser({ returnFocusTo: 'chat-input' }); return; }
   if (t.closest('[data-ask-more]')) {
     const tipBtn = document.getElementById('chat-page-info-btn');
     if (tipBtn && tipBtn.getAttribute('aria-expanded') === 'true') tipBtn.click();
@@ -1606,8 +1608,6 @@ function applyApiKeys(data) {
   state.planning = data && data.planning && typeof data.planning === 'object' ? data.planning : null;
   state.goneModels = data && data.goneModels && typeof data.goneModels === 'object' ? data.goneModels : {};
   state.lightModels = data && Array.isArray(data.lightModels) ? data.lightModels.filter((x) => typeof x === 'string') : [];
-  // Fix round R4 (owner decision 2026-12-08): the model RECOMMENDED for Ask per keyed provider — a tag and a note, never a default
-  state.recommendedAsk = data && data.recommendedAsk && typeof data.recommendedAsk === 'object' ? data.recommendedAsk : null;
   {
     const orc = data && data.openrouterCatalogue && typeof data.openrouterCatalogue === 'object'
       ? data.openrouterCatalogue : null;
@@ -7385,9 +7385,8 @@ function goneAsk(id, data, providers) {
 function composerNoticeHtml() {
   const g = goneNow();
   if (g) {
-    return '<div class="mdl-notice chat-gone" role="status"><span class="mdl-notice-mark" aria-hidden="true">◆</span><span><b>' + escapeHtml(g.label) + ' is gone. Ask has stopped, nothing was spent.</b>' +
-      'Its maker took it away. Choose another one; your question stays here.</span>' +
-      button({ kind: 'secondary', size: 'sm', label: 'Choose a model', id: 'chat-gone-choose' }) + '</div>';
+    return kitNotice({ tone: 'attention', title: g.label + ' is gone. Ask has stopped, nothing was spent.', line: 'Its maker took it away. Choose another one; your question stays here.',
+      actions: [{ label: 'Choose a model', attrs: { 'data-ask-gone': '1' } }] });
   }
   return tryNextHtml(state.tryNext, nextAnswerModel().label);
 }
@@ -7843,6 +7842,190 @@ function questionForAnswerIndex(index) {
   return null;
 }
 
+
+/**
+ * How many messages this compile would take as its INPUT.
+ *
+ * Counted off `state.thread`, which is what is on screen, so the number in the
+ * caption is one the reader can verify by counting bubbles. `role: 'compile'`
+ * entries are synthetic outcome cards pushed by runCompile (see
+ * renderThreadOnly's own branch for them) and are not messages — including them
+ * would make a second compile of the same thread claim one more message than
+ * the first, with nothing said in between.
+ *
+ * NOT the sidebar row's server-supplied `messageCount`: that is the same
+ * quantity, but it is patched locally by bumpMessageCountForTurn and is
+ * therefore a second, drifting copy of a number the thread already holds
+ * exactly.
+ */
+function compileMessageCount() {
+  return state.thread.filter((m) => m && (m.role === 'user' || m.role === 'assistant')).length;
+}
+
+// ── COPY A MESSAGE ────────────────────────────────────────────────────────
+//
+// Asked for by a user (Robin Good) and specified by the maintainer as an ICON,
+// with no word beside it. One per message, on both sides of the thread: an
+// answer copies as the MARKDOWN the model wrote — the same string the compile
+// path stores and the same one `renderMarkdown` renders — never the rendered
+// HTML, and never the citation chips as this view drew them. A question copies
+// the question.
+//
+// VISIBLE AT REST, at reduced emphasis. Not hover-only: a hover-only control
+// does not exist on a touch screen and cannot be found by keyboard, and this
+// repo's v3.16.1 rule is that a control that matters is not behind a hover.
+// `--text-3` is the eyebrow's own ink, so it reads as part of the meta line
+// rather than as a second call to action beside "Ask again with another
+// model" — which spends money, where this does not.
+//
+// NO `title=`. The tooltip would be the only carrier of a fact for mouse users
+// and nothing for anyone else; `aria-label` plus a `.visually-hidden` label
+// carry it instead, with the SAME string from the same variable so the two
+// cannot disagree. chat.js is not in test-next-header-adoption.js §6's
+// per-file `title=` ratchet, so nothing here was forced — this is the house
+// rule that ratchet exists to hold, applied where it is not yet enforced.
+//
+// THE TEXT IS NOT IN THE MARKUP. `data-copy-msg` carries the message's INDEX
+// and the handler reads `state.thread[i].content` at click time — the same
+// shape `data-reask` already uses. An answer is routinely kilobytes; putting
+// it in an attribute would be a second, escaped copy of every message in the
+// DOM for the sake of a control almost nobody presses.
+const COPY_FEEDBACK_MS = 1500;
+
+/**
+ * The copy control for one message, or '' when there is nothing to copy.
+ *
+ * Returns '' for an empty or whitespace-only `content`, which is what an
+ * ERRORED assistant turn carries (the error text lives in `m.error` and is the
+ * provider's sentence, not an answer) and what a stopped turn leaves behind. A
+ * control that would write an empty string to the clipboard is an inert
+ * control, and this repo has shipped two of those and recorded both.
+ *
+ * NOTHING IS EMITTED FOR THE STREAMING BUBBLE, and that needs no check here:
+ * the in-flight bubble is painted from `sendStream` and is deliberately never
+ * pushed into `state.thread` (see sendStream's declaration), so this function
+ * is never called for it. The answer becomes copyable at the moment it becomes
+ * a thread entry, which is the moment it is final.
+ *
+ * @param {number} index the message's index in `state.thread` — the handle the
+ *   click handler resolves the text through.
+ * @param {'answer'|'question'} kind which word the accessible name uses.
+ * @param {object} m the message itself, read ONLY to decide whether there is
+ *   anything to copy.
+ */
+function copyControlHtml(index, kind, m) {
+  if (!Number.isInteger(index) || index < 0) return '';
+  if (!m || typeof m.content !== 'string' || !m.content.trim()) return '';
+  const label = kind === 'question' ? 'Copy question' : 'Copy answer';
+  // v4.5.0: the ANSWER's copy is the word "Copy" on its foot line (the glyph
+  // still swaps to say it worked); the question's stays a glyph on its bubble.
+  return (
+    '<button type="button" class="chat-copy-btn' + (kind === 'answer' ? ' chat-copy-word' : '') + '" data-copy-msg="' + index + '"' +
+      ' aria-label="' + label + '">' +
+      '<span class="chat-copy-glyph">' + icon('copy', 13) + '</span>' +
+      (kind === 'answer' ? '<span aria-hidden="true">Copy</span>' : '<span class="visually-hidden">' + label + '</span>') +
+    '</button>' +
+    // The confirmation, for a reader who cannot see the glyph change. OUTSIDE
+    // the button on purpose: a live region inside a control is inside that
+    // control's own subtree, and the button already has an `aria-label`, so
+    // the region's text would be both ignored for the name and announced from
+    // an odd place. It is `.visually-hidden`, which is absolutely positioned,
+    // so filling it moves nothing on screen.
+    '<span class="visually-hidden" role="status" aria-live="polite" data-copy-status></span>'
+  );
+}
+
+// Per-button reset timers. A WeakMap rather than a property on the element:
+// `renderThreadOnly` replaces the whole thread with one `innerHTML` write, so
+// these buttons are discarded constantly and a WeakMap lets the entry go with
+// them. A timer that fires against a detached button writes into a node nobody
+// is looking at — harmless, and cheaper than tracking mounts for a 1.5 s
+// cosmetic reset.
+const copyResetTimers = new WeakMap();
+
+/**
+ * Paint the outcome of one copy attempt, then undo it.
+ *
+ * The glyph is swapped IN PLACE (same `icon()` call, same 13px box) rather
+ * than a word being added beside it, so nothing on the line moves — the
+ * requirement that made this an icon in the first place.
+ *
+ * A FAILURE IS SHOWN, not swallowed. `navigator.clipboard` is absent in an
+ * insecure context and `writeText` rejects when the document is not focused or
+ * permission is refused; in both cases the user pressed a control and must be
+ * told it did not do the thing. Same glyph geometry, different mark and
+ * different sentence.
+ */
+function markCopyOutcome(btn, okFlag) {
+  const glyph = btn.querySelector('.chat-copy-glyph');
+  const status = btn.nextElementSibling;
+  const prev = copyResetTimers.get(btn);
+  if (prev) clearTimeout(prev);
+  btn.classList.remove('is-copied', 'is-failed');
+  btn.classList.add(okFlag ? 'is-copied' : 'is-failed');
+  if (glyph) glyph.innerHTML = icon(okFlag ? 'check' : 'alertCircle', 13);
+  if (status && status.hasAttribute && status.hasAttribute('data-copy-status')) {
+    status.textContent = okFlag ? 'Copied' : 'Could not copy';
+  }
+  copyResetTimers.set(btn, setTimeout(() => {
+    copyResetTimers.delete(btn);
+    btn.classList.remove('is-copied', 'is-failed');
+    if (glyph) glyph.innerHTML = icon('copy', 13);
+    // Cleared, not left standing: a live region that still says "Copied" is a
+    // stale claim the next screen-reader pass can read back.
+    if (status && status.hasAttribute && status.hasAttribute('data-copy-status')) status.textContent = '';
+  }, COPY_FEEDBACK_MS));
+}
+
+/**
+ * Put one message's own text on the clipboard.
+ *
+ * Reads the text from `state.thread` at CLICK time rather than from anything
+ * captured at render time: the thread is rebuilt on every turn, and the index
+ * is the only handle that survives the rebuild intact.
+ *
+ * Exported shape is a promise-free void — the caller is a click handler, and a
+ * rejected promise escaping into one is an unhandled rejection. Both arms of
+ * `writeText` are handled here, and a host with no Clipboard API at all takes
+ * the failure arm rather than throwing.
+ */
+function copyMessageText(btn) {
+  const i = Number(btn.getAttribute('data-copy-msg'));
+  const m = Number.isInteger(i) && i >= 0 ? state.thread[i] : null;
+  const text = m && typeof m.content === 'string' ? m.content : '';
+  if (!text) { markCopyOutcome(btn, false); return; }
+  writeClipboard(text).then((okFlag) => markCopyOutcome(btn, okFlag === true), () => markCopyOutcome(btn, false));
+}
+
+/**
+ * The control itself, or '' when there is nothing to re-ask.
+ *
+ * SUPPRESSED WHILE A SEND IS IN FLIGHT, because `sendCurrentMessage` refuses a
+ * second send anyway (`state.sending`) and a button that silently does nothing
+ * is the inert-control defect this repo has shipped and recorded twice. Also
+ * suppressed where the composer has no model picker at all — with one model
+ * there is no other model to ask.
+ *
+ * NOW RENDERED ON A FAILED TURN TOO, and that is the point of the control there:
+ * a failure whose most likely remedy is "try a different model" should offer
+ * that remedy where the failure is, not leave the user to find the dropdown.
+ * (This docblock previously said errored messages were suppressed. They were —
+ * by the CALL SITE never invoking this, not by anything in here. The sentence
+ * described a behaviour no line in this function implemented, which is why it
+ * silently stopped being true the moment the call site changed.)
+ */
+function reaskButtonHtml(index) {
+  if (state.sending) return '';
+  if (!composerShowsModelPicker()) return '';
+  if (!questionForAnswerIndex(index)) return '';
+  // v4.5.0: an inline control on the answer's foot line, "Ask again" in both
+  // modes (one name per thing). It opens the same model dialog as before, so
+  // the question can be asked again on this model or another.
+  return (
+    '<button type="button" class="chat-reask-btn" data-reask="' + index + '"' +
+      ' title="Ask this question again, on this model or another">Ask again</button>'
+  );
+}
 
 /**
  * Run the re-ask. The model has ALREADY been committed by `selectChatModel`

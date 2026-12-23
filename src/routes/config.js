@@ -1885,30 +1885,6 @@ function cheapestMeasuredBuild(keys, currentProvider, currentModel) {
   });
 }
 
-/**
- * The ingest recommendation, or null. A recommendation is a claim we can show
- * our working for: Haiku 5.5 measured 88% of facts captured (78% on a stricter
- * judge) at $0.020 a source, against Flash Lite 3.5's 39% (24%) at $0.033 and
- * Flash Lite 3.1's 28% (16%) at $0.026 — six real sources, 12 runs each,
- * 2026-11-07. Null without a saved Anthropic key, when the model is not
- * build-lane, or when the provider's live list says it is gone.
- */
-function recommendedIngestFor(keys, currentProvider, currentModel) {
-  const rec = llmModule.INGEST_RECOMMENDATION;
-  if (!rec || !keys || !keys.anthropicApiKey) return null;
-  try {
-    if (!isBuildLaneAllowed(rec.provider, rec.model)) return null;
-    if (liveMissingFor(rec.provider, rec.model) === true) return null;
-  } catch { return null; }
-  const entry = offerableFor(rec.provider).find(e => e && e.id === rec.model) || null;
-  return {
-    provider: rec.provider,
-    model: rec.model,
-    label: entry && entry.label ? entry.label : rec.model,
-    why: rec.why,
-    same: currentProvider === rec.provider && currentModel === rec.model,
-  };
-}
 
 /** GET /api/config/api-keys — returns masked keys + active provider info */
 router.get('/api-keys', (_req, res) => {
@@ -2059,13 +2035,6 @@ router.get('/api-keys', (_req, res) => {
     // Fix round R3, ADDITIVE: the LIGHT answer tier (llm.js LIGHT_ANSWER_MODELS),
     // so an answer on one of them carries "For more detail, choose a stronger model".
     lightModels: Array.isArray(llmModule.LIGHT_ANSWER_MODELS) ? llmModule.LIGHT_ANSWER_MODELS.slice() : [],
-    // Fix round R4 (owner decision 2026-12-08), ADDITIVE: the answer model RECOMMENDED for Ask per keyed
-    // provider (llm.js recommendedAskModelFor: offerable only) — a tag and a note, never a default.
-    recommendedAsk: {
-      gemini:     keys.geminiApiKey     ? llmModule.recommendedAskModelFor('gemini')     : null,
-      anthropic:  keys.anthropicApiKey  ? llmModule.recommendedAskModelFor('anthropic')  : null,
-      openrouter: keys.openrouterApiKey ? llmModule.recommendedAskModelFor('openrouter') : null,
-    },
     offerable: {
       gemini:     keys.geminiApiKey     ? withMeasurement('gemini')     : [],
       anthropic:  keys.anthropicApiKey  ? withMeasurement('anthropic')  : [],
@@ -2197,10 +2166,6 @@ router.get('/api-keys', (_req, res) => {
         // The model that was asked for and did not answer, on the fallback
         // source only; null otherwise.
         requestedModel: onFallback ? requested : null,
-        // ── RECOMMENDED FOR INGEST (owner decision, 2026-11-07) ──────────────
-        // Offered only when an Anthropic key is SAVED and Haiku 5.5 can build.
-        // The figures are the measured ones (docs/user-guide.md model table).
-        recommendedIngest: recommendedIngestFor(keys, p, model),
         // The facts a user makes a spending decision from, all read off the
         // catalogue entry — never re-typed, never inferred from a family name.
         // Every one is null when the entry does not carry it: absent means

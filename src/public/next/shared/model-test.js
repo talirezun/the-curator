@@ -100,12 +100,12 @@ export function testPanelHtml(x) {
       '<div class="mdl-acts">' + button({ kind: 'primary', size: 'md', label: x.price ? 'Test · ' + x.price : 'Test · price not known', attrs: { 'data-mt-go': '1' } }) + back + '</div></div>';
   }
   if (x.phase === 'running') {
-    return '<div class="mdl-test" role="status"><p><b>' + x.runs.length + ' of ' + x.of + '</b> done' + (x.etaMs ? ', about ' + mins(x.etaMs / 1000) + ' to go' : '') + '</p>' + testBarHtml(x) +
+    return '<div class="mdl-test" aria-live="polite"><p><b>' + x.runs.length + ' of ' + x.of + '</b> done' + (x.etaMs ? ', about ' + mins(x.etaMs / 1000) + ' to go' : '') + '</p>' + testBarHtml(x) +
       '<p class="mdl-meta">You can close this panel: the test goes on while The Curator is open.</p><div class="mdl-acts">' + button({ kind: 'secondary', size: 'md', label: 'Stop the test', attrs: { 'data-mt-stop': '1' } }) + '</div></div>';
   }
   const bar = x.runs.length ? testBarHtml(x) : '';
-  if (x.phase === 'passed') return '<div class="mdl-test" role="status"><p><b>' + n + ' passed.</b> All ' + x.of + ' replies can be used.</p>' + bar + '<div class="mdl-acts">' + button({ kind: 'primary', size: 'md', label: 'Use ' + x.row.label + ' for building', attrs: { 'data-mt-use': '1' } }) + back + '</div></div>';
+  if (x.phase === 'passed') return '<div class="mdl-test" aria-live="polite"><p><b>' + n + ' passed.</b> All ' + x.of + ' replies can be used.</p>' + bar + '<div class="mdl-acts">' + button({ kind: 'primary', size: 'md', label: 'Use ' + x.row.label + ' for building', attrs: { 'data-mt-use': '1' } }) + back + '</div></div>';
   const head = x.phase === 'failed' ? '<b>' + n + ' did not pass.</b> ' + esc(failWords(x)) : x.phase === 'stopped' ? '<b>Stopped.</b> No result was kept; what ran so far was billed.' : '<b>The test did not finish.</b> ' + esc(x.error);
-  return '<div class="mdl-test" role="status"><p>' + head + '</p>' + bar + '<div class="mdl-acts">' + back + '</div></div>';
+  return '<div class="mdl-test" aria-live="polite"><p>' + head + '</p>' + bar + '<div class="mdl-acts">' + back + '</div></div>';
 }
 export const __testing = { set: (v) => { t = v; } };

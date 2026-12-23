@@ -89,7 +89,7 @@ function section(t) { console.log('\n[1m' + t + '[0m'); }
 // The stripper must not have eaten the things under test — a scan over a
 // gutted string passes every assertion below vacuously.
 for (const needle of ['function prefetchOtherSections(', 'function startSectionLoad(',
-  'function renderMain(', 'function renderSidebar(', 'data-qualify-clock']) {
+  'function renderMain(', 'function renderSidebar(']) {
   if (!code.includes(needle)) throw new Error(`stripComments over-reached: "${needle}" is gone`);
 }
 
@@ -462,113 +462,6 @@ function renderHarness(sidebarResult, mainResult) {
     'CONTROL, stated separately: the sandbox scripts/test-next-settings-scroll-and-scale.js builds — four spies, all returning undefined — still reaches wireGlobalListeners');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-section('§5  The catalogue table is emitted with the shelf CLOSED');
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// v3.9.x: a confirm rendered inside a collapsed disclosure is no confirm, and
-// render()'s capture/restore can only restore an element that was EMITTED.
-// The measured warm render is 9.7 ms — inside a frame — so there is nothing to
-// win by windowing or omitting these rows, and this is what a future attempt
-// has to argue with.
-{
-  const rows = [];
-  const deps = {
-    state: { modelShelfOpen: false },
-    escapeHtml,
-    icon: () => '<svg/>',
-    catalogueCountsOf: () => ({ total: 212, canBuild: 4, measured: 4, free: 9, batchHidden: 3 }),
-    modelFilterFor: () => ({ q: '', lane: 'any', band: 'any', provider: '', sort: 'cheapest' }),
-    allCatalogueRows: () => rows,
-    renderModelBrowse: () => '<table class="browse-table"><tbody>' +
-      '<tr data-model-id="a"><td><button data-build-model="a">Use for building</button></td></tr>' +
-      '</tbody></table>',
-    renderModelListsGroup: () => '<div class="mlists"></div>',
-    settingsBlock: (num, id, title, lede, body) => '<section class="settings-job-block">' +
-      '<h2>' + escapeHtml(title) + '</h2>' + body + '</section>',
-    ALL_MODELS_SCOPE: 'all',
-  };
-  const S = build(['renderAllModelsBlock'], deps, 'renderAllModelsBlock');
-  const html = S.renderAllModelsBlock({ models: {} }, false);
-  ok(/data-model-shelf="1"/.test(html) && !/<details[^>]*\sopen/.test(html),
-    'CONTROL: the shelf really is rendered CLOSED in this fixture');
-  ok(/class="browse-table"/.test(html) && /data-model-id="a"/.test(html),
-    'the table and its rows are in the document anyway — nothing is deferred until the disclosure opens');
-  ok(/data-build-model="a"/.test(html),
-    'and the row\'s build control — a money control — is emitted with it, never hidden behind the open state');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§6  The 1 s qualify clock writes textContent — it never re-renders');
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// v3.54.0 wrote the rule down after v3.53.1 had to add a capture/restore for
-// the disclosures THIS TICK was closing: a clock writes textContent to a
-// targeted node and never calls render().
-{
-  const go = functionSource(code, 'onQualifyGo');
-  ok(go !== null, 'CONTROL: onQualifyGo is found (a scan over null would pass vacuously)');
-  const tick = /setInterval\(\(\) => \{([\s\S]*?)\}, 1000\);/.exec(go || '');
-  ok(tick !== null, 'CONTROL: the 1 s interval callback is found inside it');
-  const body = tick ? tick[1] : '';
-  ok(body.length > 100, `CONTROL: the callback body really was captured (${body.length} chars)`);
-  ok(!/(?<![.\w$])render\s*\(/.test(body),
-    'the 1 s tick contains no render() call');
-  ok(/textContent\s*=/.test(body),
-    'it writes textContent instead');
-  ok(/data-qualify-clock/.test(body),
-    'and it addresses the node by the attribute the renderer emits, so there is no second name to keep in step');
-  // POSITIVE CONTROL for the scan itself: the same regex must SEE a render
-  // call in a string that has one. Without this, a regex that can never match
-  // reports the same green.
-  ok(/(?<![.\w$])render\s*\(/.test('  if (x) render(token);\n'),
-    'CONTROL: the "no render()" scan can see a render() call when there is one');
-}
-{
-  // …and the SENTENCE is byte-identical to the single escaped string this used
-  // to build. Executed: the panel's text, tags stripped, against a literal.
-  const deps = {
-    escapeHtml,
-    formatDuration: (ms) => Math.round(ms / 1000) + ' s',
-    formatUsdHonest: () => '$0.00',
-    formatTokenCount: (n) => String(n),
-    formatSyncedAt: () => '',
-    QUALIFY_CONFIRM_ID: 'qualify-confirm',
-    renderQualification: () => '',
-    measuredCallSeconds: () => null,
-    icon: () => '',
-    buildPickButtonId: () => 'x',
-    BUILD_PICK_ERROR_ID: 'build-pick-error',
-    state: {},
-    providerLabel: (x) => String(x),
-    formatIsoDay: () => '',
-  };
-  const S = build(['renderQualifyPanel'], deps, 'renderQualifyPanel');
-  const html = S.renderQualifyPanel({
-    phase: 'running', modelId: 'x/y', runs: [], total: 9,
-    startedAt: Date.now() - 42000, callTimeoutMs: 120000,
-  }, 9, '');
-  const head = /<p class="model-qual-head">([\s\S]*?)<\/p>/.exec(html);
-  ok(head !== null, 'CONTROL: the running panel emits a head line');
-  const text = head ? head[1].replace(/<[^>]*>/g, '') : '';
-  const expected = 'Run 1 of 9 — waiting for the model… 42 s so far (it gives up after 120 s)';
-  ok(text === expected,
-    `the sentence a user reads is unchanged: ${JSON.stringify(text)}`);
-  ok(/<span data-qualify-clock="elapsed">\s*42 s so far<\/span>/.test(head[1]),
-    'the clock clause — and only the clock clause — is wrapped in the node the tick writes');
-
-  // THE ETA ARM MUST NOT CARRY THE ATTRIBUTE. An ETA is a projection from
-  // measured runs; a tick overwriting it with the elapsed time every second
-  // would replace a better number with a worse one.
-  const withEta = S.renderQualifyPanel({
-    phase: 'running', modelId: 'x/y', total: 9, startedAt: Date.now() - 42000,
-    runs: [{ outcome: 'COMPLETED', usable: true, parseClass: 'RAW', pageCount: 12, etaMs: 60000 }],
-  }, 9, '');
-  const h2 = /<p class="model-qual-head">([\s\S]*?)<\/p>/.exec(withEta);
-  ok(h2 && /about 60 s left/.test(h2[1]), 'CONTROL: once a run lands, the panel shows the ETA');
-  ok(h2 && !/data-qualify-clock/.test(h2[1]),
-    'and the clock attribute is ABSENT on that arm, so the tick cannot overwrite the projection');
-}
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7  no paint animates the section body (the reveal is gone)');
 // ═══════════════════════════════════════════════════════════════════════════

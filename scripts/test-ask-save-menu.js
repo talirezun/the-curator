@@ -24,6 +24,7 @@
  *
  *   node scripts/test-ask-save-menu.js
  */
+import './test-helpers/ask-model-globals.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -244,8 +245,8 @@ function composer(over = {}) {
   }, over);
   return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'askLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
     'modelDisplayLabel', 'providerDisplayLabel', 'button', 'costText', 'offerableEntries',
-    ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'renderComposerHtml', 'reaskRowPriceText'].map((n) => extract(CHAT, n)).join('\n') +
-    '\nreturn { renderComposerHtml, composerQuietText, nextAnswerPriceRange, composerPrimaryButtonHtml, reaskRowPriceText, state };')(
+    ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'renderComposerHtml'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn { renderComposerHtml, composerQuietText, nextAnswerPriceRange, composerPrimaryButtonHtml, state };')(
     esc, () => '<svg></svg>', state, P.quietLineHtml, M.askLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel,
     D.lifted.modelDisplayLabel, (p) => p, BTN.button, BTN.costText, D.lifted.offerableEntries);
 }
@@ -266,33 +267,6 @@ function composer(over = {}) {
   // the selection's button stays the ONE button while a selection exists
   const css = readFileSync(join(ROOT, 'src/public/next/views/chat/chat-page.css'), 'utf8');
   ok(/#chat-composer\[data-selection\] #chat-send-btn:not\(\[data-send-stop\]\) \{ display: none; \}/.test(css), '#chat-sel-ask is the one paid button while a selection exists (Ask hides; Stop never)');
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-section('§4 ASK AGAIN is priced before it spends — per answer, on every row');
-// ═════════════════════════════════════════════════════════════════════════
-{
-  const c = composer();
-  for (const entry of OFFERABLE.gemini) {
-    const text = c.reaskRowPriceText('gemini', entry);
-    const c2 = composer({ chatModel: entry.id, modelProvider: 'gemini' });
-    const r = c2.nextAnswerPriceRange();
-    const want = r === 'free' ? 'free' : BTN.costText(Object.assign({}, r, { exact: true })) + " an answer";
-    ok(text === want, '★ ' + entry.label + ': the dialog row says "' + text + '" — what ONE answer costs, the Ask button\'s own estimate', want);
-  }
-  ok(!/\/\s*1M|per million/i.test(c.reaskRowPriceText('gemini', OFFERABLE.gemini[0])), '★ never a $/1M rate alone');
-  ok(c.reaskRowPriceText('gemini', { id: 'mystery', label: 'Mystery' }) === 'price not published', 'an unpriced model says so in words, never "$0"');
-  // the dialog's REAL list builder draws it on every row in re-ask mode only
-  const list = new Function('escapeHtml', 'icon', 'modelRowBodyHtml', 'formatModelSummary', 'providerWord', 'isChatDefaultRow', 'isRecommendedAskRow',
-    ['renderModelRowBodyHtml', 'renderModelOptionHtml', 'renderModelMenuHtml'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn renderModelMenuHtml;')(
-    esc, () => '<svg></svg>', () => '<span class="mr-body"></span>', () => '', (p) => p, () => false, () => false);
-  const rows = OFFERABLE.gemini.map((entry) => ({ provider: 'gemini', entry }));
-  const reask = list(rows, null, { starred: [], perAnswer: c.reaskRowPriceText });
-  const pick = list(rows, null, { starred: [] });
-  ok((reask.match(/data-reask-price/g) || []).length === 3 && (pick.match(/data-reask-price/g) || []).length === 0, '★ re-ask mode: every row carries its per-answer price; the pick mode is unchanged');
-  ok(/data-reask-price[^>]*>[^<]*an answer</.test(reask) && /data-never-pro/.test(reask), 'the price sits INSIDE the row\'s press target (read before the press), never Pro-only');
-  const src = extract(CHAT, 'renderBrowseBodyHtml');
-  ok(/perAnswer: browseUi\.mode === 'reask' \? reaskRowPriceText : null/.test(src), 'the dialog body asks for it in re-ask mode (source line: the mode is the dialog\'s own)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

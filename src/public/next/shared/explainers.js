@@ -606,18 +606,6 @@ const E = {
     guide: { key: 'settings.api-key', heading: 'Get your API key (Gemini, Claude or OpenRouter)' },
   },
 
-  // Block 1 · Connect a provider — `settings-block-info-connect`.
-  'settings.connect': {
-    label: 'About Connect a provider',
-    title: 'Connect a provider',
-    lead: '**Connect a provider** by pasting its key. Connect as many providers as you like.',
-    points: [
-      { icon: 'lock', text: 'The Curator calls the provider directly; your key stays on this computer.' },
-      { icon: 'search', text: 'Any connected provider can answer in **Ask** straight away.' },
-      { icon: 'agent', text: 'Building your knowledge needs a measured model: see **Your AI model**.' },
-    ],
-    guide: { key: 'settings.connect', heading: 'Providers — your keys' },
-  },
 
   // Block 2 · Your AI model — `settings-block-info-build`.
   'settings.build': {
@@ -632,65 +620,9 @@ const E = {
     guide: { key: 'settings.build', heading: 'Your AI model' },
   },
 
-  // Block 3 · Chat — `settings-block-info-chat`.
-  'settings.chat': {
-    label: 'About Ask models',
-    title: 'Ask',
-    lead: 'In **Ask**, any model you have connected can answer. Pick one per message, in the composer.',
-    points: [
-      { icon: 'check', text: 'Your Ask choice never changes the model that builds your knowledge.' },
-      { icon: 'refresh', text: 'The composer remembers your pick for every new conversation on this computer.' },
-    ],
-    guide: { key: 'settings.chat', heading: 'The composer — Length and Model selectors' },
-  },
 
-  // Block 4 · All models — `settings-block-info-all`.
-  'settings.all-models': {
-    label: 'About All models',
-    title: 'All models',
-    lead: '**All models** lists every model from the providers you connected, with search and filters.',
-    points: [
-      { icon: 'search', text: 'Every model here can answer in Ask.' },
-      { icon: 'check', text: 'A badge marks the ones measured to build your knowledge.' },
-      { icon: 'file', text: 'Each column is a published fact or a measurement, not advice.' },
-    ],
-    guide: { key: 'settings.all-models', heading: 'All models (Pro)' },
-  },
 
-  // Block 2's measurement badge — `settings-build-chip-info` (was the
-  // dynamic `chip.title`). One entry for every badge: a table of all three,
-  // so the panel reads true whichever one is showing.
-  'settings.measured': {
-    label: 'About the measurement badge',
-    title: 'Measurement badge',
-    lead: 'The badge says whether anyone has measured this model building a wiki.',
-    visual: {
-      type: 'table',
-      caption: 'The three badges',
-      rows: [
-        ['measured for the build lane', 'tested by The Curator on prose'],
-        ['measured on your knowledge', 'you tested it on your pages'],
-        ['not measured', 'nobody has tested it here'],
-      ],
-    },
-    points: [
-      { icon: 'search', text: 'An untested model may be fine; nobody can say how it builds.' },
-    ],
-    guide: { key: 'settings.measured', heading: 'What a model row tells you' },
-  },
 
-  // Every provider's fetched-model lane — `settings-fetched-lane-info-<id>`.
-  'settings.fetched-models': {
-    label: 'About fetched models',
-    title: 'Fetched models',
-    lead: 'Fetched models come straight from the provider’s own list, and answer in Ask only.',
-    points: [
-      { icon: 'search', text: 'The price is published; only a real run shows how it builds.' },
-      { icon: 'check', text: 'To build with one, test it on your own pages first.' },
-    ],
-    try: 'Open **Worth testing for this job** and test one on your knowledge.',
-    guide: { key: 'settings.fetched-models', heading: 'Test a model on your own wiki' },
-  },
 
   // General · Software update — `settings-block-info-updates` (all three
   // install modes: the words below are true of each).

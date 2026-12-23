@@ -62,6 +62,7 @@
  * the real thread renderer against a DOM rather than reading it as text.
  */
 
+import './test-helpers/ask-model-globals.js';
 import { loadAnswerModules } from './test-helpers/answer-modules.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

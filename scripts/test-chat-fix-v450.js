@@ -21,6 +21,7 @@
  *       stored `read` always normalised
  *   §m  minors 1–9
  */
+import './test-helpers/ask-model-globals.js';
 import { loadAnswerModules } from './test-helpers/answer-modules.js';
 import './test-helpers/net-globals.js';
 import { readFileSync } from 'node:fs';

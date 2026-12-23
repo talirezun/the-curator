@@ -78,7 +78,7 @@ export function aiTab(h) {
       status: on ? marker('ready', { word: 'Connected' }) : marker('off', { word: 'Not connected' }),
       action: { label: on ? 'Change' : 'Add key', attrs: { 'data-stg-key': p.id, 'aria-label': (on ? 'Change the ' : 'Add a ') + p.name + ' key' } } });
   }
-  const errorLine = (e) => (e ? '<div class="settings-inline-error" role="alert">' + esc(e) + '</div>' + errorDetailHtml(e) : '');
+  const errorLine = (e) => (e ? kitNotice({ tone: 'error', title: 'That did not work', line: String(e) }) + errorDetailHtml(e) : '');
   /** A saved key that did not start building is said, never swallowed. */
   function activationHtml() {
     const v = S().keysActivationNotice;
@@ -117,7 +117,7 @@ export function aiTab(h) {
       group('stg-model', 'Your models', modelsCardHtml(own)) +
       group('stg-keys', 'Your keys', activationHtml() + '<div class="stg-card" data-stg-providers>' +
         KEY_ROWS.map((p) => (s.stgKeyOpen === p.id || s.keysBusy === p.id ? keyOpenHtml(p, k, cross) : keyRowHtml(p, k))).join('') + '</div>' +
-        '<p class="mdl-foot stg-ai-note">' + icon('lockAlt', { size: 14 }) + ' ' + esc(lock) + '</p>' + h.verifyHtml()) +
+        '<p class="mdl-foot stg-ai-note">' + icon('lock', { size: 14 }) + ' ' + esc(lock) + '</p>' + h.verifyHtml()) +
       (spending ? group('stg-spending', 'Spending', spending) : '');
   }
 

@@ -14,7 +14,10 @@
 //
 // Pure renderers first (tested in Node), then the drawer.
 
-import { button } from './button.js';
+import { button, linkButton } from './button.js';
+import { row as kitRow } from './row.js';
+import { notice } from './notice.js';
+import { segmented, wireSegmented } from './tabs.js';
 import { drawerContent } from './drawer.js';
 import { readAskModel, writeAskModel } from './ask-model.js';
 import { modelTest, startModelTest, stopModelTest, prepareModelTest, onModelTest, clearModelTest, testPanelHtml } from './model-test.js';
@@ -35,7 +38,7 @@ export function factsHtml(r) {
   if (typeof r.facts !== 'number') return '';
   const n = Math.max(0, Math.min(100, Math.round(r.facts)));
   const secs = typeof r.seconds === 'number' ? ' · about ' + (r.seconds >= 20 ? Math.round(r.seconds / 10) * 10 : r.seconds) + ' seconds' : '';
-  return '<span class="mdl-facts"><span class="mdl-bar" aria-hidden="true"><i style="width:' + n + '%"></i></span><b>' + n + ' of 100 facts</b>' + secs + '</span>';
+  return '<span class="mdl-facts"><progress class="mdl-bar" max="100" value="' + n + '" aria-hidden="true"></progress><b>' + n + ' of 100 facts</b>' + secs + '</span>';
 }
 export function priceHtml(price, unit) {
   return '<span class="mdl-price">' + esc(price) + '<small>' + esc(unit) + '</small></span>';
@@ -61,7 +64,7 @@ export function modelRowHtml(r, o) {
   if (x.on) act = '';
   else if (x.job === 'ask' && x.canTry) act = button({ kind: 'secondary', size: 'sm', label: 'Try once', attrs: { 'data-mdl-try': keyOf(r), 'aria-label': 'Try ' + r.label + ' once, ' + r.price + ' an answer' } });
   else if (x.job === 'build' && !usable && r.testPrice) act = button({ kind: 'secondary', size: 'sm', label: 'Test · ' + r.testPrice, attrs: { 'data-mdl-test': keyOf(r), 'aria-label': 'Test ' + r.label + ' on your wiki, ' + r.testPrice } });
-  return '<li class="mdl-row' + (x.on ? ' is-on' : '') + '" data-mdl-row="' + esc(keyOf(r)) + '">' + main + (act ? '<span class="mdl-act">' + act + '</span>' : '') + '</li>';
+  return '<li class="mdl-item' + (x.on ? ' is-on' : '') + '" data-mdl-item="' + esc(keyOf(r)) + '">' + main + (act ? '<span class="mdl-act">' + act + '</span>' : '') + '</li>';
 }
 
 function listHtml(rows, o) {
@@ -88,12 +91,12 @@ export function firstSightHtml(d, s) {
     : Math.max(0, c.count - c.picks.length) + ' more can build' + (c.testable ? ' · ' + c.testable + ' can be tested' : '');
   return noticeHtml(c.line) +
     (rows.length ? listHtml(rows, o) : '<p class="mdl-empty">No model fits yet. Add a key in Settings › AI model & keys.</p>'.replace('& keys', '&amp; keys')) +
-    '<button type="button" class="mdl-more" data-mdl-more><span>More models<small>' + esc(sub) + '</small></span>' + '<span class="mdl-chev" aria-hidden="true">›</span></button>' +
+    '<div class="mdl-list">' + kitRow({ id: 'mdl-more', title: 'More models', meta: sub, opens: true, openAttrs: { 'data-mdl-more': '1' } }) + '</div>' +
     '<p class="mdl-foot">' + esc(footText(d, s.job)) + '</p>';
 }
 export function noticeHtml(line) {
   if (!line || !line.notice) return '';
-  return '<div class="mdl-notice" role="status"><span class="mdl-notice-mark" aria-hidden="true">◆</span><span><b>' + esc(line.notice.title) + '</b>' + esc(line.notice.text) + '</span></div>';
+  return notice({ tone: 'attention', title: line.notice.title, line: line.notice.text });
 }
 
 const words = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9.]+/g, ' ').trim().split(' ').filter(Boolean);
@@ -116,26 +119,25 @@ export function moreHtml(d, s) {
   const out = asked && !s.tested ? searchRows(c.hidden, s.q).slice(0, 8) : [];
   const o = { job: s.job, current: cur, canTry: s.canTry, busy: s.busy, more: true };
   return (shown.length ? listHtml(shown, o) : '') +
-    (out.length ? '<ul class="mdl-list is-out" aria-label="Not offered">' + out.map((r) => '<li class="mdl-row"><div class="mdl-pick is-still"><span class="mdl-dot" aria-hidden="true"></span><span class="mdl-text"><span class="mdl-name">' + esc(r.label) +
+    (out.length ? '<ul class="mdl-list is-out" aria-label="Not offered">' + out.map((r) => '<li class="mdl-item"><div class="mdl-pick is-still"><span class="mdl-dot" aria-hidden="true"></span><span class="mdl-text"><span class="mdl-name">' + esc(r.label) +
       ' <span class="mdl-word is-quiet">Not offered</span></span><span class="mdl-meta">' + esc(r.by + ' · ' + r.why) + '</span></span></div></li>').join('') + '</ul>' : '') +
     (!shown.length && !out.length ? '<p class="mdl-empty">' + (s.q ? 'No model with this name.' : 'Nothing here yet.') + '</p>' : '') +
-    (shown.length < rows.length ? '<button type="button" class="mdl-all" data-mdl-all>All ' + rows.length + ' ›</button>' : '') +
+    (shown.length < rows.length ? '<p class="mdl-all">' + linkButton({ label: 'All ' + rows.length, attrs: { 'data-mdl-all': '1' } }) + '</p>' : '') +
     '<p class="mdl-foot">' + (s.job === 'ask'
       ? '<b>Free models are not in this list.</b> Their hosts may use your text to train, and without bought credit OpenRouter allows 50 questions a day.'
       : 'Broken pages would stay in your wiki. So a model builds only after a test, ours or yours.') + ' A model that is not offered is found by its name, with the reason.</p>';
 }
 export function moreHeadHtml(d, s) {
   const c = d[s.job];
-  const chip = (on, id, label) => '<button type="button" class="mdl-chip' + (on ? ' is-on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-mdl-chip="' + id + '">' + label + '</button>';
-  return '<button type="button" class="mdl-back" data-mdl-back><span aria-hidden="true">‹</span> Good choices</button>' +
+  return '<p class="mdl-back">' + button({ kind: 'quiet', size: 'sm', label: '‹ Good choices', attrs: { 'data-mdl-back': '1', 'aria-label': 'Back to the good choices' } }) + '</p>' +
     '<p class="mdl-lead">' + (s.job === 'ask' ? c.count + ' models fit. We checked size, price and privacy; most answers are not tested.'
       : c.count + ' can build now.' + (c.testable ? ' ' + c.testable + ' more fit on paper and can be tested on your wiki.' : '')) + '</p>' +
     '<div class="mdl-tools"><input type="search" class="mdl-q" id="mdl-q" placeholder="Name or maker" aria-label="Search a model by name or maker" autocomplete="off" spellcheck="false" value="' + esc(s.q) + '">' +
-      '<button type="button" class="mdl-sort" data-mdl-sort aria-label="Order: ' + (s.sort === 'name' ? 'by name' : 'cheapest first') + '. Press to change">' + (s.sort === 'name' ? 'By name' : 'Cheapest first') + '</button></div>' +
-    '<div class="mdl-chips">' + chip(!s.tested, 'all', 'All') + chip(s.tested, 'tested', s.job === 'build' ? 'Can build' : 'Tested by us') + '</div>';
+      button({ kind: 'secondary', size: 'md', label: s.sort === 'name' ? 'By name' : 'Cheapest first', attrs: { 'data-mdl-sort': '1', 'aria-label': 'Order: ' + (s.sort === 'name' ? 'by name' : 'cheapest first') + '. Press to change' } }) + '</div>' +
+    '<div data-mdl-filter>' + segmented({ id: 'mdl-tested', label: 'Which models', active: s.tested ? 'tested' : 'all', items: [{ id: 'all', label: 'All' }, { id: 'tested', label: s.job === 'build' ? 'Can build' : 'Tested by us' }] }) + '</div>';
 }
 export function waitingHtml() {
-  return '<div class="mdl-wait" role="status"><span class="mdl-wait-line"></span><span class="mdl-wait-line"></span><span class="mdl-wait-line"></span><span class="mdl-wait-word">Reading the models and their prices…</span></div>';
+  return '<div class="mdl-wait" aria-live="polite"><span class="mdl-wait-line"></span><span class="mdl-wait-line"></span><span class="mdl-wait-line"></span><span class="mdl-wait-word">Reading the models and their prices…</span></div>';
 }
 
 // ── The drawer ───────────────────────────────────────────────────────────────
@@ -170,7 +172,7 @@ export async function openModelChooser(o) {
   if (!host) return;
   const title = (t) => { const h = document.getElementById('kit-drawer-title'); if (h) h.textContent = t; };
   const find = (key) => { const c = s.data[s.job]; return [...c.picks, ...c.more, c.line].find((r) => r && keyOf(r) === key) || null; };
-  const errorHtml = () => (s.error ? '<p class="mdl-error" role="alert">' + esc(s.error) + '</p>' : '');
+  const errorHtml = () => (s.error ? notice({ tone: 'error', title: 'Nothing was changed', line: s.error }) : '');
   const paintList = () => { const l = host.querySelector('[data-mdl-more-list]'); if (l) l.innerHTML = moreHtml(s.data, s); };
   function paint(focus) {
     if (!live()) return;
@@ -198,6 +200,7 @@ export async function openModelChooser(o) {
     if (live()) { app.closeReader(); const b = opts.returnFocusTo && document.getElementById(opts.returnFocusTo); if (b) b.focus({ preventScroll: true }); }
     if (typeof opts.onPick === 'function') opts.onPick(row);
   }
+  wireSegmented(host, (id) => { s.tested = id === 'tested'; paintList(); });
   let timer = null;
   host.addEventListener('input', (e) => {
     if (e.target.id !== 'mdl-q') return;
@@ -219,7 +222,6 @@ export async function openModelChooser(o) {
     else if (b.hasAttribute('data-mdl-back')) { s.view = 'first'; s.q = ''; paint('[data-mdl-more]'); }
     else if (b.hasAttribute('data-mdl-all')) { s.all = true; paintList(); }
     else if (b.hasAttribute('data-mdl-sort')) { s.sort = s.sort === 'name' ? 'price' : 'name'; paint('[data-mdl-sort]'); }
-    else if (a('data-mdl-chip')) { s.tested = a('data-mdl-chip') === 'tested'; paint('[data-mdl-chip="' + a('data-mdl-chip') + '"]'); }
     else if (a('data-mdl-use')) use(find(a('data-mdl-use')));
     else if (a('data-mdl-try')) { const r = find(a('data-mdl-try')); app.closeReader(); opts.onTry(r); }
     else if (a('data-mdl-test')) { const r = find(a('data-mdl-test')); s.view = 'test'; title('Test ' + r.label); await prepareModelTest(r, opts.domain); }
@@ -237,7 +239,7 @@ export async function openModelChooser(o) {
       if (s.job === 'build' && t && t.phase !== 'ask') { s.view = 'test'; title('Test ' + t.row.label); }
       paint(s.view === 'first' ? '[aria-checked="true"]' : null);
     } catch (err) {
-      if (live()) host.innerHTML = '<p class="mdl-error" role="alert">' + esc(err.message) + '</p>';
+      if (live()) host.innerHTML = notice({ tone: 'error', title: 'The models could not be read', line: err.message });
     }
   }
   await load();

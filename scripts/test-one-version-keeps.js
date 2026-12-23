@@ -52,24 +52,7 @@ console.log('\n§1 Backup');
   ok(head(0, null) === 'No changes here · GitHub not checked' && head(0, 0) === '0 changes wait on GitHub' && head(3, null) === '3 changes here', '★ GitHub never asked is not "0 changes wait"', [head(0, null), head(0, 0), head(3, null)]);
 }
 
-console.log('\n§2 Settings, AI model and keys');
-{
-  const tab = (source, o = {}) => {
-    const box = (name) => () => '<div>' + name + '</div>';
-    const env = { state: { keys: {}, moreOpen: false, ...o }, escapeHtml: (s) => String(s), chatFacts: () => ({ price: '' }), chatRowHtml: box('ask'), crossWriteBusy: () => false, renderCrossWriteBanner: () => '', errorDetailHtml: () => '', renderFallbackBanner: () => '', settingsBlock: (a, b, c, d, body) => body, renderChatBlock: box('ask'),
-      providerLabel: (p) => p, renderBuildMore: box('build more'), renderHealthLimits: box('limits'), renderAllModelsBlock: box('all models'), renderBuildBlock: box('build'), renderQualifyOutside: () => '', renderSimpleConnectBlock: box('keys'), renderVerifyBlock: () => '', limitsOutsideHtml: () => '',
-      renderFoldRows: (x) => x, renderFoldRow: (x) => '<details' + (x.open ? ' open' : '') + '><summary>' + x.label + '</summary>' + x.bodyHtml + '</details>', kitRow: (x) => '<p>' + x.title + ' · ' + x.meta + '</p>' + x.control, pendingListboxes: [], renderListboxHtml: () => '', loadGate: null, gatedLoader: () => '',
-      planningFacts: () => (source ? { provider: 'gemini', model: 'm2', source, label: 'Flash 4', list: [] } : null) };
-    return lift('settings.js', ['planningRowHtml', 'renderAiTab'], env, 'return renderAiTab();');
-  };
-  const outside = (h) => h.replace(/<details[\s\S]*<\/details>/, '');
-  const moved = tab('moved');
-  ok(/Pages chosen by Flash 4/.test(outside(moved)) && /your pick moved to its successor/.test(outside(moved)) && /priced with the answer/.test(outside(moved)), '★ a pick that moved: the notice and what it costs stand on the page while the fold is closed', words(moved));
-  ok(/your pick/.test(outside(tab('picked'))) && !proGuardFaults(moved).length, 'so does the person’s own pick');
-  ok(!/Pages chosen by/.test(tab('default')) && /Pages chosen by/.test(tab('default', { moreOpen: true })), 'the app’s own choice stays with all models, in the fold');
-  ok((tab('moved', { moreOpen: true }).match(/Pages chosen by/g) || []).length === 1, 'never twice');
-  ok(/role="alert">Not saved/.test(outside(tab('default', { planningPickError: 'Not saved' }))), 'a pick that was not saved is said on the page');
-}
+// §2 (Settings' "Pages chosen by") went with v4.24.0: the app chooses that model alone (test-model-choice.js §6).
 
 console.log('\n§3 a word or a door that said too little');
 {

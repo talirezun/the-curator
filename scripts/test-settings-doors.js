@@ -66,14 +66,11 @@ const CHAT = read('src/public/next/views/chat.js');
 const MEMORY = read('src/public/next/views/memory.js');
 const DOMAINS = read('src/public/next/views/domains.js');
 
-section('§1 Chat › model no longer offered › Open Settings');
+section('§1 a model that is gone: Ask opens the one list of models (v4.24.0), the other doors AI model & keys');
 {
-  const calls = runDoor(CHAT, 'openModelGoneSettings');
-  ok(calls.join() === 'request:model,navigate:settings', 'it asks for the `model` door BEFORE it navigates', calls.join());
   const l = lands('model');
-  ok(l.tab === 'providers' && l.anchor === 'stg-model', 'and Settings lands on AI model & keys, Your AI model in view — not the remembered Trash', JSON.stringify(l));
-  ok(/getElementById\('chat-model-gone-settings'\)\?\.addEventListener\('click', openModelGoneSettings\)/.test(CHAT),
-    'the notice button is wired to that function (the one door)');
+  ok(l.tab === 'providers' && l.anchor === 'stg-model', 'the `model` door lands on AI model & keys, Your models in view — not the remembered Trash', JSON.stringify(l));
+  ok(/closest\('\[data-ask-gone\]'\)\) \{ openAskChooser\(/.test(CHAT) && !/openModelGoneSettings/.test(CHAT), 'Ask\'s notice opens the list right there');
 }
 
 section('§2 the GitHub token left Settings (v4.20.0, F66)');

@@ -21,6 +21,7 @@
  *
  * Every guard here is proven by mutation (CONTRACT-chat-v4's build report).
  */
+import './test-helpers/ask-model-globals.js';
 import { loadAnswerModules } from './test-helpers/answer-modules.js';
 import './test-helpers/net-globals.js';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -123,10 +124,10 @@ section('§1 the page\'s words (views/chat/model.js)');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const base = { modelLabel: 'Flash Lite 3.5', modelPicked: false, style: 'balanced', project: null };
-  ok(M.optionsWords(base).length === 0, 'every option at its default: Options says nothing more');
+  ok(M.optionsWords(base).join() === 'Flash Lite 3.5', '★ v4.24.0: Options always says which model answers');
   ok(M.optionsWords({ ...base, modelPicked: true }).join() === 'Flash Lite 3.5', '★ a picked model is said on Options');
-  ok(M.optionsWords({ ...base, style: 'comprehensive' }).join() === 'Long' && M.optionsWords({ ...base, style: 'concise' }).join() === 'Short', '★ a length other than Balanced is said');
-  ok(M.optionsWords({ ...base, project: 'my-app' }).join() === 'project my-app', '★ a project is said');
+  ok(M.optionsWords({ ...base, style: 'comprehensive' }).join() === 'Flash Lite 3.5,Long' && M.optionsWords({ ...base, style: 'concise' }).join() === 'Flash Lite 3.5,Short', '★ a length other than Balanced is said');
+  ok(M.optionsWords({ ...base, project: 'my-app' }).join() === 'Flash Lite 3.5,project my-app', '★ a project is said');
   ok(M.optionsWords({ modelLabel: 'Flash 3.7', modelPicked: true, style: 'concise', project: 'my-app' }).join(' · ') === 'Flash 3.7 · Short · project my-app', 'all three together, in Options\' order');
   ok(M.askLineText({ modelLabel: 'Flash Lite 3.5' }) === '', 'nothing in the way: no line under the composer');
   ok(M.askLineText({ noModel: true }) === 'Add an API key to ask', 'with no key, the line says what to do');
@@ -611,16 +612,6 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
   // the kit button's one addition: a title (and the same words as aria-description)
   ok(/title="T &amp; more" aria-description="T &amp; more"/.test(BTN.button({ kind: 'primary', label: 'Ask', paid: { usd: 0.01 }, title: 'T & more' })) &&
     !/title=|aria-description/.test(BTN.button({ kind: 'primary', label: 'Ask', paid: { usd: 0.01 } })), 'shared/button.js: `title` is escaped and doubled as aria-description; without it the markup is byte-identical');
-  // Ask again's per-model rows say the same two-step range
-  {
-    const D = DEPS;
-    const state = { offerable: OFFERABLE, availableProviders: ['gemini'], domains: [{ slug: 'articles', planned: true }], activeDomain: 'articles' };
-    const rowText = (st) => new Function('typicalAnswerRange', 'messageCostUsd', 'state', 'costText', extract(CHAT, 'reaskRowPriceText') + '\nreturn reaskRowPriceText;')(
-      M.typicalAnswerRange, D.lifted.messageCostUsd, Object.assign({}, state, st), BTN.costText)('gemini', LITE);
-    ok(rowText({}) === BTN.costText({ low: two.low, high: two.high, exact: true }) + ' an answer', '★ Ask again, planned domain: the row says the two-step range "' + rowText({}) + '"');
-    ok(rowText({ domains: [{ slug: 'articles', planned: false }] }) === BTN.costText({ low: one.low, high: one.high, exact: true }) + ' an answer', 'Ask again, small brain: the one-call range');
-  }
-
   // the thread: total + two parts; fallback sentence; a failure after step 1 was billed
   const PL = { how: 'planner', by: 'date', chosen: [{ path: 'concepts/punched-card.md', why: 'named in the question' }], cardsShown: { sources: 40, other: 60 }, cardsTotal: 3457, failed: null,
     model: 'gemini-3.5-flash-lite', usage: { inputTokens: 9000, outputTokens: 300, cachedReadTokens: 0, cacheWriteTokens: 0 }, priced: { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0036, at: '2026-12-08T10:00:00.000Z' } };
@@ -637,6 +628,11 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
   }
   const plain = textOf(parseHtml(paintThread([FIXTURE[0], FIXTURE[1]])), { skipPro: true }).replace(/\s+/g, ' ');
   ok(!/choosing pages|already billed/.test(plain), 'CONTROL: an ordinary one-call answer says nothing of choosing pages');
+  // v4.24.0: in Pro the model and the time stand under every answer; Default keeps them in "What it read"
+  globalThis.isPro = () => true;
+  const inPro = textOf(parseHtml(paintThread([FIXTURE[0], Object.assign({}, FIXTURE[1], { elapsedMs: 2700 })])), { skipPro: true }).replace(/\s+/g, ' ');
+  globalThis.isPro = () => false;
+  ok(/Cost \$\S+ · \S[^·]* · 3 s/.test(inPro) && !/ · 3 s/.test(plain), '★ Pro: which model answered and how long it took, in sight', inPro.slice(-200));
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-chat-page: ' + pass + ' passed, ' + fail + ' failed');

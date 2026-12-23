@@ -1822,26 +1822,6 @@ export const DEFAULT_CHANGES = Object.freeze({
   }),
 });
 
-/**
- * ── THE INGEST RECOMMENDATION (owner decision, 2026-11-07) ───────────────────
- * Shown in the model picker when an Anthropic key is saved. Measured that day:
- * the real ingestFile, six real sources into a copy of a 3,407-page wiki, two
- * runs per source per model, facts written before any model ran, judged blind
- * (Haiku 5.5) and cross-checked by a second judge (gemini-3.7-flash) and a
- * regex with no model. Facts captured, judge A (strict judge B), cost a source:
- *   claude-haiku-5-5       88% (78%)  $0.020
- *   gemini-3.5-flash-lite  39% (24%)  $0.033
- *   gemini-3.1-flash-lite  28% (16%)  $0.026
- * Haiku 5.5 is slower (about 87 s a source against 13-16 s). One domain, six
- * sources: a measurement, not a guarantee. No model is hidden by it.
- */
-export const INGEST_RECOMMENDATION = Object.freeze({
-  provider: 'anthropic',
-  model: 'claude-haiku-5-5',
-  why: 'On six real sources it put 88% of the facts into the wiki, against 39% for Flash Lite 3.5, ' +
-    'and cost less per source ($0.020 against $0.033); it is slower, about 90 seconds a source.',
-});
-
 /** The successor a retired id migrates to, or null (not retired / successor not offered). */
 export function retiredModelSuccessor(provider, modelId) {
   if (typeof modelId !== 'string' || !Object.hasOwn(RETIRED_MODELS, modelId)) return null;
@@ -1913,7 +1893,7 @@ export function modelNeedsAnswer(provider, modelId) {
  * delisted id to its successor (gemini-3.7-flash, read 2026-12-23).
  */
 export const PLANNING_DEFAULTS = Object.freeze({
-  gemini: 'gemini-3.7-flash',
+  gemini: 'gemini-3.8-flash', // v4.24.0: what Google answers gemini-3.7-flash with, under its own name (same price)
   anthropic: 'claude-haiku-5-5',
 });
 /**
@@ -1943,33 +1923,6 @@ export function planningModelFor(provider, defaults = PLANNING_DEFAULTS) {
 export const LIGHT_ANSWER_MODELS = Object.freeze(['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']);
 export function isLightAnswerModel(modelId) {
   return typeof modelId === 'string' && LIGHT_ANSWER_MODELS.includes(modelId);
-}
-
-/**
- * ── THE MODEL RECOMMENDED FOR ASK (fix round R4, owner decision 2026-12-08:
- * "release with a stronger model recommended for Ask") ────────────────────────
- * ONE TABLE, here beside the registry: per provider the answer model the app
- * RECOMMENDS for Ask — shown as a quiet "Recommended for Ask" tag in the
- * composer's model picker and in Settings › Chat, and named in the light-tier
- * note. It is a recommendation, never a default: nobody's stored pick and no
- * stored default change (the cost would change without consent). Measured /
- * offerable only — a model this install cannot offer is not recommended
- * (recommendedAskModelFor → null) — and priced from the registry.
- *   gemini     gemini-3.7-flash  — live run 3: the most complete answers of
- *                                  every configuration ($1.50/$7.50 per 1M).
- *   anthropic  claude-sonnet-5-5 — the current Sonnet-class model, the newest
- *                                  at its price ($2/$10 per 1M).
- *   openrouter none              — no model there was measured answering.
- */
-export const RECOMMENDED_ASK_MODELS = Object.freeze({
-  gemini: 'gemini-3.7-flash',
-  anthropic: 'claude-sonnet-5-5',
-});
-/** The recommended Ask model of a provider when this install can offer it, else null. */
-export function recommendedAskModelFor(provider) {
-  if (!isKnownProvider(provider) || !Object.hasOwn(RECOMMENDED_ASK_MODELS, provider)) return null;
-  const m = RECOMMENDED_ASK_MODELS[provider];
-  return isOfferableModel(provider, m) ? m : null;
 }
 
 /**
@@ -4032,13 +3985,14 @@ export async function syncOpenRouterCatalogue(opts = {}) {
       textOnly: Array.isArray(mods) ? mods.length === 1 && mods[0] === 'text' : null,
       noStorage: hosts ? !!host : (typeof last.noStorage === 'boolean' ? last.noStorage : null),
       context: host ? host.context : (hosts ? null : last.context || null),
+      hostPrice: host ? host.price : (hosts ? null : last.hostPrice || null),
       tiered: spec.tiered === true || (host ? host.tiered : last.tiered === true),
       endsOn: (built.endsOn && built.endsOn[id]) || null,
       createdUnixSec: Number.isFinite(rec.created) ? rec.created : null,
     };
     // The price a no-storage host really asks, when it is higher than the listed one: that is the
     // price shown and the ceiling sent (openrouter-hosts.js).
-    if (host && spec.price) spec.price = ceilingPrice(spec.price, host);
+    if (facts[id].hostPrice && spec.price) spec.price = ceilingPrice(spec.price, { price: facts[id].hostPrice });
   }
   const { admitted, refused: admissionRefused, superseded } = setOpenRouterCatalogue(built.specs);
   const syncedAt = new Date().toISOString();
@@ -4065,7 +4019,7 @@ export async function syncOpenRouterCatalogue(opts = {}) {
   for (const r of records) {
     if (!r || typeof r.id !== 'string' || !Object.hasOwn(MODEL_PRICES_USD_PER_MTOK, r.id)) continue;
     const price = liveStaticPriceFromRecord(r);
-    if (price) staticLivePrices[r.id] = ceilingPrice(price, hosts ? hosts.get(r.id) : null);
+    if (price) staticLivePrices[r.id] = ceilingPrice(price, facts[r.id] && facts[r.id].hostPrice ? { price: facts[r.id].hostPrice } : null);
   }
   recordLiveStaticPrices(staticLivePrices, { listedAt: syncedAt, source: 'network' });
 

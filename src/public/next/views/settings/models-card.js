@@ -1,6 +1,7 @@
 // views/settings/models-card.js — "Your models": two jobs, two lines, one price each (v4.24.0).
 // Pure markup from GET /api/models; ai-tab.js reads it and wires the presses.
 import { button } from '../../shared/button.js';
+import { notice } from '../../shared/notice.js';
 import { riseHtml, noticeHtml, waitingHtml, priceHtml } from '../../shared/model-chooser.js';
 import { modelTest, testBarHtml } from '../../shared/model-test.js';
 
@@ -28,13 +29,13 @@ export function testLineHtml() {
   const t = modelTest();
   if (!t || t.phase === 'asking' || t.phase === 'ask') return '';
   const word = t.phase === 'running' ? 'Testing ' + t.row.label + ' · ' + t.runs.length + ' of ' + t.of : t.phase === 'passed' ? t.row.label + ' passed and can build' : t.row.label + ': the test has a result';
-  return '<div class="mdl-line" data-stg-test role="status"><span class="mdl-line-text"><span class="mdl-line-job">' + esc(word) + '</span>' + testBarHtml(t) + '</span>' +
+  return '<div class="mdl-line" data-stg-test aria-live="polite"><span class="mdl-line-text"><span class="mdl-line-job">' + esc(word) + '</span>' + testBarHtml(t) + '</span>' +
     button({ kind: 'secondary', size: 'sm', label: 'Open', id: 'stg-open-test', attrs: { 'data-stg-change': 'build' } }) + '</div>';
 }
 
 export function modelsCardHtml(m) {
   const x = m || {};
-  if (x.error) return '<div class="mdl-card"><p class="mdl-error" style="padding:var(--space-6) var(--space-8)" role="alert">' + esc(x.error) + '</p></div>';
+  if (x.error) return notice({ tone: 'error', title: 'Your models could not be read', line: x.error });
   if (!x.data) return waitingHtml();
   const s = x.data.build.suggestion;
   return '<div class="mdl-card" data-stg-models>' + modelLineHtml('build', x.data.build.line) +

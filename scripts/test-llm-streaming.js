@@ -266,7 +266,7 @@ section('2. onDelta ABSENT ⇒ the transport is byte-identical (the headline pro
   const rA = await run(__setOpenRouterAdapterFactory, orDouble, { opts: { provider: 'openrouter' } });
   ok(rA.ok, '[UNCHANGED] OpenRouter call succeeds with no onDelta');
   eq(Object.keys(seenParams[0]).sort().join(','),
-    'maxTokens,model,responseFormat,signal,systemPrompt,userPrompt',
+    'limits,maxTokens,model,responseFormat,signal,systemPrompt,userPrompt',
     '[UNCHANGED] adapter params gain NO stream/onDelta keys when not streaming');
   ok(!('stream' in seenParams[0]), '[UNCHANGED] `stream` is absent, not present-and-false');
 

@@ -293,12 +293,13 @@ section('§2. syncOpenRouterCatalogue — the join, and the failure directions')
   ok(after.includes('zzq-a/good'), 'after a sync the fetched model is OFFERABLE — this is the join that did not exist');
   ok(staticIds.every(id => after.includes(id)), 'the hand-measured static entries all survive — the overlay ADDS, it never replaces');
   ok(!after.includes('zzq-d/nojson'), 'and an ineligible model is not offerable');
-  eq(r1.admitted, r1.eligible - 0, 'every eligible model was admitted on this corpus');
+  eq(r1.admitted, r1.eligible + 1, 'every eligible model was admitted on this corpus, and the one that only ends soon');
   ok(typeof r1.syncedAt === 'string' && !Number.isNaN(Date.parse(r1.syncedAt)), 'syncedAt is a parseable ISO timestamp');
 
   // ── EXPIRY IS ACTUALLY EVALUATED, because the clock is injected ──────────
-  ok(!after.includes('zzq-f/expiring-soon'),
-    'a model expiring inside this release\'s lifetime is NOT offered — the wall clock reached the pure eligibility module');
+  // v4.24.0: whoever uses it keeps it until its last day; the list of models hides it and says the date (test-model-choice.js §3).
+  ok(after.includes('zzq-f/expiring-soon') && !!llm.openRouterFacts('zzq-f/expiring-soon').endsOn && llm.openRouterFacts('zzq-a/good').endsOn === null,
+    'a model expiring inside this release\'s lifetime carries its last day — the wall clock reached the pure eligibility module');
   const noClockBuild = adapter.buildOpenRouterCatalogue(ALL_RECORDS);
   ok(noClockBuild.specs.some(sp => sp.id === 'zzq-f/expiring-soon'),
     'CONTROL: the same records WITHOUT a clock do admit it — so the assertion above is proving the injection, not a coincidence of the fixture');
@@ -652,7 +653,7 @@ section('§4. POST /api/config/openrouter/sync — the route, mounted in-process
   ok(!serialised.includes(KEY_PREFIX), '…not even a key-shaped prefix');
   ok(OUTBOUND.every(o => !(o.init.headers && (o.init.headers.Authorization || o.init.headers.authorization))),
     'no Authorization header is sent — the model catalogue is public, so the key is read for truthiness only and never passed onward');
-  ok(OUTBOUND.every(o => o.url.includes('/models')), 'the only endpoint contacted is the public model catalogue');
+  ok(OUTBOUND.every(o => o.url.includes('/models') || o.url.endsWith('/endpoints/zdr')), 'the only endpoints contacted are the public model list and the public no-storage list (v4.24.0)');
 
   // ── The models reach the EXISTING offerable payload, not a new surface ───
   const keysRes = await realFetch(BASE + '/api/config/api-keys');

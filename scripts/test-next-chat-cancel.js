@@ -62,6 +62,7 @@
  *       exists.
  */
 
+import './test-helpers/ask-model-globals.js';
 import * as KIT_BUTTON_A6 from '../src/public/next/shared/button.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

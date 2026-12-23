@@ -219,7 +219,74 @@
      is positioned, so this introduces no new stacking behaviour. */
   position: relative;
 }
+/* .chat-msg-eyebrow went with the answer's eyebrow (v4.5.0): the cost,
+   Copy and Ask again are the foot line (views/chat/page.js answerFootHtml). */
 
+/* ── COPY THIS MESSAGE ────────────────────────────────────────────────────
+   ONE ICON, NO WORD — the maintainer's call, and the same icon-only shape the
+   Agent-memory Edit control takes, from the same shared `icon()` table, so the
+   two views read as one app.
+
+   OUT OF FLOW, pinned to the top-right of the message block. That is what puts
+   it on the meta line beside "THE CURATOR · Sonnet 5 · $0.10" without
+   restructuring that line into a flex row — assistantEyebrowHtml can emit a
+   divergence notice underneath it, which a flex row would drag up alongside
+   the button. Being out of flow is also what makes the glyph swap on success
+   cost ZERO layout: the button never participates in the message's height.
+
+   VISIBLE AT REST, at the eyebrow's own ink. `--text-3` on `--canvas`
+   measured 7.55:1 (dark) / 7.02:1 (light) — comfortably over the 4.5 floor
+   that applies to a control a user has to find — and it brightens to `--text`
+   on hover and focus. It is deliberately quieter than `.chat-reask-btn`
+   beneath it, which spends money where this does not.
+
+   The 24x24 box is grown to `--hit-min` by a transparent ::before, the same
+   technique and the same reason as `.chat-conv-delete` above: the drawn
+   affordance stays small while the target clears the platform minimum. */
+.chat-copy-btn {
+  position: absolute;
+  top: -5px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background var(--t-state), color var(--t-state), transform var(--t-press);
+}
+.chat-copy-btn::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--hit-min) - 24px) / -2);
+}
+.chat-copy-btn:hover { background: var(--surface-hover); color: var(--text); }
+.chat-copy-btn:active { background: var(--surface-active); transform: scale(var(--press-scale-icon)); }
+/* No `outline: none` and no box-shadow: base.css's global :focus-visible ring
+   is the whole focus treatment here (v3.24.2 — a local shadow fights it). */
+
+/* The two outcomes, told apart by MARK first and colour second: the glyph is
+   already a tick or an alert by the time these apply, so neither state relies
+   on colour alone. Both are existing semantic tokens — nothing new is minted
+   to say "it worked". */
+.chat-copy-btn.is-copied { color: var(--accent-text); }
+.chat-copy-btn.is-failed { color: var(--danger-text); }
+/* The glyph box is fixed at the icon's own size so swapping copy -> check ->
+   alert cannot change the button's interior. */
+.chat-copy-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+}
 /* What THIS answer cost, appended to the eyebrow beside the model that
    produced it. It is a fact about the message, not a callout, and the
    composer already carries the one qualitative spend hint this column
@@ -1282,6 +1349,31 @@
    spends money when pressed. No accent fill, no icon colour, no animation —
    it appears where a footnote would. */
 .chat-reask-row { margin-top: 8px; }
+.chat-reask-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: border-color var(--t-state), background var(--t-state), color var(--t-state), transform var(--t-press);
+}
+.chat-reask-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); color: var(--text); }
+/* Re-ask spends money on another turn — same reasoning as .chat-compile-btn,
+   at pill scale. */
+.chat-reask-btn:active { background: var(--surface-active); transform: translateY(var(--press-shift)) scale(var(--press-scale)); }
+.chat-reask-btn:focus-visible { outline: none; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-reask-btn{ transition: none; }
+}
 
 /* ── DIGITS THAT MOVE ─────────────────────────────────────────────────────
    A count that ticks (3 selected -> 4 selected) reflows the words beside it
@@ -1309,6 +1401,8 @@
    to any tied rule declared after it. */
 @media (prefers-reduced-motion: reduce) {
   .chat-send-btn:active,
+.chat-reask-btn:active,
+.chat-copy-btn:active,
 .chat-filter-ask:active{ transform: none; }
   /* `.chat-conv-row::before { transition: none; }` WAS HERE and went with the
      edge itself (v3.65.0, R10). Nothing replaces it: the active row's
@@ -1317,6 +1411,37 @@
      `--dur-fast` resolves to 0ms under reduce. */
 }
 
+/* ── v4.5.0 (CONTRACT-chat-v4): THE ANSWER'S FOOT LINE ─────────────────────
+   Copy and Ask again are words on the answer's foot line (views/chat/page.js
+   answerFootHtml), in the accent ink, beside the cost. The question's copy
+   stays a glyph, now under its bubble (there is no eyebrow line to sit on). */
+.chat-copy-btn.chat-copy-word {
+  position: static;
+  width: auto;
+  height: auto;
+  gap: 4px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+/* The accent ink at rest only: hover and press keep the base rules' own. */
+.chat-copy-btn.chat-copy-word:not(:hover):not(:active):not(.is-copied):not(.is-failed) { color: var(--accent-text); }
+.chat-copy-btn.chat-copy-word .chat-copy-glyph { width: 12px; height: 12px; }
+/* Hover and press are the base .chat-copy-btn / .chat-reask-btn rules (a
+   higher-weight hover here would outrank their :active — test-next-press-motion). */
+.chat-msg-user .chat-copy-btn { position: static; order: 2; margin-top: 4px; }
+/* v4.5.0 fix round (audit B1): the base `.chat-copy-btn::before` grows the hit
+   target with `position:absolute` and a negative inset. A STATIC button is no
+   containing block, so that pseudo-element sized itself to the whole
+   `.chat-msg` and swallowed every mouse press in the answer (chips, citations,
+   the cost, Ask again, drag-select). Both static copy buttons are the
+   pseudo-element's containing block again; they stay in the flow (no offsets).
+   Pinned by scripts/test-chat-hit-target.js and e2e-chat's real-pointer test. */
+.chat-copy-btn.chat-copy-word,
+.chat-msg-user .chat-copy-btn { position: relative; top: auto; right: auto; }
 .chat-list-from { font-size: var(--text-xs); color: var(--text-3); }
 
 /* ══ Amendment 6 — the Ask column (G): the view's own message and composer

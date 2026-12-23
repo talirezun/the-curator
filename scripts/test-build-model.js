@@ -358,7 +358,7 @@ ok(v.needed === true && v.reason === 'undated',
 // only production writer of `syncedAt` other than a live sync.
 function seedCatalogue(syncedAt, specs) {
   writeFileSync(path.join(TMP_USER, '.openrouter-catalogue.json'),
-    JSON.stringify({ version: 1, syncedAt, specs }), 'utf8');
+    JSON.stringify({ version: 1, syncedAt, specs, facts: { 'vendor/alpha': {} } }), 'utf8') // facts: a list read by v4.24.0;
   return NEW.restoreOpenRouterCatalogue();
 }
 const NOW = Date.parse('2026-08-29T12:00:00.000Z');
@@ -669,8 +669,8 @@ ok(Array.isArray(rows.offerable.gemini) && rows.offerable.gemini.length > 0,
   'offerable rows still serialise for a connected provider');
 ok(rows.offerable.gemini.every(e => Object.hasOwn(e, 'measuredBy')),
   'every offerable row carries measuredBy');
-ok(rows.offerable.gemini.every(e => e.measuredBy === 'curator'),
-  'every HAND-TYPED Gemini row reports "curator"');
+ok(rows.offerable.gemini.every(e => e.measuredBy === (e.id === 'gemini-3.8-flash' ? null : 'curator')),
+  'every HAND-TYPED Gemini row reports "curator", Flash 3.8 (v4.24.0, not tested yet) reports null');
 const firstRow = rows.offerable.gemini[0];
 for (const f of ['id', 'label', 'input', 'output', 'maxOutput', 'thinks', 'suitability', 'note']) {
   ok(Object.hasOwn(firstRow, f), `the existing field \`${f}\` survives the join (spread, never mutate)`);

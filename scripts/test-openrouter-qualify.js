@@ -26,7 +26,7 @@
  *   the REAL production gate (`usablePageArray`) over inputs that parse and are
  *   still useless.
  *
- * The case of record throughout is `z-ai/glm-4.7`: 204,800 context, 131,072
+ * The case of record throughout is `z-ai/glm-9-fixture`: 204,800 context, 131,072
  * output ceiling, JSON mode advertised, a real price, no alias, no expiry, and
  * FAST (38 s). It passes every structural filter this app has, and nine live
  * runs against the real outline prompt returned JSON neither `JSON.parse` nor
@@ -88,7 +88,7 @@ const spec = (id, over = {}) => Object.assign({
   price: { input: 0.5, output: 2 },
 }, over);
 
-const GLM = 'z-ai/glm-4.7';
+const GLM = 'z-ai/glm-9-fixture';
 
 const record = (over = {}) => Object.assign({
   version: 1, provider: 'openrouter', modelId: GLM, domain: 'articles',
@@ -920,7 +920,7 @@ section('Every run frame carries the REASON, not just the class [M16, M17]');
 {
   t = 0;
   const events = [];
-  const caller = throwingCaller(providerErr('OPENROUTER_BAD_REQUEST', 'z-ai/glm-4.7 is not a valid model ID'));
+  const caller = throwingCaller(providerErr('OPENROUTER_BAD_REQUEST', 'z-ai/glm-9-fixture is not a valid model ID'));
   await qualifyModel({
     modelId: GLM, domain: 'articles', runs: 9, prompt: P, spacingMs: 0,
     callModel: caller, now: fakeNow, onProgress: e => events.push(e),

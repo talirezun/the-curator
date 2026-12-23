@@ -98,7 +98,7 @@ function section(t) { console.log('\n[1m' + t + '[0m'); }
 // v3.89.0: Settings › MCP bridge left the block pattern for the section kit;
 // its shape is held by scripts/test-next-page-contract.js and its behaviour by
 // scripts/test-next-mcp-bridge-page.js, so it is no longer measured here.
-const SECTION_RENDERERS = ['renderHealthLimits', 'renderStorage', 'renderGeneral'];
+const SECTION_RENDERERS = ['renderStorage', 'renderGeneral'];
 
 // ── Extraction: brace-matched, loud on desync ─────────────────────────────
 // The same matcher test-next-ui-polish.js and test-next-mcp-wizard.js use. A
@@ -175,7 +175,6 @@ const REAL = [
   // v3.71.1: UPDATE_RECOVERY_INFO(_INSTALLER) are gone (the recovery ⓘ is an
   // explainer key now); the two footnote consts renderHealthLimits and
   // renderMcp print VISIBLY are lifted real instead.
-  constSource(/const SCAN_LIMIT_REFUSAL =[\s\S]*?;\n/, 'SCAN_LIMIT_REFUSAL'),
   constSource(/const MCP_DOMAIN_CONSEQUENCE =[\s\S]*?;\n/, 'MCP_DOMAIN_CONSEQUENCE'),
   constSource(/const BACKGROUND_MODE_LABELS = \{[\s\S]*?\n\};/, 'BACKGROUND_MODE_LABELS'),
   extractFunction(src, 'settingsBlock'),
@@ -207,8 +206,6 @@ const REAL = [
 ].join('\n');
 
 // The module's own refusal sentence, read from the source (not retyped here).
-const SCAN_LIMIT_REFUSAL_REAL = new Function(
-  constSource(/const SCAN_LIMIT_REFUSAL =[\s\S]*?;\n/, 'SCAN_LIMIT_REFUSAL') + 'return SCAN_LIMIT_REFUSAL;')();
 
 const { formatUsdHonest: FORMAT_USD_HONEST } = await import('../src/public/next/shared/format-usd.js');
 
@@ -477,8 +474,7 @@ function visibleWords(fragment) {
     const ledes = ledesOf(html);
     // v4.21.0 (owner-approved redesign): General and Knowledge folder are a heading
     // and one card of rows — no lede (what it said is the heading's ⓘ or a row's meta).
-    if (name === 'renderHealthLimits') ok(ledes.length >= 1, `${name}() emits at least one .settings-block-lede (${ledes.length})`);
-    else ok(ledes.length === 0 && /class="settings-job-title"/.test(html), `${name}() emits headings and no lede (v4.21.0) (${ledes.length})`);
+    ok(ledes.length === 0 && /class="settings-job-title"/.test(html), `${name}() emits headings and no lede (v4.21.0) (${ledes.length})`);
     for (const l of ledes) {
       const words = visibleWords(l);
       total += 1;
@@ -656,24 +652,6 @@ function insideHiddenContainer(html, marker) {
     }
   }
   return hiddenDepths.length > 0;
-}
-{
-  const bad = baseState();
-  bad.scanLimitsValidationError = 'Cost ceiling must be a whole number above 0.';
-  const html = run('renderHealthLimits', bad);
-  ok(html.includes('settings-inline-error'), 'renderHealthLimits: a rejected value renders .settings-inline-error');
-  ok(html.includes('must be a whole number'), '…carrying the reason, verbatim');
-  ok(insideHiddenContainer(html, 'settings-inline-error') === false,
-    '…and it is NOT inside any hidden container or ⓘ fold panel');
-  // v3.71.1: THE REFUSAL ITSELF is a statement, not an explanation, so it
-  // left the ⓘ and renders visibly in the block body — and the block has no ⓘ.
-  const REFUSAL = SCAN_LIMIT_REFUSAL_REAL;
-  ok(REFUSAL.length > 20 && html.includes(REFUSAL),
-    'renderHealthLimits: the scan-limit refusal sentence (SCAN_LIMIT_REFUSAL) renders in the body');
-  ok(insideHiddenContainer(html, 'estimates its cost first') === false,
-    '…and it is NOT inside any hidden container or ⓘ fold panel');
-  ok(!/settings-block-info-health-limits|class="settings-block-info"/.test(html),
-    'renderHealthLimits: the block carries NO ⓘ (the section header\u2019s explainer covers it)');
 }
 {
   // ── GENERAL: THE MENU BAR FAILURE-MODE NOTE ─────────────────────────

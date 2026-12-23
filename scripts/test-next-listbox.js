@@ -486,7 +486,9 @@ ok(selectOffenders.length === 0,
 // Retired v4.13.0 (What they read → read-wire.js): fndStartCfg, budgetPickerCfg, windowPickerCfg, harnessPickerCfg, renderKnowledgePicker — their memory.js adoptions.
 const // fix round R3: settings.js 5 → 6 (the planning model's listbox, Settings › Chat in Pro)
 // v4.17.0 (package P1, owner A8): memory.js 2 -> 0 — the Pro "+ Add a tool" picker and the header's "···" moved into Setup.
-expectAdoptions = { 'ingest.js': 2, 'settings.js': 6, 'chat.js': 4, 'memory.js': 0 };
+// v4.24.0: settings.js 6 -> 1 and chat.js 4 -> 3: the four model pickers are one list in a drawer (shared/model-chooser.js);
+// the spending limit's listbox is views/settings/ai-tab.js's.
+expectAdoptions = { 'ingest.js': 2, 'settings.js': 1, 'chat.js': 3, 'memory.js': 0 };
 let total = 0;
 for (const f of ADOPTERS) {
   const src = readFileSync(path.join(VIEWS, f), 'utf8');
@@ -503,7 +505,7 @@ for (const f of ADOPTERS) {
   ok((code.match(/closeAllListboxes\(\)/g) || []).length >= 1,
     `${f} closes any open menu on teardown/repaint (in CODE, not in a comment)`);
 }
-ok(total === 12, `TWELVE adoptions across four views (found ${total}; v4.17.0: memory.js's two left for Setup)`);
+ok(total === 6, `SIX adoptions across four views (found ${total}; v4.17.0: memory.js's two left for Setup)`);
 // v4.13.0: What they read's pickers are the SAME shared component (never a local copy).
 {
   const rp = readFileSync(path.join(VIEWS, 'projects', 'read-page.js'), 'utf8');
@@ -574,15 +576,14 @@ for (const f of ['settings.js', 'chat.js']) {
   // cfg literal is the two-copies drift this component exists to remove, and on
   // this surface the two copies would be describing which model spends money.
   const src = readFileSync(path.join(VIEWS, 'chat.js'), 'utf8');
-  ok(/function modelListboxCfg\(/.test(src) && !/function lengthListboxCfg\(/.test(src),
-    'chat.js has ONE cfg builder per composer picker (Length is a kit segmented since v4.5.0; its listbox builder is gone)');
+  ok(!/ListboxCfg\(/.test(src.replace(/projectListboxCfg\(/g, '')), 'chat.js: Length is a kit segmented (v4.5.0) and the model a button to the one list (v4.24.0); no builder of theirs is left');
   const lbCalls = src.match(/renderListboxHtml\([^)]*/g) || [];
   ok(/function domainPickerCfg\(/.test(src) && /function domainFilterCfg\(/.test(src),
     'chat.js has ONE cfg builder for the composer\'s domain pill and ONE for the list\'s domain filter (v3.72.0)');
-  ok(lbCalls.length === 4
+  ok(lbCalls.length === 3
     && lbCalls.every(c => /cfg\s*$/.test(c))
     && lbCalls.every(c => !/\{/.test(c)),
-    'ALL FOUR renderListboxHtml calls (model, project, domain pill, domain filter) pass a builder\'s output (a `cfg` binding), never an inline literal ' +
+    'ALL THREE renderListboxHtml calls (project, domain pill, domain filter) pass a builder\'s output (a `cfg` binding), never an inline literal ' +
     '(found: ' + lbCalls.length + ' calls)');
   ok(/mountListbox\(cfg\)/.test(src),
     'and the wiring pass mounts from the SAME cfg objects the markup came from');
@@ -833,21 +834,6 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
   ok(normed.length === 2 && normed.every((o) => o.action === false),
     '§9a through the REAL normaliser, every domain row is an ordinary option');
 
-  // ── 9b. THE COMPOSER'S BUILDER — the one control that HAS an action row ──
-  // Not executable here (it reaches the working set, the catalogue and icon()),
-  // so brace-matched and scanned with COMMENTS STRIPPED: this file carries
-  // paragraphs about action rows, and a scan a comment can satisfy is a guard
-  // about prose.
-  const chatSrc = readFileSync(path.join(VIEWS, 'chat.js'), 'utf8');
-  const mcfg = stripJsComments(nestedFunctionBody(stripJsComments(chatSrc), 'function modelListboxCfg() {', 'chat.js'));
-  const actionFlags = (mcfg.match(/action:\s*true/g) || []).length;
-  ok(actionFlags === 1, `§9b the model picker declares exactly ONE action row (found ${actionFlags})`);
-  ok(/value:\s*BROWSE_MODEL_VALUE,[\s\S]{0,200}action:\s*true/.test(mcfg),
-    '§9b …and it is the browse sentinel, not a model');
-  ok(/actionValues:\s*\[BROWSE_MODEL_VALUE\]/.test(mcfg),
-    '§9b …and the cfg GRANTS that one value and no other, so marking a MODEL as an ' +
-    'action is inert — the picker cannot end up offering rows that decline to be chosen');
-
   // ── 9c. THE CLASS, enumerated from the tree ─────────────────────────────
   // Not a hardcoded pair of filenames: a NEW picker that adds an action row
   // without granting it (or grants one it never uses) is the same defect in a
@@ -880,8 +866,8 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
   // v4.17.0 (package P1, A8): FOUR again — memory.js's "···" (Copy the instructions) left the project header.
   // v4.17.0 (package P2, A8): THREE — Sync's dead "···" (never drawn since v4.12.0) is deleted:
   // Replace GitHub token… and Disconnect… live in Connection only.
-  ok(asks.join(',') === 'chat.js,domains.js,setup-step.js',
-    '§9c and today that is exactly three files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, "+ Add a tool" (setup-step.js, retiring)', asks.join(','));
+  ok(asks.join(',') === 'domains.js,setup-step.js',
+    '§9c and today that is exactly two files — the Domain page\'s "···" and Columns menus, "+ Add a tool" (setup-step.js, retiring)', asks.join(','));
   {
     const sy = stripJsComments(readFileSync(path.join(VIEWS, 'sync.js'), 'utf8'));
     ok(!/actionValues:/.test(sy), '§9c sync.js draws no action menu (its "···" is gone)');
