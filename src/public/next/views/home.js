@@ -24,7 +24,7 @@
 
 import {
   registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
-  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestChatScope, setHomeNeedsCount, reportAsyncMountFailure,
+  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, HEALTH_FOLD, requestChatScope, setHomeNeedsCount, reportAsyncMountFailure,
 } from '../app.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import * as HM from './home/model.js';
@@ -557,7 +557,7 @@ function onAct(token, el) {
   const act = el.getAttribute('data-hm-act');
   switch (act) {
     case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
-    case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
+    case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); requestDomainFold(HEALTH_FOLD); navigate('domains'); return;
     case 'open': openProject({ domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project'), task: el.getAttribute('data-hm-task') }); return;
     // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
     case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',

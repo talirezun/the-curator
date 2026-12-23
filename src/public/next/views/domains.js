@@ -1356,7 +1356,7 @@ function mountHostedSections(token) {
     if (asked && asked === (shell.ADD_SOURCES_FOLD || 'add-sources')) {
       // Phase 3: the Add TAB is selected and takes focus.
       switchDomainTab('add');
-    }
+    } else if (asked && asked === shell.HEALTH_FOLD) switchDomainTab('health');
   }
 
   // ── INGEST ────────────────────────────────────────────────────────────
@@ -10424,7 +10424,7 @@ registerView('domains', {
     // still catches ANY spot that pattern was missed). Everything else
     // (expandedGroups, dismissedRecords, the health report itself) is left
     // exactly as it was, matching this file's persist-across-mounts design.
-    const offPro = onProChange(() => { if (isCurrentMount(mountToken)) render(mountToken); });
+    const offPro = (typeof onProChange === 'function' ? onProChange : () => () => {})(() => { if (isCurrentMount(mountToken)) render(mountToken); });
     return () => {
       offPro();
       if (typeof unsubscribeWriteGate === 'function') unsubscribeWriteGate();
