@@ -420,8 +420,8 @@ console.log('\n§3b  An expanded model row survives a repaint');
   // toggle listener that RECORDS without re-rendering.
   ok(/state\.modelShelfOpen === true \|\| !!state\.qualify \? ' open' : ''/.test(settingsSrc),
     'the shelf renders open from state, not from a native attribute a repaint would discard');
-  ok(/modelShelfOpen: false,/.test(settingsSrc),
-    'and it is per-mount state, reset on leaving the view like every other transient fold here');
+  ok(/modelShelfOpen: true,/.test(settingsSrc),
+    'and it is per-mount state (open at first, v4.23.0: it stands in the fold "All models", one press shows all), reset on leaving the view like every other transient fold here');
   ok(/data-model-lane="/.test(settingsSrc),
     'the "Chat only" lane fold carries a hook so its toggle can be recorded');
   ok(/state\.modelLaneOpen\[laneKey\] === true/.test(settingsSrc),

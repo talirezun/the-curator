@@ -150,8 +150,8 @@
 /* A page's last line: its door, and its technical details beside it. */
 .su-end { display: flex; align-items: flex-start; gap: var(--space-4); margin-top: var(--space-5); }
 .su-end > .su-acts { flex: none; margin: 0; }
-.su-end > .cur-fold { flex: 1 1 0; min-width: 0; border-top: 0; }
-.su-end > .cur-fold > .cur-fold-summary { padding: 5px 2px; }
+.su-end > details { flex: 1 1 0; min-width: 0; border-top: 0; }
+.su-end > details > summary { padding: 5px 2px; }
 .su-undo { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
 
 /* Home's chip: "Setup · 2 of 4 ready" (a press opens the panel). */

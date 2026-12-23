@@ -2519,7 +2519,7 @@ function renderAiTab() {
     + chatBlock
     + anchor('stg-keys', renderSimpleConnectBlock(k, crossBusy) + renderVerifyBlock())
     + (open ? '' : limitsOutsideHtml())
-    + renderFoldRows(renderFoldRow({ key: 'stg-more', label: 'All models and spending limits', open, bodyHtml: more }));
+    + renderFoldRows(renderFoldRow({ key: 'stg-more', label: 'All models and spending limits', open, bodyHtml: '<div class="stg-more">' + more + '</div>' }));
 }
 
 /**

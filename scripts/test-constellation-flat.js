@@ -92,7 +92,7 @@ console.log('§4 the whole brain');
 
 console.log('§5 not one of the seven');
 {
-  ok(JSON.stringify(VIZ_KINDS) === JSON.stringify(['ring', 'bars', 'stack', 'relay', 'steps', 'grid', 'flow']), 'VIZ_KINDS is still the seven (the Map is bend B2, an eighth part beside them)');
+  ok(JSON.stringify(VIZ_KINDS) === JSON.stringify(['ring', 'bars', 'stack', 'steps', 'grid', 'flow']), 'VIZ_KINDS holds the six of the kit (the Map is bend B2, a part beside them)');
 }
 
 console.log('§6 the vendored three.js, the import map, the space token');

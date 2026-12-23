@@ -653,7 +653,7 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
     && /fetch\('\/api\/sync\/sync', \{ method: 'POST' \}\)/.test(memCode) && /fetch\('\/api\/config\/context-window', \{\s*method: 'PUT'/.test(memCode));
   const rw = stripComments(read('views/projects/read-wire.js'));
   const writes = [...rw.matchAll(/\b(?:write|send)\('([A-Z]+)', ([^;]*?)\);/g)].map((m) => m[1] + ' ' + m[2].replace(/\s+/g, ' '));
-  ok('read-wire.js: eight writes and two questions, each to a named address with a literal method', writes.length === 10, writes.join('\n'));
+  ok('read-wire.js: nine writes (Refresh is back) and two questions, each to a named address with a literal method', writes.length === 11 && writes.filter((w) => /foundations\/refresh/.test(w)).length === 1, writes.join('\n'));
   ok('...the brief, the start state (twice: a pick, an accepted proposal), a document\'s text, the brains, the budget',
     writes.filter((w) => /^PATCH .*'\/projects\/'.*\{ brief: text \}/.test(w)).length === 1 && writes.filter((w) => /^PATCH .*'\/foundations\/' \+ enc\([^)]*\), \{ atStart/.test(w)).length === 2
     && writes.filter((w) => /^PUT base \+ '\/foundations\/' \+ enc\(slug\), body$/.test(w)).length === 1 && writes.filter((w) => /^PATCH base \+ '\/knowledge\/domains', \{ knowledgeDomains: list \}/.test(w)).length === 1

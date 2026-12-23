@@ -61,6 +61,7 @@ import { row as kitRowReal } from '../src/public/next/shared/row.js';
 import { marker as markerReal } from '../src/public/next/shared/status.js';
 import { segmented as segmentedReal } from '../src/public/next/shared/tabs.js';
 import * as SETTINGS_MODEL from '../src/public/next/views/settings/model.js';
+import { markWith } from '../src/public/next/views/settings/page.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NEXT = join(ROOT, 'src/public/next');
@@ -349,6 +350,7 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     currentFontScale: () => 'default',
     fontScaleOptions: () => [['compact', 'Compact', 'More on screen'], ['default', 'Default', 'The default size']],
     updatesAreBusy: () => false,
+    markWith,
     renderUpdateStatus: () => '<div class="upd-status"></div>',
     renderQuickSummary: () => '',
     renderLiveConfirm: () => '',

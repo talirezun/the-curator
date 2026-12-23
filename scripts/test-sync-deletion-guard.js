@@ -515,7 +515,6 @@ section('§6 the words');
   // the server, the three buttons, never Pro-only.
   const C = await import('../src/public/next/shared/sync-deletion-card.js');
   const { proGuardFaults, protectedTexts } = await import('./test-helpers/pro-guard.js');
-  const P = await import('../src/public/next/shared/pro.js');
   for (const dir of ['out', 'in']) {
     const sd = D.summarizeDeletions(dir, entries, before, new Set());
     eq(C.deletionHeadline(sd), D.deletionHeadline(sd), `card and server say the same sentence (${dir})`);
@@ -528,7 +527,7 @@ section('§6 the words');
     'the owner’s wording, and a stale question says it is a new one');
   ok(!/chevron|<details|aria-expanded/.test(card), 'nothing on the card is behind a chevron');
   ok(proGuardFaults(card).length === 0, 'Pro guard rule 1: the card carries no Pro marking');
-  const wrapped = '<div' + P.proAttr() + '>' + card + '</div>';
+  const wrapped = '<div data-detail="pro">' + card + '</div>';
   ok(proGuardFaults(wrapped).length > 0, 'MUTATION CONTROL: the same card put behind Pro is flagged (it is protected by meaning: role=alert, data-never-pro, a confirm control)');
   ok(protectedTexts(card).some((t) => /Delete 41 pages from GitHub\?/.test(t)), 'its sentence is one of the protected texts the parity rule checks');
   const list = C.deletionListHtml({ ...s, paths: ['a/<b>.md'], count: 3 });

@@ -216,6 +216,7 @@ const MI = await import('../src/public/next/views/mcp-install.js');
 const { button: KIT_BUTTON } = await import('../src/public/next/shared/button.js');
 const { statusChip: KIT_STATUS_CHIP } = await import('../src/public/next/shared/status.js');
 const SETTINGS_MODEL = await import('../src/public/next/views/settings/model.js');
+const { markWith } = await import('../src/public/next/views/settings/page.js');
 const { row: KIT_ROW } = await import('../src/public/next/shared/row.js');
 const { marker: KIT_MARKER } = await import('../src/public/next/shared/status.js');
 const { segmented: KIT_SEGMENTED } = await import('../src/public/next/shared/tabs.js');
@@ -321,6 +322,7 @@ function lift(name, state, over) {
     currentFontScale: () => 'default',
     fontScaleOptions: () => [['compact', 'Compact', 'More on screen'], ['default', 'Default', 'The default size']],
     updatesAreBusy: () => false,
+    markWith,
     renderUpdateStatus: () => '<div class="upd-status"></div>',
     renderQuickSummary: () => '',
     renderLiveConfirm: () => '',
