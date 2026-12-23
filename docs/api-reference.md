@@ -6671,7 +6671,7 @@ the notes); the cross-origin guard applies.
 
 Pro's pick of the model that chooses Ask's pages (plan-then-read) on one provider. Body `{ provider, model }`; an absent, empty or `null` `model` clears the pick back to the provider's default (`PLANNING_DEFAULTS` in `src/brain/llm.js`). The provider needs a saved key, and the model must be offerable. Response `200 { ok, provider, planning: { model, source, picked } | null }`; `400` for an unknown provider, a non-string model, a provider with no key or a model not offered. `guardConcurrent` applies.
 
-`GET /api/config` also carries, additively: `planning` (per keyed provider, the model that chooses pages), `lightModels` (the light answer tier) and `recommendedAsk` (the model recommended for Ask per keyed provider; a tag and a note, never a default).
+`GET /api/config` also carries, additively: `planning` (per keyed provider, the model that chooses pages: `{ model, source, picked }`; `model: null` with `source: "answer"` when the Ask model chooses them itself, as on OpenRouter without a pick), `lightModels` (the light answer tier) and `recommendedAsk` (the model recommended for Ask per keyed provider; a tag and a note, never a default).
 
 ---
 
@@ -7278,7 +7278,7 @@ Returns masked API key status, the active provider, and the model-picker catalog
   Settings key** reports `offerable.<provider>: []`, even if `.env` has a key for it — a
   Disconnected provider must not appear pickable. `offerable.<provider>` is always an array
   (possibly empty); the endpoint never throws or omits the field if a provider has no entries.
-  - **`offerable.openrouter` grows after a catalogue back up.** It holds the three hand-measured entries
+  - **`offerable.openrouter` grows after a catalogue back up.** It holds the two hand-measured entries
     until [`POST /api/config/openrouter/sync`](#post-apiconfigopenroutersync) has run, and those plus
     every admitted catalogue entry afterwards (189 on one measured run). Every fetched entry is
     `suitability: "chat-only"` with `jsonRaw: null` — *never measured here* — and the merged array is
@@ -7727,7 +7727,7 @@ through the eligibility filter, admit what survives, persist it, and report the 
 every loss. No body.
 
 This is the only route that populates the chat-lane overlay. Until it is called, an OpenRouter user
-is offered the three hand-measured models and nothing else.
+is offered the two hand-measured models and nothing else.
 
 **Requires an OpenRouter key saved in Settings.** The gate is config-scoped (`getApiKeys()`, never
 `getEffectiveKey()`), so a key that exists only in `.env` does not satisfy it — the v3.0.13 rule.

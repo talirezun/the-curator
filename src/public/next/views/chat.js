@@ -141,6 +141,7 @@ import { renderDepthCell } from '../shared/depth-bar.js';
 // only through the `state.map*` fields it sets (see its header).
 import { createMapController } from './chat/map.js';
 import { priceFromPlan } from './chat/selection-model.js';
+import { withDatedPrices } from '../shared/answer-price.js';
 // Amendment 6 (ASK-2): Save ▾ — the ONE door to keeping a conversation, map
 // open, closed or Off (views/chat/save-menu.js).
 import { createSaveMenu, saveTriggerHtml } from './chat/save-menu.js';
@@ -1412,7 +1413,7 @@ async function boot(token, scopeReq) {
   // exception and says why.
 
   state.domains = Array.isArray(domainsData.domains) ? domainsData.domains : [];
-  applyApiKeys(keysData || {});
+  applyApiKeys(withDatedPrices(keysData || {}));
 
   let saved = null;
   try { saved = localStorage.getItem(LS_DOMAIN); } catch { /* ignore */ }

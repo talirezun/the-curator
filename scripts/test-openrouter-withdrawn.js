@@ -32,7 +32,7 @@ const GRANITE = 'ibm-granite/granite-4.0-h-micro';
 const LIVE_2026_11_07 = {
   'upstage/solar-pro4': { endpoints: 2, input: 0.15, output: 0.60 },
   'z-ai/glm-5.3-flash': { endpoints: 42, input: 0.03, output: 0.24 },
-  'moonshotai/kimi-k2-0905': { endpoints: 1, input: 0.60, output: 2.50 },
+  // Kimi K2 0905 stood here (1 endpoint) until 2026-12-23: test-planner-gone.js.
 };
 
 console.log('test-openrouter-withdrawn.js\n');

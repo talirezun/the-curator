@@ -2032,7 +2032,8 @@ router.get('/api-keys', (_req, res) => {
     // Fix round R3 (2026-12-08), ADDITIVE: the PLANNING model per keyed
     // provider — the model Ask's step 1 ("choosing pages") runs on when the
     // answer is on that provider (llm.js planningModelFor): { model, source:
-    // 'picked'|'moved'|'default', picked: the stored Pro pick or null } | null.
+    // 'picked'|'moved'|'default'|'answer', picked: the stored Pro pick or null }
+    // | null ('answer': model null, no measured default there: the Ask model chooses).
     // Key-gated like `selectedModels`. The browser prices the Ask button's
     // first step on THIS model and Settings says which model chooses pages.
     planning: {
@@ -2717,11 +2718,12 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
  * route can change the provider AND the model mid-ingest, so unguarded it could
  * plan an outline on one provider and write Phase-2 batches on another.
  */
-/** The planning model of one provider, for the GET payload (fix round R3). */
+/** The planning model of one provider, for the GET payload (fix round R3); model null, source 'answer' = the Ask model chooses the pages. */
 function planningFacts(provider) {
   try {
     const r = typeof llmModule.planningModelFor === 'function' ? llmModule.planningModelFor(provider) : null;
-    return r ? { model: r.model, source: r.source, picked: getPlanningModelPick(provider) } : null;
+    const picked = getPlanningModelPick(provider);
+    return r ? { model: r.model, source: r.source, picked } : { model: null, source: 'answer', picked };
   } catch { return null; }
 }
 

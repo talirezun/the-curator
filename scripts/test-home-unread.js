@@ -37,7 +37,7 @@ console.log('\n§1 Home, when a part cannot be read');
     let world = {};
     const note = (u) => { asked.add(u); return u in world && world[u] !== 500; };
     const env = {
-      HM, holds: new Function('return ' + /const holds = (.*);\n/.exec(src)[1])(), homeCache: null, HOME_PROJECT_CAP: 60, SETUP_WAIT_MS: 1, showsWork: () => false,
+      withDatedPrices: (d) => d, HM, holds: new Function('return ' + /const holds = (.*);\n/.exec(src)[1])(), homeCache: null, HOME_PROJECT_CAP: 60, SETUP_WAIT_MS: 1, showsWork: () => false,
       getJson: (u) => (note(u) ? Promise.resolve(structuredClone(world[u])) : Promise.reject(Object.assign(new Error('HTTP'), { status: 500 }))),
       readSyncStatus: async () => (!note('status') ? { ok: false, data: null } : { ok: true, data: structuredClone(world.status) }),
       loadComputers: async () => (note('computers') ? { ok: true, thisComputer: { name: 'Mac' } } : null), readNeedsSnooze: async () => (note('snooze') ? [] : null), loadSnoozeRule: async () => (note('snooze rule') ? {} : null), setupReading: async () => note('setup'), retirementChecked: async () => note('model banner'),

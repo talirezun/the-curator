@@ -379,7 +379,7 @@ The answer is **two admission standards over one catalogue, split by lane**. It 
 
 | Lane | What it runs | What a model must satisfy to enter it |
 |---|---|---|
-| **Build** — add, AI Health scans, Compile | Writes pages into the user's wiki | **Hand-measured against the real add outline prompt.** Unchanged from the standard the 14 hand-measured models were held to. |
+| **Build** — add, AI Health scans, Compile | Writes pages into the user's wiki | **Hand-measured against the real add outline prompt.** Unchanged from the standard the 13 hand-measured models were held to. |
 | **Ask** | Answers one question | Whatever the user's key unlocks, after the structural filters below — **clearly labelled as unmeasured**. |
 
 > **Status: the Ask lane's live-catalogue overlay is POPULATED, on demand.** The previous release shipped `fetchOpenRouterCatalogue()`, `openRouterRecordToSpec()` and `setOpenRouterCatalogue()` fully tested with **zero production callers**, so both lanes offered the same three models. `POST /api/config/openrouter/sync` is the join, driven by **Refresh model list** in Settings; it fetches, filters, admits, persists, and reports the funnel below. On one measured run (28 August 2026) it took `listOfferableModels('openrouter')` from **3 entries to 192**. It is now **also fetched automatically at startup when the catalogue is absent or older than `OPENROUTER_CATALOGUE_MAX_AGE_MS` (24 h)** — see [Automatic catalogue back up](#automatic-catalogue-back-up) — and nothing fetched can reach the build lane.
@@ -573,7 +573,7 @@ The `minimax` pair is the one to carry forward: **same base model, opposite resu
 
 **What the session added to the method.** The first session verified that a computed price matched `usage.cost` and treated it as a confirmation. It is a **filter**, and the sharpest one available: **three of the five candidates that passed every quality test failed it or the context floor.** It costs nothing — the probe already records the reported cost — and **only a cold run can perform it**, because a cached run bills a fraction and matches nothing.
 
-**Admitted:** `moonshotai/kimi-k2-0905` — the widest outlines measured on OpenRouter (21–44 pages, median 30) at 25–43 s — and `z-ai/glm-5.3-flash`, clean and wide (median 27) but **slow and thinking**: 120–231 s per call against 23–88 s for the default, a 9th run that never returned inside the 600-second ceiling, and 79–86% of its entire output budget spent on reasoning the user never sees. Both carry those measurements in their `note`, because an entry whose weakness is only in a changelog is an entry the user cannot weigh.
+**Admitted** (Kimi K2 0905 left OpenRouter in December 2026 and is in `RETIRED_MODELS`): `moonshotai/kimi-k2-0905` — the widest outlines measured on OpenRouter (21–44 pages, median 30) at 25–43 s — and `z-ai/glm-5.3-flash`, clean and wide (median 27) but **slow and thinking**: 120–231 s per call against 23–88 s for the default, a 9th run that never returned inside the 600-second ceiling, and 79–86% of its entire output budget spent on reasoning the user never sees. Both carry those measurements in their `note`, because an entry whose weakness is only in a changelog is an entry the user cannot weigh.
 
 ### What the provider tells us, and what we measure
 

@@ -225,7 +225,7 @@ const SHAPES = [
   ['openrouter key only, no pin',
     { openrouterApiKey: OK_, activeProvider: 'openrouter' }, {}],
   ['openrouter key only, pinned to a hand-measured route',
-    { openrouterApiKey: OK_, activeProvider: 'openrouter', selectedModels: { openrouter: 'moonshotai/kimi-k2-0905' } }, {}],
+    { openrouterApiKey: OK_, activeProvider: 'openrouter', selectedModels: { openrouter: 'z-ai/glm-5.3-flash' } }, {}],
   ['all three keys, openrouter active, gemini pinned',
     { geminiApiKey: GK, anthropicApiKey: AK, openrouterApiKey: OK_, activeProvider: 'openrouter', selectedModels: { gemini: 'gemini-2.5-flash' } }, {}],
 ];

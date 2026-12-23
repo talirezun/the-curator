@@ -577,9 +577,10 @@ A model that is not fit for building cannot become your building model, whatever
 |---|---|---|
 | **Solar Pro 4** (`upstage/solar-pro4`) | The OpenRouter default, best all-round | 9 of 9 runs clean, about 23 pages planned per document. $0.15 / $0.60 per 1M tokens, as billed |
 | **GLM 5.3 Flash** (`z-ai/glm-5.3-flash`) | The cheapest, and the automatic backup | $0.03 / $0.24, but slow |
-| **Kimi K2** (`moonshotai/kimi-k2-0905`) | A stronger one, recommended for Ask | $0.60 / $2.50 |
 
 Fewer planned pages means a less detailed wiki from the same document. Prices come from real bills: one model was listed at a third of what it cost.
+
+*Kimi K2 0905 is no longer offered by OpenRouter (December 2026). If you had picked it, The Curator moved you to Solar Pro 4 and told you once.*
 
 #### What each model did on real sources (7 Nov 2026)
 

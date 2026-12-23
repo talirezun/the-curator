@@ -696,7 +696,6 @@ section('11. OFFERABLE_MODELS — complete, frozen, cheapest-first, measured');
     // see (a 10x typo on solar-pro4's ceiling once shipped at 1144 passed / 0
     // failed across six suites).
     'z-ai/glm-5.3-flash':              131072,
-    'moonshotai/kimi-k2-0905':         100352,
   });
 
   // Counters so the SPLIT between the two arms is visible rather than inferred.
@@ -987,7 +986,6 @@ section('11. OFFERABLE_MODELS — complete, frozen, cheapest-first, measured');
     // (DeepInfra's rate, still published, no longer the endpoint that answers).
     // ⚠ CHANGED 2026-11-07: served by OpenInference, 246 in + 199 out billed 0.00005514 = $0.03/$0.24.
     'z-ai/glm-5.3-flash':              { input: 0.03,  output: 0.24  },
-    'moonshotai/kimi-k2-0905':         { input: 0.60,  output: 2.50  },
   });
   {
     const orPaid = OFFERABLE_MODELS.openrouter.filter(m => !m.free);
@@ -1099,7 +1097,6 @@ section('11. OFFERABLE_MODELS — complete, frozen, cheapest-first, measured');
     // figure (74,521 prompt tokens = 1.0), which is why these are comparable to
     // the two above despite a different absolute baseline: 76,155/74,521 and
     // 77,550/74,521. Deterministic to the token across a byte-identical prompt.
-    'moonshotai/kimi-k2-0905':         1.022,
     'z-ai/glm-5.3-flash':              1.041,
   };
   for (const [id, factor] of Object.entries(MEASURED_TOKENIZER_PREMIUM)) {
@@ -2322,8 +2319,8 @@ section('19. Promoted measurements — the fields both pickers summarise from');
   for (const [prov, list] of Object.entries(OFFERABLE_MODELS)) for (const e of list) ALL.push({ prov, e });
   // 2026-10-08: 17 → the Anthropic retirement removed four entries and the
   // 5.5 generation added two (Haiku 5.5 was already in), so the floor drops by 2.
-  // 16 → 14 on 2026-11-07: gemini-2.5-flash-lite and gemini-2.5-flash retired.
-  ok(ALL.length >= 14, `corpus: ${ALL.length} static offerable entries`);
+  // 16 → 14 on 2026-11-07: gemini-2.5-flash-lite and gemini-2.5-flash retired. 14 → 13 on 2026-12-23: Kimi K2 0905.
+  ok(ALL.length >= 13, `corpus: ${ALL.length} static offerable entries`);
 
   // ── 19a. THE FIELD AND THE NOTE BENEATH IT CANNOT DISAGREE ────────────
   // The strongest guard available, and it is mechanical rather than a promise:
@@ -2345,7 +2342,7 @@ section('19. Promoted measurements — the fields both pickers summarise from');
     ok(re.test(e.note), `${e.id}: the ${lo}-${hi} page range in the FIELD also appears in its own note`);
     rangeChecked++;
   }
-  ok(rangeChecked >= 14, `corpus: ${rangeChecked} entries carry a page range — 19a is not vacuous`);
+  ok(rangeChecked >= 13, `corpus: ${rangeChecked} entries carry a page range — 19a is not vacuous`);
 
   let medianChecked = 0;
   for (const { e } of ALL) {
@@ -2357,7 +2354,7 @@ section('19. Promoted measurements — the fields both pickers summarise from');
       `${e.id}: the median lies inside its own measured range`);
     medianChecked++;
   }
-  ok(medianChecked >= 3, `corpus: ${medianChecked} entries carry a median — the median assertions are not vacuous`);
+  ok(medianChecked >= 2, `corpus: ${medianChecked} entries carry a median — the median assertions are not vacuous`);
 
   // NOT ENFORCED, and said plainly rather than implied away: there is no
   // equivalent note-anchor for latency. Two of the three figures were recorded
@@ -2399,7 +2396,7 @@ section('19. Promoted measurements — the fields both pickers summarise from');
   // over the real table and, below, that the refusal is real.
   const flagged = ALL.filter(({ e }) => e.suitability === 'caution' || e.dominated === true);
   // 7 → 6 on 2026-11-07: 3.5 Lite (dominated) became the default.
-  ok(flagged.length >= 6, `corpus: ${flagged.length} flagged entries`);
+  ok(flagged.length >= 5, `corpus: ${flagged.length} flagged entries`);
   for (const { e } of flagged) {
     ok(typeof e.cautionReason === 'string' && e.cautionReason.trim().length > 0,
       `${e.id}: FLAGGED -> carries a cautionReason`);
@@ -2496,8 +2493,8 @@ section('20. Two PUBLISHED facts — optional, additive, and never derived');
 {
   const ALL = [];
   for (const [prov, list] of Object.entries(OFFERABLE_MODELS)) for (const e of list) ALL.push({ prov, e });
-  // 16 → 14 on 2026-11-07: gemini-2.5-flash-lite and gemini-2.5-flash retired.
-  ok(ALL.length >= 14, `control: ${ALL.length} static entries BUILT — the module loaded with the fields added`);
+  // 16 → 14 on 2026-11-07: gemini-2.5-flash-lite and gemini-2.5-flash retired. 14 → 13 on 2026-12-23: Kimi K2 0905.
+  ok(ALL.length >= 13, `control: ${ALL.length} static entries BUILT — the module loaded with the fields added`);
 
   // ── 20a. ADDITIVE: every hand-typed entry carries them as UNKNOWN ──────
   ok(ALL.every(({ e }) => Object.hasOwn(e, 'createdUnixSec') && Object.hasOwn(e, 'contextLength')),

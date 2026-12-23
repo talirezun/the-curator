@@ -44,6 +44,7 @@ import { renderListboxHtml, mountListbox, isListboxOpen, closeAllListboxes } fro
 import { onSetupOverview, setupOverview, setupLeftNow, setupTold, refreshSetup, SETUP_CHANGED } from './setup/wire.js';
 import { CHANGED } from '../shared/changed.js';
 import { retirementChecked } from '../shared/model-retirement.js';
+import { withDatedPrices } from '../shared/answer-price.js';
 import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors } from './projects/door-wire.js';
@@ -297,7 +298,7 @@ async function readDefaultPart(statsRead, memoryRead) {
   const none = () => null;
   const talks = getJson('/api/chat?limit=2').then((d) => (Array.isArray(d.conversations) ? d.conversations : []), () => []);
   const [keys, conversations, cites, tasks, added] = await Promise.all([
-    getJson('/api/config/api-keys').catch(none),
+    getJson('/api/config/api-keys').then(withDatedPrices).catch(none),
     talks,
     talks.then((l) => Promise.all(l.map((c) => getJson('/api/chat/' + e(c.domain) + '/' + e(c.id)).then((d) => [c.id, citesOf(d)], none)))).then((l) => Object.fromEntries(l.filter(Boolean))),
     memoryRead.then((m) => { const p = lastProject(m && m.projects); return p ? getJson('/api/memory/' + e(p.domain) + '/' + e(p.project) + '/tasks').catch(none) : null; }),

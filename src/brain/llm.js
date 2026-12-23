@@ -17,7 +17,7 @@
 // second call pays nothing.
 const loadAnthropic = async () => (await import('@anthropic-ai/sdk')).default;
 const loadGemini = async () => (await import('@google/generative-ai')).GoogleGenerativeAI;
-import { getEffectiveKey, getActiveProvider, getApiKeys, getSelectedModel, setSelectedModel, addModelMigrationNotes, getDefaultChangeAcks, setDefaultChangeAck, getPlanningModelPick } from './config.js';
+import { getEffectiveKey, getActiveProvider, getApiKeys, getSelectedModel, setSelectedModel, addModelMigrationNotes, getDefaultChangeAcks, setDefaultChangeAck, getPlanningModelPick, setPlanningModelPick } from './config.js';
 // RETRY_CLASSIFIER_TOKENS / MODEL_NOT_FOUND_CLAUSES are the census of message
 // substrings the recovery classifiers below key on. They are DECLARED in the
 // adapter, beside the neutralisers that must strip them, and imported here so
@@ -1005,7 +1005,6 @@ const MODEL_PRICES_USD_PER_MTOK = {
   // $0.03/$0.24 to the last digit (246 in + 199 out = 0.00005514). Cheaper input, 1.7x
   // the output, and output is what this model spends on hidden reasoning.
   'z-ai/glm-5.3-flash':              { input: 0.03,  output: 0.24  },
-  'moonshotai/kimi-k2-0905':         { input: 0.60,  output: 2.50  },
 };
 
 // Frozen at definition: this table is exported through `__testing` for the
@@ -1061,7 +1060,6 @@ const PRICE_VERIFIED_ON = Object.freeze({
   'claude-opus-5':                   '2026-10-08',
   'upstage/solar-pro4':              '2026-11-07',
   'z-ai/glm-5.3-flash':              '2026-11-07',
-  'moonshotai/kimi-k2-0905':         '2026-11-07',
 });
 
 /**
@@ -1094,7 +1092,6 @@ const MEASURED_ON = Object.freeze({
   'claude-opus-5':                   '2026-08-26',
   'upstage/solar-pro4':              '2026-08-27',
   'z-ai/glm-5.3-flash':              '2026-08-28',
-  'moonshotai/kimi-k2-0905':         '2026-08-28',
 });
 
 /**
@@ -1759,6 +1756,10 @@ export const AWAITING_MEASUREMENT = Object.freeze({});
  *     `curator-next-chat-model`) is migrated by the same map, served on
  *     GET /api/config/model-retirement.
  *
+ * `choosesPages: false` = the successor was never measured choosing Ask's pages, so
+ * a page-choosing pick does not move to it: it is cleared and the person's own Ask
+ * model chooses (planningModelFor, migrateRetiredModelSelections).
+ *
  * A successor must be offerable AND build-lane (asserted in test-chat-model):
  * a build pick moved forward must still be able to build.
  */
@@ -1784,6 +1785,11 @@ export const RETIRED_MODELS = Object.freeze({
   'ibm-granite/granite-4.0-h-micro': Object.freeze({
     provider: 'openrouter', label: 'Granite 4.0 H Micro', successor: 'upstage/solar-pro4', retiredOn: '2026-11-07',
     why: 'OpenRouter no longer serves Granite 4.0 H Micro. Solar Pro 4 is the OpenRouter default, and it costs more: Granite was $0.017 in and $0.112 out per million tokens.',
+  }),
+  // 2026-12-23: gone from GET /api/v1/models, …/endpoints answers 404.
+  'moonshotai/kimi-k2-0905': Object.freeze({
+    provider: 'openrouter', label: 'Kimi K2 0905', successor: 'upstage/solar-pro4', retiredOn: '2026-12-23', choosesPages: false,
+    why: 'OpenRouter no longer serves Kimi K2 0905. Solar Pro 4, the OpenRouter default, costs less: $0.15 in and $0.60 out per million tokens, against $0.60 and $2.50.',
   }),
 });
 
@@ -1855,33 +1861,37 @@ export function retiredModelSuccessor(provider, modelId) {
  *                                   100,000 prompt tokens; a planner prompt is
  *                                   ≈ 12,000). TIERED: priced per call by
  *                                   priceUsageUsd, never a flat rate.
- *   openrouter moonshotai/kimi-k2-0905 — a mid-tier model measured with NO
- *                                   hidden reasoning in 9 of 9 runs (OpenRouter
- *                                   gets no thinking parameter: the app sends
+ *   openrouter none               — no model there was measured choosing pages
+ *                                   (Kimi K2 0905 stood here unmeasured until
+ *                                   OpenRouter withdrew it, 2026-12-23): the
+ *                                   person's Ask model chooses. A pick gets no
+ *                                   thinking parameter: the app sends
  *                                   `require_parameters: true`, so an unsupported
- *                                   one would turn the route into a 404).
+ *                                   one would turn the route into a 404.
  * A Pro pick (config `planningModels`) wins while it is offerable; a RETIRED
  * pick moves FORWARD to its successor (RETIRED_MODELS); anything else is the
- * default; a default that is not offerable on this install (an OpenRouter
- * catalogue without it) → null: the answer model plans.
+ * default; no default, or one not offerable on this install → null: the answer
+ * model plans. An OpenRouter model missing from OpenRouter's own list counts as
+ * not offerable here. Google's list decides nothing: Google routes a delisted id
+ * to its successor (gemini-3.7-flash, read 2026-12-23).
  */
 export const PLANNING_DEFAULTS = Object.freeze({
   gemini: 'gemini-3.7-flash',
   anthropic: 'claude-haiku-5-5',
-  openrouter: 'moonshotai/kimi-k2-0905',
 });
 /** → { provider, model, source: 'picked'|'moved'|'default' } | null (no offerable planning model: the answer model plans). */
 export function planningModelFor(provider, pick = undefined, defaults = PLANNING_DEFAULTS) {
   if (!isKnownProvider(provider)) return null;
+  const served = (m) => isOfferableModel(provider, m) && !(provider === 'openrouter' && catalogueAbsence(provider, m) === 'missing');
   const p = pick === undefined ? getPlanningModelPick(provider) : pick;
   if (typeof p === 'string' && p) {
-    if (isOfferableModel(provider, p)) return { provider, model: p, source: 'picked' };
-    const moved = retiredModelSuccessor(provider, p);
+    if (served(p)) return { provider, model: p, source: 'picked' };
+    const moved = Object.hasOwn(RETIRED_MODELS, p) && RETIRED_MODELS[p].choosesPages === false ? null : retiredModelSuccessor(provider, p);
     if (moved) return { provider, model: moved, source: 'moved' };
   }
   // `defaults`: the table (a suite passes another to prove a default that is not offerable here is never returned)
   const d = defaults && Object.hasOwn(defaults, provider) ? defaults[provider] : null;
-  return d && isOfferableModel(provider, d) ? { provider, model: d, source: 'default' } : null;
+  return d && served(d) ? { provider, model: d, source: 'default' } : null;
 }
 
 /**
@@ -1915,13 +1925,11 @@ export function isLightAnswerModel(modelId) {
  *                                  every configuration ($1.50/$7.50 per 1M).
  *   anthropic  claude-sonnet-5-5 — the current Sonnet-class model, the newest
  *                                  at its price ($2/$10 per 1M).
- *   openrouter moonshotai/kimi-k2-0905 — a mid-tier model measured with no
- *                                  hidden reasoning in 9 of 9 runs ($0.60/$2.50).
+ *   openrouter none              — no model there was measured answering.
  */
 export const RECOMMENDED_ASK_MODELS = Object.freeze({
   gemini: 'gemini-3.7-flash',
   anthropic: 'claude-sonnet-5-5',
-  openrouter: 'moonshotai/kimi-k2-0905',
 });
 /** The recommended Ask model of a provider when this install can offer it, else null. */
 export function recommendedAskModelFor(provider) {
@@ -1989,6 +1997,16 @@ export function migrateRetiredModelSelections(now = new Date()) {
       if (!to) continue;
       setSelectedModel(provider, to);
       notes.push({ lane: 'build', provider, from, to, at: now.toISOString(), text: retirementNoteText(from, to, 'build') });
+    }
+    // A page-choosing pick with no measured successor: cleared, the Ask model chooses.
+    for (const provider of KNOWN_PROVIDERS) {
+      const from = getPlanningModelPick(provider);
+      const r = typeof from === 'string' && Object.hasOwn(RETIRED_MODELS, from) ? RETIRED_MODELS[from] : null;
+      if (!r || r.provider !== provider || r.choosesPages !== false) continue;
+      setPlanningModelPick(provider, null);
+      notes.push({ lane: 'planning', provider, from, to: 'ask-model', at: now.toISOString(),
+        text: `${providerDisplayName(provider)} no longer offers ${r.label}, your pick for choosing the pages Ask reads. ` +
+          'Your Ask model chooses them now, at its own price: the price on the Ask button includes it.' });
     }
     // A user on the DEFAULT (no stored pick) whose default moved: one note, once.
     let acks = {};
@@ -2064,7 +2082,6 @@ const MEASURED_LATENCY_MS = Object.freeze({
   // ── Offered for the build lane ──
   'upstage/solar-pro4': 48000,          // 18 usable runs, 24-88s
   'z-ai/glm-5.3-flash': 188000,         // 8 usable of 9; the entry's own note states median 188s
-  'moonshotai/kimi-k2-0905': 33000,     // 9 usable runs, 25-43s plus one 467s runaway
   // ── MEASURED AND REFUSED for the build lane; still pickable for chat ──
   // Every one of these was probed with the identical prompt and turned down for
   // a reason recorded beside OFFERABLE_MODELS.openrouter. None of those reasons
@@ -3087,29 +3104,8 @@ export const OFFERABLE_MODELS = Object.freeze({
         'the answer. ⚠ Its price tripled on 2026-09-16 without the id changing, so it is no ' +
         'longer the affordability pick: GLM 5.3 Flash costs less.',
     }),
-    defineOfferableModel('openrouter', {
-      id: 'moonshotai/kimi-k2-0905',
-      label: 'Kimi K2 0905',
-      contextLength: 262144,
-      maxOutput: 100352,
-      thinks: false, jsonRaw: false, tokenizerFactor: 1.022,
-      suitability: 'caution',
-      outlinePagesLow: 21, outlinePagesHigh: 44, outlinePagesMedian: 30,
-      cautionReason:
-        'Runs away about once in nine documents, planning hundreds of pages instead of ~30.',
-      note:
-        'The widest outlines measured on OpenRouter — 21-44 pages, median 30, against the pinned ' +
-        'default\'s median 25 on the byte-identical prompt — with no hidden reasoning tokens in any ' +
-        'of 9 runs and 25-43 second latency. All 9 were usable: 8 parsed as raw JSON and 1 needed ' +
-        'jsonrepair. ⚠ THAT ONE REPAIRED RUN IS THE REASON THIS IS FLAGGED, and it is not an ' +
-        'ordinary repair. It ran away: it consumed the ENTIRE 24,576-token output budget ' +
-        '(finishReason "length"), took 467 seconds instead of ~30, planned 903 pages instead of ~30, ' +
-        'and cost $0.107 against ~$0.048 for a normal run. jsonrepair salvaged the truncated JSON so ' +
-        'nothing was lost, but a 903-page plan is a generation defect and adding the source would try to write ' +
-        'it. Budget for that happening about once in nine documents. Also the dearest OpenRouter ' +
-        'model offered for building a wiki. Its price at least cannot surprise you: it has ' +
-        'exactly one endpoint.',
-    }),
+    // ── REMOVED 2026-12-23: `moonshotai/kimi-k2-0905` ─────────────────────────
+    // Left OpenRouter's public list; its endpoints page answers 404. See RETIRED_MODELS.
   ]),
 });
 
@@ -5462,6 +5458,7 @@ export async function generateText(systemPrompt, userPrompt, maxTokens = 8192, r
     // Fix round R3: 'limited' or null (thinkingParamsFor). Null for every
     // caller that does not ask, and then no request changes by a byte.
     thinking: opts?.thinking === 'limited' ? 'limited' : null,
+    noFallback: opts?.noFallback === true,
   };
   const signal = callOpts.signal;
 
@@ -5593,6 +5590,11 @@ function isModelNotFound(err) {
   if (msg.includes('not_found_error') && msg.includes('model')) return true;
   if (msg.includes('model') && msg.includes('does not exist')) return true;
   return false;
+}
+
+/** Did the provider say it does not know (or no longer serves) this model? */
+export function isModelUnknownError(err) {
+  return !!err && (err.curatorModelGone === true || isModelNotFound(err));
 }
 
 /**
@@ -6567,7 +6569,8 @@ async function callLLM(systemPrompt, userPrompt, maxTokens, responseFormat, prov
   // claude-sonnet-5) would otherwise be retried against its own 404 before the
   // walk moved on. A no-op for the default path — no chain contains its own
   // provider's default (asserted in test-chat-model.js §9).
-  const chain = [...new Set([model, ...fallbackRungsFor(provider, model)])];
+  // opts.noFallback: the caller has its own second model (Ask's page choice), so no rung answers.
+  const chain = opts.noFallback === true ? [model] : [...new Set([model, ...fallbackRungsFor(provider, model)])];
   let lastErr = null;
 
   for (let i = 0; i < chain.length; i++) {

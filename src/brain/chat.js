@@ -3531,6 +3531,8 @@ async function runPlanner(t, opts) {
         signal: opts.signal,
         ...(cachePrefixChars > 0 ? { cachePrefixChars } : {}),
         ...(tr.thinking ? { thinking: tr.thinking } : {}),
+        // A page-choosing model the provider no longer knows: the person's Ask model is the second try, never a fallback rung.
+        ...(tr.role === 'planning' && tries.length > 1 ? { noFallback: true } : {}),
         // Step 1's OWN usage, never summed with the answer's: a tiered model is
         // priced per call (priceUsageUsd with calls: 1 for each).
         onUsage: (u) => {
@@ -3546,7 +3548,7 @@ async function runPlanner(t, opts) {
         if (first && first.priced && err && typeof err === 'object' && !err.spent) { try { err.spent = { plan: first.priced }; } catch { /* frozen */ } }
         throw err;
       }
-      failed = isOutputTokenLimitError(err) ? 'max-tokens' : 'provider';
+      failed = isOutputTokenLimitError(err) ? 'max-tokens' : typeof llmModule.isModelUnknownError === 'function' && llmModule.isModelUnknownError(err) ? 'gone' : 'provider';
     }
     const priced = usage ? await priceServedAnswer(model, usage) : null;
     let parsed = null;

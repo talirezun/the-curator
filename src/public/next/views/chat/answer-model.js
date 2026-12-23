@@ -225,6 +225,7 @@ function barsOf(read) {
 const PLAN_HOWS = ['planner', 'fallback', 'small-wiki', 'date'];
 const PLAN_FAILED_WORDS = Object.freeze({
   provider: 'the AI call failed',
+  gone: 'its provider no longer offers it',
   'max-tokens': 'the reply was cut off',
   'bad-reply': 'the reply could not be read',
   empty: 'it chose no page',

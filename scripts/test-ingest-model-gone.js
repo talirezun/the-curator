@@ -72,9 +72,9 @@ const FINGERPRINT_BEFORE = fingerprint();
 // v3.72.1: the pinned-and-withdrawn id. It was `minimax/minimax-m3:free`, the
 // real case, until OpenRouter's withdrawal was acted on and the id left the
 // table (2026-09-25). What this suite needs is a SHIPPED build-lane id the
-// fixture listings leave out; Kimi K2 0905 is one, and neither listing below
-// names it.
-const WITHDRAWN = 'moonshotai/kimi-k2-0905';
+// fixture listings leave out; GLM 5.3 Flash is one, and neither listing below
+// names it. (It was Kimi K2 0905 until that one really left, 2026-12-23.)
+const WITHDRAWN = 'z-ai/glm-5.3-flash';
 const FAKE_KEY = ['sk', 'or', 'v1', 'B'.repeat(40)].join('-');
 writeFileSync(path.join(TMP_USER, '.curator-config.json'), JSON.stringify({
   openrouterApiKey: FAKE_KEY,
