@@ -942,6 +942,10 @@ export function openRouterRecordToSpec(record) {
       // nobody published. `created` is seconds; see the block above.
       ...(created !== null ? { createdUnixSec: created } : {}),
       ...(contextLength !== null ? { contextLength } : {}),
+      // v4.24.0: the maker's dated version, and whether it writes text and nothing else.
+      ...(typeof record.canonical_slug === 'string' && record.canonical_slug ? { canonicalSlug: record.canonical_slug } : {}),
+      ...(record.architecture && Array.isArray(record.architecture.output_modalities)
+        ? { textOnly: record.architecture.output_modalities.length === 1 && record.architecture.output_modalities[0] === 'text' } : {}),
       ...(free ? { free: true } : { price }),
       ...(tiered ? { tiered: true } : {}),
       // ⚠ The `free` clause used to read "a request cap applies and rises once
@@ -1033,7 +1037,22 @@ export function buildOpenRouterCatalogue(records, opts = {}) {
     );
   }
 
-  const eligibleIds = new Set();
+  // v4.24.0: a model that only ENDS SOON still answers, so whoever uses it keeps it until then
+  // (the chooser hides it and says the date). And every model left out keeps its name and the
+  // rule that left it out, so a search by name can say why.
+  const endsOn = {};
+  const dropped = {};
+  const byId = new Map(list.filter((r) => r && typeof r.id === 'string').map((r) => [r.id, r]));
+  for (const ev of Array.isArray(report.rejected) ? report.rejected : []) {
+    if (!ev || typeof ev.id !== 'string' || !ev.id) continue;
+    const rec = byId.get(ev.id) || {};
+    const rules = [...new Set((ev.reasons || []).map((r) => r && r.rule))];
+    if (rules.length === 1 && rules[0] === 'not_expiring' && Date.parse(rec.expiration_date) > Date.now()) { endsOn[ev.id] = String(rec.expiration_date).slice(0, 10); continue; }
+    dropped[ev.id] = { label: typeof rec.name === 'string' ? rec.name : ev.id, rule: rules[0] || 'json_mode' };
+  }
+
+  const eligibleIds = new Set(Object.keys(endsOn));
+  const eligibleCount = report.eligible.length;
   for (const ev of report.eligible) {
     if (ev && typeof ev.id === 'string' && ev.id.length > 0) eligibleIds.add(ev.id);
   }
@@ -1088,8 +1107,10 @@ export function buildOpenRouterCatalogue(records, opts = {}) {
 
   return {
     total: Number.isFinite(report.total) ? report.total : list.length,
-    eligible: eligibleIds.size,
+    eligible: eligibleCount,
     specs,
+    endsOn,
+    dropped,
     funnel,
     clockSupplied,
     mapperRefused: mapperRefusals.length,
@@ -1214,7 +1235,7 @@ export class OpenRouterAdapter {
    * on a `:free` id is not automatically a retired model, and a future
    * catalogue-pruning job must not treat it as one.
    */
-  _buildBody({ model, systemPrompt, userPrompt, maxTokens, responseFormat, stream = false }) {
+  _buildBody({ model, systemPrompt, userPrompt, maxTokens, responseFormat, stream = false, limits = null }) {
     const messages = [];
     if (typeof systemPrompt === 'string' && systemPrompt.length > 0) {
       messages.push({ role: 'system', content: systemPrompt });
@@ -1226,6 +1247,13 @@ export class OpenRouterAdapter {
       messages,
       provider: { allow_fallbacks: false, require_parameters: true },
     };
+    // v4.24.0: THE PRICE SHOWN IS THE CEILING. OpenRouter runs no call when no host is at or
+    // under it (dollars per million tokens), so a dearer host is a failed call, never a dearer bill.
+    if (limits && limits.maxPrice && limits.maxPrice.input > 0 && limits.maxPrice.output > 0) {
+      body.provider.max_price = { prompt: limits.maxPrice.input, completion: limits.maxPrice.output };
+    }
+    // Only hosts on the no-storage list, for a model that has one.
+    if (limits && limits.noStorage === true) { body.provider.zdr = true; body.provider.data_collection = 'deny'; }
     if (Number.isFinite(maxTokens) && maxTokens > 0) body.max_tokens = maxTokens;
     if (responseFormat === 'json') body.response_format = { type: 'json_object' };
     // The key is added ONLY when streaming is asked for, so a non-streaming body
@@ -1291,7 +1319,7 @@ export class OpenRouterAdapter {
    * parser keyed on the key existing rather than on the string being non-empty
    * would emit ~110 empty content deltas before the answer began.
    */
-  async createChatCompletion({ model, systemPrompt, userPrompt, maxTokens, responseFormat = 'text', signal = null, stream = false, onDelta = null }) {
+  async createChatCompletion({ model, systemPrompt, userPrompt, maxTokens, responseFormat = 'text', signal = null, stream = false, onDelta = null, limits = null }) {
     if (typeof model !== 'string' || model.length === 0) {
       throw new OpenRouterError('OPENROUTER_CONFIG', 'OpenRouter: a non-empty model id is required');
     }
@@ -1329,7 +1357,7 @@ export class OpenRouterAdapter {
         res = await this._fetch(`${this.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: this._headers(),
-          body: JSON.stringify(this._buildBody({ model, systemPrompt, userPrompt, maxTokens, responseFormat, stream: streaming })),
+          body: JSON.stringify(this._buildBody({ model, systemPrompt, userPrompt, maxTokens, responseFormat, stream: streaming, limits })),
           signal: link.signal,
         });
       } catch (err) {
@@ -1351,7 +1379,10 @@ export class OpenRouterAdapter {
       // the id an error can only speak in generalities on the one screen where
       // the user's next action is "pick a different model". `validateKey`'s call
       // site below passes none, and that path degrades to "this model".
-      if (!res.ok) await this._throwForStatus(res, 'chat/completions', model);
+      if (!res.ok) {
+        if (limits && (res.status === 404 || res.status === 503)) await this._throwIfOnlyOurLimits(res, model, limits, signal);
+        await this._throwForStatus(res, 'chat/completions', model);
+      }
 
       if (streaming) {
         // An HTTP error was already handled above and still arrives as an
@@ -1709,6 +1740,35 @@ export class OpenRouterAdapter {
     if (!TRANSIENT_STATUSES.has(status)) d = neutralizeRetrySignals(d);
     if (!keepsStructural404) d = neutralizeNotFoundSignals(d);
     return d.slice(0, 200);
+  }
+
+  /**
+   * v4.24.0: a call that carried our price ceiling was turned down. Is the model gone, or is
+   * no host inside our limits right now? OpenRouter documents no wording for the second case,
+   * so the words are not guessed at: its free, public endpoint list is asked. A model that
+   * still has hosts is NOT gone, and nothing walks to another model. No answer = not gone either.
+   */
+  async _throwIfOnlyOurLimits(res, model, limits, signal) {
+    let hosts = null; // null: could not be read
+    const link = linkSignals(signal, 15_000);
+    try {
+      const path = String(model).split('/').map(encodeURIComponent).join('/');
+      const r = await this._fetch(`${this.baseUrl}/models/${path}/endpoints`, { method: 'GET', headers: { Accept: 'application/json' }, signal: link.signal });
+      if (r.status === 404) hosts = 0;
+      else if (r.ok) { const b = await r.json(); const l = b && b.data && b.data.endpoints; hosts = Array.isArray(l) ? l.length : null; }
+    } catch (err) {
+      if (signal && signal.aborted) throw makeAdapterAbortError();
+    } finally { link.dispose(); }
+    if (hosts === 0) return; // really no longer served: the usual reading of the answer
+    if (res.status === 503 && hosts === null) return;
+    const shown = String(model).replace(/[\r\n]+/g, ' ').slice(0, 80);
+    const e = new OpenRouterError('OPENROUTER_PRICE_CEILING', hosts === null
+      ? `⚠ OpenRouter did not answer with "${shown}" at the price shown, and could not say why. Nothing was spent. Try again in a minute, or choose another model.`
+      : `⚠ No host offers "${shown}" at the price shown${limits.noStorage ? ' without keeping your text' : ''} right now. Nothing was spent. ` +
+        'The Curator is reading the prices again: look at the new price in a moment, or choose another model.');
+    e.curatorDeterministic = true; // no retry, and no walk to another model
+    e.httpStatus = res.status;
+    throw e;
   }
 
   async _throwForStatus(res, op, model) {

@@ -94,6 +94,7 @@ function errorBodyOf(err) {
     const u = toUserError(err, { area: 'ai', surface: 'chat' });
     if (u) return u.detail ? u : { error: u.error, code: u.code };
   }
+  if (err && err.curatorModelGone) return { error: scrubPaths(String(err.message)), code: 'MODEL_GONE' };
   return { error: scrubPaths(String((err && err.message) || 'Unexpected error')) };
 }
 

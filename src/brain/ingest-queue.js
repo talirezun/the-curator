@@ -207,7 +207,7 @@ import {
 } from './ingest.js';
 import { hashRawSource } from './raw-store.js';
 import { EXISTING_FACTS_MAX_CHARS, EXISTING_FACTS_MAX_PAGES } from './existing-facts.js';
-import { getProviderInfo, answeringModel, getModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall, cacheRatesFor } from './llm.js';
+import { getProviderInfo, answeringModel, getModelPrice, resolveModelPrice, isFreeModel, isAbortError, isOfferableModel, catalogueAbsence, makeModelGoneError, priceUsageUsd, priceUsageTotalsUsd, estimateCallRates, tokenizerFactorOf, thinkingTokensPerCall, cacheRatesFor } from './llm.js';
 import { scanWiki } from './health.js';
 
 const { buildPrompt, buildOutlinePrompt, buildBatchPromptParts, TEXT_CAP } = ingestTesting;
@@ -1023,17 +1023,17 @@ function existingFactsExtraOutput(model) {
 export const EXISTING_FACTS_EXTRA_BATCHES = Math.ceil(EXISTING_FACTS_MAX_PAGES / ingestTesting.BATCH_SIZE);
 const hasPages = (promptFiles) => Boolean(promptFiles && ((promptFiles.entities || []).length || (promptFiles.concepts || []).length));
 
-function estimateOneFile({ f, promptFiles, index, today, price, model = null, keyFacts = 'off' }) {
-  const base = estimateOneFileBase({ f, promptFiles, index, today, price, model, withKeyFacts: false });
+function estimateOneFile({ f, promptFiles, index, today, price, model = null, keyFacts = 'off', atMs = Date.now(), memo = null }) {
+  const base = estimateOneFileBase({ f, promptFiles, index, today, price, model, withKeyFacts: false, atMs, memo });
   if (keyFacts === 'off') return base;
-  const kf = estimateOneFileBase({ f, promptFiles, index, today, price, model, withKeyFacts: true });
+  const kf = estimateOneFileBase({ f, promptFiles, index, today, price, model, withKeyFacts: true, atMs, memo });
   if (keyFacts === 'on') return kf;
   // 'maybe': the cheap bound assumes prose, the dear one a data source.
   // Token counts stay the prose figures (what most sources bill); only the dear bound carries the allowance.
   return { ...base, usdHigh: kf.usdHigh, keyFactsMaybe: true };
 }
 
-function estimateOneFileBase({ f, promptFiles, index, today, price, model = null, withKeyFacts = false }) {
+function estimateOneFileBase({ f, promptFiles, index, today, price, model = null, withKeyFacts = false, atMs = Date.now(), memo = null }) {
   // Size-based proxy for extracted text length — /estimate takes metadata
   // only (no file bytes, per the HTTP contract), so no real extraction
   // happens here. For .txt/.md this is close (bytes≈chars for ASCII-heavy
@@ -1062,6 +1062,8 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
   const extraBatches = factsChars && mode === 'multi-phase' ? EXISTING_FACTS_EXTRA_BATCHES : 0;
   const numBatches = counts.numBatches + extraBatches;
   const totalCalls = counts.totalCalls + extraBatches;
+  // `memo`: one article priced on many models has one set of prompts; only their LENGTH is used.
+  const lengthOf = (key, make) => { if (!memo) return make(); if (!memo.has(key)) memo.set(key, make()); return memo.get(key); };
   const syntheticText = 'x'.repeat(chars);
   const placeholderSummaryPath = 'summaries/estimate-placeholder.md';
 
@@ -1070,19 +1072,19 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
   // depends on each call's prompt) can be quoted per call — see below.
   let callChars;
   if (mode === 'single-pass') {
-    const prompt = buildPrompt(today, index, promptFiles, f.name, syntheticText, false, false, placeholderSummaryPath);
-    promptChars = prompt.length + (withKeyFacts ? KEY_FACTS_RULE.length + 2 + factsChars : 0);
+    const promptLength = lengthOf('single', () => buildPrompt(today, index, promptFiles, f.name, syntheticText, false, false, placeholderSummaryPath).length);
+    promptChars = promptLength + (withKeyFacts ? KEY_FACTS_RULE.length + 2 + factsChars : 0);
     callChars = [promptChars];
   } else {
-    const outline = buildOutlinePrompt(today, index, promptFiles, f.name, syntheticText, false, placeholderSummaryPath);
+    const outlineLength = lengthOf('outline', () => buildOutlinePrompt(today, index, promptFiles, f.name, syntheticText, false, placeholderSummaryPath).length);
     // pageBatch=[] and allOutlinePages=[] slightly UNDER-count the small
     // per-page listing in the suffix (a handful of short slugs, at most a
     // few hundred chars) — negligible next to the 80k-char source + 100k+
     // char inventory this prefix already carries. Documented, not silent.
-    const batchParts = buildBatchPromptParts(today, f.name, syntheticText, [], promptFiles, []);
-    const batchChars = batchParts.prefix.length + batchParts.suffix.length + (withKeyFacts ? KEY_FACTS_RULE.length + 2 + factsChars : 0);
+    const batchLength = lengthOf('batch', () => { const b = buildBatchPromptParts(today, f.name, syntheticText, [], promptFiles, []); return b.prefix.length + b.suffix.length; });
+    const batchChars = batchLength + (withKeyFacts ? KEY_FACTS_RULE.length + 2 + factsChars : 0);
     // The outline gets only the pages' names (a line of paths), well within the same allowance.
-    const outlineChars = outline.length + (withKeyFacts ? factsChars : 0);
+    const outlineChars = outlineLength + (withKeyFacts ? factsChars : 0);
     callChars = [...(fillBatches ? [] : [outlineChars]), ...Array(numBatches).fill(batchChars)];
     promptChars = callChars.reduce((n, c) => n + c, 0);
   }
@@ -1110,12 +1112,12 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
     const inTok = (promptChars / CHARS_PER_TOKEN) * factor;
     const outTok = perCallOut + extraOut;
     const callUsd = (m, p) => {
-      const r = m && estimateCallRates(m, promptChars, CHARS_PER_TOKEN)?.tiered ? estimateCallRates(m, promptChars, CHARS_PER_TOKEN) : p;
+      const r = m && estimateCallRates(m, promptChars, CHARS_PER_TOKEN, atMs)?.tiered ? estimateCallRates(m, promptChars, CHARS_PER_TOKEN, atMs) : p;
       return r ? (inTok / 1e6) * r.input + (outTok / 1e6) * r.output : 0;
     };
     retryHigh += callUsd(model, price);
     if (/^gemini/.test(String(model || '')) && model !== FOLLOWUP_RETRY_MODEL) {
-      const p2 = getModelPrice(FOLLOWUP_RETRY_MODEL);
+      const p2 = resolveModelPrice(FOLLOWUP_RETRY_MODEL, atMs);
       retryHigh += Math.max(callUsd(FOLLOWUP_RETRY_MODEL, p2), 0);
     }
   }
@@ -1126,7 +1128,7 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
   // for it. Not planned, so in the dear bound only.
   if (mode === 'multi-phase') {
     const chars = callChars[callChars.length - 1];
-    const r = (model && estimateCallRates(model, chars, CHARS_PER_TOKEN)) || price;
+    const r = (model && estimateCallRates(model, chars, CHARS_PER_TOKEN, atMs)) || price;
     // Two tries a page at most, so a few pages cannot use all five.
     const single = fillBatches ? Math.min(LEFT_OUT_MAX_CALLS, 2 * f.fill) : LEFT_OUT_MAX_CALLS;
     retryHigh += single * (((chars / CHARS_PER_TOKEN) * factor / 1e6) * r.input + (onePageOutputTokens(model) / 1e6) * r.output);
@@ -1142,16 +1144,16 @@ function estimateOneFileBase({ f, promptFiles, index, today, price, model = null
   // fallback share are built from, so it must not quote the cheap tier for a
   // call that may bill the dear one. Flat models never enter this branch, and
   // their arithmetic below is byte-for-byte what it was.
-  if (model && estimateCallRates(model, 0, CHARS_PER_TOKEN)?.tiered) {
+  if (model && estimateCallRates(model, 0, CHARS_PER_TOKEN, atMs)?.tiered) {
     let high = 0, rawIn = 0;
     // The dollars and the tier come from one token figure.
     for (const chars of callChars) {
-      const r = estimateCallRates(model, chars, CHARS_PER_TOKEN);
+      const r = estimateCallRates(model, chars, CHARS_PER_TOKEN, atMs);
       const inTok = (chars / CHARS_PER_TOKEN) * factor;
       rawIn += (inTok / 1e6) * r.input;
       high += (inTok / 1e6) * r.input + (perCallOut / 1e6) * r.output;
     }
-    if (extraOut) high += (extraOut / 1e6) * estimateCallRates(model, callChars[0], CHARS_PER_TOKEN).output;
+    if (extraOut) high += (extraOut / 1e6) * estimateCallRates(model, callChars[0], CHARS_PER_TOKEN, atMs).output;
     const low = Math.max(0, high - rawIn * cachingSavingsFraction(totalCalls));
     return { name: f.name, chars, mode, totalCalls, inputTokens, outputTokens, usdLow: low, usdHigh: high + retryHigh };
   }
@@ -1307,6 +1309,34 @@ function buildBasisLede({ sizeMultiplier }) {
  */
 export function largestFirst(a, b) {
   return (b.size || 0) - (a.size || 0);
+}
+
+/** A typical article (20 KB), the size every "an article" price is worked out for. */
+export const TYPICAL_ARTICLE_BYTES = 20 * 1024;
+
+/**
+ * What one typical article would cost at most on each model, in this wiki, at a given moment
+ * (v4.24.0: the one price of the model chooser). The same arithmetic as the estimate before a
+ * run; the wiki is read once for all models. → (model, atMs) => USD | null (free or unpriced).
+ */
+export async function typicalArticleCosts(domain) {
+  let index = '';
+  let promptFiles = { entities: [], concepts: [] };
+  if (domain) {
+    const wikiDir = wikiPath(domain);
+    const names = (d) => readdir(path.join(wikiDir, d)).then((l) => l.filter((x) => x.endsWith('.md'))).catch(() => []);
+    promptFiles = capExistingFilesForPrompt({ entities: await names('entities'), concepts: await names('concepts') }, '').files;
+    index = await readIndex(domain).catch(() => '');
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const memo = new Map();
+  return (model, atMs = Date.now()) => {
+    if (isFreeModel(model)) return null;
+    const price = resolveModelPrice(model, atMs);
+    if (!price) return null;
+    const e = estimateOneFile({ f: { name: 'a-typical-article.md', size: TYPICAL_ARTICLE_BYTES }, promptFiles, index, today, price, model, keyFacts: 'maybe', atMs, memo });
+    return Number.isFinite(e.usdHigh) ? e.usdHigh : null;
+  };
 }
 
 const SHA256_RE = /^[0-9a-f]{64}$/;

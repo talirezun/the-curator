@@ -6,7 +6,8 @@ import { promisify } from 'util';
 import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
-import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
+import { TEST_RUN, moneyWords } from '../brain/model-choice.js';
+import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 import { getDomainsDir } from '../brain/config.js';
 import { listOtherInstances, instanceIdentity } from '../brain/instance-probe.js';
@@ -829,6 +830,15 @@ function retiredModelMap() {
   return retired;
 }
 
+/** Retired models whose successor is dearer: { id: { provider, label } }. */
+function goneModelMap() {
+  const out = {};
+  for (const [id, r] of Object.entries(llmModule.RETIRED_MODELS || {})) {
+    if (llmModule.retiredModelSuccessor(r.provider, id) === null) out[id] = { provider: r.provider, label: r.label };
+  }
+  return out;
+}
+
 router.get('/model-retirement', (_req, res) => {
   try {
     res.json({ ok: true, retired: retiredModelMap(), notes: getModelMigrationNotes() });
@@ -1395,6 +1405,9 @@ router.post('/pick-path', (req, res) => pickPathHandler(req, res));
 // ── API Keys ────────────────────────────────────────────────────────────────
 
 /** Mask an API key: show only last 4 chars */
+/** Where a new person with only an Anthropic key starts (v4.24.0). */
+const NEW_ANTHROPIC_MODEL = 'claude-haiku-5-5';
+
 function maskKey(key) {
   if (!key || key.length < 8) return key ? '••••' : '';
   return '••••••••' + key.slice(-4);
@@ -2029,6 +2042,8 @@ router.get('/api-keys', (_req, res) => {
     // forward before it resolves it. Not key-gated: it names no offer, only a
     // mapping between ids the app no longer offers and ones it does.
     retiredModels: retiredModelMap(),
+    // v4.24.0: taken away, and the next one costs more: nobody is moved, Ask stops and asks.
+    goneModels: goneModelMap(),
     // Fix round R3 (2026-12-08), ADDITIVE: the PLANNING model per keyed
     // provider — the model Ask's step 1 ("choosing pages") runs on when the
     // answer is on that provider (llm.js planningModelFor): { model, source:
@@ -2373,8 +2388,15 @@ router.post('/api-keys', guardConcurrent('save API keys'), (req, res) => {
     // providerCanBuild is INJECTED, not computed in brain/config.js — that file
     // may not import llm.js (standing no-cycle invariant), and WITHOUT this
     // argument setApiKeys activates NOTHING by design. Never drop it.
+    // v4.24.0 (owner, decision 9): a NEW person whose only key is Anthropic's starts with Haiku 5.5.
+    // New = no key was saved here before. Everybody else keeps what they have and sees a suggestion.
+    const before = getApiKeys();
+    const isNew = !before.geminiApiKey && !before.anthropicApiKey && !before.openrouterApiKey;
     const { skippedActivation, activationDeferred, activationPolicy } =
       setApiKeys(update, { canActivate: providerCanBuild });
+    const after = getApiKeys();
+    if (isNew && after.anthropicApiKey && !after.geminiApiKey && !after.openrouterApiKey && !getSelectedModel('anthropic')
+        && llmModule.isBuildLaneModel('anthropic', NEW_ANTHROPIC_MODEL)) setSelectedModel('anthropic', NEW_ANTHROPIC_MODEL);
     let provider = null;
     try { provider = getProviderInfo(); } catch {}
     res.json({
@@ -2722,36 +2744,9 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
 function planningFacts(provider) {
   try {
     const r = typeof llmModule.planningModelFor === 'function' ? llmModule.planningModelFor(provider) : null;
-    const picked = getPlanningModelPick(provider);
-    return r ? { model: r.model, source: r.source, picked } : { model: null, source: 'answer', picked };
+    return r ? { model: r.model, source: r.source } : { model: null, source: 'answer' };
   } catch { return null; }
 }
-
-/**
- * POST /api/config/api-keys/planning-model { provider, model } — Pro's pick of
- * the model that chooses Ask's pages on that provider (fix round R3). Absent /
- * empty / null clears it (back to the provider's planning default). Same gates
- * as the chat lane: a key saved in Settings, an offerable id (any lane: planning
- * builds nothing). Never echoes the caller's string.
- */
-router.post('/api-keys/planning-model', guardConcurrent('change the planning model'), (req, res) => {
-  const { provider, model } = req.body || {};
-  if (!knownProvider(provider)) return badProvider(res);
-  const clearing = model === undefined || model === null || model === '';
-  if (!clearing && typeof model !== 'string') return res.status(400).json({ error: 'model must be a string' });
-  try {
-    const keys = getApiKeys();
-    const field = { gemini: 'geminiApiKey', anthropic: 'anthropicApiKey', openrouter: 'openrouterApiKey' }[provider];
-    if (!keys[field]) return res.status(400).json({ error: `No ${provider} key is saved in Settings — connect one before choosing a model for it.` });
-    if (!clearing && !llmModule.isOfferableModel(provider, model)) {
-      return res.status(400).json({ error: `That model is not available for ${provider}. Pick one from the list in Settings.` });
-    }
-    setPlanningModelPick(provider, clearing ? null : model);
-    return res.json({ ok: true, provider, planning: planningFacts(provider) });
-  } catch (err) {
-    return res.status(err && err.code === 'config_unreadable' ? 409 : 500).json({ error: err && err.message ? String(err.message).slice(0, 300) : 'Could not save the planning model.' });
-  }
-});
 
 router.post('/api-keys/build-model', guardConcurrent('change the AI model'), (req, res) => {
   const { provider, model } = req.body || {};
@@ -3376,7 +3371,9 @@ export function storeQualification(record) {
       };
     }
   }
-  return llmModule.recordLocalQualification(record);
+  // v4.24.0: a test belongs to the maker's version it ran on (isLocallyQualified compares it).
+  const facts = typeof llmModule.openRouterFacts === 'function' ? llmModule.openRouterFacts(record && record.modelId) : null;
+  return llmModule.recordLocalQualification(facts && facts.version ? { ...record, version: facts.version } : record);
 }
 
 /**
@@ -3419,9 +3416,13 @@ router.get('/openrouter/qualify/estimate', async (req, res) => {
     ? llmModule.getModelPrice(pre.modelId) : null;
 
   const estimate = estimateQualification({ prompt, runs, modelId: pre.modelId, isFree, price });
+  // v4.24.0: the figure on the button. What comes back is not known, so it is counted at what the tested models sent (model-choice.js).
+  const usdAbout = price ? (estimate.totalInputTokens * price.input + runs * TEST_RUN.outputTokens * price.output) / 1e6 : null;
   res.json({
     ok: true,
     ...estimate,
+    usdAbout,
+    priceWords: usdAbout === null ? null : 'about ' + moneyWords(usdAbout),
     domain: pre.domain,
     sourceName: prompt.sourceName,
     indexChars: prompt.indexChars,

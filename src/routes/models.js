@@ -1,0 +1,61 @@
+import { Router } from 'express';
+import { modelChoices, dayWords } from '../brain/model-choice.js';
+import { typicalArticleCosts } from '../brain/ingest-queue.js';
+import { domainNeedsPlanning } from '../brain/chat-cards.js';
+import { listDomains, wikiPath } from '../brain/files.js';
+import { getOpenRouterCatalogueMeta } from '../brain/llm.js';
+import { scrubPaths } from '../brain/scrub-paths.js';
+import { readdir } from 'fs/promises';
+import path from 'path';
+
+// The one list of models (v4.24.0). Reads only: choosing goes through the routes that
+// already guard it (POST /api/config/api-keys/build-model; Ask's pick lives in the browser).
+const router = Router();
+
+/** The domain a price is worked out for: the one asked for, else the largest (the dearest: "up to"). */
+async function priceDomain(asked) {
+  const all = await listDomains();
+  if (typeof asked === 'string' && all.includes(asked)) return asked;
+  let best = null; let most = -1;
+  for (const d of all) {
+    if (d.startsWith('shared-')) continue;
+    let n = 0;
+    for (const f of ['entities', 'concepts']) n += await readdir(path.join(wikiPath(d), f)).then((l) => l.length, () => 0);
+    if (n > most) { most = n; best = d; }
+  }
+  return best;
+}
+
+// Reading a large wiki's page names for every open of the list is waste: kept for half a minute.
+let kept = null; // { key, at, value }
+async function pricing(asked) {
+  const domain = await priceDomain(asked);
+  if (kept && kept.key === domain && Date.now() - kept.at < 30_000) return kept.value;
+  const value = { domain, article: await typicalArticleCosts(domain), planned: domain ? await domainNeedsPlanning(domain) : false };
+  kept = { key: domain, at: Date.now(), value };
+  if (kept) setTimeout(() => { if (kept && Date.now() - kept.at >= 30_000) kept = null; }, 31_000).unref();
+  return value;
+}
+
+function askPick(q) {
+  const raw = typeof q === 'string' ? q : '';
+  const cut = raw.indexOf('|');
+  if (cut <= 0) return null;
+  const provider = raw.slice(0, cut); const id = raw.slice(cut + 1);
+  return ['gemini', 'anthropic', 'openrouter'].includes(provider) && /^[\w.:~/-]{1,160}$/.test(id) ? { provider, id } : null;
+}
+
+router.get('/', async (req, res) => {
+  try {
+    const job = req.query.job === 'ask' || req.query.job === 'build' ? req.query.job : null;
+    const p = await pricing(req.query.domain);
+    const out = modelChoices({ job, ask: askPick(req.query.ask), domain: p.domain, planned: p.planned, article: p.article, list: job !== null });
+    const meta = getOpenRouterCatalogueMeta();
+    if (job && out[job].round) out[job].round = { ...out[job].round, day: dayWords(out[job].round.date) };
+    res.json({ ok: true, ...out, openrouterList: out.connected.includes('openrouter') ? { readAt: meta.syncedAt, stale: meta.stale } : null });
+  } catch (err) {
+    res.status(500).json({ error: `The models could not be read: ${scrubPaths(String((err && err.message) || err))}` });
+  }
+});
+
+export default router;

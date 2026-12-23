@@ -3351,6 +3351,20 @@ export async function saveConversationViews(domain, id, views) {
  * (Select and ask, CN-24.5: "the plan is the send"). Reads only; no model call,
  * no write. Returns null for an empty wiki (the send answers that itself).
  */
+/**
+ * v4.24.0 (owner, decision 8): the model of this question was taken away and nothing the same price
+ * or cheaper follows it. Said BEFORE anything is sent: the page-choosing step would already cost.
+ */
+function refuseGoneModel(opts, chatProvider, chatModel) {
+  if (typeof llmModule.modelNeedsAnswer !== 'function') return;
+  if (typeof opts.model === 'string' && savedChatKey(opts.provider) && llmModule.modelNeedsAnswer(opts.provider, opts.model)) {
+    throw llmModule.makeModelGoneError(opts.provider, opts.model);
+  }
+  let info = null;
+  try { info = llmModule.getProviderInfo(chatProvider, chatModel); } catch { return; }
+  if (llmModule.modelNeedsAnswer(info.provider, info.model)) throw llmModule.makeModelGoneError(info.provider, info.model);
+}
+
 async function loadTurn(domain, conversationId, userMessage, opts = {}) {
   const responseStyle = normalizeResponseStyle(opts.responseStyle);
   // ORDER IS LOAD-BEARING: the MODEL is resolved first and handed to the
@@ -3361,6 +3375,7 @@ async function loadTurn(domain, conversationId, userMessage, opts = {}) {
   // picked. Same mis-bill, one layer down.
   const chatModel = normalizeChatModel(opts.provider, opts.model); // null → provider default model
   const chatProvider = normalizeChatProvider(opts.provider, chatModel); // null → global active provider
+  refuseGoneModel(opts, chatProvider, chatModel);
   const schema = await readSchema(domain);
   const pages = await readWikiPages(domain);
 

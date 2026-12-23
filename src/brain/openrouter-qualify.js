@@ -120,7 +120,7 @@ import { OpenRouterAdapter, redactOpenRouterSecrets } from './openrouter-adapter
 // decisive: this module imports ingest.js, and ingest.js imports llm.js, so
 // defining the predicate here and importing it there would close a module cycle.
 // Re-exported below so callers have a single name for it.
-import { QUALIFY_MIN_RUNS, isPassingRecord } from './llm.js';
+import { QUALIFY_MIN_RUNS, isPassingRecord, openRouterCallLimits } from './llm.js';
 
 const { buildOutlinePrompt, usablePageArray, MULTI_PHASE_OUTLINE_TOKENS, TEXT_CAP } = ingestTesting;
 
@@ -786,7 +786,8 @@ function defaultCallModel(apiKey, timeoutMs) {
   const adapter = new OpenRouterAdapter(
     Number.isFinite(timeoutMs) ? { apiKey, timeoutMs } : { apiKey },
   );
-  return args => adapter.createChatCompletion(args);
+  // v4.24.0: the test runs under the price shown and on the no-storage hosts, like every other call.
+  return args => adapter.createChatCompletion({ ...args, limits: openRouterCallLimits(args.model) });
 }
 
 /**
