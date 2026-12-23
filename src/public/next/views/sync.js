@@ -1399,6 +1399,17 @@ function noteAge(at, now) {
 // ── v4.13.0 (N-5, CONTRACT §1.7, §6-4): THE AUTOMATIC-BACKUP SWITCH ─────
 // One place — the Connection drawer, both modes. GET /api/sync/auto when the
 // drawer opens (the status reading's `auto` draws it at once), PUT on a press.
+let pendingDrawer = false;
+/** v4.24.0 (back from v4.22.0): Home's picture of the computers opens Backup with its connection up, once the page has
+ *  its status (≤ 5 s); a Backup that is not connected shows its page. */
+export function requestBackupDrawer() { pendingDrawer = true; setTimeout(() => openPendingDrawer(0), 50); }
+function openPendingDrawer(tries) {
+  if (!pendingDrawer) return;
+  if (state && myMountToken && isCurrentMount(myMountToken) && !state.loading && state.status) {
+    pendingDrawer = false;
+    if (state.status.configured === true) openBackupDrawer('connection', myMountToken, 'syn-open-connection');
+  } else if (tries < 100) setTimeout(() => openPendingDrawer(tries + 1), 50); else pendingDrawer = false;
+}
 /** The connection drawer, with focus on its automatic-backup switch (gate 3). */
 function openAutoSwitch(token) {
   openBackupDrawer('connection', token, 'syn-open-auto');

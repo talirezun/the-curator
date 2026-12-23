@@ -5,6 +5,7 @@
 .wk-page { container-type: inline-size; container-name: work; min-width: 0; }
 .wk-page .kit-op-status { font-size: var(--text-md); }
 .wk-cols { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: var(--space-10); align-items: start; margin-top: var(--space-8); }
+.wk-who-where, .wk-moves { grid-column: 1 / -1; min-width: 0; }
 .wk-main, .wk-side { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 
 .wk-bar, .wk-picks { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
@@ -74,6 +75,10 @@
 .wk-save .kit-row-title { font-size: var(--text-md); }
 .wk-save.is-other .kit-ho-mono { background: var(--text); border-color: var(--text); color: var(--surface); }
 .wk-only { font-size: var(--text-sm); color: var(--text-3); white-space: nowrap; }
+
+.wk-saves-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.wk-saves-head .hm-sec-head, .wk-said { margin: 0; }
+.wk-said { color: var(--text-2); font: var(--type-body-sm); }
 
 /* A narrow page: what needs you comes first, as on every Home. */
 @container work (max-width: 819px) {

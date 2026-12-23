@@ -1,0 +1,207 @@
+/* views/home/pictures/pictures.css — PRO'S HOME: "How your knowledge moves" and "Who is working where" (v4.22.0's
+   drawing, back in v4.24.0). LAYOUT; markers, buttons and tiles are the kit's. Both follow their own width. */
+
+.hm-sec-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); }
+.hm-sec-bar .hm-sec-head { margin: 0; }
+.hm-presence { container-type: inline-size; min-width: 0; }
+
+/* v4.21.0 — How your knowledge moves (views/home/map.js): three places and the routes between them.
+   The map's height is fixed when wide: numbers grow, cards don't. Narrow stacks the places. */
+.hm-map-sec { margin-top: var(--space-12); container-type: inline-size; }
+.hm-map { position: relative; isolation: isolate; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); padding: var(--space-8); }
+.hm-map-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
+.hm-map-wire { fill: none; stroke: var(--text-3); stroke-width: 1.5; transition: opacity var(--dur-mid) var(--ease-out), stroke var(--dur-mid) var(--ease-out); }
+.hm-map-wire[data-state="live"] { stroke: var(--text-2); stroke-width: 2; }
+.hm-map-wire[data-state="off"] { stroke: var(--border-strong); stroke-dasharray: 4 5; }
+.hm-map-wire[data-state="need"] { stroke: var(--st-need); stroke-width: 2; }
+.hm-map.is-pointing .hm-map-wire { opacity: .2; }
+.hm-map.is-pointing .hm-map-wire.is-lit { opacity: 1; stroke: var(--accent-text); stroke-width: 2.2; }
+.hm-map-wire.is-moved { animation: hm-map-moved 1.2s var(--ease-out) 1; }
+@keyframes hm-map-moved { 0% { stroke: var(--accent-text); stroke-width: 3.5; } 100% { stroke-width: 1.5; } }
+.hm-map-grid { position: relative; z-index: 1; height: 420px; display: grid; gap: var(--space-5) var(--space-12);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 1.35fr);
+  grid-template-rows: auto minmax(0, 0.9fr) minmax(0, 0.55fr) minmax(0, 1.55fr);
+  grid-template-areas: "p1 p1 p1 p2 p3" "h m f b c" "h m f . k" "h m f s t"; align-items: center; }
+.hm-map-place { margin: 0; display: flex; gap: var(--space-3); align-items: center; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); color: var(--text-3);
+  font: var(--weight-medium) var(--text-xs)/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; min-width: 0; }
+.hm-map-place b { color: var(--text-2); font: var(--weight-medium) var(--text-sm)/1 var(--font-sans); letter-spacing: 0; text-transform: none; overflow: hidden; text-overflow: ellipsis; }
+.hm-map-p1 { grid-area: p1; } .hm-map-p2 { grid-area: p2; } .hm-map-p3 { grid-area: p3; }
+.hm-map-h { grid-area: h; } .hm-map-m { grid-area: m; } .hm-map-f { grid-area: f; align-self: stretch; display: flex; } .hm-map-b { grid-area: b; } .hm-map-k { grid-area: k; }
+.hm-map-s { grid-area: s; } .hm-map-c { grid-area: c; } .hm-map-t { grid-area: t; }
+.hm-map-slot { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; min-height: 0; }
+.hm-map-slot:empty { display: none; }
+.hm-map-folder { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-inset); min-width: 0; cursor: pointer; }
+.hm-map-path { display: flex; gap: var(--space-2); align-items: center; color: var(--text-3); font: var(--text-xs)/1.2 var(--font-mono); min-width: 0; }
+.hm-map-path span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map-node { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); min-width: 0; transition: opacity var(--dur-mid) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+.hm-map-node[role="link"] { cursor: pointer; }
+.hm-map-node[role="link"]:hover { border-color: var(--border-strong); }
+.hm-map-node:focus-visible, .hm-map-folder:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.hm-map-node[data-brain] { border-color: var(--brain-line); box-shadow: 0 0 0 3px var(--brain-tint); }
+.hm-map-node[data-off] { border-style: dashed; background: transparent; }
+.hm-map-node.is-more { padding: var(--space-2) var(--space-5); }
+.hm-map-node.is-more .hm-map-tile { display: none; }
+.hm-map-node.is-more .hm-map-title { font-weight: var(--weight-medium); color: var(--text-2); }
+.hm-map-head { display: flex; gap: var(--space-4); align-items: flex-start; min-width: 0; }
+.hm-map-tile { flex: none; width: 26px; height: 26px; border-radius: var(--radius-md); display: grid; place-items: center; background: var(--surface-active); color: var(--text-2); }
+.hm-map-node[data-brain] .hm-map-tile { background: var(--brain-tint); color: var(--brain); }
+.hm-map-node[data-off] .hm-map-tile { background: transparent; color: var(--text-3); outline: 1px dashed var(--border-strong); }
+.hm-map-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.hm-map-title { color: var(--text); font-weight: var(--weight-semibold); line-height: 1.25; overflow-wrap: normal; word-break: normal; }
+.hm-map-node[data-off] .hm-map-title { color: var(--text-2); }
+.hm-map-sub { color: var(--text-3); font: var(--type-body-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map-mk { display: block; margin-top: 2px; }   /* the map's own place for a state (no kit- rule outside the kit) */
+.hm-map-go { flex: none; align-self: center; color: var(--text-3); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.hm-map-node[role="link"]:hover .hm-map-go, .hm-map-node[role="link"]:focus-visible .hm-map-go, .hm-map-node.is-lit .hm-map-go { opacity: 1; }
+.hm-map-monos { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); align-items: center; }
+.hm-map-mono { width: 22px; height: 22px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono); color: var(--text-2); }
+.hm-map-plus { color: var(--text-3); font: var(--weight-semibold) var(--text-xs) var(--font-mono); }
+.hm-map-list { list-style: none; margin: 0; padding: 0 0 0 34px; max-height: 64px; overflow: auto; display: flex; flex-direction: column; }
+.hm-map-list li { display: flex; gap: var(--space-3); align-items: center; padding: 3px 0; border-top: 1px solid var(--border-subtle); color: var(--text-2); font: var(--type-body-sm); min-width: 0; }
+.hm-map-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map.is-pointing .hm-map-node, .hm-map.is-pointing .hm-map-folder { opacity: .4; }
+.hm-map.is-pointing .is-lit, .hm-map.is-pointing .hm-map-folder.is-lit .hm-map-node { opacity: 1; }
+.hm-map-cap { margin: var(--space-4) 0 0; min-height: 22px; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); align-items: center; justify-content: space-between; color: var(--text-2); font: var(--type-body-sm); }
+.hm-map-legend { display: flex; flex-wrap: wrap; gap: var(--space-6); color: var(--text-3); }
+.hm-map-legend i { display: inline-block; width: 20px; height: 0; border-top: 2px solid var(--text-3); vertical-align: middle; margin-right: var(--space-2); }
+.hm-map-legend i.hm-map-l-off { border-top-style: dashed; border-color: var(--border-strong); }
+.hm-map-goes { color: var(--text-link); white-space: nowrap; }
+@container (max-width: 980px) {
+  .hm-map-grid { height: auto; gap: var(--space-6) var(--space-8); grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: none;
+    grid-template-areas: "p1 p1 p1 p1 p1 p1" "h h m m f f" "p2 p2 p2 p2 p2 p2" "b b b s s s" "p3 p3 p3 p3 p3 p3" "c c k k t t"; }
+}
+@container (max-width: 620px) {
+  .hm-map-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "p1 p1" "h m" "f f" "p2 p2" "b s" "p3 p3" "c t" "k k"; }
+  .hm-map-folder { flex-direction: row; } .hm-map-folder .hm-map-node { flex: 1 1 0; } .hm-map-path { display: none; }
+}
+/* A phone: one column, every fact in full. A wire that passes a heading or a place that is not set up goes behind it. */
+@container (max-width: 480px) {
+  .hm-map-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "p1" "h" "m" "f" "p2" "b" "s" "p3" "c" "t" "k"; gap: var(--space-6); }
+  .hm-map-folder { flex-direction: column; } .hm-map-folder .hm-map-node { flex: none; }
+  .hm-map-sub { white-space: normal; }
+  .hm-map-place, .hm-map-node[data-off] { background: var(--surface); }
+  .hm-row { flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
+  .hm-row-text { flex-basis: calc(100% - 40px); }
+  .hm-row-title, .hm-row-sub { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .hm-map-wire.is-moved { animation: none; } }
+
+/* ── v4.12.0: Who is working where (h1/h2, C-4 · C-13) ────────────────── */
+.hm-pc-map {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: var(--space-6);
+  padding: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised);
+}
+.hm-pc-map.is-alone { grid-template-columns: minmax(0, 1fr); }
+.hm-pc-node { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-6); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface); }
+.hm-pc-node.is-here { border-color: var(--border-strong); }
+.hm-pc-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); min-width: 0; color: var(--text-2); }
+.hm-pc-title { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.hm-pc-tag { padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: 6px; font-size: var(--text-xs); color: var(--text-2); }
+.hm-pc-asof { margin-left: auto; color: var(--text-3); font-size: var(--text-xs); }
+/* v4.12.1 (owner F2): "as of …" and its ⓘ are one group that does not break —
+   the words may wrap inside it, the ⓘ never stands on a line alone. */
+.hm-pc-asof-wrap { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.hm-pc-asof-wrap > .hm-pc-asof { margin-left: 0; min-width: 0; text-align: right; }
+.hm-pc-asof-wrap > :last-child { flex: none; }
+.hm-pc-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.hm-pc-chip { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface-sunken); }
+.hm-pc-chip.is-live { border-color: var(--border-strong); }
+.hm-pc-mono { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--surface-inset); color: var(--text-2); font: 600 var(--text-xs)/1 var(--font-mono); }
+.hm-pc-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.hm-pc-name { color: var(--text); font-weight: 600; }
+.hm-pc-line { color: var(--text-3); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.hm-pc-idle, .hm-pc-honest, .hm-pc-empty { margin: 0; color: var(--text-3); font-size: var(--text-xs); }
+/* v4.19.0 (pictures 01, 09): each way to travel beside what travels on it. The routes
+   take the map's last two columns: a route's node, then its computers or people. */
+.hm-pc-routes, .hm-pc-route { display: grid; grid-template-columns: subgrid; gap: var(--space-6); min-width: 0; }
+.hm-pc-routes { grid-column: 2 / 4; align-content: start; }
+.hm-pc-route { grid-column: 1 / -1; }
+.hm-pc-others { grid-column: 2; display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.hm-pc-link { display: flex; align-items: center; justify-content: center; }
+.hm-pc-link-node { display: inline-flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); }
+.hm-pc-link-node { width: 100%; max-width: 260px; }
+.hm-pc-link-node > svg { flex: none; }
+.hm-pc-link-node > span { display: flex; flex-direction: column; min-width: 0; }
+.hm-pc-link-node strong { overflow-wrap: anywhere; }
+.hm-pc-door { margin-top: var(--space-3); align-self: flex-start; }
+
+.hm-pc-wait { grid-template-columns: minmax(0, 1fr); min-height: 292px; align-content: start; }
+
+/* A row's state on the right: ● in use now · ○ open now · used ‹age›. */
+.hm-pc-state { margin-left: auto; flex: none; display: inline-flex; }
+.hm-pc-used { color: var(--text-3); font-size: var(--text-xs); white-space: nowrap; }
+.hm-mk-open > svg { color: var(--text-2); }
+.hm-pc-sub { color: var(--text-3); }
+.hm-pc-auto { padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+/* The legend: each live word once, with its meaning (quiet, one line). */
+.hm-pc-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: 0; padding: var(--space-5) var(--space-4) 0; border-top: 1px solid var(--border-subtle); color: var(--text-3); font-size: var(--text-xs); }
+.hm-pc-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.hm-pc-legend-item > strong { color: var(--text-2); font-weight: 600; }
+.hm-pc-legend-item > svg { flex: none; color: var(--text-2); }
+/* ── v4.18.0: Who is working where, ALIVE (contract §7, §8; pictures 01, 01b, 01c) ──
+   One authored motion: a task travels along the wire between the agents that hand
+   it over — once per REAL event (GET /api/presence `events`), 900 ms, --ease-out,
+   never on a timer. The ONE loop is the breathing ring of a chip in use now (a fact
+   that is true right now). Nothing here changes a box's size: the wires and the token
+   are absolutely placed over the map, so Home's no-layout-shift rule holds. */
+.hm-pc-map { position: relative; isolation: isolate; }
+.hm-pc-node, .hm-pc-link-node { position: relative; z-index: 1; }
+/* The lane between the computers: drawn UNDER the nodes, seen in the gaps. */
+.hm-pc-wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.hm-pc-wires path { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 3 4; transition: stroke var(--dur-mid) var(--ease-out); }
+.hm-pc-wires path.is-on { stroke: var(--text-3); stroke-dasharray: none; }
+/* The lane mark in the backup node, and "kept in step · 1 min ago" on the other computer. */
+.hm-pc-link-lane, .hm-pc-instep { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hm-pc-link-lane > svg, .hm-pc-instep > svg { flex: none; color: var(--text-2); }
+.hm-pc-instep.is-fresh .hm-pc-asof { color: var(--text-2); animation: hm-pc-fade var(--dur-mid) var(--ease-out) both; }
+/* The Orchestrator tag: the "this computer" tag's part, beside the name. */
+.hm-pc-orch { margin-left: var(--space-2); font-weight: 400; vertical-align: 1px; }
+/* A chip's task line: shape, id, title, state word. One line, ellipsised. */
+.hm-pc-task { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-top: 1px; padding: 0 var(--space-1); margin-left: calc(-1 * var(--space-1));
+  border-radius: 4px; color: var(--text-2); font-size: var(--text-xs); white-space: nowrap; transition: opacity var(--dur-mid) var(--ease-out); }
+.hm-pc-task > svg { flex: none; }
+.hm-pc-task b { font: 600 var(--text-xs)/1 var(--font-mono); color: var(--text); }
+.hm-pc-task-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hm-pc-task-w { flex: none; color: var(--text-3); }
+.hm-pc-task-w::before { content: "·"; margin-right: var(--space-2); }
+.hm-pc-task[data-k="working"] > svg { color: var(--st-work); }
+.hm-pc-task[data-k="waiting"] > svg { color: var(--st-wait); }
+.hm-pc-task[data-k="needs-you"] > svg { color: var(--st-need); }
+.hm-pc-task[data-k="ready"] > svg { color: var(--st-done); }
+.hm-pc-task[data-k="off"] > svg { color: var(--st-off); }
+.hm-pc-task[data-k="needs-you"] .hm-pc-task-w { color: var(--text-2); font-weight: 600; }
+/* While a task is on its way, the receiver's line waits quietly; it lands with a soft wash. */
+.hm-pc-task.is-awaiting { opacity: .35; }
+.hm-pc-task.is-landed { animation: hm-pc-land 600ms var(--ease-out) both; }
+@keyframes hm-pc-land { from { background: var(--mat-row-active); } to { background: transparent; } }
+@keyframes hm-pc-fade { from { opacity: .4; } to { opacity: 1; } }
+/* In use now: a still ring on the chip's mono tile (v4.19.1: it breathed without end, and drew the whole
+   time Home was open). An OUTLINE, never a box or a transform past the tile: those count as the
+   tile's overflow (scrollWidth 31 > 26), an outline never does. */
+.hm-pc-chip.is-live .hm-pc-mono { position: relative; }
+.hm-pc-chip.is-live .hm-pc-mono::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
+  outline: 1.5px solid var(--text-3); outline-offset: 3px; opacity: .55; }
+/* The token: a task id travelling along the wire, once per real event. */
+.hm-pc-token { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-raised);
+  color: var(--text-2); font: 600 var(--text-xs)/1.3 var(--font-mono); white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / .12); will-change: offset-distance, opacity; opacity: 0;
+  offset-rotate: 0deg; offset-anchor: 50% 50%; }
+/* (Its travel is a Web Animation in views/home/motion.js: the path is that moment's geometry.) */
+.hm-pc-token > svg { flex: none; color: var(--st-wait); }
+/* Reduced motion: no token and no travel at all; a line that changes fades in (200 ms). */
+@media (prefers-reduced-motion: reduce) {
+  .hm-pc-token { display: none; animation: none; }
+  .hm-pc-task.is-landed, .hm-pc-instep.is-fresh .hm-pc-asof { animation: hm-pc-fade 200ms linear both; }
+  .hm-pc-wires path { transition: none; }
+}
+/* With task lines the map needs more room per computer: it stacks below 1000 px of column (was 760). */
+/* B2: every map stacks below 1000 px, not only one with task lines: at 900 the door made the middle box 260 px wide and squeezed this computer's card. */
+@container (max-width: 1000px) {
+  .hm-pc-map { grid-template-columns: minmax(0, 1fr); }
+  .hm-pc-map .hm-pc-routes, .hm-pc-map .hm-pc-route { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+  .hm-pc-map .hm-pc-others { grid-column: auto; }
+  .hm-pc-map .hm-pc-link { justify-content: flex-start; }
+}

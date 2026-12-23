@@ -902,6 +902,41 @@ const E = {
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },
 
+  // v4.24.0: Pro's Home has its pictures again (views/home/pictures), and their v4.22.0 ⓘ.
+  'home.presence': {
+    label: 'About who is working where',
+    title: 'Who is working where',
+    lead: 'Which agent harnesses use The Curator on this computer, and what your other computers saved.',
+    points: [
+      // H8 (fix round 2): "in use now" is defined here, the one place.
+      { icon: 'agent', text: '**in use now**: it called The Curator here within ten minutes.' },
+      // E2: the log's reach is this ⓘ's, never prose on the page.
+      { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
+      { icon: 'computer', text: 'Other computers: what they saved, as of their last change or backup.' },
+    ],
+    guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
+  },
+  'home.other-computer': {
+    label: 'About another computer',
+    title: 'Another computer',
+    lead: 'For other computers we only know what they saved — not their setup.',
+    points: [
+      { icon: 'computer', text: 'Saves arrive with its backup, or sooner when kept in step.' },
+      { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
+    ],
+    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
+  },
+  'home.other-person': {
+    label: 'About another person',
+    title: 'Another person',
+    lead: 'What this person’s agents shared with your project, as of their last update. It is never live.',
+    points: [
+      { icon: 'clock', text: 'Their changes come while The Curator is open on both computers.' },
+      { icon: 'lock', text: 'Their brief, full handoffs and pages stay with them.' },
+    ],
+    guide: { key: 'home.other-computer', heading: 'What travels between your computers, and how' },
+  },
+
   'shared.enable': {
     label: 'What enabling does',
     title: 'Turning it on',

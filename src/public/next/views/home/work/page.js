@@ -1,10 +1,12 @@
 // views/home/work/page.js — v4.23.0: PRO'S HOME, one page (owner's pictures 4 and 5): "what happened across all my
-// projects, and where did another agent or computer step in?"
+// projects, and where did another agent or computer step in?" v4.24.0 (owner, 2026-12-23): between the two pictures of
+// v4.22.0, "Who is working where" above it and "How your knowledge moves" below (views/home/pictures/).
 //
-//   renderWork(host, { needsHtml, go })   draw, or bring the page up to date (Home calls it at each of its repaints)
-//   disposeWork()                         the page leaves
+//   renderWork(host, { needsHtml, go, home, harnessItems })   draw, or bring the page up to date (Home calls it at each of its repaints)
+//   disposeWork()                                             the page leaves
 //
-// Home owns the needs: `needsHtml` is its own drawing, set at the side as given; Home binds its presses. The rest is
+// Home owns the needs: `needsHtml` is its own drawing, set at the side as given; Home binds its presses, the pictures'
+// too. `home` is Home's reading (null while it is made): the pictures are drawn from it and ask nothing. The rest is
 // GET /api/work, read when the page opens, on a press here, and once when the person comes back or something changed.
 // (or a new day began, seen at one of Home's repaints). No timer, no polling; nothing is read while the window is hidden.
 
@@ -28,6 +30,7 @@ import { showToast } from '../../../shared/toast.js';
 import { CHANGED } from '../../../shared/changed.js';
 import { isHidden } from '../../../shared/while-visible.js';
 import { continuePrompt } from '../../projects/model.js';
+import { picturesHtml, wirePictures, playPictures, motionBusy } from '../pictures/pictures.js';
 import * as WM from './model.js';
 
 function esc(s) {
@@ -97,17 +100,22 @@ const pickCfg = (kind, d) => ({
 /** A choice of one is no choice. */
 const pickHtml = (kind, d) => (d && d[kind + 's'].length > 1 ? '<span class="wk-pick" data-morph-owned data-wk-pick="' + kind + '">' + renderListboxHtml(pickCfg(kind, d)) + '</span>' : '');
 
-/** The whole page. m = { data|null, error, range, all, allRows, needsHtml, now } */
+/** The page's first line: whose work this is (owner, 2026-12-23: "the home screen, which project does it show?"). */
+export const ALL_PROJECTS = 'All your projects, on all your computers.';
+
+/** The whole page. m = { data|null, error, range, all, allRows, needsHtml, home, harnessItems, now } */
 export function workPageHtml(m) {
   const d = m.data;
   const bar = '<div class="wk-bar">' + segmented({ id: 'wk-range', label: 'Time shown', items: WM.RANGES, active: m.range }) + '<span class="wk-picks">' + pickHtml('agent', d) + pickHtml('computer', d) + '</span></div>';
   const failed = m.error ? notice({ tone: 'error', title: 'The save history could not be read', line: d ? 'What you see is from the last reading.' : m.error, actions: [{ label: CHECK_AGAIN, attrs: { 'data-wk-act': 'again' } }] }) : '';
+  const pic = 'home' in m ? picturesHtml(m.home, m) : { who: '', map: '' };
+  const said = '<div class="wk-saves-head"><h2 class="hm-sec-head">Saves</h2><p class="wk-said">' + esc((d ? WM.sentence(d) : 'What your agents saved') + '.') + '</p></div>';
   const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m) + dayHtml(d, m)
     : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the save history…</span></section>');
   return objectPage({
-    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: (d ? WM.sentence(d) : 'What your agents saved, across all projects') + '.',
+    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS,
     primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
-    body: '<div class="wk-cols"><div class="wk-main">' + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside></div>',
+    body: '<div class="wk-cols">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
   });
 }
 
@@ -125,17 +133,22 @@ let seq = 0;
 let due = false;
 let settle = null;
 let dayAsked = '';   // the new day already read for
+let held = false;    // a repaint asked for while a task travels waits until it has landed
+let played = null;   // the reading whose events were played
 
 function paint() {
   if (!host) return;
+  if (motionBusy()) { held = true; return; }
   const at = host.contains(document.activeElement) ? document.activeElement : null;
-  const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml }) + '</div>';
+  const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml, home: (ctx && ctx.home) || null, harnessItems: ctx && ctx.harnessItems }) + '</div>';
   const next = document.createElement('div');
   next.innerHTML = html;
   const live = host.firstElementChild;
   if (!live || !live.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
   else patchInPlace(live, next.firstElementChild);
   for (const kind of ['agent', 'computer']) mountPick(kind);
+  wirePictures(host);
+  if (ctx && ctx.home && ctx.home.presence !== played) { played = ctx.home.presence; playPictures(host, ctx.home, () => { if (held) { held = false; paint(); } }); }
   // The press that ended the list (the last day back, "Show all") took its own button away: focus goes to the day's name.
   if (at && (at.disabled || !at.isConnected) && [at, document.body, null].includes(document.activeElement)) focusOn(host.querySelector('#wk-day-h'));
 }
@@ -251,5 +264,6 @@ export function disposeWork() {
   for (const f of off) f();
   off = [];
   if (host) closeAllListboxes();
+  held = false;
   host = null; ctx = null; due = false; seq++;
 }
