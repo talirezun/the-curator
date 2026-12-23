@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * test-setup-commit-request.js — v4.21.1 (owner findings P1, P5, P6). The
- * request Setup copies for "Not committed yet" and "Not pushed yet", FOLLOWED
+ * request Setup copies for "Not sent yet", FOLLOWED
  * LITERALLY on real git: a bare remote and two computers' clones. OFFLINE.
  *
  * The follower below is an agent that knows nothing but the text: it runs the

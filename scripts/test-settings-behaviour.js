@@ -131,16 +131,8 @@ const fixtures = [
   { tab: 'providers', name: 'a spending limit Save refused', words: 'whole number',
     mutate: (s) => { s.scanLimitsValidationError = 'Enter a whole number of tokens.'; } },
   // Audit minor 5: three errors Pro said and Simple did not.
-  { tab: 'storage', name: 'the domain list could not be read', words: 'The server did not answer.',
-    mutate: (s) => { s.vaultDomainsError = 'The server did not answer.'; s.vaultDomains = null; } },
   { tab: 'providers', name: 'a model list check that failed', words: 'Gemini did not answer',
     mutate: (s) => { s.modelCheckError = { gemini: 'Gemini did not answer.' }; } },
-  { tab: 'storage', name: 'the folder refused while Backup is connected', words: 'while Backup is connected',
-    mutate: (s) => { s.folderPickError = 'The folder can’t change while Backup is connected.'; s.folderPickReason = 'sync-connected'; } },
-  { tab: 'storage', name: 'a typed folder refused', words: 'does not exist',
-    mutate: (s) => { s.folderPickError = 'The folder picker did not open.'; s.typedFolderError = 'That folder does not exist.'; } },
-  { tab: 'storage', name: 'a warning about the folder', words: 'inside iCloud',
-    mutate: (s) => { s.folderWarning = 'This folder is inside iCloud Drive.'; } },
   // v4.17.0: the agents' default domain for writes is a preference on General.
   { tab: 'general', name: 'the default domain not saved', words: 'refused the domain',
     mutate: (s) => { s.defaultDomainError = 'The server refused the domain.'; } },
@@ -178,18 +170,16 @@ for (const f of fixtures) {
   ok(/id="qualify-stop"/.test(running) && (running.match(/id="browse-qualify-host"/g) || []).length === 1, 'Simple: a running test keeps its Stop, in ONE panel (unique ids)');
   const runningPro = await paint('providers', false, (st) => { st.moreOpen = true; st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
   ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'with the fold open: the catalogue hosts the panel, the outside block is not drawn beside it');
-  const simpleF = await paint('storage', false, fixtures.find((x) => /Backup is connected/.test(x.name)).mutate);
-  ok(/data-stg-act="open-sync"[^>]*>Open Backup</.test(simpleF), 'the folder refusal offers Open Backup beside it');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§C every door lands, in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'stg-updates'], ['providers', 'providers', null],
-  ['health', 'providers', 'stg-limits'], ['storage', 'storage', null], ['github-token', 'storage', null],
+  ['health', 'providers', 'stg-limits'], ['storage', 'general', null], ['github-token', 'general', null],
   ['mcp', 'general', null], ['agents', 'general', null], ['trash', 'trash', null], ['bogus', 'general', null],
   ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-limits'],
-  ['ai', 'providers', null], ['folder', 'storage', null], ['constructor', 'general', null]]) {
+  ['ai', 'providers', null], ['folder', 'general', null], ['constructor', 'general', null]]) {
   for (const pro of [false, true]) {
     answers();
     await setPro(pro);
@@ -261,7 +251,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
     const tS = await paint('trash', false);
     const panel = panelOf(tS);
     const at = tS.indexOf('id="settings-block-info-trash"'); const tip = at === -1 ? '' : tS.slice(at, tS.indexOf('settings-block-body', at));
-    ok(/^[^>]* hidden/.test(tip) && /Folder paths/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel)),
+    ok(/^[^>]* hidden/.test(tip) && /What each one holds, and where it goes back to/.test(words(tip)) && /domains\//.test(words(tip)) && /Trash:/.test(words(tip)) && !/state\/|domains\//.test(words(panel)),
       'Trash: the folder paths end the tab\'s ⓘ (closed until pressed), none on the page', words(panel).slice(0, 300));
     ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
   }
@@ -285,9 +275,6 @@ section('§E2 v4.21.0: one shape — kit rows, one control each; an update waiti
     // Text size and the map: the kit's segmented control, ONE look (the private fs-seg strip left).
     ok(!/fs-seg-btn/.test(current) && (current.match(/class="kit-seg"/g) || []).length >= 1 && /data-font-scale="default"[^>]*|data-kit-seg="default" data-font-scale="default"/.test(current),
       m + ': Text size is the kit segmented control, still wired by data-font-scale');
-    // Knowledge folder: one row, no per-domain list.
-    const folder = panelOf(await paint('storage', pro));
-    ok(/data-stg-folder/.test(folder) && !/cur-mon-line|settings-vault-domains/.test(folder), m + ': the knowledge folder is one row and draws no domain list');
     // Verify AI connection is beside the keys, not on General.
     const ai = panelOf(await paint('providers', pro));
     ok(/id="btn-verify-ai"/.test(ai) && !/id="btn-verify-ai"/.test(current), m + ': Verify AI connection is on AI model & keys, not General');
@@ -385,16 +372,6 @@ section('§G P5-D12: Projects says the server\'s Simple twin while Pro is off');
   ok(fixSpec({ kind: 'settings', label: 'Open Settings › Agents' }, null, null, false).label === 'Open Settings › Agents', 'the settings door says Agents (P5-D3)');
   const old = toFixNotices({ tools: [], toFix: [{ kind: 'x', text: 'An older server line.', detail: 'Its detail.' }] }, false)[0];
   ok(old.title === 'An older server line.', 'an older server with no twin: its own words are said');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§H no GitHub token in Settings (v4.20.0, F66)');
-// ═══════════════════════════════════════════════════════════════════════════
-{
-  for (const pro of [false, true]) {
-    const h = panelOf(await paint('storage', pro, null, {}));
-    ok(!/GitHub token|read-only token|type="password"/i.test(h), (pro ? 'Pro' : 'Simple') + ': Knowledge folder is about the folder only; tokens are in Setup › GitHub access');
-  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

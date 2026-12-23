@@ -269,7 +269,17 @@ section('§7 page doors (Tier 2, A24)');
     const d = pageDoorOf(f, { domain: 'exhibit', project: 'x', id: 'y' });
     if (d && d.page === 'settings') ok(!!SM.SECTION_ALIASES[d.section] || SM.SETTINGS_TABS.some((t) => t.id === d.section), f + ': Settings knows section "' + d.section + '"');
   }
-  ok(pageDoorOf('knowledge-folder', {}).section === 'storage', '★ m3: Choose the folder… lands on the Knowledge folder tab');
+  // v4.24.0: the knowledge folder is chosen in Setup itself.
+  {
+    const KF = await import('../src/public/next/views/setup/flows/knowledge-folder.js');
+    ok(pageDoorOf('knowledge-folder', {}) === null && FLOWS['knowledge-folder'] === KF.flow, '★ the knowledge folder is a step of Setup, no door to Settings');
+    const a = KF.folderAnswer;
+    ok(a({ cancelled: true }).kind === 'cancelled' && a({ ok: true, path: '/u/x', warnings: [{ message: 'Long path.' }] }).warning === 'Long path.' && a({ ok: true, domainsPath: '/u/y' }).path === '/u/y', 'cancelled, set (with what the server warns of)');
+    const no = a({ ok: false, reason: 'sync-connected', error: 'Backup is connected.' });
+    ok(no.kind === 'refused' && no.backup === true && a(null).kind === 'refused' && a({ error: 'x', hint: 'y' }).error.simple === 'x y', 'refused: in the server’s own words; no answer is a refusal, never a silent nothing');
+    const st = Object.assign(KF.flow.init(), { path: '/u/x', error: no.error, backup: true });
+    ok(/Open Backup/.test(KF.flow.html(st)) && !/<input/.test(KF.flow.html(st)) && /<input/.test(KF.flow.html(KF.flow.init())), 'Backup connected: the way out and no path field (a pasted path follows the same rule)');
+  }
 }
 
 section('§8 review M4: Undo is a control wherever it is promised (skills, instructions, the harness item)');

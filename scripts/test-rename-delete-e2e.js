@@ -155,7 +155,7 @@ try {
   ok('F6: ONE commit request names all three', a3.commit && /\.curator-project/.test(a3.commit.prompt) && /CLAUDE\.md/.test(a3.commit.prompt) && a3.commit.count === 1, a3.commit && a3.commit.prompt);
   let { m } = await left();
   let cr = commitRow(m);
-  ok('F1: the row "00t has changes to commit" comes from the server’s facts', cr && cr.title === '00t has changes to commit', JSON.stringify(cr));
+  ok('F1: the row "00t has a note to send" comes from the server’s facts', cr && cr.title === '00t has a note to send', JSON.stringify(cr));
   ok('F1: … its request names the three files', cr && /CLAUDE\.md, AGENTS\.md and \.curator-project/.test(cr.prompt), cr && cr.prompt);
   const page3 = (await get(`/api/setup/projects/${D}/00t`)).body;
   ok('F4: after the press nothing old is left on the page', !(page3.updates || []).some((f) => /old-name/.test(f.kind)) && !(page3.toFix || []).some((f) => /wrong/.test(f.kind)));
@@ -167,7 +167,7 @@ try {
   eq('deleted', del.status, 200);
   ok('F3: the answer says what is left in its folder', del.body.folderLeft && del.body.folderLeft.marker === true && del.body.folderLeft.files.join() === 'CLAUDE.md,AGENTS.md' && /code\/ott$/.test(del.body.folderLeft.display), JSON.stringify(del.body.folderLeft));
   ({ m } = await left());
-  ok('F1: Home, Setup and the widget: no "has changes to commit" row', !commitRow(m) && !['amber', 'grey'].some((k) => HM.homeLevels([], m)[k].some((r) => /changes to commit/.test(r.title))), JSON.stringify(commitRow(m)));
+  ok('F1: Home, Setup and the widget: no "has a note to send" row', !commitRow(m) && !['amber', 'grey'].some((k) => HM.homeLevels([], m)[k].some((r) => /to send$/.test(r.title))), JSON.stringify(commitRow(m)));
   const gl = (await get('/api/glance')).body;
   ok('F1: the widget’s reading says nothing of 00t', !/00t/.test(JSON.stringify(gl && gl.needs)), JSON.stringify(gl && gl.needs).slice(0, 300));
   ok('F5: the deleted name’s kept needs went at once', !(await kept()).includes('00t'), JSON.stringify(await kept()));
@@ -198,22 +198,22 @@ try {
   eq('F2: its folder record came back with it', repoOf('00t'), OTT);
   ({ m } = await left());
   cr = commitRow(m);
-  ok('F1: the files are still not committed: the row is back, from facts', cr && cr.title === '00t has changes to commit', JSON.stringify(cr));
+  ok('F1: the files are still not committed: the row is back, from facts', cr && cr.title === '00t has a note to send', JSON.stringify(cr));
   // "They're committed" before they are: git is asked, the row stays.
   await recheck('00t');
-  ok('F1: "They’re committed" before a commit: the row stays (git says so)', !!commitRow((await left()).m));
+  ok('F1: "Check again" before a commit: the row stays (git says so)', !!commitRow((await left()).m));
   // v4.21.1 (P6): committed and not pushed is not done: the other computers cannot get it.
   g(OTT, 'add', '-A'); g(OTT, 'commit', '-q', '-m', 'Update The Curator section');
   await recheck('00t');
   {
     const now = (await left()).m; const row = commitRow(now); const line = now.projects.find((l) => l.project === '00t');
-    ok('P6: committed, not pushed: the row stays and says what it waits for', row && row.title === '00t has commits to push' && line.word === 'Not pushed yet' && now.count === HM.homeLevels([], now).setupRows, JSON.stringify([row && row.title, line]));
+    ok('P6: committed, not pushed: the row stays and says what it waits for', row && row.title === '00t has a note to send' && line.word === 'Not sent yet' && now.count === HM.homeLevels([], now).setupRows, JSON.stringify([row && row.title, line]));
     const need = ((await get('/api/memory/projects/needs-summary')).body.projects || []).find((e) => e.slug === '00t');
     ok('P6: its project file is no second need beside it', need && !need.needs.some((n) => /^marker-un/.test(String(n.kind))), JSON.stringify(need && need.needs));
   }
   g(OTT, 'push', '-q');
   eq('the person committed and pushed', status(OTT), []);
-  eq('"They’re committed" asks git again', (await recheck('00t')).body.ok, true);
+  eq('"Check again" asks git again', (await recheck('00t')).body.ok, true);
   ok('F1: committed and pushed: the row is gone by itself', !commitRow((await left()).m));
 
   section('§6 delete for good, then a new 00t');
@@ -232,7 +232,7 @@ try {
   eq('a new project 00t', (await call('POST', `/api/memory/${D}/projects`, { project: '00t' })).status, 201);
   eq('F2: it never inherits the old folder', repoOf('00t'), null);
   ({ m } = await left());
-  ok('F1: no row is inherited by the new name', !commitRow(m) && (m.projects.find((l) => l.project === '00t') || {}).word !== 'Not committed yet', JSON.stringify(m.projects.find((l) => l.project === '00t')));
+  ok('F1: no row is inherited by the new name', !commitRow(m) && (m.projects.find((l) => l.project === '00t') || {}).word !== 'Not sent yet', JSON.stringify(m.projects.find((l) => l.project === '00t')));
   await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t' });
 
   section('§7 two projects, one folder');

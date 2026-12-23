@@ -17,7 +17,6 @@
  *       shared/answer-price.js, held EQUAL to the real messageCostUsd cut out
  *       of views/chat.js over flat, tiered, cached, free and unpriced entries;
  *       the typical-article words are ingest.js's own function and constant
- *   §7  the folder and token sentences
  *   §8  P5-D11: the tray says Projects, never Project Context
  *
  * The page's REAL render, tab by tab and mode by mode, with every never-hide
@@ -65,8 +64,8 @@ section('§1 the four tabs, and SETTINGS_SECTIONS agreeing with them');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // v4.17.0 (owner A8): Settings keeps preferences only — the Agents tab is Setup › Connect your AI agent.
-  ok(M.SETTINGS_TAB_IDS.join(',') === 'general,providers,storage,trash', 'four tabs, in the old sidebar order, keeping the old ids (no Agents tab)', M.SETTINGS_TAB_IDS.join(','));
-  ok(M.SETTINGS_TABS.map((t) => t.label).join(' · ') === 'General · AI model & keys · Knowledge folder · Trash',
+  ok(M.SETTINGS_TAB_IDS.join(',') === 'general,providers,trash', 'three tabs, in the old sidebar order, keeping the old ids (no Agents tab)', M.SETTINGS_TAB_IDS.join(','));
+  ok(M.SETTINGS_TABS.map((t) => t.label).join(' · ') === 'General · AI model & keys · Trash',
     'their labels are P5-D1\'s', M.SETTINGS_TABS.map((t) => t.label).join(' · '));
   const src = /const SETTINGS_SECTIONS = \[[\s\S]*?\n\];/.exec(SETTINGS);
   ok(!!src, 'SETTINGS_SECTIONS is found in views/settings.js');
@@ -90,7 +89,7 @@ section('§2 every door resolves (P5-D1: no door in the app breaks)');
   const want = {
     general: ['general', null], updates: ['general', 'stg-updates'],
     providers: ['providers', null], ai: ['providers', null], health: ['providers', 'stg-limits'], limits: ['providers', 'stg-limits'],
-    storage: ['storage', null], folder: ['storage', null], 'github-token': ['storage', null],
+    storage: ['general', null], folder: ['general', null], 'github-token': ['general', null],
     mcp: ['general', null], agents: ['general', null], trash: ['trash', null],
   };
   for (const [door, [tab, anchor]] of Object.entries(want)) {
@@ -152,15 +151,15 @@ section('§5 the markup: kit parts only; the header in both modes');
   const pro = P.renderSettingsHeader({ pro: true, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   // v4.21.0 (owner-approved redesign): no kicker — it said "Settings" above "Settings".
   ok(!/kit-op-kicker/.test(simple + pro) && /<h1 class="kit-op-title">Settings<\/h1>/.test(simple), 'the title, and no kicker above it');
-  ok((simple.match(/role="tab"/g) || []).length === 4 && (pro.match(/role="tab"/g) || []).length === 4, 'four tabs in both modes');
+  ok((simple.match(/role="tab"/g) || []).length === 3 && (pro.match(/role="tab"/g) || []).length === 3, 'three tabs');
   ok(/aria-selected="true"[^>]*data-kit-tab="providers"/.test(simple), 'the asked tab is selected');
   // v4.17.0 (owner A8): no "Show Setup" — the rail's Setup entry is always one press away.
   ok(!/stg-guide-btn|Show Setup/.test(simple + pro), 'no Show Setup in the header, either mode');
   // v4.21.0: no figure strip in either mode — every figure is on a row below (retired by name: "the figure strip is Pro's").
   ok(!simple.includes('id="strip"') && !pro.includes('id="strip"') && !/kit-op-strip/.test(simple + pro), 'no figure strip, in either mode');
   ok(!/data-tx-info|tx-vh-panel/.test(simple) && !/kit-op-status/.test(P.renderSettingsHeader({ items, tab: 'general' })), 'no ⓘ in the header (each row has its own) and no empty line under the title (v4.24.0)');
-  const panel = P.renderTabPanel('storage', '<p>x</p>');
-  ok(/role="tabpanel"[^>]*id="stt-panel-storage"[^>]*aria-labelledby="stt-tab-storage"/.test(panel), 'the panel is the tab\'s tabpanel');
+  const panel = P.renderTabPanel('trash', '<p>x</p>');
+  ok(/role="tabpanel"[^>]*id="stt-panel-trash"[^>]*aria-labelledby="stt-tab-trash"/.test(panel), 'the panel is the tab\'s tabpanel');
   // v4.21.0: the panel holds the tab's body only (retired by name: "each tab opens with its sentence and How this works").
   ok(!/How this works/.test(panel) && !/stg-lede/.test(panel) && /<p>x<\/p>/.test(panel), 'the panel is the body alone: no lede line, no How this works');
   // The kit guard: a stg- class is layout only.
@@ -239,9 +238,6 @@ section('§6 P5-D10: the prices are the ones Domain › Add and Ask say');
 section('§7 words that must be true');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  ok(M.folderSentence([{ pageCount: 3527 }, { pageCount: 1070 }, { pageCount: 600 }, { pageCount: 5 }]) === '4 domains · 5,202 pages', 'the folder sentence');
-  ok(M.folderSentence([{ pageCount: 1 }, { pageCount: null }]) === '2 domains', 'a domain whose count was not read: no page total (never a wrong one)');
-  ok(M.folderSentence(null) === '', 'not read: nothing');
   ok(M.checkChipKind('ok') === 'ready' && M.checkChipKind('warn') === 'needs-you' && M.checkChipKind('fail') === 'error' && M.checkChipKind('info') === null && M.checkChipKind('odd') === 'unknown', 'System check statuses in the closed chip vocabulary (D9); a reading (info) gets no chip (audit minor 4)');
   // Screen review 3: the Software update row states where you are.
   const L = (o) => M.updateStateLine({ version: '4.5.0', ...o });

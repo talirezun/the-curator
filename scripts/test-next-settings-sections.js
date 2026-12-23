@@ -741,52 +741,6 @@ section('G5  Every <details> in this view carries a data- hook');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('v3.65.3  The Vault folder ⓘ is one paragraph, not four rows  (EXECUTED)');
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// The ⓘ panel is a one-column GRID (shared/text.css), so bare text beside an
-// inline element becomes rows of its own: "…in Obsidian with" / the italic
-// "Open folder as vault" / the rest / the link. The maintainer's "divided on
-// three rows" on Knowledge base. The panel's CHILDREN are read off the real
-// render: the prose must sit inside ONE <p>, with only a trailing link beside it.
-{
-  // v3.71.1: the panel is no longer hand-written prose but the
-  // `settings.vault-folder` explainer, whose structure (one <p> lead, one
-  // <ul> of points) settles the grid-row defect by construction. So assert
-  // the panel IS that explainer, byte for byte, under the unchanged id.
-  const html = run('renderStorage', baseState());
-  const want = explainerMark('settings-block-info-storage-folder', 'settings.vault-folder').panel;
-  ok(want.includes(explainerHtml('settings.vault-folder')) && html.includes(want),
-    'the Vault folder ⓘ panel IS the settings.vault-folder explainer, byte-equal, id unchanged');
-  ok(html.includes('id="settings-block-info-storage-folder"')
-     && html.includes('aria-label="' + EXPLAINERS['settings.vault-folder'].label + '"'),
-    '…named by the explainer label (dumb cross-check on the raw markup)');
-  ok(/Open folder as vault/.test(html), '…and the Obsidian step still reaches the reader');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// V1 (v4.21.0) — KNOWLEDGE FOLDER IS ONE ROW; THE DOMAIN LIST LEFT
-// ═══════════════════════════════════════════════════════════════════════════
-// Retired by name (owner-approved redesign, 2026-12-20; Your brain lists every
-// domain with its pages): "one line per domain, largest first, an unreadable
-// one last", "pages against the LARGEST domain", "★ each bar wears ITS OWN
-// domain's RECORDED identity tone", "...and the dot beside it is the SAME
-// recorded slot", "a domain with no recorded slot carries NO dot", "a domain
-// with 0 pages prints 0", "a domain whose stats could not be read SAYS so",
-// "NEVER red", "every bar names its denominator", "the monitor sits INSIDE the
-// Vault folder block's body", "a failed read is said, not blank".
-{
-  const state = { ...baseState(), vaultDomainsError: null, vaultDomains: [
-    { slug: 'business', pageCount: 50 }, { slug: 'posts', pageCount: 687 }, { slug: 'research', pageCount: 0 },
-  ] };
-  const html = run('renderStorage', state);
-  ok(/class="kit-row[ "]/.test(html) && /3 domains · 737 pages, listed in Your brain/.test(html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')),
-    'the folder is ONE kit row whose meta says how many domains and pages, and where they are listed');
-  ok(!/cur-mon-line|cur-depth-bar|settings-vault-domains/.test(html), 'and no per-domain list is drawn');
-  ok(!/function renderVaultDomains/.test(code), 'renderVaultDomains is gone from settings.js');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 section('v3.67.0  System check adopts the run line — no price typed into the view  (EXECUTED)');
 // ═══════════════════════════════════════════════════════════════════════════
 // "Verify AI connection · $0.0001" was a literal: it said $0.0001 whatever

@@ -195,7 +195,8 @@ console.log('\n§4  THE SIDEBAR ORDER — deliberately pinned, and here is why')
 // v4.6.0 (P5-D1/D2): the five TABS, in the same order; `health` is no longer
 // a place — Health & scan limits is AI model & keys › Spending limits.
 // v4.17.0 (owner A8): the Agents tab (`mcp`) left — connecting is Setup's.
-const EXPECTED_ORDER = ['general', 'providers', 'storage', 'trash'];
+// v4.24.0: the knowledge folder is Setup › Start's.
+const EXPECTED_ORDER = ['general', 'providers', 'trash'];
 const actualOrder = SETTINGS_SECTIONS.map(([id]) => id);
 ok(JSON.stringify(actualOrder) === JSON.stringify(EXPECTED_ORDER),
   `the rail is ordered by how often a section is returned to: ${EXPECTED_ORDER.join(' -> ')} (got ${actualOrder.join(' -> ')})`);
