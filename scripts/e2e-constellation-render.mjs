@@ -208,12 +208,15 @@ function helpers(page) {
     writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
   };
   const pressAt = async (sel) => {
-    const h = await page.evaluate((x) => {
+    const at = () => page.evaluate((x) => {
       const el = document.querySelector(x); if (!el) return null;
       const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
       const hit = document.elementFromPoint(cx, cy);
       return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
     }, sel);
+    // It stands still first (CONTRIBUTING › End-to-end rules): the same place twice, 80 ms apart.
+    let h = await at();
+    for (let i = 0; i < 40; i++) { await delay(80); const n = await at(); const still = h && n && n.ok && n.x === h.x && n.y === h.y; h = n; if (still) break; }
     if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await page.click(h.x, h.y);
