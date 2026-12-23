@@ -169,12 +169,9 @@ async function onComputer(page, W, s, A, label, isA) {
   try {
     await pressSel(page, '#sidebar .cur-sb-row', 'engine-sim');
     await settled(page, { quiet: 700, max: 15000 });
-    await pressSel(page, '#main [role="tab"]', '^\\s*Handoffs');
-    await settled(page, { quiet: 700, max: 15000 });
-  } catch (e) { step(label, `${s.name}: reach Agents' brain › engine-sim › Handoffs`, false, e.message); }
+  } catch (e) { step(label, `${s.name}: reach Agents' brain › engine-sim`, false, e.message); }
   const card = await evalSafe(page, () => {
-    const sec = document.querySelector('[data-prj-section="now"]');
-    const h = sec && (sec.querySelector('.kit-ho-note') || sec);
+    const h = document.querySelector('.prj-page .prj-last');
     return h ? h.textContent.replace(/\s+/g, ' ').trim().slice(0, 1200) : '';
   });
   step(label, `${s.name}: engine-sim's latest handoff is A's save ("${A.headline}")`, typeof card === 'string' && card.includes(A.headline), card);
@@ -257,8 +254,9 @@ async function onComputer(page, W, s, A, label, isA) {
     try {
       await pressSel(page, '#sidebar .cur-sb-row', p.project);
       await settled(page, { quiet: 700, max: 15000 });
-      tab = await evalSafe(page, () => { const t = [...document.querySelectorAll('#main [role="tab"]')].find((x) => /^\s*Handoffs/.test(x.textContent)); const n = t && t.querySelector('.kit-count-need'); return n ? Number((n.textContent.match(/\d+/) || ['0'])[0]) : 0; });
-      ({ drawn, waiting } = await evalSafe(page, () => ({ drawn: document.querySelectorAll('[data-prj-section="now"] .kit-home-need').length, waiting: !!document.querySelector('[data-prj-section="now"] .prj-rail') })));
+      // v4.23.0: the page's figure stands beside its own Needs you (and beside An agent can't work); the list only marks the project.
+      ({ tab, drawn, waiting } = await evalSafe(page, () => ({ tab: [...document.querySelectorAll('.prj-page .kit-home-needs-head')].reduce((n, h) => n + Number((h.textContent.match(/\d+/) || ['0'])[0]), 0),
+        drawn: document.querySelectorAll('.prj-page .kit-home-need').length, waiting: !!document.querySelector('.prj-page .prj-rail') })));
     } catch (e) { tab = 'unreachable: ' + e.message; }
     // ONE answer per project (A31 rules 1–4, C1/C3/C5; the head of this file has the rule).
     const key = 'project:' + p.domain + '/' + p.project;
@@ -275,7 +273,8 @@ async function onComputer(page, W, s, A, label, isA) {
     step(label, `${s.name}: ${p.project} — one answer: Setup says ${nums.setupWord} (${kind}), Home rows titled by it ${titled.length}, sidebar "${sb.word}", page ◆ ${tab}`,
       homeOk && wordOk && typeof tab === 'number' && (tab > 0) === amber, json({ ...nums, homeRows: home.agentRows }));
     // Setup's own word that asks for something is a press; "Ready" never is.
-    const asks = !!line && sb.word === line.word && (kind !== 'nothing' || actionLabel(sb.word) !== sb.word);
+    // "Needs you" is a plain mark: its row opens the project, where the needs are.
+    const asks = !!line && sb.word !== 'Needs you' && sb.word === line.word && (kind !== 'nothing' || actionLabel(sb.word) !== sb.word);
     step(label, `${s.name}: ${p.project} — ${sb.chip ? 'its chip "' + sb.chip.label + '" is the action for "' + sb.word + '" and leads to this project' : 'no chip: nothing here for Setup to do'}`,
       sb.chip ? sb.chip.seen && sb.word !== 'Ready' && sb.chip.state === 'needs-you' && sb.chip.label === actionLabel(sb.word) && sb.chip.name.startsWith(sb.chip.label + ' for ' + p.project) && sb.chip.about === p.domain + '/' + p.project
         : !asks, json({ sidebar: sb, line }));
@@ -283,19 +282,19 @@ async function onComputer(page, W, s, A, label, isA) {
     step(label, `${s.name}: ${p.project} — the page's figure (${tab}) is ${waiting ? 'none: it waits for its first handoff' : 'the rows it draws under Needs you (' + drawn + ')'}`, tab === (waiting ? 0 : drawn), json({ ...nums, waiting }));
   }
 
-  // ── Every project's three tabs draw, in Simple and in Pro.
+  // ── Every project's page and its two panels draw, whatever the Pro switch says.
   if (!TABS) return;
   for (const pro of [false, true]) {
     for (const p of PROJECTS) {
       const kind = c.repos[p.domain + '/' + p.project] ? c.repos[p.domain + '/' + p.project].kind : 'no folder';
-      for (const tabName of ['Handoffs', 'Agent harnesses', 'What they read']) {
+      for (const tabName of ['the page', 'which agent can continue', 'how much they read']) {
         const m = page.mark();
         let reach = null;
         try {
           await load(page, s.origin, 'memory', { pro });
           await pressSel(page, '#sidebar .cur-sb-row', p.project);
           await settled(page, { quiet: 600, max: 15000 });
-          await pressSel(page, '#main [role="tab"]', '^\\s*' + tabName);
+          if (tabName !== 'the page') await pressSel(page, tabName === 'how much they read' ? '#prj-open-reading' : '#prj-open-agents');
           await delay(400);
           await settled(page, { quiet: 700, max: 15000 });
         } catch (e) { reach = e.message; }
@@ -344,7 +343,7 @@ try {
       const cA = W.W.computers[0];
       const A = { name: cA.name, headline: `Carry reaches the third column (${n}-computer run)` };
       const r = await mcpSave(cA, { project: 'engine-sim', domain: 'early-computing', scope: 'antigravity', harness: 'Antigravity', model: 'gemini-3-pro',
-        headline: A.headline, now_state: 'The carry from the second into the third column works.', next_steps: ['Carry into the fourth column.'] }, 'antigravity');
+        headline: A.headline, now_state: A.headline + '. The carry from the second into the third column works.', next_steps: ['Carry into the fourth column.'] }, 'antigravity');
       step(label, `${cA.name}: save_working_state through the real MCP server succeeds`, r && r.result && !r.result.isError, JSON.stringify(r && r.result || r).slice(0, 400));
       const page = await makeGatePage(b.conn);
       await page.setViewport(1440, 1000, 1);

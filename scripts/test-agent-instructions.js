@@ -333,7 +333,7 @@ const MEMORY_SRC = read('src/public/next/views/memory.js');
   ok('the project header has no "···" menu any more (A8: the doing is Setup\'s)', !/prjMoreCfg|id: 'prj-more'/.test(code));
   ok('...and copyAgentInstructions is still ONE copier (declared once, no second composer)', (code.match(/async function copyAgentInstructions\(/g) || []).length === 1);
   ok('the copy\'s outcome (or its refusal, with the block to select by hand) is painted above the tab panel',
-    /let panel = renderCopyOutcome\(\) \+ prjPanelHtml\(tab, read\)/.test(code));
+    /outcomeHtml: renderCopyOutcome\(\)/.test(code));
   ok('the setup steps\' "Copy agent instructions" door calls the same copier',
     /if \(act === 'copy-block'\) \{ copyAgentInstructions\(token\); return; \}/.test(code));
 }

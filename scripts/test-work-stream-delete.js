@@ -464,7 +464,7 @@ try {
     // PHASE 2 (Projects, 2026-11-27): the work-stream table and its per-row
     // trash (`wsRowHtml`) are gone. A handoff is deleted from the two places
     // that show one now — the Now card's footer and Pro's History table — and
-    // both draw the SAME `data-ws-delete` press that `bindWorkStreamRows`
+    // both draw the SAME `data-ws-delete` press that `bindWorkStreamDelete`
     // (driven below) opens the card from. Driven through the REAL page.js.
     const P = await import('../src/public/next/views/projects/page.js');
     const PM = await import('../src/public/next/views/projects/model.js');
@@ -483,12 +483,12 @@ try {
     const DELETE_HANDOFF_LIT = (/const DELETE_HANDOFF = '([^']+)';/.exec(readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8')) || [])[1];
     const card = (scope, readonly = false) => {
       const newest = scope === null ? null : { scope, machine: 'm', headline: 'T', harnessLabel: 'Claude Code', writtenAt: new Date().toISOString() };
-      const f = new Function('state', 'newestScope', 'prjSeconds', 'prjNewestDetail', 'splitHandoffPreamble', 'noteCardModel', 'renderMarkdown',
+      const f = new Function('state', 'newestScope', 'prjSeconds', 'prjNewestDetail', 'splitHandoffPreamble', 'renderMarkdown',
         'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'wsDeleteLabel', 'wsDeleteDrawerLabel', 'LATEST_HANDOFF', 'DELETE_HANDOFF', 'isPro', 'savedNotedLine', 'prjMonoOf', 'setupFor', 'clockAheadNote',
         noteDrawerSrc + '\nreturn noteDrawer;');
       const fn = f({ projectRead: { scopes: newest ? [newest] : [], readonly }, detail: null, wsDelete: null },
         (s) => s[0] || null, () => 60, () => ({ current: { present: true, text: '## Where things stand\nb' }, journal: { entries: [] } }),
-        (t) => ({ headline: 'T', body: t }), PM.noteCardModel, (md) => '<p>' + md + '</p>',
+        (t) => ({ headline: 'T', body: t }), (md) => '<p>' + md + '</p>',
         () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WSD.wsDeleteLabel, WSD.wsDeleteDrawerLabel, WORDS13.LATEST_HANDOFF, DELETE_HANDOFF_LIT, () => false, PM.savedNotedLine, () => 'CC', () => null, () => '');
       const c = fn();
       return c ? D.drawerMarkup(c) : '';
@@ -513,20 +513,11 @@ try {
     { const dcss = readFileSync(join(ROOT, 'src/public/next/shared/drawer.css'), 'utf8');
       ok('...and a long destructive label wraps inside the drawer footer (white-space: normal), never cut off',
         /\.kit-drawer-foot \.kit-drawer-foot-start > \.kit-btn \{[^}]*white-space: normal[^}]*\}/.test(dcss) && /\.kit-drawer-foot-start \{[^}]*min-width: 0/.test(dcss)); }
-    const bindSrc = viewSrc.slice(viewSrc.indexOf('function showPrjDrawer('), viewSrc.indexOf('function prjDomainNeeded('));
+    const bindSrc = viewSrc.slice(viewSrc.indexOf('function showPrjDrawer('), viewSrc.indexOf('function refreshPrjDrawer('));
     ok('the drawer’s press closes the drawer and opens the confirm on the page (the same openWorkStreamDelete)',
       /querySelectorAll\('\[data-ws-delete\]'\)[\s\S]*?closeReader\(\);\s*openWorkStreamDelete\(scope, token\)/.test(bindSrc));
-    // v4.12.0 (C-5): "Other work-streams" became Recent sessions · last 7 days.
-    const w0 = P.nowPanel({ hasSave: true, notices: [], sessions: { recent: [{ id: 'note:x:m', scope: 'x', machine: 'm', title: 'Earlier notes row', meta: 'm' }], total: 1 },
-      note: { title: 'T', by: 'Claude Code · this Mac' }, picks: [], deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
-    // v4.13.0 (N-10): Recent sessions is gone; the card sits under the latest handoff, before the timeline.
-    ok('the confirm card renders under the latest handoff, before the saves timeline',
-      w0.indexOf('CARD') > w0.indexOf('data-part="handoff"') && !/Recent sessions/.test(w0));
-    const rows = [{ id: 'note:a', scope: 'a"b', machine: 'm1', harness: 'Claude Code', model: '', headline: 'h', bytes: 10, seconds: 60, when: '1 min ago', computer: 'this Mac' }];
-    const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });
-    ok('History: one delete press per row, the same data-ws-delete and label',
-      (hist.match(/data-ws-delete="a&quot;b"/g) || []).length === 1 && hist.includes('aria-label="Delete the handoffs of “a&quot;b”…"') && !/’s notes/.test(hist), hist);
-    ok('History on a read-only copy (canDelete false) carries NO press', !/data-ws-delete/.test(P.historyPanel({ rows, harnesses: [], canDelete: false })));
+    const w0 = P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', needs: [], last: { by: 'Claude Code · this Mac', text: 'LASTTEXT' }, deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
+    ok('the confirm card stands on the page, under the last handoff', w0.indexOf('CARD') > w0.indexOf('LASTTEXT') && w0.indexOf('CARD') < w0.indexOf('What they know at the start'));
   }
 
   function harness(fetchImpl) {
@@ -537,8 +528,8 @@ try {
       'forgetProject', 'activeKey', 'keyOf', 'reloadActive', 'refreshIndex', 'maybeLoadSetup', 'loadCapture',
       'wsDeleteCanSubmit', 'wsDeleteConfirmMatches', 'wsDeleteBody', 'wsDeleteOutcomeText',
       'let pendingFocusId = null;\n' + lift('openWorkStreamDelete') + '\n' + lift('runWorkStreamDelete') + '\n'
-      + lift('bindWorkStreamRows') + '\n'
-      + 'return { openWorkStreamDelete, runWorkStreamDelete, bindWorkStreamRows };')(
+      + lift('bindWorkStreamDelete') + '\n'
+      + 'return { openWorkStreamDelete, runWorkStreamDelete, bindWorkStreamDelete };')(
       state, () => { calls.render++; }, () => true,
       async (url, init) => { calls.fetch.push({ url, init }); return fetchImpl(url, init); },
       () => {}, () => {}, () => 'alpha/alpha', (d, p) => d + '/' + p,
@@ -598,21 +589,16 @@ try {
     eq('...and re-reads nothing', h.calls.reload, 0);
   }
   {
-    // The binder: the trash opens the card; typing flips the button live.
+    // The binder: typing flips the button live.
     const h = harness(async () => json(200, preview));
     const mk = (attrs) => ({ attrs, listeners: {}, disabled: true, value: '',
       getAttribute(k) { return this.attrs[k]; }, addEventListener(t, f) { this.listeners[t] = f; } });
-    const trash = mk({ 'data-ws-delete': 'main' });
     const input = mk({}); const go = mk({});
-    const root = {
-      querySelectorAll: (sel) => (sel === '[data-ws-delete]' ? [trash] : []),
-      getElementById: (id) => ({ 'mem-ws-del-input': input, 'mem-ws-del-go': go }[id] || null),
-    };
-    h.api.bindWorkStreamRows(root, 1);
-    ok('the row trash is bound', typeof trash.listeners.click === 'function');
-    trash.listeners.click();
-    await new Promise((r) => setImmediate(r));
-    ok('...and a press opens the card for that scope', h.state.wsDelete && h.state.wsDelete.scope === 'main');
+    const root = { querySelectorAll: () => [], getElementById: (id) => ({ 'mem-ws-del-input': input, 'mem-ws-del-go': go }[id] || null) };
+    // v4.23.0: the press stands in the handoff's panel, whose binder calls this (pinned above); the page binds the card.
+    await h.api.openWorkStreamDelete('main', 1);
+    h.api.bindWorkStreamDelete(root, 1);
+    ok('the press opens the card for that scope', h.state.wsDelete && h.state.wsDelete.scope === 'main');
     input.value = 'mai'; input.listeners.input();
     eq('typing a partial name keeps the button disabled', go.disabled, true);
     input.value = 'main'; input.listeners.input();

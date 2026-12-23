@@ -319,7 +319,7 @@ export function roveKey(e) {
 export function drawFlow(root) {
   const svg = root && typeof root.querySelector === 'function' ? root.querySelector('[data-pn-flow]') : null;
   const main = svg && svg.closest('.kit-ho-main');
-  const card = main && main.querySelector('.kit-ho-note');
+  const card = main && main.querySelector('.lv-goal');
   if (!card) return false;
   const b = svg.getBoundingClientRect();
   if (!b.width) return false;

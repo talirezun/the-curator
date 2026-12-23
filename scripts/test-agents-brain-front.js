@@ -44,7 +44,6 @@ section('§1 M1 — Rename gets its mount token');
   const fn = new Function('wireThisComputerLine', lift(memSrc, 'wireThisComputerLineIn') + '; return wireThisComputerLineIn;')((root, o) => seen.push(o));
   fn({}, () => {}, 7);
   ok('wireThisComputerLineIn hands the mount token to the drawer’s wiring', seen.length === 1 && seen[0].token === 7, JSON.stringify(seen));
-  ok('Agents’ brain calls it with its token', /wireThisComputerLineIn\(document\.querySelector\('\.prj-page'\),[\s\S]*?\}, token\);/.test(memSrc));
   // v4.22.0 (bda0cb3e): Home passes no onSaved. A saved name is read by the one
   // "something changed here" rule, so the token is pinned and that route with it.
   ok('Home calls it with its token', /wireThisComputerLineIn\(root, null, token\);/.test(homeSrc));
@@ -94,20 +93,6 @@ section('§3 m5 — Set the folder… (v4.17.0: shared/folder-drawer.js RETIRED 
 {
   // v4.17.0 (A8): RETIRED BY NAME the page's folder drawer — "Set the folder…" opens Setup's folder flow.
   ok('"Set the folder…" opens Setup’s folder flow and never moves the page to another tab', /flow: 'folder'/.test(lift(memSrc, 'openRepoPrompt')) && /openSetupAt\(/.test(lift(memSrc, 'openRepoPrompt')) && !/state\.tab = /.test(lift(memSrc, 'openRepoPrompt')));
-}
-
-section('§4 m2 — the timeline’s words count saves');
-{
-  const V = await import(path.join(NEXT, 'shared/viz.js'));
-  const now = Date.parse('2026-12-10T12:00:00Z');
-  const mk = (extra) => V.relay({ label: 'Saves', lanes: [{ id: 'a', name: 'Mac mini' }], now, from: now - 7 * 864e5,
-    saves: [{ lane: 'a', at: now - 3 * 864e5, harness: 'CC', harnessName: 'Claude Code', ...(extra || {}) }, { lane: 'a', at: now - 864e5, harness: 'CC', harnessName: 'Claude Code', saveCount: 2 }] });
-  const withCount = V.relay({ label: 'Saves', lanes: [{ id: 'a', name: 'Mac mini' }], now, from: now - 7 * 864e5,
-    saves: [{ lane: 'a', at: now - 3 * 864e5, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'a', at: now - 864e5, harness: 'CC', harnessName: 'Claude Code', saveCount: 2 }] });
-  ok('3 saves on 2 dots read "3 saves in the chain (2 points on the line)"', /3 saves in the chain \(2 points on the line\)/.test(withCount), withCount.match(/\d+ saves? in the chain[^,]*/));
-  ok('the lane says 3 saves', /Lane Mac mini: 3 saves/.test(withCount));
-  const plain = mk({});
-  ok('CONTROL: with no saveCount a dot is a save', /2 saves in the chain, oldest first:/.test(V.relay({ label: 'Saves', lanes: [{ id: 'a', name: 'Mac mini' }], now, from: now - 7 * 864e5, saves: [{ lane: 'a', at: now - 3 * 864e5, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'a', at: now - 864e5, harness: 'CC', harnessName: 'Claude Code' }] })) && typeof plain === 'string');
 }
 
 section('§5 m6 — a grid cell names its computer');
@@ -170,27 +155,21 @@ section('§7 m8 — an older save is an age, not a silent flip');
 
 section('§8 polish — said once');
 {
-  const B = await import(path.join(NEXT, 'shared/bands.js'));
-  const item = { reason: 'A need', fix: '<button type="button">Fix</button>' };
-  ok('the needs home can drop its second count', !/kit-count|◆ 1|data-count/.test(B.needsHome({ label: 'Needs you', items: [item], noCount: true }).replace(/<h2[^>]*>Needs you<\/h2>/, '')) && B.needsHome({ label: 'Needs you', items: [item], noCount: true }).includes('>Needs you</h2>'));
-  ok('CONTROL: by default it keeps its count (Home’s)', B.needsHome({ label: 'Needs you', items: [item] }) !== B.needsHome({ label: 'Needs you', items: [item], noCount: true }));
   const PG = await import(path.join(NEXT, 'views/projects/page.js'));
   const gridModel = { computers: [{ id: 'here', name: 'Mac mini', sub: 'this computer' }], rows: [{ id: 'codex', name: 'Codex', mono: 'CX', cells: { here: { kind: 'ready', text: 'Resumes' } } }] };
   const files = (words) => ['.cursor/rules', 'AGENTS.md', 'CLAUDE.md'].map((n, i) => ({ name: n, kind: 'off', word: words[i] }));
-  const panelOf = (m) => textOf(parseHtml(PG.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: { columns: [], rows: [] }, grid: gridModel, filesNeed: false, notices: [], ...m })));
+  const panelOf = (m) => textOf(parseHtml(PG.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', grid: gridModel, filesNeed: false, notices: [], ...m })));
   const none = panelOf({ files: files(['folder not set', 'folder not set', 'folder not set']) });
   ok('Simple, no folder: "folder not set" is said once, not once per file', (none.match(/not set/g) || []).length === 1 && (none.match(/Project folder/g) || []).length === 1 && !/\.cursor\/rules/.test(none), none);
   const some = panelOf({ files: files(['current', 'folder not set', 'current']) });
   ok('CONTROL: with a folder the files are named', /AGENTS\.md/.test(some) && /CLAUDE\.md/.test(some));
   const pageSrc = readFileSync(path.join(NEXT, 'views/projects/page.js'), 'utf8');
-  ok('the project page’s needs home carries no count (its header says it)', /needsHome\(\{ label: NEEDS_HOME_LABEL, noCount: true/.test(pageSrc));
   // v4.17.0 (q1): the one chip names the computer — "Project folder · not set on ‹computer›" (rendered, not read from source).
   // v4.21.0: the row is "Project folder · on ‹computer› · Folder not set" (the state's word said once, its place beside it).
   ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · on ‹computer›" row', (none.match(/Project folder/g) || []).length === 1 && /Project folder\s*on this Mac/.test(none) && /Folder not set/.test(none), none.slice(0, 300));
-  ok('the timeline draws no legend list under it', !/prj-relay-legend/.test(pageSrc.replace(/\/\/.*$/gm, '').replace(/export const RELAY_LEGEND[\s\S]*?\]\);/, '')));
   const EX = await import(path.join(NEXT, 'shared/explainers.js'));
   const e = (EX.EXPLAINERS || EX.default || {})['context.overview'];
-  ok('the timeline’s ⓘ carries what the legend said (ringed dot, “N saves”, press a dot)', e && /N saves/.test(JSON.stringify(e)) && /Ringed dot/.test(JSON.stringify(e)) && /Press a dot/.test(JSON.stringify(e)), e && JSON.stringify(e.points));
+  ok('Every save’s ⓘ says what a save keeps', e && /full text/.test(JSON.stringify(e)), e && JSON.stringify(e.points));
 }
 
 console.log('\n' + '─'.repeat(60));

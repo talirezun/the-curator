@@ -254,7 +254,8 @@ function scanPanels(rel, src) {
   // Kit v2's toggletip (shared/button.js infoTip): its words are an explainer
   // entry named by a LITERAL key — never `text`, never a computed key.
   if (rel !== 'shared/button.js') {
-    for (const k of calls(c, 'infoTip')) {
+    // kitInfoTip: views/memory.js's own name for the same import.
+    for (const k of calls(c, 'infoTip').concat(calls(c, 'kitInfoTip'))) {
       const obj = k.args.trim();
       if (!obj.startsWith('{')) { problems.push('infoTip with a non-literal argument: ' + obj.slice(0, 40)); continue; }
       if (propValue(obj, 'text') !== null || propValue(obj, 'label') !== null) problems.push('infoTip with its own words (text/label) — an ⓘ says an explainer entry');

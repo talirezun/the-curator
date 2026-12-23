@@ -382,8 +382,8 @@ section('§4  THE TWO NEW ADOPTIONS, AT NAMED SITES');
     // (shared/bands.js pageBands → object-page.js) and its ONE mark is kit
     // v2's ⓘ toggletip (infoTip) on the same context.page explainer.
     ok('memory.js centre: the object page, with the page explainer behind its one mark',
-      /tabbedPage\(\{/.test(pg) && /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg)
-        && /renderProjectsPageHtml\(\{/.test(m),
+      /objectPage\(\{/.test(pg) && /titleInfo: m\.rail \? infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg)
+        && /return projectPage\(m\);/.test(m),
       'the centre is not the object page with its context.page mark');
     ok('memory.js centre: ...and no second page header is drawn over it', !/renderViewHeader\(\{/.test(m));
   }
@@ -450,7 +450,7 @@ section('§5  WHAT WAS CUT HAS NOT RETURNED, IN EITHER SHAPE');
   // the MAIN header is handed (asserted above) — still behind a real control.
   ok('memory.js: ...and the header\u2019s ⓘ is where that fact lives now',
     /'context\.page'/.test(readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'page.js'), 'utf8'))
-    && /You write \*\*the brief\*\*[\s\S]*Agent harnesses save handoffs[^']*\*\*Handoffs\*\*/.test(
+    && /You write \*\*the brief\*\*[\s\S]*Agent harnesses save handoffs[^']*\*\*Every save\*\*/.test(
       readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
   ok('memory.js: ...and the floating foot card it replaces is gone',
     !/mem-sidebar-foot/.test(m));
@@ -509,7 +509,7 @@ const TITLE_ALLOW = {
   // `mem-fold-meta` tooltip went with the same summary. `mem-j-when` is the
   // survivor: an ISO stamp behind a humanised age, on a journal list that pages
   // to 50, where a disclosure per row would be fifty controls.
-  'memory.js': 1,            // mem-j-when: ISO stamp behind a humanised age.
+  'memory.js': 0,            // the journal and its stamp are gone (v4.23.0).
   'sync.js': 0,
   'shared-brain-wizard.js': 0,
 };

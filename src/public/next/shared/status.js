@@ -185,7 +185,9 @@ export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', '1 of 
   // v4.18.0 (contract §1.1): a task that waits on you.
   'Blocked',
   // v4.21.1 (P3, P6): what an agent does in the project's git, after a Setup press changed its instruction files.
-  'Not committed yet', 'Not pushed yet']);
+  'Not committed yet', 'Not pushed yet',
+  // v4.23.0: an agent's question waits for this person's answer.
+  'Asks you']);
 
 /** "Can't be seen from here" (P7-15, gate #8): another computer's set-up,
  *  which this computer cannot read. NOT unknown-as-loading: it has its own
@@ -263,7 +265,8 @@ export const MARKER_WORDS = Object.freeze({
     // v4.17.0 (§3.7): another computer's thing this one has not looked at, and
     // the one-word 'Checking…' for a read in flight (the neutral dashed ring).
     'Not checked here', 'Checking…']),
-  'error': Object.freeze(['Failed', 'Refused', 'GitHub token refused']),
+  // v4.23.0: 'Can’t work' — this agent cannot connect on this computer (Home's red level, on its box in a project).
+  'error': Object.freeze(['Failed', 'Refused', 'GitHub token refused', 'Can’t work']),
   // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is
   // wrong. The caller's count form says it with countFirst: "1 person sent since".
   // v4.12.0 (one meaning per word): 'in use now' — the ONLY live-use

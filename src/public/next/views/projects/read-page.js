@@ -3,16 +3,18 @@
  *
  * Pure HTML from read-model.js's models, ONLY from the kit's parts: rows
  * (shared/row.js), the table (shared/table.js), notices, buttons, the ⓘ
- * (shared/button.js infoTip with explainer keys), the stack bar
+ * the stack bar
  * (shared/viz.js), drawer sections (shared/drawer.js), the shared listbox,
  * and the Markdown editor (shared/md-editor.js). DOM-free: the suite renders
- * every function in Node, in both modes.
+ * every function in Node.
  */
 
 import { row } from '../../shared/row.js';
 import { table } from '../../shared/table.js';
 import { notice } from '../../shared/notice.js';
-import { button, linkButton, infoTip } from '../../shared/button.js';
+import { button } from '../../shared/button.js';
+import { icon } from '../../shared/icons.js';
+import { optionButton } from '../setup/page.js';
 import { stackBar } from '../../shared/viz.js';
 import { filterChip } from '../../shared/labels.js';
 import { drawerSection, drawerNote, drawerPart } from '../../shared/drawer.js';
@@ -20,7 +22,7 @@ import { renderMarkdown } from '../../shared/markdown.js';
 import { mdEditorHtml } from '../../shared/md-editor.js';
 import { renderListboxHtml } from '../../shared/listbox.js';
 import { fmtCount } from '../../shared/format.js';
-import { CHANGE_WINDOW, START_WORDS, START_HINTS, FIT_TO_BUDGET, ASK_AGENT_DRAFT, ADD_A_DOCUMENT, ADD_A_BRAIN, BRIEF_LIMIT_BYTES } from './read-model.js';
+import { CHANGE_WINDOW, START_WORDS, START_HINTS, FIT_TO_BUDGET, ASK_AGENT_DRAFT, BRIEF_LIMIT_BYTES } from './read-model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -28,63 +30,45 @@ function esc(s) {
   ));
 }
 const notices = (list) => (Array.isArray(list) ? list : []).filter(Boolean).map((n) => notice(n)).join('');
-const head = (label, o = {}) => '<div class="rd-head"><h2 class="rd-eyebrow"' + (o.id ? ' id="' + esc(o.id) + '"' : '') + '>' + esc(label) + '</h2>'
-  + (o.info || '') + (o.aside ? '<span class="rd-aside">' + o.aside + '</span>' : '') + '</div>';
-
-/** The drawer each row opens, by row id (the e2e and the selection key on these). */
-export const ROW_DRAWER = Object.freeze({ brief: 'brief', plan: 'plan', documents: 'documents', brains: 'brains' });
+/** THE TILES on the project's page (tilesModel): each one press, its panel on the right. */
+export function tilesHtml(tiles) {
+  return '<div class="rd-tiles" data-rd-root>' + tiles.map((t) => optionButton({ cls: 'rd-tile' + (t.id === 'add' ? ' is-add' : ''), id: 'rd-row-' + t.id,
+    extra: ' data-rd-tile="' + esc(t.id) + '" aria-haspopup="dialog" aria-expanded="' + (t.selected ? 'true' : 'false') + '"',
+    inner: icon(t.icon, { size: 16 }) + '<strong>' + esc(t.title) + '</strong><span>' + esc(t.line) + '</span>' })).join('') + '</div>';
+}
 
 /**
- * THE PICTURE (N-14): the headline, the window chips, the start TO SCALE
+ * HOW MUCH THEY READ: the body of its panel. The headline, the window chips, the start TO SCALE
  * against the window, then the same start enlarged with its legend.
- * m = pictureModel(...) | null; o = { error, readonly }.
+ *   m = pictureModel(...) | null; o = { error, notices, quiet }
  */
-export function pictureHtml(m, o = {}) {
-  const aside = (m && m.measured ? '<span class="rd-measured" data-rd-measured>' + esc(m.measured) + '</span>' : '')
-    + linkButton({ label: CHANGE_WINDOW.replace(/…$/, ''), attrs: { 'data-rd-act': 'budget', 'aria-haspopup': 'dialog' } }).replace('<span aria-hidden="true">›</span>', '…').replace(/^<button /, '<button id="rd-change-budget" ');
-  // The ⓘ: 'context.session-start' — what an agent harness is handed at the
-  // start (its words say "the latest handoff" since the v4.13.0 integration).
-  const out = [head('What they read at the start', { info: infoTip({ id: 'rd-start-info', key: 'context.session-start' }), aside })];
+export function figuresBody(m, o = {}) {
+  const change = button({ kind: 'secondary', size: 'sm', label: CHANGE_WINDOW, id: 'rd-change-budget', attrs: { 'data-rd-dr': 'budget' } });
   if (!m) {
-    out.push(o.error
+    return notices(o.notices) + (o.error
       ? notice({ tone: 'error', title: 'What an agent harness reads could not be measured.', line: String(o.error) })
       : '<section class="rd-card rd-picture" aria-busy="true"><p class="rd-wait">Measuring what an agent harness reads…</p><div class="rd-skel"></div><div class="rd-skel rd-skel-2"></div></section>');
-    return out.join('');
   }
-  // v4.17.0 (SIMPLIFY #20): ONE control per setting in Simple — the window's
-  // VALUE is said, and "Change window or budget…" changes it; Pro adds the chips.
-  const chips = m.pro
-    ? '<span class="rd-chips" role="group" aria-label="Context window size">'
-      + '<span class="rd-chips-label">Context window size, tokens</span>'
-      + m.chips.map((c) => filterChip({ id: 'rdwin-' + c.id, label: c.label, on: c.on })).join('') + '</span>'
-    : '<span class="rd-chips"><span class="rd-chips-label" data-rd-window="' + esc(m.windowName) + '">Context window size: ' + esc(m.windowName) + ' tokens</span></span>';
+  const chips = '<span class="rd-chips" role="group" aria-label="Context window size"><span class="rd-chips-label">Context window size, tokens</span>'
+    + m.chips.map((c) => filterChip({ id: 'rdwin-' + c.id, label: c.label, on: c.on })).join('') + '</span>';
   const top = '<div class="rd-top"><p class="rd-big"><span class="rd-big-n" data-rd-total>' + esc(m.headline) + '</span>'
-    + '<span class="rd-sub"> · ' + esc(m.shareLine) + ' · ' + esc(m.leftLine) + '</span></p>' + chips + '</div>';
+    + '<span class="rd-sub"> · ' + esc(m.tokens) + ' · ' + esc(m.shareLine) + ' · ' + esc(m.leftLine) + '</span></p>' + chips + '</div>';
   const scale = '<div class="rd-scale" data-rd-scale="' + esc(m.share) + '">'
     + stackBar({ label: 'What they read against a ' + m.windowName + ' window', parts: m.scale.parts, total: m.scale.total, unit: m.unit, width: 1000, height: 10, fluid: true })
     + '<p class="rd-scale-cap" aria-hidden="true"><span>' + esc(m.scale.label) + '</span><span>' + esc(m.scale.end) + '</span></p></div>';
   const enlarged = '<p class="rd-cap">' + esc(m.enlargedCaption) + '</p>'
     + stackBar({ label: m.enlargedCaption, parts: m.parts.map((p) => ({ label: p.label, value: p.value, tone: p.tone })), unit: m.unit, width: 1000, height: 14, fluid: true, legend: true });
-  const over = m.overLine ? notice({ tone: 'attention', title: 'The start does not fit this window.', line: m.overLine }) : '';
-  out.push('<section class="rd-card rd-picture" aria-label="What they read at the start">' + top + scale + enlarged + '</section>' + over);
-  return out.join('');
+  return notices(o.notices) + (m.overLine ? notice({ tone: 'attention', title: 'The start does not fit this window.', line: m.overLine }) : '')
+    + '<section class="rd-card rd-picture" aria-label="What they read at the start">' + top + scale + enlarged + '</section>'
+    + (o.quiet ? '<p class="rd-quiet">' + esc(o.quiet) + '</p>' : '')
+    + '<p class="rd-acts">' + (m.measured ? '<span class="rd-measured" data-rd-measured>' + esc(m.measured) + '</span>' : '') + change + '</p>';
 }
 
-/** THE ROWS (N-14), the pressed one kept selected while its drawer is open. */
-export function rowsHtml(rows) {
-  return head('What goes into it') + '<section class="rd-card rd-rows" aria-label="What goes into it">'
-    + rows.map((r) => {
-      let h = row({ id: 'rd:' + r.id, icon: r.icon, title: r.title, meta: r.meta, opens: true, wrap: true, wrapMeta: r.wrapMeta === true, targetId: 'rd-row-' + r.id,
-        action: r.action ? { label: r.action.label, attrs: { 'data-rd-act': r.action.act } } : undefined });
-      h = h.replace('data-kit-row-open="rd:' + r.id + '"', 'data-kit-row-open="rd:' + r.id + '" aria-haspopup="dialog" aria-expanded="' + (r.selected ? 'true' : 'false') + '"');
-      return '<div class="rd-row' + (r.selected ? ' is-selected' : '') + '" data-rd-row="' + esc(r.id) + '"' + (r.selected ? ' data-selected="1"' : '') + '>' + h + '</div>';
-    }).join('') + '</section>';
-}
-
-/** The whole tab. m = { notices, picture, pictureError, rows, quiet }. */
-export function whatTheyReadHtml(m) {
-  return '<div class="rd" data-rd-root>' + notices(m.notices) + pictureHtml(m.picture, { error: m.pictureError })
-    + rowsHtml(m.rows || []) + (m.quiet ? '<p class="rd-quiet">' + esc(m.quiet) + '</p>' : '') + '</div>';
+/** ADD: what to add, a document or a brain. */
+export function addBody() {
+  return '<div class="rd-doors">' + [{ id: 'doc-add', icon: 'page', title: 'A document', meta: 'Its architecture, its conventions, its decisions: what every agent harness should know' },
+    { id: 'brain-add', icon: 'domain', title: 'A brain', meta: 'A domain or a Shared Brain an agent harness may search when a task needs it' }]
+    .map((d) => '<div class="rd-item">' + row({ ...d, opens: true, wrap: true, targetId: 'rd-' + d.id }) + '</div>').join('') + '</div>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -97,9 +81,9 @@ export function briefReadBody(text) {
   return drawerPart({ label: '', html: '<div class="rd-doc">' + renderMarkdown(text) + '</div>' });
 }
 
-/** The brief (or a written document), edited. o = { text, mode, pro, saving, error, id, what, noun, label, dirty }. */
+/** The brief (or a written document), edited. o = { text, mode, saving, error, id, what, noun, label, dirty }. */
 export function editorBody(o) {
-  return mdEditorHtml({ id: o.id || 'rd-ed', text: o.text, mode: o.mode, pro: o.pro, saving: o.saving, error: o.error, dirty: o.dirty,
+  return mdEditorHtml({ id: o.id || 'rd-ed', text: o.text, mode: o.mode, saving: o.saving, error: o.error, dirty: o.dirty,
     limitBytes: Number.isInteger(o.limitBytes) ? o.limitBytes : BRIEF_LIMIT_BYTES, what: o.what || 'the brief’s limit', noun: o.noun || 'This brief', label: o.label || 'The brief (Markdown)' })
     + '<p class="rd-keys">⌘S saves · Esc asks before discarding</p>';
 }
@@ -128,7 +112,7 @@ export function startPickerCfg(d, busy) {
 /**
  * FOUNDATIONAL DOCUMENTS (N-16): the table (Document · At start · size ·
  * Updated), each row opening that document; "Fit them to the budget" as a
- * preview you apply. o = { rows, pro, readonly, busySlug, fit, fitBusy, fitError, applyBusy, manifestError, notices }.
+ * preview you apply. o = { rows, readonly, busySlug, fit, fitBusy, fitError, applyBusy, manifestError, notices }.
  */
 export function documentsBody(o) {
   const out = [notices(o.notices)];
@@ -139,7 +123,7 @@ export function documentsBody(o) {
     out.push(table({
       id: 'rd-docs', caption: 'Foundations', opens: true,
       columns: [{ id: 'doc', label: 'Document', wide: true }, { id: 'start', label: 'At start' },
-        { id: 'size', label: o.pro ? 'Tokens' : 'Words', numeric: true }, { id: 'updated', label: 'Updated' }],
+        { id: 'size', label: 'Words', numeric: true }, { id: 'updated', label: 'Updated' }],
       rows: o.rows.map((d) => ({ id: 'doc:' + d.slug, targetId: 'rd-doc-' + d.slug.replace(/[^a-z0-9]+/gi, '-'), cells: {
         doc: d.title + (d.mirrored ? ' · mirrored' : ''),
         start: { html: o.readonly ? esc(d.startWord) : '<span data-rd-start="' + esc(d.slug) + '">' + renderListboxHtml(startPickerCfg(d, o.busySlug === d.slug)) + '</span>', sort: d.startWord },
@@ -193,7 +177,7 @@ export function draftBody(o) {
 /**
  * YOUR BRAIN AND TEAM’S BRAIN (N-17): what this project may search, each
  * "searched when needed, not read at the start", with Remove; Add a brain…
- * in the footer. o = { brains, pro, readonly, busy, error, defaulted }.
+ * in the footer. o = { brains, readonly, busy, error, defaulted }.
  */
 export function brainsBody(o) {
   const out = [];

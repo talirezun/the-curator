@@ -320,7 +320,7 @@ try {
     const g = (await TC.glanceNow(a)).needs || [];
     await TC.visitProject(page, W, a);
     await TC.until(page, 'See what changed', () => !!document.querySelector('[data-prj-act="team-held"]'));
-    step('the widget has the same row as the project page', await page.evaluate((l) => l.some((t) => document.querySelector('.prj-tasks').textContent.includes(t)), g.filter((x) => /^held-back:/.test(x.key)).map((x) => x.title)), g);
+    step('the widget has the same row as the project page', await page.evaluate((l) => l.some((t) => document.querySelector('.prj-page').textContent.includes(t)), g.filter((x) => /^held-back:/.test(x.key)).map((x) => x.title)), g);
     await pressSel(page, '[data-prj-act="team-held"]');
     await TC.until(page, 'the comparison', () => !!document.querySelector('#reader-root .prj-held'));
     await snap('10-what-changed');

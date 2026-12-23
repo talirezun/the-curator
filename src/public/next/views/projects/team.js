@@ -222,9 +222,9 @@ export function agentPickHtml(agents, on, label, now) {
 
 const noteHtml = (n) => '<div class="prj-team-lead">' + notice(n) + '</div>';
 /** A refusal, in the route's words: what happened and the way forward; Pro adds the code. */
-export function refusalHtml(words, pro) {
+export function refusalHtml(words) {
   if (!words) return '';
-  return noteHtml({ tone: 'attention', title: (pro && words.pro) || words.simple || 'That did not work, so nothing was changed.', line: words.act || '' });
+  return noteHtml({ tone: 'attention', title: words.simple || 'That did not work, so nothing was changed.', line: words.act || '' });
 }
 /** The live line a refused press answers in ("Read the text to its end first."). */
 const SAY = '<p class="prj-team-say" id="prj-team-say" aria-live="polite"></p>';
@@ -246,7 +246,7 @@ export function offerDrawerParts(tm, key, st = {}, o = {}) {
   const back = x.state === 'declined' || x.state === 'given-back';
   const body = [];
   if (st.changed) body.push(noteHtml({ tone: 'attention', title: REFUSAL_WORDS.changed().simple, line: REFUSAL_WORDS.changed().act }));
-  else if (st.refusal) body.push(refusalHtml(st.refusal, o.pro));
+  else if (st.refusal) body.push(refusalHtml(st.refusal));
   else if (x.again) body.push(infoLine(TEAM_PAGE.askedAgain));
   body.push(quoteHtml(tm, x));
   const t = o.task;
@@ -287,7 +287,7 @@ export function planDrawerParts(tm, st = {}, o = {}) {
   if (!po || po.toYou !== true || po.declined === true) return null;
   const on = tm.agents.some((a) => a.agent === st.agent) ? st.agent : (tm.agents[0] || {}).agent || null;
   const body = [];
-  if (st.refusal) body.push(refusalHtml(st.refusal, o.pro));
+  if (st.refusal) body.push(refusalHtml(st.refusal));
   // B10: the choice of agent first, then what Accept does ("this agent" points at it). The text is still the one that must be seen.
   body.push(tm.agents.length ? agentPickHtml(tm.agents, on, TEAM_PAGE.planWhich, tm.now) : infoLine(TEAM_PAGE.noAgent));
   body.push('<div data-offer-text="plan:' + esc(po.number) + '">' + infoLine(TEAM_PAGE.planExplain, ' data-seen="1"') + '</div>', SAY);
@@ -355,7 +355,7 @@ export function heldDrawerParts(tm, id, st = {}, o = {}) {
   const h = st.held;
   if (!n && !h) return null;
   const body = [];
-  if (st.refusal) body.push(refusalHtml(st.refusal, o.pro));
+  if (st.refusal) body.push(refusalHtml(st.refusal));
   if (!h && !st.refusal) body.push('<p class="prj-wait" aria-busy="true">Reading the change…</p>');
   const own = h ? TEAM_PAGE.theirOwn(tm.label(h.person)) : '';
   const changer = h && h.pushedBy ? (str(h.pushedBy.name) || str(h.pushedBy.login) || 'Another account') : '';

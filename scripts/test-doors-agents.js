@@ -30,6 +30,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pageOf } from './test-helpers/project-page.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const M = await import('../src/public/next/views/projects/model.js');
@@ -66,19 +67,15 @@ function pageNeeds(data) {
     return { ...it, cls, fix: DR.needFix(it, D0, P0, cls) };
   });
 }
-const page = (pro, tab, panelHtml, needs) => P.renderProjectsPage({ pro, tab, title: P0, domain: D0, project: P0, sentence: 'Claude Code can continue.', needs: needs || 0, counts: { harnesses: 2 }, panelHtml, quietPath: 'x' });
+const page = (needs = []) => pageOf(P, { title: P0, domain: D0, project: P0, needs });
 
 section('§1 the project header — ONE door, "Setup for this project", always');
-for (const pro of [false, true]) {
-  for (const tab of ['now', 'agents', 'kit']) {
-    const h = page(pro, tab, '<p>x</p>', 2);
-    const head = h.slice(0, h.indexOf('data-kit-tabs="prj"'));
-    const doors = doorsOf(head);
-    ok(doors.length === 1 && doors[0].words === DR.SETUP_FOR_PROJECT && DR.validTarget(doors[0].target) && doors[0].target.item === 'project:' + D0 + '/' + P0,
-      (pro ? 'Pro' : 'Simple') + ' ' + tab + ': the header holds ONE door, "Setup for this project", at this project', JSON.stringify(doors));
-    ok(!/Connect an agent harness|id="prj-connect"|id="prj-more"|data-prj-act="connect"/.test(h), (pro ? 'Pro' : 'Simple') + ' ' + tab + ': no "Connect an agent harness", no ··· menu');
-    ok(!/prj-needs-line/.test(head), (pro ? 'Pro' : 'Simple') + ' ' + tab + ': the header says no second ◆ count (the tab says it)');
-  }
+{
+  const h = page();
+  const head = h.slice(0, h.indexOf('kit-op-body'));
+  const doors = doorsOf(head);
+  ok(doors.length === 1 && doors[0].words === DR.SETUP_FOR_PROJECT && DR.validTarget(doors[0].target) && doors[0].target.item === 'project:' + D0 + '/' + P0, 'the header holds ONE door, "Setup for this project", at this project', JSON.stringify(doors));
+  ok(!/Connect an agent harness|data-prj-act="connect"/.test(h), 'no "Connect an agent harness" on the page');
 }
 
 section('§2 every needs-you fix is a door at its flow, or a run that stays');
@@ -108,7 +105,7 @@ section('§2 every needs-you fix is a door at its flow, or a run that stays');
         if (DR.hasSetupFlow(it.cls)) bad.push(name + ': a ' + it.cls + ' need (Setup has a flow) keeps a copy press instead of its door');
       } else if (!KEPT.test(JSON.stringify(a).replace(/"([^"]+)":"([^"]+)"/g, '$1="$2"'))) bad.push(name + ': a fix that is neither a door nor a run that stays: ' + JSON.stringify(a));
     }
-    const html = P.nowPanel({ hasSave: true, needs: items, primary: 'fix', note: null, picks: [], others: [], notices: [], timeline: { words: 'x' } });
+    const html = page(items);
     if (SETUP_PRESS.test(html)) bad.push(name + ': Handoffs draws a setup press: ' + (SETUP_PRESS.exec(html) || [''])[0]);
   }
   ok(doors >= 10, 'CONTROL: the 17 payloads carry real setup needs (' + doors + ' doors; classes ' + [...classes].sort().join(', ') + ')');
@@ -133,31 +130,25 @@ section('§3 never two doors to one target on one screen');
   const dup = [];
   for (const { name, data } of PAYLOADS) {
     const items = pageNeeds(data);
-    const now = page(false, 'now', P.nowPanel({ hasSave: true, needs: items, primary: 'fix', note: null, picks: [], others: [], notices: [], timeline: { words: 'x' } }), items.length);
+    const now = page(items);
     const seen = new Map();
     for (const d of doorsOf(now)) { if (seen.has(d.raw)) dup.push(name + ' (Handoffs): ' + d.raw); seen.set(d.raw, 1); }
   }
   ok(dup.length === 0, 'Handoffs: one door per need — no two doors aim at the same place, over every payload', dup.slice(0, 6).join('\n'));
 }
 
-section('§4 Agent harnesses — Simple the grid, Pro the table instead, read-only drawers');
+section('§4 which agent can continue — the grid, read-only drawers');
 {
   const faults = [];
   for (const { name, data } of PAYLOADS) {
-    for (const pro of [false, true]) {
-      const grid = M.harnessGrid(data, { ...MW, pro });
-      if (grid) grid.rows = grid.rows.map((r) => ({ ...r, door: DR.projectTarget(D0, P0, 'skills', { harness: r.id }) }));
-      const table = M.stepsTableModel(data, { ...MW, pro });
+    {
+      const grid = M.harnessGrid(data, { ...MW, pro: true });
       const files = M.instructionFiles(data).map((f) => ({ name: f.name, kind: f.kind, word: f.word }));
-      const h = P.agentsPanel({ pro, state: 'ok', machineWord: 'computer', grid, table, files, filesDoor: DR.projectTarget(D0, P0, 'instructions'),
-        pickerHtml: '<button id="mem-setup-add">+ Add an agent harness</button>', customHtml: '<input id="x-custom">', repoHtml: '<button data-setup-act="choose-repo">Set</button>', notices: [] });
-      const tag = name + ' ' + (pro ? 'Pro' : 'Simple');
-      if (!grid && !table.rows.length) continue;
+      const h = P.agentsPanel({ state: 'ok', machineWord: 'computer', grid, files, notices: [] });
+      const tag = name;
+      if (!grid || !grid.rows.length) continue;
       if ((h.match(/data-setup-act="check"/g) || []).length !== 1) faults.push(tag + ': Check again ×' + (h.match(/data-setup-act="check"/g) || []).length);
-      if (pro && /data-harness="/.test(h)) faults.push(tag + ': Pro draws the grid beside the table');
-      if (pro && !/data-part="steps-table"/.test(h)) faults.push(tag + ': Pro has no table');
-      if (!pro && grid && /data-part="steps-table"/.test(h)) faults.push(tag + ': Simple draws the table beside the grid');
-      if (/mem-setup-add|x-custom|data-setup-act="(copy-block|choose-repo|change-repo)"/.test(h)) faults.push(tag + ': a setup control on the tab');
+      if (/data-setup-act="(copy-block|choose-repo|change-repo)"/.test(h)) faults.push(tag + ': a setup control in the panel');
       const seen = new Map();
       for (const d of doorsOf(h)) { if (seen.has(d.raw)) faults.push(tag + ': two doors to ' + d.raw); seen.set(d.raw, 1); }
     }

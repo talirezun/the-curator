@@ -89,12 +89,11 @@ section('§1  the headings an agent reads say what the block says');
   // The two templates a new brief starts from open on the SAME heading, and
   // none of them tells an agent to look for "read first".
   const storeT = store.briefTemplate('harbor');
-  const memorySrc = read('src/public/next/views/memory.js');
-  const tpl = (src, name) => { const i = src.indexOf(name + ' = ['); return src.slice(i, src.indexOf('].join', i)); };
+  const wireSrc = read('src/public/next/views/projects/read-wire.js');
   ok(/^## Brief$/m.test(storeT) && !/Standing brief|read first/.test(storeT) && /"Always read"/.test(storeT), 'the store\'s briefTemplate: ## Brief, and the routing prompt says "Always read"');
-  const mT = tpl(memorySrc, 'export const BRIEF_TEMPLATE');
-  ok(mT.includes("'## Brief'") && !mT.includes('Standing brief'), 'the Agents\' brain editor starts on ## Brief too');
-  ok(mT.length > 100, 'the template source was really found (not an empty slice)');
+  // The editor of the Brief tile: the SAME headings, in the same order (its prompts are the store's alone).
+  const mT = (/const BRIEF_TEMPLATE = \(project\) => '# ' \+ project \+ '([^']+)'/.exec(wireSrc) || [, ''])[1].split('\\n').filter((l) => /^## /.test(l));
+  ok(mT.length === 4 && mT.every((l) => storeT.split('\n').includes(l)) && mT[0] === '## Brief', 'the Brief editor starts on the store\'s own headings, ## Brief first', mT);
 }
 
 // ═══════════════════════════════════════════════════════════════════════

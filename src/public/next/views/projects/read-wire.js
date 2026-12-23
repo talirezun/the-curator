@@ -1,23 +1,22 @@
 /**
  * views/projects/read-wire.js — WHAT THEY READ, live (v4.13.0, package P4).
  *
- *   mountWhatTheyRead(el, ctx) → { refresh(), destroy() }
+ *   mountWhatTheyRead(el, ctx) → { seed(host), open(kind), refresh(), destroy(), state() }
  *
- * The tab owns its fetches, its drawers, its re-read and its row selection;
- * the host (views/memory.js, wired by the integrator) hands it the panel's
- * element and the shell's primitives:
+ * The tiles of a project's page (What they know at the start) and every panel behind them, and
+ * the reading figures' panel. The host (views/memory.js) owns the page and its reads; it hands
+ * them in with seed() after each paint, so opening a project asks for nothing twice:
  *
  *   ctx = { domain, project, readonly?, token,
  *           openReader(payload, token) → epoch, isCurrentReader(epoch),
  *           isCurrentMount(token), showToast({key,tone,title,lines}),
- *           isPro() → bool, onProChange?(fn) → unsubscribe,
- *           onWrite?() — told after every write this tab makes (the host
- *                         may re-read its own header) }
+ *           openPlan(tileId) — the plan's reader is the host's,
+ *           onWrite?() — told after every write made here (the host re-reads the project) }
+ *   seed({ read, ss, ssError, settings, receivedAt, plan, notices })
  *
- * THE PICTURE IS LIVE (N-14): `GET …/session-start` is the REAL
- * get_project_context reply measured; it is read again after every write on
- * this tab and whenever the window regains focus (at most once in 2 s), and
- * "measured just now" is the moment the reply arrived here.
+ * What is written here is read again here at once; and while one of these panels is open, a
+ * window that regains focus re-reads (at most once in 2 s). With no panel open the host's own
+ * readings are enough, and nothing is asked.
  *
  * WRITES — all existing routes, nothing new on the server:
  *   brief            PATCH /api/memory/:d/projects/:p {brief}   (MAX_BRIEF_BYTES unchanged)
@@ -35,7 +34,6 @@ import { wireRows } from '../../shared/row.js';
 import { wireTable } from '../../shared/table.js';
 import { mountListbox, renderListboxHtml, closeAllListboxes } from '../../shared/listbox.js';
 import { mountMdEditor } from '../../shared/md-editor.js';
-import { renderMarkdown } from '../../shared/markdown.js';
 import { composeDraftingAsk } from '../../shared/agent-instructions.js';
 import {
   doorsFor, freshAddPanel, renderAddPanel, listUrl, buildAddCommit, readCommitResponse, outcomeToast,
@@ -49,19 +47,18 @@ import { writeClipboard, markCopied } from '../../shared/copy.js';
 // as the old tab's sections did — the words come by key, never as free text.
 import { infoTip } from '../../shared/button.js';
 import {
-  ownPartLine, pictureModel, rowsModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
+  ownPartLine, pictureModel, tilesModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
   windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_LABEL, WINDOW_CHOICES, shareOptions,
   FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, ASK_AGENT_DRAFT,
 } from './read-model.js';
 import {
-  whatTheyReadHtml, pictureHtml, rowsHtml, briefReadBody, editorBody, newDocFields, documentsBody, startPickerCfg,
+  tilesHtml, figuresBody, addBody, briefReadBody, editorBody, newDocFields, documentsBody, startPickerCfg,
   addDocumentBody, draftBody, brainsBody, addBrainBody, budgetBody,
 } from './read-page.js';
-import { planReader } from './plan-view.js';
 
 const enc = encodeURIComponent;
 const FOCUS_MIN_MS = 2000;
-const BRIEF_TEMPLATE = (project) => '# ' + project + ' — standing brief\n\n## Goal\n\n## How to work here\n\n## Firm decisions\n\n## Read before you…\n';
+const BRIEF_TEMPLATE = (project) => '# ' + project + '\n\n## Brief\n\n## How I want you to work here\n\n## Read before you…\n\n## Firm decisions — do not re-litigate\n';
 
 /** JSON fetch that never throws: { ok, status, data, error }. */
 async function getJson(url, init) {
@@ -109,13 +106,13 @@ export function mountWhatTheyRead(el, ctx) {
   const base = '/api/memory/' + enc(domain) + '/' + enc(project);
   const doc = el.ownerDocument || document;
   const win = doc.defaultView;
-  const pro = () => (typeof c.isPro === 'function' ? !!c.isPro() : false);
   const live = () => typeof c.isCurrentMount !== 'function' || c.isCurrentMount(c.token);
   const toast = (o) => { if (typeof c.showToast === 'function') c.showToast(o); };
 
   const S = {
     read: null, readError: null,
-    plan: null,              // GET …/plan: { on: false } without one agent planning
+    plan: null,              // the host's: { tasks, version } while one agent plans
+    notices: [],             // the host's words for the figures' panel
     ss: null, ssError: null, receivedAt: null,
     settings: null,
     domains: [], readonlyDomains: [], stats: {},
@@ -126,7 +123,10 @@ export function mountWhatTheyRead(el, ctx) {
   };
   let editor = null;
   let lastFocusRead = 0;
+  let lastRead = 0;                 // when the project was last read, here or by the host
+  /** The measured age counts on only while the figures are on screen. */
   let tick = 0;
+  const stopTick = () => { if (tick) { doc.defaultView.clearInterval(tick); tick = 0; } };
 
   const readonly = () => !!c.readonly || !!(S.read && S.read.readonly);
 
@@ -134,22 +134,13 @@ export function mountWhatTheyRead(el, ctx) {
   async function loadRead() {
     const r = await getJson(base);
     if (S.destroyed) return;
+    lastRead = Date.now();
     if (r.ok) { S.read = r.data; S.readError = null; } else S.readError = r.error;
   }
   async function loadPicture() {
     const r = await getJson(base + '/session-start');
     if (S.destroyed) return;
     if (r.ok) { S.ss = r.data; S.ssError = null; S.receivedAt = Date.now(); } else S.ssError = r.error;
-  }
-  /** v4.21.1: the plan's whole text (P9). One small local read; without orchestration it answers { on: false }. */
-  async function loadPlan() {
-    const r = await getJson(base + '/plan');
-    if (S.destroyed) return;
-    S.plan = r.ok ? r.data : { ok: false };
-  }
-  async function loadSettings() {
-    const r = await getJson('/api/config/context-window');
-    if (!S.destroyed && r.ok && r.data.settings) S.settings = r.data.settings;
   }
   async function loadDomains() {
     const r = await getJson('/api/domains');
@@ -164,9 +155,9 @@ export function mountWhatTheyRead(el, ctx) {
       if (!S.destroyed && r.data && r.data.slug === d) S.stats[d] = r.data;
     }));
   }
-  /** Re-read the read and the picture (after a write, on focus). */
+  /** Re-read the project and the picture (after a write; on focus while a panel is open). */
   async function reread() {
-    await Promise.all([loadRead(), loadPicture(), loadPlan()]);
+    await Promise.all([loadRead(), loadPicture()]);
     if (S.destroyed || !live()) return;
     await loadStats(brainsOf(S.read, S).map((b) => b.slug));
     if (S.destroyed || !live()) return;
@@ -179,82 +170,52 @@ export function mountWhatTheyRead(el, ctx) {
   }
   const write = makeWriter(send, () => afterWrite());
 
-  // ── THE PAGE ─────────────────────────────────────────────────────────────
-  function model() {
-    const p = pro();
-    const notices = [];
-    if (S.readError && !S.read) notices.push({ tone: 'error', title: 'Could not read this project.', line: S.readError });
-    if (S.read && S.read.foundations && S.read.foundations.readFirstBudgetExceeded) {
-      notices.push({ tone: 'attention', title: 'The always-read documents are over their budget.', line: 'Open ' + FOUNDATIONAL + ' and use Fit them to the budget, or raise the reading budget.' });
-    }
-    return {
-      notices,
-      picture: pictureModel({ ss: S.ss, settings: S.settings, chosen: S.chosenWindow, pro: p, receivedAt: S.receivedAt, now: Date.now() }),
-      pictureError: S.ssError,
-      quiet: ownPartLine(S.ss, p),
-      rows: rowsModel({ read: S.read || {}, ss: S.ss, plan: S.plan, now: Date.now(), pro: p, stats: S.stats, readonlyDomains: S.readonlyDomains, selected: S.selected, readonly: readonly() }),
-    };
-  }
+  // ── THE TILES ────────────────────────────────────────────────────────────
+  const tiles = () => tilesModel({ read: S.read || {}, plan: S.plan, stats: S.stats, readonlyDomains: S.readonlyDomains, selected: S.selected, readonly: readonly() });
+  const picture = () => pictureModel({ ss: S.ss, settings: S.settings, chosen: S.chosenWindow, receivedAt: S.receivedAt, now: Date.now() });
+  let drawn = '';
   function paint() {
     if (S.destroyed) return;
+    const html = S.read ? tilesHtml(tiles()) : S.readError ? notice({ tone: 'error', title: 'Could not read this project.', line: S.readError }) : '<div class="rd-skel" aria-busy="true"></div>';
+    if (html === drawn) return;                       // an unchanged reading moves nothing
     const had = doc.activeElement && el.contains(doc.activeElement) ? doc.activeElement.id : null;
-    el.innerHTML = whatTheyReadHtml(model());
+    drawn = html;
+    el.innerHTML = html;
     if (had) { const back = doc.getElementById(had); if (back && el.contains(back)) try { back.focus({ preventScroll: true }); } catch { /* fine */ } }
   }
-  function paintRows() {
-    const box = el.querySelector('.rd-rows');
-    if (!box) return paint();
-    const m = model();
-    const tmp = doc.createElement('div');
-    tmp.innerHTML = rowsHtml(m.rows);
-    const fresh = tmp.querySelector('.rd-rows');
-    if (fresh) box.replaceWith(fresh);
-  }
-  function select(id) { S.selected = id; paintRows(); }
-
+  function select(id) { S.selected = id; paint(); }
   const onPageClick = (e) => {
-    const t = e.target && e.target.closest ? e.target : null;
-    if (!t) return;
-    const act = t.closest('[data-rd-act]');
-    if (act && el.contains(act)) {
-      const a = act.getAttribute('data-rd-act');
-      e.preventDefault();
-      if (a === 'budget') openBudget(act);
-      else if (a === 'brief-edit') openBrief({ edit: true });
-      else if (a === 'doc-add') openAddDocument();
-      else if (a === 'brain-add') openAddBrain();
-      return;
-    }
-    const chip = t.closest('[data-kit-filter^="rdwin-"]');
-    if (chip && el.contains(chip)) {
-      const n = Number(chip.getAttribute('data-kit-filter').slice(6));
-      if (Number.isInteger(n) && n > 0) { S.chosenWindow = n; paint(); const again = el.querySelector('[data-kit-filter="rdwin-' + n + '"]'); if (again) again.focus(); }
-    }
+    const b = e.target && e.target.closest ? e.target.closest('[data-rd-tile]') : null;
+    if (!b || !el.contains(b)) return;
+    const id = b.getAttribute('data-rd-tile');
+    if (id === 'brief') openBrief({});
+    else if (id === 'plan') { if (typeof c.openPlan === 'function') c.openPlan('rd-row-plan'); }
+    else if (id === 'documents') openDocuments();
+    else if (id === 'brains') openBrains();
+    else if (id === 'add') openAdd();
   };
-  const unRows = wireRows(el, (id) => {
-    if (id === 'rd:brief') openBrief({});
-    else if (id === 'rd:plan') openPlan();
-    else if (id === 'rd:documents') openDocuments();
-    else if (id === 'rd:brains') openBrains();
-  });
   el.addEventListener('click', onPageClick);
 
   // ── THE DRAWER ───────────────────────────────────────────────────────────
   const scrim = () => doc.querySelector('#reader-root .reader-scrim:not(.reader-closing)');
   function show(payload, kind, extra) {
     if (S.destroyed || !live()) return;
+    // A panel that opens shows what is stored NOW (another window or an agent may have written it): one re-read, after it is drawn.
+    const first = !S.drawer && S.read && Date.now() - lastRead > FOCUS_MIN_MS;
     const p = { ...payload, afterDismiss: () => { onDrawerGone(); return false; } };
     if (editor) { editor.destroy(); editor = null; }
     S.drawer = { kind, ...(extra || {}) };
     c.openReader(p, c.token);
     wireDrawer();
+    if (first) reread();
   }
   function onDrawerGone() {
+    stopTick();
     S.outcome = null;
     if (editor) { editor.destroy(); editor = null; }
     S.drawer = null;
     S.selected = null;
-    if (!S.destroyed) paintRows();
+    if (!S.destroyed) paint();
   }
   /** A drawer for the row `row`, kept selected while it is open. */
   function drawer(rowId, o) {
@@ -272,12 +233,22 @@ export function mountWhatTheyRead(el, ctx) {
     else if (d.kind === 'brains') openBrains();
     else if (d.kind === 'brain-add') openAddBrain();
     else if (d.kind === 'brief' && !editor) openBrief({});
-    else if (d.kind === 'plan') openPlan();
+    else if (d.kind === 'figures') openFigures();
   }
 
-  // Plan (read only; the same reader the Tasks page opens) ──────────────
-  function openPlan() {
-    show(drawer('plan', planReader(S.plan, { pro: pro(), now: Date.now(), md: renderMarkdown })), 'plan');
+  // How much they read ────────────────────────────────────────────────────
+  function openFigures() {
+    if (S.selected) select(null);
+    show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'How much they read', returnFocusTo: 'prj-open-reading', infoHtml: infoTip({ id: 'rd-start-info', key: 'context.session-start' }),
+      line: 'What an agent harness is handed when it starts work on ' + project + '.',
+      body: figuresBody(picture(), { error: S.ssError, notices: S.notices, quiet: ownPartLine(S.ss) }) }), 'figures');
+    if (!tick) tick = win.setInterval(() => { const m = doc.querySelector('#reader-root [data-rd-measured]'); if (m && S.receivedAt && !doc.hidden) m.textContent = measuredWords(S.receivedAt, Date.now()); }, 20000);
+    if (!S.ss && !S.ssError) loadPicture().then(() => { if (S.drawer && S.drawer.kind === 'figures') openFigures(); });
+  }
+
+  // Add: a document or a brain ───────────────────────────────────────────
+  function openAdd() {
+    show(drawer('add', { kicker: 'what they know', title: 'Add', line: 'What an agent harness should know on ' + project + '.', body: addBody() }), 'add');
   }
 
   // Brief ────────────────────────────────────────────────────────────────
@@ -302,12 +273,12 @@ export function mountWhatTheyRead(el, ctx) {
     show(drawer('brief', {
       kicker: 'brief', title: 'Edit the brief',
       line: 'Every agent harness reads it first, each time it starts work on ' + project + '.',
-      body: editorBody({ id: 'rd-ed', text: o.text, mode, pro: pro(), error: o.error, dirty: o.text !== o.loaded }),
+      body: editorBody({ id: 'rd-ed', text: o.text, mode, error: o.error, dirty: o.text !== o.loaded }),
       footer: { end: [{ kind: 'quiet', label: 'Cancel', attrs: { 'data-drawer-close': '1', 'data-rd-dr': 'cancel' } },
         { kind: 'primary', label: 'Save brief', attrs: { 'data-rd-dr': 'save' } }] },
     }), 'brief', { editing: true });
     editor = mountMdEditor(scrim() || doc, {
-      id: 'rd-ed', loaded: o.loaded, limitBytes: BRIEF_LIMIT_BYTES, pro: pro(), what: 'the brief’s limit', noun: 'This brief',
+      id: 'rd-ed', loaded: o.loaded, limitBytes: BRIEF_LIMIT_BYTES, what: 'the brief’s limit', noun: 'This brief',
       onSave: saveBrief,
       onSaveKey: () => saveFromEditor(),
       onDiscard: () => openBrief({}),
@@ -351,14 +322,14 @@ export function mountWhatTheyRead(el, ctx) {
   function docState() { return S.drawer && S.drawer.kind === 'documents' ? S.drawer : {}; }
   function openDocuments(keep) {
     const prev = keep ? docState() : {};
-    const rows = docRowsModel(S.read, { pro: pro(), now: Date.now() });
+    const rows = docRowsModel(S.read, { now: Date.now() });
     const st = { fit: prev.fit || null, fitBusy: false, fitError: prev.fitError || null, applyBusy: false, applyError: prev.applyError || null, busySlug: null };
     const f = S.read && S.read.foundations;
     show(drawer('documents', {
       kicker: 'foundations', title: FOUNDATIONAL,
       infoHtml: infoTip({ id: 'rd-docs-info', key: 'context.documents' }),
       line: rows.length ? rows.length + (rows.length === 1 ? ' document' : ' documents') + ' · Always read ones are counted in the picture; the rest are read only when an agent asks' : 'None yet',
-      body: documentsBody({ rows, pro: pro(), readonly: readonly(), ...st, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
+      body: documentsBody({ rows, readonly: readonly(), ...st, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
       footer: { end: readonly() ? [] : [{ kind: 'secondary', label: ADD_A_DOCUMENT, attrs: { 'data-rd-dr': 'doc-add' } }] },
     }), 'documents', st);
     for (const d of rows) {
@@ -379,13 +350,13 @@ export function mountWhatTheyRead(el, ctx) {
     // The answer belongs to the documents drawer, whichever repaint of it is on screen now.
     if (S.destroyed || !docState().kind) return;
     if (!r.ok) { docState().fitError = r.error; return openDocuments(true); }
-    const fm = fitModel(r.data, { pro: pro() });
+    const fm = fitModel(r.data);
     if (fm.count) {
       const plan = {};
       for (const ch of fm.changes) plan[ch.slug] = ch.atStart;
       const pv = await send('POST', base + '/session-start/preview', { plan });
       if (S.destroyed || !docState().kind) return;
-      if (pv.ok) fm.figure = fitFigure(S.ss, pv.data, pro());
+      if (pv.ok) fm.figure = fitFigure(S.ss, pv.data);
     }
     docState().fit = fm;
     openDocuments(true);
@@ -437,12 +408,12 @@ export function mountWhatTheyRead(el, ctx) {
     show(drawer('documents', {
       kicker: 'foundational document', title: isNew ? 'Write a document' : 'Edit ' + ((d && d.title) || slug),
       line: isNew ? 'A new foundational document for every agent harness on ' + project + '.' : 'Saving replaces the whole document.',
-      body: (isNew ? newDocFields({}) : '') + editorBody({ id: 'rd-ed', text, pro: pro(), limitBytes: MAX_FOUNDATION_BYTES, what: 'a document’s limit', noun: 'This document', label: 'The document (Markdown)' }),
+      body: (isNew ? newDocFields({}) : '') + editorBody({ id: 'rd-ed', text, limitBytes: MAX_FOUNDATION_BYTES, what: 'a document’s limit', noun: 'This document', label: 'The document (Markdown)' }),
       footer: { end: [{ kind: 'quiet', label: 'Cancel', attrs: { 'data-drawer-close': '1', 'data-rd-dr': 'cancel' } },
         { kind: 'primary', label: 'Save document', attrs: { 'data-rd-dr': 'save' } }] },
     }), 'doc-edit', { slug, isNew: !!isNew });
     editor = mountMdEditor(scrim() || doc, {
-      id: 'rd-ed', loaded: text, limitBytes: MAX_FOUNDATION_BYTES, pro: pro(), what: 'a document’s limit', noun: 'This document',
+      id: 'rd-ed', loaded: text, limitBytes: MAX_FOUNDATION_BYTES, what: 'a document’s limit', noun: 'This document',
       onSave: (t) => saveDoc(t),
       onSaveKey: () => saveFromEditor(),
       onDiscard: () => (isNew ? openAddDocument() : openDocument(slug)),
@@ -634,7 +605,7 @@ export function mountWhatTheyRead(el, ctx) {
       kicker: 'brains', title: BRAINS_ROW,
       infoHtml: infoTip({ id: 'rd-brains-info', key: 'context.knowledge' }),
       line: brains.length + (brains.length === 1 ? ' brain' : ' brains') + ' searched when needed',
-      body: brainsBody({ brains, pro: pro(), readonly: readonly(), busy: o.busy, error: o.error, defaulted: !!(S.read && S.read.knowledgeDomainsDefaulted) }),
+      body: brainsBody({ brains, readonly: readonly(), busy: o.busy, error: o.error, defaulted: !!(S.read && S.read.knowledgeDomainsDefaulted) }),
       footer: { end: readonly() ? [] : [{ kind: 'secondary', label: ADD_A_BRAIN, attrs: { 'data-rd-dr': 'brain-add' } }] },
     }), 'brains');
   }
@@ -662,7 +633,7 @@ export function mountWhatTheyRead(el, ctx) {
   function openBudget() {
     if (S.selected) select(null);
     const owner = S.read && Number.isInteger(S.read.readingBudgetBytes) ? S.read.readingBudgetBytes : null;
-    const bo = budgetOptions(S.ss, owner, pro());
+    const bo = budgetOptions(S.ss, owner);
     const winNow = S.settings && Number.isInteger(S.settings.contextWindowTokens) ? S.settings.contextWindowTokens : 200000;
     const winSet = !!(S.settings && S.settings.contextWindowSet);
     const choices = [...new Set(WINDOW_CHOICES.concat([winNow]))].sort((a, b) => a - b);
@@ -673,21 +644,22 @@ export function mountWhatTheyRead(el, ctx) {
       options: choices.map((t) => ({ value: String(t), label: windowWord(t) })), onChange: (v) => putSetting({ contextWindowTokens: Number(v) }) };
     const budCfg = { id: 'rd-bud-lb', value: bo.value, triggerText: bo.trigger, ariaLabel: 'Reading budget: ' + bo.trigger, minWidth: 300, disabled: ro || !bo.options.length,
       options: bo.options.map((x) => ({ value: x.value, label: x.label })), onChange: (v) => { const p = bo.options.find((x) => x.value === v); if (p) setBudget(p.bytes); } };
-    const shareCfg = { id: 'rd-share-lb', value: share === null ? 'none' : String(share), triggerText: share === null ? 'Not set' : sayTokens(share, pro()) + ' · your estimate',
-      ariaLabel: SHARE_LABEL + ': ' + (share === null ? 'not set' : sayTokens(share, pro())), minWidth: 260,
-      options: shareOptions(share, pro()),
+    const shareCfg = { id: 'rd-share-lb', value: share === null ? 'none' : String(share), triggerText: share === null ? 'Not set' : sayTokens(share) + ' · your estimate',
+      ariaLabel: SHARE_LABEL + ': ' + (share === null ? 'not set' : sayTokens(share)), minWidth: 260,
+      options: shareOptions(share),
       onChange: (v) => putSetting({ harnessEstimateTokens: v === 'none' ? null : Number(v) }) };
     // Esc gives focus back to the link that opens it (never body; integration, e2e-projects R7j).
-    show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'Change window or budget', returnFocusTo: 'rd-change-budget', infoHtml: infoTip({ id: 'rd-budget-info', key: 'projects.budget' }),
+    show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'Change window or budget', returnFocusTo: 'prj-open-reading', infoHtml: infoTip({ id: 'rd-budget-info', key: 'projects.budget' }),
       line: 'They change the picture; only the reading budget changes what an agent harness reads.',
       body: budgetBody({ notices: S.budgetNotice ? [S.budgetNotice] : [], windowHtml: renderListboxHtml(winCfg), budgetHtml: ro ? bo.trigger : renderListboxHtml(budCfg), shareHtml: renderListboxHtml(shareCfg), shareLabel: SHARE_LABEL }),
+      footer: { end: [{ kind: 'secondary', label: 'Back', attrs: { 'data-rd-dr': 'figures' } }] },
     }), 'budget');
     S.budgetNotice = null;
     mountListbox(winCfg); if (!ro) mountListbox(budCfg); mountListbox(shareCfg);
   }
   async function putSetting(body) {
     const r = await write('PUT', '/api/config/context-window', body, { defer: true });
-    if (r.ok && r.data.settings) { S.settings = r.data.settings; S.chosenWindow = null; }
+    if (r.ok && r.data.settings) { S.settings = r.data.settings; S.chosenWindow = null; if (typeof c.onSettings === 'function') c.onSettings(S.settings); }
     else S.budgetNotice = { tone: 'error', title: 'This computer’s setting was not saved.', line: r.error };
     await afterWrite();
     if (S.drawer && S.drawer.kind === 'budget') openBudget();
@@ -708,7 +680,9 @@ export function mountWhatTheyRead(el, ctx) {
     body.dataset.rdWired = '1';
     wireTable(body, { onOpen: (rowId) => { if (rowId && rowId.indexOf('doc:') === 0) openDocument(rowId.slice(4)); } });
     wireRows(body, (id) => {
-      if (id === 'door:local' || id === 'door:github') openAddFrom(id.slice(5));
+      if (id === 'doc-add') openAddDocument();
+      else if (id === 'brain-add') openAddBrain();
+      else if (id === 'door:local' || id === 'door:github') openAddFrom(id.slice(5));
       else if (id === 'door:write') openDocEditor('', true);
       else if (id === 'door:draft') openDraft();
     });
@@ -730,6 +704,15 @@ export function mountWhatTheyRead(el, ctx) {
       if (a === 'draft-copy') return copyDraft();
       if (a === 'brain-add') return openAddBrain();
       if (a === 'brains') return openBrains();
+      if (a === 'budget') return openBudget();
+      if (a === 'figures') return openFigures();
+      return undefined;
+    }
+    const chip = t.closest('[data-kit-filter^="rdwin-"]');
+    if (chip) {
+      const id = chip.getAttribute('data-kit-filter');
+      const n = Number(id.slice(6));
+      if (Number.isInteger(n) && n > 0) { S.chosenWindow = n; openFigures(); const again = scrim() && scrim().querySelector('[data-kit-filter="' + id + '"]'); if (again) again.focus(); }
       return undefined;
     }
     const act = t.closest('[data-rd-act]');
@@ -796,7 +779,7 @@ export function mountWhatTheyRead(el, ctx) {
 
   // ── LIVE: focus re-read, the measured age ───────────────────────────────
   const onFocus = () => {
-    if (S.destroyed) return;
+    if (S.destroyed || !S.drawer) return;
     // Never repaint under typing; at most once in FOCUS_MIN_MS.
     if (!shouldReread({ visible: !doc.visibilityState || doc.visibilityState === 'visible', editing: !!editor, now: Date.now(), last: lastFocusRead })) return;
     lastFocusRead = Date.now();
@@ -804,36 +787,34 @@ export function mountWhatTheyRead(el, ctx) {
   };
   win.addEventListener('focus', onFocus);
   doc.addEventListener('visibilitychange', onFocus);
-  tick = win.setInterval(() => {
-    if (doc.hidden) return;
-    const m = el.querySelector('[data-rd-measured]');
-    if (m && S.receivedAt) m.textContent = measuredWords(S.receivedAt, Date.now());
-  }, 20000);
-  const unPro = typeof c.onProChange === 'function' ? c.onProChange(() => { paint(); repaintDrawer(); }) : null;
 
-  // ── FIRST PAINT: the skeleton in its final shape, then the reads ────────
-  paint();
-  (async () => {
-    await Promise.all([loadRead(), loadPicture(), loadPlan(), loadSettings(), loadDomains()]);
-    if (S.destroyed || !live()) return;
+  // ── FROM THE HOST: its readings, handed in after each paint ─────────────
+  let hostRead = null; let hostSs = null; let hostSettings = null;
+  /** A reading is taken only when it is a new one, so what was read here after a write is never replaced by an older copy. */
+  function seed(h) {
+    if (S.destroyed || !h) return;
+    if (h.read && h.read !== hostRead) { hostRead = h.read; lastRead = Date.now(); S.read = h.read; S.readError = null; loadStats(brainsOf(S.read, S).map((b) => b.slug)).then(() => { if (!S.destroyed && live()) paint(); }); }
+    if (h.ss && h.ss !== hostSs) { hostSs = h.ss; S.ss = h.ss; S.ssError = null; S.receivedAt = h.receivedAt || Date.now(); if (S.drawer && S.drawer.kind === 'figures') openFigures(); }
+    else if (!S.ss && h.ssError) S.ssError = h.ssError;
+    if (h.settings && h.settings !== hostSettings) { hostSettings = h.settings; S.settings = h.settings; }
+    S.plan = h.plan || null;
+    S.notices = Array.isArray(h.notices) ? h.notices : [];
     paint();
-    await loadStats(brainsOf(S.read, S).map((b) => b.slug));
-    if (S.destroyed || !live()) return;
-    lastFocusRead = Date.now();
-    paintRows();
-  })();
+  }
+  paint();
 
   return {
+    seed,
     refresh: reread,
     /**
-     * Open one of the tab's drawers from outside (the host's needs-you rows:
+     * Open one of these panels from outside (the host's needs-you rows, its foot line:
      * "the always-read documents are over their budget" → 'documents';
-     * "the start does not fit" → 'budget'). kind ∈ brief · brief-edit · plan ·
-     * documents · doc-add · brains · brain-add · budget.
+     * "the start does not fit" → 'budget'). kind ∈ brief · brief-edit ·
+     * documents · doc-add · brains · brain-add · budget · figures.
      */
     open(kind) {
       if (kind === 'brief') openBrief({});
-      else if (kind === 'plan') openPlan();
+      else if (kind === 'figures') openFigures();
       else if (kind === 'brief-edit') openBrief({ edit: true });
       else if (kind === 'documents') openDocuments();
       else if (kind === 'doc-add') openAddDocument();
@@ -846,15 +827,13 @@ export function mountWhatTheyRead(el, ctx) {
     destroy() {
       S.destroyed = true;
       if (editor) { editor.destroy(); editor = null; }
-      unRows();
       el.removeEventListener('click', onPageClick);
       doc.removeEventListener('click', onDrawerClick);
       doc.removeEventListener('click', onCapture, true);
       doc.removeEventListener('keydown', onKeyCapture, true);
       win.removeEventListener('focus', onFocus);
       doc.removeEventListener('visibilitychange', onFocus);
-      win.clearInterval(tick);
-      if (typeof unPro === 'function') unPro();
+      stopTick();
       try { closeAllListboxes(); } catch { /* none open */ }
     },
   };

@@ -46,16 +46,16 @@ OWN-WORDS
 `;
 const base = { who: 'Codex', mono: 'CX', where: 'Mac mini', when: '3 min ago', text: TEXT, md };
 {
-  const h = HV.handoffBody(base); const w = words(h);
-  ok(!/<details/.test(h) && !w.includes(HASH) && !/2026-12-16T|recheck|git status/.test(w) && !/in-progress/.test(w), 'Simple shows no hash, no raw time, no recheck command and no Tasks section');
+  const h = HV.handoffBody(base); const w = words(h.replace(/<details[\s\S]*?<\/details>/g, ''));
+  ok((h.match(/<details/g) || []).length === 1 && !w.includes(HASH) && !/2026-12-16T|recheck|git status/.test(w) && !/in-progress/.test(w), 'in sight: no hash, no raw time, no recheck command and no Tasks section');
   ok(/3 files touched/.test(w), 'what was observed stays');
   for (const t of ['Where it stands', 'What comes next', 'What to watch for', 'Open questions', 'Decided', 'My own heading']) ok(w.includes(t), 'its own part: ' + t);
   ok(w.includes('OWN-WORDS') && w.includes('## not a heading'), 'a heading the app does not know keeps its name and text; one inside a code block is text');
   ok(w.indexOf('Where it stands') < w.indexOf('What comes next') && w.indexOf('What comes next') < w.indexOf('What to watch for'), 'the order a person asks in');
   ok((w.match(/Codex/g) || []).length === 1 && (w.match(/Mac mini/g) || []).length === 1 && (w.match(/3 min ago/g) || []).length === 1, 'agent, computer and time are said once');
   ok((h.match(/data-prj-act="handoff-whole"/g) || []).length === 1, 'the whole text is one press away');
-  const p = HV.handoffBody({ ...base, pro: true, forAgents: 'Its state comes from the plan.' });
-  ok(/<details[^>]*data-fold-key="prj-for-agents"/.test(p) && !/data-fold-key="prj-for-agents" open/.test(p) && words(p).includes(HASH) && /recheck: `git status/.test(words(p)), 'Pro has them, in one closed fold');
+  const p = HV.handoffBody({ ...base, forAgents: 'Its state comes from the plan.' });
+  ok(/<details[^>]*data-fold-key="prj-for-agents"/.test(p) && !/data-fold-key="prj-for-agents" open/.test(p) && words(p).includes(HASH) && /recheck: `git status/.test(words(p)), 'they are one press away, in one closed fold');
   for (const pro of [false, true]) {
     const all = words(HV.handoffBody({ ...base, pro, whole: true }));
     const lost = TEXT.split('\n').map((l) => l.trim()).filter((l) => l && !all.includes(l.replace(/\s+/g, ' ')));
@@ -98,7 +98,7 @@ const base = { who: 'Codex', mono: 'CX', where: 'Mac mini', when: '3 min ago', t
   ok(nu.footer.end.length === 0 && nd.fix.act === 'task-open' && /if \(act === 'task-open'\) \{ showPrjDrawer\(\{ kind: 'task'/.test(MEM), 'F56: without an address, "Open T-001" opens the task, and does not stand inside its own drawer');
   ok(!/reviewed/.test(words(nu.body) + nd.detail) && /is asked to review it/.test(nd.detail), 'F57: who is asked to review is never said to have reviewed', nd.detail);
   const on = draw(t({ state: 'in-progress', reportNote: 'Half done' }));
-  ok(!/is-need/.test(on.body) && /Half done/.test(on.body) && !/Its state comes from/.test(words(on.body)) && /Its state comes from the agent’s own report\. Plan version 4/.test(words(draw(t({ state: 'in-progress' }), { pro: true }).body)), 'in progress: the report; where the state comes from is in Pro’s fold only');
+  ok(!/is-need/.test(on.body) && /Half done/.test(on.body) && !/Its state comes from/.test(words(on.body.replace(/<details[\s\S]*?<\/details>/g, ''))) && /Its state comes from the agent’s own report\. Plan version 4/.test(words(on.body)), 'in progress: the report; where the state comes from is in the fold only');
   ok(draw(t({ id: 'T-001', state: 'todo' })) && TT.taskDrawerParts(TT.tasksModel(resp(t({ state: 'todo' })), {}), 'T-404', {}) === null, 'a task that is gone has no drawer');
 }
 console.log((fail ? '\n✗' : '\n✓') + ' test-handoff-view: ' + pass + ' passed, ' + fail + ' failed');

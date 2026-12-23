@@ -240,7 +240,7 @@ export const TEAM_DRAWERS = Object.freeze(['offer', 'plan', 'held']);
  * own; a suite hands in a small document and presses the same code.
  *   d = { project(), model() → tasksModel(…) | null, refresh() → Promise<boolean>,
  *         open(which), current() → the open drawer | null, close(), focus(ids),
- *         needIds() → the fixes of Needs you, root(), toast(o), pro(), fetchImpl?, now? }
+ *         needIds() → the fixes of Needs you, root(), toast(o), fetchImpl?, now? }
  */
 export function createTeamPage(d) {
   const desk = createTeamDesk({ project: d.project, fetchImpl: d.fetchImpl, now: d.now, repaint: () => { const w = d.current(); if (w) d.open(w); } });
@@ -252,7 +252,7 @@ export function createTeamPage(d) {
   function parts(w) {
     const tm = team();
     if (!tm) return null;
-    const o = { pro: d.pro() };
+    const o = {};
     if (w.kind === 'offer') {
       const st = desk.state(keyOf(w));
       const x = st.fresh || tm.asked.get(w.key);

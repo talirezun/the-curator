@@ -501,11 +501,11 @@ try {
       await shot('v419-home-people-' + w);
     }
     await pressAt('[data-need="offer:build:x"] [data-hm-act="tasks"]');
-    // The page's own loader is a .prj-page too: the project is open when its first tab is drawn.
+    // The page's own loader is a .prj-page too: the project is open when what they know is drawn (this world's need is faked, so it has no board).
     // Home itself stands a moment longer, fading in its own inert layer over the new page (app.js, the leaving layers).
-    await until('the project', () => !!document.querySelector('#view-root [data-prj-panel="now"]') && !document.querySelector('.cur-leaving'), null, 15000).catch(() => null);
-    const landed = await page.evaluate(() => ({ title: (document.querySelector('.prj-page h1') || {}).textContent || '', tab: !!document.querySelector('[data-prj-panel="now"]'), home: !!document.querySelector('.hm-page') }));
-    step('v4.19: Read the task… opens the project, on the tab with its tasks', /exhibit-site/.test(landed.title) && landed.tab && !landed.home, JSON.stringify(landed));
+    await until('the project', () => !!document.querySelector('#view-root .prj-page .prj-know') && !document.querySelector('.cur-leaving'), null, 15000).catch(() => null);
+    const landed = await page.evaluate(() => ({ title: (document.querySelector('.prj-page h1') || {}).textContent || '', tab: !!document.querySelector('.prj-page .prj-know'), home: !!document.querySelector('.hm-page') }));
+    step('v4.19: Read the task… opens the project', /exhibit-site/.test(landed.title) && landed.tab && !landed.home, JSON.stringify(landed));
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));

@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { pageOf, agentsPanelOf } from './test-helpers/project-page.mjs';
 
 const M = await import('../src/public/next/views/projects/model.js');
 const P = await import('../src/public/next/views/projects/page.js');
@@ -111,10 +112,9 @@ function agentsModel(d, pro, view) {
   // Round 3 (P7-7): the steps table, the instruction file chips; Pro's
   // Rows/Table switch and the per-computer matrix are retired (another
   // computer is a column of the steps table in Pro, a row in Simple).
-  return { pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, { ...o, pro }),
+  return { pro, machineWord: 'Mac', state: 'ok', grid: M.harnessGrid(d, { ...o, pro: true }),
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
     skills: M.skillsFolders(d), // v4.21.0 (owner H4): both layouts, as memory.js builds it
-    travel: M.NOT_TRAVEL_NOTICE,
     notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' };
 }
 /** Round 3 (P7-3): the needs-you items live ONCE, at the top of Next
@@ -123,10 +123,7 @@ function agentsModel(d, pro, view) {
  *  your next session" and the Agent harnesses tab. */
 function agentsPage(d, pro, view, needsOverride) {
   const needs = needsOverride || M.needsItems(d, { pro, machineWord: 'Mac' });
-  const home = P.nowPanel({ pro, hasSave: true, notices: [], needs, primary: M.primaryByState({ hasSave: true, needs: needs.length }),
-    note: { title: 'The latest note', by: 'Claude Code · this Mac' }, picks: M.harnessPicks(d, { machineWord: 'Mac', pro }), picksLabel: 'Picks it up on this Mac' });
-  return P.renderProjectsPage({ pro, tab: 'now', title: 'harbor-api', sentence: 's', needs: needs.length, panelHtml: home })
-    + P.renderProjectsPage({ pro, tab: 'agents', title: 'harbor-api', sentence: 's', needs: needs.length, panelHtml: P.agentsPanel(agentsModel(d, pro, view)) });
+  return pageOf(P, { title: 'harbor-api', needs }) + P.agentsPanel(agentsModel(d, pro, view));
 }
 /** One harness's checklist as the DRAWER draws it (release 6.1: the v4.9.0
  *  card moved from the page into the harness drawer, both modes). */
@@ -217,7 +214,7 @@ for (const name of Object.keys(CAUSES)) {
   // The guard can fail: a Simple page that drops the reason is caught.
   const d = build('saved under another name');
   const lost = M.needsItems(d, { pro: false, machineWord: 'Mac' }).map((n) => ({ ...n, reason: 'Needs you.', detail: '' }));
-  const sm = agentsModel(d, false); sm.table.rows = sm.table.rows.map((r) => ({ ...r, sub: 'Needs you.' }));
+  const sm = agentsModel(d, false); sm.grid.rows = sm.grid.rows.map((r) => ({ ...r, cells: Object.fromEntries(Object.entries(r.cells).map(([k, c]) => [k, { ...c, text: 'Needs you.', quiet: '' }])) }));
   const simple = agentsPage(d, false, undefined, lost).replace(/<table[\s\S]*?<\/table>/, P.agentsPanel(sm));
   const faults = pageParityFaults({ simpleTabs: { agents: simple }, proTabs: { agents: agentsPage(d, true) }, proOnly: [] });
   ok(faults.some((f) => /saved under/i.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
@@ -340,17 +337,15 @@ section('§7 Pro — "Per harness" retired; ONE table over all computers; a comp
   // where another computer is a COLUMN in Pro and a ROW in Simple. Re-pinned:
   const html = P.agentsPanel(agentsModel(d, true));
   const simpleHtml = P.agentsPanel(agentsModel(d, false));
-  ok(!/data-kit-seg=/.test(html) && /data-part="steps-table"/.test(html), 'Pro: no Rows / Table switch — the steps table');
+  ok(!/data-kit-seg=/.test(html) && /class="prj-card prj-grid"/.test(html), 'the panel: the grid, with no Rows / Table switch');
   // v4.12.0 fix round 2 (H5): the column is the computer's friendly name or
   // "Another computer" (this fixture has no GET /api/computers answer), never
   // the raw host part. RETIRED BY NAME: 'Pro: travel-air is a COLUMN of the table, naming what it shows'.
   // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: another computer
   // is a COLUMN of the table, by its friendly name or "Another computer" (H5),
   // naming what it shows' — no column per other computer in Pro's table.
-  ok(!/its last save there/.test(html) && !/>travel-air</.test(html), 'N-7: Pro’s steps table has no column per other computer, and no raw host name');
-  ok(/Other computers/.test(words(simpleHtml)) && /travel-air/.test(words(simpleHtml)) && !/<th scope="col"[^>]*>travel-air/.test(simpleHtml), 'Simple: travel-air is a ROW under the table');
-  // v4.21.0 (owner H4): the table keeps Connected and Last read or save; skills and the instruction file are rows of their own.
-  ok(/Connected<small>its settings file<\/small>/.test(html) && /Last read or save<small>of this project, here<\/small>/.test(html) && !/Knows this project<small>|Knows The Curator<small>/.test(html), 'the columns say where each check lives (the legend); the file and skills checks are not columns');
+  ok(!/its last save there/.test(html) && !/>travel-air</.test(html), 'no raw host name, and no borrowed save');
+  ok(/<span role="columnheader"[\s\S]*Unnamed computer/.test(simpleHtml), 'travel-air is a column of the grid, by its friendly name');
   const g = M.agentByComputer(d.tools[0], d, { machineWord: 'Mac' });
   ok(g.computers.join() === 'travel-air' && g.rows.find((r) => r.key === 'skills').others[0] === 'unknown' && g.rows.find((r) => r.key === 'instructions').travels === 'yes — git pull', 'Computers grid: per agent, this Mac beside travel-air, what travels');
 }
@@ -692,9 +687,6 @@ section('§M minors on synthetic data: two stale skills, the Then marks, Connect
   const r8 = M.harnessListRows(t2, { machineWord: 'Mac' })[0];
   ok(r8.kind === 'off' && !r8.action, 'minor 8 (6.1): a harness not connected here carries no Connect… on its row (A8)', JSON.stringify(r8.action));
   ok(M.harnessListRows(base(), { machineWord: 'Mac' })[0].action === null, 'CONTROL: a connected harness\'s row carries no button');
-  // M6: the routes are under the column names, not in them (round 3: the steps table's own sub line).
-  const st = P.agentsPanel(agentsModel(t2, true));
-  ok(/>Connected<small>its settings file<\/small>/.test(st) && !/Connected · its settings file<\/th>/.test(st), 'M6: where a check lives sits under its column name');
 }
 
 section('§T1 a connection PROVEN here never reads "Not connected here" (owner T1, v4.13.0)');
@@ -766,10 +758,6 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
       ok(body && !/Set it up for me|data-prj-act="connect-tool"/.test(body) && !/Not connected to The Curator/.test(body),
         '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': toolReaderContent never offers "Set it up for me" nor says "Not connected to The Curator"', body.slice(0, 300));
     }
-    const stm = M.stepsTableModel(d, { machineWord: 'Mac', pro: true });
-    const strow = stm.rows.find((r) => r.tool === t.id);
-    ok(strow && !/Not connected to The Curator/.test(JSON.stringify(strow)) && !/Set it up for me/.test(JSON.stringify(strow)),
-      '★ ' + name + ': Pro\'s steps-table row never says "Not connected to The Curator" nor offers "Set it up for me…"', JSON.stringify(strow).slice(0, 400));
     // C-3: it IS in use (its call or open connection proves it), and the missing entry is NO ◆.
     ok(M.toolInUse(t) === true && !M.setUpLaterItems(d, { machineWord: 'Mac' }).some((it) => (it.tools || []).includes(t.id)), '★ ' + name + ': counted in use (C-3), never Set up later');
     const needs = M.needsItems(d, { machineWord: 'Mac' }).filter((it) => (it.tools || []).includes(t.id) && /Not connected|connect/i.test(String(it.reason)));

@@ -369,10 +369,6 @@ section('§6 every surface says the same (v4.19.0)');
   const app = rows.find((r) => r.id === 'claude-app-skills');
   ok(app.kind === 'update' && app.word === 'Update available' && WORDS.test(app.meta) && !/Customize/.test(app.meta), 'Pro row: ↑ Update available · the versions · no cut-off instruction', app);
   // v4.21.0 (owner H4): the skills check left the TABLE (it is the skills row above, said once); the harness drawer's step keeps it.
-  const table = M.stepsTableModel(p, {});
-  ok(!('curator' in table.rows.find((r) => r.tool === 'claude-desktop').cells), 'the table no longer repeats the skills check per harness');
-  const cell = M.stepsRow(p.tools.find((x) => x.id === 'claude-desktop'), p, {}).cells.curator;
-  ok(cell.kind === 'update' && cell.text === 'Update available' && WORDS.test(cell.line), 'the drawer’s skills step: the same marker, the same words, the same versions', cell);
   const said = SS.claudeAppSkillsSentence(t);
   ok(/earlier release/.test(said) && said.includes(SC.CLAUDE_APP_REUPLOAD_HINT), 'the step says how to update, in full', said);
   const ev = (t.evidence || []).find((e) => e.heading === 'Skills');

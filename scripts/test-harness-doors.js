@@ -326,7 +326,7 @@ section('§7 D2 — the two doors');
   const copyOnly = CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, appW, { platform: 'linux', tools: [{ ...status.tools[0], status: 'manual' }], manualSnippets: status.manualSnippets }, {});
   ok(copyOnly.connect.action && copyOnly.connect.action.label === 'Copy the entry' && copyOnly.connect.action.kind === 'primary', 'where The Curator cannot write (a copy-only row): Copy the entry, the one thing to do');
   // Retired pin (B): "Agents’ brain › Connect an agent harness" as the link's words.
-  ok(at.includes(HP.CROSS_TO_AGENT + ' Connect an agent harness') && /Connect an AI app/.test(P.CONNECT_LABEL === 'Connect an agent harness' ? HP.CHAT_DOOR : ''), 'each door links to the other in one quiet line', at);
+  ok(at.includes(HP.CROSS_TO_AGENT + ' Connect an agent harness') && /Connect an AI app/.test(HP.CHAT_DOOR), 'each door links to the other in one quiet line', at);
   ok(CC.tryAnswerWords(0) === 'the answer should say there are no domains yet' && CC.tryAnswerWords(1) === 'the answer should name your one domain', 'the expected answer counts honestly');
 }
 
@@ -361,40 +361,12 @@ section('§8 D10 — per-surface detection: read-only, names only, null is "can\
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§9 the Agent harnesses tab — "Runs in …" over the real payloads, Simple/Pro parity');
+section('§9 "Runs in …": the places of a harness, and which were found on this computer');
 {
-  const withSurfaces = (d) => ({ ...d, tools: (d.tools || []).map((t) => {
-    const sf = A.harnessSurfaces(t.id);
-    return sf ? { ...t, surfaces: sf.surfaces.map(A.surfaceJson) } : t;
-  }) });
-  let rows = 0;
-  for (const [name, d0] of payloads) {
-    const d = withSurfaces(d0);
-    const found = { 'claude-code': { terminal: true, vscode: false } };
-    const simple = M.stepsTableModel(d, { machineWord: 'Mac', pro: false, found });
-    const pro = M.stepsTableModel(d, { machineWord: 'Mac', pro: true, found });
-    for (const r of simple.rows) {
-      const t = d.tools.find((x) => x.id === r.tool);
-      const sf = t && t.surfaces ? t.surfaces : [];
-      if (!sf.length) continue;
-      rows++;
-      ok(r.sub.includes(HP.runsInWords(sf)), name + ' › ' + r.name + ': Simple says where it runs');
-      ok(!/not confirmed|found here/.test(r.sub), name + ' › ' + r.name + ': …and nothing about what was found (Simple)');
-      const pr = pro.rows.find((x) => x.tool === r.tool);
-      if (r.tool === 'claude-code') ok(/Terminal \(found here\)/.test(pr.sub) && !/VS Code \(found here\)/.test(pr.sub), name + ' › Claude Code: Pro marks the Terminal found here, never VS Code (false)');
-    }
-    const sHtml = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, files: [], notices: [] });
-    const pHtml = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, files: [], notices: [] });
-    const faults = pageParityFaults({ simpleTabs: { agents: sHtml }, proTabs: { agents: pHtml } });
-    ok(faults.length === 0, name + ': Simple and Pro, two layouts of one model (pageParityFaults over the real agentsPanel)', faults.join(' | '));
-  }
-  ok(rows >= 17, 'control: rows with surfaces were drawn (' + rows + ')');
-  const legacy = M.stepsTableModel(payloads[0][1], { machineWord: 'Mac' });
-  ok(legacy.rows.every((r) => !/Runs in/.test(r.sub)), 'an older server (no surfaces): no line, never an invented place');
-  // The table's sub stays plain text (gate #9: never pills).
-  const anyD = withSurfaces(payloads[0][1]);
-  const tableHtml = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(anyD, { machineWord: 'Mac' }), files: [], notices: [] });
-  ok(/Runs in /.test(text(tableHtml)) && !/kit-tag[^-]/.test(tableHtml.slice(tableHtml.indexOf('Runs in') - 200, tableHtml.indexOf('Runs in') + 200)), '"Runs in …" is a plain line, not tags');
+  const sf = A.harnessSurfaces('claude-code').surfaces.map(A.surfaceJson);
+  const t = { id: 'claude-code', surfaces: sf };
+  ok(/Terminal \(found here\)/.test(HP.runsInWords(M.surfacesOf(t, { 'claude-code': { terminal: true, vscode: false } }), { pro: true })) && !/VS Code \(found here\)/.test(HP.runsInWords(M.surfacesOf(t, { 'claude-code': { terminal: true, vscode: false } }), { pro: true })), 'the Terminal found here, never VS Code when it is not');
+  ok(M.surfacesOf({ id: 'x' }).length === 0, 'an older server (no places): no line, never an invented place');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -743,13 +715,12 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
 section('§14b R1 (v4.11.2 fix round) — c1: one section gap above the question and above the line to the other door');
 {
   const css = readFileSync(path.join(ROOT, 'src/public/next/shared/harness-pick.css'), 'utf8');
-  const pcss = readFileSync(path.join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8');
   const gapOf = (text, sel) => { const m = new RegExp(sel.replace(/[.]/g, '\\.') + '\\s*\\{[^}]*\\bgap:\\s*([^;]+);').exec(text); return m ? m[1].trim() : null; };
   const html = CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick', query: '' }, [], { platform: 'darwin', tools: [], manualSnippets: {} }, { machineWord: 'Mac' }));
   const door = parse(html).querySelector('[data-door="knowledge"]');
   const kids = door ? [...door.children].map((n) => n.getAttribute('class') || n.tagName) : [];
   ok(door && door.classList.contains('kit-pick-door') && kids.length === 3, 'R1: the chat door\'s pick step is ONE column of three parts (rail, question, line) in kit-pick-door', kids);
-  ok(gapOf(css, '.kit-pick-door') && gapOf(css, '.kit-pick-door') === gapOf(pcss, '.prj-connect'), 'R1: its gap is the agent door\'s section gap (' + gapOf(pcss, '.prj-connect') + ')', [gapOf(css, '.kit-pick-door'), gapOf(pcss, '.prj-connect')]);
+  ok(gapOf(css, '.kit-pick-door') === 'var(--space-8)', 'R1: its gap is the one section gap', gapOf(css, '.kit-pick-door'));
 }
 
 section('§14 v4.11.2 screen c1 — the chat door\'s search hint names apps, not editors or commands');

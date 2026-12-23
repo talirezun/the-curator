@@ -32,6 +32,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { pageOf, agentsPanelOf } from './test-helpers/project-page.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 {
@@ -142,25 +143,21 @@ for (const [name, d] of MATRIX) {
     const tag = name + ' · ' + (pro ? 'Pro' : 'Simple');
     const o = { ...MW, pro };
     // Handoffs
-    renders(tag + ' · Handoffs', () => {
+    renders(tag + ' · the page', () => {
       // v4.17.0 (P1, s01/q2): every fix as the page draws it — a door into Setup, or a run that stays.
       const needs = M.needsItems(d, o).map((it) => ({ ...it, fix: DRS.needFix(it, 'work', 'p', DRS.classOfNeed(it, null)) }));
-      const panel = P.nowPanel({ pro, hasSave: true, notices: [], needs, primary: M.primaryByState({ hasSave: true, needs: needs.length }),
-        note: NOTE, picks: M.harnessPicks(d, o), picksLabel: 'Picks it up on this Mac' });
-      return P.renderProjectsPage({ pro, tab: 'now', title: 'p', domain: 'work', project: 'p', sentence: 's', needs: needs.length, counts: { harnesses: (d.tools || []).length }, panelHtml: panel });
+      return pageOf(P, { needs });
     });
     // Agent harnesses: the table, the grid, the files, the update notice, the drawers
     renders(tag + ' · Agent harnesses', () => {
       const rest = [];
       M.needsItems(d, { ...o, rest });
       const files = M.instructionFiles(d);
-      return P.renderProjectsPage({ pro, tab: 'agents', title: 'p', sentence: 's', needs: 0, panelHtml: P.agentsPanel({
-        // v4.19.1 (F47): a state word with a fix carries its door; the files their route mark (Pro).
-        pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, o), routes: true,
-        grid: M.harnessGrid(d, o),
-        files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, route: RO.routeOf(f, { route: 'git', state: 'uncommitted', at: new Date().toISOString() }) })), filesNeed: files.some((f) => f.kind === 'needs-you'),
-        skills: pro ? M.skillsFolders(d) : [], travel: M.NOT_TRAVEL_NOTICE,
-        notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' }) });
+      return P.agentsPanel({
+        // v4.19.1 (F47): a state word with a fix carries its door; the files their route mark.
+        machineWord: 'Mac', state: 'ok', routes: true, grid: M.harnessGrid(d, o),
+        files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, route: RO.routeOf(f, { route: 'git', state: 'uncommitted', at: new Date().toISOString() }) })),
+        skills: M.skillsFolders(d), notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' });
     });
     renders(tag + ' · the instructions drawer', () => {
       const files = M.instructionFiles(d);
@@ -170,9 +167,8 @@ for (const [name, d] of MATRIX) {
       renders(tag + ' · the ' + t.id + ' drawer', () => P.harnessDrawerBody(M.harnessDrawerModel(t, d, o)) || '<i></i>');
     }
     // What they read
-    renders(tag + ' · What they read', () => RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: SS, pro }),
-      rows: RM.rowsModel({ read: { ok: true, project: 'p', domain: 'work', readonly: false, brief: { present: true, text: '# p\n', bytes: 12 },
-        foundations: { budgetBytes: 204800, totalBytes: 0, documents: [] }, knowledgeDomains: name.startsWith('knowledge') ? [] : ['work'] }, ss: SS, pro }) }));
+    renders(tag + ' · What they read', () => RP.figuresBody(RM.pictureModel({ ss: SS })) + RP.tilesHtml(RM.tilesModel({ read: { ok: true, project: 'p', domain: 'work', readonly: false, brief: { present: true, text: '# p\n', bytes: 12 },
+        foundations: { budgetBytes: 204800, totalBytes: 0, documents: [] }, knowledgeDomains: name.startsWith('knowledge') ? [] : ['work'] } })));
   }
 }
 

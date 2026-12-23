@@ -10,8 +10,7 @@
 // (src/brain/working-state.js STATE_SECTIONS); a heading this file does not know keeps
 // its own name and its own card. What only an agent needs (the documents it read with
 // their hashes, the checks to repeat with their raw times, the Tasks section that
-// repeats the state) is not shown in Simple and is one fold in Pro, and the whole text
-// is one press away in both, so nothing is lost.
+// repeats the state) is one fold, and the whole text is one press away, so nothing is lost.
 //
 // DOM-FREE. `md(text)` is the caller's Markdown (escape-first) and the only HTML that
 // comes from a handoff; every other word is escaped by the kit.
@@ -84,8 +83,8 @@ function partBody(body, md, key) {
   return prose(md(a)) + (rest ? renderFoldRows(renderFoldRow({ key: 'prj-part-' + key, label: 'Show the rest', bodyHtml: prose(md(rest)) })) : '');
 }
 
-/** The cards of a handoff's text. `pro`: the fold "For agents" too. */
-export function textCards(text, { md, pro, forAgents } = {}) {
+/** The cards of a handoff's text, and the fold "For agents". */
+export function textCards(text, { md, forAgents } = {}) {
   const list = handoffSections(text);
   const out = [];
   // Where it stands, next, watch for, questions, decided, then its own other parts, in that order.
@@ -100,7 +99,7 @@ export function textCards(text, { md, pro, forAgents } = {}) {
   if (seen && !of('stands').length) out.push(drawerCard({ title: 'Checked', icon: 'search', bodyHtml: prose(md(seen)) }));
   list.filter((p) => p.heading && !p.id).forEach((p, i) => out.push(drawerCard({ title: p.title, icon: 'page', bodyHtml: partBody(p.body || '—', md, 'own' + i) })));
   const agents = list.filter((p) => p.agents || p.id === 'seen');
-  if (pro && (agents.length || str(forAgents))) {
+  if (agents.length || str(forAgents)) {
     out.push(renderFoldRows(renderFoldRow({ key: 'prj-for-agents', label: 'For agents', meta: agents.map((p) => p.heading).concat(str(forAgents) ? ['where its state comes from'] : []).join(' · '),
       bodyHtml: (str(forAgents) ? drawerNote(forAgents) : '') + agents.map((p) => prose(md('## ' + p.heading + '\n' + p.body))).join('') })));
   }
@@ -110,7 +109,7 @@ export function textCards(text, { md, pro, forAgents } = {}) {
 /**
  * THE DRAWER'S BODY.
  *   d = { need: {title, icon, say, sub}?, who, mono, where, when, say?, facts: [{icon, title, sub?}],
- *         text?, waiting?, error?, md, pro, forAgents?, whole?,
+ *         text?, waiting?, error?, md, forAgents?, whole?,
  *         trail: [{ key, mono, title, when }], trailName?, note?, extraHtml?, endHtml? }
  */
 export function handoffBody(d) {
@@ -124,8 +123,8 @@ export function handoffBody(d) {
   if (d.need) out.push(drawerCard({ need: true, title: d.need.title, icon: d.need.icon, bodyHtml: '<p class="kit-drawer-say">' + codeWords(d.need.say) + '</p>' + (str(d.need.sub) ? '<p>' + codeWords(d.need.sub) + '</p>' : '') }));
   if (str(d.who)) out.push(drawerCard({ brain: 'agents', mono: d.mono, title: d.who, rest: [d.where, d.when].filter(str).join(' · '), bodyHtml: str(d.say) ? '<p class="kit-drawer-say">' + codeWords(d.say) + '</p>' : '', rows: d.facts || [] }));
   if (d.extraHtml) out.push(d.extraHtml);
-  if (text) out.push(textCards(text, { md, pro: d.pro === true, forAgents: d.forAgents }));
-  else if (d.pro === true && str(d.forAgents)) out.push(textCards('', { md, pro: true, forAgents: d.forAgents }));
+  if (text) out.push(textCards(text, { md, forAgents: d.forAgents }));
+  else if (str(d.forAgents)) out.push(textCards('', { md, forAgents: d.forAgents }));
   if (d.waiting) out.push('<p class="prj-wait" aria-busy="true">Reading the handoff…</p>');
   if (str(d.note)) out.push(drawerNote(d.note));
   const trail = Array.isArray(d.trail) ? d.trail : [];

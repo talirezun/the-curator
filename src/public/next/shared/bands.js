@@ -58,7 +58,8 @@ import { brainKicker, brainOf } from './brains.js';
 import { renderFoldRows, renderFoldRow } from './section.js';
 import { icon } from './icons.js';
 import { count } from './labels.js';
-import { marker } from './status.js';
+import { marker, markerShape } from './status.js';
+import { monoTile } from './handoff.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -165,11 +166,13 @@ export function quietLine(o) {
 }
 
 /**
- * THE NEEDS-YOU HOME (P7-3, owner 2026-12-02): on a TABBED page the needs-you
- * items live ONCE, at the top of the default tab — "Before your next
- * session" on Projects — never in a page-level band above the tabs.
- *   needsHome({ label, items: [{ icon?, reason, detail?, fix, opens? }], noCount? })
- *     noCount  true → the heading carries no ◆ N (a page whose header already says it, audit polish 1)
+ * THE NEEDS-YOU HOME (P7-3, owner 2026-12-02): the needs-you items live ONCE, at
+ * the top of a project's page (v4.23.0) or of a tab.
+ *   needsHome({ label, items: [{ icon?, reason, detail?, fix, opens? }], tone? })
+ *     tone     'error' → red: an agent can't work (v4.23.0); else amber
+ *     over     a quiet line above the title (the task a question belongs to)
+ *     mono     two letters in place of the icon: who asks
+ *     asks     true → the reason is somebody's own words, set larger
  *     reason   the row's title (the effect, in plain words)
  *     detail   the cause and where (one line)
  *     fix      EXACTLY ONE control (a shared/button.js button); none or two THROWS
@@ -184,6 +187,7 @@ export function needsHome(o) {
   const items = Array.isArray(opts.items) ? opts.items : [];
   if (!items.length) return '';
   const label = str(opts.label) || 'Needs you';
+  const state = opts.tone === 'error' ? 'error' : 'needs-you';
   const rows = items.map((it) => {
     const reason = it && str(it.reason);
     if (!reason) throw new Error('needsHome: every item says its reason');
@@ -191,17 +195,17 @@ export function needsHome(o) {
     const n = controlCount(fix);
     if (n !== 1) throw new Error('needsHome: every item has exactly ONE fix (got ' + n + ')');
     const op = it.opens && typeof it.opens === 'object' && str(it.opens.id) ? it.opens : null;
-    return '<li class="kit-home-need" data-state="needs-you"' + (str(it.key) ? ' data-need="' + escapeHtml(it.key) + '"' : '') + '>' +
-      '<span class="kit-home-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>' +
-      '<span class="kit-home-need-text"><span class="kit-home-need-reason">' + escapeHtml(reason) + '</span>' +
+    return '<li class="kit-home-need' + (it.asks === true ? ' is-ask' : '') + '" data-state="' + state + '"' + (str(it.key) ? ' data-need="' + escapeHtml(it.key) + '"' : '') + '>' +
+      (str(it.mono) ? monoTile(it.mono) : '<span class="kit-home-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>') +
+      '<span class="kit-home-need-text">' + (str(it.over) ? '<span class="kit-home-need-over">' + escapeHtml(it.over) + '</span>' : '') + '<span class="kit-home-need-reason">' + escapeHtml(reason) + '</span>' +
         (str(it.detailHtml) ? '<span class="kit-home-need-detail">' + it.detailHtml + '</span>' : str(it.detail) ? '<span class="kit-home-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
       '<span class="kit-home-need-fix">' + fix + '</span>' +
       (op ? '<button type="button" class="kit-home-need-open"' + (str(op.elId) && /^[A-Za-z][A-Za-z0-9_-]*$/.test(op.elId) ? ' id="' + op.elId + '"' : '') + ' data-kit-row-open="' + escapeHtml(op.id) + '" aria-label="' + escapeHtml(str(op.label) || 'Open its steps') + '">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>' : '') +
     '</li>';
   }).join('');
-  return '<section class="kit-home-needs" data-state="needs-you" aria-label="' + escapeHtml(label) + '">' +
-    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (opts.noCount === true ? '' : ' ' + count(items.length, { need: true })) + '</h2>' +
+  return '<section class="kit-home-needs" data-state="' + state + '" aria-label="' + escapeHtml(label) + '">' +
+    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (' ' + (state === 'error' ? '<span class="kit-home-needs-n">' + markerShape('error', 10) + items.length + '</span>' : count(items.length, { need: true }))) + '</h2>' +
     '<ul class="kit-home-needs-list">' + rows + '</ul></section>';
 }
 

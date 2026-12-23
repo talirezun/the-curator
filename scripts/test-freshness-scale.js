@@ -448,9 +448,8 @@ section('§6  The Agent-memory pip is GONE, and the dot is what is left');
   // above a step's rows, which the step-body rule does not allow. Every mark
   // this view still paints is cut on the SHARED tier; what the count protects
   // is that the number never goes UP with a second ladder.
-  ok((viewJs.match(/fresh-dot fresh-' \+ freshnessTier\(/g) || []).length >= 1,
-    'every age this view still marks wears the SHARED dot, cut on the shared tier function',
-    String((viewJs.match(/fresh-dot fresh-' \+ freshnessTier\(/g) || []).length));
+  // v4.23.0: the page and its list mark no age with a dot (what works is quiet), so no second ladder can stand here.
+  ok(!/fresh-dot fresh-|data-mem-fresh-at/.test(viewJs), 'the project page draws no freshness dot of its own');
   // THE OTHER SITES INTERPOLATE A `tier` VARIABLE, and a regex cannot follow
   // one honestly — so what is asserted is the thing a regex CAN see and the
   // thing that would actually be wrong: no mark in this file is cut on

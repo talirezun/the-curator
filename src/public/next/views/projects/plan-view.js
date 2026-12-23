@@ -1,10 +1,8 @@
 // views/projects/plan-view.js — THE WHOLE PLAN, TO READ (v4.21.1, P9 and P10).
 //
-// ONE reader for SPEC.md, opened from two places: the Plan row of What they read
-// (read-wire.js) and the Tasks page (views/memory.js: Pro's "SPEC.md · version N",
-// Simple's "Read the whole plan" in the goal's drawer). Both hand planReader()
-// the answer of GET /api/memory/:domain/:project/plan and open what it returns
-// in the shell's one right-side reader. Nothing here edits: the agent that
+// ONE reader for SPEC.md, opened from the Plan tile of a project's page and from the
+// goal's panel (views/memory.js). planReader() takes the answer of
+// GET /api/memory/:domain/:project/plan; the shell's right-side reader shows it. Nothing here edits: the agent that
 // plans is the file's only writer, and the reader's head says so.
 //
 // PURE: no DOM, no fetch, and nothing of the shell (the server reads panel.js,
@@ -36,19 +34,15 @@ export function planSaved(p, now) {
   return a ? 'saved ' + a : '';
 }
 
-/** Is Pro's "SPEC.md · version N" on the Tasks page? It is the page's one way to the whole plan where it stands. */
-export const specPressShown = (pro, spec) => pro === true && !!spec && spec.present === true && spec.version !== null;
-
-/** The goal drawer's way to the whole plan, where the page itself has none (Simple; a plan the app cannot read). */
-export const wholePlanBtn = (spec, pro) => (spec && spec.version !== null && !specPressShown(pro, spec) ? [{ kind: 'secondary', label: READ_WHOLE_PLAN, attrs: { 'data-prj-act': 'plan-read' } }] : []);
+/** The goal panel's way to the whole plan. */
+export const wholePlanBtn = (spec) => (spec && spec.version !== null ? [{ kind: 'secondary', label: READ_WHOLE_PLAN, attrs: { 'data-prj-act': 'plan-read' } }] : []);
 
 /**
  * GET …/plan → drawerContent's parts. `p`: null while it is read.
  *   → { kicker, title, line, body }
  */
 export function planReader(p, o = {}) {
-  const pro = o.pro === true;
-  const base = { kicker: pro ? 'SPEC.md' : 'plan', title: 'The plan', line: '' };
+  const base = { kicker: 'plan · SPEC.md', title: 'The plan', line: '' };
   if (!p) return { ...base, body: '<div class="rd-skel" aria-busy="true"></div><div class="rd-skel rd-skel-2"></div>' };
   if (p.ok !== true) return { ...base, body: notice({ tone: 'error', title: 'The plan could not be read just now.', line: 'Close this and open it again.' }) };
   if (p.on !== true || p.present !== true) return { ...base, body: drawerNote(p.on !== true ? 'No agent plans this project now.' : 'No plan yet. The agent that plans writes it when you tell it what you want to reach.') };

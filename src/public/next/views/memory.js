@@ -1,159 +1,24 @@
-// View: Agent memory — "your agents' brain".
+// views/memory.js — AGENTS' BRAIN: the list of projects, and one page per project (v4.23.0).
 //
-// Renders the working-state store (src/brain/working-state.js) that agents
-// read and write over MCP: a standing project brief, a per-scope /
-// per-machine handoff, and an append-only journal of saves.
+// Renders the working-state store (src/brain/working-state.js) that agents read and write over MCP: a project's
+// brief, one handoff per stream and computer, and an append-only history of saves.
 //
-// Backend used (see src/routes/memory.js):
-//   GET   /api/memory                       -> { projects: [...] } index,
-//                                              one row per PROJECT, each
-//                                              carrying its `domain`
-//   GET   /api/memory/:domain/:project      -> brief + work-stream index
-//   GET   /api/memory/:domain/:project?scope=&machine=&journalLimit=
-//                                           -> brief + current.md + journal
-//   PATCH /api/memory/:domain/projects/:project  {brief} -> the ONE write
+// WHO DOES WHAT. This view owns the state, every request and every listener. views/projects/model.js decides what
+// the page SAYS; views/projects/page.js draws it (its header names the order of the page); tasks.js and panel.js draw
+// who builds what; read-wire.js owns the tiles of What they know at the start and the panels behind them;
+// team-wire.js owns what a press may do in a Team project. Everything else opens in the shell's right-side reader
+// (showPrjDrawer): the panels are listed in prjDrawerContent.
 //
-// ─────────────────────────────────────────────────────────────────────────
-// PROJECTS INSIDE A DOMAIN (v3.48.0)
-// ─────────────────────────────────────────────────────────────────────────
-// A DOMAIN is where knowledge lives. A PROJECT is a thing you build, and a
-// domain can host several. So the rail's list is GROUPED — domain, then the
-// projects inside it — and the last project you looked at in each domain is
-// remembered, because coming back to the wrong one of five is the whole
-// friction this grouping exists to remove.
+// THE READS (src/routes/memory.js): GET /api/memory (the list) · /:domain/:project (brief, handoffs, documents) with
+// ?scope=&machine= (one handoff) · …/session-start · …/tasks · …/saves, …/handoff, …/plan, …/plan-at (when a panel asks).
 //
-// Every user-facing word here is the one from the model, not the one from
-// the filesystem: PROJECT, WORK-STREAM (the store calls it a `scope`, and
-// the slug is still shown as one), STANDING BRIEF. "Tier" and a bare
-// "handoff" are never used on screen without saying what they mean.
-//
-// ─────────────────────────────────────────────────────────────────────────
-// THIS VIEW WRITES EXACTLY ONE THING: THE STANDING BRIEF
-// ─────────────────────────────────────────────────────────────────────────
-// Tiers 2 and 3 — the per-(work-stream, machine) handoff and its journal —
-// have exactly one writer, an agent through the MCP tools, and that is what
-// makes the per-machine layout safe (working-state.js's LAYOUT block: two
-// machines never touch one file, so `git pull -X theirs` has no conflicting
-// hunk to silently resolve away). Nothing here can write them; there is no
-// editor, no Save, and no endpoint on the route to reach.
-//
-// The standing brief is a different file with a different owner. It is the
-// HUMAN's — docs/working-state.md has said since v3.17.0 that you edit it by
-// opening `state/<project>/project.md` in Obsidian — and the edit here is
-// that same edit through a nicer door, stamped `authoredBy.kind: 'human'`,
-// which is exactly what the store's own brief-authority reading looks for.
-// It is not written under an agent's provenance line, because it is not
-// written by an agent.
-//
-// Because the brief write is a real write, the Save button IS gated while it
-// is in flight (one at a time, disabled while busy) — but this view still
-// does not participate in the cross-view write gate (app.js's isAnyWriteBusy
-// / beginDomainWrite) the way Sync and Ingest do: an ingest cannot conflict
-// with `state/`, and refusing to read or edit a brief during one would be
-// inventing a restriction the backend does not enforce.
-//
-// ─────────────────────────────────────────────────────────────────────────
-// DESIGN — A DASHBOARD, IN FOUR BLOCKS (v3.55.0, narrowed v3.56.0)
-// ─────────────────────────────────────────────────────────────────────────
-// The maintainer's verdict on the v3.54.0 page was "not okay", in six parts,
-// and the shape below is each of them answered. See `renderProject` for the
-// list and for which block answers which.
-//
-//   ① STATUS         — "Working on:", the Last-saved reading, every caveat
-//   ② WORK-STREAMS   — a TABLE of the project's (scope, machine) pairs,
-//                      the newest FIVE with a "Show N more" footer; press a
-//                      row and its handoff opens in the shell's READER
-//   ③ STANDING BRIEF — yours, with a pencil beside the title and an editor
-//   ④ SESSION JOURNAL— history, folded, last
-//
-// THERE IS NO "CURRENT HANDOFF" BLOCK (v3.56.0). It printed the whole document
-// under the table, which made a dashboard into a document viewer: the thing
-// that answers "where does this project stand" was sitting on top of fifteen
-// hundred words about ONE work-stream. The wiki settled this years ago — a list
-// of pages, and a press opens one in the right-hand reader — and a handoff is
-// the same shape of thing. `handoffReaderContent` composes the payload;
-// `openWorkStream` performs the press. Nothing new was added to the backend:
-// the read is the one `loadScope` already made, and views/domains.js has opened
-// a memory row in that same reader through that same route since v3.50.0.
-//
-// ONE COLUMN, ONE RIGHT EDGE, ONE RHYTHM. The four blocks are
-// shared/block.js's `renderBlock`, so shell.css's `.settings-job-block`
-// declaration — 24 | 1px hairline | 24 — owns every gap between them, and this
-// view declares that gap nowhere. `.mem-section` survives for the elements
-// ABOVE the first block (the breadcrumb, the read-only note, the copy
-// confirmation) and for the error and loading arms, with ONE bridging rule in
-// memory.css so the step into the first block is the same 24.
-//
-// NOTHING IS CAPPED AT READING WIDTH ANY MORE, and that is a deliberate
-// reversal. `.mem-doc`, `.mem-doc-headline` and `.mem-save-line` each stopped
-// at `--prose-max` while the journal beside them ran the full column; on a
-// 1200px column that is 47% of the width, and the page read as endlessly long
-// because everything on it was half as wide as it could be. A measure cap is
-// right for a DOCUMENT and wrong for a dashboard, and memory.css records the
-// reversal against the rule it reverses.
-//
-// ONE FOLD. The journal keeps its <details> — fifty rows of history, and it is
-// the section that made the page long. The standing brief is NOT a fold: a
-// block head is a heading, and a pencil in a <summary> would be the hazard
-// below. The handoff's fold went with the block it led: a document that opens
-// in an overlay has no collapsed state to remember, and the reader's own ✕ and
-// `esc` are the close.
-//
-// "How this works" is not a card. It explains the three tiers and the
-// read-only rule, which is read once per user and then never again, so it is
-// the header's ⓘ panel — a mark beside the title (see renderMain). Each block
-// carries its own ⓘ for the same reason, with the lede at twenty visible words
-// or fewer and the depth behind the mark. WHAT NEVER FOLDS is a warning
-// (v3.16.1): every save verdict, the stale notice and the unlisted note are in
-// block ①'s BODY.
-//
-// Native <details> rather than a hand-rolled disclosure: keyboard operation
-// and screen-reader announcement come free, which is the same reasoning
-// settings.js's model picker records.
-//
-// THE <summary> HAZARD (v3.0.1-beta.18, and settings.js's model picker):
-// an interactive control placed inside a <summary> toggles its own section
-// when clicked. Every control in this view — the work-stream table's row
-// buttons, its "Show N more" footer, the journal's "Show more", the brief's
-// pencil, Save, Preview, Cancel — is a SIBLING of its <details>, or lives in a
-// <details> BODY, or sits in a block that is not a <details> at all. The one
-// remaining <summary>, the journal's, holds spans only. There is therefore no
-// propagation path to suppress, so no later edit can drop a stopPropagation
-// that isn't there.
-//
-// SQUARE marker, not round: agent memory is a different KIND of thing from a
-// knowledge domain, and the rail already puts them side by side. Domains use
-// a round dot (.dm-row-dot border-radius: 50%); this uses a square
-// (.mem-row-mark, radius 2px). Both docs/architecture.md and this view's own
-// previous placeholder promised that distinction; it is honoured here.
-
+// WHAT THE APP WRITES HERE: the brief, the documents and their start state, the domains a project searches, the reading
+// budget (read-wire.js), and the deletion of a handoff behind its typed confirm. Handoffs and their history have exactly
+// one writer, an agent through the MCP: two computers never touch one file, and nothing here can write them.
 import {
-  registerView, setSidebar, setMain, patchMain, patchSidebar, escapeHtml, icon,
-  isCurrentMount, reportAsyncMountFailure, reportAsyncActionFailure, refreshSyncBadge,
-  // THE SHELL'S READER, the panel the wiki opens a page in. A work-stream row
-  // opens its handoff there instead of the page printing it (see
-  // handoffReaderContent). `isCurrentReader` is the epoch guard every caller of
-  // openReader owes it: the loading panel is painted BEFORE the fetch, and a
-  // user who presses Escape while it is in flight must not have the document
-  // reopened on top of whatever they went back to.
-  openReader, isCurrentReader,
-  // v3.78.0: step 5's "Remove <custom tool>" closes the evidence it was on.
-  closeReader,
-  // THE SHELL'S ONE NAVIGATION CHOKEPOINT. Used by the empty screen's
-  // "Create a domain" when there is no domain to put a project in.
-  navigate,
-  // ── WHICH DOMAIN THE DOMAINS VIEW SHOULD LAND ON (v3.62.0, P1-9) ──────
-  // `views/domains.js` keeps its active slug in module state and falls back
-  // to `state.domains[0]` when it is unset or gone. This view is app-wide
-  // across domains, so a bare `navigate('domains')` from a project in domain
-  // B lands on whatever Domains last had — silently, and with every figure on
-  // the screen belonging to a different wiki. The shell carries the request;
-  // `views/domains.js` consumes it in onEnter before it resolves its own slug.
-  requestDomain,
-  // v3.65.2 (C1): the GitHub panel's "Add one in Settings" door lands on
-  // Settings → Knowledge base, where the read-only token is saved.
-  requestSettingsSection,
-  onKeptDataDrop,
+  registerView, setSidebar, setMain, patchMain, patchSidebar, escapeHtml, isCurrentMount,
+  reportAsyncMountFailure, reportAsyncActionFailure, refreshSyncBadge, openReader, isCurrentReader,
+  closeReader, navigate, requestSettingsSection, onKeptDataDrop,
 } from '../app.js';
 import { renderMarkdown } from '../shared/markdown.js';
 // The ONE text system in /next (shared/text.js). Imported, never re-implemented:
@@ -163,36 +28,12 @@ import { renderMarkdown } from '../shared/markdown.js';
 // marketing sentence (`.sidebar-hint`). scripts/test-next-memory-ingest-text.js
 // asserts these imports are present AND reached, because a component that ships
 // unused is the shape this repo keeps re-learning.
-import {
-  // `renderReadoutGroup` LEFT THIS LIST in v3.65.0. Its one call site was step
-  // ③'s five cells, and those are a `renderMonitor` now — the one instrument
-  // every live reading in the app takes. An unused import is an unadopted
-  // component, which is the state `fetchOpenRouterCatalogue` shipped in.
-  renderDescription, renderStatus, renderReadout,
-} from '../shared/text.js';
-// ── EVERY ⓘ ON THIS PAGE IS AN EXPLAINER (v3.71.0) ──────────────────────
-// One shape, one copy file (shared/explainers.js, keys `context.*`). A panel
-// on this view is composed ONLY through these three — `memStep` takes an
-// `infoKey`, never text — and scripts/test-next-memory-view.js's adoption
-// guard fails any Context ⓘ panel whose body is not one.
-import { explainerMark } from '../shared/explainer.js';
+import { renderDescription, renderStatus } from '../shared/text.js';
+
 // (docs-links.js is no longer imported here: every link out of this page is
 // an explainer's guide card, which resolves through that same frozen table.)
 import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-gate.js';
-// THE PAGE RHYTHM, imported rather than re-declared. v3.53.0 built the section
-// block for Providers & keys, v3.54.0 moved the other four Settings sections
-// onto it and lifted it into shared/block.js, and this screen is the first
-// consumer outside Settings. Its CSS (24 | hairline | 24, the `.settings-*`
-// names shared/block.js's header explains) lives in shell.css, so a view can
-// rely on it without depending on another view's stylesheet.
-// ── THE OVERVIEW CARD (v3.64.2) ────────────────────────────────────────────
-// The three readings above the three steps used to be a three-cell mono strip
-// of `renderReadout`s with a lone ⓘ pushed to the right, while the domain page
-// answered the same question — "what are the readings about this screen?" —
-// with a grid of stat cards under an eyebrow with an ⓘ. The maintainer's
-// question was the whole brief: "how are these the same?" They are one
-// component now, and the domain page's card is the design that won.
-import { renderOverview } from '../shared/overview.js';
+
 // v3.76.0 (F4): the app's ONE age clock, run from this view's own interval.
 import { tickAges as tickSharedAges, ageWordsFor } from '../shared/age-ticker.js';
 // ── THE SIDEBAR IS THE KIT'S NOW (v3.65.0, R2) ──────────────────────────────
@@ -203,58 +44,23 @@ import { tickAges as tickSharedAges, ageWordsFor } from '../shared/age-ticker.js
 // design, extracted; this view passes content and nothing else. `mem-` rides
 // as an ALIAS on the same elements, so the four suites that address this
 // rail's rows by name keep addressing them.
-import { renderSidebarHead, renderSidebarGroup, renderSidebarRow,
-  identitySlotClass, domainIdentityClass } from '../shared/sidebar.js';
-// ── EVERY LIVE READING ON THIS PAGE IS ONE COMPONENT (v3.65.0) ──────────────
-// The maintainer, with three screenshots of three different report cards:
-// *"these active-state cards ... show specific data, the data that is
-// changing, and my idea was to make this similar to a CLI, a terminal kind of
-// data input or output, so it has a distinguished design so people can
-// immediately see what's going on ... All these three cards show something
-// different but the design could be the same."* Two of the three were on this
-// screen (the "Last saved" card and the CAPTURE block) and the third was step
-// ③'s readouts. All three are `renderMonitor` now.
-// ── AND THE THIRD VISUAL CHANNEL (v3.65.1) ─────────────────────────────────
-// `renderDepthCell` draws a figure's SHARE behind it, right-anchored, against
-// a NAMED denominator. Two placements on this screen, both with an exact
-// denominator rather than "the largest visible row": the Documents table's
-// SIZE column against the 200 KB PROJECT budget, and each Knowledge row's
-// entity / concept / summary counts against that domain's own `pageCount`.
-// It is in shared/monitor.js because a bar is a CELL decoration, which is what
-// a monitor line already is; its CSS is separate because the table below uses
-// the bar without rendering a monitor.
-// ── v3.66.0: THE BAR'S PUBLIC ADDRESS IS shared/depth-bar.js ───────────────
-// The Documents and Handoffs tables are hosts OUTSIDE a monitor, and the kit
-// names depth-bar.js as the one address such a host imports the cell from (it
-// re-exports the same function object monitor.js defines). Three placements on
-// this screen now: Documents (the monitor above the table, stored vs the
-// project budget and read-first vs the per-session READING budget, plus each
-// row's SIZE), Handoffs (each handoff's size vs the 48 KB ceiling the store
-// trims at) and Capture (sessions that saved, as a share of all sessions).
-import { renderMonitor } from '../shared/monitor.js';
-import { renderDepthCell } from '../shared/depth-bar.js';
+import { renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass } from '../shared/sidebar.js';
+
+
 // v3.70.0: the window meter — the SEGMENTED depth bar (rule 6 as amended).
 // Step ④ draws the route's `meter` through it, and every token figure on the
 // step goes through its one formatter.
-import { renderBucket, formatTokens, bucketModel } from '../shared/bucket.js';
-import { fmtSize, fmtTokens, fmtCount, fmtPages, fmtAge, clockAheadNote } from '../shared/format.js';
+
+import { fmtSize, fmtCount, fmtAge, clockAheadNote } from '../shared/format.js';
 // ── THE ONE PICKER ON THIS SCREEN (v3.65.0, P10) ───────────────────────────
 // Step ③'s "+ Add a wiki". The shared listbox, ADD ONE AT A TIME: the
 // component implements no multi-select and says so in its own header, and
 // building a second selection paradigm here is the shape this release exists
 // to remove. `closeAllListboxes` is called on teardown, because navigate()
 // does not reach into view-owned popovers.
-import { renderListboxHtml, mountListbox, closeAllListboxes } from '../shared/listbox.js';
-// ── v3.67.0: THE RUN LINE AND THE CONFIRM, FOR THE READING-PLAN HELPER ─────
-// `shared/ai-run.js` is the one line every AI action in the app renders under
-// itself (which model, roughly how many tokens, what it should cost, and the
-// door to Providers & keys); `renderSpent` is its after-the-run twin. The
-// helper is an AI action like any other, so it takes the same line rather
-// than a sentence of its own. `shared/confirm.js` is the gate for a run whose
-// upper estimate is a cent or more, or whose price is not published
-// (CONTRACT-v3.67.0 §1.4) — a cheaper run is gated by the unfolded line alone.
-import { renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
-import { confirmThen, closeConfirmIfOpen } from '../shared/confirm.js';
+import { closeAllListboxes } from '../shared/listbox.js';
+
+import { closeConfirmIfOpen } from '../shared/confirm.js';
 
 // THE FRESHNESS SCALE, imported rather than declared. `freshnessStep` used to
 // live in this file, beside the first screen that needed it; it is now one
@@ -276,69 +82,21 @@ import { confirmThen, closeConfirmIfOpen } from '../shared/confirm.js';
 // is read on the CALENDAR-DAY ladder rather than the second-resolution one —
 // two ladders would be two scales, one ladder read two ways is the design
 // system's own arrangement (design-system-source.md §6).
-import {
-  freshnessStep, freshnessTier, formatDayAge, dayFreshnessTier, freshnessDotHtml,
-} from '../shared/age.js';
+import { freshnessTier } from '../shared/age.js';
 
-// ── "ASK THIS DOMAIN", THE EXISTING WRAPPER RATHER THAN A SECOND ONE ─────
-// `requestChatScope` + `navigate('chat')` is a producer/consumer pair with a
-// documented no-slug hazard (app.js). views/domains.js has wrapped it since
-// v3.55.0; that wrapper is LIFTED to shared/ rather than copied here, so the
-// hazard stays guarded once and the two hosts cannot drift.
-import { goToChatScoped } from '../shared/chat-scope.js';
 
 // The paste-into-your-entry-file block. ONE text, shared with the Domains
 // view — see that module's header for what was measured and why the wording
 // is frozen. This screen offers it because this screen is where someone ends
 // up when they are wondering why a project has no state: the answer is often
 // that the agent's harness never activated the skill, and this is the fix.
-import {
-  composeAgentInstructions, composeAgentInstructionsFull, composeProjectSection,
-  COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
-} from '../shared/agent-instructions.js';
+import { composeProjectSection, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES } from '../shared/agent-instructions.js';
 // v3.67.2: the ONE "message that results from an action". A successful copy
 // is a toast that goes away on its own; a REFUSED copy stays in flow, because
 // it hands over the text to be selected by hand (see renderCopyOutcome).
 import { showToast } from '../shared/toast.js';
 
-// ── THE OWNERSHIP CHOOSER, SHARED WITH THE DOMAINS VIEW ──────────────────
-//
-// Where a project's canonical documents come from is asked in TWO places: on
-// the "New project" form (views/domains.js) and here, on a project that has no
-// manifest yet. The store sets that ownership ONCE and refuses a mismatch on
-// every later write, so two copies of the question would be two descriptions
-// of WHICH WRITER OWNS A FILE — and a project created with one answer and
-// initialised with the other is a refusal the user cannot act on. Imported,
-// never re-implemented: shared/foundations-init.js owns the markup, the state
-// shape, the request body and the outcome words.
-//
-// The four store mirrors — the slug grammar, the seven role names, the
-// per-document byte wall and the project budget — come from there for the same
-// reason `BRIEF_MAX_BYTES` is a constant in this file rather than a literal at
-// its call sites: they are numbers the SERVER enforces, and a copy that drifts
-// either blocks a save the server would accept or offers one it refuses with a
-// 400 the user cannot act on. scripts/test-next-foundations-editor.js pins
-// every one of them against src/brain/working-state.js.
-// ── THE DRAFTING REQUEST'S ONE SOURCE (P2-8) ─────────────────────────────
-// Model-read instruction text, sha-pinned in shared/agent-instructions.js
-// beside its three siblings, and IMPORTED here rather than typed: a second
-// copy of model-read text is this repository's most reliably recurring defect,
-// and scripts/test-agent-instructions.js §S9 scans this file for its sentences
-// and fails on one. It is deliberately NOT part of
-// `composeAgentInstructionsFull` — that output is pasted into CLAUDE.md, where
-// "draft these now" would become a standing instruction to keep re-drafting.
-import { composeDraftingAsk } from '../shared/agent-instructions.js';
-// ── THE TWO DOORS (v3.68.0) ─────────────────────────────────────────────
-// "Add from this computer" and "Add from GitHub", always both, leading to one
-// checklist. The rules — what each door does for THIS project's ownership, and
-// the sentence for a door that cannot work — live in the DOM-free module so a
-// plain Node suite drives them; this view owns only state and wiring.
-import {
-  doorsFor, freshAddPanel, renderDoors, renderAddPanel, startLegendHtml,
-  listUrl, buildAddCommit, readCommitResponse, outcomeToast, tickedPaths,
-  commitBlockedReason, listBlockedReason, countLine, budgetWarning, commitWord,
-  alreadyAdded,
-} from '../shared/foundations-add.js';
+
 // ── ONE PROJECT, MANY SOURCES (v3.69.0) ─────────────────────────────────
 // Every per-document rule — what a row IS (written, copied, a folder mirror,
 // a GitHub mirror), the word its freshness cell says, the sentence its delete
@@ -348,42 +106,21 @@ import {
 // display-only from here on (CONTRACT v3.69.0 §1.6): no decision in this file
 // branches on it, and scripts/test-foundations-sources-view.js counts.
 import * as FSRC from '../shared/foundations-sources.js';
-import {
-  FOUNDATION_SLUG_RE, FOUNDATION_ROLES, MAX_FOUNDATION_BYTES, FOUNDATIONS_BUDGET_BYTES,
-  renderRoleOptions, renderRefusedList,
-  readPickedFile, slugForFilename, roleForBasename, titleFromText, formatBytes,
-  // ── THE REMOTE MIRROR'S REFUSAL VOCABULARY (v3.65.0) ───────────────────
-  // Nine store codes, nine sentences, every one naming the token's SOURCE
-  // rather than the token — which is the store's own rule and the one a view
-  // is in a position to break.
-  remoteRefusalText,
-  // The native folder picker (`POST /api/config/pick-path`, which mutates
-  // nothing) — the "Add from this computer" door's "Choose folder…".
-  pickFolder,
-} from '../shared/foundations-init.js';
+import { FOUNDATIONS_BUDGET_BYTES } from '../shared/foundations-init.js';
 // ── "DELETE WORK-STREAM" (v3.75.0) ─────────────────────────────────────────
 // The confirm card's words, the one typed-confirmation predicate and the
 // outcome sentence. A DOM-free module so its suite imports the real builders
 // (scripts/test-work-stream-delete.js); this file owns the state, the two
 // requests and the listeners.
-import {
-  wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteLabel, wsDeleteDrawerLabel,
-  wsDeleteOutcomeText,
-} from './ws-delete.js';
+import { wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteOutcomeText } from './ws-delete.js';
 // v3.77.0 — step 5 "Setup": the words live in a DOM-free module (its suite
 // imports the real builders); this view owns the state, the request and the
 // listeners. See views/setup-step.js for the six-rules walk-through.
 // v3.78.0: rebuilt — to-fix notes, "+ Add an agent app" through the shared listbox,
 // the Handoffs table's parts, and a tool's evidence in the right-hand reader.
 import {
-  setupToolPickerCfg, customToolNameError,
-  toolReaderContent, openInAgentContent, setupCheckIsStale, CUSTOM_TOOL_VALUE,
-  // v3.79.0 (contract §C): a Repository file and a computer, in the reader.
-  fileReaderContent, computerReaderContent,
-  // phase 2 (Projects): the Agents tab draws these two fields and the matrix's facts.
-  customField, simpleRepo, machineNamesOf, physicalOf, repoCheckedFiles, repoCandidatesOf, toolGuideSteps,
-  // release 6.1: the harness drawer says what other computers' saves prove.
-  otherComputersOf as otherComputersOfTool, hooksWord as hooksWordOf, effectiveFile as effectiveFileOf,
+  openInAgentContent, setupCheckIsStale, CUSTOM_TOOL_VALUE, fileReaderContent, machineNamesOf,
+  hooksWord as hooksWordOf, effectiveFile as effectiveFileOf,
 } from './setup-step.js';
 // v4.17.0 (owner A26): one word for the machine — "this computer", never
 // "this Mac" (the app runs on macOS, Windows and Linux).
@@ -393,42 +130,32 @@ const thisMachine = () => 'computer';
 // handed to `openSetupAt` by ONE document listener (door-wire.js).
 import { needFix, classOfNeed, commitNeed, projectTarget, FIX_IN_SETUP, projectRowState, statusDoor, stateFix } from './projects/doors.js';
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
-import { projectMark, needClass, raisesProject } from '../shared/project-mark.js';
+import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
-import { agentsHereModel, agentsHerePage, agentTarget, AGENTS_HERE_TITLE } from './projects/agents-here.js';
 import { routeOf } from '../shared/route.js';
-import { travelHtml, wireTravel } from '../shared/travel.js';
-// v4.2 — THE APP-WIDE PRO SWITCH (shared/pro.js, package P). Steps 4 and 5 ask
-// `isPro()` at render and repaint on `onProChange`; the view never keeps its
-// own copy of the mode. `moreInProLine` is the one quiet door to what Pro adds.
-import { isPro, onProChange, setPro } from '../shared/pro.js';
+import { runsInWords } from '../shared/harness-pick.js';
+import { cachedCatalogue, loadCatalogue } from './harness-catalogue.js';
 // ── THE PROJECTS PAGE (phase 2, 2026-11-27) ─────────────────────────────────
 // The page's words are decided in views/projects/model.js and drawn from the
 // shared kit in views/projects/page.js; this view gathers its state into them.
 import {
-  TAB_ITEMS, RETIRED_TABS, renderProjectsPage as renderProjectsPageHtml, loadingPanel, nowPanel, agentsPanel,
-  harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, everySaveDrawerBody, saveDrawerBody, olderDrawerBody, diffFold, relayWidthFor, needsFixId,
-  COPY_INSTRUCTIONS, stepDownPrimaries,
+  projectPage, agentsPanel, harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, everySaveDrawerBody,
+  saveDrawerBody, olderDrawerBody, COPY_INSTRUCTIONS,
 } from './projects/page.js';
 import {
-  statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, earlierNotes,
-  connectChecklist, historyRows, filterHistory, connectionsSummary, connectionNotice,
-  agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
-  harnessListRows, needsItems, noteSections, keptReadingNeeds, needOrderIds, harnessStates,
-  harnessPicks, harnessState, harnessDoor, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
+  statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, connectChecklist, connectionNotice,
+  continuePrompt, nowCardRead, routeNoteNotices, needsItems, harnessPicks, surfacesOf, harnessState, harnessDoor,
+  instructionFiles, wrongPlaceMessage, instructionsCountLine, needTitle, monogram, skillsFolders,
+  harnessDrawerModel, needShortLine, needOpens, plainSteps, reasonWordOfItem,
 } from './projects/model.js';
 import {
-  harnessGrid, computerNameMap, computerLabel, toolInUse, WORDS as COMPUTER_WORDS, friendlyGroupName,
-  // v4.13.0 (N-10, N-11): the Handoffs tab's timeline, drawers and rows.
-  handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesOf, saveWho, fullDate,
-  // The Setup release (§5.4): the optional "Update available" row.
-  // v4.16.1: what the last save really lost (the red banner only for content).
-  saveLoss, savedNotedLine,
+  harnessGrid, computerNameMap, computerLabel, toolInUse, saveDrawerModel, olderHandoffsModel, olderLine,
+  everySaveSum, savesOf, saveWho, fullDate, savedNotedLine,
 } from './projects/model.js';
-import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
+import { LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE } from '../shared/words.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
 // view hands it the kit panel's slot and the shell's primitives; it owns its
 // fetches, drawers, re-read and selection (views/projects/read-wire.js).
@@ -438,7 +165,8 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
 import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt } from './projects/tasks.js';
 import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, refName, roleWords } from './projects/panel.js';
-import { panelTimeline, taskWay, tookWords } from './projects/timeline.js';
+import { taskWay, tookWords } from './projects/timeline.js';
+import { shortAt } from './projects/moments.js';
 import { taskTrail } from './projects/handoff-view.js';
 import { planReader, wholePlanBtn } from './projects/plan-view.js';
 import { createTasksStore, createBoardFlip, createPlanHistory, planStops, stepsAround, wirePanel, drawFlow, openTaskPr } from './projects/tasks-wire.js';
@@ -446,21 +174,21 @@ import { createTeamPage, TEAM_DRAWERS } from './projects/team-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
-import { reasonId as snoozeReasonId, fmtBackDay } from './home/model.js';
+import { reasonId as snoozeReasonId, fmtBackDay, leftRow } from './home/model.js';
 import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
-import { table as kitTable } from '../shared/table.js';
-import { infoTip as kitInfoTip } from '../shared/button.js';
-import { thisComputerLine, THIS_COMPUTER_PLACE, wireThisComputerLine } from '../shared/computer-name.js';
-import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
-import { wireRows, row as kitRowHtml } from '../shared/row.js';
-import { wireTable, nextSort } from '../shared/table.js';
+
+import { infoTip as kitInfoTip, linkButton } from '../shared/button.js';
+import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
+
+import { wireRows } from '../shared/row.js';
+import { wireTable } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
-import { statusChip, marker as kitMarker } from '../shared/status.js';
-import { count as kitCount } from '../shared/labels.js';
+import { marker as kitMarker } from '../shared/status.js';
+
 // v4.11 (harness setup, owner D1 · D2 · D10): "Which do you use?" with search,
 // the shared cached catalogue, and the cross-link to Your brain's chat door.
-import { cachedCatalogue, loadCatalogue, prefetchCatalogue } from './harness-catalogue.js';
+
 // v4.2.0 fix (e2e A, confusion 7): a computer is shown by its NAME, never its folder id.
 import { machineDisplayName } from '../shared/machine-name.js';
 // v3.99.2: plain-language errors. A failed request on this page becomes the
@@ -470,44 +198,10 @@ import { machineDisplayName } from '../shared/machine-name.js';
 // The Context page's reading rule for a failed request (`failText`: `message`
 // before a bare code word in `error`) and its three small helpers live in
 // shared/foundations-init.js, shared with the documents panels.
-import { plainError, errorDetailHtml, userMessageFrom, renderErrorDetail } from '../shared/net.js';
+import { plainError } from '../shared/net.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
-import { failText, withDetailOf, supportOf, errorLines } from '../shared/foundations-init.js';
+import { failText, supportOf, errorLines } from '../shared/foundations-init.js';
 
-// ── THE TWO PICKERS ARE GONE, AND SO IS THE HANDOFF THEY NEEDED ──────────
-//
-// `renderScopeControls` built a scope listbox and a machine listbox, and a
-// module-level `pendingListboxes` array carried each control's cfg from the
-// render pass to the wiring pass. Both are deleted.
-//
-// WHY. The maintainer's verdict on the shipped screen was that work-streams
-// were hard to FIND: a dropdown answers "which one am I looking at" and
-// refuses to answer "what have I got, and which of them moved today" — you
-// have to open it, read it, close it, and hold the list in your head. This screen
-// shows the rows, on every system (v4.19.0: the menu-bar and tray widget no
-// longer lists them; it says what needs you and who is working where).
-//
-// `renderWorkStreams` therefore renders a TABLE, one row per (scope, machine)
-// pair, newest first, each row a button — no picker, no cfg, no menu.
-//
-// ── ONE ADOPTION IS BACK, AND IT IS A DIFFERENT QUESTION (v3.65.0) ────────
-// Step ③'s "+ Add a wiki" IS a listbox, and it is the shape the component was
-// built for: a short, closed set of names, one of which is chosen, with a
-// real commit behind it. What was wrong about the two pickers this file
-// deleted was that they hid a LIST the user needed to see; this one adds to a
-// list that is already on screen as rows. scripts/test-next-listbox.js counts
-// this view's adoptions and expects exactly ONE.
-//
-// The `<summary>` hazard this file's header records is unaffected: the table
-// is a SIBLING of every <details> on the page, exactly as the pickers were.
-
-// The standing brief's wall. src/routes/memory.js refuses a longer document
-// with 400 `brief_too_large`, so the editor shows the limit rather than
-// letting someone write past it and lose the write. Read as BYTES because that
-// is what the route measures — a brief full of em-dashes and arrows runs out
-// sooner than its character count suggests, and a counter that said otherwise
-// would be wrong in the direction that costs the user their text.
-const BRIEF_MAX_BYTES = 32768;
 
 // ── THE SESSION BUDGET, MIRRORED (v3.62.0) ───────────────────────────────
 //
@@ -521,48 +215,6 @@ const BRIEF_MAX_BYTES = 32768;
 // `shared/foundations-init.js` mirrors only the project budget, and a view may
 // not add an export to a module two views share.
 const READ_FIRST_BUDGET_BYTES = 120 * 1024;
-
-// ── THE READING BUDGET'S SEVEN PRESETS — THE ROUTE'S LIST (v3.70.0) ──────
-//
-// v3.67.0 kept a byte-for-byte COPY of the store's ladder here, and v3.70.0
-// proved what a copy costs: the store grew to seven presets and this list
-// stayed at five. The ids, bytes and tokens now arrive with the measurement
-// (`GET …/session-start` → `presets[]`, one what-if per preset, derived from
-// the store's `READING_BUDGET_PRESETS` by the route), so there is no second
-// description of the ladder left in this file to drift.
-//
-// What stays here is only the WORDS — the name and the one-line meaning a
-// person decides with — keyed by the store's id. An id the route sends that
-// this table does not know still renders, under its own id, so a future
-// eighth preset appears without a view change.
-const READING_BUDGET_WORDS = {
-  'index-only': { label: 'Nothing read at the start',
-    hint: 'The list only. Agents open documents by name when a task needs one.' },
-  lean: { label: 'Lean', hint: 'One or two short documents: conventions, a decision log.' },
-  standard: { label: 'Standard', recommended: true, hint: 'A handful of core documents.' },
-  deep: { label: 'Deep', hint: 'A design an agent must hold in mind.' },
-  large: { label: 'Large', hint: 'A big project, on a 1M-token window.' },
-  'extra-large': { label: 'Extra large', hint: 'A whole design set. 1M-token windows only.' },
-  max: { label: 'Max',
-    hint: 'The ceiling. Almost never right; a few 1M-window projects need it.' },
-};
-
-// ── THE THREE START STATES (v3.67.0) ─────────────────────────────────────
-// One alphabet, the store's `FOUNDATION_START_STATES`, with the option hints
-// verbatim from CONTRACT §5.1. The hint is the listbox's secondary line, so
-// the model — at start, on demand, or not offered — is taught in the control
-// that sets it rather than in a paragraph above it.
-const START_STATES = [
-  // Phase 2: the on-screen words are Always read / When needed / Hidden
-  // (D4 vocabulary); the stored values are unchanged.
-  { value: 'read-first', label: 'Always read',
-    hint: 'Handed to the agent harness every time it starts.' },
-  { value: 'on-request', label: 'When needed',
-    hint: 'Listed; the agent opens it by name when the task needs it.' },
-  { value: 'not-at-start', label: 'Hidden',
-    hint: 'Kept and mirrored, but not listed at the start. Name it in the brief if an agent '
-      + 'should find it.' },
-];
 
 // ── THE CONTEXT WINDOW AND THE HARNESS ESTIMATE (v3.70.0) ───────────────
 // Both are PER COMPUTER now, in the app's settings file (GET/PUT
@@ -607,41 +259,6 @@ const CAPTURE_SESSION_LIMIT = 20;
 // wake. Both reads are cheap (one local JSONL scan; one dirent walk), and a
 // minute is short beside the poll's own 20 s–5 min cadence.
 const READING_REVALIDATE_MS = 60000;
-// On a project (re)select the wiki count is re-asked once it is this old, so
-// flicking between two projects of ONE domain still costs no second request
-// (v3.62.0's rule), while coming back to Context after an ingest does.
-const KNOWLEDGE_SELECT_MAX_AGE_MS = 10000;
-
-// Journal page sizes. The store clamps journalLimit to [1, 50] itself
-// (MAX_JOURNAL_ENTRIES); these are just the two steps this view offers, and
-// the store stays the authority on the ceiling.
-const JOURNAL_PAGE = 10;
-const JOURNAL_MORE = 50;
-
-// ── THE WORK-STREAMS TABLE SHOWS THE LATEST FIVE ─────────────────────────
-//
-// v3.55.0 put every (scope, machine) pair on screen, which was right against
-// the two pickers it replaced and wrong at the size a real project reaches: a
-// project that has run for a month across two machines is twenty rows, and the
-// table then owns the page the same way the journal did before it was folded.
-// Five is enough
-// to answer the question the table exists for — "which of these moved today?".
-//
-// THE FOOTER IS THE LIST'S OWN ROW, the shape views/domains.js settled for
-// "Show 150 more": a <button> that IS a row, OUTSIDE the scroll container so it
-// cannot sit below the fold of the thing it extends. Pressing it APPENDS the
-// next window rather than re-rendering, so the rows already read do not move.
-//
-// THE STEP IS "ALL THE REST", NOT ANOTHER FIVE, up to a point. A project with
-// seven work-streams has two hidden, and asking someone to press twice for two
-// rows is the friction, not the rows. Past WS_STEP_ALL_MAX the same press would
-// paint a wall, so it becomes WS_STEP — the same judgement domains.js makes
-// with a fixed 150 over a list that runs to thousands, at the scale this one
-// actually reaches.
-const WS_WINDOW = 5;
-const WS_STEP_ALL_MAX = 20;
-const WS_STEP = 10;
-
 // ── Revalidation ─────────────────────────────────────────────────────────
 //
 // THIS SCREEN IS A WINDOW ONTO DATA ANOTHER PROCESS WRITES, and that makes a
@@ -698,8 +315,6 @@ const AGE_TICK_MS = 1000;
 function freshState() {
   return {
     loading: true,
-    // v4.17.1 (UI2, 07a/07b): the computer-level page "Agent harnesses" is on screen instead of a project.
-    agentsHere: false,
     projects: [],          // GET /api/memory -> projects[]
     indexError: null,
     // ── THE INSTALL'S DOMAINS, IN listDomains() ORDER (v3.65.0) ──────────
@@ -744,65 +359,6 @@ function freshState() {
     // would sit under the next project's header claiming its block had been
     // copied. Cleared whenever the selection changes.
     copied: null,
-    // The last "Refresh from repo" attempt, or null:
-    //   { domain, project, busy, error, result: {refreshed, added, unchanged, missing} }
-    // STAMPED with its pair for the same reason `copied` and `briefEdit` are:
-    // this view switches project without unmounting, and an unstamped outcome
-    // would sit under the next project's header claiming its documents had been
-    // re-copied. Cleared implicitly — the stamp comparison in renderFoundations
-    // is what withholds it — so a switch back to the project that was actually
-    // refreshed still shows its own result.
-    fnd: null,
-    // (v3.69.0: `fndInit` is gone. It held the v3.61.0 ownership chooser's
-    // state and, after v3.68.0, only a refresh's `refused[]` — which now rides
-    // on the refresh's own outcome, `fnd.result.refused`.)
-    // ── THE ROW DELETE, WHILE IT IS BEING ASKED (v3.61.1; v3.69.0 every row) ─
-    //   { domain, project, slug, busy, error }
-    fndStop: null,
-    // ── THE FOUNDATION EDITOR, or null when nothing is being edited ──────
-    //   { domain, project, slug, isNew, loading, loaded, text, title, role,
-    //     busy, error, preview, confirmDiscard, confirmShrink, confirmDelete,
-    //     deleting, importError, notes, budgetExceeded }
-    //
-    // ONE DOCUMENT AT A TIME, and it REPLACES the table inside the fold while
-    // it is open — the standing brief's own precedent one block up. Two
-    // editors on one screen would each carry a Save, and the block's taxonomy
-    // allows one primary per card.
-    //
-    // `loaded` is the RAW document the editor opened on and never moves after
-    // that: it is what "is this dirty?" and the shrink confirm are measured
-    // against, and re-reading it would make both answers depend on whether a
-    // poll happened to land mid-edit. It is the verbatim bytes (`?raw=1`),
-    // never the defanged read the reader shows — see `loadFoundationDraft`.
-    fndEdit: null,
-    // ── THE FOUNDATIONS FOLD'S FORCED-OPEN STATE, TRANSIENT (v3.64.1) ────
-    //
-    // Opening an editor inside a collapsed section is a press that visibly
-    // does nothing (v3.58.0's finding on the brief), so four handlers force
-    // the documents fold open. Through v3.64.0 they did it by writing
-    // `state.openFolds.foundations = true` AND PERSISTING it, which produced
-    // the defect the maintainer reported the day v3.64.0 shipped: the fold
-    // reopening itself however often he closed it. Reproduced in a browser
-    // against the real store — press Edit, close the fold (the toggle
-    // listener writes `false` and persists it), then cause any render, and
-    // `renderFoundations`'s `editing || adding ||` disjunction re-forced
-    // `open`; the SAME toggle listener then recorded the forced state as
-    // `true`, so the user's close was overwritten by the very thing that had
-    // ignored it, and every later paint reopened the fold.
-    //
-    // The force is a TRANSIENT and lives here. It is not a FOLD_KEYS name, so
-    // it can never be serialised: an Edit press no longer leaves a mark on
-    // `curator-memory-folds-v1`, and only a real toggle writes that. An
-    // explicit close CLEARS it, which is what makes the close final while an
-    // editor is still up. freshState drops it, so the next visit to this view
-    // honours the remembered preference and nothing else.
-    //
-    // WHY IT IS NOT CLEARED THE MOMENT THE EDITOR CLOSES, which is the other
-    // reading of the design note: a document saved from the editor would then
-    // vanish behind a chevron on the frame the save landed. The close is
-    // final the instant the user asks for it, and on every later visit; it is
-    // not made final by an act the user did not perform.
-    fndForceOpen: false,
     // ── "DELETE WORK-STREAM", WHILE IT IS BEING ASKED (v3.75.0) ──────────
     //   { domain, project, scope, preview, loading, loadError, confirmText,
     //     busy, error }
@@ -814,15 +370,6 @@ function freshState() {
     // An outcome, so never behind a chevron and never on a timer: it names
     // the trash folder, which a toast would take away before it was copied.
     wsDeleteOutcome: null,
-    // The standing-brief editor, or null when nothing is being edited.
-    //   { domain, project, loaded, text, busy, error, preview, confirmDiscard }
-    // `loaded` is the document the editor OPENED on and never changes; `text`
-    // is the draft. The pair is what makes "is this dirty?" answerable without
-    // re-reading the server, which is what Escape has to know.
-    // Stamped with its own (domain, project) so a reply that lands after the
-    // user has moved on cannot be applied to a different project's brief —
-    // the same stamp discipline the rest of this view uses for scopes.
-    briefEdit: null,
     // The UNSCOPED read for activeProject: brief + the full scope index.
     // Cached across scope switches so changing scope costs one request.
     projectRead: null,
@@ -833,43 +380,6 @@ function freshState() {
 
     scope: null,
     machine: null,
-    journalLimit: JOURNAL_PAGE,
-
-    // HOW MANY WORK-STREAM ROWS ARE PAINTED. The single source of truth for
-    // the table, the footer's label and the "showing N of M" clause, so a full
-    // render after a "Show more" paints exactly what the append left on screen.
-    // Reset to WS_WINDOW on every project change (selectProject) — a window
-    // opened on one project is not a statement about the next one.
-    wsWindow: WS_WINDOW,
-
-    // WHICH DISCLOSURES THE USER HAS OPENED, by stable key.
-    //
-    // Every render re-emits the whole main pane, so a <details> written
-    // without `open` comes back CLOSED — and loadScope() re-renders. Measured:
-    // clicking "Show more" fetched all 15 entries, put them in the DOM, and
-    // shut the journal on top of them, so the button read as doing nothing.
-    // The same mechanism closed any fold the user had opened on every scope
-    // or machine change.
-    //
-    // A key is written here only when the user actually toggles one, so
-    // `undefined` still means "no opinion" and the fold keeps its default,
-    // which for both of them is CLOSED.
-    //
-    // TWO KEYS SINCE v3.58.0: `journal` (history, and the section that first
-    // made this page long) and `brief` (a page or more of the document that
-    // changes least — 65% of the measured page height on this repo's own
-    // project). The HANDOFF fold is still gone with the block it led: that
-    // document opens in the shell's reader, which has its own open state and
-    // its own Escape.
-    //
-    // SEEDED FROM localStorage, not from `{}`: a fold you opened has to still
-    // be open when you come back from the Wiki. The default when storage is
-    // empty, unreadable or hand-mangled is `{}` — closed — and it is NEVER
-    // derived from loading state, which is the v3.54.0 defect (a transient
-    // render made the brief the only content on the page, Chrome queued a
-    // `toggle` for the <details> it had just parsed `open`, and the transient
-    // became permanent).
-    openFolds: readRememberedFolds(),
 
     // ── Revalidation bookkeeping (see the Revalidation block above) ──────
     //
@@ -912,30 +422,6 @@ function freshState() {
     // to be live and is frozen is worse than a reading that never claimed it.
     ageTickerArmed: false,
 
-    // ── STEP ③'s ONE READING, AND THE DOMAIN IT BELONGS TO (v3.62.0) ────
-    //
-    // `GET /api/domains/:domain/stats` — one request, no LLM, and no read of
-    // any page's CONTENT: a CLAUDE.md read, a dirent-only recursive walk of
-    // `wiki/`, a readdir of `conversations/` and a `stat` of `log.md` that
-    // becomes a read only when it changed (src/brain/files.js). Every other
-    // surface that could answer this was ruled out by cost and the reasons are
-    // at `loadKnowledge`.
-    //
-    // ── A MAP, KEYED BY DOMAIN (v3.65.0, P10) ──────────────────────────
-    // A project draws on N wikis now, so N answers arrive on N clocks and a
-    // single `{domain, data, error}` slot could only ever describe the last
-    // one to land. Each entry is `{data, error, gone}`; `gone` is the 404
-    // arm, which is a DIFFERENT fact from a read that failed — the store
-    // keeps a slug whose domain this install does not have, and the row says
-    // so rather than reporting a failure.
-    //
-    // An ABSENT entry means nothing has been asked for yet, which is neither
-    // loading nor an error and must not be rendered as either.
-    knowledge: new Map(),
-    // The write step ③ makes, and its refusal. Both null/false until somebody
-    // adds or removes a wiki.
-    knowledgeSaving: false,
-    knowledgeSaveError: null,
 
     // ── THE HONESTY METER'S ONE READ (v3.63.0) ─────────────────────────
     //
@@ -957,64 +443,21 @@ function freshState() {
     // it, which is the contract's rule. `sessionPreview` is the `if applied`
     // measurement of that proposal.
     sessionStart: null,
-    sessionPreview: null,
     // v3.77.0 — step 5 "Setup": GET /api/setup/projects/:domain/:project for
     // ONE project, `{domain, project, data, error, loading}`. Asked for after
     // the paint, on project open and on "Check again" — never polled.
     setup: null,
-    setupEditRepo: false,
-    setupRepoDraft: null,
-    setupRepoError: null,
-    // v3.78.0: the repository fold opened by a note's "Choose a folder" (a
-    // transient, never written to the remembered folds), the native picker
-    // withheld with its reason, and the "Custom tool…" name field.
-    setupRepoForceOpen: false,
-    setupPickUnavailable: null,
-    setupAdding: false,
-    setupCustomOpen: false,
-    setupCustomDraft: '',
-    setupCustomError: null,
-    plan: null,
-    budgetSaving: false,
-    budgetError: null,
-    startSaving: null,
-    startError: null,
     // v3.70.0: this computer's window and harness (GET /api/config/
     // context-window), the inline editor for a custom window / exact harness,
     // a write in flight, a refusal (persistent), and the budget being
     // previewed from the picker.
     ctxSettings: null,
-    ctxEdit: null,
-    ctxSaving: false,
-    ctxError: null,
-    budgetPreview: null,
-    // v3.70.1: the "Documents at start" planner — a DRAFT of start states for
-    // the project on screen (`{domain, project, draft: {slug: state},
-    // applying, errors}`), never persisted, and its measured preview.
-    planner: null,
-    plannerPreview: null,
 
-    // ── THE PROJECTS PAGE (phase 2) ──────────────────────────────────────
-    // Which tab is drawn (null = read the remembered one at first paint), the
-    // Starting kit's open section, the Agents table's grouping, filter and
-    // sort, the History filters and sort, the newest pair's read (the Now
-    // card keeps it while an earlier note is open in the reader), and the
-    // connect flow's state (`{step, tool, status, plan, results, busy, error}`).
-    tab: null,
     projectFilter: '',
-    kitOpen: null,
-    // Agents setup (decision 4): All computers / This Mac ("Per harness" retired).
-    agentsView: 'all',
-    agentsFilter: '',
-    agentsSort: null,
-    historyQ: '',
-    historyHarness: '',
-    historySort: null,
     nowDetail: null,
     nowWant: null,
     nowFetching: null,
     nowFailed: null,
-    connect: null,
   };
 }
 
@@ -1042,191 +485,19 @@ let state = freshState();
 let pendingFocusId = null;
 
 const FOCUSABLE_IDS = [
-  'mem-journal-more',
-  // THE WORK-STREAM DELETE CARD (v3.75.0). A poll repaints the pane while the
-  // owner types the scope's name, so the field, and both buttons, come back.
+  // The confirm card of Delete this handoff (v3.75.0): a poll repaints the page while the
+  // person types the name, so the field and both buttons come back.
   'mem-ws-del-input', 'mem-ws-del-go', 'mem-ws-del-no', 'mem-ws-del-dismiss',
-  // THE WORK-STREAM TABLE'S SELECTED ROW. Only one row carries an id — the one
-  // that is open — because ids must be unique and a scope slug is not a safe
-  // id fragment. Clicking a row therefore records this id EXPLICITLY in wire()
-  // rather than through captureFocus: at the moment of the click the pressed
-  // button has no id at all, and a moment later it is the selected row.
-  'mem-ws-active',
-  // THE TABLE'S FOOTER. Like "Show more" on the journal it can REMOVE itself
-  // (the last press exhausts the list), so it needs the fallback below.
-  'mem-ws-more',
-  // BOTH FOLD SUMMARIES. A <summary> is focusable and a render replaces the
-  // pane it sits in, so without these a keyboard user who has just toggled one
-  // is dropped to <body>. `mem-fold-brief` joined when the brief became a fold
-  // again in v3.58.0.
-  // `mem-fold-foundations` joined in v3.59.0 with tier 0's own fold. The rows
-  // INSIDE it deliberately do not: each carries a stable id derived from its
-  // slug, and a row press causes no render at all, so there is nothing for the
-  // capture/restore pass to do — see fndRowHtml.
-  // `mem-fold-streams` joined in v3.62.0 with the work-stream table's own fold.
-  'mem-fold-journal', 'mem-fold-brief', 'mem-fold-foundations', 'mem-fold-streams',
-  // `mem-fold-capture` joined in v3.63.0 with the honesty meter's session
-  // list, for the same reason as its four siblings: a <summary> is focusable,
-  // and this screen re-renders on a poll.
-  'mem-fold-capture',
-  // THE METER'S OWN ⓘ. A real <button> emitted by `renderInfoMark`, and the
-  // panel it opens carries the limits of the reading — what a session is, that
-  // a client label is self-reported, and what the log cannot see. Without this
-  // entry a keyboard user reading that panel is dropped to <body> on the next
-  // poll, which is the case the strip's own mark is here for.
-  // The capture reading's ⓘ button left this list with the mark in v3.65.1 —
-  // what a session IS is step ②'s explanation now, and mem-layers-info-btn two
-  // lines down is the page's other mark. A stale id here would be a focus
-  // target that resolves to nothing, which is why it is deleted rather than
-  // left "harmlessly" behind.
-  // ── THE STRIP'S ⓘ AND STEP ③'s TWO DOORS (v3.62.0) ───────────────────
-  // The mark explains every age on the page and is a real <button>; a render
-  // replaces the pane it sits in, so without it a keyboard user reading the
-  // panel is dropped to <body> on the next poll — the same reason the two
-  // header marks below are here. The two doors LEAVE the view, which is a
-  // render of its own; neither removes itself, so neither needs a fallback.
-  'mem-layers-info-btn', 'mem-k-domains', 'mem-k-chat',
-  // The sidebar's pointer to the one create path. It causes a view change.
-  'mem-new-project',
-  // "Refresh from repo". It survives its own click (it is disabled while the
-  // copy runs and comes back enabled), so it needs no fallback below — but it
-  // DOES need to be captured, because the click causes two renders.
-  // v3.69.0: the sources strip's "Refresh all" (per-group Refresh buttons
-  // carry no id — a group id is not a stable page id across projects).
-  'mem-fnd-refresh-all',
-  // ── TIER 0'S OWN EDITOR (v3.61.0) ─────────────────────────────────────
-  // Every control here that REMOVES itself on click also has an entry in
-  // FOCUS_FALLBACK below; the ones that survive their own click are captured
-  // only because the click causes a render that would otherwise drop focus to
-  // <body>. `mem-fnd-add` and `mem-fnd-addrepo` open something in their own
-  // place; the three confirm strips replace themselves with an outcome.
-  'mem-fnd-add',
-  // ── THE TWO DOORS AND THEIR PANEL (v3.68.0) ────────────────────────────
-  // Each door survives its own click (it opens the panel beneath it); the
-  // panel's fields must keep focus through the render the token facts and a
-  // list cause; `fadd-go`, `fadd-cancel` and the templates control remove
-  // themselves and fall back below.
-  'mem-fnd-door-local', 'mem-fnd-door-github',
-  'fadd-root', 'fadd-remote', 'fadd-ref', 'fadd-path', 'fadd-pick', 'fadd-list',
-  'fadd-all', 'fadd-go', 'fadd-cancel', 'mem-fnd-templates',
-  'mem-fnd-slug', 'mem-fnd-title', 'mem-fnd-text',
-  'mem-fnd-save', 'mem-fnd-cancel', 'mem-fnd-preview',
-  'mem-fnd-discard', 'mem-fnd-keep',
-  'mem-fnd-delete', 'mem-fnd-delete-go', 'mem-fnd-delete-no',
-  'mem-fnd-shrink-go', 'mem-fnd-shrink-no',
-  // v3.69.0: the row delete strip's two controls — both remove the strip.
-  'mem-fnd-stop-go', 'mem-fnd-stop-no',
-  // ── WP-V2's NEW CONTROLS ──────────────────────────────────────────────
-  // `mem-fnd-file-btn` and `mem-fnd-init-files-btn` are the real <button>s
-  // that click a `hidden` file input (P1-7): the input itself is out of the
-  // tab order, so the BUTTON is what focus can be on when the file dialog
-  // returns and a render repaints the pane.
-  'mem-fnd-file-btn',
-  // The drafting ask and the Domains pointer. Neither removes itself, but each
-  // causes a render (a copy outcome; a view change), and a render replaces the
-  // pane they sit in.
-  'mem-fnd-ask', 'mem-fnd-to-domains',
-  // The ⓘ beside the drafting ask, for the reason the two header marks below
-  // are here: a keyboard user reading the panel is dropped to <body> on the
-  // next poll without it.
-  'mem-fnd-ask-info-btn',
-  // BOTH ⓘ MARKS. They are real <button>s emitted by renderViewHeader, and a
-  // render replaces the pane they sit in — so without these two entries a
-  // keyboard user reading either panel is dropped to <body> on the next poll.
-  // The ids are the component's own derivation from the title (and, for the
-  // rail, from the variant): see renderViewHeader's panelId block.
-  // ── DERIVED FROM THE TITLE, SO THEY MOVED WITH IT (v3.62.0, A4) ──────
-  // renderViewHeader builds the panel id as
-  // `'tx-vh-info-' + slugForId(title) + (sidebar ? '-sidebar' : '')`, so the
-  // rename Agent memory → Project context RE-DERIVES both ids. They are
-  // changed in the SAME commit as the two titles deliberately: a title
-  // landing without them kills keyboard focus restoration for both marks, and
-  // the failure is invisible and permanent — nothing throws, nothing paints
-  // differently, a keyboard user is simply dropped to <body> on the next poll.
-  'tx-vh-info-project-context-btn', 'tx-vh-info-project-context-sidebar-btn',
-  // Both revalidation controls. `mem-reload` is the one that matters: it
-  // REMOVES itself on success (the notice it lives in is gone once the
-  // reload lands), so it needs the same fallback treatment as "Show more".
-  'mem-refresh', 'mem-reload',
-  // The brief editor. `mem-brief-edit` REMOVES itself when clicked (the editor
-  // replaces it — see renderBrief on why it is withheld while one is open), so
-  // it needs the same fallback treatment as "Show more" below; the textarea is
-  // where the user actually is.
-  'mem-brief-edit', 'mem-brief-text', 'mem-brief-save', 'mem-brief-cancel',
-  // Preview swaps the textarea for rendered markdown and back, so whichever of
-  // the two is on screen the toggle itself stays put — it is the one control
-  // in the editor that survives its own click, and it must not lose focus on
-  // the render it causes.
-  'mem-brief-preview',
-  // The unsaved-draft bar. Both REMOVE themselves — Discard closes the editor,
-  // Keep editing dismisses the bar — so both fall back below.
-  'mem-brief-discard', 'mem-brief-keep',
+  'mem-ws-active', 'mem-new-project', 'mem-fnd-to-domains',
 ];
 
-// Where focus goes when the exact control did not come back. "Show more" is
-// the case that matters: expanding the journal REMOVES the button (there is
-// no more to show), so restoring by id alone would drop focus every time it
-// worked. The journal's own summary is the nearest stable thing the user was
-// just inside.
+// Where focus goes when the exact control did not come back.
 const FOCUS_FALLBACK = {
-  'mem-journal-more': '#prj-now-h',
-  // ── "DELETE HANDOFF" (v3.75.0) ──────────────────────────────────────────
-  // Keep it and Dismiss each remove themselves (the card, the outcome line),
-  // so the Handoffs summary they sat under is where the keyboard lands; a
-  // successful Delete is replaced by its outcome, whose Dismiss is next.
+  // Keep it and Dismiss remove themselves: the handoff they were about is where the keyboard
+  // lands; a finished Delete is replaced by its outcome, whose Dismiss is next.
   'mem-ws-del-no': '#prj-now-h',
   'mem-ws-del-dismiss': '#prj-now-h',
   'mem-ws-del-go': '#mem-ws-del-dismiss',
-  // The last "Show N more" press paints the remaining rows and takes the
-  // button with them. The newly-revealed last row is what the user was
-  // reaching for, and it is the nearest stable thing to it.
-  'mem-ws-more': '.mem-ws-table tbody tr:last-child .mem-ws-open',
-  // Reloading dismisses the notice this button lives in. The sidebar's
-  // Refresh is the nearest stable control that does the same KIND of thing.
-  'mem-reload': '#mem-refresh',
-  // Clicking Edit replaces the button with the editor, so restoring "by id"
-  // would drop focus every time it worked. The textarea is what the user
-  // asked for.
-  'mem-brief-edit': '#mem-brief-text',
-  // Save and Cancel both dismiss the editor. The Edit button is the nearest
-  // stable control that does the same KIND of thing.
-  'mem-brief-save': '[data-prj-act="brief-edit"]',
-  'mem-brief-cancel': '[data-prj-act="brief-edit"]',
-  // Discard closes the editor, so the pencil that reopens it is the nearest
-  // stable control; Keep editing dismisses only the bar, so the field the user
-  // asked to stay in is where they should land.
-  'mem-brief-discard': '[data-prj-act="brief-edit"]',
-  'mem-brief-keep': '#mem-brief-text',
-  // e2e M4: a keyboard save (⌘S in the field) closes the editor under the
-  // caret; the Brief row's Edit is where the keyboard lands.
-  'mem-brief-text': '[data-prj-act="brief-edit"]',
-  // ── TIER 0'S EDITOR (v3.61.0) ─────────────────────────────────────────
-  // "Add document" and "Add from repository" are both replaced by what they
-  // open, so restoring by id would drop focus every time they WORKED. The
-  // field the person asked for is where they should land.
-  'mem-fnd-add': '#mem-fnd-text',
-  // v3.68.0 — the add panel closes on a clean add or a Cancel, and the
-  // templates control is replaced by the documents it wrote.
-  'fadd-go': '#mem-fnd-door-local',
-  'fadd-cancel': '#mem-fnd-door-local',
-  'mem-fnd-templates': '#mem-fnd-door-local',
-  // Save and Cancel both dismiss the editor; the row's own Edit control is
-  // gone with the row that is about to be re-read, so the nearest stable
-  // thing that does the same KIND of thing is the fold the table sits in.
-  'mem-fnd-save': '#prj-kit-documents',
-  'mem-fnd-cancel': '#prj-kit-documents',
-  // Discard closes the editor; Keep editing dismisses only the bar.
-  'mem-fnd-discard': '#prj-kit-documents',
-  'mem-fnd-keep': '#mem-fnd-text',
-  // The three confirm strips. Each replaces itself: a taken confirm performs
-  // the action and the strip goes with it, a declined one just closes.
-  'mem-fnd-delete': '#mem-fnd-text',
-  'mem-fnd-delete-go': '#prj-kit-documents',
-  'mem-fnd-delete-no': '#mem-fnd-text',
-  'mem-fnd-shrink-go': '#prj-kit-documents',
-  'mem-fnd-shrink-no': '#mem-fnd-text',
-  'mem-fnd-stop-go': '#prj-kit-documents',
-  'mem-fnd-stop-no': '#prj-kit-documents',
 };
 
 // Same mount-token discipline as chat.js / domains.js / sync.js: captured as
@@ -1237,7 +508,7 @@ let myMountToken = 0;
 /** v4.18.0: the Tasks reads (one per project) and the Board's one motion. */
 const tasksStore = createTasksStore({
   onChange: (d, p) => { if (typeof render === 'function' && isCurrentMount(myMountToken) && state.activeDomain === d && state.activeProject === p) { render(myMountToken, 'idle'); if (typeof refreshPrjDrawer === 'function') refreshPrjDrawer(myMountToken); } },
-  wanted: () => (state.activeDomain && state.activeProject && !state.agentsHere && typeof document !== 'undefined' && document.querySelector && document.querySelector('.prj-page') ? { domain: state.activeDomain, project: state.activeProject } : null),
+  wanted: () => (state.activeDomain && state.activeProject && typeof document !== 'undefined' && document.querySelector && document.querySelector('.prj-page') ? { domain: state.activeDomain, project: state.activeProject } : null),
 });
 const boardFlip = createBoardFlip();
 /** v4.20.0: what the plan was (Earlier, the time of a merge). Read on a press only. */
@@ -1260,7 +531,7 @@ function prjPanel() {
 const prjStamp = (tr) => [tr && tr.spec && tr.spec.version, ...((tr && tr.orchestration && tr.orchestration.agents) || []).map((a) => a.lastSaved || '')].join('|');
 function prjPanelInput(tr, m) {
   const st = prjPanel(); const d = state.activeDomain; const p = state.activeProject;
-  // The minute, not the millisecond: the time line places every dot by it, and a quiet page must not move by a hair at each reading.
+  // The minute, not the millisecond: a quiet page must not move by a hair at each reading.
   const now = Math.floor(Date.now() / 60000) * 60000;
   const out = { resp: tr, now, held: st.held, past: null, band: null, since: null, keptFrom: null };
   const wants = st.held.col === 'merged' || (st.held.person && st.held.person !== 'none') || !!st.held.find || (m.all.length > 0 && m.all.every((t) => t.state === 'merged' || t.state === 'canceled'));
@@ -1282,13 +553,7 @@ function prjPanelInput(tr, m) {
 /** The panel's model as it stands on screen: what ‹ and › go through. */
 function prjPanelNow(tr, m) {
   const i = prjPanelInput(tr, m);
-  return panelModel(tr, m, { now: i.now, pro: isPro(), held: i.held, past: i.past, since: i.since, keptFrom: i.keptFrom });
-}
-/** The place's own width for the time line (its card's padding taken off); the window's only before the first paint. */
-function prjPanelWidth() {
-  const el = typeof document !== 'undefined' && document.querySelector ? document.querySelector('.prj-page .prj-tasks') || document.querySelector('.prj-page') : null;
-  const w = el && el.clientWidth ? el.clientWidth : typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth - 412 : 1028;
-  return Math.max(300, Math.min(1400, Math.floor(w / 16) * 16 - 48));
+  return panelModel(tr, m, { now: i.now, held: i.held, past: i.past, since: i.since, keptFrom: i.keptFrom });
 }
 function prjHold(next, focusId) {
   prjPanel().held = { person: next.person || '', col: next.col || '', find: next.find || '' };
@@ -1305,7 +570,7 @@ function prjGoTo(at) {
   if (band) { if (typeof band.scrollIntoView === 'function') band.scrollIntoView({ block: 'nearest' }); prjFocus('prj-band'); } else if (page) prjFocus('prj-earlier');
 }
 function prjTasksModel(tr) {
-  return tasksModel(tr, { pro: isPro(), domain: state.activeDomain, project: state.activeProject });
+  return tasksModel(tr, { domain: state.activeDomain, project: state.activeProject });
 }
 /** v4.19.0: a Team project's drawers and presses (views/projects/team-wire.js owns what a press may do). */
 const teamPage = createTeamPage({
@@ -1319,7 +584,6 @@ const teamPage = createTeamPage({
   needIds: () => [...document.querySelectorAll('.prj-page .kit-home-needs button')].map((b) => b.id).filter(Boolean),
   root: () => document.getElementById('reader-root'),
   toast: showToast,
-  pro: isPro,
 });
 let loadGate = null;
 let pollTimer = null;
@@ -1331,11 +595,8 @@ let ageTimer = null;
 let sidebarBandSig = null;
 let wakeHandler = null;
 // v4.2: the Pro switch subscription, held for the life of the mount.
-let offPro = null;
 let offLeft = null;
 let leftSig = '';
-let proDoorListener = null;
-let proDoorPressed = null;
 // The signature of what render() last painted. Compared against a freshly
 // computed one so a revalidation that changed nothing costs no render at
 // all — see screenSignature.
@@ -1392,20 +653,6 @@ let renderedSignature = null;
 // number: a user who clicks through two hundred projects should not be
 // carrying two hundred handoff documents in memory for the life of the tab.
 const readCache = new Map();
-// ── STEP ③'s ONE READ, CACHED PER DOMAIN (v3.62.0, P1-8) ────────────────
-// Two projects of one domain draw on ONE wiki, so switching between them must
-// not re-issue the request; switching domain must not paint the previous
-// domain's figures. Unbounded on purpose: one small object per domain the user
-// has visited in this mount, and an install has tens of domains rather than
-// thousands of projects — the LRU below exists because a project read carries
-// a whole handoff document, which this does not.
-const knowledgeCache = new Map();
-// The domains a stats read is in flight for, so two project switches inside
-// one domain — or two rows naming one domain — do not issue two requests.
-// A SET since v3.65.0, because a project draws on N wikis and a single slot
-// could only ever hold the last one asked for.
-const knowledgeInFlight = new Set();
-
 // ── THE METER'S READ, CACHED PER (DOMAIN, PROJECT) (v3.63.0) ────────────
 // The same discipline as `knowledgeCache` one line up, keyed one level finer
 // because the reading is per project. Switching back to a project already read
@@ -1437,11 +684,6 @@ let setupReader = null;
 // budget preview — its debounce timer, the request in flight and a per-
 // measurement cache, so arrowing back over a preset asks nothing.
 let ctxSettingsInFlight = false;
-const budgetPreviewCache = new Map();
-// v3.70.1: the planner's preview — its own debounce timer and request in
-// flight; answers share `budgetPreviewCache` (a key that starts "plan\n").
-let plannerTimer = null;
-let plannerInFlight = null;
 // THE PROJECT LAST OPEN IN THIS TAB. Coming back to Context from Chat or
 // Domains used to re-derive the project from recency (`initialPick`), so a user
 // reading a quieter project in another domain was dropped onto the freshest
@@ -1502,14 +744,6 @@ const MAX_CACHE = 24;
 function cacheKeyProject(domain, project) {
   return 'p:' + keyOf(domain, project);
 }
-function cacheKeyScope(domain, project, scope, machine) {
-  // The machine the caller ASKED for, not the one the server resolved: with no
-  // machine named the store picks the newest, and which one that is can change
-  // between reads. Keying on the resolved name would hand a later "let the
-  // server choose" request an answer that was pinned to one folder.
-  return 's:' + keyOf(domain, project) + '/' + String(scope) + '/' + (machine || '');
-}
-
 function cacheGet(key) {
   return readCache.get(key) || null;
 }
@@ -1525,13 +759,9 @@ function cachePut(key, data, at) {
   }
 }
 
-/** Drop every entry for one project. Called wherever this view learns its copy is wrong. */
+/** Drop one project's entry. Called wherever this view learns its copy is wrong. */
 function forgetProject(domain, project) {
-  const exact = cacheKeyProject(domain, project);
-  const prefix = 's:' + keyOf(domain, project) + '/';
-  for (const k of [...readCache.keys()]) {
-    if (k === exact || k.indexOf(prefix) === 0) readCache.delete(k);
-  }
+  readCache.delete(cacheKeyProject(domain, project));
 }
 
 /**
@@ -1599,12 +829,7 @@ registerView('memory', {
     if (typeof window !== 'undefined') window.addEventListener('focus', wakeHandler);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeHandler);
     schedulePoll(mountToken);
-    // ── THE PRO SWITCH (phase 2, D1: two layouts, one model) ────────────
-    // Pro changes the page's LAYOUT — more tabs, tables instead of rows, the
-    // tile strip — so a switch repaints the page. A Pro-only tab that goes
-    // away falls back to Now, and focus that was on the page goes to the
-    // selected tab (never body).
-    // v4.17.1 (UI2): Setup's one answer changed — the sidebar's words and the agents page follow it.
+    // v4.17.1 (UI2): Setup's one answer changed — the sidebar's words and the page follow it.
     leftSig = '';
     offLeft = typeof onSetupOverview !== 'function' ? null : onSetupOverview(() => {
       if (!isCurrentMount(mountToken)) return;
@@ -1614,15 +839,6 @@ registerView('memory', {
       leftSig = sig;
       render(mountToken);
     });
-    offPro = onProChange(() => {
-      if (!isCurrentMount(mountToken)) return;
-      closeAllListboxes();
-      const act = typeof document !== 'undefined' ? document.activeElement : null;
-      const hadFocus = !!(act && typeof act.closest === 'function' && act.closest('.prj-page'));
-      render(mountToken);
-      if (hadFocus) prjFocus('prj-tab-' + currentTab());
-    });
-
     return () => {
       // Timer hygiene: an armed delay timer surviving teardown would paint a
       // loader into whatever view mounts next. The poll timer is worse than
@@ -1644,10 +860,8 @@ registerView('memory', {
       closeAllListboxes();
       // v3.67.0: the helper's cost gate is a view-owned overlay too.
       closeConfirmIfOpen();
-      if (offPro) { offPro(); offPro = null; }
       if (offLeft) { offLeft(); offLeft = null; }
       prjUnmountWhatTheyRead();
-      if (proDoorListener) { if (typeof document !== 'undefined') document.removeEventListener('click', proDoorListener, true); proDoorListener = null; }
       if (wakeHandler) {
         if (typeof window !== 'undefined') window.removeEventListener('focus', wakeHandler);
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wakeHandler);
@@ -1701,10 +915,6 @@ function revalidateReadings(token) {
   const d = state.activeDomain;
   const p = state.activeProject;
   loadCapture(d, p, token, { maxAgeMs: READING_REVALIDATE_MS })
-    .catch((err) => reportAsyncMountFailure(token, err));
-  const chosen = state.projectRead && Array.isArray(state.projectRead.knowledgeDomains)
-    && state.projectRead.knowledgeDomains.length ? state.projectRead.knowledgeDomains : [d];
-  loadKnowledge(chosen, token, { maxAgeMs: READING_REVALIDATE_MS })
     .catch((err) => reportAsyncMountFailure(token, err));
   // v3.78.0 (contract §7): step 5 re-reads the files when its reading is more
   // than ten seconds old — a fix made in Finder or a terminal shows on return.
@@ -1825,21 +1035,11 @@ function tickAges() {
  *   1. the ages that follow the SHARED clock's contract (`data-age-at`,
  *      shared/age-ticker.js) — the MEMORY tile, the Handoffs fold summary and
  *      every rail row — run here rather than on a second timer;
- *   2. the freshness DOTS, re-banded from the stamp they carry;
- *   3. the rail's Active / Idle cut, repainted (the rail only, never render())
+ *   2. the rail's Active / Idle cut, repainted (the rail only, never render())
  *      only when the clock alone has moved a project across 24 hours.
  */
 function tickRest(now) {
   tickSharedAges(document, now);
-  // The DOTS. Each carries the stamp it was banded on (`freshDotHtml`), and is
-  // re-banded through the same `freshnessTier` — a class write, only on change.
-  const dots = document.querySelectorAll('[data-mem-fresh-at]');
-  for (let i = 0; i < dots.length; i++) {
-    const t = Date.parse(dots[i].getAttribute('data-mem-fresh-at') || '');
-    if (!Number.isFinite(t)) continue;
-    const want = 'fresh-dot fresh-' + freshnessTier(Math.max(0, Math.round((now - t) / 1000)));
-    if (dots[i].getAttribute('class') !== want) dots[i].setAttribute('class', want);
-  }
   // THE GROUPING. Active/Idle is a function of the clock: a project crosses
   // into Idle at 24 h with no save anywhere. The rail is repainted — the rail
   // only, never render() — when, and only when, that cut moved.
@@ -1909,91 +1109,6 @@ function rememberProject(domain, project) {
   }
 }
 
-// ── Remembering which of the two folds you had open (v3.58.0) ─────────────
-//
-// THE DEFAULT IS CLOSED, AND IT IS A DEFAULT RATHER THAN A STATE. The
-// maintainer's report on the v3.56.0 page was that the standing brief "is
-// usually a page or more and takes a lot of scrolling", and the measurement
-// agreed: on this repo's own `curator` project the brief block was 2,100px of
-// a 3,241px page — 65% of the screen given to the one section that changes
-// least. Both long sections are folds now, both start shut, and the summary
-// line carries enough to decide whether to open.
-//
-// WHY THIS IS PERSISTED AND `openFolds` ALONE IS NOT ENOUGH. `state.openFolds`
-// is rebuilt by `freshState()` on every mount, so a fold opened before a walk
-// to the Wiki and back would be shut again — which is the same "the app forgot
-// what I was doing" complaint one layer up from the one the last-project map
-// already answers. Same key shape, same discipline, same failure mode: this is
-// a convenience, so a browser that refuses storage must make the app FORGET,
-// never break.
-//
-// ONLY `true` IS KEPT ON READ. Closed is the default, so an absent key and a
-// stored `false` mean exactly the same thing, and storing the difference would
-// invent a third state ("deliberately closed") that nothing reads. That also
-// bounds what a hand-edited value can do to `renderBrief`/`renderJournal`: the
-// map they see holds nothing but `true` under a known name.
-//
-// THE WRITE IS NOT HERE. It is inlined in `wire()`'s toggle listener, which may
-// not name a module-level helper — that function is lifted by brace-matching
-// and EXECUTED against a hand-written set of stubs in
-// scripts/test-agent-instructions.js, so a call to `rememberFold(...)` there
-// would be a ReferenceError, i.e. a crash rather than a failing assertion (the
-// v3.11.0 shape this file warns about twice). The duplicated key literal is
-// pinned against this constant by scripts/test-next-memory-view.js §19.
-const FOLDS_KEY = 'curator-memory-folds-v1';
-// `streams` joined in v3.62.0, when the work-stream table became a fold of its
-// own inside step ②. It is the one long list on this page that could not be put
-// away — WS_STEP_ALL_MAX is 20 rows — and v3.58.0's measurement (the page
-// 3,241 → 1,278px once the brief and the journal folded) is the reason.
-// `capture` joined in v3.63.0 with the honesty meter's session list. The
-// READING above it never folds (v3.16.1) — only the per-session detail does.
-// `saved` joined in v3.64.2 and its ROW LEFT in v3.65.1 — "Last saved" said what
-// the MEMORY overview tile and the Handoffs row's own summary already say, in a
-// second shape (a card wrapping a row, whose reading ended 15px short of every
-// other row's). The NAME stays for the same reason `knowledge` does, one line
-// down: a user who had it open before updating has `{"saved": true}` on disk,
-// and dropping the name would make that value unreadable rather than harmless.
-// `knowledge` stays in the list although step ③ no longer uses it, for exactly
-// that reason.
-// v3.67.0: step ④'s three rows joined the list. `receives` is the one row on
-// this page that is OPEN by default, so it is the one key whose stored `false`
-// is kept too (below).
-// v3.77.0: step 5's three rows.
-const FOLD_KEYS = ['brief', 'journal', 'foundations', 'streams', 'capture', 'saved', 'knowledge',
-  'receives', 'window', 'reach', 'setup-tools', 'setup-repo', 'setup-computers'];
-// The per-domain form step ③ writes since v3.65.0, and the ONLY dynamic key
-// this map accepts. The alphabet is the domain-name one and the length bound
-// is the store's, so a hand-edited value can add at most a bounded number of
-// `true`s under names nothing else reads.
-const KNOWLEDGE_FOLD_RE = /^knowledge-[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-
-export function readRememberedFolds() {
-  try {
-    const raw = localStorage.getItem(FOLDS_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const out = {};
-    for (const k of FOLD_KEYS) if (parsed[k] === true) out[k] = true;
-    // A default-open row remembers being CLOSED; every other row remembers
-    // being opened. One key, because only one row is open by default.
-    if (parsed.receives === false) out.receives = false;
-    // ── ONE KEY PER KNOWLEDGE DOMAIN (v3.65.0, P10) ───────────────────
-    // Step ③ is one row per chosen wiki, so its keys carry the domain:
-    // `knowledge-<slug>`. NO NEW localStorage KEY — these live in the same
-    // map under the same name, so scripts/test-ui-state.js's registry does
-    // not move. The grammar is what bounds a hand-edited value: the slug is
-    // the domain-name alphabet and at most 64 characters, and only `true`
-    // survives, exactly as for the six fixed names above.
-    for (const k of Object.keys(parsed)) {
-      if (parsed[k] === true && KNOWLEDGE_FOLD_RE.test(k)) out[k] = true;
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
 // ── Load ─────────────────────────────────────────────────────────────────
 
 /**
@@ -2027,394 +1142,37 @@ async function fetchIndex(token) {
 }
 
 /**
- * WHAT THE SCREEN CURRENTLY SAYS, as a comparable string.
+ * WHAT THE SCREEN CURRENTLY SAYS, as a comparable string: a poll repaints only when this moved.
  *
- * A poll that re-renders unconditionally is worse than no poll: every render
- * replaces the whole main pane, so it would close a picker the user
- * had OPEN at that moment, and churn focus on a screen nobody asked to
- * change. In the steady state — which is almost always — nothing has moved
- * and the correct amount of work is none.
- *
- * The signature is built from the RENDERED text, not the raw fields, which
- * is what makes it exact: `projectMetaLine` already folds `ageSeconds`
- * through `formatAge`, so a row whose age ticked from 59s to 61s changes the
- * signature (it now reads "1 min ago") while one that merely aged from 300s
- * to 320s does not. Re-render iff the pixels would differ.
+ * Built from the RENDERED words, not the raw fields: an age is folded through `formatAge`, so a row
+ * that went from 59 s to 61 s changes it and one that went from 300 s to 320 s does not. Everything a
+ * later read brings to the page must be in it (the handoffs, the documents, the capture reading, the
+ * start's measurement, the list on the left): a guard that cannot see a part of the page leaves that
+ * part stale. The Tasks, Setup's answer and the computers have their own change checks and paint themselves.
  */
 function screenSignature() {
-  // ── THE WORK-STREAM TABLE IS A PANE, AND IT PAINTS EVERY PAIR ───────────
-  //
-  // This used to fold in a DEDUPLICATED list of scope NAMES, because the pane
-  // it was guarding was a dropdown: two copies of `main` were one option, so
-  // reporting a duplicate as a change would have closed a picker somebody had
-  // open for no visible difference. That was the over-firing side of the
-  // guard and the reasoning was right for a picker.
-  //
-  // IT IS NOW EXACTLY WRONG FOR A TABLE. `main` on two machines is TWO ROWS,
-  // each with its own age, headline and harness, and each one of those is a
-  // thing on screen that can change on its own. So the mark is the rendered
-  // content of the rows, in order, and a duplicated pair genuinely moves it —
-  // the inverted assertions in scripts/test-memory-truth.js §8b and
-  // scripts/test-next-memory-view.js §11b record that this reversal is
-  // deliberate rather than a regression.
-  //
-  // Folded through `formatAge` for the same reason everything else here is:
-  // the signature must change exactly when the PIXELS would. A raw age in
-  // seconds would re-render on every single poll; a raw timestamp would never
-  // change and the table's clock would freeze between bands.
-  //
-  // OMITTING THIS ENTIRELY WAS HALF OF THE ORIGINAL BUG, and that half still
-  // stands: once refreshIndex re-reads the scope list, a newly written
-  // work-stream changes nothing else the signature looks at in the general
-  // case — the sidebar row is identical when a save adds a MACHINE under an
-  // existing scope, and staleWrite is already true from an earlier poll — so
-  // the render would be skipped as a no-op and the fresh data would sit in
-  // state, unpainted. A no-op guard that cannot see a pane is not a guard for
-  // that pane.
-  //
-  // THE ORDER IS PART OF THE PAINT, so it is taken through the same
-  // `workStreamOrder` the table renders through rather than off the response.
-  // Two rows swapping places is a change on screen with no cell of its own,
-  // and it is reachable without any cell moving at all: two saves in the same
-  // band ("2 hr ago" both) that cross each other in the agent's clock repaint
-  // the table and would otherwise move nothing here — the pane would keep the
-  // stale ORDER while every word in it stayed correct. Reading the projection
-  // off `pr.scopes` directly would also mean the signature described a
-  // different arrangement than the one on screen, which is the shape of bug
-  // this whole function exists to avoid.
-  //
-  // ── AND IT PAINTS A WINDOW, SO THE MARK IS THE WINDOW ──────────────────
-  // v3.56.0 cut the table to the newest five with a "Show N more" footer. The
-  // mark is therefore the rows that are ON SCREEN plus the NUMBER that is not:
-  // folding in every row would repaint the pane when a hidden row's age crossed
-  // a band — no pixel moves, and the repaint would close the ⓘ and churn focus
-  // — while folding in the shown rows ALONE would miss a save appearing behind
-  // the footer, whose count line and label both have to move. The hidden count
-  // is a number rather than a projection for the same reason: what those rows
-  // SAY is not on screen, only how many of them there are.
   const pr = state.projectRead;
-  const wsOrdered = pr && Array.isArray(pr.scopes) ? workStreamOrder(pr.scopes) : null;
-  const wsPainted = wsOrdered ? wsShownCount(wsOrdered, state.detail, state.wsWindow) : 0;
-  const tableRows = wsOrdered
-    ? wsOrdered.slice(0, wsPainted).map((s) => [
-      s && s.scope, (s && s.machine) || null, (s && s.headline) || null,
-      formatAge(effectiveSave(s).seconds),
-      (s && s.harness) || null, (s && s.model) || null,
-    ])
-    : null;
-  const wsHidden = wsOrdered ? wsOrdered.length - wsPainted : 0;
-  // ── THE SAVE-STATUS STRIP IS A CLOCK, AND A CLOCK HAS TO TICK ──────────
-  //
-  // The same lesson as `pickerScopes` directly above, one pane over: a no-op
-  // guard that cannot see a pane is not a guard for that pane. The strip reads
-  // from `state.detail` and from every row of `state.projectRead.scopes`, and
-  // NOTHING the signature looked at could see either — so a save into a
-  // different scope of the same project, or the reading simply ageing from
-  // "59 min ago" into "1 hr ago", would leave the strip painting a figure that
-  // had stopped being true.
-  //
-  // Folded through `formatAge` for the same reason `projectMetaLine` is: the
-  // signature has to change exactly when the PIXELS would. A raw timestamp
-  // would never change on its own (so the age would freeze), and a raw age in
-  // seconds would change every single tick (so every poll would re-render,
-  // closing an open picker and churning focus on a screen nobody touched).
-  // The rendered word changes when — and only when — the freshness step does,
-  // because both are cut on formatAge's own unit bands.
-  const cur = state.detail && state.detail.current && state.detail.current.present
-    ? state.detail.current : null;
-  const savedMark = cur
-    ? [formatAge(effectiveSave(cur).seconds), effectiveSave(cur).source, cur.lastSaveKind || null]
-    : null;
-  // The strip reads two things out of `scopes` that `tableRows` above does not
-  // carry: which pair is newest (for the "newer state in this project" line)
-  // and which pairs two harnesses are sharing. Kept separate rather than
-  // merged into the row mark, because both are DERIVED readings — a change in
-  // which row is newest can move the strip without any row's own cell moving.
-  const newest = pr && Array.isArray(pr.scopes) ? newestPair(pr.scopes) : null;
-  const newestMark = newest
-    ? [newest.scope, newest.machine || null, formatAge(effectiveSave(newest).seconds)] : null;
-  const sharedMark = pr && Array.isArray(pr.scopes)
-    ? pr.scopes.filter((s) => s && s.harnessShared === true)
-      .map((s) => [s.scope, (s.harnesses || []).join('|')])
-    : null;
-  // THE SIZE RIDES WITH THE AGE (v3.58.0). The brief's fold summary quotes a
-  // word count, and a save that lands inside the same age band as the last one
-  // ("just now" twice) would otherwise move nothing here — the closed summary
-  // would go on quoting the size of a document that is no longer on disk.
-  //
-  // IT IS THE CHARACTER LENGTH, NOT `briefStats(...).words`, and that is
-  // deliberate twice over. It is a plain expression rather than a call, so this
-  // function keeps naming no collaborator beyond the ones every harness that
-  // lifts it already injects (scripts/test-memory-truth.js §8b executes
-  // `screenSignature` against a fixed set, and a free identifier there is a
-  // CRASH rather than a failing assertion — the v3.11.0 shape). And it is
-  // STRICTLY MORE sensitive than the word count it stands in for: every edit
-  // that changes the word count changes the length, and some that do not also
-  // trip it. Erring towards one extra repaint is the fail-safe direction; a
-  // figure that has quietly stopped being true is not.
-  const briefMark = pr && pr.brief && pr.brief.present
-    ? [formatAge(effectiveSave({ writtenAt: pr.brief.writtenAt || null, savedAt: pr.brief.updatedAt }).seconds),
-      // v3.76.0 (F2): the FILE's clock too, as words — the fold shows it as a
-      // second clock when it differs, so a hand edit that leaves the stamp
-      // alone must still repaint. Words, not the raw stamp: a stamp would make
-      // every two reads of one unchanged brief differ.
-      formatAge(effectiveSave({ savedAt: pr.brief.updatedAt }).seconds),
-      (pr.brief.text || '').length] : null;
-
-  // ── TIER 0 IS A PANE, AND ITS FRESHNESS IS A COMPUTED READING ──────────
-  //
-  // The same lesson as the picker and the save strip, one block further down: a
-  // no-op guard that cannot see a pane is not a guard for that pane. And this
-  // pane is the one whose figures can change with NOTHING ELSE on the screen
-  // moving — `freshness` is recomputed by the store on every read against the
-  // file in the checkout, so a colleague's `git pull` turns six rows from
-  // `fresh` to `stale`, the summary line's word changes, the Status block's
-  // reading changes, and not one timestamp, byte count or work-stream has
-  // moved. Without the freshness in this mark the block would go on painting
-  // "fresh" over documents that had stopped being it.
-  //
-  // A PLAIN EXPRESSION, naming no collaborator this function does not already
-  // use. `screenSignature` is LIFTED and EXECUTED against a fixed set of
-  // injected functions (scripts/test-memory-truth.js §8b), so a call to a
-  // foundations helper here would be a ReferenceError — a CRASH rather than a
-  // failing assertion, which is the v3.11.0 shape this file warns about.
-  // `formatAge` + `effectiveSave` are both in that set and are used the same
-  // way `briefMark` uses them, so the age moves the mark exactly when the
-  // painted words do.
+  const ageOf = (row) => formatAge(effectiveSave(row).seconds);
+  const scopes = pr && Array.isArray(pr.scopes) ? pr.scopes : null;
+  const cur = state.detail && state.detail.current && state.detail.current.present ? state.detail.current : null;
+  const brief = pr && pr.brief && pr.brief.present ? pr.brief : null;
   const fnd = pr && pr.foundations && typeof pr.foundations === 'object' ? pr.foundations : null;
-  const fndMark = fnd
-    ? [fnd.ownership || null, fnd.manifestError || null,
-      (Array.isArray(fnd.orphanFiles) ? fnd.orphanFiles.length : 0),
-      // v3.69.0: the source groups the strip paints, one line each.
-      (Array.isArray(fnd.sources) ? fnd.sources.map((g) => [g && g.id, (g && g.label) || null,
-        g && g.reachableHere === true, (g && g.documentCount) || 0, (g && g.lastRefreshAt) || null]) : null),
-      (Array.isArray(fnd.documents) ? fnd.documents : []).map((d) => [
-        d && d.slug, (d && d.title) || null, (d && d.role) || null,
-        (d && d.freshness) || null, (d && d.bytes) || 0,
-        // v3.67.0: the routing, so a change made elsewhere repaints the cell.
-        d && d.readFirst === true, d && d.hidden === true,
-        (d && d.commit) || null,
-        // v3.69.0: where the row came from decides its word and its controls.
-        d && d.source ? [d.source.kind || null, d.source.group || null, d.source.path || null] : null,
-        (d && d.copiedFrom) || null,
-        d && d.updatedAt ? formatAge(effectiveSave({ savedAt: d.updatedAt }).seconds) : null,
-      ])]
-    : null;
-  // The Refresh control's own three states — absent, offered, working — each of
-  // which is a different set of pixels. Stamped, so a result belonging to
-  // another project cannot hold this one's paint.
-  const fndActionMark = state.fnd
-    ? [state.fnd.domain, state.fnd.project, !!state.fnd.busy, state.fnd.group || null, state.fnd.error || null,
-      state.fnd.result ? Object.keys(state.fnd.result).map((k) => [k, state.fnd.result[k].length]) : null]
-    : null;
-  // ── TIER 0'S EDITOR AND ITS CHOOSER ARE PANES TOO (v3.61.0) ────────────
-  //
-  // Same rule as the brief editor below: only the fields that CHANGE PIXELS
-  // are folded in — notably NOT the draft text, which moves on every keystroke
-  // and is written straight into state without a render so the caret survives.
-  // The TITLE and the SLUG are the same case and are excluded for the same
-  // reason; what IS folded in is whether the slug is currently VALID, because
-  // that flips Save's disabled state, and the draft's byte count, because that
-  // crosses the wall.
-  //
-  // PLAIN EXPRESSIONS, naming no collaborator this function does not already
-  // use. `screenSignature` is LIFTED and EXECUTED against a fixed set of
-  // injected functions (scripts/test-memory-truth.js §8b), so a call to
-  // `fndStats` or to the chooser's own helpers here would be a ReferenceError
-  // — a CRASH rather than a failing assertion, the v3.11.0 shape this file
-  // warns about three times. `.length` on the draft stands in for the byte
-  // count for the same reason `briefMark` uses it: strictly more sensitive
-  // than the figure it stands for, and one extra repaint is the fail-safe
-  // direction.
-  // THE FOUNDATIONS FOLD'S FORCED-OPEN TRANSIENT (v3.64.1) is a thing ON
-  // SCREEN — it decides whether the documents fold paints open — and it is
-  // not derivable from anything else here: an explicit close clears it while
-  // `state.fndEdit` stays exactly as it was. Every writer of it already calls
-  // render, so this buys the poll rather than the press; it is folded in
-  // because a signature that cannot see a pane is not a guard for that pane.
-  const fndForceMark = state.fndForceOpen === true;
-  const fe = state.fndEdit;
-  const fndEditMark = fe
-    ? [fe.domain, fe.project, fe.slug || null, !!fe.isNew, !!fe.loading, !!fe.busy,
-      fe.error || null, !!fe.preview, !!fe.confirmDiscard, !!fe.confirmShrink,
-      !!fe.confirmDelete, !!fe.deleting, fe.importError || null,
-      fe.role || null, (fe.text || '').length, (fe.title || '').length, (fe.slug || '').length]
-    : null;
-
-  // THE EDITOR IS A PANE TOO, and the same rule applies to it as to the
-  // picker and the save strip: a no-op guard that cannot see a pane is not a
-  // guard for that pane. Only the fields that CHANGE PIXELS are folded in —
-  // notably NOT the draft text, which changes on every keystroke and is
-  // written straight into state without a re-render (see wire()), exactly as
-  // the Domains lifecycle form does, so that the caret survives.
-  // ── STEP ③ IS A PANE, AND ITS FIGURES COME FROM A DIFFERENT READ ──────
-  //
-  // The same lesson as every mark above it: a no-op guard that cannot see a
-  // pane is not a guard for that pane. Nothing else in this signature can see
-  // `state.knowledge` — it is filled by its own request, on a different clock
-  // from the project read — so the stats landing, or a later ingest moving the
-  // page count, would leave step ③ painting a figure that had stopped being
-  // true and the poll would skip the render that fixes it.
-  //
-  // THE FOUR FIELDS THE STEP ACTUALLY PAINTS, plus the domain stamp and the
-  // error, and nothing else: a whole payload folded in would repaint the page
-  // when `conversationCount` moved, which this step does not show.
-  // `lastIngestDate` is a `YYYY-MM-DD` string, so the day-age WORD and the
-  // day-freshness DOT both change exactly when it does — folding the rendered
-  // age in as well would be a second copy of one fact, the same call the rail
-  // rows make about their own dot.
-  //
-  // A PLAIN EXPRESSION, naming no collaborator this function does not already
-  // use. `screenSignature` is LIFTED and EXECUTED against a fixed set of
-  // injected functions (scripts/test-memory-truth.js §8b), so a call to
-  // `formatDayAge` or to `renderKnowledge` here would be a ReferenceError — a
-  // CRASH rather than a failing assertion, which is the v3.11.0 shape this
-  // file warns about four times.
-  //
-  // THE STRIP'S OTHER TWO TIERS ARE NOT FOLDED IN, and that is deliberate.
-  // Cell ①'s tier is cut on `facts.stale` / `facts.unreachable` / `facts.fresh`,
-  // every one of which is derived from `fndMark`'s per-document freshness
-  // above; cell ②'s is `freshnessTier`, which is cut on `formatAge`'s own unit
-  // bands, and `savedMark` and `newestMark` already fold that word through
-  // `formatAge`. Neither dot can change without something already in this
-  // signature changing first — folding them in would be a second copy of one
-  // fact, which is the call this function already makes about the rail's dot.
-  //
-  // A MAP SINCE v3.65.0, because a project draws on N wikis. Every entry is
-  // folded in, keyed by its domain, so a second wiki's figures landing is a
-  // change this signature can see — the whole lesson this block records, one
-  // row wider. The keys are sorted so two identical sets in different
-  // insertion orders produce one signature.
-  const kn = state.knowledge instanceof Map ? state.knowledge : null;
-  const knowledgeMark = kn
-    ? [...kn.keys()].sort().map((d) => {
-      const e = kn.get(d);
-      return [d, e.error || null, e.gone === true,
-        e.data ? [e.data.pageCount, (e.data.pageCounts || {}).entities,
-          (e.data.pageCounts || {}).concepts, (e.data.pageCounts || {}).summaries,
-          e.data.lastIngestDate || null, e.data.lastIngestKind || null,
-          e.data.lastIngestTitle || null] : null];
-    })
-    : null;
-
-  // ── THE HONESTY METER IS A PANE, AND ITS FIGURES COME FROM A THIRD READ
-  //    (v3.63.0) ─────────────────────────────────────────────────────────
-  //
-  // The same lesson this function has now learned six times: a no-op guard
-  // that cannot see a pane is not a guard for that pane. `state.capture` is
-  // filled by its own request against its own clock, and nothing else in this
-  // signature can see it — so the reading landing, or a session that saved
-  // arriving from an agent working in another window, would leave the meter
-  // painting a figure that had stopped being true and the poll would skip the
-  // render that fixes it. MISS THIS AND THE STEP PAINTS A STALE FIGURE, which
-  // on the one reading whose subject is honesty is worse than no reading.
-  //
-  // THE AGE OF THE NEWEST SESSION RIDES WITH IT, folded through `formatAge`
-  // for the reason every other age here is: the mark must move exactly when
-  // the PIXELS do. A raw timestamp never changes (so the row's clock would
-  // freeze between bands) and a raw age in seconds changes every tick (so
-  // every poll would repaint, closing the ⓘ somebody is reading).
-  //
-  // A PLAIN EXPRESSION, naming no collaborator this function does not already
-  // use. `screenSignature` is LIFTED and EXECUTED against a fixed set of
-  // injected functions (scripts/test-memory-truth.js §8b), so a call to
-  // `captureFacts` or `renderCaptureMeter` here would be a ReferenceError — a
-  // CRASH rather than a failing assertion, the v3.11.0 shape this file warns
-  // about five times. `effectiveSave({ savedAt })` is the same borrowing
-  // `briefMark` makes of a plain ISO stamp: only `.seconds` is read, and the
-  // `source` it also computes is meaningless for a session and is not used.
-  const cap = state.capture && state.capture.domain === state.activeDomain
-    && state.capture.project === state.activeProject ? state.capture : null;
-  const capData = cap && cap.data && typeof cap.data === 'object' ? cap.data : null;
-  const capTotals = capData && capData.totals && typeof capData.totals === 'object'
-    ? capData.totals : null;
-  const capRows = capData && Array.isArray(capData.sessions) ? capData.sessions : [];
-  const captureMark = cap
-    ? [cap.domain, cap.project, cap.error || null,
-      capData
-        ? [capData.logPresent === true, capData.note || null,
-          // v3.64.1: the stale-bridge flag also moves the LIMITS line under
-          // the note (the legacy clause defers to the two log-limit notes and
-          // not to this one), so it is a second pixel-moving fact rather than
-          // a restatement of `note`.
-          capData.noSessionsButSaves === true,
-          capTotals
-            ? [capTotals.sessions, capTotals.sessionsRead, capTotals.sessionsSaved,
-              capTotals.sessionsReadNotSaved, capTotals.legacyLines, capTotals.selfTestLines]
-            : null,
-          capData.sessionsTruncated === true, capData.sessionsShown,
-          capRows.map((r) => [r && r.sid, (r && r.client) || null, (r && r.calls) || 0,
-            r && r.read === true, r && r.saved === true,
-            formatAge(effectiveSave({ savedAt: (r && (r.endedAt || r.startedAt)) || null }).seconds)])]
-        : null]
-    : null;
-
-  // v3.67.0: step ④ and the helper. The measurement's own figures (not its
-  // stamp), the proposal's shape and ticks, the budget write in flight.
-  const ss = state.sessionStart && state.sessionStart.domain === state.activeDomain
-    && state.sessionStart.project === state.activeProject ? state.sessionStart : null;
-  const sessionMark = ss
-    ? [ss.error || null, ss.data && ss.data.bytes ? [ss.data.bytes.mcp, ss.data.bytes.hook] : null,
-      ss.data && ss.data.budget ? [ss.data.budget.bytes, ss.data.budget.source] : null,
-      ss.data ? ss.data.planned === true : null]
-    : null;
-  const pl = state.plan;
-  const planMark = pl
-    ? [pl.domain, pl.project, !!pl.open, pl.running || null, pl.error || null, !!pl.applying,
-      pl.applyError || null, pl.estimate ? 1 : 0, pl.result ? (pl.result.proposals || []).length : null,
-      pl.ticks ? Object.keys(pl.ticks).filter((k) => pl.ticks[k]).sort() : null, !!pl.budgetTick]
-    : null;
-  const budgetMark = [!!state.budgetSaving, state.budgetError || null,
-    pr ? (pr.readingBudgetBytes === undefined ? null : pr.readingBudgetBytes) : null,
-    state.startError ? [state.startError.slug, state.startError.error] : null,
-    // v3.70.0: this computer's window and harness, the inline editor and a
-    // refusal — each changes what step ④ paints.
-    state.ctxSettings ? [state.ctxSettings.contextWindowTokens, state.ctxSettings.harnessEstimateTokens] : null,
-    state.ctxEdit ? state.ctxEdit.kind : null, !!state.ctxSaving, state.ctxError || null];
-
-  const editMark = state.briefEdit
-    ? [state.briefEdit.domain, state.briefEdit.project, !!state.briefEdit.busy, state.briefEdit.error || null,
-      // Preview and the unsaved-draft bar BOTH change what is on screen and
-      // neither is derivable from the draft text, which is deliberately not
-      // folded in here (it moves on every keystroke and is written into state
-      // without a render, so that the caret survives).
-      !!state.briefEdit.preview, !!state.briefEdit.confirmDiscard]
-    : null;
-
+  const cap = state.capture && state.capture.domain === state.activeDomain && state.capture.project === state.activeProject ? state.capture : null;
+  const ss = state.sessionStart && state.sessionStart.domain === state.activeDomain && state.sessionStart.project === state.activeProject ? state.sessionStart : null;
   return JSON.stringify([
-    state.activeDomain,
-    state.activeProject,
-    state.staleWrite,
-    state.indexError,
-    state.scope,
-    state.machine,
-    tableRows,
-    wsHidden,
-    savedMark,
-    newestMark,
-    sharedMark,
-    briefMark,
-    fndMark,
-    fndActionMark,
-    fndForceMark,
-    fndEditMark,
-    knowledgeMark,
-    captureMark,
-    sessionMark,
-    planMark,
-    budgetMark,
-    editMark,
-    // The DOMAIN rides in each row, because the rail groups by it: two
-    // projects with the same name in two domains are two different rows, and
-    // a signature that could not tell them apart would skip the render that
-    // moves the selection between them.
-    // `headline` joined the row when the rail gained its "Working on" line;
-    // the freshness DOT deliberately did not, because `freshnessTier` is cut
-    // on `formatAge`'s own bands and `projectMetaLine` already folds the age
-    // through `formatAge` — the dot cannot change without those words changing
-    // first. Folding it in as well would be a second copy of one fact.
-    state.projects.map((p) => [p.domain, p.project, p.hasBrief, p.scopeCount > 0,
-      p.headline || null, projectMetaLine(p)]),
+    state.activeDomain, state.activeProject, state.staleWrite, state.indexError, state.scope, state.machine,
+    // `main` on two computers is two handoffs: every pair is in it, in the store's order.
+    scopes && scopes.map((s) => [s && s.scope, (s && s.machine) || null, (s && s.headline) || null, ageOf(s), (s && s.harness) || null,
+      s && s.harnessShared === true ? (s.harnesses || []).join('|') : null]),
+    cur && [ageOf(cur), effectiveSave(cur).source, cur.lastSaveKind || null, (cur.text || '').length],
+    brief && [brief.updatedAt || null, (brief.text || '').length],
+    pr && [pr.knowledgeDomains || null, pr.readingBudgetBytes === undefined ? null : pr.readingBudgetBytes],
+    fnd && [fnd.manifestError || null, (Array.isArray(fnd.orphanFiles) ? fnd.orphanFiles.length : 0),
+      (Array.isArray(fnd.documents) ? fnd.documents : []).map((d) => [d && d.slug, (d && d.title) || null, (d && d.bytes) || 0, d && d.readFirst === true, d && d.hidden === true, (d && d.updatedAt) || null])],
+    cap && [cap.error || null, cap.data && cap.data.note || null, cap.data && cap.data.totals || null],
+    ss && [ss.error || null, ss.data && ss.data.bytes ? [ss.data.bytes.mcp, ss.data.bytes.hook] : null, ss.data && ss.data.budget ? [ss.data.budget.bytes, ss.data.budget.source] : null],
+    state.ctxSettings ? [state.ctxSettings.contextWindowTokens, state.ctxSettings.harnessEstimateTokens] : null,
+    state.projects.map((p) => [p.domain, p.project, p.hasBrief, p.scopeCount > 0, p.headline || null, projectMetaLine(p)]),
   ]);
 }
 
@@ -2699,9 +1457,11 @@ export function requestProject(domain, project, opts) {
   const held = opts && typeof opts.held === 'string' && /^\d{1,12}-[0-9a-f]{8}$/.test(opts.held) ? opts.held : null;
   const plan = !!(opts && opts.plan === true);
   pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p, ...(task ? { task } : {}), ...(held ? { held } : {}), ...(plan ? { plan } : {}) } : null;
+  // v4.23.0: the tabs are gone; an address that names one lands where its content is.
+  if (opts && (opts.tab === 'agents' || opts.tab === 'kit')) pendingNeedsFocus = { domain: d, project: p, panel: opts.tab };
 }
 
-/** C-14: a project to open on Next session's needs home, once. */
+/** C-14: a project to open at what needs the person (or at a panel), once. */
 let pendingNeedsFocus = null;
 
 /**
@@ -2712,7 +1472,6 @@ let pendingNeedsFocus = null;
 let computersRead = null;
 let computersAsked = false;
 export function prjComputerNames() { return computerNameMap(computersRead); }
-export function prjComputersRaw() { return computersRead; }
 let computersInFlight = null;
 /** GET /api/computers, shared by Projects and Home (one read, kept). */
 export function loadComputers(force) {
@@ -2946,7 +1705,6 @@ export function initialPick(projects, remembered) {
  * ordinary case — it never paints a half-resolved project at all.
  */
 async function selectProject(domain, project, token, opts = {}) {
-  state.agentsHere = false;
   const key = keyOf(domain, project);
   const changed = state.activeDomain !== domain || state.activeProject !== project;
   state.activeDomain = domain;
@@ -2954,11 +1712,6 @@ async function selectProject(domain, project, token, opts = {}) {
   // v4.16.1: Setup's Agents' brain section follows the project chosen here.
   if (changed && typeof document !== 'undefined' && typeof CustomEvent === 'function') { try { document.dispatchEvent(new CustomEvent('curator:viewed-project')); } catch { /* never blocks */ } }
   lastOpened = { domain, project };
-  // A pending edit belongs to the project it was opened on. Switching
-  // project abandons it — silently, because there is nothing to save: the
-  // draft was never sent, and carrying it onto another project's brief is
-  // the one outcome that could destroy something.
-  state.briefEdit = null;
   // v3.75.0: a half-asked "Delete work-stream?" belongs to its project too.
   state.wsDelete = null;
   // Same rule, same reason: a copy confirmation is about the project it was
@@ -2968,11 +1721,6 @@ async function selectProject(domain, project, token, opts = {}) {
   state.copied = null;
   rememberProject(domain, project);
   state.detailError = null;
-  state.journalLimit = JOURNAL_PAGE;
-  // A window opened on one project says nothing about the next. Reset with the
-  // journal's page size and for the same reason: both are "how much of this
-  // list have I asked to see", and the answer does not travel.
-  state.wsWindow = WS_WINDOW;
   state.staleWrite = false;
 
   // ── A PROJECT ALREADY READ PAINTS IN THIS FRAME ───────────────────────
@@ -2985,18 +1733,6 @@ async function selectProject(domain, project, token, opts = {}) {
   const pKey = cacheKeyProject(domain, project);
   const hit = cacheGet(pKey);
   const fromCache = !!(hit && applyProjectRead(hit.data, hit.at).opened);
-  // ── THE CHOSEN WIKIS, AT THE CALL SITE (v3.65.0, P10) ────────────────
-  // NOT inside `applyProjectRead`: that function is lifted by brace-matching
-  // and executed against a fixed set of injected collaborators, so a new free
-  // identifier in its body is a ReferenceError — a CRASH rather than a
-  // failing assertion. The v3.64.0 lesson, applied: a new free variable goes
-  // at the CALL SITE. There are two (a cache hit here, a fresh read below)
-  // and each asks with what it just applied.
-  if (fromCache && state.projectRead && Array.isArray(state.projectRead.knowledgeDomains)
-    && state.projectRead.knowledgeDomains.length) {
-    loadKnowledge(state.projectRead.knowledgeDomains, token)
-      .catch((err) => reportAsyncMountFailure(token, err));
-  }
   if (!fromCache) {
     state.projectRead = null;
     state.detail = null;
@@ -3013,20 +1749,7 @@ async function selectProject(domain, project, token, opts = {}) {
     // sibling, so a write landing mid-fetch is reported rather than missed.
     state.scopesFetchedAt = state.detailFetchedAt;
   }
-  // ── STEP ③'s FIGURES, ASKED FOR BEFORE THE FIRST PAINT (v3.62.0) ─────
-  // Deliberately NOT awaited, and deliberately BEFORE the render: an async
-  // function runs synchronously up to its first await, and `loadKnowledge`'s
-  // cache-hit arm has none — so moving between two projects of one domain
-  // paints step ③ filled on the frame the click lands, and only a genuine
-  // miss costs a second paint.
-  //
-  // WITH THE CONTAINING DOMAIN, WHICH IS THE STORE'S OWN DEFAULT. The chosen
-  // set rides on the project read and has not landed yet at this point, so
-  // this asks for the one wiki that is right unless the owner has chosen
-  // otherwise; `applyProjectRead` asks for the rest the moment it knows.
-  loadKnowledge([domain], token, { maxAgeMs: KNOWLEDGE_SELECT_MAX_AGE_MS })
-    .catch((err) => reportAsyncMountFailure(token, err));
-  // ── AND THE HONESTY METER'S, FOR THE SAME REASON (v3.63.0) ──────────
+  // ── THE HONESTY METER'S FIGURES, ASKED FOR BEFORE THE FIRST PAINT (v3.63.0) ──
   // Not awaited and BEFORE the render, exactly like its sibling above: an
   // async function runs synchronously up to its first await and
   // `loadCapture`'s cache-hit arm has none, so returning to a project
@@ -3087,14 +1810,6 @@ async function selectProject(domain, project, token, opts = {}) {
   if (fromCache && payloadSignature(read.data) === payloadSignature(hit.data)) return;
 
   const applied = applyProjectRead(read.data, startedAt);
-  // THE SECOND CALL SITE — see the first, on the cache-hit path above. The
-  // chosen wikis ride on the project read and this is the first moment the
-  // real set is known; `loadKnowledge` is cached per domain, so the
-  // containing domain asked for before the first paint costs nothing here.
-  if (Array.isArray(read.data.knowledgeDomains) && read.data.knowledgeDomains.length) {
-    loadKnowledge(read.data.knowledgeDomains, token)
-      .catch((err) => reportAsyncMountFailure(token, err));
-  }
   render(token);
   if (!applied.opened && applied.pick) {
     // The fallback: an older server, or one that picked a pair this view would
@@ -3201,26 +1916,6 @@ function applyProjectRead(data, at) {
  * it ranked — but nobody chose it, so a later save into a DIFFERENT machine
  * folder must still be what Reload finds. A row press and the machine picker
  * pass no opts and are recorded, because there the pair IS the user's.
- *
- * ── `opts.reader === true` — THE PRESS OPENED AN OVERLAY ────────────────
- * Reported from production: *"accessing the scopes is not fluent and feels
- * buggy."* Measured: a row press repainted the whole main column TWICE
- * underneath the reader — once into an EMPTY column (this function drops
- * `state.detail` and renders before its fetch) and once with the result.
- *
- * Under `reader`, neither happens. The previous pair stays on screen for the
- * length of the fetch — there is no new label above it claiming to describe it,
- * because the document the user is reading is in the overlay — and the arrival
- * is applied by `patchOpenPair`, four targeted DOM writes rather than a
- * `setMain`. The full-render fallback is taken whenever any of that function's
- * preconditions does not hold, so the screen is never left half-updated.
- *
- * ── `opts.cache === true` — MAY THIS READ COME OUT OF THE MAP? ─────────
- * Opt-IN, not opt-out, and the reason is `reloadActive`: the whole meaning of
- * that button is "my copy is stale, go and look again", and a cache hit there
- * would make it inert. Only the row press asks for it. A paginated read (a
- * journal "show more") is never cached at all — the payload is a different
- * page size under the same pair, and one key cannot mean two page sizes.
  */
 async function loadScope(scope, machine, token, opts = {}) {
   const domain = state.activeDomain;
@@ -3231,154 +1926,22 @@ async function loadScope(scope, machine, token, opts = {}) {
 
   const q = { scope };
   if (machine) q.machine = machine;
-  if (state.journalLimit !== JOURNAL_PAGE) q.journalLimit = String(state.journalLimit);
-  // Only the DEFAULT journal page is cacheable — see the header.
-  const sKey = state.journalLimit === JOURNAL_PAGE
-    ? cacheKeyScope(domain, project, scope, machine) : null;
-  const hit = (opts.cache && sKey) ? cacheGet(sKey) : null;
-
-  if (hit) {
-    state.detail = hit.data;
-    state.detailError = null;
-    state.detailLoading = false;
-    // The read's own time, not now. Same rule as applyProjectRead: a cached
-    // paint must not claim to have just read the file.
-    state.detailFetchedAt = hit.at;
-    if (opts.reader) patchOpenPair(token); else render(token);
-  } else if (!opts.reader && !opts.keepDetail) {
-    // Drop the previous scope's read before painting: keeping it would render
-    // the OLD machine list and the OLD handoff under the NEW scope's label for
-    // the duration of the fetch, which is a wrong answer stated confidently.
+  if (!opts.keepDetail) {
+    // Drop the previous scope's read before painting: keeping it would show the OLD handoff under the
+    // NEW scope for the length of the fetch. `keepDetail`: the same pair again, so nothing is emptied
+    // under the reader (the shrink is what moved the page).
     state.detail = null;
     state.detailLoading = true;
     render(token);
   }
-  // ── `keepDetail`: THE SAME PAIR, MORE OF IT (v3.65.0) ─────────────────
-  //
-  // THE DEFECT, and it is the maintainer's: *"below Recent saves there is
-  // another report card, '24 recorded', and you can Show more, and if I click
-  // Show more I'm dropped at the top of the recent saves, which is not good
-  // UX."* The mechanism, read from code and then measured in a browser: this
-  // function's uncached branch nulls `state.detail` and renders BEFORE the
-  // fetch; `renderJournal` opens with `if (!d || !d.journal) return ''`, so
-  // the fold the user is reading DISAPPEARS for the whole round trip, the
-  // column shrinks, `main.main` clamps its `scrollTop` to the new maximum,
-  // and the taller content comes back under a reader who is now above where
-  // they were. `restoreFocus` then focuses `#mem-fold-journal` with
-  // `preventScroll: true`, so nothing brings the viewport back either.
-  //
-  // TWO CONTROLS WERE MEASURED so the next reader does not chase the wrong
-  // thing: a full `render()` alone does NOT reset scroll, and a work-stream
-  // row press goes through `patchOpenPair` and moves neither height nor
-  // scroll. The SHRINK is the whole mechanism.
-  //
-  // So the fix is one word: do not empty the pane you are about to refill.
-  // "Show more" is not a scope change — it is the SAME (scope, machine) with
-  // a larger `journalLimit` — so the drop-before-paint rule that protects a
-  // scope SWITCH from showing the old handoff under the new label has nothing
-  // to protect here. The precedent is `showMoreWorkStreams`, which appends in
-  // place and renders nothing at all; this keeps the render (the journal's
-  // rows, its foot and its summary all move) and only stops the blank frame.
-  //
-  // A FAILED read still clears the fold, exactly as before: `state.detail` is
-  // assigned the answer below whatever this flag said.
 
-  const startedAt = Date.now();
   const read = await fetchState(domain, project, q, token);
   if (!isCurrentMount(token) || activeKey() !== key || state.scope !== scope) return;
-
-  if (hit) {
-    // A REVALIDATION. A failure keeps what is on screen; an identical answer
-    // costs no paint at all.
-    if (!read.data) return;
-    cachePut(sKey, read.data, startedAt);
-    if (payloadSignature(read.data) === payloadSignature(hit.data)) return;
-    state.detail = read.data;
-    state.detailFetchedAt = startedAt;
-    if (opts.reader) patchOpenPair(token); else render(token);
-    return;
-  }
 
   state.detail = read.data;
   state.detailError = read.error;
   state.detailLoading = false;
-  if (sKey && read.data) cachePut(sKey, read.data, startedAt);
-  if (opts.reader) patchOpenPair(token); else render(token);
-}
-
-/**
- * MOVE THE OPEN PAIR WITHOUT REPAINTING THE COLUMN.
- *
- * ── WHY A PATCH AT ALL, WHEN THIS VIEW REPAINTS FOR EVERYTHING ELSE ────
- * Because the column is UNDERNEATH AN OVERLAY at the moment this runs. A
- * `setMain` replaces the pane by innerHTML: it closes every open ⓘ panel,
- * drops the journal fold, moves the scroll position and churns focus — all
- * behind a scrim, for a user who is reading a document and will close it in a
- * moment and find their page rearranged. v3.27.0's rule that a press must be
- * acknowledged in its own frame is satisfied by the reader opening, not by the
- * page behind it flinching.
- *
- * ── WHAT DEPENDS ON `state.detail`, ENUMERATED ─────────────────────────
- * This is a complete list of what `renderProject` computes from the open pair,
- * taken by reading it rather than by guessing, and each one is either patched
- * or proven not to move:
- *
- *   · the breadcrumb's `shared mirror` badge — `d.readonly`, a property of the
- *     DOMAIN, identical for every pair in a project;
- *   · step ②'s NOTICE stack, `renderSaveStatus` + `renderStaleNotice` +
- *     `renderUnlistedNote` — PATCHED, as the one expression `renderProject`
- *     itself composes, so the two cannot drift. It was block ①'s body until
- *     v3.62.0 and is step ②'s `noticeHtml` now; the WRAPPER kept its class
- *     (`.mem-status-stack`) precisely so this selector survived the move;
- *   · `wsShownCount` — GUARDED: if the new pair would change how many rows are
- *     painted, this refuses and a full render happens instead;
- *   · the work-stream rows — PATCHED through the same `wsRowHtml` the painter
- *     and the "Show more" append both use;
- *   · the count line — PATCHED, rebuilt whole rather than edited, for the
- *     reason `showMoreWorkStreams` records;
- *   · the journal fold — PATCHED, and its PRESENCE is guarded: a pair with no
- *     journal at all removes the fold, which is a layout change this cannot
- *     make in place. It is a fold inside step ② since v3.62.0, so the selector
- *     is `.settings-block-context-state [data-mem-fold="journal"]`;
- *   · the standing brief, and step ②'s lede, ⓘ and empty card — all computed
- *     from `read` (the project index) alone, which does not move here;
- *   · THE STRIP — proven not to move rather than patched. Cell ① reads the
- *     foundations index, cell ③ reads the domain's stats, and cell ② reads the
- *     NEWEST pair in the project. Opening a different row changes which pair is
- *     OPEN and never which is newest, so no cell of the strip can move on a row
- *     press. That is the whole reason the strip took the newest pair rather
- *     than the open one;
- *   · the work-stream fold's SUMMARY — proven not to move for the same reason:
- *     its headline is `projectHeadline` (the newest pair's) and its two counts
- *     are the store's uncapped totals.
- *
- * ── IT RETURNS WHY, BECAUSE THE FAILURE IS SILENT (§6.6) ───────────────
- * Every bail is `render(token); return;` — the page stays CORRECT and the
- * measured win (2 repaints → 0 on a row press) is quietly gone, with nothing
- * on screen to say so. A returned reason is what lets an offline suite assert
- * the patch path was TAKEN rather than merely that the DOM ended up right.
- * Callers ignore it; it exists to be observable.
- *
- * @returns {'patched'|string} 'patched', or 'fell-back:<precondition>'.
- *
- * ANY precondition that does not hold falls through to ONE full render, which
- * is still half what the shipped code did. A partial patch is never left on
- * screen: every write happens after every check.
- *
- * `renderedSignature` is re-taken at the end. The signature must always
- * describe what is PAINTED — leaving it stale would make the next poll either
- * repaint needlessly (closing the reader's own page underneath it) or skip a
- * repaint it owed.
- */
-function patchOpenPair(token) {
-  // PHASE 2 (Projects): the page behind the reader no longer prints the open
-  // pair's rows in a table that a patch could move in place; it marks the
-  // open note's row (focus returns there) and the Now card keeps the newest
-  // note. One paint says that, and the reader is its own root, so the
-  // document being read does not flinch.
-  if (!isCurrentMount(token)) return 'fell-back:unmounted';
   render(token);
-  return 'rendered';
 }
 
 /** One fetch shape for both reads. Never throws; returns {data, error}. */
@@ -3483,12 +2046,6 @@ export function effectiveSave(row, now = Date.now()) {
   return none;
 }
 
-// THE FIVE FRESHNESS STEPS used to be declared here. They are now in
-// shared/age.js — same five bands, same numbers, same null-is-not-zero rule —
-// because the pip they drive is one mark on an app-wide scale rather than
-// this screen's private ladder, and shared/freshness.css paints the same
-// scale on both sidebars. See the import at the top of this file for why
-// `formatAge` above is still a copy while this one is an import.
 
 /**
  * One-line summary of a project's memory for the sidebar row.
@@ -3694,7 +2251,7 @@ function captureFocus() {
   if (active && active !== document.body && typeof active.closest === 'function' && active.closest('#view-root, #sidebar')) {
     const q = (v) => '"' + String(v).replace(/["\\]/g, '\\$&') + '"';
     const ga = (k) => (typeof active.getAttribute === 'function' ? active.getAttribute(k) : null);
-    const KEYS = ['data-prj-act', 'data-kit-row-open', 'data-kit-tab', 'data-kit-sort', 'data-kit-seg', 'data-fnd-edit', 'data-fnd-delete',
+    const KEYS = ['data-prj-act', 'data-kit-row-open', 'data-kit-sort', 'data-kit-seg', 'data-fnd-edit', 'data-fnd-delete',
       'data-fnd-door', 'data-ws-delete', 'data-mem-k-remove', 'data-mem-k-domains', 'data-mem-k-chat'];
     let sel = null;
     if (id && /^[A-Za-z][\w-]*$/.test(id)) sel = '#' + id;
@@ -3768,10 +2325,10 @@ function restoreFocus() {
   try { el = document.querySelector('#view-root ' + sel + ', #sidebar ' + sel); } catch { el = null; }
   // THE PRESSED CONTROL IS GONE WITH ITS OUTCOME (re-audit 2 item 2): Sync
   // now's notice leaves once the files are sent, Use's field once the folder
-  // is saved. Its replacement is the open tab's own button — the nearest
-  // stable control on the same panel — never <body>.
+  // is saved. Its replacement is a control of the header that is always there,
+  // never <body>.
   if (!el && fs.alt) { try { el = document.querySelector('#view-root ' + fs.alt); } catch { el = null; } }
-  if (!el) { try { el = document.querySelector('#view-root [role="tab"][aria-selected="true"]'); } catch { el = null; } }
+  if (!el) { try { el = document.querySelector('#view-root #prj-setup'); } catch { el = null; } }
   if (el && typeof el.focus === 'function') {
     try { el.focus({ preventScroll: true }); } catch { el.focus(); }
     // The node that holds focus now is the one "left" is judged by.
@@ -3782,250 +2339,106 @@ function restoreFocus() {
   }
 }
 
-/**
- * The rail's project list, GROUPED ACTIVE / IDLE (v3.74.0; by domain before).
- *
- * Two headings — "Active · last 24 h" and "Idle" (see the block inside) — and, inside each, the domain order the index
- * returned. The list is deliberately NOT re-sorted by recency within a group:
- * a rail that reorders itself between visits is disorienting, and recency
- * already decides the initial SELECTION (see initialPick), which is the place
- * where "what did I just touch" is actually useful. A row crosses from Active
- * to Idle only when its newest save turns 24 hours old.
- *
- * THE HEADING IS A HEADING, NOT A BUTTON. Selecting a group is not a thing
- * this screen does — memory belongs to a project.
- *
- * THE DOMAIN MOVED FROM THE HEADING TO THE ROW. Until v3.74.0 the heading was
- * the only thing on this screen naming which domain a project lives in; it is
- * now the first half of every row's figure ("projects · 3 scopes"), beside
- * the identity dot that has always carried it.
- *
- * Pure and exported through __testing: this is the function the grouping
- * assertions drive.
- */
-/**
- * A freshness dot that the view's tick can re-band (v3.76.0, truth audit F4).
- * `data-mem-fresh-at` carries the stamp its age was taken from; tickAges
- * recomputes the class from it through the SAME `freshnessTier`, so a dot
- * cannot go on saying "live" an hour after the save the way a paint-once dot
- * did. `eff` is effectiveSave's result, or null for "no reading".
- */
-function freshDotHtml(eff) {
-  const tier = eff ? freshnessTier(eff.seconds) : 'unknown';
-  return '<span class="fresh-dot fresh-' + tier + '"'
-    + (eff && eff.at ? ' data-mem-fresh-at="' + escapeHtml(eff.at) + '"' : '')
-    + ' aria-hidden="true"></span>';
-}
-
 const ACTIVE_TIERS = ['live', 'recent', 'today'];
 function isActiveAge(secs) {
   return ACTIVE_TIERS.includes(freshnessTier(secs));
 }
 
 /**
- * The tool line of a sidebar row (v3.74.0; lifted out in v3.76.0 so the tick
- * can re-derive it). An ACTIVE project names every tool whose newest save is
- * inside 24 hours — `tools[]` is built by the route from the JOURNAL, so a
- * tool whose handoff another tool overwrote is still named (truth audit F7);
- * an idle one names the tool of its newest save. '' when no save named one.
- */
-function projectToolsText(p, eff) {
-  const tools = Array.isArray(p.tools) ? p.tools.filter((t) => t && typeof t.label === 'string' && t.label) : [];
-  const toolLabels = isActiveAge(eff.seconds)
-    ? tools.filter((t) => isActiveAge(effectiveSave(t).seconds)).map((t) => t.label)
-    : [];
-  if (!toolLabels.length) {
-    const newest = typeof p.harnessLabel === 'string' && p.harnessLabel ? p.harnessLabel
-      : (tools.length ? tools[0].label : '');
-    if (newest) toolLabels.push(newest);
-  }
-  return toolLabels.join(' + ');
-}
-
-/**
- * WHAT THE RAIL'S GROUPING DEPENDS ON, AS ONE STRING (v3.76.0, truth audit F4).
- * Active/Idle and the Active row's tool list are functions of the CLOCK, not
- * only of the data: a project saved 23 h 59 min ago crosses into Idle with no
- * new save anywhere. The rail used to regroup only when a poll happened to
- * repaint it. The tick compares this against the value taken at the last
- * sidebar paint and repaints the rail only when it moved — at most a few
- * times a day, never once a second.
+ * WHAT THE LIST'S GROUPING DEPENDS ON, AS ONE STRING (v3.76.0, truth audit F4).
+ * Active/Idle is a function of the CLOCK, not only of the data: a project saved
+ * 23 h 59 min ago crosses into Idle with no new save anywhere. The tick compares
+ * this against the value taken at the last sidebar paint and repaints the list
+ * only when it moved — at most a few times a day, never once a second.
  */
 export function sidebarBandSignature(projects, now = Date.now()) {
-  return (Array.isArray(projects) ? projects : []).filter(Boolean).map((p) => {
-    const eff = effectiveSave(p, now);
-    const toolsNow = Array.isArray(p.tools) ? p.tools.map((t) => ({ ...t })) : p.tools;
-    // projectToolsText reads Date.now() through effectiveSave; the tools are
-    // re-aged against `now` explicitly so a test can drive the clock.
-    const tools = Array.isArray(toolsNow)
-      ? toolsNow.filter((t) => t && typeof t.label === 'string' && t.label && isActiveAge(effectiveSave(t, now).seconds))
-        .map((t) => t.label).join('+')
-      : '';
-    return p.domain + '/' + p.project + ':' + (isActiveAge(eff.seconds) ? 'A' : 'I') + ':' + tools;
-  }).join('|');
+  return (Array.isArray(projects) ? projects : []).filter(Boolean)
+    .map((p) => p.domain + '/' + p.project + ':' + (isActiveAge(effectiveSave(p, now).seconds) ? 'A' : 'I')).join('|');
 }
 
-export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null, doorOf = null, menuOf = null) {
-  const rows = Array.isArray(projects) ? projects.filter(Boolean) : [];
-  const order = [];
-  const byDomain = new Map();
-  for (const p of rows) {
-    const d = p.domain == null ? '' : String(p.domain);
-    if (!byDomain.has(d)) { byDomain.set(d, []); order.push(d); }
-    byDomain.get(d).push(p);
-  }
-  // ── THE IDENTITY COLOUR IS THE DOMAIN'S OWN, NOT ANY LIST'S POSITION ──
-  //
-  // `identitySlotClass(slot)` is the SAME mapping views/domains.js paints its
-  // KNOWLEDGE rows with, so a domain has one colour across the whole app.
-  // Since v3.76.0 the slot is RECORDED per domain (src/brain/domain-identity.js)
-  // and `identity` is `GET /api/domains`' own `{slug: slot}` map. It used to
-  // be a position in that list, and a position moves when a domain is added
-  // or deleted.
-  //
-  // A PARAMETER rather than a read of module state because this function is
-  // lifted and executed by several suites. Until the map has arrived there
-  // is NO dot — identity has no states, and a guessed colour would be some
-  // other domain's.
-  const identity = identityMap && typeof identityMap === 'object' && !Array.isArray(identityMap)
-    ? identityMap : null;
-  // ── ACTIVE / IDLE (v3.74.0) ──────────────────────────────────────────────
-  //
-  // Since v4.19.0 this list is the only place that splits projects so: the
-  // menu-bar and tray widget no longer lists projects. The boundary is the APP'S OWN, not a second
-  // threshold table: a row is active when its newest save sits in the
-  // `live`, `recent` or `today` tier of `freshnessTier` — under 24 hours on
-  // the same clock (`effectiveSave`) the row's dot and age already use, so a
-  // row can never be worded "3 hr ago" and filed as idle.
-  //
-  // THE ORDER INSIDE A GROUP IS STILL THE DOMAIN ORDER, then the index's —
-  // never re-sorted by recency, for the reason at this function's head. And
-  // the domain, which the group heading used to name, is now the first half
-  // of the row's figure ("projects · 3 scopes"), so no row loses it.
-  const activeRows = [];
-  const idleRows = [];
-  for (const domain of order) {
-    const slot = identity && Object.prototype.hasOwnProperty.call(identity, domain) ? identity[domain] : null;
-    for (const p of byDomain.get(domain)) {
-      const eff = effectiveSave(p);
-      (isActiveAge(eff.seconds) ? activeRows : idleRows).push({ p, domain, slot, eff });
-    }
-  }
-  const rowHtml = ({ p, domain, slot, eff }) => {
-      const active = p.domain === activeDomain && p.project === activeProject;
-      const has = p.scopeCount > 0 || p.hasBrief;
-      // THE FRESHNESS DOT, on the app-wide scale. The rail said "3 scopes ·
-      // 2 hr ago" and made you READ it to rank two projects; the dot answers
-      // the same question pre-attentively, from `freshnessTier` — the same
-      // function the work-stream table's dots and the save row's own mark are
-      // cut on, so a project row and its own newest work-stream can never
-      // disagree about how fresh it is. It is aria-hidden: the words beside
-      // it say the same thing.
-      // ── WHICH TOOL, NORMALISED (v3.74.0) ───────────────────────────────
-      // The widget names the tool on every project row, compared and shown
-      // through ONE normaliser (src/brain/harness-names.js) — so the route
-      // sends the label (`tools[].label`, `harnessLabel`) and this view never
-      // re-spells an agent's free text. An ACTIVE project names every tool
-      // that saved into it in the last 24 hours, newest first, so two tools
-      // on one project are both visible ("Claude Code + Antigravity"); an
-      // idle one names the tool of its newest save. Omitted when no save
-      // named a tool — never a guess.
-      const toolsText = projectToolsText(p, eff);
-      // THE FIGURE AND THE AGE ARE TWO SLOTS, NOT ONE SENTENCE — and that is
-      // the whole of what the maintainer was pointing at. `projectMetaLine`
-      // composes "18 scopes · 15 hr ago" as a STRING, so there was nowhere
-      // for a clock glyph to go: *"it has clocks showing when it was changed;
-      // in Context we don't have that, we have some sort of colours but no
-      // clocks."* The kit puts the mark and the glyph BETWEEN the figure and
-      // the age, which cannot be done by splitting a formatted line, and it
-      // emits the glyph itself so a host cannot forget it.
-      // PHASE 2 (Projects): the meta line is "<harness> · <age>" and the
-      // headline is line three; "N scopes" is gone (Pro adds the work-stream
-      // count, in the store's own uncapped figure).
-      const figure = [toolsText || null,
-        // H11 (fix round 2): Pro's count says "sessions" (C-5's word), and
-        // nothing at 0 — never "0 work-streams" beside "no save yet".
-        pro && Number.isInteger(p.distinctScopeCount ?? p.scopeCount) && (p.distinctScopeCount ?? p.scopeCount) > 0
-          ? fmtCount(p.distinctScopeCount ?? p.scopeCount) + ' handoff' + ((p.distinctScopeCount ?? p.scopeCount) === 1 ? '' : 's') : null]
-        .filter(Boolean).join(' · ');
-      // v4.19.0 (F18): a status that asks for something is its own press, beside the
-      // row's button (it opens that project's fix in Setup); every other mark sits in the row.
-      const door = typeof doorOf === 'function' ? (doorOf(p) || '') : '';
-      return renderSidebarRow({
-        alias: 'mem',
-        // v4.20.0 (F62): the project's ··· menu (Rename…, Delete…) stands last, in a place of its own: no row moves when it shows.
-        asideHtml: door + (typeof menuOf === 'function' ? menuOf(p) : ''),
-        id: 'mem-row-' + String(domain + '--' + p.project).replace(/[^A-Za-z0-9_-]/g, '_'),
-        name: p.project,
-        // NO DOT AT ALL on a project with neither a brief nor a save: the
-        // hollow ring `.mem-row-mark-off` painted was a SECOND state on the
-        // identity mark, and identity does not have states. The quiet row
-        // class already says it, in the name's own ink.
-        dotClass: has ? identitySlotClass(slot) : '',
-        figure,
-        // Gate final #17: the same line as Your brain's sidebar — no freshness
-        // ring and no ◷ clock before the age (a reader could not tell what
-        // they meant); the age in words, the row's ONE state at its right end.
-        markHtml: '',
-        clock: false,
-        age: formatAge(eff.seconds),
-        // A PROJECT WITH NO SAVE HAS NO AGE, and says so rather than
-        // borrowing "nothing written yet" from a domain that has no pages.
-        ageFallback: 'no save yet',
-        // "WORKING ON:" IN THE RAIL, on line THREE. `headline` rides on every
-        // index row and nothing had ever rendered it. It sat on line TWO, ABOVE the figure — the one place
-        // the two rails' anatomy really differed — and it is a LAST EVENT,
-        // which is the slot Domains' "Ingested · <title>" already occupies.
-        // OMITTED rather than filled with a placeholder when there is none.
-        // v3.74.0: the TOOL leads line three and the headline follows it —
-        // the widget's "project · tool" order, in the kit's two event slots.
-        // P7-11 (owner 2026-12-02): TWO lines — the name, then harness + age; the
-        // headline (a third line, truncated) was noise. One marker or ◆ count
-        // on the right, from this project's last-known reading (`markOf`).
-        badgesHtml: !door && typeof markOf === 'function' ? (markOf(p) || '') : '',
-        active,
-        stateClass: has ? '' : 'mem-row-quiet',
-        ariaCurrent: active,
-        // v3.76.0 (F4): the row's age ticks on the shared clock (the kit's
-        // `.cur-sb-age` is its named target). No stamp, no hook.
-        data: { 'mem-domain': domain, 'mem-project': p.project,
-          'age-at': eff.at && formatAge(eff.seconds) ? eff.at : null },
-      });
+/** From this many projects on the list has a search field, a group of those that need you, and a short Idle group. */
+export const LONG_LIST = 12;
+/** How many idle projects a long list shows before "N more". */
+export const IDLE_SHOWN = 3;
+/**
+ * THE LIST (v4.23.0, pictures 2 and 3): a name, its domain's colour, and the ONE thing it asks for; what works is quiet.
+ * Those that need you come first: in a group of their own in a long list, else at the top of Active and of Idle. Inside
+ * that, the order is the domains', then the index's, never the newest save's: no row moves because an agent saved.
+ *   o = { markOf(p) → HTML, doorOf(p) → HTML, menuOf(p) → HTML, needs(p) → bool, long, allIdle }
+ * The colour is the domain's RECORDED slot (`identityMap`, GET /api/domains), never a list position; until it has
+ * arrived there is no dot.
+ */
+export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, o = {}) {
+  const rows = (Array.isArray(projects) ? projects : []).filter(Boolean);
+  const identity = identityMap && typeof identityMap === 'object' && !Array.isArray(identityMap) ? identityMap : {};
+  const domains = [...new Set(rows.map((p) => String(p.domain)))];
+  const call = (fn, p) => (typeof fn === 'function' ? fn(p) || '' : '');
+  // The domain is the row's colour, and its words for a screen reader. Two projects of one name in two domains show it.
+  const names = rows.map((p) => p.project);
+  const list = rows.map((p, i) => ({ p, i, d: domains.indexOf(String(p.domain)), need: typeof o.needs === 'function' && o.needs(p) === true, live: isActiveAge(effectiveSave(p).seconds) }))
+    .sort((a, b) => Number(b.need) - Number(a.need) || a.d - b.d || a.i - b.i);
+  const rowHtml = ({ p }) => {
+    const active = p.domain === activeDomain && p.project === activeProject;
+    const has = p.scopeCount > 0 || p.hasBrief;
+    // v4.19.0 (F18): a state with a press of its own stands beside the row's button; every other mark sits in the row.
+    const door = call(o.doorOf, p);
+    return renderSidebarRow({
+      alias: 'mem',
+      // v4.20.0 (F62): the project's ··· menu stands last, in a place of its own: no row moves when it shows.
+      asideHtml: door + call(o.menuOf, p),
+      id: 'mem-row-' + String(p.domain + '--' + p.project).replace(/[^A-Za-z0-9_-]/g, '_'),
+      name: p.project,
+      dotClass: Object.prototype.hasOwnProperty.call(identity, p.domain) ? identitySlotClass(identity[p.domain]) : '',
+      figure: names.filter((n) => n === p.project).length > 1 ? String(p.domain) : '',
+      badgesHtml: '<span class="visually-hidden"> in ' + escapeHtml(p.domain) + '</span>' + (door ? '' : call(o.markOf, p)),
+      active, ariaCurrent: active,
+      stateClass: has ? '' : 'mem-row-quiet',
+      data: { 'mem-domain': p.domain, 'mem-project': p.project },
+    });
   };
-  // THE GROUP HEADS ARE THE WIDGET'S OWN WORDS. `.cur-eyebrow` upper-cases
-  // them. A group with no rows renders nothing (renderSidebarGroup's rule), so
-  // a store where nothing saved today shows IDLE alone, never an empty head.
-  return renderSidebarGroup({ eyebrow: 'Active · last 24 h', alias: 'mem', rowsHtml: activeRows.map(rowHtml).join('') })
-    + renderSidebarGroup({ eyebrow: 'Idle', alias: 'mem', rowsHtml: idleRows.map(rowHtml).join('') });
+  const group = (name, part, moreHtml = '') => renderSidebarGroup({ eyebrow: o.long && part.length ? name + ' · ' + fmtCount(part.length) : name, alias: 'mem',
+    rowsHtml: (moreHtml ? part.slice(0, IDLE_SHOWN) : part).map(rowHtml).join('') }) + moreHtml;
+  const need = o.long ? list.filter((x) => x.need) : [];
+  const rest = o.long ? list.filter((x) => !x.need) : list;
+  const idle = rest.filter((x) => !x.live);
+  // The open project is never behind "N more".
+  const open = idle.findIndex((x) => x.p.domain === activeDomain && x.p.project === activeProject);
+  const cut = o.long && o.allIdle !== true && idle.length > IDLE_SHOWN + 1 && open < IDLE_SHOWN;
+  return group('Need you', need) + group('Active', rest.filter((x) => x.live))
+    + group('Idle', idle, cut ? '<p class="prj-idle-more">' + linkButton({ label: fmtCount(idle.length - IDLE_SHOWN) + ' more', attrs: { id: 'mem-more-idle' } }) + '</p>' : '');
 }
 
 /**
- * A SIDEBAR ROW'S ONE MARK (P7-11): from the project's LAST-KNOWN reading
- * (this session's, or the one kept on this computer, S3) — ◆ n when it needs
- * you, ✓ when an agent harness resumes, ○ before a first save, the turning
- * mark while the open project is checked. A project never checked here has
- * no mark: the app does not guess.
+ * A LIST ROW'S ONE MARK: what the project asks for, or nothing (what works is quiet). Setup's ONE word for it when its
+ * answer knows this project (v4.17.1), raised by a need only its page can answer (projectRowState); a bare ◆ for Needs
+ * you, whose rows are on the page. Before Setup has read this computer: the ◆ of shared/project-mark.js.
  */
 function prjSidebarMark(p) {
   if (!p) return '';
-  // v4.17.1 (C3/C5): when Setup's answer knows this project, the row says Setup's ONE word for it
-  // (Needs you / Update available / Ready / Folder not set / Not committed yet / Not pushed yet) — never a ◆ count.
-  // v4.19.0 (F18): with the needs Setup does not own, the stronger state wins (projectRowState).
-  const sl = typeof prjRowState === 'function' ? prjRowState(p) : null;
-  if (sl) return sl.markKind === 'ready' ? kitMarker('ready', { word: sl.word, solo: true }) : kitMarker(sl.markKind || 'off', { word: sl.word });
+  const st = prjRowState(p);
+  if (st) return st.markKind === 'ready' ? '' : kitMarker(st.markKind || 'off', { word: st.word, solo: st.word === 'Needs you' });
   const mk = prjMarkOf(p);
-  if (!mk) return '';
-  // v4.17.0 (contract §3.3): ONE answer per project — shared/project-mark.js,
-  // the same function Home, the header and Setup ask. An idle project (not in
-  // use here) shows its FACT in the row's meta, never a status word.
-  if (mk.kind === 'needs') return kitCount(mk.count, { need: true });
-  if (mk.kind === 'waiting') return kitMarker('off', { word: 'Not yet', solo: true });
-  if (mk.kind === 'ready' && mk.inUse !== false) return kitMarker('ready', { word: 'Can continue', solo: true });
-  return '';
+  return mk && mk.kind === 'needs' ? kitMarker('needs-you', { solo: true }) : '';
+}
+/** Does this project need the person? Then it comes first. */
+function prjNeedsPerson(p) {
+  const st = p ? prjRowState(p) : null;
+  if (st) return st.markKind === 'needs-you' || st.markKind === 'error' || st.word === 'Folder not set';
+  const mk = p ? prjMarkOf(p) : null;
+  return !!mk && mk.kind === 'needs';
 }
 
-/** The row's ONE state: Setup's line, raised by a need only the project's page can answer (the Handoffs tab counts both). null while Setup has not read this computer. */
+/** Does a task of this project wait for the person (an agent's question, a merge, a team's request)? The open project's own tasks, else GET /api/needs. */
+function prjTaskWaits(p) {
+  const tr = p.domain === state.activeDomain && p.project === state.activeProject ? prjTasksResp() : null;
+  if (tr) { try { return prjTasksModel(tr).needs.length > 0; } catch { return false; } }
+  return !!prjNeedsSummary && !!prjNeedsSummary.waits && prjNeedsSummary.waits.has(keyOf(p.domain, p.project));
+}
+
+/** The row's ONE state: Setup's line, raised by a need only the project's page can answer (its page lists both). null while Setup has not read this computer. */
 function prjRowState(p) {
+  // An agent that waits for the person is said before anything Setup says of the project (picture 3): its row opens the page, where the question is.
+  if (prjTaskWaits(p)) return { word: 'Needs you', markKind: 'needs-you', counted: true, needClass: 'tasks' };
   const sl = prjSetupLine(p);
   if (!sl) return null;
   let mk = null;
@@ -4043,7 +2456,8 @@ function prjReadClasses(p) {
 /** v4.19.0 (F18): the status word as a press into Setup, or '' (nothing for Setup to solve: the plain mark stays). */
 function prjSidebarDoor(p) {
   const st = p ? prjRowState(p) : null;
-  return st ? statusDoor(p.domain, p.project, st, prjSidebarMark(p)) : '';
+  // Needs you itself opens the project, where the needs are; a state with ONE fix (Set folder, Commit, Update) is its press.
+  return st && st.word !== 'Needs you' ? statusDoor(p.domain, p.project, st, prjSidebarMark(p)) : '';
 }
 
 /** Setup's line for a project (views/setup/left.js), or null while Setup has not read this computer. */
@@ -4092,34 +2506,6 @@ function prjMarkOf(p) {
 }
 
 /**
- * The open project's ◆ figure on its tab: the rows the page DRAWS under "Needs you" (second review 2: the tab said 6
- * over a list of 5 because it counted Setup as one and the rest by another rule). The one exception is the owner's
- * own: a project waiting for its first handoff carries no ◆ (v4.17.0, contract §3.3), though its list may hold rows.
- */
-function prjOpenNeedCount(needs) {
-  const p = (state.projects || []).find((x) => x && x.domain === state.activeDomain && x.project === state.activeProject);
-  let mk0 = null;
-  try { mk0 = p ? prjMarkOf(p) : null; } catch { mk0 = null; }
-  if (mk0 && mk0.kind === 'waiting') return 0;
-  const n = Array.isArray(needs) ? needs.length : 0;
-  // Owner A9: nothing drawn but an optional update ("Update available"): the tab keeps its QUIET mark (the sidebar's), a 1 that is never
-  // amber (prjOpenNeedQuiet) and never added to a figure of rows. "Folder not set" alone is no figure at all.
-  if (n === 0) {
-    let sl = null;
-    try { sl = p ? prjSetupLine(p) : null; } catch { sl = null; }
-    return sl && sl.markKind === 'update' ? 1 : 0;
-  }
-  return n;
-}
-
-/** v4.19.0 (A9): is that figure only Setup's optional update? Then it is a quiet count, as the sidebar's "Update available" (the same rule: raisesProject). */
-function prjOpenNeedQuiet(needs) {
-  const p = (state.projects || []).find((x) => x && x.domain === state.activeDomain && x.project === state.activeProject);
-  const sl = p ? prjSetupLine(p) : null;
-  return !!sl && sl.markKind === 'update' && !(Array.isArray(needs) ? needs : []).some((n) => n && raisesProject(needClass(n)));
-}
-
-/**
  * The ONE needs-summary (GET /api/memory/projects/needs-summary), as the
  * sidebar reads it: { byKey: Map<domain\nproject, entry>, lastSyncAt }.
  * Read at most every 5 s; again shortly while the server is still computing;
@@ -4130,12 +2516,15 @@ let prjNeedsSummaryAt = 0;
 function seedNeedsSummary(token) {
   if (typeof fetch !== 'function' || Date.now() - prjNeedsSummaryAt < 5000) return;
   prjNeedsSummaryAt = Date.now();
-  fetch('/api/memory/projects/needs-summary').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => {
+  const read = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  Promise.all([read('/api/memory/projects/needs-summary'), read('/api/needs')]).then(([j, n]) => {
     if (!j || j.ok === false || !Array.isArray(j.projects)) return;
     const byKey = new Map();
     for (const e of j.projects) if (e && e.domain && (e.slug || e.project)) byKey.set(keyOf(e.domain, e.slug || e.project), e);
-    const next = { byKey, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
-    const changed = JSON.stringify([...byKey.entries(), next.lastSyncAt]) !== JSON.stringify(prjNeedsSummary ? [...prjNeedsSummary.byKey.entries(), prjNeedsSummary.lastSyncAt] : null);
+    const waits = new Set((n && Array.isArray(n.rows) ? n.rows : []).filter((x) => x && x.domain && x.project).map((x) => keyOf(x.domain, x.project)));
+    const next = { byKey, waits, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
+    const sig = (x) => JSON.stringify(x ? [...x.byKey.entries(), [...x.waits], x.lastSyncAt] : null);
+    const changed = sig(next) !== sig(prjNeedsSummary);
     prjNeedsSummary = next;
     if (j.computing === true) setTimeout(() => { prjNeedsSummaryAt = 0; if (isCurrentMount(token)) seedNeedsSummary(token); }, 2500);
     if (changed && isCurrentMount(token)) renderSidebar(token);
@@ -4156,20 +2545,6 @@ function prjReasonWord(it, data) {
   if (f) return reasonWordOfItem(f);
   const t = it.tool ? (data.tools || []).find((x) => x && x.id === it.tool) : null;
   try { return t ? harnessState(t, data).word || null : null; } catch { return null; }
-}
-
-/** v4.17.1 (UI2): the sidebar's one computer-level row — the agents on this computer (07a/07b). */
-function agentsHereRow() {
-  let m = null;
-  try { m = agentsHereModel(typeof setupLeftNow === 'function' ? setupLeftNow() : null); } catch { m = null; }
-  if (!m || !m.known || !m.lines.length) return '';
-  const worst = m.lines.find((l) => l.kind === 'error') || m.lines.find((l) => l.kind === 'needs-you') || null;
-  return renderSidebarRow({
-    alias: 'mem', name: AGENTS_HERE_TITLE, figure: 'this computer', clock: false,
-    badgesHtml: worst ? kitMarker(worst.kind, { word: worst.word }) : '',
-    active: state.agentsHere === true, ariaCurrent: state.agentsHere === true,
-    data: { 'mem-agents-here': '1' },
-  });
 }
 
 function renderSidebar(token) {
@@ -4242,15 +2617,16 @@ function renderSidebar(token) {
   // below: test-next-memory-view §9 reads the token argument within a
   // 12-line window of the call, and it is right to — a call whose arguments
   // no longer fit on a screen is a call whose token is easy to drop.
-  // PHASE 2: Pro adds a filter field over the list (by project or domain name).
-  const q = isPro() ? String(state.projectFilter || '').trim().toLowerCase() : '';
+  // From LONG_LIST projects on: a search over the names of projects and domains.
+  const long = state.projects.length >= LONG_LIST;
+  const q = long ? String(state.projectFilter || '').trim().toLowerCase() : '';
   const listed = q ? state.projects.filter((p) => p && (String(p.project) + ' ' + String(p.domain)).toLowerCase().includes(q)) : state.projects;
-  const filter = isPro()
-    ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Filter projects…"'
-      + ' aria-label="Filter projects" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
-  const rows = filter + agentsHereRow() + renderProjectGroups(
-    listed, state.agentsHere ? null : state.activeDomain, state.agentsHere ? null : state.activeProject, state.domainIdentity, isPro(), prjSidebarMark, prjSidebarDoor,
-    (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }));
+  const find = long
+    ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Find a project"'
+      + ' aria-label="Find a project" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
+  const rows = find + (listed.length ? renderProjectGroups(listed, state.activeDomain, state.activeProject, state.domainIdentity, {
+    markOf: prjSidebarMark, doorOf: prjSidebarDoor, needs: prjNeedsPerson, long, allIdle: !!q || state.sidebarAllIdle === true,
+    menuOf: (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }) }) : renderDescription('No project has “' + (state.projectFilter || '').trim() + '” in its name.'));
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -4260,49 +2636,11 @@ function renderSidebar(token) {
   // is the shape all three sidebars share: a title, two actions, and groups.
   // P7-12 / S4: a refresh of the same list is a patch (focus and scroll stay).
   const liveList = typeof document !== 'undefined' && typeof document.querySelector === 'function'
-    ? document.querySelector('#sidebar .mem-row[data-mem-project]') : null;
+    ? document.querySelector('#sidebar [data-mem-project]') : null;
   if (liveList && typeof patchSidebar === 'function' && typeof prjLedger !== 'undefined' && prjLedger && typeof prjLedger.begin === 'function') patchSidebar(head + rows, token);
   else setSidebar(head + rows, token);
   seedKeptReadings(token);
   seedNeedsSummary(token);
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// THE PROJECTS PAGE (phase 2 of the Simple/Pro redesign, 2026-11-27)
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// The owner's verdict on the five-step Context page (ANALYSIS-pro-ux §A) was
-// that it followed the storage model, hid the value behind folds and showed
-// the measuring instrument instead of the answer. It is now ONE object page
-// (shared/object-page.js): the project's name, one status sentence, and a tab
-// strip — Now · Agents · Starting kit, and in Pro History · Budget · Computers.
-//
-// WHO DECIDES WHAT. This view still owns the state, every request and every
-// listener (the loaders, the brief editor, the add doors, the setup check and
-// its actions are unchanged). views/projects/model.js decides what the page
-// SAYS from that state; views/projects/page.js draws it from kit parts. The
-// functions below only gather the state into those models.
-//
-// THE TAB IS REMEMBERED per browser (a convenience, never state that must
-// survive): a Pro-only tab falls back to Now while Pro is off.
-
-const PROJECTS_TAB_KEY = 'curator-projects-tab-v1';
-function readRememberedTab() {
-  try {
-    const v = localStorage.getItem(PROJECTS_TAB_KEY);
-    return TAB_ITEMS.some((t) => t.id === v) ? v : 'now';
-  } catch { return 'now'; }
-}
-function rememberTab(id) {
-  try { localStorage.setItem(PROJECTS_TAB_KEY, id); } catch { /* private window — the app forgets */ }
-}
-/** The tab drawn now: the remembered one, or Now when it is Pro-only and Pro is off. */
-function currentTab() {
-  if (!state.tab) state.tab = readRememberedTab();
-  // Release 6.1: History, Budget and Computers folded into Now, Starting kit
-  // and Agent harnesses (page.js RETIRED_TABS).
-  if (Object.prototype.hasOwnProperty.call(RETIRED_TABS, state.tab)) state.tab = RETIRED_TABS[state.tab];
-  return activeTab(TAB_ITEMS, state.tab, isPro()) || 'now';
 }
 
 /** A save row's age in seconds, by this view's one clock. */
@@ -4399,18 +2737,6 @@ function prjCapture() {
     ? state.capture.data : null;
 }
 
-/** Is a raw machine id THIS computer? (from the setup check's install names) */
-/** This computer's friendly name, or null before GET /api/computers answers. */
-/** H1: each other computer's saves on GitHub not here yet, by its friendly
- *  name (the relay's lanes) — from this project's setup reading. */
-function prjSavesWaiting() {
-  const s = setupFor();
-  if (!s || !s.data) return [];
-  const names = prjComputerNames();
-  return physicalOf(s.data).filter((g) => !g.thisComputer && Array.isArray(g.waitingScopes) && g.waitingScopes.length)
-    .map((g) => ({ name: friendlyGroupName(g, names), count: g.waitingScopes.length }));
-}
-
 function prjHereName() {
   const n = prjComputerNames();
   return n && n.here ? n.here.name : null;
@@ -4418,8 +2744,8 @@ function prjHereName() {
 
 /**
  * v4.13.0 (N-10, CONTRACT §1.9) — THE SAVES WINDOW of the open project:
- * GET …/saves?days=7|30|all, read after the paint, once per (project, range,
- * newest save). Integrated: P1's route is the only source (the capture
+ * GET …/saves?days=7|30|all, read when a panel that shows saves opens (v4.23.0:
+ * the page itself draws none), once per (project, range, newest save). Integrated: P1's route is the only source (the capture
  * fallback P3 drew while the route 404'd is gone — it was never tested). A
  * re-read for a newer save keeps the last answer for the same project and
  * range on screen until it lands (no skeleton, no shift: e2e-projects R4).
@@ -4428,13 +2754,8 @@ const savesByKey = new Map();
 const lastSaves = new Map();
 const savesPairKey = () => [state.activeDomain, state.activeProject, prjDays()].join('\n');
 const SAVES_LIMIT = 500;
-/** The range on screen: Simple is always the week; Pro remembers its chip. */
-function prjDays() {
-  if (!isPro()) return 7;
-  return state.handoffDays === 30 || state.handoffDays === 'all' ? state.handoffDays : 7;
-}
-/** The panel's stretch: the day, unless Pro chose another. */
-const prjPanelDays = () => (isPro() && [7, 30, 'all'].includes(state.handoffDays) ? state.handoffDays : 1);
+/** The range Every save shows: the week, until another is pressed (this page's memory only). */
+const prjDays = () => (state.handoffDays === 30 || state.handoffDays === 'all' ? state.handoffDays : 7);
 function prjSavesKey(read) {
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
@@ -4459,8 +2780,7 @@ function maybeLoadSaves(token) {
     savesByKey.set(key, { loading: false, resp: got.resp || null, error: got.error || null });
     if (got.resp) lastSaves.set([d, p, days].join('\n'), got.resp);
     if (isCurrentMount(token) && state.activeDomain === d && state.activeProject === p) {
-      render(token, 'idle');
-      if (prjDrawerOpen && ['save', 'older', 'history'].includes(prjDrawerOpen.kind)) refreshPrjDrawer(token);
+      if (prjDrawerOpen && ['save', 'older', 'history', 'task'].includes(prjDrawerOpen.kind)) refreshPrjDrawer(token);
     }
   });
 }
@@ -4476,29 +2796,9 @@ function prjSavesError(read) {
   const got = savesByKey.get(prjSavesKey(read));
   return got && got.error ? got.error : null;
 }
-/** The timeline's options: the computers by their friendly names (C-1). */
-function prjTimelineOpts() {
-  return {
-    pro: isPro(), machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), machineWord: thisMachine(),
-    computerSub: (raw) => {
-      const c = computerOfMachineFor(raw);
-      // Fix round 2 (H1), kept: a newer save waiting on GitHub is said under its lane.
-      const w = c ? prjSavesWaiting().find((x) => x.name === c.name) : null;
-      if (w) return w.count === 1 ? '1 newer handoff waiting' : fmtCount(w.count) + ' newer handoffs waiting';
-      return c && c.lastBackupKnown && c.lastBackupAt ? AS_OF_BACKUP_WORD(fmtAge(c.lastBackupAt) || 'earlier') : '';
-    },
-  };
-}
-function computerOfMachineFor(raw) {
-  const names = prjComputerNames();
-  if (!names || !raw) return null;
-  return names.byMachine.get(raw) || null;
-}
-
 /**
- * THE SAVES THE DRAWER CAN OPEN, by press key: a timeline dot ("b3", or a
- * crowd "b3+b4"), an Older handoffs row ("o2"), an Every save row ("e17").
- * Rebuilt with every paint of the Handoffs tab (prjNowModel).
+ * THE SAVES A PANEL CAN OPEN, by press key: a row of Earlier work ("o0-2") or of
+ * Every save ("e17"). Rebuilt when one of those panels is drawn.
  */
 let prjSaveIndex = new Map();
 function prjSavesOfKey(key) {
@@ -4509,21 +2809,21 @@ function prjSavesOfKey(key) {
   }
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
-function prjIndexSaves(resp, timeline, older) {
+function prjIndexSaves(resp, older) {
   const idx = new Map();
-  if (timeline) for (const [k, b] of timeline.byKey) idx.set(k, b.saves);
   const r = savesOf(resp);
   if (r) r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).forEach((s, i) => idx.set('e' + i, [s]));
   for (const g of (older && older.groups) || []) for (const row of g.rows) idx.set(row.key, [row.save]);
   prjSaveIndex = idx;
 }
-
-/** v4.20.0: the panel's own dots, beside the rows of Every save and Earlier work. */
-function prjIndexPanel(t) {
-  if (!t) return;
-  for (const [k, b] of t.byKey) prjSaveIndex.set(k, b.saves);
-  const own = t.saves.filter((x) => t.byKey.has(x.key));
-  if (own.length) state.timelineLatestKey = own[own.length - 1].key;
+/** Earlier work, each row with the press key and the save behind it. */
+function prjOlder(resp) {
+  const older = resp ? olderHandoffsModel(resp, { machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), pro: true }) : { total: 0, groups: [] };
+  older.groups.forEach((g, gi) => g.rows.forEach((r, ri) => {
+    r.key = 'o' + gi + '-' + ri;
+    r.save = { at: r.at, stream: r.stream, machine: r.machine, kept: 'full', headline: r.title === g.who ? '' : r.title, label: g.who };
+  }));
+  return older;
 }
 
 /** ONE SAVE'S READ (CONTRACT §1.10), cached by its identity. */
@@ -4551,7 +2851,6 @@ function oneSaveOf(s) {
   if (!s) return null;
   return oneSaveCache.get(state.activeDomain + '\n' + state.activeProject + '\n' + saveSig(s)) || null;
 }
-
 
 
 function prjIsHere(raw) {
@@ -4674,169 +2973,134 @@ function prjMonoOf(newest, who, data) {
   return t ? monogram(t.id, t.label || who) : monogram(newest && newest.harness, who);
 }
 
-/** NEXT SESSION — the model for views/projects/page.js nowPanel (P7-1, P7-3, P7-6, P7-10). */
+/** The last handoff's card (page.js lastHandoffHtml): who, where, when, and its text once it is read. */
+function prjLast(newest, nd, cur) {
+  const at = (cur && cur.writtenAt) || (newest && newest.writtenAt) || null;
+  const who = (newest && (newest.harnessLabel || newest.harness)) || harnessOf(nd) || '';
+  const computer = nd && nd.machineIsThisMachine === true ? (prjHereName() || 'this ' + thisMachine())
+    : newest && newest.machine ? prjMachineName(newest.machine) : '';
+  const eff = effectiveSave(cur || newest);
+  return {
+    by: [who, computer, (eff && eff.at && shortAt(eff.at)) || (at && shortAt(at)) || formatAge(eff.seconds)].filter(Boolean).join(' · '),
+    text: cur ? splitHandoffPreamble(cur.text || '').body : null,
+    headline: (newest && newest.headline) || '',
+    md: renderMarkdown,
+    targetId: 'mem-ws-active',
+  };
+}
+
+/** An agent of this project that cannot connect on this computer: Setup's own red line, with its door (picture 2 of 2026-12-22). */
+function prjCantWork(data) {
+  let L = null;
+  try { L = setupLeftNow(); } catch { L = null; }
+  const mine = new Set(((data && data.tools) || []).filter((t) => t && toolInUse(t) !== false).map((t) => t.id));
+  return (L && L.known && Array.isArray(L.items) ? L.items : []).filter((i) => i && i.level === 'red' && i.kind === 'agent' && mine.has(String(i.key).replace(/^[a-z]+:/, '')))
+    .map((i) => { const row = leftRow(i); return { id: 'red:' + i.key, tool: String(i.key).replace(/^[a-z]+:/, ''), icon: 'harness', reason: row.title, detail: row.detail, fix: { label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(row.fix.door) } } }; });
+}
+
+/** A way this project's text travels that is broken (a token GitHub refused, a computer no longer kept in step): said on the page, with its door. */
+function prjWaysHtml() {
+  const t = prjTravel();
+  return (t && Array.isArray(t.lanes) ? t.lanes : []).filter((l) => l && l.state === 'broken').map((l) => {
+    const said = String((l.words && (l.words.simple || l.words.pro)) || (typeof l.words === 'string' ? l.words : '')).replace(/ · Fix in Setup$/, '');
+    return notice({ tone: 'attention', title: said || 'This project does not reach your other computers.', ...(l.fix ? { actions: [{ label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(l.fix) } }] } : {}) });
+  }).join('');
+}
+
+/** THE PAGE'S MODEL (page.js projectPage), everything below its header. */
 function prjNowModel(read) {
-  const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
+  const scopes = Array.isArray(read.scopes) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
   const nd = prjNewestDetail(newest);
   const d = state.detail;
   const cur = nd && nd.current && nd.current.present ? nd.current : null;
-  const readonly = !!(d && d.readonly) || !!(read && read.readonly);
-  const split0 = prjNowSplit(read);
+  const readonly = !!(d && d.readonly) || !!read.readonly;
   const onThis = (x) => !!x && x.domain === state.activeDomain && x.project === state.activeProject;
-  const deleteHtml = (!readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '')
-    + (onThis(state.wsDeleteOutcome)
-      ? '<div class="mem-wsdel-outcome" role="status"><span>' + escapeHtml(state.wsDeleteOutcome.text) + '</span>'
-        + '<button type="button" class="btn btn-ghost btn-xs" id="mem-ws-del-dismiss">Dismiss</button></div>'
-      : '');
-  const pro = isPro();
   const s = setupFor();
   const data = s && s.data;
   const word = thisMachine();
-  const lastOf = cur || newest || {};
   const m = {
-    pro,
-    notices: split0.rest.slice(),
-    // v4.18.0 (P13): a normalised ("noted") save's note lives in that save's reader (Pro), never on this tab.
-    hasSave: scopes.length > 0,
+    // v4.18.0 (P13): how a complete save was normalised is said in that save's panel, never here.
+    notices: prjNowSplit(read).rest.slice(),
     error: state.detailError && !nd ? state.detailError : null,
-    deleteHtml,
+    red: prjCantWork(data),
+    deleteHtml: (!readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '')
+      + (onThis(state.wsDeleteOutcome)
+        ? '<div class="mem-wsdel-outcome" role="status"><span>' + escapeHtml(state.wsDeleteOutcome.text) + '</span>'
+          + '<button type="button" class="btn btn-ghost btn-xs" id="mem-ws-del-dismiss">Dismiss</button></div>'
+        : ''),
+    waysHtml: prjWaysHtml(),
+    knowNotices: prjKnowNotices(read),
+    foot: prjFoot(data, s),
   };
-  // Audit M1 (never-hide): before the first save the needs-you items are
-  // drawn too — under the rail, whose pending step keeps the primary.
-  if (!m.hasSave) { m.rail = prjFirstRail(data); m.needs = prjNeeds(read); return m; }
   m.needs = prjNeeds(read);
-  // Owner Q2: "Folder not set" is a quiet line, not a need: out of the list and out of the count, its door stays.
+  m.snoozedHtml = prjSnoozedLineHtml();
+  // One thing said once: an agent that can't work is not a need of the amber list too.
+  const cant = new Set(m.red.map((x) => x.tool));
+  if (cant.size) m.needs = m.needs.filter((n) => !(n.tool && cant.has(n.tool) && classOfNeed(n, prjReasonWord(n, data)) === 'connect'));
+  if (s && s.error && !data) m.notices.push({ tone: 'info', title: 'Could not check this ' + word + '.', line: String(s.error) });
+  // Owner Q2: "Folder not set" is a quiet line, never a need: out of the list and out of the count, its door stays. Before the
+  // first save too, or the page counts a need that Setup, Home and the list do not.
   m.folderQuiet = m.needs.find((n) => n && n.rawId === 'folder') || null;
   if (m.folderQuiet) m.needs = m.needs.filter((n) => n !== m.folderQuiet);
-  m.snoozedHtml = prjSnoozedLineHtml();
-  // Changes to commit or push stop no session: Copy “continue” prompt stays the primary beside them (v4.21.1).
-  m.primary = primaryByState({ hasSave: true, needs: m.needs.filter((n) => n.cls !== 'commit').length });
-  const openIsNewest = !d || (newest && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
-  const eff = effectiveSave(cur || newest);
-  const who = (newest && (newest.harnessLabel || newest.harness)) || harnessOf(nd) || '';
-  const computer = nd && nd.machineIsThisMachine === true ? (prjHereName() || 'this ' + thisMachine())
-    : newest && newest.machine ? prjMachineName(newest.machine) : '';
-  if (cur) {
-    const split = splitHandoffPreamble(cur.text || '');
-    const c = noteCardModel(split.body);
-    m.note = {
-      by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
-      mono: prjMonoOf(newest, who, data),
-      title: (split && split.headline) || (newest && newest.headline) || (newest && newest.scope) || 'Handoff',
-      line: c.line,
-      counts: c.counts,
-      // H11 (fix round 2): no byte count on the note card (the drawer has it).
-      size: '',
-      targetId: openIsNewest ? 'mem-ws-active' : 'prj-note-open',
-    };
-  } else if (nd && nd.current && !nd.current.present) {
-    m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this name on this computer yet.' });
-  } else if (state.nowFailed && state.nowFailed.key === activeKey()) {
-    m.notices.push({ tone: 'error', title: 'The newest handoff could not be read.', line: state.nowFailed.error });
-  } else if (newest && (newest.headline || newest.scope)) {
-    // P7-12 / S5: the note's own read is still out — the card is drawn at
-    // once from the project read's index entry (headline, harness, age);
-    // its one line and counts fill in when the note lands.
-    m.note = {
-      by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
-      mono: prjMonoOf(newest, who, data),
-      title: newest.headline || newest.scope,
-      line: '',
-      counts: [],
-      size: '',
-      targetId: openIsNewest ? 'mem-ws-active' : 'prj-note-open',
-    };
-  } else {
-    m.noteWait = 'Reading the handoff…';
-  }
-  // v4.13.0 (§2): "Who can continue on this computer" — the chips under it
-  // are presses (each opens its harness's drawer).
-  m.picksLabel = WHO_CAN_CONTINUE;
-  // Audit m6: a reading kept on DISK (a relaunch) never draws a fresh-looking
-  // "Resumes" before the check answers: its ready picks say Checking….
-  m.picks = data ? harnessPicks(data, { machineWord: word, pro }).map((pk) => (s && s.keptAt && s.loading && pk.kind === 'ready' ? { ...pk, kind: 'working', word: 'Checking…' } : pk))
-    : (s && s.error ? [] : [{ id: 'checking', mono: '', name: 'This ' + word, kind: 'working', word: 'Checking…' }]);
-  if (s && s.error && !data) m.notices.push({ tone: 'info', title: 'Could not check this ' + word + '.', line: String(s.error) });
-  // v4.13.0 (N-10): the saves timeline is the tab's picture in BOTH modes.
-  const resp = prjSavesResp(read);
-  const days = prjDays();
-  const tm = resp ? handoffsTimeline(resp, prjTimelineOpts()) : null;
-  state.timelineLatestKey = tm ? tm.latestKey : null;
-  m.timeline = {
-    model: tm, days, width: relayWidthFor(typeof window !== 'undefined' ? window.innerWidth : NaN),
-    error: resp ? null : prjSavesError(read),
-    words: resp && !tm ? (days === 7 ? 'No save in the last 7 days.' : days === 30 ? 'No save in the last 30 days.' : 'No save yet.') : '',
-  };
-  const older = resp ? olderHandoffsModel(resp, { pro, machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName() }) : null;
-  if (older) older.groups.forEach((g, gi) => g.rows.forEach((r, ri) => {
-    r.key = 'o' + gi + '-' + ri;
-    r.save = { at: r.at, stream: r.stream, machine: r.machine, kept: 'full', headline: r.title === g.who ? '' : r.title, label: g.who };
-  }));
-  prjIndexSaves(resp, tm, older);
-  m.travel = prjTravel();
-  m.older = older ? { total: older.total, line: olderLine(older) } : null;
-  const sum = resp ? everySaveSum(resp.totals, { pro, days }) : '';
-  m.every = { line: sum || (resp && savesOf(resp) ? fmtCount(resp.saves.length) + ' save' + (resp.saves.length === 1 ? '' : 's') + ' in this range' + (resp.partial ? ' · at least' : '') : 'Reading the saves…') };
+  if (!scopes.length) { m.rail = prjFirstRail(data); return m; }
+  if (nd && nd.current && !nd.current.present) m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this name on this computer yet.' });
+  else if (state.nowFailed && state.nowFailed.key === activeKey()) m.notices.push({ tone: 'error', title: 'The newest handoff could not be read.', line: state.nowFailed.error });
+  m.last = newest ? prjLast(newest, nd, cur) : null;
+  if (m.last && !cur && (nd || (state.nowFailed && state.nowFailed.key === activeKey()))) m.last.text = '';
   return m;
 }
 
+/** Files in the documents folder that no list entry names: said where the documents stand. */
+function prjKnowNotices(read) {
+  const facts = foundationsFacts(read);
+  if (!facts || !facts.orphanFiles || !facts.orphanFiles.length || facts.manifestNewer) return [];
+  const n = facts.orphanFiles.length;
+  return [{ tone: 'info', title: n + ' file' + (n === 1 ? ' is' : 's are') + ' in the documents folder, but not in its list.',
+    line: facts.orphanFiles.slice(0, 3).join(', ') + ' — no agent is told of ' + (n === 1 ? 'it' : 'them') + '. A save that was interrupted leaves this behind.' }];
+}
 
-/** AGENT HARNESSES — the model for agentsPanel (P7-7, P7-11). */
+/** The two lines at the foot: which agent can continue here, and how much they read. */
+function prjFoot(data, s) {
+  const picks = data ? harnessPicks(data, { machineWord: thisMachine() }) : [];
+  const can = picks.filter((p) => p.kind === 'ready' && !(s && s.keptAt && s.loading)).length;
+  const ss = sessionStartFor();
+  const pic = ss && ss.data ? rdPictureModel({ ss: ss.data, settings: state.ctxSettings || null }) : null;
+  return {
+    canContinue: 'Which agent can continue here: ' + (!data ? (s && s.error ? 'not checked' : 'checking…') : s && s.keptAt && s.loading ? 'checking…' : picks.length ? fmtCount(can) + ' of ' + fmtCount(picks.length) : 'none yet'),
+    howMuch: 'How much they read: ' + (pic ? pic.share.replace('.0%', '%') + ' of their memory' : ss && ss.error ? 'not measured' : 'measuring…'),
+  };
+}
+
+
+/** WHICH AGENT CAN CONTINUE HERE — the model for agentsPanel, the panel behind the foot's first line. */
 function prjAgentsModel() {
   const s = setupFor();
   const data = s && s.data;
-  const pro = isPro();
   const word = thisMachine();
   const rest = [];
-  const items = data ? needsItems(data, { pro, machineWord: word, rest, hereName: prjHereName() }) : [];
+  const items = data ? needsItems(data, { pro: true, machineWord: word, rest, hereName: prjHereName() }) : [];
   const folderNeed = items.some((x) => x && x.id === 'folder');
   const conn = connectionNotice(prjCapture());
-  // v4.11 (D10): Pro marks the places each harness runs that were FOUND on
-  // this computer — from the shared, cached install status, read once (a
-  // paint never waits on it; it repaints when it lands).
-  let found = null;
-  if (pro) {
-    const cat = cachedCatalogue();
-    if (cat) found = Object.fromEntries(cat.map((e) => [e.id, Object.fromEntries((e.surfaces || []).map((x) => [x.id, x.detected === true ? true : x.detected === false ? false : null]))]));
-    else if (!state.prjCatalogueAsked) {
-      state.prjCatalogueAsked = true;
-      const tk = myMountToken;
-      loadCatalogue().then((r) => { if (r && r.ok && isCurrentMount(tk) && isPro()) render(tk); });
-    }
-  }
-  const tbl = data ? stepsTableModel(data, { machineWord: word, hereName: prjHereName(), pro, found, names: prjComputerNames() }) : null;
-  if (tbl) {
-    const crs = computerRows(data);
-    tbl.computers = tbl.computers.map((c) => ({ ...c, index: (crs.find((r) => r.name === c.name) || {}).index }));
-  }
   const files = data ? instructionFiles(data) : [];
   const domain = state.activeDomain;
   const project = state.activeProject;
-  const here = prjHereName();
   // v4.19.1 (F47): every state word with a fix is its own door into Setup (model.js, views/projects/doors.js).
-  const grid = data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null;
+  const grid = data ? harnessGrid(data, { machineWord: word, pro: true, names: prjComputerNames() }) : null;
   // F40: while the project is orchestrated, each row says whether it plans or builds, and where.
   const tr = prjTasksResp();
-  if (tr) {
-    const withRole = (r, id, ids) => { const w = roleWords(tr, id, ids); return w ? { ...r, sub: [w, r.sub].filter(Boolean).join(' · ') } : r; };
-    if (grid && Array.isArray(grid.rows)) { const ids = grid.rows.map((r) => r.id); grid.rows = grid.rows.map((r) => withRole(r, r.id, ids)); }
-    if (tbl) { const ids = tbl.rows.map((r) => r.tool); tbl.rows = tbl.rows.map((r) => withRole(r, r.tool, ids)); }
+  if (tr && grid && Array.isArray(grid.rows)) {
+    const ids = grid.rows.map((r) => r.id);
+    grid.rows = grid.rows.map((r) => { const w = roleWords(tr, r.id, ids); return w ? { ...r, sub: [w, r.sub].filter(Boolean).join(' · ') } : r; });
   }
-  const filesNeed = files.some((f) => f.kind === 'needs-you');
   const routes = prjRouteFacts();
   return {
-    pro,
     machineWord: word,
-    hereName: here,
-    table: tbl,
-    // v4.12.0 (a1/a2, C-14): the grid agent harness × computer (Simple; Pro draws the table instead).
+    hereName: prjHereName(),
     grid,
     routes: !!routes,
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word, readers: f.readers, door: stateFix(f.word, { domain, project, part: 'instructions' }), route: routes && routes[f.name] ? routeOf(f, routes[f.name]) : null })),
     folderNeed,
-    filesNeed,
-    // v4.21.0 (owner H4): the skills folders are on the tab in BOTH layouts (Instructions and skills).
     skills: data ? skillsFolders(data) : [],
     state: !s || (s.loading && !data) ? 'loading' : data ? 'ok' : 'error',
     checking: !!(s && s.loading),
@@ -4848,7 +3112,8 @@ function prjAgentsModel() {
 }
 
 /**
- * v4.17.0 (r2, contract §3.6): "How it travels" for the open project —
+ * v4.17.0 (r2, contract §3.6): the ways the open project travels, for the one thing the
+ * page says of them, a broken one (prjWaysHtml) —
  * GET /api/setup/connect/travel?project=<d>/<p>, read after the paint once per
  * project and again on `curator:setup-changed` / a finished Backup run (the
  * view never polls). null until it answers (nothing is drawn, never a guess).
@@ -4988,7 +3253,7 @@ function prjNeeds(read) {
   const data = s && s.data;
   const kit = prjKitNeeds(read);
   const now = read && Array.isArray(read.scopes) && read.scopes.length ? prjNowSplit(read).needs : [];
-  const items = needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit), hereName: prjHereName(), names: prjComputerNames() });
+  const items = needsItems(data || null, { pro: false, machineWord: thisMachine(), extra: now.concat(kit), hereName: prjHereName(), names: prjComputerNames() });
   const snoozedOut = [];
   if (typeof prjSnoozedNow !== 'undefined') prjSnoozedNow = snoozedOut;
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
@@ -5041,9 +3306,8 @@ function prjSnoozedLineHtml() {
 }
 
 /** What they read's needs-you items (both are attention in v4.x, with a press).
- *  v4.13.0: each press opens What they read's own drawer (the documents, or
- *  Change window or budget…); the start's size is read-model.js's picture,
- *  the same arithmetic the tab draws. */
+ *  Each press opens its panel (the documents, or Change window or budget…); the
+ *  start's size is read-model.js's picture, the same arithmetic its panel draws. */
 function prjKitNeeds(read) {
   const out = [];
   const readonly = !!(state.detail && state.detail.readonly) || !!(read && read.readonly);
@@ -5051,10 +3315,10 @@ function prjKitNeeds(read) {
   const budgetSentence = foundationsBudgetWarning(facts);
   if (budgetSentence) {
     out.push({ id: 'kit:docs-over', icon: 'markdown', reason: 'The always-read documents are over their budget.', detail: budgetSentence,
-      fix: readonly ? { label: 'Open What they read', attrs: { 'data-prj-act': 'tab-kit' } } : { label: 'Choose documents', attrs: { 'data-prj-act': 'documents-open' } } });
+      fix: readonly ? { label: 'See the documents', attrs: { 'data-prj-act': 'documents-open' } } : { label: 'Choose documents', attrs: { 'data-prj-act': 'documents-open' } } });
   }
   const ss = sessionStartFor();
-  const pic = ss && ss.data ? rdPictureModel({ ss: ss.data, settings: state.ctxSettings || null, pro: isPro() }) : null;
+  const pic = ss && ss.data ? rdPictureModel({ ss: ss.data, settings: state.ctxSettings || null }) : null;
   if (pic && pic.overLine) {
     out.push({ id: 'kit:over', icon: 'clock', reason: pic.overLine, detail: pic.shareLine,
       fix: { label: 'Change window or budget', attrs: { 'data-prj-act': 'budget-open' } } });
@@ -5062,67 +3326,26 @@ function prjKitNeeds(read) {
   return out;
 }
 
-/** The selected tab's panel. A tab that cannot be drawn is a neutral line in
- *  its place, never the whole page's error card. */
-function prjPanelHtml(tab, read) {
-  try { return prjPanelHtmlOf(tab, read); } catch (err) {
-    console.warn('[projects] the tab could not be drawn', err);
-    return notice({ tone: 'error', title: 'Could not draw this tab.', line: String((err && err.message) || err || '') });
-  }
-}
-function prjPanelHtmlOf(tab, read) {
-  if (state.detailError && !read) {
-    return notice({ tone: 'error', title: 'Could not read this project’s context.', line: state.detailError });
-  }
-  // P7-12: a tab with no data yet is its skeleton, in its final shape.
-  if (typeof loadPrjSnoozes === 'function') loadPrjSnoozes(myMountToken);
-  if (tab === 'agents') return agentsPanel(prjAgentsModel());
-  // v4.13.0: What they read is the mounted tab's slot (it reads for itself).
-  if (tab === 'kit') return prjKitSlotHtml(read);
-  if (!read) return loadingPanel('Reading this project…', 'now');
-  // v4.18.0 (§7): orchestration on → Tasks (Simple) / the Board (Pro), one model.
-  const tr = prjTasksResp();
-  if (tr) {
-    const e = tasksStore.get(state.activeDomain, state.activeProject);
-    const tm = prjTasksModel(tr);
-    const now = prjNowModel(read);
-    const input = prjPanelInput(tr, tm);
-    const past = !!input.past;
-    const saves = { saves: past ? planHistory.saves(state.activeDomain, state.activeProject, prjStamp(tr)) : prjSavesResp(read), days: past ? 7 : prjPanelDays(), machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), keptFrom: input.keptFrom,
-      width: prjPanelWidth(), error: prjSavesError(read) };
-    saves.model = panelTimeline(prjPanelNow(tr, tm), saves);
-    prjIndexPanel(saves.model);
-    return nowPanel({ ...now, tasks: tm, panel: input, panelSaves: saves, tasksError: e && e.error ? e.error : null, ...(past ? { deleteHtml: '', folderQuiet: null } : {}) });
-  }
-  return nowPanel(prjNowModel(read));
-}
-
-// ═══ WHAT THEY READ — the seam (v4.13.0, integrator) ══════════════════════
+// ═══ WHAT THEY KNOW AT THE START — the seam (v4.13.0; on the page since v4.23.0) ═══
 //
-// The kit tab is ONE element this view never draws into: a slot marked
-// `data-morph-owned`, so a patched paint of the page (shared/morph.js) leaves
-// the mounted tab's nodes alone — focus, a selected row and an open drawer
-// survive every poll. The tab is mounted once per (mount, project) while its
-// slot is on screen, and destroyed when the slot goes (another tab, another
-// project, the view left). Two notices this view knows and the tab does not
-// stay above the slot: the documents folder's files with no manifest entry,
-// and the measurement's own notes.
+// The tiles are ONE element this view never draws into: a slot marked `data-morph-owned`, so a
+// patched paint of the page (shared/morph.js) leaves the mounted tiles alone — focus and a pressed
+// tile survive every poll. They are mounted once per (mount, project) and destroyed with the slot
+// (another project, an earlier moment, the view left). Their readings are this view's own, handed
+// in after each paint (prjSeedKnow), so opening a project asks for nothing twice.
 let rdMount = null;
 
-function prjKitSlotHtml(read) {
-  const facts = read ? foundationsFacts(read) : null;
+/** This view's readings, for the tiles and the panels behind them. */
+function prjSeedKnow() {
+  if (!rdMount) return;
   const ss = sessionStartFor();
-  const list = [];
-  if (facts && facts.orphanFiles && facts.orphanFiles.length && !facts.manifestNewer) {
-    list.push({ tone: 'attention', title: facts.orphanFiles.length + ' file' + (facts.orphanFiles.length === 1 ? ' is' : 's are') + ' in the documents folder with no manifest entry.',
-      line: facts.orphanFiles.slice(0, 3).join(', ') + ' — the manifest is written last, so a save that was interrupted leaves the document behind rather than an entry pointing at nothing.' });
-  }
-  list.push(...routeNoteNotices(ss && ss.data && ss.data.notes));
-  return '<div class="prj-stack" data-prj-section="kit">' + list.map((n) => notice(n)).join('')
-    + '<div class="rd-slot" id="rd-slot" data-morph-owned=""></div></div>';
+  const tr = prjTasksResp();
+  const spec = tr ? tr.spec || {} : null;
+  rdMount.api.seed({ read: state.projectRead, ss: ss && ss.data, ssError: ss && ss.error, receivedAt: ss && ss.at, settings: state.ctxSettings || null,
+    plan: tr ? { version: spec.present === true ? (Number.isInteger(spec.version) ? spec.version : 0) : null, tasks: spec.present === true && Number.isInteger(spec.version) ? (tr.tasks || []).filter((t) => t && t.state !== 'canceled').length : null } : null,
+    notices: routeNoteNotices(ss && ss.data && ss.data.notes) });
 }
-
-/** Mount (or re-seat) What they read in its slot; destroy it when the slot is gone. */
+/** Mount (or re-seat) the tiles in their slot; destroy them when the slot is gone. */
 function prjMountWhatTheyRead(token) {
   if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
   const slot = document.getElementById('rd-slot');
@@ -5139,8 +3362,10 @@ function prjMountWhatTheyRead(token) {
     const api = mountWhatTheyRead(host, {
       domain, project, token,
       readonly: !!(state.detail && state.detail.readonly) || !!(read && read.readonly),
-      openReader, isCurrentReader, isCurrentMount, showToast, isPro, onProChange,
-      // A write on the tab (the brief, a document, a brain) is also this
+      openReader, isCurrentReader, isCurrentMount, showToast,
+      openPlan: (back) => showPrjDrawer({ kind: 'spec', back }, myMountToken),
+      onSettings: (x) => { state.ctxSettings = x; },
+      // A write there (the brief, a document, a brain) is also this
       // view's news: its own copy of the project read is forgotten and read again.
       onWrite: () => {
         forgetProject(domain, project);
@@ -5152,9 +3377,11 @@ function prjMountWhatTheyRead(token) {
     // state() through it (scripts/e2e-what-they-read.mjs), nothing else does.
     host.__whatTheyRead = api;
     rdMount = { key, host, api };
+    prjSeedKnow();
     return;
   }
   if (slot.firstChild !== rdMount.host || slot.childNodes.length !== 1) slot.replaceChildren(rdMount.host);
+  prjSeedKnow();
 }
 
 function prjUnmountWhatTheyRead() {
@@ -5165,14 +3392,12 @@ function prjUnmountWhatTheyRead() {
   if (m.host && m.host.parentNode) m.host.parentNode.removeChild(m.host);
 }
 
-/** Open one of What they read's drawers (a needs-you row's press): the tab first, then the drawer. */
+/** Open one of the panels behind the tiles, or the reading figures (the foot's line, a needs-you row's press). */
 function prjOpenKit(kind, token) {
-  if (state.tab !== 'kit') { state.tab = 'kit'; rememberTab('kit'); render(token); }
   prjMountWhatTheyRead(token);
   if (rdMount && rdMount.api && typeof rdMount.api.open === 'function') rdMount.api.open(kind);
 }
 
-/** The whole project page (round 3: the tabbed page, P7-5). */
 /** How long a check over a reading we already have runs before "Checking…" shows (P7-12). */
 const PRJ_QUIET_CHECK_MS = 400;
 /** Is the header's "Checking…" shown? Only with nothing to draw yet, or when
@@ -5186,89 +3411,62 @@ function prjCheckingShown(s, now = Date.now()) {
 
 function renderProjectsPage() {
   const read = state.projectRead;
-  const tab = currentTab();
-  const pro = isPro();
-  const rows = prjHarnessRows();
   const s = setupFor();
-  let needs = [];
-  if (read) {
-    try { needs = prjNeeds(read); } catch (err) { needs = []; console.warn('[projects] the needs-you list could not be drawn', err); }
-    // Owner Q2: once something was saved, "Folder not set" is a quiet line of the page, not one of the rows counted here.
-    if (Array.isArray(read.scopes) && read.scopes.length) needs = needs.filter((n) => !(n && n.rawId === 'folder'));
-  }
   const domain = String(state.activeDomain || '');
   const project = String(state.activeProject || '');
-  let panel = renderCopyOutcome() + prjPanelHtml(tab, read);
-  // P7-10: ONE primary per view. On Next session the view's primary is the
-  // first fix, else Copy "continue" prompt, else the pending step; an open
-  // flow's own primary (Save brief) keeps it only where nothing else holds one.
-  panel = stepDownPrimaries(panel, 1);
-  // v4.18.0 (Q3): while orchestration is on, the first tab reads "Tasks" and
-  // the header says who plans and who builds; its ◆ counts the tasks' needs too.
   const tr = prjTasksResp();
-  let taskNeedN = 0;
-  if (tr) { try { taskNeedN = prjTasksModel(tr).needs.length; } catch { taskNeedN = 0; } }
-  return renderProjectsPageHtml({
-    pro,
-    tab,
-    tasksOn: !!tr,
-    title: project,
+  if (typeof loadPrjSnoozes === 'function') loadPrjSnoozes(myMountToken);
+  const m = {
+    title: project, domain, project,
     menuHtml: projectMenu({ domain, project, place: 'page' }),
+    // v4.18.0 (Q3): while orchestration is on, the header says who plans and who builds.
     sentence: tr ? (tasksSentence(tr) || (read ? prjSentence(read) : '')) : read ? prjSentence(read) : '',
     checking: prjCheckingShown(s),
     asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',
     machineWord: thisMachine(),
-    // v4.17.0 gate (bug 5): the Handoffs ◆ is the project's ONE mark
-    // (shared/project-mark.js, the sidebar's own answer for the open project):
-    // a project waiting for its first handoff carries no ◆, a need of another
-    // class rule (Skills old, idle) is not counted — the list below still says each.
-    // The amber figure is the rows DRAWN under Needs you (the page's and the Tasks tab's own), nothing else; a lone optional update is the quiet 1.
-    needs: taskNeedN ? needs.length + taskNeedN : prjOpenNeedCount(needs),
-    needsQuiet: taskNeedN === 0 && prjOpenNeedQuiet(needs) === true,
-    // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
-    // Its place is kept while the reading is out: the tabs under it never move under a press.
-    subline: thisComputerLineHtml(computersRead, 'prj', true) || THIS_COMPUTER_PLACE,
     reading: !read,
-    domain, project,
-    counts: { harnesses: rows ? rows.length : undefined },
-    panelHtml: panel,
-    // Gate final #4: the footer says WHAT the folder is — this project's
-    // notes, kept with its domain — never a bare `state/` path in Simple (it
-    // read as "my project is filed inside that domain?"); Pro adds the path.
-    quietPath: domain && project ? (pro
-      ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · this project’s handoffs, plain markdown in your knowledge folder'
-      : 'This project’s handoffs · kept with the ' + ((read && typeof read.domainName === 'string' && read.domainName.trim() && read.domain === domain) ? read.domainName : domain) + ' domain, plain markdown in your knowledge folder') : '',
-  });
+    outcomeHtml: renderCopyOutcome(),
+    error: state.detailError && !read ? state.detailError : null,
+  };
+  if (read) {
+    Object.assign(m, prjNowModel(read));
+    if (tr) {
+      const e = tasksStore.get(state.activeDomain, state.activeProject);
+      m.tasks = prjTasksModel(tr);
+      m.panel = { ...prjPanelInput(tr, m.tasks), cantWork: new Set(m.red.map((x) => x.tool)) };
+      m.tasksError = e && e.error ? e.error : null;
+      if (m.red.length && m.sentence) m.sentence += ' ' + (m.red.length === 1 ? 'One' : fmtCount(m.red.length)) + ' can’t work.';
+    }
+  }
+  return projectPage(m);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// THE DRAWERS (P7-13: one pattern — kicker, title + ⓘ, marker + one line,
-// a step rail where there are steps, grouped sections with route labels,
-// one action per line, a short note, the footer)
-// ═══════════════════════════════════════════════════════════════════════════
 
 /** Which page drawer is open (repainted with the page), or null. */
 let prjDrawerOpen = null;
 
 /** One agent harness's drawer (P7-13, mockup e1). */
-function harnessDrawer(toolId) {
+function harnessDrawer(toolId, w = {}) {
   const s = setupFor();
   const data = s && s.data;
   const t = data && (data.tools || []).find((x) => x && x.id === toolId);
   if (!t) return null;
   const word = thisMachine();
-  const pro = isPro();
-  // The words and states: model.js harnessDrawerModel (one place, both modes).
-  const dm = harnessDrawerModel(t, data, { machineWord: word, pro, hereName: prjHereName() });
+  // The words and states: model.js harnessDrawerModel.
+  const dm = harnessDrawerModel(t, data, { machineWord: word, pro: true, hereName: prjHereName() });
   const cap = prjCapture();
   const t7 = cap && cap.savesByTool && Array.isArray(cap.savesByTool.tools) ? cap.savesByTool.tools.find((x) => x && x.id === toolId) : null;
-  const old = toolReaderContent(data, toolId, { pro, word });
-  const facts = pro ? [
+  // Where it runs, and which of those places were found here (read once, after the drawer is drawn).
+  const found = cachedCatalogue();
+  const runs = runsInWords(surfacesOf(t, found ? Object.fromEntries(found.map((e) => [e.id, Object.fromEntries((e.surfaces || []).map((x) => [x.id, typeof x.detected === 'boolean' ? x.detected : null]))])) : null), { pro: true });
+  if (!found && !state.prjCatalogueAsked) { state.prjCatalogueAsked = true; const tk = myMountToken; loadCatalogue().then((r) => { if (r && r.ok && isCurrentMount(tk)) refreshPrjDrawer(tk); }).catch(() => {}); }
+  const facts = [
+    ...(runs ? [{ k: 'Runs in', v: runs.replace(/^Runs in /, '') }] : []),
     { k: 'Project folder', v: data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : 'not set' },
     { k: 'Saves · 7 days', v: t7 && Number.isInteger(t7.events) ? (cap.savesByTool.lowerBound ? 'at least ' : '') + fmtCount(t7.events) : '—' },
     { k: 'Hooks', v: 'optional · ' + hooksWordOf(t) },
     { k: 'Instruction file', v: effectiveFileOf(t) },
-  ] : null;
+  ];
   // v4.17.0 (A8): the drawer is read-only detail; "What Setup read, in full"
   // (the old setup step with its presses) left with the doing, into Setup.
   const body = harnessDrawerBody({ ...dm, facts, word });
@@ -5285,7 +3483,7 @@ function harnessDrawer(toolId) {
       // v4.17.0 (A8): "I use it" and "Remove from this computer's list" moved
       // into Setup › Connect › the harness; the drawer keeps what only reads.
       // v4.19.0 (12b, 12c): with nothing missing, the one press opens the project in it (the primary until it started once).
-      end: (dm.inPlace ? [{ kind: dm.inPlace.start ? 'primary' : 'secondary', label: 'Open this project in ' + dm.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': toolId } }]
+      end: backBtn(w).concat(dm.inPlace ? [{ kind: dm.inPlace.start ? 'primary' : 'secondary', label: 'Open this project in ' + dm.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': toolId } }]
         : repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : []),
     },
     returnFocusTo: 'mem-setup-tool-' + toolId,
@@ -5293,13 +3491,12 @@ function harnessDrawer(toolId) {
 }
 
 /** The project's instructions drawer (P7-8 / P7-14, mockup e2). */
-function instructionsDrawer() {
+function instructionsDrawer(w = {}) {
   const s = setupFor();
   const data = s && s.data;
   if (!data) return null;
   const files = instructionFiles(data);
   if (!files.length) return null;
-  const pro = isPro();
   const old = files.find((f) => f.kind === 'needs-you') || null;
   const repo = data.repo && data.repo.exists !== false && (data.repo.display || data.repo.path) ? { display: data.repo.display || data.repo.path } : null;
   const there = files.filter((f) => f.present).map((f) => f.name);
@@ -5310,9 +3507,9 @@ function instructionsDrawer() {
     marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions', door: projectTarget(state.activeDomain, state.activeProject, 'instructions') } : repo ? { kind: 'ready', word: 'Up to date' }
       : { kind: 'needs-you', word: 'Folder not set', door: projectTarget(state.activeDomain, state.activeProject, 'folder'), said: noFolder },
     line: repo ? instructionsCountLine(files) : noFolder,
-    body: instructionsDrawerBody({ pro, files, folder: repo, knownCopies: data.knownCopies, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
+    body: instructionsDrawerBody({ files, folder: repo, knownCopies: data.knownCopies, domain: state.activeDomain, hereName: prjHereName(), folderNeed: !(data.projectUse && data.projectUse.inUse === false) }),
     // v4.17.0 (A8): read-only; the state above is the door when a file or the folder needs you (v4.19.1).
-    footer: { end: (repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : []) },
+    footer: { end: backBtn(w).concat(repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : []) },
     returnFocusTo: 'prj-agents-instructions',
   });
 }
@@ -5341,9 +3538,8 @@ function noteDrawer(w = {}) {
     body: noteDrawerBody({
       who: who || 'An agent harness', mono: prjMonoOf(newest, who, (setupFor() || {}).data), where: computer, when: formatAge(eff.seconds), text: split ? split.body : '', waiting: !cur, md: renderMarkdown, whole: w.whole === true,
       earlier: earlierN > 0 ? fmtCount(earlierN) + ' earlier save' + (earlierN === 1 ? '' : 's') + ' from ' + who + ' in' : '',
-      // v4.18.0 (P13): how the save was normalised — Pro only, one quiet line, here and nowhere else.
-      pro: isPro(),
-      savedNote: savedNotedLine((cur || newest).lastSaveKind || null, (cur || newest).lastSaveNotes, isPro()),
+      // v4.18.0 (P13): how the save was normalised, one quiet line, here and nowhere else.
+      savedNote: savedNotedLine((cur || newest).lastSaveKind || null, (cur || newest).lastSaveNotes, true),
       deleteHtml: !readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '',
     }),
     footer: {
@@ -5378,7 +3574,10 @@ function taskDrawer(id, whole) {
   }
   // Its earlier saves, from the saves the page already has; a finished task's way asks for every save, once.
   const all = done ? savesOf(planHistory.saves(state.activeDomain, state.activeProject, prjStamp(tr))) : null;
-  const r = savesOf(prjSavesResp(state.projectRead));
+  maybeLoadSaves(myMountToken);
+  const resp = prjSavesResp(state.projectRead);
+  const r = savesOf(resp);
+  prjIndexSaves(resp, null);
   const saves = r ? r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
   const nameOf = (ref) => refName(ref, tr, m);
   let way = null; let trail = { trail: [], startedAt: null };
@@ -5389,7 +3588,7 @@ function taskDrawer(id, whole) {
     const w = taskWay(past ? { ...t, teamReport: null } : t, { saves: src ? src.saves : [], mergedAt, nameOf, partial: !!(src && src.partial) || !all, ...(past ? { until: Date.parse(past.at) } : {}) });
     way = { ...w, note: all ? w.note : 'Reading every save…', took: past ? '' : tookWords(t, { saves: src ? src.saves : [], mergedAt }) };
   } else trail = taskTrail(saves, t, { nameOf, skipAt: h ? h.saved : null, key: (s) => 'e' + saves.indexOf(s), mono: (s) => monogram(s.harnessId, saveWho(s)), when: (s) => fmtAge(s.at) || '' });
-  const parts = taskDrawerParts(m, id, { pro: isPro(), resp: tr, handoff, md: renderMarkdown, whole: whole === true, trail: trail.trail, startedAt: trail.startedAt, way, past });
+  const parts = taskDrawerParts(m, id, { resp: tr, handoff, md: renderMarkdown, whole: whole === true, trail: trail.trail, startedAt: trail.startedAt, way, past });
   if (!parts) return null;
   const dom = String(id).replace(/[^A-Za-z0-9_-]/g, '-');
   return drawerContent({ kicker: parts.kicker, brain: 'agents', title: parts.title, marker: parts.marker, line: parts.line, pager,
@@ -5403,19 +3602,20 @@ function planDrawer() {
   if (!tr) return null;
   const m = prjTasksModel(tr);
   const b = planDrawerBody(m, { md: renderMarkdown, now: Date.now() });
-  return drawerContent({ kicker: 'plan', brain: 'agents', title: b.title, line: b.line, body: b.body, footer: { end: wholePlanBtn(m.spec, isPro()) }, returnFocusTo: 'prj-goal' });
+  return drawerContent({ kicker: 'plan', brain: 'agents', title: b.title, line: b.line, body: b.body, footer: { end: wholePlanBtn(m.spec) }, returnFocusTo: 'prj-goal' });
 }
-/** v4.21.1 (P9): the whole plan (SPEC.md), read only: the reader the Plan row of What they read opens. */
+/** v4.21.1 (P9): the whole plan (SPEC.md), read only: opened from the Plan tile and from the goal's panel. */
 function planTextDrawer() {
   const tr = prjTasksResp();
   if (!tr) return null;
   const p = planHistory.text(state.activeDomain, state.activeProject, String((tr.spec && tr.spec.sha256) || ''));
-  return drawerContent({ brain: 'agents', ...planReader(p, { pro: isPro(), now: Date.now(), md: renderMarkdown }), returnFocusTo: 'prj-spec' });
+  return drawerContent({ brain: 'agents', ...planReader(p, { now: Date.now(), md: renderMarkdown }), returnFocusTo: 'rd-row-plan' });
 }
-/** v4.20.0: how this project travels, the whole picture behind the time line's one line. */
-function travelDrawer() {
-  const t = prjTravel();
-  return t ? drawerContent({ kicker: 'how it travels', brain: 'agents', title: 'How this project travels', body: travelHtml(t, { pro: isPro() }), returnFocusTo: 'prj-travel-open' }) : null;
+/** Which agent can continue here: the agent harnesses on this and the other computers, and what they read here. */
+function agentsDrawer() {
+  return drawerContent({ kicker: 'agent harnesses', brain: 'agents', title: 'Which agent can continue here',
+    infoHtml: kitInfoTip({ id: 'prj-harness-info', key: 'projects.harness' }),
+    line: 'An agent harness is the app an AI agent runs in.', body: agentsPanel(prjAgentsModel()), returnFocusTo: 'prj-open-agents' });
 }
 
 /** v4.19.0: what somebody asks of this person, who plans, a change by the wrong person (pictures 07b, 08c). */
@@ -5453,24 +3653,29 @@ function taskPress(act, b) {
 /** The press that deletes a handoff and its journal (the v3.75.0 act, typed confirm). */
 const DELETE_HANDOFF = 'Delete this handoff and its Save history…';
 
-/** v4.13.0 — EVERY SAVE: one row per save in the range, each opening it. */
+/** EVERY SAVE: one row per save in the range, each opening it; the way to earlier work; where the files are. */
 function historyDrawer() {
   const read = state.projectRead;
   if (!read) return null;
+  maybeLoadSaves(myMountToken);
   const resp = prjSavesResp(read);
   const r = savesOf(resp);
-  const pro = isPro();
+  const older = prjOlder(resp);
+  prjIndexSaves(resp, older);
   const list = r ? r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
-  const rows = list.map((s, i) => ({ key: 'e' + i, when: fullDate(s.at), sort: Date.parse(s.at) || null, who: saveWho(s),
+  const rows = list.map((s, i) => ({ key: 'e' + i, when: fullDate(s.at).replace(/(\w) (?=\w)/g, '$1\u00a0'), sort: Date.parse(s.at) || null, who: saveWho(s),
     computer: prjIsHere(s.machine) ? (prjHereName() || 'this ' + thisMachine()) : prjMachineName(s.machine),
-    headline: s.headline || '', kept: s.kept, name: pro ? s.stream : '' }));
+    headline: s.headline || '', kept: s.kept, name: s.stream !== s.harnessId ? s.stream : '' }));
   const days = prjDays();
+  const error = prjSavesError(read);
+  const domain = String(state.activeDomain || '');
   return drawerContent({
     kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: EVERY_SAVE,
     infoHtml: kitInfoTip({ id: 'prj-dr-history-info', key: 'context.overview' }),
     line: (days === 'all' ? 'All saves' : 'The last ' + days + ' days') + ' · newest first',
-    body: everySaveDrawerBody({ pro, sum: resp ? everySaveSum(resp.totals, { pro, days }) : '', rows,
-      words: !r ? 'Reading the saves…' : r.partial ? 'At least: only the newest saves were read — there may be more.' : '' }),
+    body: everySaveDrawerBody({ days, sum: resp ? everySaveSum(resp.totals, { pro: true, days }) : '', older: older.total ? { total: older.total, line: olderLine(older) } : null, rows,
+      words: !r ? (error ? 'The saves could not be read. ' + error : 'Reading the saves…') : r.partial ? 'At least: only the newest saves were read — there may be more.' : '',
+      path: domain ? domain + '/state/' + (state.activeProject === domain ? '' : state.activeProject + '/') : '' }),
     returnFocusTo: 'prj-history-open',
   });
 }
@@ -5484,7 +3689,7 @@ function saveDrawer(w) {
   const s = list[pick];
   const one = oneSaveOf(s);
   if (!one) maybeLoadOneSave(s, myMountToken);
-  const opts = { machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), pro: isPro() };
+  const opts = { machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), pro: true };
   const m = saveDrawerModel(one && one.ok && one.headline && !s.headline ? { ...s, headline: one.headline } : s, list, one, opts);
   if (m.text !== null) {
     const split = splitHandoffPreamble(m.text);
@@ -5494,8 +3699,8 @@ function saveDrawer(w) {
   m.whole = w.whole === true;
   const read = state.projectRead;
   const readonly = !!(read && read.readonly);
-  const latestKey = state.timelineLatestKey;
-  const isLatest = latestKey && String(w.key).split('+').includes(latestKey) && pick === 0;
+  const all = savesOf(prjSavesResp(read));
+  const isLatest = !!all && s.kept === 'full' && !all.saves.some((x) => Date.parse(x.at) > Date.parse(s.at));
   return drawerContent({
     kicker: 'Agents’ brain · ' + (state.activeProject || '') + ' · a save', brain: 'agents',
     title: m.title,
@@ -5503,27 +3708,28 @@ function saveDrawer(w) {
     body: saveDrawerBody(m),
     footer: {
       start: m.kept === 'full' && !readonly && s.stream && !prjPanel().at ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
-      end: isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
-        : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }],
+      end: backBtn(w).concat(isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
+        : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }]),
     },
-    returnFocusTo: 'prj-save-' + String(w.key).split('+')[0],
+    returnFocusTo: 'prj-history-open',
   });
 }
 
 /** v4.13.0 (N-10) — OLDER HANDOFFS, grouped by agent harness. */
-function olderDrawer() {
+function olderDrawer(w = {}) {
   const read = state.projectRead;
   if (!read) return null;
+  maybeLoadSaves(myMountToken);
   const resp = prjSavesResp(read);
-  const pro = isPro();
-  const older = resp ? olderHandoffsModel(resp, { pro, machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName() }) : { total: 0, groups: [] };
-  older.groups.forEach((g, gi) => g.rows.forEach((r, ri) => { r.key = 'o' + gi + '-' + ri; }));
+  const older = prjOlder(resp);
+  prjIndexSaves(resp, older);
   return drawerContent({
     kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: EARLIER_WORK + ' (' + fmtCount(older.total) + ')',
     infoHtml: kitInfoTip({ id: 'prj-dr-older-info', key: 'context.memory' }),
     line: 'The latest handoff of earlier work, by agent harness',
     body: resp ? olderDrawerBody(older) : '<p class="prj-wait" aria-busy="true">Reading the saves…</p>',
-    returnFocusTo: 'prj-older-open',
+    footer: { end: backBtn(w) },
+    returnFocusTo: 'prj-history-open',
   });
 }
 
@@ -5538,16 +3744,20 @@ function prjDrawerBack(which, own) {
   return own || null;
 }
 
+/** A panel opened from another one (a harness from the list of them, a save from Every save) leads back to it. */
+const backBtn = (w) => (w && w.from ? [{ kind: 'secondary', label: 'Back', attrs: { 'data-prj-act': 'panel-back' } }] : []);
+
 /** The drawer content for a `which`. */
 function prjDrawerContent(w) {
-  return w.kind === 'harness' ? harnessDrawer(w.key)
-    : w.kind === 'instructions' ? instructionsDrawer()
+  return w.kind === 'harness' ? harnessDrawer(w.key, w)
+    : w.kind === 'agents' ? agentsDrawer()
+    : w.kind === 'instructions' ? instructionsDrawer(w)
         : w.kind === 'note' ? noteDrawer(w)
           : w.kind === 'history' ? historyDrawer()
             : w.kind === 'save' ? saveDrawer(w)
-              : w.kind === 'older' ? olderDrawer()
+              : w.kind === 'older' ? olderDrawer(w)
                 : w.kind === 'task' ? taskDrawer(w.key, w.whole)
-                  : w.kind === 'goal' ? planDrawer() : w.kind === 'spec' ? planTextDrawer() : w.kind === 'travel' ? travelDrawer()
+                  : w.kind === 'goal' ? planDrawer() : w.kind === 'spec' ? planTextDrawer()
                   : TEAM_DRAWERS.includes(w.kind) ? teamDrawer(w) : null;
 }
 
@@ -5569,17 +3779,17 @@ function showPrjDrawer(which, token) {
   const back = prjDrawerBack(which, content.returnFocusTo);
   if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, whole: which.whole === true, back: back || null, epoch, lastBody: prjDrawerSig(content) };
-  prjMarkPressedDot();
-  if (which.kind === 'harness') setupReader = { kind: 'tool', key: which.key, epoch };
+  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, whole: which.whole === true, from: which.from || null, back: back || null, epoch, lastBody: prjDrawerSig(content) };
   const root = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('reader-root') : null;
   if (!root) return;
   bindSetup(root, token);
   wireRows(root, (id) => {
     const s = String(id || '');
     if (s.startsWith('file:')) openSetupFileReader(s.slice(5), token).catch((err) => reportAsyncMountFailure(token, err));
-    else if (s.startsWith('note:')) { const p = prjPairOf(s); openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err)); }
-    else if (s.startsWith('older:')) showPrjDrawer({ kind: 'save', key: s.slice(6), pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s.startsWith('older:')) showPrjDrawer({ kind: 'save', key: s.slice(6), pick: 0, from: prjDrawerOpen && prjDrawerOpen.kind === 'older' ? 'older' : null, back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s === 'older') showPrjDrawer({ kind: 'older', from: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s.startsWith('harness:')) showPrjDrawer({ kind: 'harness', key: s.slice(8), from: 'agents', back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (s.startsWith('instructions:')) showPrjDrawer({ kind: 'instructions', from: 'agents', back: prjDrawerOpen && prjDrawerOpen.back }, token);
   });
   // v4.20.0: ‹ and › through the tasks of the filter; focus stays on the arrow (its end: on the other one).
   root.querySelectorAll('[data-task-step]').forEach((b) => b.addEventListener('click', () => {
@@ -5592,20 +3802,25 @@ function showPrjDrawer(which, token) {
     const again = [b.id, b.id === 'kit-drawer-next' ? 'kit-drawer-prev' : 'kit-drawer-next'].map((x) => document.getElementById(x)).find((x) => x && !x.disabled);
     if (again) again.focus();
   }));
-  // v4.13.0 (m5): one of the dot's saves → that save, in the same drawer.
+  // Every save's range: 7 days · 30 days · All; focus stays on the chip.
+  root.querySelectorAll('[data-kit-filter^="range-"]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.getAttribute('data-kit-filter');
+    state.handoffDays = id === 'range-all' ? 'all' : Number(id.slice(6));
+    showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    const again = document.querySelector('#reader-root [data-kit-filter="' + id + '"]');
+    if (again) again.focus();
+  }));
+  // v4.13.0 (m5): one of several saves → that save, in the same drawer.
   root.querySelectorAll('[data-save-pick]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.getAttribute('data-save-pick'));
     if (!prjDrawerOpen || prjDrawerOpen.kind !== 'save' || !Number.isInteger(i)) return;
-    showPrjDrawer({ kind: 'save', key: prjDrawerOpen.key, pick: i, back: prjDrawerOpen.back }, token);
+    showPrjDrawer({ kind: 'save', key: prjDrawerOpen.key, pick: i, from: prjDrawerOpen.from, back: prjDrawerOpen.back }, token);
     const again = document.querySelector('#reader-root [data-save-pick="' + i + '"]');
     if (again) again.focus();
   }));
   root.querySelectorAll('[data-prj-act]').forEach((b) => b.addEventListener('click', (e) => {
     const act = b.getAttribute('data-prj-act');
     if (teamPage.press(act, b, e)) { /* v4.19.0: accept, decline, give back, a held change */ }
-    else if (act === 'connect-tool') connectInSetup(b.getAttribute('data-tool') || '', b.id || undefined);
-    else if (act === 'receives-full') openSessionFullReader(token);
-    else if (act === 'i-use-it') useSetupTool(b.getAttribute('data-tool') || '', token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
     else if (taskPress(act, b)) { /* v4.18.0: the task drawer's footer */ }
     else if (act === 'handoff-whole' && prjDrawerOpen) {
@@ -5614,19 +3829,20 @@ function showPrjDrawer(which, token) {
       const again = document.getElementById('prj-handoff-whole') || document.getElementById('prj-handoff-parts');
       if (again) again.focus();
     }
+    else if (act === 'panel-back' && prjDrawerOpen && prjDrawerOpen.from) { showPrjDrawer({ kind: prjDrawerOpen.from, from: prjDrawerOpen.from === 'older' ? 'history' : null, back: prjDrawerOpen.back }, token); const t = document.getElementById('kit-drawer-title'); if (t) t.focus({ preventScroll: true }); }
     else if (act === 'plan-read') showPrjDrawer({ kind: 'spec', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
-    else if (act === 'save-latest' && state.timelineLatestKey) showPrjDrawer({ kind: 'save', key: state.timelineLatestKey, pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (act === 'save-latest') showPrjDrawer({ kind: 'note', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'show-edits') {
       // V-5 (a): the not / never line's one action opens the edits fold below it.
       const k = b.getAttribute('data-fold') || '';
       const d = [...root.querySelectorAll('details[data-fold-key]')].find((x) => x.getAttribute('data-fold-key') === k);
       if (d) { d.open = true; const s = d.querySelector('summary'); if (s) { s.focus(); if (typeof s.scrollIntoView === 'function') s.scrollIntoView({ block: 'nearest' }); } }
-    } else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeProjectSection({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
+    }
   }));
   // The note's Delete: the confirm card is the page's (under the latest
   // note); the drawer closes and the card opens there, focus on it.
-  // Audit m11: the History drawer's rows are bound by bindWorkStreamRows
+  // Audit m11: the confirm card is bound by bindWorkStreamDelete
   // below; only the NOTE drawer's footer press is bound here (one press, one ask).
   if (which.kind === 'note' || which.kind === 'save') root.querySelectorAll('[data-ws-delete]').forEach((b) => b.addEventListener('click', () => {
     const scope = b.getAttribute('data-ws-delete');
@@ -5644,29 +3860,10 @@ function showPrjDrawer(which, token) {
       onSort: () => {},
       onOpen: (rowId) => {
         const s = String(rowId || '');
-        if (s.startsWith('save:')) showPrjDrawer({ kind: 'save', key: s.slice(5), pick: 0, back: prjDrawerOpen && prjDrawerOpen.back }, token);
+        if (s.startsWith('save:')) showPrjDrawer({ kind: 'save', key: s.slice(5), pick: 0, from: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
       },
     });
   }
-}
-
-/** m5: the pressed dot stays ringed while its save is in the drawer. */
-function prjMarkPressedDot() {
-  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-  const open = prjDrawerOpen && prjDrawerOpen.kind === 'save' && isCurrentReader(prjDrawerOpen.epoch) ? String(prjDrawerOpen.key) : null;
-  document.querySelectorAll('.prj-page [data-save-key]').forEach((b) => {
-    if (open && b.getAttribute('data-save-key') === open) b.setAttribute('aria-pressed', 'true');
-    else b.removeAttribute('aria-pressed');
-  });
-}
-
-/** Is this project's NAME in more than one domain? (copyAgentInstructions' rule) */
-function prjDomainNeeded() {
-  const su = state.setup;
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  return !!(su && su.domain === domain && su.project === project && su.data && su.data.domainNeeded === true)
-    || (Array.isArray(state.projects) ? state.projects : []).some((r) => r && r.domain === domain && r.project === project && r.domainNeeded === true);
 }
 
 /** After a page paint: a page drawer still open follows the new reading. */
@@ -5809,14 +4006,6 @@ const prjLedger = (() => {
 
 function renderMain(token) {
   let body;
-  if (state.agentsHere && !state.loading) {
-    // v4.17.1 (UI2, 07a/07b): Agent harnesses on this computer — Setup's answer, Simple lines or the Pro table.
-    let m;
-    try { m = agentsHereModel(typeof setupLeftNow === 'function' ? setupLeftNow() : null); } catch { m = agentsHereModel(null); }
-    if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = null;
-    setMain(agentsHerePage(m, { pro: isPro() }), token);
-    return;
-  }
   if (state.loading) {
     body = gatedLoader(loadGate, 'Loading your projects…');
   } else if (state.indexError) {
@@ -5981,120 +4170,6 @@ async function copyAgentInstructions(token) {
 }
 
 /**
- * "COPY THE DRAFTING REQUEST" — the same discipline, a different text (P2-8).
- *
- * ── THE DOCUMENTS IT NAMES ARE THE PROJECT'S OWN ────────────────────────
- * Q8's decision: the sentence lists this project's UNFILLED documents, read off
- * the payload's `skeleton` flags, so an owner with three skeletons does not
- * paste a request for four — and when every document is written it lists them
- * all, because asking for a rewrite of a named set is legitimate and asking
- * for a rewrite of "the foundations" is not actionable. An empty list is not
- * passed as empty: `composeDraftingAsk` falls back to the four default roles a
- * seeded project carries, which is the right answer for a project whose owner
- * unticked the seeding and has nothing at all.
- *
- * The pair is captured BEFORE the await and the outcome is STAMPED with it, so
- * a project switch during the copy leaves the confirmation belonging to the
- * project it was pressed on — where `renderCopyOutcome` declines to paint it —
- * rather than re-labelling it as the new one's. Same rule, same reason, as the
- * control above.
- */
-async function copyDraftingAsk(token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  const facts = foundationsFacts(state.projectRead);
-  const unfilled = facts.docs.filter((d) => skeletonOf(d));
-  // v3.69.0: never a MIRRORED document — an agent's save to one is refused.
-  const kept = facts.docs.filter((d) => FSRC.isKept(d));
-  const documents = (unfilled.length ? unfilled : kept).map((d) => ({
-    slug: d.slug, role: d.role, title: d.title,
-  }));
-  let text = '';
-  try {
-    text = composeDraftingAsk({ domain, project, documents });
-  } catch {
-    // IT REFUSES AN EMPTY DOMAIN OR PROJECT rather than composing a sentence
-    // telling an agent to save into a project that cannot exist. Reaching this
-    // means the view is painting a project it does not have a name for, which
-    // is a bug elsewhere — so nothing is copied and nothing is claimed.
-    return;
-  }
-  const ok = await writeClipboard(text);
-  if (!isCurrentMount(token)) return;
-  // Same split as copyAgentInstructions: success is a toast, a refusal stays.
-  if (ok) {
-    state.copied = null;
-    showToast({ key: 'copy-drafting-request', tone: 'success',
-      title: 'Drafting request copied',
-      lines: ['Paste it into any assistant with the My Curator MCP server installed.'] });
-  } else {
-    state.copied = { domain, project, ok, text, kind: 'draft' };
-  }
-  render(token);
-}
-
-
-
-
-
-/** ONE cfg object, used by both `renderListboxHtml` and `mountListbox` — two
- *  literals is the two-hand-maintained-copies shape the component's own
- *  header warns about. */
-function knowledgePickerCfg(options, busy, adding) {
-  return {
-    id: 'mem-k-add',
-    value: null,
-    placeholder: '+ Add a domain',
-    // ── THE TRIGGER NEVER CARRIES A VALUE (v3.65.2, C4) ──────────────────
-    // This is an ACTION, not a field: "+ Add a domain" always, and while a
-    // write is in flight "Adding research…" with the control disabled. The
-    // listbox's own `commit()` relabels the trigger with the chosen option —
-    // the right behaviour for a field and the wrong one here, where a domain
-    // name on the trigger reads as a value already applied. `triggerText` wins
-    // over the selection on every render (`triggerLabelFor`), and
-    // `saveKnowledgeDomains` repaints before its first await, so the relabel
-    // lives for at most one frame.
-    triggerText: busy === true && typeof adding === 'string' && adding
-      ? 'Adding ' + adding + '…' : '+ Add a domain',
-    ariaLabel: 'Add a domain this project draws on',
-    disabled: busy === true,
-    triggerClass: 'btn btn-secondary btn-xs',
-    options: options.map((d) => ({ value: d, label: d })),
-  };
-}
-
-/**
- * THE FIVE FIGURES, FROM ONE REQUEST (P1-8).
- *
- * ── WHAT IT COSTS, MEASURED AT THE PRODUCER ───────────────────────────
- * `GET /api/domains/:domain/stats` is one `CLAUDE.md` read, one dirent-only
- * recursive walk of `wiki/` (`countWikiPages` reads no file's CONTENT), one
- * `readdir` of `conversations/`, and one `stat` of `log.md` that becomes a
- * `readFile` only when `mtimeNs:size` changed. `pageCount === entities +
- * concepts + summaries + other` is an invariant the producer states, so the
- * five figures cannot disagree with each other.
- *
- * ── AND WHAT WAS RULED OUT, BY NAME ───────────────────────────────────
- *   · `GET /api/wiki/:domain` — reads EVERY page's full content; ~14 MB on
- *     the real `articles` domain.
- *   · `GET /api/wiki/:domain/list` — cheap, but a 3,300-entry ~300 KB payload
- *     whose only use here would be to recount what `pageCounts` carries.
- *   · `GET /api/health/:domain` — 735-800 ms cold. A view that issues no
- *     health request must not start paying a cold scan to draw a summary.
- *   · every `…/ai-suggest`, `…/semantic-dupes/scan`, `…/broken-links/plan`,
- *     `…/orphans/plan` — LLM calls. This step never makes one.
- *
- * ── CACHED PER DOMAIN, AND STAMPED ────────────────────────────────────
- * Switching between two projects of one domain must not re-fetch; switching
- * domain must not paint the previous domain's figures. The Map is keyed by
- * domain and every write checks the stamp, the same discipline the project
- * read cache already follows. An in-flight domain is recorded so two project
- * switches in the same domain do not issue two requests.
- *
- * NEVER THROWS, and a failure is a DISCLOSURE rather than a blank: the step
- * says it could not read, and both doors stay offered.
- */
-/**
  * THE INSTALL'S DOMAIN LIST — one cheap read, once per mount (v3.65.0).
  *
  * `GET /api/domains` is a `readdir` plus one readonly probe per domain. No
@@ -6148,167 +4223,6 @@ async function loadDomainList(token) {
     domainListInFlight = false;
   }
 }
-
-async function loadKnowledge(domains, token, opts) {
-  // ── N DOMAINS, N REQUESTS, AND THE COST IS STATED ─────────────────────
-  // One `GET /api/domains/:domain/stats` per CHOSEN domain, not per project
-  // and not per paint: the Map is keyed by domain and survives a project
-  // switch, so moving between two projects of one domain costs nothing and a
-  // project drawing on three wikis costs three cheap reads once. The producer
-  // is a dirent-only walk — no page content, no health scan, no model call.
-  const want = (Array.isArray(domains) ? domains : [domains])
-    .filter((d) => typeof d === 'string' && d);
-  if (!want.length) return;
-  // STATE IS A MAP NOW, not one {domain, data, error}: N rows need N answers,
-  // and a single slot could only ever describe the last one to land.
-  if (!(state.knowledge instanceof Map)) state.knowledge = new Map();
-  let painted = false;
-  for (const domain of want) {
-    // v3.72.1: STALE-WHILE-REVALIDATE. The entry carries the time its read
-    // STARTED; a hit paints at once, and is re-asked only when the caller
-    // names a maximum age and the entry is at least that old (F5: the count
-    // used to be frozen at the first read until the page reloaded).
-    const hit = knowledgeCache.get(domain);
-    if (hit) {
-      state.knowledge.set(domain, { data: hit.data, error: null, gone: false });
-      const maxAge = opts && Number.isFinite(opts.maxAgeMs) ? opts.maxAgeMs : Infinity;
-      if (!(Date.now() - hit.at >= maxAge)) continue;
-    }
-    if (knowledgeInFlight.has(domain)) continue;
-    knowledgeInFlight.add(domain);
-    if (!state.knowledge.has(domain)) {
-      state.knowledge.set(domain, { data: null, error: null, gone: false });
-    }
-    const startedAt = Date.now();
-    // NOT AWAITED IN SEQUENCE. Three wikis must not paint one after another
-    // over three round trips; each answer writes its own row and asks for one
-    // repaint, and the stamp below drops any that arrives after the mount or
-    // the chosen set has moved on.
-    (async () => {
-      let next;
-      try {
-        const res = await fetch('/api/domains/' + encodeURIComponent(domain) + '/stats');
-        const data = await res.json();
-        next = res.ok
-          ? { data, error: null, gone: false }
-          // A 404 IS A DIFFERENT FACT and is carried as one: the store keeps a
-          // slug whose domain this install does not have, and the row says so
-          // rather than reporting a read failure.
-          : { data: null, gone: res.status === 404,
-            error: failText(data, res.status, 'This domain’s figures could not be read.') };
-      } catch (err) {
-        next = { data: null, error: plainError(err), gone: false };
-      }
-      knowledgeInFlight.delete(domain);
-      if (!isCurrentMount(token)) return;
-      if (next.data) knowledgeCache.set(domain, { data: next.data, at: startedAt });
-      // A REVALIDATION THAT FAILED keeps the figures on screen (a failed
-      // re-ask must not blank a reading that is still broadly true — the
-      // poll's own rule), and one that found nothing new paints nothing: a
-      // render replaces both panes and would close an ⓘ somebody is reading.
-      if (hit && !next.data) return;
-      if (hit && JSON.stringify(hit.data) === JSON.stringify(next.data)) return;
-      state.knowledge.set(domain, next);
-      render(token, 'idle');
-    })().catch((err) => reportAsyncMountFailure(token, err));
-    painted = true;
-  }
-  if (painted) return;
-}
-
-/**
- * WHICH WIKIS THIS PROJECT DRAWS ON — the one write this step makes.
- *
- * `PATCH /api/memory/:domain/:project/knowledge/domains` with the WHOLE list,
- * never a delta: the store's body is strict and one field, and a partial
- * write is the shape that makes two clients disagree about a set.
- *
- * IT IS CURATOR METADATA, AND SAYING SO IS NOT A FORMALITY. The route writes
- * `project.json` and nothing else — not the standing brief, not a handoff,
- * not a journal line, not a foundation's bytes. The single-writer rule the
- * memory layer rests on is "one writer per FILE, with provenance that
- * matches", and this file has exactly one writer (the app) for exactly one
- * kind of fact (the owner's choice about which wikis to draw on). Tiers 2 and
- * 3 stay agent-only over MCP, unchanged.
- *
- * EVERY REFUSAL BECOMES A SENTENCE. The store names nine, and two of them
- * carry data the user needs — the cap, and which domain was not recognised —
- * so those are read off the payload rather than paraphrased.
- */
-async function saveKnowledgeDomains(next, token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  if (!domain || !project || state.knowledgeSaving) return;
-  state.knowledgeSaving = true;
-  state.knowledgeSaveError = null;
-  render(token);
-  let error = null;
-  let applied = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/'
-      + encodeURIComponent(project) + '/knowledge/domains', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      // `null` CLEARS, which is what removing the last one means: the project
-      // goes back to drawing on the domain it lives in. An empty ARRAY is a
-      // refusal at the store (`empty-list`), deliberately — "none at all" is
-      // not a state a project can be in.
-      body: JSON.stringify({ knowledgeDomains: next && next.length ? next : null }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data && data.ok) {
-      applied = data;
-    } else {
-      // ── THE CODE IS `reason`, NOT `error` (v3.65.2, C4) ────────────────
-      // The route answers `{reason: 'too_many_domains', error: <prose>}` —
-      // `withErrorProse` copies the store's message into `error` — so keying
-      // on `error` matched none of the six mapped codes and every refusal fell
-      // through to the producer's own words. The same correction v3.65.1 made
-      // for the remote refusals, one step up. An unmapped code still falls
-      // back to the route's prose, never to a bare code word.
-      const code = data && typeof data.reason === 'string' ? data.reason : '';
-      const prose = failText(data, res.status, 'The domain choice could not be saved.');
-      error = code === 'too_many_domains'
-        ? 'A project can draw on at most ' + (data.cap || 12) + ' domains.'
-        : code === 'unknown_domain'
-          ? 'Not a domain on this computer: '
-            + (Array.isArray(data.domains) ? data.domains.join(', ') : 'unknown') + '.'
-          : code === 'invalid_domain' ? 'That is not a usable domain name.'
-            : code === 'readonly'
-              ? 'This project is a read-only copy of a Shared Brain, so its choices cannot be changed here.'
-              : code === 'project_not_found' ? 'This project no longer exists.'
-                : code === 'locked'
-                  ? 'Another write is in progress on this project. Try again in a moment.'
-                  : prose;
-    }
-  } catch (err) {
-    error = plainError(err);
-  }
-  if (!isCurrentMount(token)) return;
-  state.knowledgeSaving = false;
-  state.knowledgeAdding = null;
-  state.knowledgeSaveError = error;
-  if (applied) {
-    // THE ROUTE'S OWN ANSWER, not the list we sent: it carries the normalised
-    // set and whether the project is back on its default, which is enough to
-    // repaint without a second read.
-    if (state.projectRead) {
-      state.projectRead = { ...state.projectRead,
-        knowledgeDomains: Array.isArray(applied.knowledgeDomains) ? applied.knowledgeDomains : [],
-        knowledgeDomainsDefaulted: applied.knowledgeDomainsDefaulted === true };
-    }
-    // The project read is cached; a stale copy would put the old set back on
-    // the next visit.
-    forgetProject(domain, project);
-    loadKnowledge(
-      (state.projectRead && state.projectRead.knowledgeDomains) || [], token)
-      .catch((err) => reportAsyncMountFailure(token, err));
-  }
-  render(token);
-}
-
-
-
 
 /**
  * THE METER'S ONE REQUEST (v3.63.0).
@@ -6383,20 +4297,6 @@ async function loadCapture(domain, project, token, opts) {
 }
 
 
-
-
-
-/** The newest (scope, machine) in a project by the AGENT'S clock where it exists. */
-function newestPair(scopes) {
-  let best = null, bestAge = null;
-  for (const s of scopes) {
-    const age = effectiveSave(s).seconds;
-    if (age === null) continue;
-    if (bestAge === null || age < bestAge) { best = s; bestAge = age; }
-  }
-  return best;
-}
-
 /** The harness that wrote the handoff on screen, from the journal's newest entry. */
 function harnessOf(d) {
   const j0 = d && d.journal && d.journal.entries && d.journal.entries.length ? d.journal.entries[0] : null;
@@ -6421,13 +4321,6 @@ function firstNote(notes) {
  * contract renderDescription uses, and every interpolated value above goes
  * through escapeHtml at its own site.
  */
-// `saveLine` IS GONE (v3.65.0). It built one of three hand-styled sentence
-// rows — `.mem-save-line`, `-loud`, `-brief` — and every one of its callers
-// now hands `renderMonitor` a LINE or a `loud` entry instead. The escaping
-// went with it: it took a trailing `html = false` flag and four of its six
-// call sites passed `true`, so four sentences interpolated a scope name, a
-// machine id and a store note into hand-written `<b>` and `<span>` markup.
-// The component escapes every field and emphasises exactly one named one.
 
 /**
  * How many directory entries the store can SEE but will not address.
@@ -6442,8 +4335,6 @@ function unlistedCount(read) {
   const n = read && read.unlistedEntries;
   return typeof n === 'number' && n > 0 ? n : 0;
 }
-
-
 
 
 /**
@@ -6511,78 +4402,6 @@ function workStreamOrder(scopes, now = Date.now()) {
 }
 
 /**
- * THE WORK-STREAMS TABLE — the widget's grouped rows, brought into the app.
- *
- * ── WHAT IT REPLACES, AND WHY A TABLE IS NOT A BIGGER DROPDOWN ───────────
- * This was a scope listbox beside a machine listbox. The maintainer's verdict
- * on that screen was that work-streams were hard to FIND, and the mechanism is
- * worth naming: a picker answers "which one am I looking at" and structurally
- * cannot answer "what have I got, and which of them moved today" — you open
- * it, read it, close it, and carry the list in your head. Every fact the store
- * already computes for each pair (a headline, an age, a machine, a harness)
- * was fetched on every read and shown to nobody; `scopes[].headline` had NEVER
- * been read by this view at all.
- *
- * The one place these rows stand, on every system (the widget's list of them
- * went in v4.19.0).
- *
- * ── ONE ROW PER (SCOPE, MACHINE) PAIR, NEWEST FIRST ──────────────────────
- * Newest by `workStreamOrder` — the clock each row DISPLAYS — and they are
- * NOT collapsed by scope here. `main` on the laptop and `main` on the desktop
- * are two handoffs, two ages and two different pieces of work in flight;
- * merging them would hide the exact case the per-machine layout exists for. The count line below the table
- * says both numbers — work-streams and saved copies — so the distinction is
- * stated rather than left to be inferred from row arithmetic.
- *
- * ── THE FIRST CELL IS THE CONTROL ────────────────────────────────────────
- * A real <button>, so the row is reachable by keyboard and announces itself;
- * the freshness dot rides inside it so the marks form a column down the left
- * edge without costing a cell of their own. Only the OPEN row carries an id
- * (`mem-ws-active`), because ids must be unique and a scope slug is not a safe
- * id fragment — see FOCUSABLE_IDS for how a click still restores focus.
- *
- * ── NO TOOLTIPS ──────────────────────────────────────────────────────────
- * The exact stamp behind a humanised age rides in a `.visually-hidden` span,
- * not a `title=`. v3.20.0 counted eleven facts in this app reachable only by
- * hover, and a table of them would have been the twelfth through the
- * seventeenth; both `title=` ratchets over this file stay where they are.
- *
- * A SIBLING of every <details> on the page, exactly as the pickers were — the
- * <summary> hazard in this file's header is unaffected.
- */
-/**
- * HOW MANY ROWS THIS PAINT SHOWS, given the window and which pair is open.
- *
- * ── THE OPEN PAIR IS NEVER HIDDEN, AND THE WINDOW IS STRETCHED TO REACH IT
- *    RATHER THAN THE ROW HOISTED TO THE TOP ──────────────────────────────
- * Both were on the table. Hoisting is rejected: the header of this table says
- * "newest first", and v3.55.0's third defect was that same table claiming an
- * order it did not render — a highlighted row sitting above one three minutes
- * younger is the identical lie in a smaller font. Stretching keeps every row in
- * one order and costs at most a few extra rows on the one project where the
- * user has deliberately opened an old work-stream.
- *
- * Pure, and takes the ordered list, so the window arithmetic is drivable
- * without a DOM.
- */
-function wsShownCount(ordered, open, windowSize) {
-  const total = ordered.length;
-  const want = Number.isFinite(windowSize) ? Math.max(1, Math.floor(windowSize)) : total;
-  let n = Math.min(total, want);
-  if (open && open.scope) {
-    const openMachine = open.machine || null;
-    const i = ordered.findIndex((s) => s && s.scope === open.scope
-      && ((s.machine || null) === openMachine));
-    if (i >= n) n = i + 1;
-  }
-  return n;
-}
-
-
-
-
-
-/**
  * "Somebody else's computer saved after yours."
  *
  * The rule began in the menu-bar widget; that notice went with v4.19.0's
@@ -6613,561 +4432,6 @@ function newerOnAnotherMachine(scopes, d) {
     (a, b) => (effectiveSave(b).seconds < effectiveSave(a).seconds ? b : a));
   return effectiveSave(best).seconds < newestLocal ? best : null;
 }
-
-/**
- * THE HANDOFF OPENS IN THE READER, AND IS NO LONGER PRINTED ON THE PAGE.
- *
- * ── WHAT THIS REPLACES, AND WHY ──────────────────────────────────────────
- * v3.55.0 gave this screen a work-streams TABLE and left the handoff below it
- * as block ③ — a lead fold carrying the whole document. The maintainer's
- * verdict on that page in production: a dashboard should say where things
- * stand, and reading fifteen hundred words of one work-stream is a different
- * act that should not be happening underneath the summary of all of them. The
- * wiki answered the same question years ago — a list of pages, and a press
- * opens ONE in the right-hand reader — and this screen now uses that answer.
- *
- * So there is no block ③. The table is the index, a row press is the open, and
- * the shell's reader overlay (app.js `openReader`) is where the document goes:
- * a slide-in panel over the main column with an `esc` chip, a ✕, the file's
- * path in mono along the top and the rendered markdown below. The rail and the
- * sidebar stay live behind it, which is exactly right for a document you are
- * reading ABOUT a project you are still looking at.
- *
- * ── NO NEW ROUTE, AND NO SECOND FETCH ────────────────────────────────────
- * `GET /api/memory/:domain/:project?scope=&machine=` is the read this view
- * already performs when a row is pressed, and `state.detail.current` is the
- * result. views/domains.js opens a memory row in the same reader through the
- * same route (v3.50.0) — this is the second consumer of that decision, not a
- * new one. What this function does is COMPOSE the payload; the fetch is
- * `loadScope`'s, unchanged.
- *
- * ── WHAT TRAVELS WITH THE DOCUMENT ───────────────────────────────────────
- * Everything block ③'s summary carried, because each of those facts qualifies
- * the document rather than decorating it:
- *   · the SAVED reading — the age words, and harness · model beside them,
- *     through the same `effectiveSave` + `renderReadout` the Status block uses,
- *     so the two can never name different times for one save;
- *   · the `incomplete` / `summary shortened` badges off `lastSaveKind`, on the
- *     reading rather than under it (v3.55.0's own rule: a completeness caveat
- *     below the figure is one the glance never reaches);
- *   · the truncation and read-sanitisation notes, in full, because they are
- *     warnings and warnings never fold (v3.16.1);
- *   · the scope and the machine — in the header path line AND as chips, since
- *     "which work-stream, on which computer" is the whole reason two rows can
- *     carry the same name.
- *
- * ── `data-mem-age-at` RIDES ALONG ────────────────────────────────────────
- * The age in the reader is the same instrument as the age on the page, so it
- * ticks the same way: tickAges walks the whole document once a second and
- * writes into `.tx-readout-value` inside any `[data-mem-age-at]`, and the
- * overlay is in that document. The claim "· updates live" is still made only
- * off `state.ageTickerArmed`, never off the attribute's presence.
- *
- * ── UNTRUSTED TEXT ───────────────────────────────────────────────────────
- * The body goes through renderMarkdown (shared/markdown.js), which escapes the
- * whole string before emitting any markup. State text arrives over sync from
- * other machines and, inside a shared mirror, from other people; the reader
- * inserts `bodyHtml` as-is and says so, so the escaping duty is here.
- *
- * Returns the openReader payload, or null when there is nothing to open.
- */
-function handoffReaderContent() {
-  const d = state.detail;
-  if (!d) return null;
-  const scope = d.scope || state.scope || '';
-  const machine = d.machine || state.machine || '';
-  // The file's real location, which is what the reader's path chip is for and
-  // what a person needs in order to find it in Obsidian or in their synced
-  // repository. Built from the same three names the request was addressed by.
-  const slug = 'state/' + (state.activeProject || '') + '/' + scope
-    + (machine ? '/' + machine : '') + '/current.md';
-
-  const present = !!(d.current && d.current.present);
-  const cur = present ? d.current : null;
-  const split = splitHandoffPreamble((cur && cur.text) || '');
-  const headline = split.headline;
-
-  // ── THE SAVED READING ──────────────────────────────────────────────────
-  const savedWhen = cur ? effectiveSave(cur) : { seconds: null, at: null, source: null };
-  const savedAge = formatAge(savedWhen.seconds);
-  // ABSENT IS NOT ZERO. With no savedAt and no journal entry there is no
-  // reading, so nothing renders — never "unknown", never a dash.
-  // re-audit 2 item 8: with Pro off a stamp is said as a date a person reads
-  // ("28 Nov 2026, 08:27"), never ISO; Pro keeps the store's stamp.
-  const proReader = typeof isPro === 'function' && isPro();
-  const stampWords = (iso) => {
-    if (proReader) return iso;
-    const t = Date.parse(iso);
-    return Number.isFinite(t) ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : iso;
-  };
-  const savedValue = savedAge || (cur && cur.savedAt && stampWords(cur.savedAt)) || null;
-  // Harness and model come from the journal's newest entry — STRUCTURED
-  // fields, never scraped out of the document's prose provenance line.
-  const j0 = d.journal && d.journal.entries && d.journal.entries.length ? d.journal.entries[0] : null;
-  // THE TOOL, NORMALISED (v3.76.0): the route's `harnessLabel`, so this byline
-  // says "Claude Code" where the Handoffs table does. The agent's own spelling
-  // goes to screen-reader text, as the table's cell does; an older server
-  // sends no label and the raw name stands.
-  const j0Label = j0 && typeof j0.harnessLabel === 'string' && j0.harnessLabel ? j0.harnessLabel : null;
-  const j0Raw = j0 && typeof j0.harness === 'string' && j0.harness ? j0.harness : null;
-  const who = j0 ? [j0Label || j0Raw, j0.model].filter(Boolean).join(' · ') : '';
-  const whoSr = j0Label && j0Raw && j0Raw.trim() !== j0Label ? '(written as “' + j0Raw + '”)' : '';
-  const clock = savedWhen.source === 'filesystem' ? 'file time' : null;
-  const live = savedAge && state.ageTickerArmed ? '· updates live' : '';
-  const prov = [who, clock, live].filter(Boolean).join(' ');
-  const readout = savedValue
-    ? renderReadout({ label: 'Saved', value: savedValue, provenance: prov || undefined, srText: whoSr || undefined })
-    : (who ? renderReadout({ label: 'Written by', value: who, srText: whoSr || undefined }) : '');
-  // v4.16.1: `incomplete` only for a real loss of content (saveLoss), never
-  // for a dropped foundations-read receipt or a normalisation note.
-  const kind = saveLoss((cur && cur.lastSaveKind) || null, cur && cur.lastSaveNotes).kind;
-  // Same two badges, same two classes, as the Status block: `clipped` is the
-  // QUIET badge (a label was shortened, nothing was lost) and `trimmed` the
-  // attention one (content did not survive the save). Sharing one class is the
-  // exact false alarm the two verdicts exist to keep apart.
-  const badges =
-    (kind === 'lost' ? '<span class="mem-badge mem-badge-attn">incomplete</span>'
-      : kind === 'clipped' ? '<span class="mem-badge mem-badge-quiet">summary shortened</span>' : '');
-  const ageAttr = savedAge && savedWhen.at
-    ? ' data-mem-age-at="' + escapeHtml(savedWhen.at) + '"' : '';
-  // THE EXACT STAMP, AS TEXT RATHER THAN AS A TOOLTIP. The fold this replaces
-  // carried it on `title=`, which v3.20.0 counted as one of eleven facts in this
-  // app reachable only by hover. The work-stream table already had to promote
-  // the same fact into a `.visually-hidden` span; this is the third and it is
-  // promoted the same way, so memory.js's `title=` ratchet SHRINKS from three
-  // allowances to one rather than being spent again.
-  const exact = savedAge && savedWhen.at
-    ? '<span class="visually-hidden"> (' + escapeHtml(stampWords(savedWhen.at)) +
-      (savedWhen.source === 'filesystem' ? ', file time' : '') +
-      (cur && cur.arrivedAt ? '; arrived here ' + escapeHtml(stampWords(cur.arrivedAt)) : '') + ')</span>'
-    : '';
-  // NO READING IS STILL A READING TO REPORT, and the rule survives the move.
-  // With neither an age nor an author there is no instrument — a readout states
-  // a READING, and inventing "unknown" as its value would be the fact-and-
-  // absence collapse this view exists to refuse — but the document must still
-  // say that its time is not known, in words. The fold said it beside a dashed
-  // pip; there is no pip in the reader, so the words stand alone.
-  const unknown = (!readout && present)
-    ? '<span class="mem-reader-unknown">Saved — time unknown</span>' : '';
-  // ONLY WHEN THERE IS A DOCUMENT. A save reading is a statement about the
-  // handoff in front of you; with no handoff to read, a journal line naming a
-  // harness would print "Written by claude-code" over a panel that says nothing
-  // was ever written here — a reading invented for a document that is not
-  // there, which is the same collapse the `unknown` branch above refuses.
-  const meta = (present && (readout || badges || unknown))
-    ? '<div class="mem-reader-meta"' + ageAttr + '>' + readout + exact + badges + unknown + '</div>'
-    : '';
-
-  const notes = [];
-  if (cur && cur.truncated) {
-    notes.push('This handoff was longer than the state budget — the tail is not shown. ' +
-      'The file on disk is complete up to that budget; nothing below it was ever written.');
-  }
-  if (cur && cur.sanitisedOnRead) {
-    notes.push('Protocol-shaped text in this file was neutralised on read (it can arrive through Backup from another ' +
-      'computer, or from another person inside a shared read-only copy). The words are unchanged; only their markup is.');
-  }
-  const noteHtml = notes.map((n) =>
-    '<div class="mem-note">' + icon('alertTriangle', 13) + '<span>' + escapeHtml(n) + '</span></div>').join('');
-
-  // AN ABSENT HANDOFF IS SAID, NOT RENDERED AS AN EMPTY PAGE. A pair can be
-  // listed and its `current.md` still be unreadable — and a blank panel would
-  // read as "this handoff is empty", which is a different claim.
-  // ── THE HANDOFF THIS ONE REPLACED (v3.74.0) ────────────────────────────
-  // When a save replaced a handoff written by a DIFFERENT tool, the store kept
-  // that text once as `previous.md` beside this one, and the scoped read
-  // carries its facts as `previous` — the key is ABSENT when no copy exists.
-  // One line, above the document, never folded (an outcome of a save is not
-  // hidden behind a click): "Previous handoff by Antigravity · 2 hr ago —
-  // open". The press opens the copy in this same reader (openPreviousHandoff).
-  // It is RECORDED DATA — the replaced text — never a second current handoff,
-  // and nothing on this page counts it as one (see previousHandoffHtml).
-  const prevHtml = previousHandoffHtml(d.previous);
-  const bodyHtml = present
-    ? meta + noteHtml + prevHtml + '<div class="mem-reader-doc">' + renderMarkdown(split.body) + '</div>'
-    : meta + noteHtml + renderDescription(d.message
-      || 'Nothing has been saved under this name on this computer yet.');
-
-  return {
-    // re-audit 2 item 8: the file's path is Pro's (the reader's path chip);
-    // Simple names the agent, the computer and the age, never `state/…`.
-    slug: (typeof isPro === 'function' && isPro()) ? slug : '',
-    // The handoff's own first line is the best title it has; the scope is the
-    // fallback, because a document titled after its file is still addressable.
-    title: headline || (scope ? 'Handoff — ' + scope : 'Handoff'),
-    type: 'memory',
-    typeLabel: 'handoff',
-    // e2e polish (v4.3.0 fix round): with Pro off the reader names the agent
-    // and the computer in plain words (the age is the readout above); Pro
-    // keeps the store's own names. `typeof` guards: this function is lifted
-    // by brace-matching into suites that do not supply the page's helpers.
-    tags: (typeof isPro === 'function' && isPro()) ? [
-      scope ? 'handoff: ' + scope : null,
-      machine ? 'computer: ' + machine : null,
-      d.machineIsThisMachine === true ? 'this computer' : null,
-      d.machineIsThisMachine === false ? 'backed up from another computer' : null,
-      cur && cur.truncated ? 'truncated at the read cap' : null,
-      cur && cur.sanitisedOnRead ? 'sanitised on read' : null,
-    ].filter(Boolean) : [
-      typeof harnessOf === 'function' ? harnessOf(d) : null,
-      d.machineIsThisMachine === true ? 'saved on this computer'
-        : (machine ? 'saved on ' + (typeof prjMachineName === 'function' ? prjMachineName(machine) : machine) : null),
-    ].filter(Boolean),
-    readonly: !!d.readonly,
-    bodyHtml,
-    backlinks: [],
-    hideBacklinks: true,
-    // ESCAPE AND THE ✕ PUT FOCUS BACK ON THE ROW. `mem-ws-active` is the id the
-    // OPEN row carries — the row that was just pressed, by the time this closes
-    // — and it is an id rather than a node because every render on this screen
-    // replaces the pane by innerHTML while the reader is up. See app.js's
-    // `dismissReader` for why a navigation deliberately does not do this.
-    returnFocusTo: 'mem-ws-active',
-    // NO `domain`, DELIBERATELY. That field switches on the reader's RAW-source
-    // bar, which asks GET /api/wiki/:domain/source about a wiki page. A handoff
-    // is not a wiki page and has no ingested source, so supplying it would buy
-    // a request that can only ever answer "no". views/domains.js omits it for
-    // the same reason on the same kind of row.
-  };
-}
-
-/**
- * The one line that points at `previous.md` (v3.74.0), or '' when the scoped
- * read carried no `previous` — absent means no copy exists, and nothing is
- * invented for it. The tool is the store's NORMALISED label (`harnessLabel`),
- * falling back to the raw spelling; the age is on the save's own clock,
- * through `effectiveSave`, like every other age on this page.
- */
-function previousHandoffHtml(prev) {
-  if (!prev || typeof prev !== 'object') return '';
-  const who = (typeof prev.harnessLabel === 'string' && prev.harnessLabel)
-    || (typeof prev.harness === 'string' && prev.harness) || 'another agent harness';
-  const age = formatAge(effectiveSave({ writtenAt: prev.writtenAt || null }).seconds);
-  return '<div class="mem-reader-previous" id="mem-reader-previous">'
-    + '<span>' + escapeHtml('Previous handoff by ' + who + (age ? ' · ' + age : '')) + ' — </span>'
-    + '<button type="button" class="btn btn-ghost btn-xs mem-reader-previous-open" id="mem-reader-previous-open"'
-    + ' aria-label="' + escapeHtml('Open the handoff by ' + who + ' that this one replaced') + '">open</button>'
-    + '</div>';
-}
-
-/**
- * The reader payload for `previous.md` — the handoff by another tool that the
- * current one REPLACED (v3.74.0). Labelled as exactly that, and as recorded
- * data: it is what that tool left, kept once, and the next replacement by
- * another tool overwrites it. Untrusted text, escaped by renderMarkdown like
- * every handoff. Null when the read carried no text.
- */
-function previousReaderContent(prev, scope, machine) {
-  if (!prev || typeof prev !== 'object' || typeof prev.text !== 'string') return null;
-  const who = (typeof prev.harnessLabel === 'string' && prev.harnessLabel)
-    || (typeof prev.harness === 'string' && prev.harness) || 'another agent harness';
-  const split = splitHandoffPreamble(prev.text);
-  const age = formatAge(effectiveSave({ writtenAt: prev.writtenAt || null }).seconds);
-  const notes = [];
-  if (prev.truncated) notes.push('This copy was longer than the state budget — the tail is not shown.');
-  if (prev.sanitisedOnRead) {
-    notes.push('Protocol-shaped text in this file was neutralised on read. The words are unchanged; only their markup is.');
-  }
-  return {
-    slug: typeof prev.path === 'string' && prev.path ? prev.path
-      : 'state/' + (state.activeProject || '') + '/' + scope + (machine ? '/' + machine : '') + '/previous.md',
-    title: 'Replaced handoff — by ' + who,
-    type: 'memory',
-    typeLabel: 'replaced handoff',
-    tags: [scope ? 'handoff: ' + scope : null, machine ? 'computer: ' + machine : null,
-      prev.model ? 'model: ' + prev.model : null].filter(Boolean),
-    bodyHtml: renderDescription('Recorded data: the handoff ' + who + ' left here'
-        + (age ? ' ' + age : '') + ', which the current handoff replaced. It is kept once; '
-        + 'the next time another agent harness replaces this handoff, this copy is replaced too.')
-      + notes.map((n) => '<div class="mem-note">' + icon('alertTriangle', 13) + '<span>'
-        + escapeHtml(n) + '</span></div>').join('')
-      + (split.headline ? '<p class="mem-reader-previous-headline">' + escapeHtml(split.headline) + '</p>' : '')
-      + '<div class="mem-reader-doc">' + renderMarkdown(split.body) + '</div>',
-    backlinks: [],
-    returnFocusTo: 'mem-ws-active',
-  };
-}
-
-/**
- * Open the handoff reader and wire its one in-body control, the "open" of the
- * previous-handoff line. The reader inserts `bodyHtml` synchronously, so the
- * button exists when this returns; a missing button (no copy) binds nothing.
- */
-function openHandoffReader(content, token) {
-  const epoch = openReader(content, token);
-  if (typeof document === 'undefined') return epoch;
-  const btn = document.getElementById('mem-reader-previous-open');
-  if (btn) btn.addEventListener('click', () => { openPreviousHandoff(token).catch(() => {}); });
-  return epoch;
-}
-
-/** Fetch `previous.md`'s text (`?previous=1`) for the open pair and show it. */
-async function openPreviousHandoff(token) {
-  const d = state.detail;
-  if (!d || !d.previous) return;
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  const scope = d.scope || state.scope || '';
-  const machine = d.machine || state.machine || '';
-  const epoch = openReader({ slug: (d.previous && d.previous.path) || 'previous.md',
-    title: 'Replaced handoff', loading: true, returnFocusTo: 'mem-ws-active' }, token);
-  let content = null;
-  let error = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project)
-      + '?scope=' + encodeURIComponent(scope) + (machine ? '&machine=' + encodeURIComponent(machine) : '')
-      + '&previous=1');
-    const data = await res.json();
-    content = res.ok && data && data.previous ? previousReaderContent(data.previous, scope, machine) : null;
-    if (!content) error = failText(data, res.status, 'The replaced handoff could not be read — it may have been replaced again.');
-  } catch (err) {
-    error = plainError(err);
-  }
-  if (!isCurrentMount(token) || !isCurrentReader(epoch)) return;
-  openReader(content || { slug: 'previous.md', title: 'Replaced handoff', error }, token);
-}
-
-/**
- * HOW BIG THE DRAFT IS, in the two units that matter.
- *
- * BYTES ARE THE WALL. src/routes/memory.js refuses a longer brief with 400
- * `brief_too_large`, and it measures UTF-8 bytes — so a brief full of
- * em-dashes, arrows and accented names runs out sooner than its character
- * count suggests. A counter that said "31,900 characters" while the route was
- * about to refuse 33,100 bytes would be wrong in the one direction that costs
- * the user the text they just wrote.
- *
- * WORDS ARE THE UNIT A WRITER THINKS IN, and they are the reason both are
- * shown: "24,000 of 32,768 bytes" answers "will this save?", "410 words"
- * answers "is this a brief or a novel?". Neither substitutes for the other.
- *
- * `TextEncoder` is the measurement the route uses and is available in every
- * browser this app supports and in Node; there is deliberately no fallback to
- * `.length`, because a silent fallback would report the wrong unit under the
- * same label.
- */
-function briefStats(text) {
-  const s = typeof text === 'string' ? text : '';
-  const bytes = new TextEncoder().encode(s).length;
-  const words = s.trim() ? s.trim().split(/\s+/).length : 0;
-  return { bytes, words, over: bytes > BRIEF_MAX_BYTES };
-}
-
-/**
- * WHAT ESCAPE SHOULD DO, as a value rather than as a branch.
- *
- * Three answers, and the shape is views/shared-brain-wizard.js's
- * `dismissDecision` — the same question was answered there for a wizard that
- * can be mid-flight, and giving it one name in both places means the next
- * reader learns the vocabulary once.
- *
- *   'blocked' — a save is in flight. Closing now would leave the user with no
- *               idea whether their text reached disk, and the reply cannot be
- *               cancelled. Escape does nothing and the editor says why.
- *   'confirm' — the draft differs from what was loaded. Escape must NOT throw
- *               that away silently: it raises an inline Discard / Keep editing
- *               bar, in flow, rather than a modal, because the text the user
- *               would lose has to stay visible while they decide.
- *   'close'   — nothing has changed. Escape closes, which is what Escape means.
- *
- * Pure, and takes the edit record rather than reading `state`, so the three
- * answers can be driven directly.
- */
-function briefDismissDecision(e) {
-  if (!e) return 'close';
-  if (e.busy) return 'blocked';
-  return (e.text || '') !== (e.loaded || '') ? 'confirm' : 'close';
-}
-
-/**
- * A starting brief, offered when there is nothing to edit yet.
- *
- * The four headings are the ones the store renders and every agent read
- * returns, and the closing line says out loud that they are a starting
- * point rather than a schema — a brief with a "Roadmap" or a "How I want you
- * to work" section is a real brief, and nothing here rewrites it into these
- * four.
- */
-export const BRIEF_TEMPLATE = [
-  '## Brief',
-  '',
-  'What this project is, and what "done" looks like.',
-  '',
-  // ── THE OWNER'S ROUTING TABLE (v3.62.0) ────────────────────────────────
-  // The store's own `briefTemplate` gained this section in the same release,
-  // and the two templates are read by the same agents: the foundations flagged
-  // "read first" arrive with every session, and the rest are opened BY NAME on
-  // the brief's instruction. A template that never asks the question leaves an
-  // agent to guess which document a task needs.
-  //
-  // THE HEADING IS THE STORE'S, BYTE FOR BYTE. The prompts under it are
-  // shorter here because this template is what the pencil puts in an editor
-  // rather than what a create writes to disk.
-  '## Read before you…',
-  '',
-  'Which document to open for which kind of work.',
-  '',
-  '- ',
-  '',
-  '## Firm decisions — do not re-litigate',
-  '',
-  '- ',
-  '',
-  '## Working model',
-  '',
-  'How the pieces fit together, in a paragraph.',
-  '',
-  '## Pointers to depth',
-  '',
-  '- ',
-  '',
-  '<!-- Add any headings you like — these four are a starting point, not a schema. -->',
-  '',
-].join('\n');
-
-/**
- * BLOCK ③'s BODY — the standing brief, folded shut, with a pencil on its head.
- *
- * ── IT IS A FOLD AGAIN, AND THAT IS NOT A REVERSAL OF v3.55.0 ────────────
- * v3.55.0 took the brief OUT of a <details> for one reason and one only: its
- * `<summary>` had to carry the edit control, and an interactive control inside
- * a summary toggles its own section when clicked (the v3.0.1-beta.18 hazard).
- * That argument is about where the PENCIL lives, not about whether the
- * document is collapsible — and the pencil is not in the summary here. It is a
- * SIBLING of the <details>, anchored over the summary row by memory.css, so
- * there is again no propagation path to suppress and no stopPropagation for a
- * later edit to drop.
- *
- * What brought the fold back is a measurement. On this repo's own `curator`
- * project, at a 1370px window (a 1,015px main column), the page was 3,241px
- * and this block was 2,100px of it — 65% of everything you scroll past, spent
- * on the section that changes least. The maintainer's words were that the
- * brief "is usually a page or more and takes a lot of scrolling".
- *
- * ── CLOSED BY DEFAULT, REMEMBERED AFTERWARDS ────────────────────────────
- * `open` is emitted from `state.openFolds.brief` and from NOTHING else — never
- * from "there is a brief", never from "the editor is open", never from "this
- * is the only content on the page". That last one is the v3.54.0 defect by
- * name: a transient loading render made the brief the only section, the code
- * opened it for that reason, Chrome queued a `toggle` for the <details> it had
- * just parsed `open`, and the transient was recorded as a user decision.
- * Deriving `open` from one field that only a real toggle (or the Edit button,
- * which is a real decision to read it) ever writes makes that inexpressible.
- *
- * ── THE SUMMARY HAS TO BE ENOUGH TO DECIDE WITH ─────────────────────────
- * "The brief · updated 23 hr ago · 1,309 words". Age answers "is this the one
- * I wrote last week"; the word count answers "is this two lines or four
- * screens", which is the question a collapsed section creates. It does NOT
- * repeat the block's own title — the journal's summary says "Recent saves"
- * under a head reading "Session journal" for the same reason, and a section
- * that names itself twice is the v3.50.0 finding on Wiki health.
- *
- * The word count is `briefStats` over the WHOLE stored document, which is the
- * same figure the editor's own counter shows, so the closed summary and the
- * open editor cannot quote two different sizes for one file.
- *
- * ── THE AGE, AND DELIBERATELY NO PIP ────────────────────────────────────
- * The brief changes on the order of weeks; an old brief is not a stale one,
- * and marking it the way a handoff is marked would state something false. It
- * carries `data-mem-age-at` + `.mem-age-words` so `tickAges` keeps it moving
- * without a render, exactly as the table's age cells do.
- *
- * ── THE PENCIL IS ICON-ONLY ─────────────────────────────────────────────
- * It was a glyph plus the word "Edit", and the maintainer's report is that it
- * "reads as unattached" — floating at the far right of a toolbar row with a
- * short age phrase at the other end and 800px of nothing between them. The row
- * is gone; the control sits on the fold's own head, at the block's right edge,
- * inside the card it edits. A word is no longer paying for itself there: the
- * button is next to the thing it acts on and the accessible name carries the
- * meaning.
- *
- * `aria-label` is the accessible name and there is NO visually-hidden twin of
- * it. Both would occupy the same channel — an `aria-label` overrides element
- * text outright — so a hidden span would be markup that nothing can ever
- * announce. There is no `title=` either: memory.js's tooltip budget is 1 and
- * may not grow (scripts/test-next-header-adoption.js), and a tooltip is
- * unreachable by keyboard and by touch anyway.
- *
- * THE GLYPH IS NOT `icon('pencil')`: app.js's ICON_BODY has no such entry and
- * `icon()` renders a loud placeholder for a name it does not know rather than
- * guessing (v3.9.0), so inventing one would ship a broken glyph. It follows
- * the kit's own geometry exactly — 24-unit viewBox, `fill: none`,
- * `currentColor` stroke, width 1.7, round caps — so it reads as a member of
- * the same set.
- *
- * ── IT IS WITHHELD WHILE THE EDITOR IS UP ───────────────────────────────
- * Not tidiness: the click handler builds a FRESH `state.briefEdit` from the
- * last read, so pressing it during an edit silently discarded an unsaved
- * draft. The editor's own Cancel is the way out, and it asks (v3.55.0's
- * `briefDismissDecision`). A read-only mirror gets no pencil at all — the
- * backend answers 403, and a control whose only outcome is a refusal is worse
- * than no control.
- */
-/**
- * THE BRIEF'S TWO CLOCKS (v3.76.0, truth audit F2).
- *
- * "The brief · updated 7 hr ago" was the FILE's mtime — and a restore, a pull
- * or a copy moves that without a word of the brief changing. The store now
- * sends the brief's OWN stamp as `writtenAt` (its provenance `on=` or its
- * `_Updated:_` line; null for a brief typed by hand), and this is what leads.
- * The file's time follows ONLY when the two differ by more than two minutes —
- * a hand edit outside the app keeps the old stamp, so the file's time is the
- * honest second clock, worded "changed on disk" rather than "edited" because a
- * pull moves it too — and it is named as the file's, never as the brief's.
- * A brief with no stamp at all says the file's time as what it is.
- *
- * Pure (exported via __testing): `{ written, file }`, each an ISO string or null.
- */
-export function briefClocks(b) {
-  if (!b || typeof b !== 'object') return { written: null, file: null };
-  const iso = (v) => (typeof v === 'string' && v && Number.isFinite(Date.parse(v)) ? v : null);
-  const written = iso(b.writtenAt);
-  const fileAt = iso(b.updatedAt);
-  const differ = !!(written && fileAt && Math.abs(Date.parse(fileAt) - Date.parse(written)) > 120000);
-  return { written, file: written ? (differ ? fileAt : null) : fileAt };
-}
-
-
-
-// ═════════════════════════════════════════════════════════════════════════
-// TIER 0 — FOUNDATIONS, THE CANONICAL DOCUMENTS THAT TRAVEL
-// ═════════════════════════════════════════════════════════════════════════
-//
-// There are three kinds of context a project carries, and until now this
-// screen could show two of them. VOLATILE STATE is the brief, the handoff and
-// the journal — tiers 1 to 3, above. COMPOUNDED KNOWLEDGE is the wiki, one
-// view over. CANONICAL DOCUMENTS — the architecture note, the decisions log,
-// the conventions, the roadmap — lived only inside a code repository, which
-// means they were invisible to any agent without a checkout, and `raw/` is
-// gitignored so an ingested copy never travelled either.
-//
-// Tier 0 stores them VERBATIM beside the state, so they travel with the
-// project and an agent reads them in one call. This block is the window onto
-// that: what is here, how big, where each one came from, and — for a mirror —
-// whether the copy still matches the file it was copied from.
-//
-// ── FOUR KINDS OF DOCUMENT, ONE PROJECT (v3.69.0) ─────────────────────────
-// Through v3.68.0 a project's documents were all CURATOR-owned or all
-// REPO-owned. The maintainer retired that: the source is recorded PER
-// DOCUMENT, and one project may hold all four kinds at once —
-//
-//   · WRITTEN here (the owner's pen, or an agent they commissioned);
-//   · COPIED in once from a folder ("Copy once") — never refreshed;
-//   · a FOLDER mirror ("Keep in sync") — re-copied by Refresh;
-//   · a GITHUB mirror — re-read from the repository by Refresh.
-//
-// The two mirrored kinds belong to a SOURCE GROUP (a folder or a repository,
-// up to 8 per project), and each group refreshes on its own. The rules — what
-// a row is, what it says, what deleting it does — live in
-// shared/foundations-sources.js (`FSRC`); `ownership` is display-only.
-//
-// ── FRESHNESS IS COMPUTED, NOT REMEMBERED ────────────────────────────────
-// `fresh` / `stale` / `unreachable` come off a sha256 comparison the store
-// makes at read time against the file at `repo.root`. `unreachable` is a fact
-// about THIS computer — the checkout is not here — and it is never smoothed
-// into `stale`, which would claim a comparison that was not made. A
-// curator-authored document has no upstream and gets no reading at all rather
-// than a fabricated one.
 
 /**
  * EVERY FIGURE THIS BLOCK QUOTES, DERIVED ONCE.
@@ -7363,42 +4627,7 @@ function fndSize(bytes) {
   return fmtSize(Number.isInteger(bytes) && bytes > 0 ? bytes : 0);
 }
 
-// ── `foundationsRefreshOffer`, `foundationsControlOffer` AND
-//    `foundationsRemoteSource` ARE GONE (v3.61.0, v3.69.0) ───────────────
-// The last two answered "which head controls does this project's ONE source
-// get" and "is that one source read from GitHub". A project has many sources
-// now, so the refresh controls moved to the SOURCES STRIP — one Refresh per
-// group (FSRC.sourcesStripModel) — and "is this read from GitHub" is a
-// question about a document's own group (FSRC.rowFreshWord). The v3.67.2
-// "disabled, never hidden" folder controls went with them: both doors are
-// always enabled (§4.1), and a group whose folder is not here still refreshes
-// over GitHub when it has a remote recorded.
 
-/**
- * WHY A DOCUMENT READS "source not here" / "GitHub · not checked" — the one
- * sentence the toast shows when the owner presses that word (v3.67.2), now
- * from the DOCUMENT's own source group (v3.69.0, §3.4).
- */
-function foundationsUncheckedWhy(facts, slug) {
-  const doc = (facts && Array.isArray(facts.docs) ? facts.docs : []).find((d) => String(d.slug || '') === slug);
-  return FSRC.uncheckedWhy(doc || null, facts && facts.sources);
-}
-
-/**
- * IS THIS DOCUMENT STILL A SET OF PROMPTS — from the FLAG, never the text (P1-2).
- *
- * The store writes a skeleton whose first line is a bold banner naming itself,
- * and it would be very easy to recognise one by matching that sentence. That
- * is the mistake this function exists to make impossible: the banner is COPY,
- * the owner is invited to delete it the moment they answer the prompts, and a
- * view that read the identity out of it would call a half-filled document a
- * skeleton and a filled one whose owner left the line in place a skeleton for
- * ever. `skeleton` is a boolean the store computes and the wire carries; it is
- * the only thing this view may read.
- *
- * `=== true` rather than truthiness so a build that sends no flag at all reads
- * FALSE rather than `undefined`-as-maybe — a fact and its absence stay apart.
- */
 /**
  * THE FOLDER A CURATOR-KEPT DOCUMENT WAS COPIED FROM, or '' (v3.68.0).
  * The store's `copiedFrom` (a basename); absent on anything written here and
@@ -7412,1534 +4641,6 @@ function skeletonOf(d) {
   return !!d && d.skeleton === true;
 }
 
-// ═════════════════════════════════════════════════════════════════════════
-// THE FOUNDATION EDITOR — the OWNER's pen on a curator-owned document
-// ═════════════════════════════════════════════════════════════════════════
-//
-// ── WHY THE APP MAY WRITE THIS AT ALL, WHEN IT MAY NOT WRITE A HANDOFF ───
-//
-// The property tiers 2 and 3 rest on was never "one process": it is ONE
-// WRITER PER FILE and PROVENANCE THAT MATCHES. A handoff has exactly one
-// writer — the agent that owns that (work-stream, machine) folder — and a
-// browser write there would be a SECOND writer stamping a human edit with the
-// last agent's provenance line.
-//
-// Tier 0 splits PER DOCUMENT (v3.69.0; per project before it), and the store
-// enforces it before any write: a save to a slug whose entry is a MIRROR is
-// refused, whatever else the project holds. So
-//
-//   · on a MIRRORED document the app is a COPIER, never an author — Refresh
-//     re-copies bytes the source already wrote, and two copiers of one byte
-//     string converge rather than conflict (the v3.59.0 argument);
-//   · on a KEPT document (written or copied here) the app is the OWNER'S PEN,
-//     exactly as it is on the standing brief: the write carries
-//     `authoredBy.kind: 'human'`, so it can never be mistaken for a
-//     commissioned agent's, and it cannot land on a mirror because the store
-//     refuses a save to a mirrored slug;
-//   · on tiers 2 and 3 it is NEITHER, and those stay agent-only.
-//
-// THE COST, STATED. Tier 0 has no `<machine>` segment, so two machines editing
-// one curator-owned document converge to whichever SAVED LAST under Personal
-// Sync's `pull -X theirs` — and unlike a mirror there is no upstream to
-// re-assert it on the next save and no journal behind it. That is the same
-// carve-out `state/project.md` has carried since v3.48.0: edit rarely, sync
-// after. docs/sync.md records it.
-//
-// ── IT LOADS RAW BYTES, AND THAT IS A CORRECTNESS PROPERTY ───────────────
-//
-// The read path DEFANGS protocol-shaped text (a URL, a `<tool_use>` tag, a
-// role marker) because these bytes arrive over sync from other machines and,
-// in a shared mirror, from other people. The WRITE path is verbatim, because a
-// canonical document cannot be trimmed or rewritten honestly. Load the defanged
-// read into an editor and the first save writes the defanged text back — the
-// document is corrupted by opening it. So the editor asks for `?raw=1`, which
-// answers the verbatim file with `sanitisedOnRead: false`, and the round trip
-// is byte-exact. The READER keeps the defanged default: it renders markdown
-// into the page, which is where the escaping duty belongs.
-
-/**
- * HOW BIG THE DRAFT IS, in the two units that matter — tier 0's own wall.
- *
- * The same shape as `briefStats` one block down and NOT the same function,
- * because they measure against two different walls the SERVER enforces
- * separately: 32 KB for a standing brief, 512 KB for a canonical document.
- * One function taking a limit would be tidier and would put the two numbers
- * one argument apart at every call site; the value here is that a call site
- * cannot pass the wrong wall at all.
- */
-function fndStats(text) {
-  const s = typeof text === 'string' ? text : '';
-  const bytes = new TextEncoder().encode(s).length;
-  const words = s.trim() ? s.trim().split(/\s+/).length : 0;
-  return { bytes, words, over: bytes > MAX_FOUNDATION_BYTES };
-}
-
-/**
- * IS THIS SLUG ONE THE STORE WILL TAKE — and if not, why, in words.
- *
- * Only asked on "Add document": an existing document's slug is the file's own
- * name and is not editable, because a rename is a delete plus a create and
- * neither the store nor this editor pretends otherwise.
- *
- * `FOUNDATION_SLUG_RE` is the store's own pattern, mirrored in
- * shared/foundations-init.js and pinned equal to it. A view refusing at a
- * DIFFERENT grammar from the server would either block a name the server
- * accepts or offer one it refuses with a 400 the owner cannot act on.
- */
-function fndSlugError(slug, taken) {
-  const s = String(slug == null ? '' : slug).trim();
-  if (!s) return 'Give the document a file name, ending in .md.';
-  if (!FOUNDATION_SLUG_RE.test(s)) {
-    return 'A file name is lowercase letters, digits and hyphens, and ends in .md — '
-      + 'for example architecture.md.';
-  }
-  if (Array.isArray(taken) && taken.indexOf(s) >= 0) {
-    return 'This project already has a document called ' + s + '. Edit that one, or pick another name.';
-  }
-  return null;
-}
-
-/**
- * IS THIS SAVE A SHRINK THE OWNER SHOULD CONFIRM — D5.
- *
- * The store carries a 10 % shrink guard that needs `replace: true`, and the
- * route passes it: the guard is advice a person in a browser cannot take, and
- * a 400 that says "pass replace: true" is a refusal an owner cannot act on.
- * So the HONESTY moves here, where the two sizes are both in hand and a
- * sentence can name them.
- *
- * TWO CONDITIONS, and the second is what stops this firing constantly: the
- * draft is under 90 % of what was loaded AND the loaded document was at least
- * 1 KB. Cutting a 200-byte stub in half is ordinary editing; cutting a
- * 40 KB architecture note in half is a thing to be sure about.
- */
-function fndShrinkWarn(e) {
-  if (!e) return null;
-  const before = new TextEncoder().encode(String(e.loaded || '')).length;
-  const after = new TextEncoder().encode(String(e.text || '')).length;
-  if (before < 1024) return null;
-  if (after >= before * 0.9) return null;
-  return { before, after };
-}
-
-
-/**
- * THE ADD PANEL OPEN ON THIS PROJECT, or null (v3.68.0). Stamped to the
- * project it was opened on, so a project switch drops it.
- */
-function addPanelFor() {
-  const r = state.fndAdd;
-  return r && r.domain === state.activeDomain && r.project === state.activeProject ? r : null;
-}
-
-// ── `renderFoundationsStatus` IS GONE (v3.62.0) ──────────────────────────
-// It was the Status block's one line about tier 0 — `4 documents · fresh` on
-// the shared readout — and the Status block is REPLACED by the three-cell
-// strip, whose cell ① is that same reading with the app's freshness dot beside
-// it. The old line could not carry the dot at all: `renderReadout` escaped its
-// value until v3.62.0's one kit change added `markHtml`, which is why the
-// shipped line was the only figure on this page with no mark.
-//
-// One behaviour changed with the move and it is deliberate. The line was
-// SILENT on a project with no documents ("a dash in the status strip is noise
-// on every project that has not adopted the tier") — right for a line inside a
-// four-line block, wrong for one of three readings the page exists to give: a
-// missing cell is a fourth thing to wonder about. `renderLayerStrip` says
-// "not set up yet" and "no documents yet" instead, which are different states
-// and now read differently.
-//
-// Deleted rather than left calling nothing: a renderer nothing calls is the
-// same claim about the screen that a CSS rule nothing can match is.
-
-/**
- * THE READER PAYLOAD FOR ONE DOCUMENT.
- *
- * Same shape as `handoffReaderContent` and for the same reasons — including
- * the deliberate absence of `domain`, which would switch on the reader's
- * raw-source bar and buy a request that can only answer "no".
- *
- * `readonly: true` ALWAYS, on both ownership modes — and STILL true now that
- * a curator-owned document IS editable, because the READER is not where it is
- * edited (D2): it patches `.reader-body.innerHTML` without rebinding and has
- * no dirty guard, so a field inside it would lose its listeners on the next
- * patch and its draft on the next Escape. The editor lives in the Foundations
- * table, and the note below says so.
- *
- * ── THE NOTE THE READER PAINTED WAS WRONG ON EVERY FOUNDATION ───────────
- * `readonly: true` made app.js print "Read-only Shared Brain mirror" — a
- * sentence about a completely different feature, on a document that is
- * usually neither shared nor a mirror. The flag stays; the COPY is now the
- * payload's, through `readonlyNote`, and app.js falls back to the Shared Brain
- * sentence byte-for-byte when a caller sends none. So the two ownerships each
- * say what is true of them, and no other caller of `openReader` changes.
- *
- * The body goes through `renderMarkdown`, which escapes the whole string
- * before emitting any markup. These bytes arrive over sync from other machines
- * and, in a shared mirror, from other people; the escaping duty is here.
- */
-function foundationReaderContent(doc, project, remote) {
-  if (!doc || !doc.slug) return null;
-  const slug = String(doc.slug);
-  const readout = doc.updatedAt
-    ? renderReadout({
-      label: 'Updated',
-      value: formatAge(Math.max(0, Math.round((Date.now() - Date.parse(doc.updatedAt)) / 1000)))
-        || doc.updatedAt,
-      provenance: doc.commit ? 'commit ' + String(doc.commit).slice(0, 7) : undefined,
-    })
-    : '';
-  const meta = readout
-    ? '<div class="mem-reader-meta"' +
-      ' data-mem-age-at="' + escapeHtml(doc.updatedAt) + '">' + readout + '</div>'
-    : '';
-  // ── OWNERSHIP, FROM THE FIELD THE ROUTE ACTUALLY SENDS ──────────────────
-  // `ownership` is a property of the MANIFEST and the single-document route
-  // does not send it; `source.kind` is the per-document fact it does. Reading
-  // `doc.ownership` alone made every curator-owned document in the app print
-  // the MIRROR sentence — found in the browser, and invisible offline because
-  // a hand-written payload carries the field the server never sends. An
-  // v3.69.0: `source.kind` ALONE. The explicit `ownership` used to win where a
-  // build sent one, but a project's ownership may read `mixed` now, which
-  // would have painted the mirror sentence on every document kept here.
-  const curatorOwned = FSRC.isKept(doc);
-  const notes = [];
-  if (doc.freshness === 'stale') {
-    notes.push('This copy no longer matches the file it was copied from. Refresh from the '
-      + 'folder to bring it up to date — what is below is what your agents currently read.');
-  }
-  // v3.67.2: a GitHub mirror has no folder to be missing — saying "not on
-  // this computer" there was false. v3.69.0: `remote` is the DOCUMENT's own
-  // source group's repository (see `openFoundation`), never the project's.
-  const fromGitHub = !!(remote && typeof remote.label === 'string' && remote.label);
-  if (doc.freshness === 'unreachable' && fromGitHub) {
-    notes.push('Mirrored from GitHub (' + remote.label + '). Freshness is not checked on a read — '
-      + 'refresh from GitHub, or from this computer\u2019s checkout, to compare it.');
-  } else if (doc.freshness === 'unreachable') {
-    notes.push('The folder this was copied from is not on this computer, so the copy could '
-      + 'not be compared against it. It may or may not still match.');
-  }
-  if (doc.truncated) {
-    notes.push('This document was longer than the read budget — the tail is not shown.');
-  }
-  if (doc.sanitisedOnRead) {
-    notes.push('Protocol-shaped text in this file was neutralised on read. The words are '
-      + 'unchanged; only their markup is.');
-  }
-  // ── A SKELETON SAYS SO IN THE READER (P2-4) ──────────────────────────
-  // The most consequential note on this panel: the body below is a set of
-  // QUESTIONS, and a reader who takes the prompts for facts has been misled by
-  // the one surface tier 0 exists to make trustworthy. From the FLAG, never
-  // from matching the banner's own sentence (P1-2).
-  if (skeletonOf(doc)) {
-    notes.push('A skeleton — the prompts below are questions, not facts.');
-  }
-  const noteHtml = notes.map((n) =>
-    '<div class="mem-note">' + icon('alertTriangle', 13) + '<span>' + escapeHtml(n) + '</span></div>').join('');
-  return {
-    slug: 'state/' + String(project || '') + '/foundations/' + slug,
-    title: doc.title || slug,
-    type: 'memory',
-    typeLabel: 'foundation',
-    // ROLE · SOURCE · COMMIT · OWNERSHIP, in that order — what the document
-    // IS, where it came from, which version of there, and who is allowed to
-    // change it. Every one of them qualifies the text rather than decorating
-    // it, which is the rule this app's reader chips follow.
-    tags: [
-      doc.role ? 'role: ' + doc.role : null,
-      doc.source && doc.source.kind === 'repo' && doc.source.path
-        ? 'source: ' + doc.source.path
-        : (copiedFromOf(doc) ? 'copied in from a folder' : 'written for this project'),
-      doc.commit ? 'commit ' + String(doc.commit).slice(0, 7) : null,
-      curatorOwned ? (copiedFromOf(doc) ? 'copied from ' + copiedFromOf(doc) : 'Curator-authored')
-        : (fromGitHub ? 'mirrored from GitHub' : 'mirrored from a folder'),
-      // THE FIFTH FACT OF THE SAME KIND (P2-4). role · source · commit ·
-      // ownership already qualify the text rather than decorating it, and
-      // whether it has been WRITTEN is the same kind of fact — arguably the
-      // one that most changes how the body should be read.
-      skeletonOf(doc) ? 'skeleton' : null,
-      doc.freshness === 'stale' ? 'out of date' : null,
-      doc.freshness === 'unreachable'
-        ? (fromGitHub ? 'freshness not checked' : 'source not on this computer') : null,
-    ].filter(Boolean),
-    readonly: true,
-    // WHICH WRITER OWNS THIS FILE, in one sentence, where the read-only mark
-    // is. A mirrored document belongs to its repository and is changed THERE;
-    // a curator-owned one is the owner's and is changed in the table this
-    // reader was opened from. Either way the answer is "not here", which is
-    // what `readonly` says — but "not here, and there instead" is the half a
-    // person actually needs.
-    readonlyNote: curatorOwned
-      ? 'Edit this in the Foundations table behind this panel.'
-      : (fromGitHub
-        ? 'Mirrored from GitHub — edit it in the repository, then refresh.'
-        : 'Mirrored from the folder — edit it there, then refresh.'),
-    bodyHtml: meta + noteHtml + '<div class="mem-reader-doc">' +
-      renderMarkdown(typeof doc.text === 'string' ? doc.text : '') + '</div>',
-    backlinks: [],
-    returnFocusTo: 'mem-fnd-' + slug.replace(/[^a-z0-9]+/gi, '-'),
-  };
-}
-
-/**
- * A ROW PRESS: fetch the document and open it in the shell's reader.
- *
- * ── NO MAIN-COLUMN REPAINT, EVER ────────────────────────────────────────
- * Nothing here writes a field `render()` paints. The reader opens LOADING in
- * the frame the press happened in (v3.27.0's finding: a press that is
- * acknowledged a round trip later reads as a press that did nothing), the
- * document replaces it when it lands, and the page behind is untouched. That
- * is only possible because a foundation row carries its own stable id — see
- * `fndRowHtml` — so there is no "which row is open" state to record.
- *
- * `isCurrentReader(epoch)` is the guard `openReader` owes: a user who presses
- * Escape while the fetch is in flight must not have the document reopened on
- * top of whatever they went back to. `isCurrentMount(token)` answers the other
- * question — did they leave the view entirely — and both are asked.
- */
-async function openFoundation(slug, token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  if (!domain || !project || !slug) return;
-  const epoch = openReader({
-    slug: 'state/' + project + '/foundations/' + slug,
-    title: slug,
-    loading: true,
-    returnFocusTo: 'mem-fnd-' + String(slug).replace(/[^a-z0-9]+/gi, '-'),
-  }, token);
-
-  let data = null;
-  let error = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' +
-      encodeURIComponent(project) + '/foundations/' + encodeURIComponent(slug));
-    const body = await res.json();
-    if (!res.ok || !body.ok) error = failText(body, res.status, 'That document could not be read.');
-    else data = body;
-  } catch (err) {
-    error = plainError(err);
-  }
-  if (!isCurrentMount(token)) return;
-  if (!isCurrentReader(epoch)) return;
-
-  // v3.67.2: whether this mirror is read from GitHub is a MANIFEST fact the
-  // single-document route does not carry, so it is read off the project read
-  // here and passed in — the payload builder stays pure (it is lifted and
-  // executed by scripts/test-next-foundations-editor.js).
-  // v3.69.0: from THIS document's own group — a project may mirror a folder
-  // and a repository at once, and only a row whose word is "GitHub · not
-  // checked" is read from GitHub on this computer.
-  let remote = null;
-  if (data) {
-    const facts = foundationsFacts(state.projectRead);
-    const row = facts.docs.find((d) => String(d.slug || '') === String(slug)) || data;
-    const g = FSRC.groupOf(row, facts.sources);
-    if (g && FSRC.rowFreshWord(row, facts.sources).word === FSRC.NOT_CHECKED) {
-      remote = { label: g.remote ? g.remote.owner + '/' + g.remote.repo : (g.label || 'GitHub') };
-    }
-  }
-  const content = data ? foundationReaderContent(data, project, remote) : null;
-  if (content) openReader(content, token);
-  else {
-    openReader({
-      slug: 'state/' + project + '/foundations/' + slug,
-      title: slug,
-      error: error || 'That document could not be read.',
-    }, token);
-  }
-}
-
-/**
- * RE-COPY THE MIRROR, then show what changed.
- *
- * ── BUSY IS PAINTED, SUCCESS REPAINTS ONCE ──────────────────────────────
- * One render to disable the control and say it is working, then — on success —
- * exactly one more, carrying BOTH the outcome note and the re-read index. The
- * shape refused here is the obvious one: render the outcome, then reload and
- * render again, which paints the old figures under a note saying they changed.
- *
- * ── STAMPED, AND DROPPED IF THE USER MOVED ON ───────────────────────────
- * A refresh is a round trip over a filesystem read per document, so a project
- * switch mid-flight is ordinary rather than exotic. The reply is applied only
- * when the selection is still the one it was asked for.
- *
- * ── THE FAILURE IS INLINE, NEVER AN ALERT ───────────────────────────────
- * The refusals this can legitimately get — nothing here is mirrored
- * (`no_sources`), a source that cannot be read — are facts about the project
- * in front of the user, and they belong on it. `alert()` would put a fact about a
- * project into a modal the user must dismiss before they can look at it.
- */
-async function refreshFoundations(token, group) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  if (!domain || !project) return;
-  if (state.fnd && state.fnd.busy) return;
-  const key = keyOf(domain, project);
-  // WHICH SOURCE, or every source (v3.69.0, §3.1). `group` is a strip line's
-  // id; absent is "Refresh all", which the store runs inside ONE lock — every
-  // group read first, a failed one left exactly as it was, the manifest
-  // written once.
-  const one = typeof group === 'string' && group ? group : null;
-  state.fnd = { domain, project, busy: true, group: one, error: null, result: null };
-  render(token);
-
-  // ── THE BODY NAMES A SOURCE OR NOTHING — NEVER A DOCUMENT (v3.69.0) ────
-  // Through v3.68.0 it could carry `files` (and v3.65.2's `repoRoot`); both
-  // left with the doors, whose commits go to add-local / add-remote. What is
-  // left is the one fact a refresh needs: WHICH group. No document BODY
-  // crosses on this route in either direction — that is what keeps "the app
-  // is a copier on a mirror, never an author" true of it. The empty case is a
-  // literal empty object.
-  const rootPart = one ? { group: one } : {};
-  let data = null;
-  let error = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' +
-      encodeURIComponent(project) + '/foundations/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(rootPart),
-    });
-    const body = await res.json();
-    if (!res.ok || !body.ok) error = failText(body, res.status, 'The mirrored documents could not be copied again.');
-    else data = body;
-  } catch (err) {
-    error = plainError(err);
-  }
-  if (!isCurrentMount(token) || activeKey() !== key) return;
-
-  if (error) {
-    // A REFUSAL IS PERSISTENT AND IN FLOW (v3.16.1): `no_sources` — "Nothing
-    // here is mirrored…" — and every other refusal carry their route prose.
-    state.fnd = { domain, project, busy: false, group: one, error, result: null };
-    render(token);
-    return;
-  }
-  const facts = foundationsFacts(state.projectRead);
-  const out = FSRC.refreshOutcome(data, facts.sources);
-  state.fnd = {
-    domain,
-    project,
-    busy: false,
-    group: one,
-    error: null,
-    result: {
-      refreshed: Array.isArray(data.refreshed) ? data.refreshed : [],
-      added: Array.isArray(data.added) ? data.added : [],
-      unchanged: Array.isArray(data.unchanged) ? data.unchanged : [],
-      missing: Array.isArray(data.missing) ? data.missing : [],
-      // WHAT THE STORE WOULD NOT COPY, KEPT SEPARATE FROM WHAT IT DID, and
-      // each source that failed, by name (it was left exactly as it was).
-      refused: Array.isArray(data.refused) ? data.refused : [],
-      failed: out.failed,
-    },
-  };
-  // THE CACHED READ IS NOW WRONG — bytes on disk changed — so it goes before
-  // the request rather than after it, exactly as `reloadActive` drops it.
-  forgetProject(domain, project);
-  const read = await fetchState(domain, project, {}, token);
-  if (!isCurrentMount(token) || activeKey() !== key) return;
-  if (read.data) state.projectRead = read.data;
-  render(token);
-}
-
-/**
- * THE LAST FOLDER USED BY "Add from this computer", per project (v3.68.0).
- * IN MEMORY ONLY, for this app session — module-level rather than on `state`
- * because `state` is rebuilt on every entry to the view, and "add another
- * batch from the same folder" often comes after a look elsewhere. Never
- * persisted: a path on this machine is not something to sync or remember.
- */
-const LAST_ADD_FOLDER = new Map();
-
-/**
- * OPEN A DOOR (v3.68.0). The same door pressed again closes its panel.
- *
- * v3.69.0: `switchGroup` opens the GitHub panel as the sources strip's "Read
- * from GitHub instead" for ONE folder group — prefilled with the repository
- * that group recorded, re-reading its documents from there on commit.
- */
-function openAddDoor(door, token, switchGroup) {
-  const facts = foundationsFacts(state.projectRead);
-  const readonly = !!(state.detail && state.detail.readonly) || !!(state.projectRead && state.projectRead.readonly);
-  const doors = doorsFor(facts, { readonly });
-  let info = doors[door];
-  if (!info || !info.available) return;
-  const g = switchGroup ? (facts.sources || []).find((x) => x && x.id === switchGroup) : null;
-  if (switchGroup && !(g && g.remote)) return;
-  if (g) {
-    info = Object.assign({}, info, { mode: 'switch', group: g.id, remote: g.remote,
-      groupLabel: g.label || null, groupCount: g.documentCount });
-  }
-  const cur = addPanelFor();
-  if (cur && cur.door === door && !cur.busy && (cur.group || null) === (g ? g.id : null)) {
-    state.fndAdd = null; render(token); return;
-  }
-  const rec = Object.assign(freshAddPanel(door, info, facts),
-    { domain: state.activeDomain, project: state.activeProject });
-  // Prefill the local door with the folder this project last added from.
-  if (door === 'local' && !rec.root) {
-    rec.root = LAST_ADD_FOLDER.get(keyOf(state.activeDomain, state.activeProject)) || '';
-  }
-  state.fndAdd = rec;
-  state.fndEdit = null;
-  render(token);
-  // A remembered folder is the one the owner used last — list it straight away.
-  if (door === 'local' && rec.root) {
-    listAddDocuments(token).catch((err) => reportAsyncMountFailure(token, err));
-  }
-}
-
-/** THE NATIVE FOLDER PICKER — `POST /api/config/pick-path`, which mutates nothing. */
-async function pickAddFolder(token) {
-  const rec = addPanelFor();
-  if (!rec || rec.picking || rec.busy) return;
-  rec.picking = true; rec.pickError = null;
-  render(token);
-  const got = await pickFolder();
-  if (!isCurrentMount(token) || state.fndAdd !== rec) return;
-  rec.picking = false;
-  if (got.ok) {
-    rec.root = got.path;
-    render(token);
-    await listAddDocuments(token);
-    return;
-  }
-  if (got.reason === 'no-dialog') rec.pickUnavailable = got.message || 'There is no folder picker here — type the folder’s full path instead.';
-  else if (got.reason !== 'cancelled') rec.pickError = withDetailOf('The folder picker failed: ' + (got.message || 'no answer'), got.message);
-  render(token);
-}
-
-/** LIST THE DOCUMENTS the door points at — every .md/.txt (`all=1`). */
-async function listAddDocuments(token) {
-  const rec = addPanelFor();
-  if (!rec || rec.scanning || rec.busy) return;
-  if (listBlockedReason(rec)) { render(token); return; }
-  rec.scanning = true; rec.scanError = null; rec.error = null; rec.refused = [];
-  render(token);
-  let data = null;
-  let status = 0;
-  try {
-    const res = await fetch(listUrl(rec));
-    status = res.status;
-    try { data = await res.json(); } catch { data = null; }
-  } catch (err) {
-    data = { ok: false, error: plainError(err) };
-  }
-  if (!isCurrentMount(token) || state.fndAdd !== rec) return;
-  rec.scanning = false;
-  if (!data || data.ok !== true) {
-    const code = data && typeof data.reason === 'string' ? data.reason : null;
-    rec.scanCode = code;
-    rec.scanError = (rec.door === 'github' ? remoteRefusalText(code, rec) : null)
-      || (code === 'repo-unreachable' || code === 'repo_unreachable'
-        ? 'That folder is not on this computer, or it cannot be read.' : null)
-      || failText(data, status, 'The files could not be listed.');
-    rec.candidates = null;
-  } else {
-    const before = rec.picks || {};
-    rec.candidates = Array.isArray(data.candidates) ? data.candidates : [];
-    rec.truncated = data.truncated === true;
-    rec.listedRoot = typeof data.root === 'string' ? data.root : null;
-    // A RE-LIST KEEPS THE TICKS that still name a listed file (v3.69.0): the
-    // Keep in sync / Copy once radio re-lists, because "already added" and
-    // "lands as" are different answers for a copy and a mirror (§4.3), and a
-    // press of the radio must not throw the owner's choices away.
-    rec.picks = {};
-    for (const c of rec.candidates) if (c && before[c.path] === true) rec.picks[c.path] = true;
-    // ── THE D2 DEFAULT (maintainer decision): Keep in sync inside a git
-    // checkout, Copy once otherwise — until the owner presses the radio.
-    // The scan says which (`inGitCheckout`); a change of mode re-lists once,
-    // so the annotations are the ones for the mode that is showing.
-    if (rec.door === 'local') {
-      rec.inGitCheckout = data.inGitCheckout === true;
-      const want = rec.inGitCheckout ? 'mirror' : 'copy';
-      if (!rec.modeChosen && rec.mode !== want) {
-        rec.mode = want;
-        render(token);
-        await listAddDocuments(token);
-        return;
-      }
-    }
-  }
-  render(token);
-}
-
-/** COMMIT THE TICKS — add-local, init, refresh or source, as the facts decide. */
-async function commitAdd(token) {
-  const rec = addPanelFor();
-  if (!rec || rec.busy) return;
-  const facts = foundationsFacts(state.projectRead);
-  if (commitBlockedReason(rec, facts)) return;
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  const key = keyOf(domain, project);
-  const req = buildAddCommit(rec, facts, domain, project);
-  rec.busy = true; rec.error = null; rec.refused = [];
-  render(token);
-  let status = 0;
-  let data = null;
-  try {
-    const res = await fetch(req.url, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req.body),
-    });
-    status = res.status;
-    try { data = await res.json(); } catch { data = null; }
-  } catch (err) {
-    data = { ok: false, error: plainError(err) };
-  }
-  if (!isCurrentMount(token) || activeKey() !== key || state.fndAdd !== rec) return;
-  const out = readCommitResponse(status, data, rec);
-  rec.busy = false;
-  rec.refused = out.refused;
-  if (!out.ok) {
-    // A REFUSAL IS PERSISTENT AND IN FLOW, never a toast (v3.16.1).
-    rec.error = out.error;
-  }
-  const changed = out.added.length > 0 || out.refreshed.length > 0
-    || (rec.mode === 'switch' && out.ok);
-  if (changed && rec.door === 'local') {
-    LAST_ADD_FOLDER.set(key, String(rec.listedRoot || rec.root || ''));
-  }
-  if (changed) {
-    const t = outcomeToast(rec, out);
-    showToast({ key: 'fnd-add-done', tone: 'success', title: t.title, lines: t.lines });
-    // A clean add closes its panel; one with refusals keeps them on screen.
-    if (!out.refused.length && out.ok) state.fndAdd = null;
-    else { rec.candidates = null; rec.picks = {}; }
-    forgetProject(domain, project);
-    const read = await fetchState(domain, project, {}, token);
-    if (!isCurrentMount(token) || activeKey() !== key) return;
-    if (read.data) state.projectRead = read.data;
-    state.fndForceOpen = true;
-  }
-  render(token);
-}
-
-/** THE FOUR TEMPLATES — the curator arm's skeletons, as a quiet third answer. */
-async function seedTemplates(token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  if (!domain || !project) return;
-  if (state.fndTpl && state.fndTpl.busy) return;
-  const key = keyOf(domain, project);
-  const facts = foundationsFacts(state.projectRead);
-  state.fndTpl = { domain, project, busy: true, error: null };
-  render(token);
-  let error = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project)
-      + '/foundations/init', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(facts.present ? { ownership: 'curator', rechooseEmpty: true } : { ownership: 'curator' }),
-    });
-    let body = null;
-    try { body = await res.json(); } catch { body = null; }
-    if (!res.ok || !body || !body.ok) error = failText(body, res.status, 'The templates could not be written.');
-  } catch (err) { error = plainError(err); }
-  if (!isCurrentMount(token) || activeKey() !== key) return;
-  state.fndTpl = error ? { domain, project, busy: false, error } : null;
-  if (!error) {
-    showToast({ key: 'fnd-templates', tone: 'success', title: 'Four templates added',
-      lines: ['Fill them yourself, or copy the drafting request for an agent.'] });
-    forgetProject(domain, project);
-    const read = await fetchState(domain, project, {}, token);
-    if (!isCurrentMount(token) || activeKey() !== key) return;
-    if (read.data) state.projectRead = read.data;
-    state.fndForceOpen = true;
-  }
-  render(token);
-}
-
-/**
- * WIRE THE DOORS AND THE OPEN PANEL (v3.68.0). A tick PATCHES the count, the
- * budget line and the primary in place — it never re-renders, which is what
- * kept a reader scrolled down a long list in place (v3.61.1's finding).
- */
-function bindAddDoors(root, token) {
-  const byId = (id) => (root.getElementById ? root.getElementById(id) : null);
-  root.querySelectorAll('[data-fnd-door]').forEach((btn) => {
-    btn.addEventListener('click', () => openAddDoor(btn.getAttribute('data-fnd-door'), token));
-  });
-  // A DOOR THAT CANNOT WORK answers with its reason, on every press.
-  root.querySelectorAll('[data-fnd-door-why]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const why = btn.getAttribute('data-fnd-door-why') || '';
-      const label = btn.textContent || '';
-      showToast({ key: 'fnd-door-why', tone: 'neutral', title: label + ' is not available for this project',
-        lines: why ? [why] : [] });
-    });
-  });
-  const tpl = byId('mem-fnd-templates');
-  if (tpl) tpl.addEventListener('click', () => seedTemplates(token).catch((err) => reportAsyncMountFailure(token, err)));
-
-  const rec = addPanelFor();
-  if (!rec) return;
-  const facts = foundationsFacts(state.projectRead);
-  const patch = () => {
-    const blocked = Array.isArray(rec.candidates) ? commitBlockedReason(rec, facts) : listBlockedReason(rec);
-    const go = byId('fadd-go');
-    if (go) { go.disabled = rec.busy || !!blocked; go.textContent = commitWord(rec, facts); }
-    const list = byId('fadd-list');
-    if (list && !Array.isArray(rec.candidates)) list.disabled = rec.busy || rec.scanning || !!listBlockedReason(rec);
-    else if (list) list.disabled = rec.busy || rec.scanning || !!listBlockedReason(rec);
-    const why = byId('fadd-why');
-    if (why) {
-      const span = why.querySelector ? why.querySelector('span') : null;
-      if (span) span.textContent = blocked || '';
-      why.hidden = !blocked;
-    }
-    const count = byId('fadd-count');
-    if (count && Array.isArray(rec.candidates)) count.textContent = countLine(rec, facts);
-    const budget = byId('fadd-budget');
-    if (budget) {
-      const w = budgetWarning(rec, facts);
-      const span = budget.querySelector ? budget.querySelector('span') : null;
-      if (span) span.textContent = w;
-      budget.hidden = !w;
-    }
-    const all = byId('fadd-all');
-    if (all && Array.isArray(rec.candidates)) {
-      const done = alreadyAdded(rec, facts);
-      const sel = rec.candidates.filter((c) => c && !c.tooLarge && !done.has(c.path));
-      all.checked = sel.length > 0 && sel.every((c) => rec.picks[c.path] === true);
-    }
-  };
-  const text = (id, field) => {
-    const el = byId(id);
-    if (el) el.addEventListener('input', () => { rec[field] = el.value; patch(); });
-    if (el) el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !listBlockedReason(rec)) listAddDocuments(token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  };
-  text('fadd-root', 'root');
-  text('fadd-remote', 'remote');
-  text('fadd-ref', 'ref');
-  text('fadd-path', 'path');
-  // ── KEEP IN SYNC / COPY ONCE (v3.69.0, §4.2) ──────────────────────────
-  // A press is the OWNER's choice, and from then on a listing never moves it
-  // (the D2 default applies only until then). A listed folder is listed
-  // again, because "already added" and "lands as" differ between a copy and
-  // a mirror; the ticks survive the re-list.
-  root.querySelectorAll('[data-fadd-mode]').forEach((r) => {
-    r.addEventListener('change', () => {
-      const m = r.getAttribute('data-fadd-mode') === 'mirror' ? 'mirror' : 'copy';
-      rec.modeChosen = true;
-      if (rec.mode === m) return;
-      rec.mode = m;
-      if (Array.isArray(rec.candidates) && !listBlockedReason(rec)) {
-        listAddDocuments(token).catch((err) => reportAsyncMountFailure(token, err));
-      } else {
-        render(token);
-      }
-    });
-  });
-  const pick = byId('fadd-pick');
-  if (pick) pick.addEventListener('click', () => pickAddFolder(token).catch((err) => reportAsyncMountFailure(token, err)));
-  const list = byId('fadd-list');
-  if (list) list.addEventListener('click', () => listAddDocuments(token).catch((err) => reportAsyncMountFailure(token, err)));
-  root.querySelectorAll('[data-fadd-pick]').forEach((cb) => {
-    cb.addEventListener('change', () => {
-      const p = cb.getAttribute('data-fadd-pick');
-      if (cb.checked) rec.picks[p] = true; else delete rec.picks[p];
-      patch();
-    });
-  });
-  const all = byId('fadd-all');
-  if (all) {
-    all.addEventListener('change', () => {
-      const done = alreadyAdded(rec, facts);
-      for (const c of rec.candidates || []) {
-        if (!c || c.tooLarge || done.has(c.path)) continue;
-        if (all.checked) rec.picks[c.path] = true; else delete rec.picks[c.path];
-      }
-      root.querySelectorAll('[data-fadd-pick]').forEach((cb) => {
-        cb.checked = rec.picks[cb.getAttribute('data-fadd-pick')] === true;
-      });
-      patch();
-    });
-  }
-  const cands = byId('fadd-cands');
-  if (cands) {
-    if (Number.isFinite(rec.listScroll) && rec.listScroll > 0) cands.scrollTop = rec.listScroll;
-    cands.addEventListener('scroll', () => { rec.listScroll = cands.scrollTop; }, { passive: true });
-  }
-  const go = byId('fadd-go');
-  if (go) go.addEventListener('click', () => commitAdd(token).catch((err) => reportAsyncMountFailure(token, err)));
-  const cancel = byId('fadd-cancel');
-  if (cancel) {
-    cancel.addEventListener('click', () => {
-      if (rec.busy) return;
-      state.fndAdd = null;
-      render(token);
-    });
-  }
-}
-
-/**
- * OPEN ONE DOCUMENT FOR EDITING — the RAW bytes, never the defanged read.
- *
- * `?raw=1` is the whole correctness argument of this function. The ordinary
- * read defangs protocol-shaped text (a URL, a `<tool_use>` tag, a role
- * marker) because these bytes arrive over sync from other machines and, in a
- * shared mirror, from other people. The write path is verbatim. Load the
- * DEFANGED text into an editor and the first save writes it back: the document
- * is corrupted by the act of opening it, silently, in a way nothing else on
- * this screen would reveal. So the editor asks for the file and the round trip
- * is byte-exact — scripts/test-next-foundations-editor.js pins it by sha256.
- *
- * The reader keeps the default: it renders markdown INTO the page, which is
- * where the escaping duty belongs.
- *
- * A BUSY FIRST PAINT, not an empty one. The editor opens with `loading: true`
- * in the frame the press happened in (v3.27.0's finding: a press acknowledged
- * a round trip later reads as a press that did nothing), and the draft lands
- * in it.
- */
-async function loadFoundationDraft(slug, token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  if (!domain || !project || !slug) return;
-  const key = keyOf(domain, project);
-  // THE FORCE IS A TRANSIENT (v3.64.1). It opens the fold for this press and
-  // NEVER reaches `curator-memory-folds-v1` — see `fndForceOpen` in freshState
-  // for the defect that made this the rule.
-  state.fndForceOpen = true;
-  state.fndEdit = {
-    domain, project, slug: String(slug), isNew: false, loading: true,
-    loaded: '', text: '', title: '', role: 'other',
-    busy: false, error: null, preview: false,
-    confirmDiscard: false, confirmShrink: false, confirmDelete: false,
-    deleting: false, importError: null,
-  };
-  render(token);
-
-  let data = null;
-  let error = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' +
-      encodeURIComponent(project) + '/foundations/' + encodeURIComponent(slug) + '?raw=1');
-    const got = await res.json();
-    if (!res.ok || !got.ok) error = failText(got, res.status, 'That document could not be read.');
-    else data = got;
-  } catch (err) {
-    error = plainError(err);
-  }
-  if (!isCurrentMount(token)) return;
-  // The reply belongs to the document it was asked for. A second Edit press
-  // on another row while this was in flight must win.
-  if (!state.fndEdit || keyOf(state.fndEdit.domain, state.fndEdit.project) !== key
-      || state.fndEdit.slug !== String(slug)) return;
-
-  if (error || !data) {
-    state.fndEdit.loading = false;
-    state.fndEdit.error = error || 'That document could not be read.';
-    render(token);
-    return;
-  }
-  const text = typeof data.text === 'string' ? data.text : '';
-  state.fndEdit.loading = false;
-  state.fndEdit.loaded = text;
-  state.fndEdit.text = text;
-  state.fndEdit.title = typeof data.title === 'string' ? data.title : String(slug);
-  state.fndEdit.role = FOUNDATION_ROLES.includes(data.role) ? data.role : 'other';
-  render(token);
-  // re-audit 2 item 7: the editor opens under the documents table, often
-  // below the fold. Bring it into view and put the caret in its text, the
-  // thing Edit was pressed for (focus was left on the Edit button).
-  if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-    const ta = document.getElementById('mem-fnd-text');
-    if (ta && typeof ta.focus === 'function') {
-      const box = typeof ta.closest === 'function' ? (ta.closest('.mem-fnd-editor') || ta) : ta;
-      if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'start' });
-      try { ta.focus({ preventScroll: true }); } catch { ta.focus(); }
-    }
-  }
-}
-
-/**
- * WRITE ONE CURATOR-OWNED DOCUMENT. The PUT, and nothing else.
- *
- * FIVE PROPERTIES, each of which had to be deliberate — the same five
- * `saveBrief` above records, because this is the same kind of write:
- *
- *   · STAMPED with (domain, project, slug). A reply that lands after the
- *     owner has moved on is DROPPED, so a slow save cannot report success
- *     over a document nobody is looking at.
- *   · ONE AT A TIME. `busy` disables the field and every button; a second
- *     press is a second whole-document write and the last to arrive wins,
- *     which is not what pressing twice means.
- *   · REPLACE, NOT MERGE, and the copy says so under the button.
- *   · A FAILURE KEEPS THE DRAFT. `state.fndEdit` is not cleared on error —
- *     the text stays in the box with the reason above it, because it is the
- *     only copy.
- *   · THE HUMAN'S STAMP. The route sets `authoredBy: {kind: 'human'}`; this
- *     sends only the text, the title and the role, so there is no field here
- *     through which an agent line could be forged.
- */
-async function saveFoundation(token) {
-  const e = state.fndEdit;
-  if (!e || e.busy || e.loading) return;
-  const stats = fndStats(e.text || '');
-  if (stats.over) return;
-  const slug = String(e.slug || '').trim();
-  if (e.isNew && fndSlugError(slug, null)) return;
-  const key = keyOf(e.domain, e.project) + '/' + slug;
-  e.busy = true;
-  e.error = null;
-  e.confirmShrink = false;
-  render(token);
-
-  let ok = false;
-  let error = null;
-  let data = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(e.domain) + '/' +
-      encodeURIComponent(e.project) + '/foundations/' + encodeURIComponent(slug), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: e.text || '', title: e.title || '', role: e.role || 'other' }),
-    });
-    try { data = await res.json(); } catch { /* non-JSON error page */ }
-    ok = res.ok && !!(data && data.ok);
-    if (!ok) error = failText(data, res.status, 'The document could not be saved.');
-  } catch (err) {
-    error = plainError(err);
-  }
-
-  if (!isCurrentMount(token)) return;
-  if (!state.fndEdit
-      || keyOf(state.fndEdit.domain, state.fndEdit.project) + '/' + String(state.fndEdit.slug || '').trim() !== key) return;
-
-  state.fndEdit.busy = false;
-  if (!ok) {
-    state.fndEdit.error = error;
-    render(token);
-    return;
-  }
-  const domain = state.fndEdit.domain;
-  const project = state.fndEdit.project;
-  // THE CACHE GOES FIRST, unconditionally — including when the owner has
-  // already moved on, which is the branch that does NOT re-read. This is the
-  // one moment this view knows its own copy is wrong before any server says
-  // so, and a stale entry would paint the pre-save document the next time they
-  // came back.
-  forgetProject(domain, project);
-  state.fndEdit = null;
-  if (activeKey() === keyOf(domain, project)) {
-    await reloadActive(token);
-    refreshIndex(token).catch((err) => reportAsyncMountFailure(token, err));
-  } else {
-    render(token);
-  }
-}
-
-/**
- * REMOVE ONE CURATOR-OWNED DOCUMENT.
- *
- * The slug is sent as its own confirmation (`{confirm: slug}`) and the route
- * refuses without it, so a client that skipped the strip deletes nothing —
- * the same discipline the project delete has carried since v3.48.0, and for
- * the same reason: a confirmation that lives only in a view is a confirmation
- * every other client skips.
- *
- * WHAT IT COSTS, stated on the strip rather than here: your agents stop
- * reading that document. There is no in-app undo; with Personal Sync
- * configured a git client recovers it, and without it nothing does.
- */
-/**
- * REMOVE ONE DOCUMENT FROM THE TABLE — the row control's request (v3.61.1).
- *
- * The SAME route the editor's delete uses, with the same typed confirmation:
- * `DELETE …/foundations/:slug` with `{confirm: slug}`. Since v3.61.1 that
- * route accepts both ownerships, because removing a mirrored entry is the
- * decision to stop mirroring it rather than an edit to a file whose author is
- * the folder (the argument is at `requireManifest` in routes/memory.js, and
- * `refreshCore` builds its work list from the manifest, so the entry stays
- * gone).
- *
- * ── THE TWO PRECONDITIONS, CHECKED AGAIN AFTER THE AWAIT ────────────────
- * The mount token, and that `state.fndStop` still names the SAME document —
- * the request takes a round trip during which a project switch or a second
- * press can land, and applying this answer to another project's table is the
- * class of defect `activeBrowse`/`activeProjects` exist to stop one view up.
- */
-async function stopMirroringFoundation(token) {
-  const st = state.fndStop;
-  if (!st || st.busy) return;
-  const { domain, project, slug } = st;
-  st.busy = true;
-  st.error = null;
-  render(token);
-
-  let ok = false;
-  let error = null;
-  let data = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' +
-      encodeURIComponent(project) + '/foundations/' + encodeURIComponent(slug), {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: slug }),
-    });
-    try { data = await res.json(); } catch { /* non-JSON error page */ }
-    ok = res.ok && !!(data && data.ok);
-    if (!ok) error = failText(data, res.status, 'Mirroring could not be stopped.');
-  } catch (err) {
-    error = plainError(err);
-  }
-
-  if (!isCurrentMount(token)) return;
-  if (!state.fndStop || state.fndStop.domain !== domain
-      || state.fndStop.project !== project || state.fndStop.slug !== slug) return;
-
-  if (!ok) {
-    // THE STRIP STAYS OPEN WITH THE REASON IN IT. A refusal that closed the
-    // question would leave the row exactly as it was with nothing said.
-    state.fndStop.busy = false;
-    state.fndStop.error = error;
-    render(token);
-    return;
-  }
-  state.fndStop = null;
-  // ── THE CONFIRMATION IS A TOAST (v3.69.0) ─────────────────────────────
-  // An outcome of the owner's own press, so it goes away on its own; what it
-  // says is the route's own account (§5.4) — the source was not touched, and
-  // whether the source went with its last document — never a guess.
-  showToast({ key: 'fnd-deleted', tone: 'success', ...fndDeletedToast(slug, data) });
-  // The table is re-read rather than patched: the manifest's totals, the
-  // summary's clauses and every remaining row's freshness are the store's.
-  forgetProject(domain, project);
-  if (activeKey() === keyOf(domain, project)) {
-    await reloadActive(token);
-    refreshIndex(token).catch((err) => reportAsyncMountFailure(token, err));
-  } else {
-    render(token);
-  }
-}
-
-/**
- * THE TOAST AFTER A DELETE, from the route's answer (§5.4): `sourceKept`,
- * `source: {label, path}`, `groupRemoved`. Pure, so a suite drives it.
- */
-function fndDeletedToast(slug, data) {
-  const d = data && typeof data === 'object' ? data : {};
-  const src = d.source && typeof d.source === 'object' ? d.source : null;
-  const label = src && typeof src.label === 'string' && src.label ? src.label : null;
-  const lines = [];
-  if (d.sourceKept === true) {
-    lines.push('The original' + (label ? ' in ' + label : '') + ' is not touched.');
-  }
-  if (d.groupRemoved === true) {
-    lines.push((label || 'Its source') + ' is no longer a source of this project.');
-  }
-  return { title: 'Deleted ' + slug, lines };
-}
-
-async function deleteFoundation(token) {
-  const e = state.fndEdit;
-  if (!e || e.busy || e.deleting || e.isNew) return;
-  const slug = String(e.slug || '');
-  const key = keyOf(e.domain, e.project) + '/' + slug;
-  e.deleting = true;
-  e.error = null;
-  render(token);
-
-  let ok = false;
-  let error = null;
-  let data = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(e.domain) + '/' +
-      encodeURIComponent(e.project) + '/foundations/' + encodeURIComponent(slug), {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: slug }),
-    });
-    try { data = await res.json(); } catch { /* non-JSON error page */ }
-    ok = res.ok && !!(data && data.ok);
-    if (!ok) error = failText(data, res.status, 'The document could not be deleted.');
-  } catch (err) {
-    error = plainError(err);
-  }
-
-  if (!isCurrentMount(token)) return;
-  if (!state.fndEdit
-      || keyOf(state.fndEdit.domain, state.fndEdit.project) + '/' + String(state.fndEdit.slug || '') !== key) return;
-
-  state.fndEdit.deleting = false;
-  if (!ok) {
-    state.fndEdit.confirmDelete = false;
-    state.fndEdit.error = error;
-    render(token);
-    return;
-  }
-  const domain = state.fndEdit.domain;
-  const project = state.fndEdit.project;
-  // v3.69.0: the same confirmation the row's delete gives, from the same
-  // route answer.
-  showToast({ key: 'fnd-deleted', tone: 'success', ...fndDeletedToast(slug, data) });
-  forgetProject(domain, project);
-  state.fndEdit = null;
-  if (activeKey() === keyOf(domain, project)) {
-    await reloadActive(token);
-    refreshIndex(token).catch((err) => reportAsyncMountFailure(token, err));
-  } else {
-    render(token);
-  }
-}
-
-/**
- * EVERY TIER-0 LISTENER, BOUND FROM ONE PLACE.
- *
- * ── WHY THIS FUNCTION CARRIES THE WHOLE TIER AND wire() DOES NOT ────────
- * `wire()` is LIFTED by brace-matching and EXECUTED against a hand-written set
- * of stubs in scripts/test-agent-instructions.js, so any module-level helper
- * NAMED inside it that the stub set does not carry is a ReferenceError there —
- * a CRASH rather than a failing assertion, which is the v3.11.0 shape this
- * file warns about four times. That suite is not this package's to change.
- *
- * `bindFoundationRows` is already in its stub set and is already the tier's
- * binder, so everything v3.61.0 adds is bound HERE and `wire()` grows no new
- * identifier at all. The trade is that this function is longer than a binder
- * usually is; the alternative was a crash in somebody else's suite.
- *
- * One listener per control, re-attached after every paint: the whole pane is
- * replaced each time, so there is nothing to accumulate on and a per-element
- * handler keeps the data it needs on its own element.
- */
-function bindFoundationRows(root, token) {
-  // THE WHOLE ROW IS THE PRESS (v3.72.2) — the same defect and the same fix as
-  // `bindWorkStreamRows`, whose header carries the reasoning: `.fnd-row`
-  // hovers and shifts like one control, but only the title button listened.
-  // This row holds OTHER controls (the start listbox, Edit, the trash, the
-  // "why?" word), and a press on any of them stays that control's.
-  root.querySelectorAll('.fnd-open[data-fnd-slug]').forEach((btn) => {
-    const press = () => {
-      openFoundation(btn.dataset.fndSlug, token)
-        .catch((err) => reportAsyncMountFailure(token, err));
-    };
-    const row = typeof btn.closest === 'function' ? btn.closest('tr') : null;
-    if (!row || typeof row.addEventListener !== 'function') {
-      btn.addEventListener('click', press);
-      return;
-    }
-    row.addEventListener('click', (e) => {
-      const t = e && e.target;
-      const hit = t && typeof t.closest === 'function'
-        // `[role]` covers the listbox's options and any other ARIA control;
-        // nothing plain in these rows carries a role.
-        ? t.closest('a, button, input, select, textarea, label, summary, [role]')
-        : null;
-      if (hit && hit !== btn && (typeof row.contains !== 'function' || row.contains(hit))) return;
-      if (hit !== btn && typeof getSelection === 'function') {
-        const sel = getSelection();
-        if (sel && !sel.isCollapsed && String(sel).trim()) return;
-      }
-      press();
-    });
-  });
-
-  // ── "WHY?" — ANSWERED AS A TOAST, ON THE PRESS (v3.67.2) ───────────────
-  // A row's "source not here" / "GitHub · not checked" word, and the two
-  // folder controls a missing folder withholds, each answer with the reason.
-  // The reason used to stand permanently under the table; the state itself
-  // stays on screen (the row word, the disabled controls), and the sentence
-  // arrives when the owner asks — and again every time they ask.
-  // v3.69.0: the reason is THIS ROW's group's, not the project's.
-  root.querySelectorAll('[data-fnd-why]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const slug = el.getAttribute('data-fnd-why') || '';
-      const why = foundationsUncheckedWhy(foundationsFacts(state.projectRead), slug);
-      showToast({ key: 'fnd-unchecked-why', tone: 'neutral', title: why.title, lines: why.lines });
-    });
-  });
-
-  // ── THE SOURCES STRIP (v3.69.0, §4.4) ──────────────────────────────────
-  // One Refresh per source group — the request names that group — and
-  // "Refresh all", which names none. "Read from GitHub instead" opens the
-  // GitHub panel on that group's recorded repository (v3.65.1's switch, now
-  // per group), where the token it reads with is chosen before anything moves.
-  root.querySelectorAll('[data-fnd-refresh]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const g = btn.getAttribute('data-fnd-refresh');
-      if (!g) return;
-      refreshFoundations(token, g).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  });
-  const refreshAll = root.getElementById ? root.getElementById('mem-fnd-refresh-all') : null;
-  if (refreshAll) {
-    refreshAll.addEventListener('click', () => {
-      refreshFoundations(token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  }
-  root.querySelectorAll('[data-fnd-read-gh]').forEach((btn) => {
-    btn.addEventListener('click', () => openAddDoor('github', token, btn.getAttribute('data-fnd-read-gh')));
-  });
-
-  // The start-state cells (v3.67.0, three states where the read-first toggle
-  // was two) are mounted by `bindSessionAndPlan`, which owns every control
-  // this release added: one binder for one release's controls, so the
-  // lifted binders above do not grow a collaborator each.
-
-  // ── THE TWO DOORS AND THEIR PANEL (v3.68.0) ────────────────────────────
-  // Replaces the ownership chooser, "Add from folder" and "Mirror from
-  // GitHub instead" — see shared/foundations-add.js.
-  bindAddDoors(root, token);
-
-  // ── The empty screen's button (§8(e)): a domain where there is none, else the New project flow ──
-  const toDomains = root.getElementById ? root.getElementById('mem-fnd-to-domains') : null;
-  if (toDomains) {
-    toDomains.addEventListener('click', () => {
-      if (state.domainsScanned === 0) { navigate('domains'); return; }
-      openSetupAt({ section: 'agents-brain', flow: 'new-project', from: 'mem-fnd-to-domains' });
-    });
-  }
-
-  // ── "Copy the drafting request" (P2-8) ─────────────────────────────────
-  // The text is composed by shared/agent-instructions.js from THIS project's
-  // real unfilled slugs, so an owner with three skeletons does not paste a
-  // sentence asking for four. The outcome — success or a clipboard refusal
-  // that prints the text to be selected by hand — goes through the same
-  // `state.copied` record the header's own copy control uses, with a `kind`
-  // that says which control it belongs to.
-  const askBtn2 = root.getElementById ? root.getElementById('mem-fnd-ask') : null;
-  if (askBtn2) {
-    askBtn2.addEventListener('click', () => {
-      copyDraftingAsk(token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  }
-
-  // ── THE ROW EDIT CONTROLS ──────────────────────────────────────────────
-  root.querySelectorAll('[data-fnd-edit]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const slug = btn.dataset ? btn.dataset.fndEdit : btn.getAttribute('data-fnd-edit');
-      if (!slug) return;
-      loadFoundationDraft(slug, token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  });
-
-  // ── THE ROW DELETE CONTROLS (v3.61.1; every row since v3.69.0) ─────────
-  // A press only ASKS: it records which row and re-renders, which paints the
-  // confirm strip under the table with that document named. Nothing is
-  // requested until the strip's own primary is pressed, and the request
-  // carries the slug as its own confirmation so a client that skipped the
-  // strip still removes nothing.
-  // v3.69.0: the TRASH ICON on every row (§5.1), replacing v3.61.1's
-  // labelled "Remove" on mirrored rows — the same strip, now for every kind.
-  root.querySelectorAll('[data-fnd-delete]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const slug = btn.getAttribute('data-fnd-delete');
-      if (!slug) return;
-      state.fndStop = {
-        domain: state.activeDomain, project: state.activeProject, slug,
-        busy: false, error: null,
-      };
-      // THE FORCE IS A TRANSIENT (v3.64.1) — see `fndForceOpen` in freshState.
-      state.fndForceOpen = true;
-      render(token);
-      // re-audit 2 item 7: the confirm sits under the table; it is scrolled
-      // into view and focus goes to its safe answer, Keep it.
-      const no = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('mem-fnd-stop-no') : null;
-      if (no && typeof no.focus === 'function') {
-        const bar = typeof no.closest === 'function' ? (no.closest('.mem-fnd-delete-bar') || no) : no;
-        if (typeof bar.scrollIntoView === 'function') bar.scrollIntoView({ block: 'nearest' });
-        try { no.focus({ preventScroll: true }); } catch { no.focus(); }
-      }
-    });
-  });
-  const stopNo = root.getElementById ? root.getElementById('mem-fnd-stop-no') : null;
-  if (stopNo) {
-    stopNo.addEventListener('click', () => {
-      if (state.fndStop && state.fndStop.busy) return;
-      state.fndStop = null;
-      render(token);
-    });
-  }
-  const stopGo = root.getElementById ? root.getElementById('mem-fnd-stop-go') : null;
-  if (stopGo) {
-    stopGo.addEventListener('click', () => {
-      stopMirroringFoundation(token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  }
-
-  // ── "Add document" ─────────────────────────────────────────────────────
-  // An EMPTY editor, opened in the frame of the press with no request at all:
-  // there is nothing to read. The fold is forced open through the same field a
-  // real toggle writes, because opening an editor inside a collapsed section
-  // is a press that visibly does nothing (v3.58.0's finding on the brief).
-  const addBtn = root.getElementById ? root.getElementById('mem-fnd-add') : null;
-  if (addBtn) {
-    addBtn.addEventListener('click', () => {
-      // THE FORCE IS A TRANSIENT (v3.64.1) — see `fndForceOpen` in freshState.
-      state.fndForceOpen = true;
-      state.fndEdit = {
-        domain: state.activeDomain, project: state.activeProject,
-        slug: '', isNew: true, loading: false,
-        loaded: '', text: '', title: '', role: 'other',
-        busy: false, error: null, preview: false,
-        confirmDiscard: false, confirmShrink: false, confirmDelete: false,
-        deleting: false, importError: null,
-      };
-      render(token);
-    });
-  }
-
-  const e = state.fndEdit;
-  if (!e) return;
-
-  // ── THE THREE FIELDS: straight into state, no repaint ──────────────────
-  // A render would rebuild the input and take the caret and the selection with
-  // it — the rule the brief editor and views/domains.js's lifecycle form both
-  // follow. The ONLY things on screen these change are the counter, the wall
-  // and Save's disabled state, and each is set on the LIVE node with the SAME
-  // predicate the renderer uses.
-  const slugEl = root.getElementById ? root.getElementById('mem-fnd-slug') : null;
-  if (slugEl) {
-    slugEl.addEventListener('input', () => {
-      if (!state.fndEdit) return;
-      state.fndEdit.slug = slugEl.value;
-      render(token);
-    });
-  }
-  const titleEl = root.getElementById ? root.getElementById('mem-fnd-title') : null;
-  if (titleEl) {
-    titleEl.addEventListener('input', () => {
-      if (state.fndEdit) state.fndEdit.title = titleEl.value;
-    });
-  }
-  const textEl = root.getElementById ? root.getElementById('mem-fnd-text') : null;
-  if (textEl) {
-    textEl.addEventListener('input', () => {
-      if (!state.fndEdit) return;
-      state.fndEdit.text = textEl.value;
-      const stats = fndStats(textEl.value);
-      const box = root.getElementById ? root.getElementById('mem-fnd-stats') : null;
-      if (box) {
-        const set = (k, t) => {
-          const el = box.querySelector('[data-fnd-stat="' + k + '"]');
-          if (el && el.textContent !== t) el.textContent = t;
-        };
-        set('dirty', textEl.value !== (state.fndEdit.loaded || '') ? 'modified' : 'unchanged');
-        set('words', stats.words + ' word' + (stats.words === 1 ? '' : 's'));
-        set('bytes', stats.bytes + ' of ' + MAX_FOUNDATION_BYTES + ' bytes');
-        if (box.classList) box.classList.toggle('mem-brief-stats-over', stats.over);
-      }
-      const over = root.getElementById ? root.getElementById('mem-fnd-over') : null;
-      if (over) over.hidden = !stats.over;
-      const save = root.getElementById ? root.getElementById('mem-fnd-save') : null;
-      if (save) save.disabled = stats.over;
-    });
-
-    // THE KEYBOARD CONTRACT, ON THE FIELD ITSELF. ⌘S and ⌘↵ both save, for
-    // the two kinds of writer the brief editor's own block names, and Escape
-    // asks `briefDismissDecision` — the SAME function, parametrised over the
-    // record rather than copied, because a draft is a draft whichever tier it
-    // belongs to and two answers to "may I close this?" is how a draft gets
-    // destroyed by the safer-looking control.
-    textEl.addEventListener('keydown', (ev) => {
-      const mod = ev.metaKey || ev.ctrlKey;
-      if (mod && (ev.key === 's' || ev.key === 'S' || ev.key === 'Enter')) {
-        if (typeof ev.preventDefault === 'function') ev.preventDefault();
-        const warn = fndShrinkWarn(state.fndEdit);
-        if (warn && state.fndEdit && !state.fndEdit.confirmShrink) {
-          state.fndEdit.confirmShrink = true;
-          render(token);
-          return;
-        }
-        saveFoundation(token).catch((err) => reportAsyncMountFailure(token, err));
-        return;
-      }
-      if (ev.key === 'Escape') {
-        const decision = briefDismissDecision(state.fndEdit);
-        if (decision === 'blocked') return;
-        if (typeof ev.preventDefault === 'function') ev.preventDefault();
-        if (decision === 'confirm') {
-          state.fndEdit.confirmDiscard = true;
-          render(token);
-          return;
-        }
-        state.fndEdit = null;
-        render(token);
-      }
-    });
-  }
-
-  root.querySelectorAll('[data-fnd-edit-role]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const role = btn.dataset ? btn.dataset.fndEditRole : btn.getAttribute('data-fnd-edit-role');
-      if (!role || !state.fndEdit || !FOUNDATION_ROLES.includes(role)) return;
-      state.fndEdit.role = role;
-      render(token);
-    });
-  });
-
-  // THE BUTTON OPENS THE HIDDEN INPUT (P1-7). One line, and it is the whole
-  // reason the input may be `hidden` — out of the tab order — rather than
-  // merely invisible and still focusable.
-  const fileBtn = root.getElementById ? root.getElementById('mem-fnd-file-btn') : null;
-
-  // ── A FILE FROM DISK (D18) ─────────────────────────────────────────────
-  // Read in the browser, dropped into the FIELD, and saved by the ordinary
-  // PUT. The wall is checked on `file.size` before the read, so a 40 MB file
-  // is refused with both numbers and never read into memory — that decision
-  // lives in shared/foundations-init.js's `readPickedFile`, which returns the
-  // refusal as data rather than throwing.
-  const fileEl = root.getElementById ? root.getElementById('mem-fnd-file') : null;
-  if (fileBtn && fileEl) {
-    fileBtn.addEventListener('click', () => {
-      if (typeof fileEl.click === 'function') fileEl.click();
-    });
-  }
-  if (fileEl) {
-    fileEl.addEventListener('change', () => {
-      const files = fileEl.files ? Array.prototype.slice.call(fileEl.files) : [];
-      if (!files.length) return;
-      readPickedFile(files[0]).then((got) => {
-        if (!isCurrentMount(token) || !state.fndEdit || !state.fndEdit.isNew) return;
-        // A KIND REFUSAL IS A WHOLE SENTENCE (contract §10): a PDF was never a
-        // candidate document, and "notes.pdf is a PDF — not read." is a worse
-        // answer than the sentence that names the two ways forward. A SIZE
-        // refusal keeps the fragment shape, because that file WAS the right
-        // kind and one fact about it disqualified it.
-        if (got.refusal) {
-          state.fndEdit.importError = got.refusal;
-          render(token);
-          return;
-        }
-        if (got.error) {
-          state.fndEdit.importError = (got.name || 'That file') + ' ' + got.error + '.';
-          render(token);
-          return;
-        }
-        state.fndEdit.importError = null;
-        state.fndEdit.text = got.text;
-        // THE DRAFT IS DIRTY THE MOMENT A FILE LANDS, and `loaded` stays
-        // empty: this is a NEW document, so there is nothing it was loaded
-        // from, and the Escape decision must ask rather than close silently.
-        if (!String(state.fndEdit.slug || '').trim() && got.slug) state.fndEdit.slug = got.slug;
-        if (!String(state.fndEdit.title || '').trim()) state.fndEdit.title = got.title;
-        if (state.fndEdit.role === 'other' && got.role) state.fndEdit.role = got.role;
-        render(token);
-      }).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  }
-
-  const on = (id, fn) => {
-    const el = root.getElementById ? root.getElementById(id) : null;
-    if (el) el.addEventListener('click', fn);
-  };
-
-  on('mem-fnd-preview', () => {
-    if (!state.fndEdit) return;
-    state.fndEdit.preview = !state.fndEdit.preview;
-    render(token);
-  });
-  on('mem-fnd-save', () => {
-    const warn = fndShrinkWarn(state.fndEdit);
-    if (warn && state.fndEdit && !state.fndEdit.confirmShrink) {
-      state.fndEdit.confirmShrink = true;
-      render(token);
-      return;
-    }
-    saveFoundation(token).catch((err) => reportAsyncMountFailure(token, err));
-  });
-  on('mem-fnd-shrink-go', () => {
-    saveFoundation(token).catch((err) => reportAsyncMountFailure(token, err));
-  });
-  on('mem-fnd-shrink-no', () => {
-    if (state.fndEdit) state.fndEdit.confirmShrink = false;
-    render(token);
-  });
-  // Cancel goes through the SAME decision as Escape. Two ways out of one
-  // editor that answer differently about an unsaved draft is how a draft gets
-  // destroyed by the safer-looking control.
-  on('mem-fnd-cancel', () => {
-    const decision = briefDismissDecision(state.fndEdit);
-    if (decision === 'blocked') return;
-    if (decision === 'confirm') {
-      state.fndEdit.confirmDiscard = true;
-      render(token);
-      return;
-    }
-    state.fndEdit = null;
-    render(token);
-  });
-  on('mem-fnd-discard', () => { state.fndEdit = null; render(token); });
-  on('mem-fnd-keep', () => {
-    if (state.fndEdit) state.fndEdit.confirmDiscard = false;
-    render(token);
-  });
-  on('mem-fnd-delete', () => {
-    if (state.fndEdit) state.fndEdit.confirmDelete = true;
-    render(token);
-  });
-  on('mem-fnd-delete-no', () => {
-    if (state.fndEdit) state.fndEdit.confirmDelete = false;
-    render(token);
-  });
-  on('mem-fnd-delete-go', () => {
-    deleteFoundation(token).catch((err) => reportAsyncMountFailure(token, err));
-  });
-}
-
-
-// ═════════════════════════════════════════════════════════════════════════
-// v3.67.0 — THE RIGHT CONTEXT, NOT ALL OF IT
-// ═════════════════════════════════════════════════════════════════════════
-//
-// The maintainer's governing principle, which every string below answers to:
-// an agent starting work needs its instructions (the standing brief), where
-// things stand (the latest handoff) and a little foundational knowledge (the
-// documents marked read first). Everything else is one request away. The
-// magic is just enough.
-//
-// Three things on this page carry it:
-//   · ① Documents — each document's START STATE (read first · on request ·
-//     not at start), in the cell the read-first toggle used to hold, and the
-//     "Suggest a reading plan" helper, which PROPOSES and never applies;
-//   · ④ Session start — the ONE number the owner sets (the reading budget,
-//     five presets, no slider) and a live monitor of what an agent is handed;
-//   · the SESSION START overview tile — the same total, as a reading.
-//
-// ── WHAT THIS VIEW WRITES, AND WHAT IT NEVER DOES ─────────────────────────
-// Two new writes, both curator METADATA ABOUT the project, never its state:
-//   PATCH …/foundations/:slug {atStart}   → the manifest, and nothing else
-//   PATCH …/reading/budget {readingBudgetBytes} → project.json, and nothing else
-// The helper's two calls are READS (an estimate and a proposal); the preview
-// is a read too. No handoff, no journal, no document byte is reachable from
-// any of them, which is the tier boundary this file's header states.
-
-/** A document's start state, from the ROW — the store's alphabet. `readFirst`
- *  wins a contradiction, the store's own rule. */
-function fndStartOf(d) {
-  if (!d) return 'on-request';
-  if (d.atStart === 'read-first' || d.atStart === 'on-request' || d.atStart === 'not-at-start') {
-    return d.atStart;
-  }
-  if (d.readFirst === true) return 'read-first';
-  if (d.hidden === true) return 'not-at-start';
-  return 'on-request';
-}
-
-/** The helper's state, for the project on screen only. */
-function planFor() {
-  const p = state.plan;
-  return p && p.domain === state.activeDomain && p.project === state.activeProject ? p : null;
-}
-
-/** Bytes as step ④ and the helper quote them — kit v1: shared/format.js's
- *  fmtSize (one decimal under 10 KB, whole from 10; a whole-KB budget reads
- *  "64 KB"). Zero keeps its old "0 KB" (a budget of nothing). */
-function ssSize(bytes) {
-  const b = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
-  return b === 0 ? '0 KB' : fmtSize(b);
-}
-
-
-/** ≈ tokens, through the meter kit's ONE formatter, so a figure in the
- *  monitor and the same figure on the bar cannot be written two ways. */
-function tok(tokens) {
-  return Number.isFinite(tokens) && tokens > 0 ? '≈' + formatTokens(tokens) : '0';
-}
 
 /**
  * THE OLD PER-BROWSER WINDOW, READ ONCE (v3.67.0 → v3.70.0).
@@ -8957,375 +4658,11 @@ function readContextWindow() {
   }
 }
 
-/** The window the meter is drawn against, in tokens: this computer's setting,
- *  else the one the measurement was taken with, else 200K. */
-function contextWindowNow() {
-  const s = state.ctxSettings;
-  if (s && Number.isInteger(s.contextWindowTokens) && s.contextWindowTokens > 0) {
-    return s.contextWindowTokens;
-  }
-  const ss = sessionStartFor();
-  const w = ss && ss.data && ss.data.window;
-  return w && Number.isInteger(w.tokens) && w.tokens > 0 ? w.tokens : 200000;
-}
-
-/**
- * v3.72.1 (truth audit F4): IS THE WINDOW THE DEFAULT? True when nobody chose
- * one on this computer — then the 200K the meter is drawn against is the
- * default, and every place that names it says so, as the menu-bar widget
- * does ("context window not set; 200k is the default"). Positive evidence
- * only: the per-computer settings' `contextWindowSet`, else the measurement's
- * own `window.set`; a build that sends neither is not called a default.
- */
-function contextWindowIsDefault() {
-  const s = state.ctxSettings;
-  // The per-computer settings, once read, are the only authority — the same
-  // precedence `contextWindowNow` gives them for the figure itself.
-  if (s) return s.contextWindowSet === false;
-  const ss = sessionStartFor();
-  const w = ss && ss.data && ss.data.window;
-  return !!(w && w.set === false);
-}
-
-/** The owner's harness estimate in tokens, or null when Not set. */
-function harnessNow() {
-  const s = state.ctxSettings;
-  if (s) {
-    return Number.isInteger(s.harnessEstimateTokens) && s.harnessEstimateTokens >= 0
-      ? s.harnessEstimateTokens : null;
-  }
-  const ss = sessionStartFor();
-  const h = ss && ss.data && ss.data.harness;
-  return h && Number.isInteger(h.tokens) && h.tokens >= 0 ? h.tokens : null;
-}
-
-/** "200K", "1M" — a window's name. */
-function windowWord(tokens) {
-  // ONE style for a window on every surface (e2e m6: "200K" beside "200k").
-  return formatTokens(tokens);
-}
-
-/** A share of the window, "4.4%" ("<0.1%" for a sliver, never "0.0%"). */
-function ssPct(tokens, windowTokens) {
-  const t = Number.isFinite(tokens) && tokens > 0 ? tokens : 0;
-  const pct = windowTokens > 0 ? (t / windowTokens) * 100 : 0;
-  if (pct > 0 && pct < 0.1) return '<0.1%';
-  return (Math.round(pct * 10) / 10).toFixed(1) + '%';
-}
-
-/** "3 MCP replies". */
-function repliesWord(n) {
-  const r = Number.isInteger(n) && n > 0 ? n : 1;
-  return r + ' MCP repl' + (r === 1 ? 'y' : 'ies');
-}
-
 /** Step ④'s measurement, for the project on screen only. */
 function sessionStartFor() {
   const ss = state.sessionStart;
   return ss && ss.domain === state.activeDomain && ss.project === state.activeProject ? ss : null;
 }
-
-/** A preset's name: "Standard ≈16.4k", "Index only".
- *
- *  ONE CONVERSION, ONE FORMATTER (v3.76.0, truth audit F11). The number was
- *  the store's token figure in thousands of 1,024 ("Extra large 128k") while
- *  the meter beside it drew the same 524,288-byte budget as bytes ÷ 4 in
- *  thousands of 1,000 ("≈131k") — one budget, two numbers on one screen. It
- *  now goes through `tok`, the meter's own formatter, so the picker, the
- *  meter and every "N tokens" line say the same figure the same way. */
-function presetLabel(p) {
-  if (!p) return 'Custom';
-  const w = READING_BUDGET_WORDS[p.id];
-  const name = w ? w.label : String(p.id);
-  return Number.isInteger(p.tokens) && p.tokens > 0 ? name + ' ' + tok(p.tokens) : name;
-}
-
-/** The route's seven presets, validated. [] before the measurement lands. */
-function presetsOf(data) {
-  return (data && Array.isArray(data.presets) ? data.presets : [])
-    .filter((p) => p && typeof p.id === 'string' && Number.isInteger(p.bytes) && p.bytes >= 0);
-}
-
-/** "3 documents · ≈7.7k" — a count and its tokens, for a tier line. */
-function ssDocs(tier) {
-  const n = tier && Number.isInteger(tier.count) ? tier.count : 0;
-  return n.toLocaleString('en-US') + ' document' + (n === 1 ? '' : 's') + ' · '
-    + tok(((tier && tier.bytes) || 0) / 4);
-}
-
-/**
- * "WHAT AN AGENT RECEIVES" — the meter's TEXT TWIN (design §2): ONE monitor, a
- * line per layer, TOKENS FIRST with the bytes as the hint, each depth bar
- * against a NAMED denominator (rule 6), and never a bar in a summary.
- *
- * The denominators, each the one the layer is actually bounded by: the 32 KB
- * brief budget, the 48 KB handoff budget (the store trims a save there), the
- * reading budget for read-first text, and the chosen context window for the
- * session start — drawn as a SHARE (`max`), never danger-toned, because a
- * window is not a budget the owner set. The read-first line turns danger only
- * when the set is over the budget, and then ④'s unfolded sentence says so.
- *
- * The harness is its own line, "your estimate, not measured", and is never
- * summed into the session start above it.
- */
-function sessionReceivesMonitor(data, facts, compact = false) {
-  const t = data.tiers && typeof data.tiers === 'object' ? data.tiers : {};
-  const b = data.budget && typeof data.budget === 'object' ? data.budget : {};
-  const planned = data.planned === true;
-  const winTokens = contextWindowNow();
-  // v3.72.1 (F4): "200K (default)" wherever the window is named, when it is.
-  const W = windowWord(winTokens);
-  const WIN = W + '-token window' + (contextWindowIsDefault() ? ' (default)' : '');
-  const lines = [];
-  const tier = (x) => (x && typeof x === 'object' ? x : {});
-  const brief = tier(t.brief);
-  lines.push(brief.present === true
-    ? { key: 'brief', value: tok(brief.bytes / 4),
-      sub: ssSize(brief.bytes) + ' · of the ' + tok(brief.capBytes / 4) + ' brief budget',
-      depth: { amount: brief.bytes, budget: brief.capBytes,
-        label: ssSize(brief.bytes) + ' of the ' + ssSize(brief.capBytes) + ' brief budget' } }
-    : { key: 'brief', value: 'none yet', sub: 'write it on the What they read tab' });
-  const handoff = tier(t.handoff);
-  lines.push(handoff.present === true
-    ? { key: 'latest handoff', value: tok(handoff.bytes / 4),
-      sub: ssSize(handoff.bytes) + ' · of the ' + tok(handoff.capBytes / 4) + ' handoff budget',
-      depth: { amount: handoff.bytes, budget: handoff.capBytes,
-        label: ssSize(handoff.bytes) + ' of the ' + ssSize(handoff.capBytes) + ' handoff budget' } }
-    : { key: 'latest handoff', value: 'none yet', sub: 'an agent saves one' });
-  const journal = tier(t.journal);
-  const jl = Number.isInteger(journal.lines) ? journal.lines : 0;
-  lines.push({ key: 'journal', value: tok((journal.bytes || 0) / 4),
-    sub: jl + ' line' + (jl === 1 ? '' : 's') + ' · ' + ssSize(journal.bytes) });
-  const index = tier(t.index);
-  lines.push({ key: 'document list', value: tok((index.bytes || 0) / 4),
-    sub: (Number.isInteger(index.listed) ? index.listed : 0) + ' listed · ' + ssSize(index.bytes) });
-  const rf = tier(t.readFirst);
-  const rfCount = Number.isInteger(rf.count) ? rf.count : 0;
-  if (planned || rfCount > 0) {
-    const over = rf.exceeded === true;
-    lines.push({
-      key: 'always read',
-      value: tok((rf.bytes || 0) / 4),
-      sub: (rfCount ? rfCount + ' document' + (rfCount === 1 ? '' : 's') + ' · ' + ssSize(rf.bytes) + ' · '
-        : 'nothing is Always read · ')
-        + (b.bytes === 0 ? 'the reading budget is Nothing read at the start'
-          : 'of the ' + tok(b.bytes / 4) + (planned ? ' reading budget' : ' default')),
-      tone: over ? 'danger' : undefined,
-      depth: b.bytes > 0 ? {
-        amount: over ? Math.max(facts.readFirstBytes, rf.bytes || 0) : (rf.bytes || 0),
-        budget: b.bytes,
-        label: tok((over ? facts.readFirstBytes : rf.bytes || 0) / 4) + ' of the ' + tok(b.bytes / 4)
-          + '-token reading budget',
-      } : undefined,
-    });
-  } else {
-    lines.push({ key: 'always read', value: '0', sub: 'no reading budget set' });
-  }
-  const other = tier(t.otherText);
-  if (Number.isInteger(other.count) && other.count > 0) {
-    lines.push({
-      key: 'other document text',
-      value: tok(other.bytes / 4),
-      sub: ssSize(other.bytes) + ' · of the ' + tok(b.bytes / 4) + ' default · sent because nothing is planned',
-      depth: { amount: other.bytes, budget: b.bytes,
-        label: tok(other.bytes / 4) + ' of the ' + tok(b.bytes / 4) + '-token default' },
-    });
-  }
-  const framing = tier(t.framing);
-  lines.push({ key: 'framing', value: tok((framing.bytes || 0) / 4),
-    sub: 'labels the data as data · ' + ssSize(framing.bytes) });
-  const mcp = data.bytes && Number.isInteger(data.bytes.mcp) ? data.bytes.mcp : 0;
-  const mcpTokens = data.tokens && Number.isInteger(data.tokens.mcp) ? data.tokens.mcp : Math.round(mcp / 4);
-  const replies = data.delivery && Number.isInteger(data.delivery.replies) ? data.delivery.replies : 1;
-  lines.push({
-    key: 'at the start',
-    value: tok(mcpTokens) + ' · ' + ssPct(mcpTokens, winTokens),
-    sub: ssSize(mcp) + ' · measured · ' + repliesWord(replies),
-    depth: { amount: mcpTokens, max: winTokens,
-      label: tok(mcpTokens) + ' tokens of a ' + WIN },
-  });
-  const harness = harnessNow();
-  lines.push(harness === null
-    // HARNESS-NEUTRAL (v3.74.0): an agent tool's instruction file is
-    // CLAUDE.md in Claude Code and AGENTS.md in most others; naming only
-    // Claude's told every other tool's user the line was not about them.
-    ? { key: 'your harness’s share', value: 'not set',
-      // v4.2.0 fix: this monitor is also the simple view's "in full" reader,
-      // where there is no picker above — it says how to get one.
-      sub: 'its own prompt, tools and files, such as CLAUDE.md or AGENTS.md · ' + (isPro() ? 'pick an estimate above' : 'turn on Pro to add an estimate') }
-    : { key: 'your harness’s share', value: tok(harness) + ' · ' + ssPct(harness, winTokens),
-      sub: 'its own prompt, tools and files, such as CLAUDE.md or AGENTS.md · your estimate' });
-  lines.push({ key: 'free at start',
-    value: tok(Math.max(0, winTokens - mcpTokens - (harness || 0))),
-    sub: 'of a ' + WIN + (harness === null ? ', before your harness’s share' : '') });
-  const omitted = tier(t.omitted);
-  if (Number.isInteger(omitted.count) && omitted.count > 0) {
-    lines.push({ key: 'left out, by name', value: ssDocs(omitted), sub: 'fetched by name when needed' });
-  }
-  const onRequest = tier(t.onRequest);
-  if (Number.isInteger(onRequest.count) && onRequest.count > 0) {
-    lines.push({ key: 'When needed', value: ssDocs(onRequest), sub: 'listed; outside the window until opened' });
-  }
-  const hidden = tier(t.hidden);
-  if (Number.isInteger(hidden.count) && hidden.count > 0) {
-    lines.push({ key: 'Hidden', value: ssDocs(hidden), sub: 'kept, not listed at the start' });
-  }
-  const pages = tier(t.domainPages);
-  const doms = Array.isArray(pages.domains) ? pages.domains.filter((x) => typeof x === 'string') : [];
-  lines.push({ key: 'domain pages', value: (doms.length ? doms.join(', ') + ' · ' : '') + '0',
-    sub: 'searched when needed, never at start' });
-  // ── IF APPLIED — the pending proposal, measured by the store (a read) ──
-  const pv = previewFor();
-  if (pv && pv.data && pv.data.bytes && Number.isInteger(pv.data.bytes.mcp)) {
-    const pb = pv.data.budget && Number.isInteger(pv.data.budget.bytes) ? pv.data.budget.bytes : null;
-    const pt = pv.data.tokens && Number.isInteger(pv.data.tokens.mcp) ? pv.data.tokens.mcp
-      : Math.round(pv.data.bytes.mcp / 4);
-    lines.push({
-      key: 'if applied',
-      value: tok(pt) + ' · ' + ssPct(pt, winTokens),
-      sub: pv.withBudget && pb !== null
-        ? presetName(pb) + ' reading budget, with the suggestion'
-        : 'with the suggestion applied',
-      depth: { amount: pt, max: winTokens,
-        label: tok(pt) + ' tokens of a ' + WIN + ', if the suggestion is applied' },
-    });
-  } else {
-    // v3.70.1: the planner's draft, measured by the same preview READ.
-    const pp = plannerPreviewFor();
-    const pd = pp && pp.data;
-    if (pd && pd.bytes && Number.isInteger(pd.bytes.mcp)) {
-      const pt = pd.tokens && Number.isInteger(pd.tokens.mcp) ? pd.tokens.mcp : Math.round(pd.bytes.mcp / 4);
-      const pr = pd.delivery && Number.isInteger(pd.delivery.replies) ? pd.delivery.replies : 1;
-      lines.push({
-        key: 'if applied',
-        value: tok(pt) + ' · ' + ssPct(pt, winTokens),
-        sub: pp.changes + ' change' + (pp.changes === 1 ? '' : 's') + ' from Foundations at start · ' + repliesWord(pr),
-        depth: { amount: pt, max: winTokens,
-          label: tok(pt) + ' tokens of a ' + WIN + ', if the planned changes are applied' },
-      });
-    }
-  }
-  const notes = Array.isArray(data.notes) ? data.notes.filter((n) => typeof n === 'string' && n) : [];
-  // ── v4.2: THE COMPACT FORM (Pro off; DESIGN-context-redesign §5) ─────────
-  // Four lines, from the SAME lines built above — never a second arithmetic:
-  // the brief, the handoff, read first, and the session start with what is
-  // free (and, when a suggestion is pending, its "if applied" figure, an
-  // outcome, in the same line). Tokens only: the bytes stay in the full form.
-  // The monitor's note (a cut or trimmed layer) is kept as it is.
-  if (compact) {
-    const by = (k) => lines.find((l) => l.key === k) || null;
-    const lean = (sub) => String(sub || '').replace(/^\s*[\d.,]+\s*(?:bytes?|KB|MB|GB)\s*·\s*/, '')
-      .replace(/\s*·\s*[\d.,]+\s*(?:bytes?|KB|MB|GB)(?=\s*·|\s*$)/g, '');
-    const start = by('at the start');
-    const free = by('free at start');
-    const ifa = by('if applied');
-    const shown = [by('brief'), by('latest handoff'), by('always read')].filter(Boolean)
-      .map((l) => ({ ...l, sub: lean(l.sub) }));
-    if (start) {
-      shown.push({ ...start, sub: [ifa ? 'if applied: ' + ifa.value + ' (' + ifa.sub + ')' : null,
-        // v4.2.0 fix (audit minor 3): the full form's qualifier, kept — with
-        // the harness's share unset, the free figure is an upper bound.
-        'of a ' + WIN, free ? free.value + ' free' + (harness === null ? ' before your harness’s share' : '') : null].filter(Boolean).join(' · ') });
-    }
-    return renderMonitor({
-      id: 'mem-ss-monitor-compact',
-      label: 'What an agent receives when it starts, in short',
-      lines: shown,
-      note: notes.join(' '),
-      // v4.2.0 fix: each key near its value, in both modes.
-      width: 'readable',
-    });
-  }
-  return renderMonitor({
-    id: 'mem-ss-monitor',
-    label: 'What an agent receives when it starts',
-    lines,
-    note: notes.join(' '),
-    width: 'readable',
-  });
-}
-
-/**
- * "HOW AN AGENT REACHES THIS" — the per-transport figures: one MCP reply (or
- * several), the session-start hook, Chat. Moved out of renderSessionStart in
- * v4.2, UNCHANGED, because the compact step 4 shows it in the reader ("What an
- * agent receives, in full") and Pro shows it in its fold: one builder, two
- * places.
- */
-function sessionReachMonitor(data) {
-  const mcp = data.bytes && Number.isInteger(data.bytes.mcp) ? data.bytes.mcp : 0;
-  const mcpTokens = data.tokens && Number.isInteger(data.tokens.mcp) ? data.tokens.mcp : Math.round(mcp / 4);
-  const hook = data.bytes && Number.isInteger(data.bytes.hook) ? data.bytes.hook : 0;
-  const hookTokens = data.tokens && Number.isInteger(data.tokens.hook) ? data.tokens.hook : Math.round(hook / 4);
-  const replies = data.delivery && Number.isInteger(data.delivery.replies) ? data.delivery.replies : 1;
-  const pageTokens = data.delivery && Number.isInteger(data.delivery.pageTokens) && data.delivery.pageTokens > 0
-    ? data.delivery.pageTokens : null;
-  const chatCeiling = data.chat && Number.isInteger(data.chat.ceilingChars) ? data.chat.ceilingChars : null;
-  const chatChars = chatCeiling !== null && Number.isInteger(data.chat.effectiveChars) && data.chat.effectiveChars >= 0
-    ? data.chat.effectiveChars : null;
-  const chatWord = chatChars === null ? ''
-    : chatChars === 0 ? 'no document text (Nothing read at the start)'
-      : '≤ ' + chatChars.toLocaleString('en-US') + ' characters';
-  return renderMonitor({
-    id: 'mem-ss-reach',
-    label: 'How an agent reaches this context',
-    width: 'readable',
-    lines: [
-      // v3.72.1 (truth audit F7): the per-reply cap is the route's
-      // `delivery.pageTokens` — the figure the meter's own delivery line
-      // prints — never a typed "≈20k" that disagreed with it ("≈20.5k").
-      { key: 'MCP get_project_context', value: tok(mcpTokens),
-        sub: repliesWord(replies)
-          + (pageTokens !== null ? ' of at most ' + tok(pageTokens) + ' tokens' : '')
-          + ' · the owner’s budget' },
-      { key: 'start hook', value: tok(hookTokens),
-        sub: 'Markdown, one piece · the owner’s budget' },
-      // …and Chat's figure is the store's min(this budget, Chat's
-      // ceiling), so Lean reads 32,768 and Index only reads none.
-      chatChars !== null
-        ? { key: 'Ask', value: chatWord,
-          sub: 'the smaller of this budget and ' + chatCeiling.toLocaleString('en-US') + ' characters' }
-        : { key: 'Ask', value: 'not measured', sub: 'the smaller of this budget and Ask’s ceiling' },
-    ],
-  });
-}
-
-/** A preset's name for a byte figure ("Standard 16k"), or "Custom ≈Nk". */
-function presetName(bytes) {
-  const ss = sessionStartFor();
-  const p = presetsOf(ss && ss.data).find((x) => x.bytes === bytes);
-  // Before the measurement lands there is no ladder to name it from, so the
-  // figure is said as what it is rather than guessed at as "Custom".
-  return p ? presetLabel(p) : tok((Number.isFinite(bytes) ? bytes : 0) / 4) + ' tokens';
-}
-
-/** The `if applied` measurement, for the proposal on screen only. */
-function previewFor() {
-  const pv = state.sessionPreview;
-  const p = planFor();
-  return pv && p && p.result && pv.domain === state.activeDomain && pv.project === state.activeProject
-    && pv.key === planPreviewKey(p) ? pv : null;
-}
-
-/** The preview request's body, for the ticked proposal — or null when there
- *  is nothing to measure. */
-function planPreviewBody(p) {
-  if (!p || !p.result) return null;
-  const plan = {};
-  for (const x of (Array.isArray(p.result.proposals) ? p.result.proposals : [])) {
-    if (x && x.differs === true && p.ticks && p.ticks[x.slug]) plan[x.slug] = x.proposed;
-  }
-  const withBudget = p.result.setBudgetSuggested === true && p.budgetTick === true
-    && Number.isInteger(p.result.budgetBytes);
-  if (!withBudget && !Object.keys(plan).length) return null;
-  return withBudget ? { budgetBytes: p.result.budgetBytes, plan } : { plan };
-}
-
-function planPreviewKey(p) {
-  const body = planPreviewBody(p);
-  return body ? JSON.stringify(body) : null;
-}
-
 
 // ═════════════════════════════════════════════════════════════════════════
 // STEP 5 — SETUP (v3.77.0; rebuilt v3.78.0)
@@ -9461,18 +4798,12 @@ function patchSetup(token, pressed = false) {
   // there). Only a reading nobody pressed for (the first check, the wake
   // re-check) is a background paint that waits for the field or menu.
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  const rIn = document.getElementById('mem-setup-repo-input');
-  if (rIn) state.setupRepoDraft = rIn.value;
-  const cIn = document.getElementById('mem-setup-custom-input');
-  if (cIn) state.setupCustomDraft = cIn.value;
   render(token, pressed ? undefined : 'idle');
   const s1 = setupFor();
   if (setupReader && isCurrentReader(setupReader.epoch) && s1 && s1.data) {
     if (setupReader.kind === 'file') openSetupFileReader(setupReader.key, token, true);
-    else if (setupReader.kind === 'computer') openSetupComputerReader(setupReader.key, token);
     // The folder sheet follows the new reading in place (its notices may change).
     else if (setupReader.kind === 'open') refreshOpenSheet(setupReader.key, s1.data, token);
-    else refreshSetupToolReader(setupReader.key, token);
   }
 }
 
@@ -9491,7 +4822,7 @@ function refreshOpenSheet(toolId, data, token) {
   const inside = !!(act && root && root.contains(act));
   const lost = !act || act === document.body;
   const key = inside && act.getAttribute ? [act.getAttribute('data-setup-act'), act.getAttribute('data-path')] : null;
-  const c = openInAgentContent(data, toolId, { pro: isPro(), word: thisMachine() });
+  const c = openInAgentContent(data, toolId, { pro: true, word: thisMachine() });
   if (!c) return;
   showSetupReader({ kind: 'open', key: toolId }, c, token);
   const root2 = document.getElementById('reader-root');
@@ -9508,33 +4839,6 @@ function refreshOpenSheet(toolId, data, token) {
   if (back && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch { back.focus(); } }
 }
 
-/**
- * A RE-CHECK WITH A HARNESS'S READER OPEN (v4.2.0 fix, audit minor 2) follows
- * the new reading WITHOUT moving the reader under the user: "What Setup
- * read" stays open or shut as they left it, the reader keeps its scroll, and
- * a focused control inside it keeps focus (never body).
- */
-function refreshSetupToolReader(toolId, token) {
-  const root = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('reader-root') : null;
-  const body = root && typeof root.querySelector === 'function' ? root.querySelector('.reader-body') : null;
-  const fold = root && typeof root.querySelector === 'function' ? root.querySelector('.mem-setup-evfold') : null;
-  const wasOpen = fold ? fold.open : null;
-  const scroll = body ? body.scrollTop : 0;
-  const act = document.activeElement;
-  const focusId = act && root && root.contains(act) && act.id ? act.id : null;
-  const focusAct = act && root && root.contains(act) && !act.id && act.getAttribute ? act.getAttribute('data-setup-act') : null;
-  openSetupToolReader(toolId, token);
-  const root2 = document.getElementById('reader-root');
-  if (!root2) return;
-  const fold2 = root2.querySelector('.mem-setup-evfold');
-  if (fold2 && wasOpen !== null) fold2.open = wasOpen;
-  const body2 = root2.querySelector('.reader-body');
-  if (body2) body2.scrollTop = scroll;
-  const back = focusId ? document.getElementById(focusId)
-    : focusAct ? root2.querySelector('[data-setup-act="' + focusAct.replace(/[^\w-]/g, '') + '"]') : null;
-  if (back && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch { back.focus(); } }
-}
-
 async function setupCopy(text, title, line) {
   // D10: the pressed control answers (the page's "Copied ✓" face); only a refusal is a toast.
   const ok = await writeClipboard(text);
@@ -9545,43 +4849,13 @@ async function setupCopy(text, title, line) {
 }
 
 /**
- * A TOOL'S EVIDENCE, IN THE RIGHT-HAND READER (v3.78.0) — the standing rule:
- * a detail page opens in the reader, never inline. The payload is
- * views/setup-step.js `toolReaderContent`; its buttons are step 5's own
- * `data-setup-act` controls, bound here on the reader's live root.
- */
-function openSetupToolReader(toolId, token, step = null, focusIn = false, back = null) {
-  // Release 6.1: a harness opens in its DRAWER (shared/drawer.js): the v4.9.0
-  // checklist, then "Every step, in full" (toolReaderContent, folded) — a
-  // press that names a step opens that fold at it.
-  if (step) state.prjDrawerSteps = true;
-  const s = setupFor();
-  if (!(s && s.data && (s.data.tools || []).some((x) => x && x.id === toolId))) return;
-  showPrjDrawer({ kind: 'harness', key: toolId, back }, token);
-  // "Continue setup" / "Show the fix" open the reader AT their step.
-  if (step && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-    const el = document.getElementById('mem-setup-gstep-' + step);
-    if (el && typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ block: 'start' }); } catch { /* old engines */ } }
-  }
-  // v4.2.0 fix (e2e DEF-6): a reader opened by "+ Add an agent harness" or
-  // by a step door takes focus — the control that opened it is behind the
-  // reader (or gone, the menu closed), and focus is never left on body.
-  // The step it opened at, else the guide's heading (both tabindex -1).
-  if ((focusIn || step) && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-    const target = (step && document.getElementById('mem-setup-gstep-' + step)) || document.getElementById('kit-drawer-title');
-    if (target && typeof target.focus === 'function') { try { target.focus({ preventScroll: !!step }); } catch { target.focus(); } }
-  }
-}
-
-
-/**
  * "OPEN THIS PROJECT IN ‹AGENT›" — the folder sheet, in the reader (Agents
  * setup, mockup (d)). Built from the reading on screen; its doors are the
  * setup listener's (copy, reveal, use the other copy, set the folder).
  */
 function openInAgentReader(toolId, token) {
   const s = setupFor();
-  const content = s && s.data ? openInAgentContent(s.data, toolId, { pro: isPro(), word: thisMachine() }) : null;
+  const content = s && s.data ? openInAgentContent(s.data, toolId, { pro: true, word: thisMachine() }) : null;
   if (!content) return;
   showSetupReader({ kind: 'open', key: toolId }, content, token);
   if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
@@ -9675,154 +4949,6 @@ async function openSetupFileReader(name, token, refetch = false) {
   if (content) showSetupReader({ kind: 'file', key: name, resp }, content, token);
 }
 
-/** A COMPUTER, IN THE READER (v3.79.0, contract §C) — built from the reading on screen. */
-function openSetupComputerReader(idx, token) {
-  const s = setupFor();
-  const content = s && s.data ? computerReaderContent(s.data, idx) : null;
-  if (!content) return;
-  showSetupReader({ kind: 'computer', key: idx }, content, token);
-}
-
-/**
- * Re-read the check now and, when it lands, open one tool's reader (v3.80.0):
- * right after "+ Add an agent app" the owner is shown that tool's setup guide
- * instead of being left to find the new row. Nothing opens if the project
- * changed meanwhile or the tool is not in the new reading.
- */
-async function reloadSetupThenOpen(toolId, token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  if (!domain || !project) return;
-  await loadSetup(domain, project, token, true);
-  if (!isCurrentMount(token) || !toolId) return;
-  const s = setupFor();
-  if (!s || !s.data || !(s.data.tools || []).some((t) => t && t.id === toolId)) return;
-  openSetupToolReader(toolId, token, null, true);
-}
-
-/**
- * THIS COMPUTER'S LIST OF KNOWN TOOLS, written whole — "+ Add an agent app" adds
- * an id, Remove (v3.80.0) takes one out. The ONE `{ids}` call site.
- */
-async function putSetupToolIds(ids, token) {
-  let res = null;
-  try {
-    res = await fetch('/api/setup/tools', {
-      method: 'PUT', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ids: [...new Set(ids)].filter(Boolean) }),
-    });
-  } catch (err) { reportAsyncActionFailure(err); return false; }
-  if (!res.ok) {
-    const j = await res.json().catch(() => ({}));
-    if (isCurrentMount(token)) showToast({ key: 'setup-tools', tone: 'danger', title: 'Could not change the list', lines: errorLines(failText(j, res.status, 'The list of agent harnesses was not changed.')) });
-    return false;
-  }
-  return true;
-}
-
-/** C-3 "I use it": the harness joins this computer's added list (the same
- *  PUT as "+ Add"), so it counts as in use and its ◆ comes back. */
-async function useSetupTool(id, token) {
-  const s = setupFor();
-  if (!id || !s || !s.data) return;
-  const cur = Array.isArray(s.data.addedTools) ? s.data.addedTools : [];
-  const done = await putSetupToolIds([...cur, id], token);
-  if (!done || !isCurrentMount(token)) return;
-  await reloadSetupThenOpen(null, token);
-}
-
-/** PUT one known tool onto this computer's list (the listbox's pick), then open its guide. */
-async function addSetupTool(id, token) {
-  const s = setupFor();
-  const cur = s && s.data && Array.isArray(s.data.addedTools) ? s.data.addedTools : [];
-  state.setupAdding = true;
-  patchSetup(token, true);
-  const done = await putSetupToolIds([...cur, id], token);
-  state.setupAdding = false;
-  if (!isCurrentMount(token)) return;
-  await reloadSetupThenOpen(done ? id : null, token);
-}
-
-/**
- * REMOVE A TOOL FROM THIS COMPUTER'S LIST (v3.80.0). Offered only where the
- * payload says it would take the row away (`removableOf`). No confirm, on
- * purpose: it stops a check and deletes nothing, and "+ Add an agent app" brings it
- * back — the toast says both. Focus goes to "+ Add an agent app", since the row it
- * was on is gone.
- */
-async function removeSetupTool(toolId, token) {
-  const s = setupFor();
-  const t = s && s.data && (s.data.tools || []).find((x) => x && x.id === toolId);
-  if (!t) return;
-  const ok = t.custom === true
-    ? await saveCustomTool({ removeCustom: t.label || t.id }, token, { reload: false })
-    : await putSetupToolIds((s.data.addedTools || []).filter((x) => x !== toolId), token);
-  if (!ok || !isCurrentMount(token)) return;
-  if (setupReader && setupReader.kind === 'tool' && setupReader.key === toolId && isCurrentReader(setupReader.epoch)) closeReader();
-  showToast({ key: 'setup-tools', tone: 'success', title: 'Removed ' + (t.label || t.id) + ' from this computer’s list',
-    lines: ['The Curator no longer checks it here. Nothing was uninstalled; “Connect an agent harness” brings it back.'] });
-  await reloadSetupThenOpen(null, token);
-  const add = typeof document !== 'undefined' ? document.getElementById('mem-setup-add') : null;
-  if (add && typeof add.focus === 'function') { try { add.focus({ preventScroll: true }); } catch { add.focus(); } }
-}
-
-/**
- * A CUSTOM TOOL (v3.78.0, contract §5): add one by name, or remove one. The
- * name is checked here by the route's own rule first, so a refusal is said
- * under the field before anything is sent. Per computer, never synced.
- */
-async function saveCustomTool(change, token, { reload = true } = {}) {
-  let res = null;
-  let j = {};
-  try {
-    res = await fetch('/api/setup/tools', {
-      method: 'PUT', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(change),
-    });
-    j = await res.json().catch(() => ({}));
-  } catch (err) { reportAsyncActionFailure(err); return false; }
-  if (!isCurrentMount(token)) return false;
-  if (!res.ok) {
-    const why = failText(j, res.status, change.custom ? 'That agent harness was not added.' : 'That agent harness was not removed.');
-    if (change.custom) { state.setupCustomError = why; patchSetup(token, true); }
-    else showToast({ key: 'setup-custom', tone: 'danger', title: 'Could not remove it', lines: errorLines(why) });
-    return false;
-  }
-  // v3.80.0: an ADDED tool opens its setup guide once the new reading lands
-  // (the route answers `added.id`, the id a known name resolved to as well).
-  if (reload) {
-    const added = change.custom && j && j.added && typeof j.added.id === 'string' ? j.added.id : null;
-    reloadSetupThenOpen(added, token).catch((err) => reportAsyncMountFailure(token, err));
-  }
-  return true;
-}
-
-/** The ONE write of a project's folder on this computer (the page's field and the drawer share it). */
-async function putRepoFolder(domain, project, p) {
-  const res = await fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/repo', {
-    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: p || null }),
-  });
-  const j = await res.json().catch(() => ({}));
-  return { res, j };
-}
-
-/** Set (or clear) this computer's repository folder for the open project. */
-async function saveSetupRepo(p, token) {
-  const domain = state.activeDomain;
-  const project = state.activeProject;
-  state.setupRepoDraft = p;
-  try {
-    const { res, j } = await putRepoFolder(domain, project, p);
-    if (!isCurrentMount(token)) return;
-    if (!res.ok) { state.setupRepoError = failText(j, res.status, 'The repository folder was not saved.'); patchSetup(token, true); return; }
-    state.setupRepoError = null;
-    state.setupEditRepo = false;
-    state.setupRepoDraft = null;
-    state.setupRepoForceOpen = false;
-  } catch (err) { reportAsyncActionFailure(err); return; }
-  maybeLoadSetup(token, true, true);
-}
-
 /** True when this project's folder is set (and there) in the reading on screen. */
 function setupRepoSet() {
   const s = setupFor();
@@ -9847,50 +4973,6 @@ function openRepoPrompt() {
 /** Every control step 5 draws (on the page, or in the reader), bound once per node. */
 function bindSetup(root, token) {
   if (!root || typeof root.querySelectorAll !== 'function') return;
-  // "+ Add an agent app" — the ONE cfg the markup was rendered from.
-  const s0 = setupFor();
-  if (s0 && s0.data && typeof document !== 'undefined' && document.getElementById('mem-setup-add')) {
-    const cfg = setupToolPickerCfg(s0.data, state.setupAdding === true);
-    cfg.onChange = (value) => {
-      if (value === CUSTOM_TOOL_VALUE) {
-        state.setupCustomOpen = true;
-        state.setupCustomError = null;
-        patchSetup(token, true);
-        const input = document.getElementById('mem-setup-custom-input');
-        if (input && typeof input.focus === 'function') input.focus();
-        return;
-      }
-      // e2e M6: the add menu leads to the ONE connect flow, at that harness.
-      connectInSetup(value, 'mem-setup-add');
-    };
-    mountListbox(cfg);
-  }
-  // Enter in either field presses its own button.
-  for (const [id, act] of [['mem-setup-repo-input', 'save-repo'], ['mem-setup-custom-input', 'add-custom']]) {
-    const input = root.querySelector('#' + id);
-    if (!input || input.__setupBound) continue;
-    input.__setupBound = true;
-    input.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      const b = root.querySelector('[data-setup-act="' + act + '"]');
-      if (b) b.click();
-    });
-  }
-  // v4.2 (audit bug 3): A ROW OPENS FROM ANYWHERE ON IT, as the Handoffs rows
-  // do (bindWorkStreamRows). The row names its own button; a press that lands
-  // on another control inside the row (a fix, the trash, a link) is that
-  // control's, never the row's.
-  root.querySelectorAll('[data-setup-row]').forEach((row) => {
-    if (row.__setupRowBound) return;
-    row.__setupRowBound = true;
-    row.addEventListener('click', (e) => {
-      const t = e.target;
-      if (t && typeof t.closest === 'function' && t.closest('button, a, input, select, textarea, summary, [role="option"]')) return;
-      const btn = document.getElementById(row.dataset.setupRow || '');
-      if (btn && row.contains(btn)) btn.click();
-    });
-  });
   root.querySelectorAll('[data-setup-act]').forEach((el) => {
     if (el.__setupBound) return;
     el.__setupBound = true;
@@ -9898,28 +4980,16 @@ function bindSetup(root, token) {
       const act = el.dataset.setupAct;
       const domain = state.activeDomain;
       const project = state.activeProject;
-      // A repository door pressed INSIDE the reader acts on the page's field:
-      // the reader closes first, so what it opens is on screen.
-      if ((act === 'choose-repo' || act === 'change-repo') && typeof document !== 'undefined'
-        && document.getElementById('reader-root') && document.getElementById('reader-root').contains(el)) closeReader();
       if (act === 'check') { maybeLoadSetup(token, true, true); return; }
-      if (act === 'tool-open') { openSetupToolReader(el.dataset.tool || '', token, el.dataset.step || null); return; }
-      // "Show the file" with no folder set (audit M3: it was a dead press — a
-      // new user's first state): it opens the set-the-folder prompt and says
-      // why, instead of doing nothing.
-      if (act === 'file-open' && !setupRepoSet()) {
-        if (document.getElementById('reader-root') && document.getElementById('reader-root').contains(el)) closeReader();
-        showToast({ key: 'setup-copy', tone: 'neutral', title: 'Set this project’s folder first', lines: ['Then The Curator can show ' + (el.dataset.name || 'the file') + ' and check it.'] });
+      if (act === 'tool-open') { showPrjDrawer({ kind: 'harness', key: el.dataset.tool || '', back: prjDrawerOpen && prjDrawerOpen.back }, token); return; }
+      // The folder is set in Setup, never here: a file cannot be shown without it (audit M3: never a dead press).
+      if (act === 'choose-repo' || (act === 'file-open' && !setupRepoSet())) {
+        if (act === 'file-open') showToast({ key: 'setup-copy', tone: 'neutral', title: 'Set this project’s folder first', lines: ['Then The Curator can show ' + (el.dataset.name || 'the file') + ' and check it.'] });
         openRepoPrompt();
         return;
       }
       if (act === 'file-open') { await openSetupFileReader(el.dataset.name || '', token); return; }
-      // Set it up for me, from the reader's connect step (audit minor 8).
-      if (act === 'connect-tool') { connectInSetup(el.dataset.tool || '', el.id || undefined); return; }
-      if (act === 'computer-open') { openSetupComputerReader(el.dataset.computer || '', token); return; }
       if (act === 'copy-block') { copyAgentInstructions(token); return; }
-      // v4.6.0 (owner P-2): the reader's "What to do next" for a harness that
-      // has not saved from this computer — a first task that ends in a save.
       // Fix round B (gate #2/#4): a composed fix message for the agent harness
       // (setup-check.js FIX.message, projects/model.js fixSpec) — the harness
       // makes the change; the app writes nothing (D6).
@@ -9963,14 +5033,6 @@ function bindSetup(root, token) {
           el.dataset.cmd || '');
         return;
       }
-      if (act === 'copy-snippet') {
-        const s = setupFor();
-        const t = s && s.data && (s.data.tools || []).find((x) => x && x.id === el.dataset.tool);
-        const snip = t && t.mcpSnippet && typeof t.mcpSnippet.text === 'string' ? t.mcpSnippet.text : '';
-        if (snip) await setupCopy(snip, 'Copied — paste it into ' + t.label + '’s MCP settings', 'Then Check again here.');
-        else showToast(NO_SETUP_TEXT_TOAST);
-        return;
-      }
       if (act === 'reveal') {
         try {
           const res = await fetch('/api/setup/reveal', {
@@ -9984,23 +5046,12 @@ function bindSetup(root, token) {
         } catch (err) { reportAsyncActionFailure(err); }
         return;
       }
-      // audit M3: a to-fix notice's skill download (the steps carry it as a link).
-      if (act === 'download') {
-        const href = el.dataset.href || '';
-        if (/^\/api\/setup\/skills\/[a-z0-9-]+\.zip$/.test(href) && typeof document !== 'undefined') {
-          const a = document.createElement('a');
-          a.href = href; a.download = href.split('/').pop();
-          document.body.appendChild(a); a.click(); a.remove();
-        }
-        return;
-      }
       if (act === 'settings') {
         requestSettingsSection('mcp');
         navigate('settings');
         return;
       }
-      if (act === 'open-sync') { navigate('sync'); return; }
-      if (act === 'sync' || act === 'check-github') {
+      if (act === 'sync') {
         // re-audit 2 item 2: NOT `disabled` — a disabled button drops focus to
         // <body> for the whole sync. aria-disabled keeps focus on the press;
         // a second press while it runs is ignored.
@@ -10009,13 +5060,8 @@ function bindSetup(root, token) {
         busy[act] = true;
         el.setAttribute('aria-disabled', 'true');
         try {
-          // Two calls, each spelled out: the census in test-next-memory-view.js
-          // reads every request init in this view.
-          const res = act === 'sync'
-            ? await fetch('/api/sync/sync', { method: 'POST' })
-            : await fetch('/api/sync/remote-status');
+          const res = await fetch('/api/sync/sync', { method: 'POST' });
           const j = await res.json().catch(() => ({}));
-          if (act === 'sync') {
             // v4.2.1: the deletion guard's question. This button sends no
             // confirmation, so such a sync never passes from here: the toast
             // says so, and the Sync page shows the question as its card
@@ -10026,70 +5072,12 @@ function bindSetup(root, token) {
               lines: res.ok ? ['Your whole knowledge folder — every domain — now matches GitHub.']
                 : errorLines(failText(j, res.status, 'The backup did not finish. Try again, or open Backup for details.')) });
             try { refreshSyncBadge(); } catch { /* the badge re-reads on its own timer */ }
-          }
         } catch (err) { reportAsyncActionFailure(err); }
         busy[act] = false;
         el.removeAttribute('aria-disabled');
         if (!isCurrentMount(token)) return;
         maybeLoadSetup(token, true, true);
         return;
-      }
-      if (act === 'add-custom') {
-        const input = document.getElementById('mem-setup-custom-input');
-        const name = input ? input.value.trim() : '';
-        state.setupCustomDraft = name;
-        const why = customToolNameError(name);
-        if (why) { state.setupCustomError = why; patchSetup(token, true); return; }
-        el.disabled = true;
-        if (await saveCustomTool({ custom: { name } }, token)) {
-          state.setupCustomOpen = false;
-          state.setupCustomDraft = '';
-          state.setupCustomError = null;
-        }
-        return;
-      }
-      if (act === 'custom-cancel') {
-        state.setupCustomOpen = false;
-        state.setupCustomDraft = '';
-        state.setupCustomError = null;
-        patchSetup(token, true);
-        return;
-      }
-      if (act === 'remove-tool') {
-        el.disabled = true;
-        await removeSetupTool(el.dataset.tool || '', token);
-        return;
-      }
-      if (act === 'choose-repo') { openRepoPrompt(); return; }
-      if (act === 'change-repo') {
-        state.setupEditRepo = true;
-        state.setupRepoError = null;
-        patchSetup(token, true);
-        const input = document.getElementById('mem-setup-repo-input');
-        if (input && typeof input.focus === 'function') { try { input.focus({ preventScroll: false }); } catch { input.focus(); } }
-        return;
-      }
-      if (act === 'cancel-repo') {
-        state.setupEditRepo = false;
-        state.setupRepoError = null;
-        state.setupRepoDraft = null;
-        patchSetup(token, true);
-        return;
-      }
-      if (act === 'pick-repo') {
-        el.disabled = true;
-        const got = await pickFolder();
-        if (!isCurrentMount(token)) return;
-        if (got.ok) { await saveSetupRepo(got.path, token); return; }
-        if (got.reason === 'no-dialog') state.setupPickUnavailable = got.message || 'There is no folder picker here — type the folder’s full path instead.';
-        else if (got.reason !== 'cancelled') state.setupRepoError = withDetailOf('The folder picker failed: ' + (got.message || 'no answer'), got.message);
-        patchSetup(token, true);
-        return;
-      }
-      if (act === 'save-repo' || act === 'use-repo') {
-        const input = document.getElementById('mem-setup-repo-input');
-        const p = act === 'use-repo' ? (el.dataset.path || '') : (input ? input.value.trim() : '');
-        await saveSetupRepo(p, token);
       }
     });
   });
@@ -10140,7 +5128,7 @@ async function loadSessionStart(domain, project, sig, token) {
   if (state.activeDomain !== domain || state.activeProject !== project) return;
   const prev = sessionStartFor();
   // A failed RE-measure keeps the last good figures on screen, with the error.
-  state.sessionStart = { domain, project, sig,
+  state.sessionStart = { domain, project, sig, at: Date.now(),
     data: next.data || (prev && prev.data) || null, error: next.error };
   patchSessionStart(token);
 }
@@ -10161,76 +5149,8 @@ function patchSessionStart(token) {
   // reader, if it is open, follows.
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
   render(token, 'idle');
-  if (sessionFullEpoch !== null && isCurrentReader(sessionFullEpoch)) openSessionFullReader(token);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  v3.70.1 — "DOCUMENTS AT START": THE PLANNER VIEW OF STEP ①'s START STATES
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// A second HOST of the one manifest field step ①'s start-state control
-// writes — not a second control of record. Step ① stays canonical: it shows
-// what is SAVED and writes at once. The planner holds a DRAFT (never
-// persisted: leaving the project drops it), previews it through the existing
-// `POST …/session-start/preview` (a read; writes nothing), and writes only on
-// Apply — through the same `writeStartState` step ① uses, one PATCH per
-// changed row — then re-reads the project, so both hosts show the store.
-// Discard returns to the saved plan.
-
-/** The planner's three states, in the store's alphabet (`START_STATES`). */
-const PLANNER_STATES = [
-  { value: 'read-first', label: 'Always read' },
-  { value: 'on-request', label: 'When needed' },
-  { value: 'not-at-start', label: 'Hidden' },
-];
-
-/** The planner draft for the project on screen, or null. */
-function plannerFor() {
-  const pl = state.planner;
-  return pl && pl.domain === state.activeDomain && pl.project === state.activeProject ? pl : null;
-}
-
-/** Every document as the planner sees it: its SAVED state (step ①'s), the
- *  draft's state, and whether the two differ. Pure over the project read. */
-function plannerRows(read) {
-  const f = read && read.foundations;
-  const docs = f && Array.isArray(f.documents) ? f.documents.filter((d) => d && typeof d.slug === 'string') : [];
-  const pl = plannerFor();
-  const draft = pl && pl.draft && typeof pl.draft === 'object' ? pl.draft : {};
-  return docs.map((d) => {
-    const saved = fndStartOf(d);
-    const want = Object.hasOwn(draft, d.slug) && PLANNER_STATES.some((o) => o.value === draft[d.slug])
-      ? draft[d.slug] : saved;
-    const bytes = Number.isInteger(d.bytes) && d.bytes > 0 ? d.bytes : 0;
-    return {
-      slug: d.slug, title: String(d.title || d.slug), role: String(d.role || 'other'),
-      bytes, tokens: Math.round(bytes / 4), saved, now: want, changed: want !== saved,
-    };
-  });
-}
-
-/** The preview body for the draft — `{plan}` of the CHANGED rows only — or
- *  null when nothing differs from what is saved. */
-function plannerBody(read) {
-  if (!plannerFor()) return null;
-  const plan = {};
-  for (const r of plannerRows(read === undefined ? state.projectRead : read)) if (r.changed) plan[r.slug] = r.now;
-  return Object.keys(plan).length ? { plan } : null;
-}
-
-/** The planner's measured preview, for the project and the measurement on
- *  screen. While a newer draft is being measured the last answer stays on the
- *  meter (no flash back to the saved plan); once nothing is pending it must
- *  match the draft exactly. */
-function plannerPreviewFor() {
-  const pp = state.plannerPreview;
-  const ss = sessionStartFor();
-  const body = plannerBody();
-  if (!pp || !ss || !body || !pp.data) return null;
-  if (pp.domain !== state.activeDomain || pp.project !== state.activeProject || pp.sig !== ss.sig) return null;
-  if (pp.key === JSON.stringify(body.plan)) return pp;
-  return plannerTimer || plannerInFlight ? pp : null;
-}
 
 /**
  * THIS COMPUTER'S WINDOW AND HARNESS — read once per mount, and the old
@@ -10285,138 +5205,7 @@ async function writeContextSettings(body) {
   }
 }
 
-/**
- * BIND EVERY CONTROL v3.67.0 ADDED — for the page, or for step ④ alone when
- * `patchSessionStart` replaced it. Guarded per element, so a second pass over
- * a node that is still there binds nothing twice.
- */
-/**
- * v4.2 — "WHAT AN AGENT RECEIVES, IN FULL", IN THE READER (Pro off). Today's
- * full monitor and the per-transport figures, the SAME builders Pro draws
- * inline, moved rather than rewritten (DESIGN-context-redesign §5.3).
- * Returns the reader payload, or null with nothing measured yet. Pure over
- * `state`.
- */
-function sessionFullReaderContent() {
-  const ss = sessionStartFor();
-  const data = ss && ss.data;
-  const read = state.projectRead;
-  if (!data || !read) return null;
-  return {
-    slug: 'What an agent reads at the start, in full',
-    title: 'What an agent receives',
-    typeLabel: 'at the start',
-    bodyHtml: '<div class="mem-setup-reader">'
-      + sessionReceivesMonitor(data, foundationsFacts(read))
-      + '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">How an agent reaches this</h3>'
-      + sessionReachMonitor(data) + '</section></div>',
-    hideBacklinks: true,
-    // v4.2.0 fix (audit minor 1b): with Pro on there is no "in full" door —
-    // the same figures are the "What an agent receives" fold — so focus goes
-    // back to that fold's summary, never to body. patchSessionStart re-opens
-    // this reader on a Pro flip, so the target follows the mode.
-    returnFocusTo: isPro() ? 'mem-fold-receives' : 'mem-ss-full',
-  };
-}
-
-let sessionFullEpoch = null;
-function openSessionFullReader(token) {
-  const content = sessionFullReaderContent();
-  if (content) sessionFullEpoch = openReader(content, token);
-}
-
-function bindSessionAndPlan(root, token) {
-  if (!root || typeof root.querySelectorAll !== 'function') return;
-  {
-    const full = typeof root.querySelector === 'function' ? root.querySelector('#mem-ss-full') : null;
-    if (full && !full.__ssFullBound) {
-      full.__ssFullBound = true;
-      full.addEventListener('click', () => openSessionFullReader(token));
-    }
-  }
-  // The run line's door — "Change model" / "Add one in Providers & keys".
-  // ON `#view-root`, THE ROOT CHAT, INGEST AND SETTINGS WIRE, and on nothing
-  // else: the kit wires a root once (a WeakSet), so every view sharing the one
-  // stable root shares ONE delegated listener. Wiring a second, inner root here
-  // put two listeners under a door in Context once another view had wired
-  // `#view-root`, and a press went to Settings twice (found by package CI).
-  if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-    wireAiRunDoors(document.getElementById('view-root'), { requestSettingsSection, navigate });
-  }
-  // v4.13.0: the start-state cells, the reading-budget, window and share
-  // pickers and the "Documents at start" planner were What they read's old
-  // controls; the mounted tab (views/projects/read-wire.js) owns them now.
-}
-
 // ── Wiring ───────────────────────────────────────────────────────────────
-
-/**
- * Binds the work-stream rows inside `root`.
- *
- * `root` is the DOCUMENT on a full paint and the newly-appended rows on a
- * "Show N more" — which is the whole reason it is a parameter, and the shape
- * views/domains.js's `bindBrowseRowClicks` settled on: re-scanning the document
- * after an append would re-bind every row already on screen, and a second
- * listener on a row opens the reader twice.
- *
- * One listener per row rather than one delegated listener on the table: `wire`
- * runs after every paint and the whole pane is replaced each time, so there is
- * nothing to accumulate on, and a per-row handler keeps the data it needs on
- * its own element.
- */
-/**
- * STEP ③'s PICKER AND ITS REMOVES (v3.65.0, P10).
- *
- * The shared listbox, ADD ONE AT A TIME: `shared/listbox.js` says in its own
- * header that it implements no multi-select, and building a second selection
- * paradigm here is the shape this release exists to remove. The WHOLE list is
- * sent on every write, never a delta — the store's body is strict and one
- * field, and a partial write is how two clients come to disagree about a set.
- *
- * ONE cfg OBJECT for both halves. `renderKnowledgePicker` composed the markup
- * from `knowledgePickerCfg` and this mounts from the same function; two cfg
- * literals is the two-hand-maintained-copies shape the component's own header
- * warns about.
- */
-function bindKnowledgeRows(root, token) {
-  const chosen = (state.projectRead && Array.isArray(state.projectRead.knowledgeDomains)
-    && state.projectRead.knowledgeDomains.length)
-    ? state.projectRead.knowledgeDomains.slice()
-    : (state.activeDomain ? [state.activeDomain] : []);
-  const all = Array.isArray(state.domainList) ? state.domainList : [];
-  const rest = all.filter((d) => !chosen.includes(d));
-  if (rest.length && typeof document !== 'undefined'
-    && typeof document.getElementById === 'function' && document.getElementById('mem-k-add')) {
-    const cfg = knowledgePickerCfg(rest, state.knowledgeSaving === true, state.knowledgeAdding);
-    // ── `onChange`, BECAUSE THAT IS THE ONLY HANDLER THE LISTBOX CALLS ──
-    // (v3.65.2, C4). Through v3.65.1 this was `cfg.onSelect`, a key
-    // shared/listbox.js never reads: picking a domain ran the component's
-    // `commit()`, which relabelled the trigger with the chosen name ("research
-    // ▾"), closed the menu and called NOTHING — measured, 0 requests to
-    // `…/knowledge/domains`, 0 console messages. The suite that pinned it
-    // called `onSelect` directly on a stub, so the join between the real
-    // component and this handler was never driven. It is now, against the
-    // real `mountListbox` (test-next-memory-view.js §21f4).
-    cfg.onChange = (value) => {
-      if (!value || chosen.includes(value)) return;
-      state.knowledgeAdding = value;
-      saveKnowledgeDomains(chosen.concat([value]), token)
-        .catch((err) => reportAsyncMountFailure(token, err));
-    };
-    mountListbox(cfg);
-  }
-  root.querySelectorAll('[data-mem-k-drop]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const gone = btn.dataset.memKDrop;
-      if (!gone) return;
-      // REMOVING THE LAST ONE CLEARS THE CHOICE rather than emptying it: the
-      // project goes back to drawing on the domain it lives in, which is the
-      // store's own default and the only honest meaning of "none".
-      saveKnowledgeDomains(chosen.filter((d) => d !== gone), token)
-        .catch((err) => reportAsyncMountFailure(token, err));
-    });
-  });
-}
 
 // ── THE WHOLE ROW IS THE PRESS (v3.72.2) ──────────────────────────────────
 // The maintainer's report: with ONE handoff its row is highlighted and
@@ -10436,44 +5225,7 @@ function bindKnowledgeRows(root, token) {
 // the row's. A drag that selects text in a cell is a selection, not a press.
 // A caller whose button has no `<tr>` (a stub, an unforeseen markup) keeps the
 // old button-only binding rather than binding nothing.
-function bindWorkStreamRows(root, token) {
-  root.querySelectorAll('.mem-ws-open[data-mem-scope]').forEach((btn) => {
-    const press = () => {
-      openWorkStream(btn.dataset.memScope, btn.dataset.memMachine || null, token)
-        .catch((err) => reportAsyncMountFailure(token, err));
-    };
-    const row = typeof btn.closest === 'function' ? btn.closest('tr') : null;
-    if (!row || typeof row.addEventListener !== 'function') {
-      btn.addEventListener('click', press);
-      return;
-    }
-    row.addEventListener('click', (e) => {
-      const t = e && e.target;
-      const hit = t && typeof t.closest === 'function'
-        // `[role]` covers the listbox's options and any other ARIA control;
-        // nothing plain in these rows carries a role.
-        ? t.closest('a, button, input, select, textarea, label, summary, [role]')
-        : null;
-      if (hit && hit !== btn && (typeof row.contains !== 'function' || row.contains(hit))) return;
-      if (hit !== btn && typeof getSelection === 'function') {
-        const sel = getSelection();
-        if (sel && !sel.isCollapsed && String(sel).trim()) return;
-      }
-      press();
-    });
-  });
-  // ── DELETE WORK-STREAM (v3.75.0) ───────────────────────────────────────
-  // Bound HERE rather than in wire() for the reason bindFoundationRows gives:
-  // wire() is lifted and executed against a hand-written stub set elsewhere,
-  // and a new identifier named inside it would be a ReferenceError there.
-  // The row trash is a <button>, so the row's own press above ignores it.
-  root.querySelectorAll('[data-ws-delete]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const scope = btn.getAttribute('data-ws-delete');
-      if (!scope) return;
-      openWorkStreamDelete(scope, token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  });
+function bindWorkStreamDelete(root, token) {
   const byId = (id) => (typeof root.getElementById === 'function' ? root.getElementById(id) : null);
   const delInput = byId('mem-ws-del-input');
   if (delInput) {
@@ -10496,7 +5248,7 @@ function bindWorkStreamRows(root, token) {
   const backToPress = () => {
     const sel = state.wsDeleteOpener;
     const doc = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document : null;
-    const el = doc ? ((sel && doc.querySelector('#view-root ' + sel)) || doc.getElementById('prj-now-h') || doc.querySelector('#view-root [role="tab"][aria-selected="true"]')) : null;
+    const el = doc ? ((sel && doc.querySelector('#view-root ' + sel)) || doc.getElementById('prj-now-h') || doc.getElementById('prj-setup')) : null;
     if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: false }); } catch { el.focus(); } }
   };
   byId('mem-ws-del-no')?.addEventListener('click', () => {
@@ -10638,133 +5390,6 @@ async function runWorkStreamDelete(token) {
   }
 }
 
-/**
- * A ROW PRESS: select the pair, then open its handoff in the shell's reader.
- *
- * ── WHY THE READER OPENS FIRST, EMPTY ────────────────────────────────────
- * The read behind a row takes a round trip, and the wiki's own rows have
- * answered that with a `loading: true` panel since the reader existed. Painting
- * it here means the press is acknowledged in the frame it happened in rather
- * than up to a second later (v3.27.0's finding, one screen over).
- *
- * `isCurrentReader(epoch)` is the guard that goes with it: a user who presses
- * Escape while the fetch is in flight must not have the document reopened on
- * top of whatever they went back to. `isCurrentMount(token)` covers leaving the
- * view entirely; the two are different questions and both are asked.
- *
- * ── PRESSING THE OPEN ROW RE-OPENS THE READER ───────────────────────────
- * It used to return early — re-reading would have dropped the document and
- * painted a loader over a page that was already correct. That was right while
- * the handoff was ON the page; now the press IS the open, so a press on the
- * row that is already selected must still produce the document. It does so
- * from `state.detail`, with no request at all.
- *
- * FOCUS IS RECORDED EXPLICITLY, and this is the one place in the view that
- * does so: `captureFocus` only remembers an id in FOCUSABLE_IDS, and the button
- * being pressed has NO id unless it is already the open row (ids must be unique
- * and a scope slug is not a safe id fragment). A moment after this press the
- * pressed row IS the open row and carries `mem-ws-active`, which is also the id
- * the reader returns focus to when it is dismissed.
- */
-async function openWorkStream(scope, machine, token) {
-  pendingFocusId = 'mem-ws-active';
-  const wanted = machine || null;
-  const already = !!(state.detail && state.detail.scope === scope
-    && (state.detail.machine || null) === wanted);
-
-  if (already) {
-    const content = handoffReaderContent();
-    if (content) openHandoffReader(content, token);
-    return;
-  }
-
-  const epoch = openReader({
-    slug: (typeof isPro === 'function' && isPro()) ? 'state/' + (state.activeProject || '') + '/' + scope
-      + (wanted ? '/' + wanted : '') + '/current.md' : '',
-    title: scope,
-    loading: true,
-    returnFocusTo: 'mem-ws-active',
-  }, token);
-
-  state.journalLimit = JOURNAL_PAGE;
-  // `reader: true` — the main column must not be repainted underneath the
-  // overlay this press just opened; `cache: true` — a pair read earlier in this
-  // session opens with no request at all. Both are documented on loadScope.
-  // NO `deliberate: false`: a row press IS the user choosing this machine.
-  await loadScope(scope, wanted, token, { reader: true, cache: true });
-  if (!isCurrentMount(token)) return;
-  if (!isCurrentReader(epoch)) return; // Esc / scrim / ✕ closed it while we read
-
-  const content = handoffReaderContent();
-  if (content) openHandoffReader(content, token);
-  else openReader({
-    slug: scope, title: scope,
-    error: state.detailError || 'That handoff could not be read.',
-  }, token);
-}
-
-
-/**
- * REMEMBER WHICH FOLDS ARE OPEN — one binder, for the whole page or one block.
- *
- * Moved out of `wire` in v3.67.0, UNCHANGED, because step ④ repaints its own
- * block in place when its measurement lands (`patchSessionStart`) and its three
- * rows need the same listener without the rest of the page being re-bound. A
- * second copy of this logic would be two rules for one preference.
- *
- * `root` is the document on a full paint, or the replaced block.
- */
-function bindFoldToggles(root) {
-  root.querySelectorAll('[data-mem-fold]').forEach((el) => {
-    // ── THE PAINT'S OWN ECHO IS NOT A PRESS (v3.64.1) ────────────────────
-    // MEASURED IN A BROWSER: a `<details open>` created by an innerHTML
-    // assignment fires `toggle` ONCE, after this listener is attached — the
-    // probe is one line and the answer is unambiguous (open: 1 event, closed:
-    // 0). So every paint of an OPEN fold arrives here as a toggle nobody
-    // performed. While the emitted value always equalled the stored one that
-    // was harmless noise; it stopped being harmless the moment a fold could
-    // be opened by a TRANSIENT (`state.fndForceOpen`), because the echo then
-    // wrote that transient into `curator-memory-folds-v1` as the user's own
-    // choice and one Edit press marked the documents fold open for good.
-    //
-    // A press always CHANGES `el.open` relative to what the last recorded
-    // state was; an echo never does. The mark is an expando, so it is
-    // invisible to anything that compares markup.
-    el.__memFoldWas = !!el.open;
-    el.addEventListener('toggle', () => {
-      if (!state.openFolds) state.openFolds = {};
-      const key = el.dataset.memFold;
-      if (!key) return;
-      if (!!el.open === el.__memFoldWas) return;
-      el.__memFoldWas = !!el.open;
-      state.openFolds[key] = el.open;
-      // ── AN EXPLICIT CLOSE CLEARS THE FOUNDATIONS FORCE (v3.64.1) ──────
-      // The one line that makes a close FINAL while an editor is still open.
-      // Without it the transient re-forces `open` on the next paint and this
-      // listener then records that forced value as the user's own — the loop
-      // the maintainer reported as "it reopens itself". Written inline for
-      // the reason this block already states twice: `wire` is lifted by
-      // brace-matching and executed against a hand-written set of stubs, so a
-      // module-level helper named here would be a ReferenceError there.
-      if (key === 'foundations' && !el.open) state.fndForceOpen = false;
-      try {
-        localStorage.setItem('curator-memory-folds-v1', JSON.stringify(state.openFolds));
-      } catch { /* private window, blocked site data, quota — the app forgets */ }
-    });
-  });
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// THE PROJECTS PAGE'S LISTENERS (phase 2)
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// One delegated pass over the page after every paint (`render` calls it after
-// `wire`). Every control that already had a listener keeps it: the setup
-// actions are `data-setup-act` (bindSetup), a handoff delete is
-// `data-ws-delete` (bindWorkStreamRows), the document doors and editors are
-// bindFoundationRows', the pickers are mounted from the same cfg they were
-// rendered from. What is new here is only the page's own: the tabs, the
-// rows' opens, the tables' sorts and opens, the "···" menu, and `data-prj-act`.
 
 /** Put focus on an element by id after a paint (never on body). */
 function prjFocus(id, select) {
@@ -10777,66 +5402,31 @@ function prjFocus(id, select) {
   }
 }
 
-/** Open the brief in the reader (a row press), never inline. */
-function openBriefReader(token) {
-  const read = state.projectRead;
-  const b = read && read.brief && read.brief.present ? read.brief : null;
-  const body = b ? splitHandoffPreamble(b.text || '').body : '';
-  openReader({
-    slug: 'state/' + (state.activeProject || '') + '/project.md',
-    title: 'Brief',
-    type: 'memory',
-    typeLabel: 'brief',
-    bodyHtml: b ? (b.truncated ? renderDescription('This brief is longer than an agent is handed at the start; the end shown here is where agents stop reading.') : '')
-      + '<div class="mem-reader-doc">' + renderMarkdown(body) + '</div>'
-      : renderDescription('No brief yet. Press Edit on the What they read tab to write the standing instructions every agent harness reads first.'),
-    backlinks: [],
-    hideBacklinks: true,
-    returnFocusTo: 'prj-kit-brief',
-  }, token);
-}
-
-/** Copy the "continue" prompt, with the toast every copy on this page uses. */
-async function copyContinuePrompt() {
-  const text = continuePrompt(state.activeDomain, state.activeProject);
-  const ok = await writeClipboard(text);
-  if (!ok) {
-    showToast({ key: 'prj-continue', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
-  }
-}
-
-/** Row ids carry their own target: "note:<scope>:<machine>", URI-encoded. */
-function prjPairOf(id) {
-  const parts = String(id || '').split(':');
-  return { scope: decodeURIComponent(parts[1] || ''), machine: parts[2] ? decodeURIComponent(parts[2]) : null };
-}
-
-
 function wireProjects(token) {
   // audit B1: the newest pair's read, when the paint asked for one.
   maybeLoadNewest(token);
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
-  if (state.agentsHere) { if (typeof wireAgentsHere === 'function') wireAgentsHere(); return; }
   maybeLoadComputers(token);
-  maybeLoadSaves(token);
-  // v4.18.0: the Tasks read (orchestration on → the first tab is Tasks), and
+  // v4.18.0: the Tasks read (an agent plans → Who builds what), and
   // the Board's one slide when a card changed column since the last paint.
   tasksStore.ensure(state.activeDomain, state.activeProject, { visit: token });
   boardFlip.after(document.querySelector('.prj-page'));
   drawFlow(document.querySelector('.prj-page'));
-  prjMarkPressedDot();
-  // v4.13.0: What they read, mounted in its slot (or unmounted when it went).
+  // What they know at the start, mounted in its slot (or unmounted when it went).
   prjMountWhatTheyRead(token);
-  // C-1: "This computer: ‹name› · Rename" — after a rename, every name re-reads.
-  wireThisComputerLineIn(document.querySelector('.prj-page'), () => { computersRead = null; maybeLoadComputers(token, true); }, token);
-  // v4.12.0 (C-14): an arrival from Home's "Fix it in Next session ›" opens
-  // Next session and puts its needs home in view, focused — once the needs
-  // are drawn (after the paint that drew them, so focus is not restored away).
+  // v4.12.0 (C-14): an arrival for what needs the person puts the needs in view,
+  // focused — once they are drawn (after the paint that drew them, so focus is not restored away).
   if (pendingNeedsFocus && pendingNeedsFocus.domain === state.activeDomain && pendingNeedsFocus.project === state.activeProject) {
     const want = pendingNeedsFocus;
     setTimeout(() => {
       if (pendingNeedsFocus !== want || !isCurrentMount(token)) return;
-      if (state.tab !== 'now') { state.tab = 'now'; rememberTab('now'); render(token); }
+      // v4.23.0: an address of a tab that is a panel, or a part of the page, now.
+      if (want.panel) {
+        pendingNeedsFocus = null;
+        if (want.panel === 'agents') showPrjDrawer({ kind: 'agents', back: 'prj-open-agents' }, token);
+        else { const h = document.getElementById('prj-know-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-know-h'); } }
+        return;
+      }
       // v4.18.0: an arrival for ONE task opens its drawer once the Tasks are read
       // (the drawer puts focus on its title; Esc hands it to the task's row).
       if (want.task || want.held || want.plan) {
@@ -10874,34 +5464,14 @@ function wireProjects(token) {
     pf.__prjBound = true;
     pf.addEventListener('input', () => { state.projectFilter = pf.value; render(token); prjFocus('prj-filter', true); });
   }
+  const more = document.getElementById('mem-more-idle');
+  if (more && !more.__prjBound) { more.__prjBound = true; more.addEventListener('click', () => { state.sidebarAllIdle = true; const next = document.querySelectorAll('#sidebar [data-mem-project]'); const at = next.length; render(token); const row = document.querySelectorAll('#sidebar [data-mem-project]')[at]; if (row) row.focus(); }); }
   const page = document.querySelector('.prj-page');
   if (!page || page.__prjWired) return;
   page.__prjWired = true;
   wirePanel(page, { held: () => prjPanel().held, hold: prjHold, earlier: () => prjGoTo('before'), at: (iso) => prjGoTo(iso), now: () => prjGoTo(null), resized: () => { if (isCurrentMount(myMountToken) && prjTasksResp()) render(myMountToken, 'idle'); } });
-  // v4.17.0 (r2): a broken lane's ONE door ("Fix in Setup") opens Setup at its target.
-  wireTravel(page, (t) => openSetupAt({ ...t, from: 'prj-travel' }));
 
 
-  wireTabs(page, (id) => {
-    if (!id) return;
-    state.tab = id;
-    rememberTab(id);
-    closeAllListboxes();
-    render(token);
-    prjFocus('prj-tab-' + id);
-  });
-  // P7-12: PREFETCH a tab's data on hover or focus of the tab, and the
-  // note's read on hover of its card — the press then lands on data.
-  const prefetch = (e) => {
-    const el = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-kit-tab], .kit-ho-note, [data-kit-row-open="history"]') : null;
-    if (!el || !page.contains(el)) return;
-    const tab = el.getAttribute('data-kit-tab');
-    if (tab === 'kit') maybeLoadSessionStart(token);
-    else if (tab === 'agents') maybeLoadSetup(token);
-    else maybeLoadNewest(token);
-  };
-  page.addEventListener('pointerover', prefetch);
-  page.addEventListener('focusin', prefetch);
   wireRows(page, (id, el) => {
     const s = String(id || '');
     // Audit m2: focus goes back to the PRESSED control (its own id), else the
@@ -10912,43 +5482,14 @@ function wireProjects(token) {
       showPrjDrawer({ kind: 'harness', key: tool, back: pressed }, token);
       return;
     }
-    // v4.21.0 (H4): each instruction file's row (`instructions:<file>`) opens the one instructions drawer.
+    if (s === 'reading') { prjOpenKit('figures', token); return; }
+    if (s === 'agents' || s === 'goal' || s === 'spec') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
+    // A need's › opens what is behind it: the instructions, or that harness (above).
     if (s === 'instructions' || s.startsWith('instructions:')) { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
-    if (s === 'goal' || s === 'spec' || s === 'travel') { showPrjDrawer({ kind: s, back: pressed }, token); return; }
     if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
-    if (s === 'older') { showPrjDrawer({ kind: 'older', back: pressed }, token); return; }
     if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }
     if (s.startsWith('task:')) { showPrjDrawer({ kind: 'task', key: s.slice(5), back: pressed }, token); return; }
-    if (s.startsWith('note:')) {
-      const p = prjPairOf(s);
-      openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err));
-      return;
-    }
-    if (s.startsWith('comp:')) { openSetupComputerReader(s.slice(5), token); return; }
-    if (s === 'kit:brief') { openBriefReader(token); return; }
-    if (s.startsWith('file:')) { openSetupFileReader(s.slice(5), token).catch((err) => reportAsyncMountFailure(token, err)); return; }
-    if (s === 'kit:documents' || s === 'kit:knowledge') {
-      const what = s.slice(4);
-      state.kitOpen = state.kitOpen === what ? null : what;
-      render(token);
-      prjFocus('prj-kit-' + what);
-    }
   });
-  wireTable(page, {
-    onSort: (col, tableId) => {
-      const key = tableId === 'prj-docs' ? 'docsSort' : null;
-      if (!key) return;
-      state[key] = nextSort(state[key], col, [{ id: 'tokens', numeric: true }]);
-      render(token);
-      const b = document.querySelector('[data-kit-table="' + tableId + '"] [data-kit-sort="' + col + '"]');
-      if (b && typeof b.focus === 'function') b.focus();
-    },
-    onOpen: (rowId) => {
-      const s = String(rowId || '');
-      if (s.startsWith('doc:')) openFoundation(s.slice(4), token).catch((err) => reportAsyncMountFailure(token, err));
-    },
-  });
-
   // P7-12: FEEDBACK WITHIN 100 MS — every Copy press on the page says
   // "Copied ✓" at once (capture phase, before its handler awaits the
   // clipboard); a refused write rolls it back with its toast.
@@ -10957,71 +5498,18 @@ function wireProjects(token) {
     if (b && page.contains(b)) prjFlashOn(b);
   }, true);
 
-  // v4.11 (fluency): the Connect drawer's pick list is read on HOVER or
-  // FOCUS of its door, so the press finds it already in hand.
-  const warmConnect = (e) => {
-    const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-prj-act="connect"]') : null;
-    if (b && page.contains(b)) prefetchCatalogue();
-  };
-  page.addEventListener('pointerover', warmConnect);
-  page.addEventListener('focusin', warmConnect);
-
   page.addEventListener('click', (e) => {
-    // v4.13.0 (F6): a timeline dot is a press → that save in the drawer.
-    const dot = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-save-key]') : null;
-    if (dot && page.contains(dot)) {
-      // v4.20.0: another person's report, or a merge: the dot is a task, and the task opens.
-      const keys = String(dot.getAttribute('data-save-key') || '').split('+');
-      if (keys.every((k) => k.startsWith('t:'))) { showPrjDrawer({ kind: 'task', key: keys[keys.length - 1].slice(2), back: dot.id || null }, token); return; }
-      showPrjDrawer({ kind: 'save', key: dot.getAttribute('data-save-key') || '', pick: 0, back: dot.id || null }, token);
-      return;
-    }
-    // Pro's range: 7 days · 30 days · All (N-10).
-    const rng = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-kit-filter^="range-"]') : null;
-    if (rng && page.contains(rng)) {
-      const v = String(rng.getAttribute('data-kit-filter')).slice(6);
-      state.handoffDays = v === 'all' ? 'all' : [1, 30].includes(Number(v)) ? Number(v) : 7;
-      render(token);
-      const again = document.querySelector('[data-kit-filter="range-' + v + '"]');
-      if (again) again.focus();
-      return;
-    }
-    const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-kit-filter^="win-"]') : null;
-    if (chip && page.contains(chip)) {
-      const v = Number(String(chip.getAttribute('data-kit-filter')).slice(4));
-      if (Number.isInteger(v) && v > 0) { state.prjWindow = v; render(token); const again = document.querySelector('[data-kit-filter="win-' + v + '"]'); if (again) again.focus(); }
-      return;
-    }
     const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-prj-act]') : null;
     if (!b || !page.contains(b)) return;
     const act = b.getAttribute('data-prj-act');
-    // v4.17.0 (A8): "Connect an agent harness" is Setup's — the press opens it there.
-    if (act === 'connect') { openSetupAt({ section: 'agents-brain', item: 'project:' + state.activeDomain + '/' + state.activeProject, flow: 'connect', args: { domain: state.activeDomain, project: state.activeProject }, from: b.id || undefined }); return; }
     if (act === 'harness-open') { showPrjDrawer({ kind: 'harness', key: b.getAttribute('data-tool') || '', back: b.id || null }, token); return; }
-    // Fix round B (F5, restored live): a press from Before your next session
-    // keeps its tab, so Esc hands focus back to the pressed fix.
     if (act === 'budget-open') { prjOpenKit('budget', token); return; }
-    if (act === 'tab-kit') { state.tab = 'kit'; rememberTab('kit'); render(token); prjFocus('prj-tab-kit'); return; }
-    // v4.11.2 (gate F2): "◆ N need a step" off Next session opens its needs-you home.
-    if (act === 'needs-home') {
-      state.tab = 'now'; rememberTab('now'); render(token);
-      const home = document.querySelector('.prj-page .kit-home-needs');
-      if (home) { if (typeof home.scrollIntoView === 'function') home.scrollIntoView({ block: 'nearest' }); const first = home.querySelector('button, [href]'); if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } } }
-      return;
-    }
-
     if (teamPage.press(act, b, e)) return;
-    if (act === 'pro-on') { setPro(true); return; }
     if (taskPress(act, b)) return;
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'copy-continue') { prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness'); return; }
     if (act === 'history-open') { showPrjDrawer({ kind: 'history' }, token); return; }
-    // v4.13.0: every press that opened an old editor opens What they read's drawer.
-    if (act === 'brief-edit') { prjOpenKit('brief-edit', token); return; }
-    if (act === 'documents-add') { prjOpenKit('doc-add', token); return; }
     if (act === 'documents-open') { prjOpenKit('documents', token); return; }
-    if (act === 'knowledge-add') { prjOpenKit('brain-add', token); return; }
-    if (act === 'receives-full') { openSessionFullReader(token); }
   });
 }
 
@@ -11040,28 +5528,9 @@ function connectInSetup(toolId = '', from) {
   openSetupAt({ section: 'connect', flow: id === CUSTOM_TOOL_VALUE ? 'custom' : 'connect', args, ...(from ? { from } : {}) });
 }
 
-/** v4.17.1 (UI2, 07a/07b): the agents page — a line opens THAT agent's card in Setup (level 2); the Pro door opens the first one left. */
-function wireAgentsHere() {
-  const agentsPage = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('#view-root .prj-agents-page') : null;
-  if (!agentsPage || !state.agentsHere) return;
-  wireRows(agentsPage, (id, el) => {
-    const s = String(id || '');
-    if (s.startsWith('here:')) openSetupAt({ ...agentTarget(s.slice(5)), from: el && el.id ? el.id : undefined });
-  });
-  wireSetupDoors(agentsPage);
-}
-
 function wire(token) {
-  document.querySelectorAll('[data-mem-agents-here]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (state.agentsHere) return;
-      state.agentsHere = true;
-      render(token);
-    });
-  });
   document.querySelectorAll('.mem-row[data-mem-project]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (state.agentsHere) { state.agentsHere = false; selectProject(btn.dataset.memDomain, btn.dataset.memProject, token, { revalidateIndex: true }).catch((err) => reportAsyncMountFailure(token, err)); return; }
       const domain = btn.dataset.memDomain;
       const project = btn.dataset.memProject;
       // Compared on the PAIR. Two domains can each hold a project called
@@ -11079,294 +5548,28 @@ function wire(token) {
     btn.addEventListener('click', () => {
       const domain = btn.dataset.memFixDomain;
       const project = btn.dataset.memFixProject;
-      if (!state.agentsHere && keyOf(domain, project) === activeKey()) return;
+      if (keyOf(domain, project) === activeKey()) return;
       selectProject(domain, project, token, { revalidateIndex: true })
         .catch((err) => reportAsyncMountFailure(token, err));
     });
   });
 
-  // ── THE WORK-STREAM TABLE ─────────────────────────────────────────────
-  // One listener per row button, the same shape the rail rows use, rather
-  // than one delegated listener on the table: `wire` runs after every paint
-  // and the whole pane is replaced each time, so there is nothing to
-  // accumulate on and a per-row handler keeps the data it needs on its own
-  // element.
-  //
-  // FOCUS IS RECORDED EXPLICITLY HERE, and this is the one place in the view
-  // that does so. `captureFocus` only remembers an id in FOCUSABLE_IDS, and
-  // the button being clicked has NO id unless it is already the open row —
-  // ids must be unique and a scope slug is not a safe id fragment. A moment
-  // after this click the pressed row IS the open row and carries
-  // `mem-ws-active`, so naming that id now is what puts focus back where the
-  // keyboard user left it.
-  bindWorkStreamRows(document, token);
-
-  // ── TIER 0: THE DOCUMENT ROWS AND THE ONE CONTROL ─────────────────────
-  // The rows go through the same per-row binder shape the work-stream table
-  // uses. NO focus id is recorded here, and that is the difference between the
-  // two tables: a foundation row press causes no render at all, because every
-  // row already carries a stable id derived from its slug — so there is
-  // nothing for the capture/restore pass to put back.
-  bindFoundationRows(document, token);
-
-  // (v3.69.0: the project-level "Refresh from repo" is gone — the sources
-  // strip's per-group controls are bound in `bindFoundationRows`.)
-
-  // ── "CHOOSE DOCUMENTS" — A DOOR, NOT A SECOND WRITE PATH (v3.65.0) ────
-  // The budget warning named a consequence and offered nothing to do about
-  // it. This opens the documents row and puts the reader in front of the
-  // `read first` column, whose per-row tick is the shipped
-  // `PATCH …/foundations/:slug {readFirst}`. THE TRANSIENT, never the
-  // persisted key: `state.fndForceOpen` is what the editor already uses, and
-  // an explicit close clears it (see the toggle listener below), which is
-  // what keeps a close final — the v3.64.1 "it reopens itself" loop.
-  //
-  // Inline, for the reason this function documents four times: it is lifted
-  // by brace-matching and executed against a hand-written set of stubs, so a
-  // module-level helper named here would be a ReferenceError there.
-  document.getElementById('mem-fnd-budget-go')?.addEventListener('click', () => {
-    state.fndForceOpen = true;
-    render(token);
-    // AFTER the paint, not before it: the column does not exist until the
-    // fold is open, and scrolling to a node that is not there is a press that
-    // visibly does nothing. The focus target is the first tick, which is the
-    // control the sentence is about.
-    const first = typeof document.querySelector === 'function'
-      ? document.querySelector('[data-fnd-first] [data-lb-trigger]') : null;
-    if (first) {
-      let reduce = false;
-      try {
-        reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      } catch { reduce = false; }
-      if (typeof first.scrollIntoView === 'function') {
-        first.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
-      }
-      if (typeof first.focus === 'function') first.focus();
-    }
-  });
-
-  // ── STEP ③'s TWO DOORS, AND THE SIDEBAR'S POINTER (v3.62.0) ──────────
-  //
-  // BOTH DOORS NAME THE DOMAIN. This view is app-wide across domains and
-  // views/domains.js keeps its active slug in module state, falling back to
-  // its first row when that slug is unset or gone — so a bare
-  // `navigate('domains')` from a project in domain B lands on whatever
-  // Domains last had, silently, with every figure on the screen belonging to
-  // a different wiki. `requestDomain` is the shell pair that removes the
-  // PATH rather than the symptom, and it is consumed once, in that view's
-  // onEnter, before it resolves its own slug.
-  //
-  // `goToChatScoped` is the EXISTING wrapper, lifted to shared/ rather than
-  // copied: `requestChatScope` has a documented no-slug hazard and it stays
-  // guarded once, in one function, for both hosts.
-  //
-  // ── ONE PAIR PER ROW (v3.65.0, P10) ──────────────────────────────────
-  // A project draws on N wikis, so there are N pairs of doors, and an id must
-  // be unique. Each door carries its OWN domain in a data attribute — the
-  // pattern `bindFoundationRows` already uses — so a row's doors name the row
-  // rather than whichever domain the project happens to live in.
-  document.querySelectorAll('[data-mem-k-domains]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const domain = btn.dataset.memKDomains;
-      if (!domain) return;
-      requestDomain(domain, { reason: 'knowledge' });
-      navigate('domains');
-    });
-  });
-  document.querySelectorAll('[data-mem-k-chat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const domain = btn.dataset.memKChat;
-      if (!domain) return;
-    // ── AND THE PROJECT, WHEN ONE IS OPEN (v3.64.0, §4.1) ──────────────
-    // This door is pressed FROM a project's page. Handing Chat the domain
-    // and dropping the project on the way would make the user re-choose,
-    // on the next screen, the thing they were already looking at — and the
-    // project is what Chat's pill needs in order to read the standing
-    // brief, the latest handoff and the read-first foundations alongside
-    // the wiki. `state.activeProject` is null on the domain-level arm of
-    // this view, and app.js's single writer drops a null rather than
-    // recording a project that names nothing, so this is one shape in both
-    // states. Still exactly one navigate(), still record-then-navigate —
-    // the wrapper owns that ritual and this passes through it.
-      goToChatScoped(domain, { project: state.activeProject });
-    });
-  });
-
-  // ── STEP ③'s PICKER AND ITS REMOVES (v3.65.0, P10) ───────────────────
-  // ONE binder, exactly as `bindFoundationRows` and `bindWorkStreamRows` are,
-  // and the reason is mechanical rather than tidy: this function is lifted by
-  // brace-matching and EXECUTED against a hand-written set of stubs in
-  // scripts/test-agent-instructions.js, so every name it calls has to be one
-  // that suite supplies — and one new name is one stub rather than three.
-  bindKnowledgeRows(document, token);
+  // The confirm card of Delete this handoff, and its outcome.
+  bindWorkStreamDelete(document, token);
 
   // v4.17.0 (A8: one flow, two doors): "+ New project" opens Setup's New
   // project flow (contract §3.8); the page never opens its own drawer.
-  document.getElementById('mem-new-project')?.addEventListener('click', () => {
-    openSetupAt({ section: 'agents-brain', flow: 'new-project', from: 'mem-new-project' });
-  });
-
-  document.getElementById('mem-copy-agent')?.addEventListener('click', () => {
-    copyAgentInstructions(token).catch((err) => reportAsyncMountFailure(token, err));
-  });
-
-  // v4.13.0: the standing-brief editor is What they read's (shared/md-editor.js,
-  // mounted by views/projects/read-wire.js); nothing of it is wired here.
-
-  // Record which disclosures are open so the next render can re-open them.
-  // `toggle` fires only on a real change, never on parse, so emitting `open`
-  // in the markup above does not feed back into this.
-  //
-  // TWO FOLDS, `brief` and `journal`. The v3.54.0 "open because nothing else
-  // is on the page" state is still inexpressible, for a better reason than the
-  // one v3.56.0 had: `open` is derived from `state.openFolds[key]` alone, and
-  // the only two things that ever write that key are a real `toggle` (below)
-  // and the Edit button (above), both of which are decisions a user made.
-  //
-  // ── THE WRITE-THROUGH IS INLINE, AND SO IS THE KEY ────────────────────
-  // A fold you opened has to still be open when you come back from another
-  // view, so the map is persisted. `readRememberedFolds` reads it; the write
-  // cannot call its sibling `rememberFold` because THERE IS NONE — see the
-  // reason above this block for why `wire` may not name a module-level helper.
-  // The key literal is therefore duplicated from `FOLDS_KEY`, and
-  // scripts/test-next-memory-view.js §19 pins the two against each other so
-  // the copies cannot drift. The try/catch is the same contract the
-  // last-project map has: storage that refuses (private window, blocked site
-  // data, quota) must make the app FORGET, never break — and in a Node harness
-  // with no `localStorage` at all the ReferenceError lands in the same catch.
-  //
-  // DELIBERATELY INLINE, AND NOT SHARED WITH `patchOpenPair`. That function
-  // replaces the journal's contents without a render and has to re-reach the
-  // "Show more" button afterwards, which is the ordinary argument for lifting
-  // these two listeners into one helper. It is refused for the reason this
-  // file's header states twice: `wire` is LIFTED by brace-matching and
-  // EXECUTED by scripts/test-agent-instructions.js against a hand-written set
-  // of stubs, so any module-level helper named here is an undefined
-  // identifier there — a CRASH rather than a failing assertion, which is the
-  // v3.11.0 shape. `patchOpenPair` keeps the <details> ELEMENT alive across
-  // its swap precisely so only ONE of the two listeners below has to be
-  // re-attached there, and that one names this block.
-  // ── THE OVERVIEW'S DOORS (v3.64.2) ──────────────────────────────────────
-  // Each of the three cards above the steps opens the step that owns its
-  // layer, and the CAPTURE jump opens the session reading inside step ②.
-  //
-  // WRITTEN INLINE, WITH NO HELPER, for this function's standing reason:
-  // `wire` is LIFTED by brace-matching and EXECUTED by
-  // scripts/test-agent-instructions.js against a hand-written set of stubs,
-  // so any module-level helper named here is an undefined identifier there —
-  // a CRASH rather than a failing assertion. Every global it touches is
-  // `typeof`-guarded for the same reason: that stand-in document has
-  // getElementById and querySelectorAll and not necessarily querySelector.
-  //
-  // BOUND ONCE PER NODE, through an EXPANDO rather than an attribute: a
-  // `data-*` mark would appear in the live node's outerHTML and never in a
-  // freshly-composed one, so any markup comparison would find the section
-  // different on every paint.
-  //
-  // THE FOCUS MOVES TO THE STEP'S OWN HEADING, not to the block, because a
-  // scroll that does not move focus leaves a keyboard user where they were
-  // and a screen reader saying nothing. `preventScroll` so the focus call
-  // cannot fight the smooth scroll it follows.
-  document.querySelectorAll('[data-ov-jump]').forEach((btn) => {
-    if (btn.__ovBound) return;
-    btn.__ovBound = true;
-    btn.addEventListener('click', () => {
-      const where = btn.dataset && btn.dataset.ovJump;
-      if (!where) return;
-      const q = typeof document.querySelector === 'function'
-        ? (sel) => document.querySelector(sel) : () => null;
-      const block = q('.settings-block-' + (where === 'capture' ? 'context-state' : where));
-      // The capture meter is the one target that is not a whole step: it is a
-      // reading INSIDE step ②, so the jump lands on the reading when it is on
-      // screen and on the step that holds it when it is not.
-      // CAPTURE IS A ROW INSIDE STEP ② (v3.65.0), not a card above it, so the
-      // jump lands on the ROW when it is on screen and on the step that holds
-      // it when it is not — the same two-step fallback, re-pointed at the
-      // element that carries the reading now.
-      const target = (where === 'capture' && q('[data-mem-fold="capture"]')) || block;
-      if (!target) return;
-      let reduce = false;
-      try {
-        reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-          && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      } catch { reduce = false; }
-      if (typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-      }
-      const head = block && typeof block.querySelector === 'function'
-        ? block.querySelector('.settings-job-title') : null;
-      if (head && typeof head.focus === 'function') {
-        if (typeof head.setAttribute === 'function') head.setAttribute('tabindex', '-1');
-        try { head.focus({ preventScroll: true }); } catch { head.focus(); }
-      }
+  for (const id of ['mem-new-project', 'mem-fnd-to-domains']) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      // With no domain at all there is nowhere to put a project: Your brain first.
+      if (id === 'mem-fnd-to-domains' && state.domainsScanned === 0) { navigate('domains'); return; }
+      openSetupAt({ section: 'agents-brain', flow: 'new-project', from: id });
     });
-  });
+  }
 
-  bindFoldToggles(document);
-
-  // v3.67.0: step ④, the start-state cells and the reading-plan helper — every
-  // control this release added, bound in one place (see `bindSessionAndPlan`).
-  bindSessionAndPlan(document, token);
-  // v3.77.0: step 5's controls.
+  // Every press that reads or checks a set-up (Check again, Show the file, the first message).
   bindSetup(document, token);
-
-  const refresh = document.getElementById('mem-refresh');
-  if (refresh) {
-    refresh.addEventListener('click', () => {
-      // Both halves, because "refresh" means the screen, not the sidebar:
-      // the index (which project rows read from) AND the project actually on
-      // display. Fired in parallel — they are independent reads.
-      refreshIndex(token).catch((err) => reportAsyncMountFailure(token, err));
-      reloadActive(token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  }
-
-  const reload = document.getElementById('mem-reload');
-  if (reload) {
-    reload.addEventListener('click', () => {
-      reloadActive(token).catch((err) => reportAsyncMountFailure(token, err));
-    });
-  }
-
-  // ── "SHOW MORE" ON THE JOURNAL ────────────────────────────────────────
-  // Inline, like the fold above it and for the same reason: `wire` is lifted
-  // and executed against hand-written stubs, so it may not name a helper. The
-  // SECOND copy of these four lines is in `patchOpenPair`, which re-attaches
-  // this one listener after it swaps the journal's contents without a render;
-  // each site names the other, and `scripts/test-next-memory-switch.js` drives
-  // BOTH and requires them to do the same thing, so a change to one that is
-  // not made to the other goes red rather than going unnoticed.
-  const more = document.getElementById('mem-journal-more');
-  if (more) {
-    more.addEventListener('click', () => {
-      state.journalLimit = JOURNAL_MORE;
-      // Re-read the SAME machine we are looking at, not the scope default —
-      // otherwise expanding the journal could silently swap which machine's
-      // history is on screen if another machine wrote in the meantime.
-      const m = state.detail ? state.detail.machine : state.machine;
-      // `keepDetail` — see loadScope for the measured mechanism. This is the
-      // FIRST of the two "Show more" call sites; the second is in
-      // `patchOpenPair`, each names the other, and
-      // scripts/test-next-memory-switch.js drives both and requires them to
-      // do the same thing — so a flag added to one and not the other is red.
-      loadScope(state.scope, m, token, { keepDetail: true })
-        .catch((err) => reportAsyncMountFailure(token, err));
-    });
-  }
 }
 
-export const __testing = {
-  formatAge, projectMetaLine, splitHandoffPreamble,
-  keyOf, initialPick, renderProjectGroups, readRememberedProjects, BRIEF_TEMPLATE,
-  // The three pure decisions the v3.55.0 dashboard added. Exported for the
-  // same reason `initialPick` is: each is the only part of a path that makes a
-  // decision, and the rest around it is I/O or markup.
-  briefStats, briefDismissDecision, newerOnAnotherMachine,
-  // v3.76.0 truth fixes (F2, F4): the brief's two clocks, and the save clock.
-  briefClocks, effectiveSave,
-};
+export const __testing = { formatAge, projectMetaLine, splitHandoffPreamble, keyOf, initialPick, renderProjectGroups, readRememberedProjects, newerOnAnotherMachine, effectiveSave };
 
-/** The toast when an agent has no setup text to copy (P5-D3: Settings ›
- *  Agents, never "MCP bridge"). */
-const NO_SETUP_TEXT_TOAST = Object.freeze({ key: 'setup-copy', tone: 'danger', title: 'No setup text to copy', lines: ['Open Settings › Agents for this agent’s setup text.'] });

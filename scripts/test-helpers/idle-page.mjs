@@ -29,7 +29,7 @@ export const PAGES = Object.freeze({
   home: { view: 'home', ready: '.hm-pc-chip.is-live', what: 'Home, an agent in use now' },
   projects: { view: 'memory', ready: '#sidebar .cur-sb-row', what: 'the list of projects' },
   tasks: { view: 'memory', tasks: true, project: true, ready: '[data-task], [id^="prj-task-"]', what: 'Tasks, one in progress' },
-  project: { view: 'memory', project: true, ready: '#prj-tab-now', what: 'a project where nobody works' },
+  project: { view: 'memory', project: true, ready: '.prj-page .rd-tile', what: 'a project where nobody works' },
   setup: { view: 'home', press: ['#rail-setup'], ready: '#su-title', what: 'Setup open over Home' },
   backup: { view: 'sync', ready: '#main h1', what: 'Backup' },
   ask: { view: 'chat', press: ['.chat-conv-row', '#chat-map-btn'], ready: '.cst canvas', settle: 9000, what: 'Ask, an answer with the map' },
@@ -92,7 +92,7 @@ export async function openIdlePages({ headless = true, dpr = 2 } = {}) {
       await page.evaluate((v) => { localStorage.clear(); localStorage.setItem('curator-next-theme', 'dark'); localStorage.setItem('curator-next-view', v); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); }, p.view);
       await page.navigate(origin);
       await delay(1500);
-      if (p.project) { await press('#sidebar .cur-sb-row', PROJECT); await until('the project', '#prj-tab-now'); await press('#prj-tab-now'); }
+      if (p.project) { await press('#sidebar .cur-sb-row', PROJECT); await until('the project', '.prj-page .rd-tile'); }
       for (const s of p.press || []) { await press(s); await delay(1200); }
       await until(p.what, p.ready);
       await delay(p.settle || 4000);

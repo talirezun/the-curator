@@ -391,7 +391,7 @@ section('3. The domain stat counts clear AA in the light theme');
  *  found by this suite reporting green-looking failures on rules that are
  *  demonstrably correct on screen:
  *
- *    · `.mem-j-when` and `.sync-pending-note` each carry their tabular
+ *    · `.sync-pending-note` carries their tabular
  *      declaration in a GROUPED rule and their size/colour in a later
  *      dedicated one. CSS is additive across rules for different properties,
  *      so "the last rule" is the wrong model for asking whether a selector
@@ -586,7 +586,6 @@ section('6. Digits that align or tick carry tabular figures');
     // sidebar row for memory.js; the tabular rule for that figure now lives on
     // `.cur-sb-meta` in shared/sidebar.css (see its own font-variant-numeric
     // rule), so this WANT entry named a selector the view no longer writes.
-    ['views/memory.css', '.mem-j-when'],
     // `.sync-pending-note` WAS HERE (retired by name, phase 5): the count is
     // the object page's status sentence and the Up row now, figures through
     // the kit (shared/row.css, shared/status.css).

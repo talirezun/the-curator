@@ -47,11 +47,11 @@ const E = {
     lead: 'A notebook your agent harnesses share: they read it when they start, and write in it when they stop.',
     visual: { type: 'frame', here: 'agent-memory' },
     points: [
-      { icon: 'layers', text: '**Handoffs**, **Agent harnesses** and **What they read** each answer one question.' },
+      { icon: 'layers', text: 'What needs you, the last handoff, and what agents know.' },
       { icon: 'pencil', text: 'You write **the brief** and choose the documents agents should know.' },
-      { icon: 'agent', text: 'Agent harnesses save handoffs as they work, as plain markdown — on **Handoffs**.' },
+      { icon: 'agent', text: 'Agent harnesses save handoffs as they work. **Every save** lists them.' },
     ],
-    try: 'Press **Connect an agent harness**, then ask it to save where you are.',
+    try: 'Press **Setup for this project**, then ask an agent to save where you are.',
     guide: { key: 'context.page', heading: 'Project context — what the screen shows' },
   },
 
@@ -118,13 +118,13 @@ const E = {
   },
 
   'context.overview': {
-    label: 'About the saves timeline',
-    title: 'The saves timeline',
+    label: 'About every save',
+    title: 'Every save',
     lead: 'A save writes a computer’s latest handoff. The next agent continues from the newest handoff.',
     points: [
-      { icon: 'agent', text: 'A circle is one save; “N saves” are close together, one dot.' },
-      { icon: 'clock', text: 'Ringed dot: latest handoff, in full. Its predecessor keeps a headline.' },
-      { icon: 'search', text: 'Press a dot to read it. Amber off the line: another name.' },
+      { icon: 'agent', text: 'Each agent’s latest handoff keeps its full text; so does its predecessor.' },
+      { icon: 'clock', text: 'An older save keeps its headline, who, where and when.' },
+      { icon: 'search', text: 'Press a row to read it.' },
     ],
     guide: { key: 'context.overview', heading: 'The picture at a glance' },
   },
@@ -565,7 +565,7 @@ const E = {
     lead: '**New project** starts one piece of work in this domain, with context your agents keep.',
     points: [
       { icon: 'folder', text: 'Any name works; saved lowercase with dashes. Nothing in the wiki moves.' },
-      { icon: 'pencil', text: '**The brief** is optional; write it later in **What they read**.' },
+      { icon: 'pencil', text: '**The brief** is optional; write it later on the project’s page.' },
       { icon: 'file', text: 'Add **Foundations** later, from this computer or from GitHub.' },
     ],
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },
@@ -1161,7 +1161,7 @@ export const SCREEN_WORDS = [
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
   'Agent harnesses', 'Connect an agent harness', 'Another agent…', 'Fix in Setup', 'Custom agent harness',
   // Projects round 3 (P7-2): the tabs follow the questions.
-  'Next handoff', 'What they read',
+  'Next handoff', 'What they know at the start', 'Every save', 'Setup for this project',
   'Context window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Add a source', 'Add', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge folder', 'MCP server',

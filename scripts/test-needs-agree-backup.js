@@ -100,7 +100,7 @@ section('§2 the ONE needs-summary after a backup');
 section('§3 four surfaces, one number (same needs-summary entry)');
 {
   // The sidebar's own functions, lifted from memory.js with their helpers.
-  const src = ['prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(MEM_SRC, n)).join('\n');
+  const src = 'const prjRowState = () => null;\n' + ['prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(MEM_SRC, n)).join('\n');
   const sidebarCount = (summary) => {
     const html = new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker',
       'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState', 'prjNeedsSummary', 'prjSnoozes',
@@ -109,9 +109,9 @@ section('§3 four surfaces, one number (same needs-summary entry)');
       // the page's own kept reading (older than the summary) still holds the stale row
       new Map([[P.domain + '\n' + P.project, { tools: [] }]]), new Map([[P.domain + '\n' + P.project, iso(30 * 60e3)]]),
       () => [{ id: 'fix:0', tool: 'antigravity' }, { id: 'fix:1' }], () => 'Mac', () => null, () => [],
-      (n) => '<count ' + n + '>', () => '', (pr, o) => PM.projectMark(pr, { ...o, now: NOW }), DRS.classOfNeed, () => null, () => null, () => ({ word: 'Saves under another name' }), summary, [])({ ...P, scopeCount: 2 });
-    const m = /<count (\d+)>/.exec(html);
-    return m ? Number(m[1]) : 0;
+      (n) => '<count ' + n + '>', (k) => '<mark ' + k + '>', (pr, o) => PM.projectMark(pr, { ...o, now: NOW }), DRS.classOfNeed, () => null, () => null, () => ({ word: 'Saves under another name' }), summary, [])({ ...P, scopeCount: 2 });
+    // v4.23.0 (picture 3): the list marks the project; the number stands on its page.
+    return html === '<mark needs-you>';
   };
   for (const [when, lastSync] of [['before the backup', null], ['after it', BACKUP]]) {
     const entry = { domain: P.domain, slug: P.project, needs: [WRONG, INCOMING], checkedAt: CHECKED, inUse: true, knowledgeOnly: false };
@@ -121,24 +121,8 @@ section('§3 four surfaces, one number (same needs-summary entry)');
     const homeN = homeRows ? homeRows.filter((x) => !x.stale).length : 0;
     const sbN = sidebarCount({ byKey: new Map([[P.domain + '\n' + P.project, entry]]), lastSyncAt: lastSync });
     const want = lastSync ? 1 : 2;
-    ok(setupN === want && homeN === want && sbN === want, `★ ${when}: Setup ${setupN}, Home ${homeN}, sidebar ${sbN} — all ${want}`);
+    ok(setupN === want && homeN === want && sbN === (want > 0), `★ ${when}: Setup ${setupN}, Home ${homeN} — both ${want}; the sidebar ${sbN ? 'marks it' : 'is quiet'}`);
   }
-}
-
-section('§4 the page\'s Handoffs ◆ is the open project\'s mark');
-{
-  const fn = new Function('state', 'prjMarkOf', functionSource(MEM_SRC, 'prjOpenNeedCount') + '\nreturn prjOpenNeedCount;');
-  const st = { projects: [{ ...P, scopeCount: 0 }], activeDomain: P.domain, activeProject: P.project };
-  const waiting = fn(st, () => PM.projectMark({ ...P, savedAnywhere: false, needs: [{ needId: 'folder', title: 'This project’s folder is not set.' }], checkedAt: iso(1), inUse: true }, { now: NOW }))([{}]);
-  ok(waiting === 0, '★ a project waiting for its first handoff: no ◆ on Handoffs, though its list holds a need', waiting);
-  const needs = fn(st, () => PM.projectMark({ ...P, savedAnywhere: true, needs: [WRONG], checkedAt: iso(1), inUse: true }, { now: NOW }))([{}]);
-  ok(needs === 1, 'a project that needs a step: its count', needs);
-  // second review 2: the tab says what the page DRAWS under "Needs you", whatever Setup counts (tab 6 over a list of 5)
-  const drawn = fn(st, () => PM.projectMark({ ...P, savedAnywhere: true, needs: [WRONG], checkedAt: iso(1), inUse: true }, { now: NOW }))([{}, {}, {}, {}, {}]);
-  ok(drawn === 5, '★ second review 2: the Handoffs tab counts the rows drawn (5), not Setup\'s one plus the rest', drawn);
-  const folder = fn(st, () => PM.projectMark({ ...P, savedAnywhere: true, needs: [{ needId: 'folder', title: 'This project’s folder is not set.' }], checkedAt: iso(1), inUse: true }, { now: NOW }))([{}, {}]);
-  ok(folder === 2, '…and a "Folder not set" row that is drawn is counted whatever the answer to its colour', folder);
-  ok(fn({ ...st, projects: [] }, () => null)([1, 2]) === 2, 'no listed project (no mark): the list\'s length, as before');
 }
 
 console.log(`\n${fail ? '✗' : '✓'} test-needs-agree-backup: ${pass} passed, ${fail} failed`);

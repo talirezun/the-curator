@@ -104,19 +104,19 @@ const state = { agentsHere: false };
 const keyOf = (d, p) => d + '\n' + p;
 const env = {
   ...SB, ...DRS, state, keyOf, activeKey: () => (globalThis.__viewed ? keyOf(globalThis.__viewed.domain, globalThis.__viewed.project) : ''),
-  effectiveSave: () => ({ at: null, seconds: 3600 }), isActiveAge: () => true, formatAge: () => '1 hr ago', fmtCount: FM.fmtCount,
+  effectiveSave: () => ({ at: null, seconds: 3600 }), ACTIVE_TIERS: ['live', 'recent', 'today'], freshnessTier: () => 'live', formatAge: () => '1 hr ago', fmtCount: FM.fmtCount,
   setupLeftNow: SU.setupLeftNow, kitMarker: ST.marker, kitCount: () => '', projectMark: PMK.projectMark, needClass: PMK.needClass, raisesProject: PMK.raisesProject, SETUP_OWNED_CLASSES: PMK.SETUP_OWNED_CLASSES,
   prjMarkOf: (p) => PMK.projectMark({ domain: p.domain, project: p.project, savedAnywhere: true, inUse: true, checkedAt: Date.now(), needRows: side.needs[p.project] || [] }),
   reportAsyncMountFailure: (t, e) => { throw e; },
   // The selection: what selectProject tells the rest of the app, in its order (the event, then the paint).
   selectProject: (domain, project) => { globalThis.__viewed = { domain, project }; doc.dispatchEvent(new CustomEvent('curator:viewed-project')); paint(); return Promise.resolve(); },
 };
-const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjOpenNeedCount', 'prjOpenNeedQuiet', 'wire'], env);
+const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjNeedsPerson', 'isActiveAge', 'wire'], env);
 const bound = new Map();   // the view's ledger: one listener per element and event
 function paint() {
   side.paints++;
   const v = globalThis.__viewed || {};
-  const html = '<div class="sidebar-inner">' + mem.renderProjectGroups(side.names.map((n) => ({ domain: 'early-computing', project: n, scopeCount: 1 })), v.domain, v.project, {}, false, mem.prjSidebarMark, mem.prjSidebarDoor) + '</div>';
+  const html = '<div class="sidebar-inner">' + mem.renderProjectGroups(side.names.map((n) => ({ domain: 'early-computing', project: n, scopeCount: 1 })), v.domain, v.project, {}, { markOf: mem.prjSidebarMark, doorOf: mem.prjSidebarDoor }) + '</div>';
   const host = doc.getElementById('sidebar');
   const t = doc.createElement('template'); t.innerHTML = html;
   if (!host.firstElementChild || !patchInPlace(host.firstElementChild, t.content.firstElementChild)) host.innerHTML = html;
@@ -256,7 +256,7 @@ const commitState = { count: 1, projects: [{ domain: 'early-computing', project:
 await fresh();
 ok(!!word('exhibit-site') && text(word('exhibit-site')).trim() === 'Update' && word('exhibit-site').getAttribute('data-said') === 'Update available' && word('exhibit-site').getAttribute('aria-label') === 'Update for exhibit-site (Update available), open Setup', 'exhibit-site · Update available is a press named by its action and its state (the action chip, v4.21.0)', word('exhibit-site') && word('exhibit-site').outerHTML);
 ok(word('exhibit-site').parentNode === rowBtn('exhibit-site').parentNode && !rowBtn('exhibit-site').querySelector('button') && !/Update available/.test(text(rowBtn('exhibit-site'))), '…a sibling of the row, never inside it, and said once');
-ok(!word('ticket-search') && /Ready/.test(text(rowBtn('ticket-search'))), '✓ Ready stays a plain mark in the row');
+ok(!word('ticket-search') && !/Ready|data-state/.test(rowBtn('ticket-search').outerHTML), 'v4.23.0: what is ready stays quiet: no mark, no press');
 word('exhibit-site').press(); await tick();
 ok(globalThis.__viewed.project === 'exhibit-site' && crumb() === 'exhibit-site' && !!doc.getElementById('su-card-2-go'), '★ pressed: the project is selected AND Setup shows its update card', [globalThis.__viewed, crumb()]);
 ok(dock().contains(doc.activeElement), '…focus is in Setup, as for every door', doc.activeElement.id);
@@ -319,7 +319,7 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
   ok(same, 'the target IS the project page’s own (projectTarget), so every door lands in one place');
 }
 
-section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head and the rail (A9)');
+section('§7 one level — the list, the project’s page, Home, Setup’s head and the rail (A9)');
 {
   const PG = await import('../src/public/next/views/projects/page.js');
   const HM = await import('../src/public/next/views/home/model.js');
@@ -331,8 +331,9 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
     globalThis.__viewed = { domain: 'early-computing', project: name };
     Object.assign(state, { projects: [{ domain: 'early-computing', project: name }], activeDomain: 'early-computing', activeProject: name });
     paint();
-    const html = PG.renderProjectsPage({ pro: false, tab: 'now', title: name, domain: 'early-computing', project: name, panelHtml: '', needs: mem.prjOpenNeedCount(drawn), needsQuiet: mem.prjOpenNeedQuiet(drawn) });
-    const strip = /<button[^>]*data-kit-tab="now"[\s\S]*?<\/button>/.exec(html)[0];
+    const html = PG.projectPage({ title: name, domain: 'early-computing', project: name, sentence: 's.', last: null,
+      needs: drawn.map((n, i) => ({ id: (n.needId || 'x') + i, reason: n.title || 'A need', fix: { label: 'Fix in Setup', attrs: { 'data-setup-act': 'check' } } })) });
+    const strip = (/<h2 class="kit-home-needs-head">[\s\S]*?<\/h2>/.exec(html) || [''])[0];
     const row = word(name) || rowBtn(name);
     // v4.21.0 colour table (HARNESSTAB): every door is the ACTION CHIP (◆ · action · ›, amber drawing);
     // what it means stays in data-said. So the sidebar is read by MEANING: a counted need ("Needs you"),
@@ -343,7 +344,7 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
       tab: /kit-count-need/.test(strip) ? 'amber' : /kit-count/.test(strip) ? 'quiet' : 'none', n: Number((/kit-count[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(strip) || [0, 0])[1]), strip };
   };
   const lone = await at7('exhibit-site', []);
-  ok(lone.side === 'chip:Update available' && lone.tab === 'quiet' && lone.n === 1 && /update available/.test(lone.strip), '★ a lone optional update: the action chip in the sidebar (its meaning stays “Update available”, never “Needs you”), quiet on the Handoffs tab, never an amber 1', lone);
+  ok(lone.side === 'chip:Update available' && lone.tab === 'none' && lone.n === 0, '★ a lone optional update: the action chip in the list (its meaning stays “Update available”, never “Needs you”), and no need on the project’s page', lone);
   const lv = HM.homeLevels([], SU.setupLeftNow());
   ok(lv.grey.some((r) => r.title === 'Project exhibit-site') && !lv.amber.some((r) => r.title === 'Project exhibit-site') && lv.badge === lv.red.length + lv.amber.length && lv.tone === null, '…grey on Home, not in the rail’s Home figure', [lv.badge, lv.tone]);
   ok(SU.setupLeftFigure().red === 0 && !/needs-you/.test((dock().innerHTML || '')), '…and no need on Setup’s head or rail', SU.setupLeftFigure());
@@ -351,9 +352,9 @@ section('§7 one level — the sidebar, the Handoffs tab, Home, Setup’s head a
   const both = await at7('exhibit-site', [other]);
   ok(both.side === 'amber' && both.tab === 'amber' && both.n === 1 && !word('exhibit-site') && /Needs you/.test(text(rowBtn('exhibit-site'))), '★ the update plus one need drawn: amber 1 in both, no second number (the update is never added); plain, its fix is on the project’s page', both);
   const broken = await at7('exhibit-site', [{ needId: 'instructions-old' }]);
-  ok(broken.side === 'amber' && broken.tab === 'amber' && broken.n === 1 && JSON.parse(word('exhibit-site').getAttribute('data-setup-door')).flow === 'instructions', 'an old section the server lists as a NEED (it no longer works): amber in both, its press leads to the update', broken);
+  ok(broken.side === 'amber' && broken.tab === 'amber' && broken.n === 1 && !word('exhibit-site'), 'an old section the server lists as a NEED (it no longer works): amber in both; the row opens the project, where its fix is', broken);
   const copy = await at7('exhibit-site', [{ needId: 'copy:1' }]);
-  ok(copy.side === 'amber' && JSON.parse(word('exhibit-site').getAttribute('data-setup-door')).flow === 'folder', 'another copy of the project: “Needs you” leads to its folder step', [copy.side, word('exhibit-site').getAttribute('data-setup-door')]);
+  ok(copy.side === 'amber' && copy.n === 1 && !word('exhibit-site'), 'another copy of the project: Needs you in both; its fix is on the project’s page', copy.side);
   // Owner rules, second review 2 + A9: the amber figure is exactly the rows drawn under Needs you; a lone update is the quiet mark; Folder not set alone is no figure.
   const three = await at7('exhibit-site', [other], [other, { reason: 'Instructions old', tool: 'claude-code' }, { reason: 'Not connected', tool: 'cursor' }]);
   ok(three.tab === 'amber' && three.n === 3, '★ rule 1: the figure on the tab is the number of rows drawn (3), nothing else', three);

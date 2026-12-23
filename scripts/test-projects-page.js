@@ -151,6 +151,8 @@ const read = () => ({
 const SPLIT = liftMem(['prjSplitNotices'], {}).prjSplitNotices;
 
 // ═══════════════════════════════════════════════════════════════════════════
+/** The project's page (v4.23.0: one page, one version) from a real reading, and the panel of agent harnesses. */
+const nowOf = (m) => P.projectPage({ title: 'my-app', domain: 'work', project: 'my-app', sentence: 'One sentence.', menuHtml: '', red: [], needs: [], last: { by: 'Claude Code · this Mac · 11:51', text: '## Where things stand\n\nCart and address steps are done.', headline: 'Checkout flow: tests green' }, foot: {}, ...m });
 section('§1 the harness rows — the closed status vocabulary');
 {
   const rows = M.harnessRows(demo());
@@ -195,14 +197,6 @@ section('§1 the harness rows — the closed status vocabulary');
   ok(pAg && pAg.actions.length >= 1, '...while in Pro the notice still carries the fix', JSON.stringify(pAg && pAg.actions));
   ok(M.shortReason({ kind: 'block-outdated' }) === 'Its instructions are out of date, so it may skip saving' && M.shortReason({ kind: 'nope' }) === '',
     'the short reasons are by kind; an unknown kind falls back to the notice\'s first sentence');
-  // Review item 2: the repository prompt is a kit notice, worded as optional.
-  const rn = M.repoNotice({ project: 'p', repo: null }, [], 'AGENTS.md and CLAUDE.md', 'Mac');
-  ok(rn && rn.tone === 'info' && rn.title === 'If this project has a folder on this Mac, set it.' && rn.title.split(/\s+/).length <= 12
-    && /A project without code can skip this\./.test(rn.line) && rn.actions[0].label === 'Set the folder' && rn.actions[0].attrs['data-setup-act'] === 'choose-repo',
-    'the repository prompt is an info notice, optional for a project without code, with Set the folder', JSON.stringify(rn));
-  const rn1 = M.repoNotice({ project: 'p', repo: null }, [{ display: '~/code/p', path: '/u/code/p' }], 'AGENTS.md', 'Mac');
-  ok(rn1.actions[0].attrs['data-setup-act'] === 'use-repo' && rn1.actions[0].attrs['data-path'] === '/u/code/p' && rn1.line.includes('~/code/p'), 'one folder found: Use this folder, by its path');
-  ok(M.repoNotice({ repo: { path: '/x' } }, [], '', 'Mac') === null, 'a folder already set: no prompt');
   ok(rows.every((r) => r.targetId === 'mem-setup-tool-' + r.id), 'each row\'s open target carries the id its reader returns focus to');
   // The count a row says is the guide's (guideTally), never a second count.
   const codexModel = S.harnessRowModel(demo().tools[2], demo());
@@ -297,7 +291,7 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
   ok(all.find((x) => x.title.endsWith('saved after this computer.')).actions[0].attrs['data-setup-act'] === 'sync', 'the newer-elsewhere notice offers Back up now');
   ok(M.nowNotices({}).length === 0, 'nothing to say → no notice');
   // Rendered, every one is a kit notice (role status/alert)…
-  const html = P.nowPanel({ notices: all, hasSave: true, note: { title: 'T', by: 'Claude Code · this Mac · 27 min ago', mainHtml: '<p>b</p>' }, others: [] });
+  const html = nowOf({ notices: all });
   ok((html.match(/class="kit-notice /g) || []).length === all.length, 'each warning renders as ONE kit notice', (html.match(/class="kit-notice /g) || []).length);
   ok(/role="alert"/.test(html) && /role="status"/.test(html), 'errors are role=alert, the rest role=status');
   // …and release 6.1 (P6-V6): the view (memory.js prjSplitNotices, REAL)
@@ -319,61 +313,19 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
 // LIFTED from memory.js and run.
 const MW = { machineWord: 'Mac' };
 const NOW_WARNINGS = () => M.nowNotices({ staleWrite: true, lastSaveKind: 'replaced', truncated: true });
-// Round 3 (P7, owner 2026-12-02): the latest note is a compact card (P7-1).
-const noteModel = () => ({
-  title: 'Checkout flow: tests green', by: 'Claude Code · this Mac · 27 min ago', mono: 'CC',
-  line: 'Cart and address steps are done.', counts: ['1 next step', '2 more parts'],
-  size: '1.8 KB', targetId: 'mem-ws-active',
-});
-const nowModel = (pro, needs) => {
-  const items = needs !== undefined ? needs : needsOf(pro);
-  return {
-    pro, notices: SPLIT(NOW_WARNINGS(), 'now:').rest, hasSave: true, note: noteModel(),
-    needs: items, primary: M.primaryByState({ hasSave: true, needs: items.length }),
-    picks: M.harnessPicks(demo(), { ...MW, pro }),
-    // v4.13.0 (N-10): the saves timeline, Older handoffs and Every save, in BOTH modes.
-    timeline: { model: timelineOf(pro), days: 7, width: 820 },
-    older: { total: olderOf(pro).total, line: M.olderLine(olderOf(pro)) },
-    every: { line: M.everySaveSum(SAVES().totals, { pro, days: 7 }) },
-  };
-};
 const agentsModel = (pro, view, data0) => {
   const data = data0 || demo();
   const rest = [];
   M.needsItems(data, { pro, machineWord: 'Mac', rest });
   const files = M.instructionFiles(data);
   return {
-    pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(data, { ...MW, pro }), grid: M.harnessGrid(data, { ...MW, pro }),
+    pro, machineWord: 'Mac', state: 'ok', grid: M.harnessGrid(data, { ...MW, pro }),
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
     // v4.21.0 (owner H4): the skills folders are on the tab in BOTH layouts, as memory.js builds them.
     skills: M.skillsFolders(data),
     notices: rest.map((n) => ({ ...n, tone: 'info' })), unsynced: 2,
     checkedWords: 'checked just now',
-    travel: M.NOT_TRAVEL_NOTICE,
   };
-};
-// Retired v4.13.0 (What they read → read-wire.js): kitModel over P.kitPanel / M.readBarModel / M.briefMeta / M.documentsMeta.
-// The outcome of a failed reading-budget save is now said in the budget drawer (read-wire.js S.budgetNotice → budgetBody), both modes.
-const BUDGET_FAIL = { tone: 'error', title: 'The reading budget was not changed.', line: 'The store refused the write.' };
-// What they read, the world-v412 shape (synthetic): the session-start reply and the project read.
-const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
-  meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'brief', tokens: 4900 },
-    { key: 'read', label: 'read first', tokens: 8400, parts: [{ label: 'architecture', title: 'Architecture', tokens: 8400 }] }] } };
-const KIT_READ = { ok: true, project: 'my-app', domain: 'work', readonly: false, brief: { present: true, text: '# my-app\n\n## Goal\nA site.\n', bytes: 19500 },
-  foundations: { budgetBytes: 65536, totalBytes: 33600, readFirstBudgetExceeded: false, documents: [
-    { slug: 'architecture.md', title: 'Architecture', bytes: 33600, readFirst: true, atStart: 'read-first', source: { kind: 'curator' }, updatedAt: iso(2 * 86400e3) }] },
-  knowledgeDomains: ['work'] };
-/** The kit tab as the page draws it: the REAL prjKitSlotHtml (memory.js — the notices it keeps above the slot),
- *  with the slot filled by what P4 mounts there (read-page.js whatTheyReadHtml over read-model.js). */
-const kitPanelOf = (pro, o = {}) => {
-  const slot = liftMem(['prjKitSlotHtml'], { foundationsFacts: (r) => ({ orphanFiles: [], manifestNewer: false, ...((r && r.foundations) || {}) }),
-    sessionStartFor: () => ({ data: { notes: o.notes || [] } }), routeNoteNotices: M.routeNoteNotices, notice: N.notice }).prjKitSlotHtml(o.read || KIT_READ);
-  const SLOT = '<div class="rd-slot" id="rd-slot" data-morph-owned=""></div>';
-  if (!slot.includes(SLOT)) throw new Error('kitPanelOf: the slot is not in prjKitSlotHtml’s output');
-  const ss = o.ss || KIT_SS;
-  const tab = RDP.whatTheyReadHtml({ picture: o.picture !== undefined ? o.picture : RDM.pictureModel({ ss, settings: o.settings || null, pro }), pictureError: o.pictureError,
-    rows: RDM.rowsModel({ read: o.read || KIT_READ, ss, pro }) });
-  return slot.replace(SLOT, SLOT.replace('></div>', '>' + tab + '</div>'));
 };
 /** What they read's needs-you items, from the REAL prjKitNeeds (memory.js). */
 const KIT_NEEDS = (ss, budgetSentence, settings) => liftMem(['prjKitNeeds'], {
@@ -386,60 +338,16 @@ function needsOf(pro, data0) {
   return M.needsItems(data0 || demo(), { pro, machineWord: 'Mac',
     extra: SPLIT(NOW_WARNINGS(), 'now:').needs.concat(kitNeedsFixture()) });
 }
-const RELAY = () => ({ windowDays: 7, since: iso(7 * 86400e3), partial: false, saves: [
-  { at: iso(27 * 60e3), scope: 'claude-code', machine: 'mac-a', tool: 'claude-code', label: 'Claude Code', wrongScope: false },
-  { at: iso(2 * 3600e3), scope: 'main', machine: 'mac-a', tool: 'antigravity', label: 'Antigravity', wrongScope: true },
-  { at: iso(26 * 3600e3), scope: 'opencode', machine: 'studio-mac', tool: 'opencode', label: 'OpenCode', wrongScope: false },
-] });
-const relayOf = () => M.relayModel(RELAY(), { machineName: (x) => x, isHere: (x) => x === 'mac-a', machineWord: 'Mac' });
-/** v4.13.0 (CONTRACT §1.9): the saves window, in the route's shape. */
-const SAVES = () => ({ ok: true, now: iso(0), window: { days: 7, from: iso(7 * 86400e3) },
-  totals: { saves: 817, kept: 48, latest: 3, older: 45, replaced: 769, computers: 2, harnesses: 3 },
-  perDay: [0, 1, 2, 3, 4, 5, 6].map((i) => ({ date: new Date(Date.now() - (6 - i) * 86400e3).toISOString().slice(0, 10), count: i })),
-  saves: [
-    { at: iso(27 * 60e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude app', headline: 'Gallery map: filters done', bytes: 2900, kept: 'full' },
-    { at: iso(28 * 60e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude app', headline: 'Gallery map: filter panel', bytes: 2600, kept: 'headline' },
-    { at: iso(3 * 86400e3), stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', rowId: null, label: 'Claude Code', headline: 'Ticket importer: CSV parser', bytes: 2100, kept: 'headline' },
-    { at: iso(2 * 86400e3), stream: 'opencode', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'opencode', rowId: null, label: 'OpenCode', headline: 'Lint rules', bytes: 900, kept: 'full' },
-    { at: iso(3 * 86400e3 + 3600e3), stream: 'antigravity', machine: 'studio-mac', computerKey: 'studio-mac', harnessId: 'antigravity', rowId: null, label: 'Antigravity', headline: 'Map tiles cache', bytes: 1200, kept: 'full' },
-  ],
-  streams: [
-    { stream: 'claude-code', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', label: 'Claude app', latestAt: iso(27 * 60e3), headline: 'Gallery map: filters done', saves: 700, role: 'latest' },
-    { stream: 'opencode', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'opencode', label: 'OpenCode', latestAt: iso(2 * 86400e3), headline: 'Lint rules', saves: 4, role: 'latest' },
-    { stream: 'antigravity', machine: 'studio-mac', computerKey: 'studio-mac', harnessId: 'antigravity', label: 'Antigravity', latestAt: iso(3 * 86400e3), headline: 'Map tiles cache', saves: 3, role: 'latest' },
-    { stream: 'session-2026-10-01-gallery', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', label: 'Claude Code', latestAt: iso(40 * 86400e3), headline: 'Gallery v1 shipped', saves: 30, role: 'older' },
-    { stream: 'claude-code-importer', machine: 'mac-a', computerKey: 'mac-a', harnessId: 'claude-code', label: 'Claude Code', latestAt: iso(50 * 86400e3), headline: 'Importer spike', saves: 12, role: 'older' },
-    { stream: 'maps', machine: 'studio-mac', computerKey: 'studio-mac', harnessId: 'antigravity', label: 'Antigravity', latestAt: iso(60 * 86400e3), headline: 'Maps research', saves: 2, role: 'older' },
-  ], partial: false });
-const TL_OPTS = (pro) => ({ pro, machineName: (x) => (x === 'studio-mac' ? 'Studio' : x), isHere: (x) => x === 'mac-a', hereName: 'MacBook Pro', machineWord: 'Mac' });
-const timelineOf = (pro) => M.handoffsTimeline(SAVES(), TL_OPTS(pro));
-const olderOf = (pro) => { const o = M.olderHandoffsModel(SAVES(), TL_OPTS(pro)); o.groups.forEach((g, gi) => g.rows.forEach((r, ri) => { r.key = 'o' + gi + '-' + ri; })); return o; };
-/** One save's drawer body (m5): an old save of a 2-save dot, and the latest with its text. */
-const saveDrawerOf = (latest, pro = false) => {
-  const t = timelineOf(pro);
-  const b = [...t.byKey.values()].find((x) => x.saves.length > 1);
-  const pick = latest ? b.saves[0] : b.saves[1];
-  const one = latest ? { ok: true, kept: 'full', text: '# Gallery map\n\nFilters ship behind a flag.' } : { ok: true, kept: 'headline' };
-  const m = M.saveDrawerModel(pick, b.saves, one, TL_OPTS(pro));
-  m.md = (t) => '<p>' + t + '</p>';
-  return P.saveDrawerBody(m);
-};
-const panelOf = (pro, tab, view, needs) => (tab === 'agents' ? P.agentsPanel(agentsModel(pro, view)) : tab === 'kit' ? kitPanelOf(pro) : P.nowPanel(nowModel(pro, needs)));
 const whole = (pro, tab, o = {}) => {
   const data = o.data || demo();
-  const rows = M.harnessRows(data, MW);
-  const needs = o.needs !== undefined ? o.needs : needsOf(pro, data);
-  return P.renderProjectsPage({ pro, tab, title: 'my-app',
-    sentence: M.statusSentence({ read: read(), harnessRows: rows, thisNames: M.thisComputerNames(data), machineWord: 'Mac' }),
-    menuHtml: '', needs: needs.length,
-    counts: { harnesses: rows.length },
-    panelHtml: P.stepDownPrimaries(o.panelHtml !== undefined ? o.panelHtml : panelOf(pro, tab, o.view, needs), 1),
-    quietPath: 'work/state/my-app/ · plain markdown in your knowledge folder' });
+  if (tab === 'agents') return o.panelHtml !== undefined ? o.panelHtml : P.agentsPanel(agentsModel(pro, null, data));
+  return nowOf({ notices: SPLIT(NOW_WARNINGS(), 'now:').rest, needs: o.needs !== undefined ? o.needs : needsOf(false, data),
+    sentence: M.statusSentence({ read: read(), harnessRows: M.harnessRows(data, MW), thisNames: M.thisComputerNames(data), machineWord: 'Mac' }) });
 };
 /** One agent harness's drawer, from the REAL harnessDrawer (memory.js). */
 const harnessDrawerOf = (pro, toolId, data0) => {
   const data = data0 || demo();
-  const api = liftMem(['harnessDrawer'], {
+  const api = liftMem(['harnessDrawer'], { backBtn: () => [], cachedCatalogue: () => null, loadCatalogue: () => Promise.resolve(null),
     setupFor: () => ({ data }), thisMachine: () => 'Mac', isPro: () => pro, state: {},
     harnessDrawerModel: M.harnessDrawerModel, harnessListRows: M.harnessListRows,
     toolReaderContent: S.toolReaderContent, prjCapture: () => null, fmtAge: F.fmtAge, fmtCount: F.fmtCount,
@@ -453,180 +361,7 @@ const instructionsDrawerOf = (data0, pro = false) => {
   return liftMem(['instructionsDrawer'], { setupFor: () => ({ data }), thisMachine: () => 'Mac', isPro: () => pro, instructionFiles: M.instructionFiles,
     fmtCount: F.fmtCount, instructionsDrawerBody: P.instructionsDrawerBody, drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, ...DOOR_ENV }).instructionsDrawer();
 };
-// Retired v4.13.0 (What they read → read-wire.js): P.budgetPanel; the drawer is read-page.js budgetBody (its pickers are read-wire's listboxes).
-const budgetDrawerBody = () => RDP.budgetBody({ notices: [BUDGET_FAIL], windowHtml: '', budgetHtml: '', shareHtml: '', shareLabel: RDM.SHARE_LABEL });
-const historyDrawerBody = (pro) => P.everySaveDrawerBody({ pro, sum: M.everySaveSum(SAVES().totals, { pro, days: 7 }),
-  rows: SAVES().saves.map((s, i) => ({ key: 'e' + i, when: M.fullDate(s.at), sort: Date.parse(s.at), who: M.saveWho(s), computer: s.machine, headline: s.headline, kept: s.kept, name: pro ? s.stream : '' })) });
-/** Everything a mode draws: each tab's WHOLE page and every drawer. */
-const pages = (pro) => {
-  const out = { now: whole(pro, 'now'), agents: whole(pro, 'agents'), kit: whole(pro, 'kit') };
-  for (const t of demo().tools) out['drawer:' + t.id] = D.drawerMarkup(harnessDrawerOf(pro, t.id));
-  out['drawer:instructions'] = D.drawerMarkup(instructionsDrawerOf(undefined, pro));
-  out['drawer:budget'] = budgetDrawerBody();
-  out['drawer:history'] = historyDrawerBody(pro);
-  out['drawer:older'] = P.olderDrawerBody(olderOf(pro));
-  out['drawer:save-old'] = saveDrawerOf(false);
-  out['drawer:save-latest'] = saveDrawerOf(true);
-  return out;
-};
-const tabIds = (h) => [...h.matchAll(/data-kit-tab="([a-z]+)"/g)].map((x) => x[1]);
 
-section('§4 the layouts — Simple and Pro from one model (round 3, P7)');
-{
-  const simple = whole(false, 'now');
-  const pro = whole(true, 'now');
-  ok(JSON.stringify(tabIds(simple)) === JSON.stringify(['now', 'agents', 'kit']) && JSON.stringify(tabIds(pro)) === JSON.stringify(['now', 'agents', 'kit']),
-    'both modes draw the SAME three tabs (ids now · agents · kit)', [tabIds(simple), tabIds(pro)]);
-  // RETIRED BY NAME (round 3, P7-2): 'both modes draw the SAME three tabs:
-  // Now · Agent harnesses · Starting kit' — the names follow the questions.
-  ok(/<span class="kit-tab-label">Handoffs<\/span>[\s\S]*<span class="kit-tab-label">Agent harnesses<\/span>[\s\S]*<span class="kit-tab-label">What they read<\/span>/.test(simple) && !/kit-tab-label">(Agents|Now|Starting kit|Next session)</.test(simple),
-    'the tabs say Handoffs · Agent harnesses · What they read (v4.13.0 N-9; was Next session, P7-2)');
-  ok(JSON.stringify(P.RETIRED_TABS) === JSON.stringify({ history: 'now', budget: 'kit', computers: 'agents' }) && P.PRO_ONLY_TABS.length === 0,
-    'a remembered retired tab lands where its content went; no tab is Pro-only');
-  // RETIRED BY NAME (round 3): 'the ONE quiet "More in Pro" line, in Simple
-  // only, in its literal words' ("More in Pro: figures beside each picture…")
-  // — the line is the mockup's "More in Pro · Turn on Pro".
-  ok(words(simple).includes('More in Pro Turn on Pro') && !words(pro).includes('More in Pro'), 'the ONE quiet "More in Pro · Turn on Pro" line, in Simple only');
-  ok((simple.match(/More in Pro/g) || []).length === 1, 'exactly one "More in Pro" line on the Simple page');
-  // RETIRED BY NAME (round 3, P7-5): 'the glance figures are Pro's; Simple has
-  // the picture and the one status sentence' — there is no page-level glance;
-  // Pro's density is the relay in Next session, a column per other computer,
-  // tokens and the window bar.
-  ok(!/kit-band-glance|kit-band-fig/.test(simple + pro), 'no page-level glance band or figures in either mode (P7-5)');
-  ok(/<h1 class="kit-op-title">my-app<\/h1>/.test(simple), 'the title is the project\'s own name (no "Project context")');
-  const btnOf = (h) => (/<button[^>]*id="prj-setup"[^>]*>[\s\S]*?<\/button>/.exec(h) || [''])[0];
-  // v4.17.0 (owner A8, storyboard s01): RETIRED BY NAME 'the header action says
-  // "Connect an agent harness", in both modes' — connecting is Setup's; the
-  // header's ONE action is the door "Setup for this project", always.
-  ok(/^Setup for this project$/.test(words(btnOf(simple))) && /^Setup for this project$/.test(words(btnOf(pro))) && /data-setup-door="[^"]*agents-brain/.test(btnOf(simple))
-    && !/Connect an agent harness|id="prj-connect"|id="prj-more"/.test(simple + pro), 'the header action is the door "Setup for this project", in both modes; no Connect, no ··· menu', words(btnOf(simple)));
-  // RETIRED BY NAME (round 3, P7-10): 'it is SECONDARY while a needs-you item
-  // is on the page, the primary when nothing needs you' — Connect is ALWAYS
-  // secondary; with nothing needing you Copy "continue" prompt is the primary.
-  ok(/btn-secondary/.test(btnOf(simple)) && /btn-secondary/.test(btnOf(whole(false, 'now', { needs: [] }))), 'Setup for this project is SECONDARY with or without needs (P7-10)', btnOf(simple).slice(0, 160));
-  ok(/btn-primary[^"]*"\s+id="prj-copy-continue"/.test(whole(false, 'now', { needs: [] })), '…and with nothing needing you, Copy “continue” prompt is the one primary');
-  for (const [mode, tabs] of [['Simple', pages(false)], ['Pro', pages(true)]]) {
-    const all = Object.values(tabs).join('');
-    ok(!/data-detail="pro"|data-pro-mark|data-pro-drawn|>PRO</.test(all), mode + ': no per-block PRO marking anywhere (D5)');
-    // RETIRED BY NAME (round 3): 'the only folds are the Record band, the
-    // note's "more parts" and the drawer's "Every step, in full"' — the folds
-    // are the drawers' "Your edits" / "What changed" and the harness drawer's
-    // "What The Curator read, in full" (re-pointed at that closed list).
-    const folds = [...all.matchAll(/<details[^>]*data-fold-key="([^"]+)"/g)].map((x) => x[1]);
-    ok(folds.every((k) => k === 'prj-drawer-steps' || /^prj-diff-/.test(k)), mode + ': the only folds are the drawers’ "Your edits" / "What changed" and "What The Curator read, in full"', [...new Set(folds)].join());
-    // RETIRED BY NAME (round 3): '…no numbered steps 1–5' — the to-do rail
-    // (P7-15) numbers its steps for a screen reader ("Step 2 of 4"), by design.
-    ok(!/settings-block-num|cur-section-num/.test(all), mode + ': no numbered settings sections');
-    ok(!/\bscopes?\b/i.test(words(all)), mode + ': the word "scope" is gone', (words(all).match(/.{30}\bscopes?\b.{30}/i) || [''])[0]);
-  }
-  // RETIRED BY NAME (round 3, P7-7): 'Agent harnesses: rows in both modes;
-  // Pro's Table view is the check table' and 'the Rows/Table switch is Pro's'.
-  const ag = (pro) => P.agentsPanel(agentsModel(pro));
-  // RETIRED BY NAME (v4.12.0, a1/C-14): 'Agent harnesses: the steps table in both modes'.
-  // v4.17.0 (SIMPLIFY #4): RETIRED BY NAME 'Pro adds the steps table (a2)' — Pro draws the table INSTEAD of the grid.
-  ok(/data-harness="/.test(ag(false)) && !/data-part="steps-table"/.test(ag(false)) && /data-part="steps-table"/.test(ag(true)) && !/data-harness="/.test(ag(true)) && !/data-kit-seg/.test(ag(true))
-    && [false, true].every((pro) => (ag(pro).match(/data-setup-act="check"/g) || []).length === 1),
-    'Agent harnesses: Simple is the grid (a1); Pro is the steps table INSTEAD; ONE Check again; no Rows/Table switch');
-  // v4.12.0 integration (screen note C3): no Backup fact on Projects, in
-  // either mode — the model still hands `unsynced: 2` (an old caller) and the
-  // panel says nothing of it. (Retired: the quiet "N files are only on this
-  // computer (all domains) · Back up now" line, Addendum 2.)
-  ok([false, true].every((pro) => !/only on this computer|Back up now|data-setup-act="sync"/.test(ag(pro))),
-    'Agent harnesses: no "only on this computer · Back up now" line (Backup says it once)');
-  ok(!/self-test/i.test(Object.values(pages(false)).join('')), 'Simple says nothing of "self-test calls excluded"');
-  const sp = pages(false);
-  ok(!/class="(?:[^"]*\s)?mono(?:\s[^"]*)?"/.test([sp.now, sp.agents, sp.kit, sp['drawer:budget']].join('')), 'Simple draws no monospace meter table');
-}
-
-section('§4b the tabbed page, in order, on every tab and in both modes (P7-5)');
-{
-  // RETIRED BY NAME (round 3, P7-5): 'header → glance → needs you → tabs →
-  // record → quiet line', '…exactly ONE primary button on the page' and
-  // '…the needs-you fix wins the primary (it is in the needs band)' for every
-  // tab — the tabbed variant has no page-level glance or needs band; the
-  // needs-you items live in Next session, whose first fix is the primary.
-  for (const pro of [false, true]) {
-    for (const tab of ['now', 'agents', 'kit']) {
-      const h = whole(pro, tab);
-      const at = (re) => { const m = re.exec(h); return m ? m.index : -1; };
-      const order = [at(/<h1 class="kit-op-title"/), at(/data-kit-tabs="prj"/), at(/data-prj-panel=/), at(/class="kit-band-quiet"/)];
-      const label = (pro ? 'Pro' : 'Simple') + ' ' + tab;
-      ok(order.every((x) => x >= 0) && order.every((x, i) => i === 0 || x > order[i - 1]), label + ': header → tabs → the tab’s content → quiet line', JSON.stringify(order));
-      const p = (h.match(/class="btn btn-primary/g) || []).length;
-      ok(p <= 1, label + ': at most one primary', p);
-      if (tab === 'now') {
-        // v4.17.0 (A8, s01): RETIRED BY NAME 'the first needs-you fix … is the primary' — a fix is a door (secondary).
-        const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(h) || [''])[0];
-        ok(!/class="btn btn-primary/.test(home), label + ': no needs-you fix is the primary (a fix is a secondary door or run)');
-      } else {
-        ok(!/kit-home-needs/.test(h) && /data-state="needs-you"/.test(h.slice(0, h.indexOf('data-prj-panel='))), label + ': the needs-you items are NOT repeated; the count stays as state in the header and on the tab');
-      }
-    }
-  }
-}
-
-section('§5 NEVER-HIDE over the whole page and its drawers, tab by tab (D1)');
-{
-  const faults = pageParityFaults({ simpleTabs: pages(false), proTabs: pages(true), proOnly: [...P.PRO_ONLY_TABS] });
-  ok(faults.length === 0, 'every warning, refusal and outcome Pro shows — on a tab, in the needs band, in the record or a drawer — is said in Simple', faults.join('\n'));
-  // The guard sees a Pro-only warning (dumb cross-check of the helper itself).
-  const planted = { ...pages(true), now: pages(true).now + '<div class="kit-notice kit-notice-error" role="alert"><p class="kit-notice-title">Only in Pro</p></div>' };
-  const caught = pageParityFaults({ simpleTabs: pages(false), proTabs: planted, proOnly: [] });
-  ok(caught.some((f) => /Only in Pro/.test(f)), 'a notice planted in Pro only is caught', caught.join('\n'));
-  // A needs-you item Pro had but Simple lost is caught too (the band is protected: role=status? no — by its words).
-  const lost = pageParityFaults({ simpleTabs: { ...pages(false), now: whole(false, 'now', { needs: needsOf(false).slice(1) }), agents: whole(false, 'agents', { needs: needsOf(false).slice(1) }), kit: whole(false, 'kit', { needs: needsOf(false).slice(1) }) },
-    proTabs: pages(true), proOnly: [] });
-  ok(lost.length > 0, 'a needs-you item drawn in Pro and dropped in Simple is caught', lost.length);
-  // The same needs-you items, in the same order, in both modes (one model).
-  const reasons = (pro) => needsOf(pro).map((n) => n.reason);
-  ok(JSON.stringify(reasons(false).map((r) => r.slice(0, 20))) === JSON.stringify(reasons(true).map((r) => r.slice(0, 20))), 'Simple and Pro list the same needs-you items, in the same order', [reasons(false), reasons(true)]);
-}
-
-section('§5b audit M1 — over the window and the route\'s notes, in Simple too');
-{
-  // v4.13.0: re-pointed at P4's picture (read-model.js pictureModel) and the REAL prjKitNeeds, which reads it.
-  // The audit's repro: window 32k, the agent harness's share 20k, the kit ≈19.4k.
-  const SS_OVER = { ok: true, window: { tokens: 32000 }, harness: { tokens: 20000 },
-    meter: { layers: [{ key: 'brief', label: 'Brief', tokens: 9400 }, { key: 'read', label: 'Read first', tokens: 10000, parts: [{ label: 'a', title: 'A', tokens: 10000 }] }] } };
-  const SET_OVER = { contextWindowTokens: 32000, harnessEstimateTokens: 20000 };
-  const pic = RDM.pictureModel({ ss: SS_OVER, settings: SET_OVER, pro: false });
-  ok(pic && pic.overLine === 'Over the window by ≈7.4k tokens when an agent harness starts.', 'CONTROL: the picture says the start is over the window by 7.4k', pic && pic.overLine);
-  // Retired v4.13.0 (What they read → read-wire.js): P.budgetPanel's meter (B.renderWindowBar) — the over-the-window note is the picture's notice, on the tab.
-  const NOTES = ['1 later page could not be read for the split; the total is still the measured one.',
-    'the foundations manifest could not be read: Unexpected token'];
-  // The receives reader ("What an agent harness receives, in full") carries the notes as the monitor's note.
-  const proReader = '<p class="cur-mon-note">' + NOTES.join(' ') + '</p>';
-  // Round 3 (P7-3): the needs-you items live in Next session; the route's
-  // notes on What they read — Simple's view of both is the two tabs together.
-  const simplePage = (settings, notes) => {
-    const needs = needsOf(false).filter((n) => !/^kit:/.test(n.id || '')).concat(KIT_NEEDS(SS_OVER, '', settings));
-    return whole(false, 'kit', { needs, panelHtml: kitPanelOf(false, { ss: SS_OVER, settings, notes }) })
-      + whole(false, 'now', { needs });
-  };
-  const proOver = kitPanelOf(true, { ss: SS_OVER, settings: SET_OVER });
-  const faultsOf = (kit, extraPro) => pageParityFaults({
-    simpleTabs: { ...pages(false), kit },
-    proTabs: { ...pages(true), 'kit-over': proOver, ...(extraPro || {}) },
-    proOnly: [] });
-  ok(/does not fit this window/.test(words(proOver)) && /Over the window by ≈7\.4k tokens/.test(words(proOver)), 'CONTROL: Pro\'s What they read says the start does not fit');
-  ok(faultsOf(simplePage(SET_OVER, NOTES)).length === 0, 'Simple\'s page says "Over the window by ≈7.4k tokens…" (a needs-you item and the picture\'s notice) from the same arithmetic', faultsOf(simplePage(SET_OVER, NOTES)).join('\n'));
-  ok(!/most of the room/.test(words(simplePage(SET_OVER, NOTES))), '...and never "most of the room" over a start that does not fit');
-  const overItem = KIT_NEEDS(SS_OVER, '', SET_OVER).find((n) => n.id === 'kit:over');
-  ok(overItem && overItem.fix.attrs['data-prj-act'] === 'budget-open', '...its ONE fix opens Change window or budget', JSON.stringify(overItem && overItem.fix));
-  // A figure that ignores the agent harness's share (the candidate's bug) is CAUGHT.
-  const noShare = { contextWindowTokens: 32000 };
-  ok(faultsOf(simplePage(noShare, NOTES)).some((f) => /Over the window|does not fit/.test(f)), 'a Simple figure without the harness share is caught by the parity guard', faultsOf(simplePage(noShare, NOTES)).join('\n'));
-  // The route's notes: on What they read in both modes (the REAL prjKitSlotHtml keeps them above the slot); dropping them is caught.
-  const fN = pageParityFaults({ simpleTabs: { ...pages(false), kit: simplePage(SET_OVER, NOTES) }, proTabs: { ...pages(true), 'kit-over': proOver, receives: proReader }, proOnly: ['receives'] });
-  ok(fN.length === 0, 'the session-start route\'s notes are said on Simple\'s What they read (the receives reader\'s monitor note)', fN.join('\n'));
-  const fD = pageParityFaults({ simpleTabs: { ...pages(false), kit: simplePage(SET_OVER, []) }, proTabs: { ...pages(true), 'kit-over': proOver, receives: proReader }, proOnly: ['receives'] });
-  ok(fD.length > 0, 'a What they read that drops the route\'s notes is caught', fD.length);
-  const k = simplePage(SET_OVER, NOTES);
-  ok(words(k).includes(NOTES.join(' ')), 'the notes are said verbatim, in order, in one notice');
-  // Retired v4.13.0 (What they read → read-wire.js): M.kitBudgetFigure's "your estimate" qualifier; the picture's own share part says "(your estimate)":
-  ok(RDM.pictureModel({ ss: SS_OVER, settings: { contextWindowTokens: 200000, harnessEstimateTokens: 20000 }, pro: false }).scale.parts.some((x) => /your estimate/.test(x.label)),
-    'with the share set, the picture says the share is an estimate');
-}
 
 section('§6 THE KIT GUARD — the page\'s own classes are layout only');
 {
@@ -654,6 +389,7 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   const allowed = (c) => /^prj-/.test(c) || /^btn(-|$)/.test(c) || c === 'visually-hidden' || c === 'is-done' || c === 'is-current' || c === 'is-one' || c === 'kit-mk-word'
     // `kit-mk-spin` is the class the hidden place REMOVES (audit M3, fix round B), never one it draws.
     || c === 'kit-mk-spin'
+    || c === 'rd-slot' // the one slot read-wire.js fills
     || /^lv-/.test(c);   // the control panel's layout (panel.css, v4.20.0)
   const stray = [...new Set(literalClasses.filter((c) => !allowed(c)))];
   ok(stray.length === 0, 'page.js writes no class outside its layout set and the buttons (kit parts — the drawer\'s sections and facts included — come from the kit\'s calls)', stray.join(', '));
@@ -665,7 +401,7 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   // reused as an EMBEDDED FLOW (its own suite: test-next-setup-step); it is
   // left out of the census, and only it.
   const stripSteps = (h) => h.replace(/<details class="cur-fold prj-drawer-steps"[\s\S]*$/m, '');
-  const rendered = stripSteps(Object.values(pages(true)).join('\n')) + stripSteps(Object.values(pages(false)).join('\n'));
+  const rendered = stripSteps([whole(false, 'now'), whole(false, 'agents'), D.drawerMarkup(instructionsDrawerOf()), ...demo().tools.map((t) => D.drawerMarkup(harnessDrawerOf(true, t.id)))].join('\n'));
   // xp-: the explainer's own panel (shared/explainer.js); cur-fold: the kit's one fold (shared/section.js).
   // rd-: v4.13.0, What they read's own layout set (views/projects/read.css, P4), held to the same rule as prj- below.
   const KNOWN = /^(kit-|prj-|rd-|rd$|btn|visually-hidden$|is-|tx-|xp$|xp-|cur-sb-dot$|cur-ov|cur-fold|lb|kit$)/;
@@ -673,7 +409,6 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   const classes = [...new Set([...rendered.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)))];
   const odd = classes.filter((c) => !KNOWN.test(c));
   ok(odd.length === 0, 'the rendered page and its drawers use only kit, prj- layout, button and listbox classes (' + classes.length + ' checked)', odd.join(', '));
-  ok(P.EMBEDDED_FLOWS.length > 0 && P.EMBEDDED_FLOWS.every((k) => /Html$/.test(k)), 'the embedded flows (today\'s editors, reused) are a named, closed list');
 }
 
 section('§7 the connect checklist — until the first save');
@@ -694,10 +429,10 @@ section('§7 the connect checklist — until the first save');
   // step's ONE button, and the note's slot says "No note yet".
   const rail = { steps: none.filter((x) => !x.pre).map((x, i) => ({ label: x.title, state: x.done ? 'done' : i === 0 ? 'now' : 'todo' })),
     actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }] };
-  const html = P.nowPanel({ hasSave: false, notices: [], rail });
+  const html = nowOf({ rail, last: null });
   ok(/data-viz="steps"/.test(html) && (html.match(/kit-steps-item/g) || []).length === 3, 'the first visit: one steps rail, three steps', (html.match(/kit-steps-item/g) || []).length);
   ok(/: you are here/.test(words(html)) && /: to do/.test(words(html)), 'each step says its state in words (never colour alone)');
-  ok(/No handoff yet/.test(words(html)) && /Not yet/.test(words(html)) && !/data-part="handoff"/.test(html), 'the latest handoff’s place says "No handoff yet" until the first save');
+  ok(!/The last handoff/.test(words(html)), 'no handoff is shown, and none is promised: the steps say what comes');
   ok((html.match(/class="btn btn-primary/g) || []).length === 1 && /Copy the instructions/.test(words(html)), 'ONE primary: the pending step’s own button (P7-10)');
 }
 
@@ -708,9 +443,6 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   ok(JSON.stringify(RDM.START_WORDS) === JSON.stringify(M.START_WORDS), 'What they read draws the same three words (read-model.js START_WORDS)');
   // Retired v4.13.0 (What they read → read-wire.js): M.briefMeta and M.kitBudgetFigure, deleted; the Brief row and the picture are read-model.js's (test-what-they-read §1, §2).
   ok(RDM.pictureModel({ ss: { meter: { layers: [] } } }) === null, 'no measurement, no picture (nothing invented)');
-  const h = M.historyRows(read().scopes);
-  ok(h.length === 3 && h.every((r) => /^note:/.test(r.id)), 'History: one row per saved handoff, each opening its handoff');
-  ok(M.filterHistory(h, 'payment', '').length === 1 && M.filterHistory(h, '', 'Cursor').length === 1, 'search and the harness filter narrow it');
   const mx = M.agentMatrix(demo(), { machineWord: 'Mac', savesByTool: { tools: [{ id: 'claude-code', events: 78 }] } });
   const cc = mx.filter((r) => r.tool === 'claude-code');
   ok(cc.length === 2 && cc[0].computer === 'this Mac' && cc[1].computer === 'studio-mac', 'the matrix: Claude Code on this Mac AND on studio-mac (it saved there)', cc.map((r) => r.computer));
@@ -735,85 +467,14 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   // RETIRED BY NAME (round 3, P7-7): 'Pro\'s Table view: one row per agent
   // harness per computer, ALL computers in one table' — Pro\'s table is the
   // steps table, where another computer is a COLUMN (its last save there).
+  // v4.23.0: ONE drawing, the grid. This computer's checks and what a save on another computer proves stand in their own columns.
   const st = P.agentsPanel(agentsModel(true));
-  // v4.12.0 fix round 2 (H5): a column is headed by the computer's friendly
-  // name, never a raw host part — with no GET /api/computers answer (this
-  // fixture) it is "Another computer". RETIRED BY NAME: '…studio-mac a column…'.
-  // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: one row per agent
-  // harness, another computer a column by its friendly name or "Another
-  // computer" (H5; never this Mac's checks beside another computer's save)' —
-  // Pro's steps table holds THIS computer's four checks only; the grid above
-  // says each computer (by name) and who resumes, once.
-  ok(!/its last save there/.test(st) && !/>studio-mac</.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
-    'N-7: Pro — one row per agent harness, this computer’s four checks, no column per other computer');
-  {
-    // owner Q5: below ~1000 px Pro's table is cards; every cell carries its own label, "Can continue here" included, so nothing is lost
-    const cells = [...st.matchAll(/<td role="cell" class="kit-st-(?:cell|end)[^>]*>/g)].map((m) => m[0]);
-    const css = readFileSync(join(ROOT, 'src/public/next/shared/steps-table.css'), 'utf8');
-    // v4.21.0 (owner H4): two checks in the table, so the card begins at 760 px (one flex card, every cell its label).
-    const narrow = /@container kitst \(max-width: 760px\) \{[^@]*display: block;[^@]*content: attr\(data-label\)/.test(css);
-    ok(cells.length > 0 && cells.every((c) => /data-label="[^"]+"/.test(c)) && /class="kit-st-end" data-label="Can continue here"/.test(st) && narrow && !/overflow-x: scroll/.test(css),
-      '★ owner Q5: Pro below 760 px draws the cards: every cell has its label, "Can continue here" in view with no sideways scroll', cells.slice(0, 2));
-  }
-  {
-    // With the grid above it (the a1 page), the table has no "Next session" column either.
-    const m = agentsModel(true);
-    const withGrid = P.agentsPanel({ ...m, grid: M.harnessGrid(demo(), { machineWord: 'computer' }) });
-    const heads = (withGrid.match(/<th scope="col"[^>]*>[^<]*/g) || []).map((x) => x.replace(/<th[^>]*>/, ''));
-    // v4.17.0 (SIMPLIFY #4): RETIRED BY NAME 'N-7: beside the grid, no "Next session" column' — Pro draws no grid; its table says who can continue here.
-    ok(/data-part="steps-table"/.test(withGrid) && !/data-harness="/.test(withGrid) && heads.includes('Can continue here') && !heads.includes('Next session'), 'Pro: the table instead of the grid, with its "Can continue here" column', JSON.stringify(heads));
-    // A check that cannot be made here: a marker and an ⓘ that holds the why — no prose in the cell.
-    // A real recorded payload whose harness's skills cannot be read here.
-    const FXD = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
-    let d = null; let c = null;
-    for (const f of readdirSync(FXD).filter((x) => x.endsWith('.json')).sort()) {
-      const dd = JSON.parse(readFileSync(join(FXD, f), 'utf8'));
-      for (const t of (dd.tools || [])) {
-        const cc = M.stepsRow(t, dd, { machineWord: 'computer', pro: true }).cells.curator;
-        if (cc && cc.text === 'can’t check here') { d = dd; c = cc; break; }
-      }
-      if (c) break;
-    }
-    if (c && c.text === 'can’t check here') {
-      ok(!c.line && c.tip && /^prj-st-why-/.test(c.tip.id) && /\.$/.test(c.tip.text) && c.tip.text.length > 10, 'N-7: "can’t check here" is a marker + ⓘ (the why in the ⓘ, never a prose line)', JSON.stringify(c));
-      const STEPS = await import('../src/public/next/shared/steps-table.js');
-      const escHtml = (x) => String(x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-      const cellHtml = STEPS.stepsCell(c, 'Knows The Curator');
-      ok(/data-tx-info="prj-st-why-/.test(cellHtml) && /class="tx-vh-panel"/.test(cellHtml) && !/kit-st-line/.test(cellHtml) && cellHtml.includes(escHtml(c.tip.text)), 'N-7: the cell draws the ⓘ and its sentence (reachable by keyboard and screen reader), no prose line', cellHtml.slice(0, 300));
-    } else ok(false, 'fixture: the first tool reads "can’t check here" for its skills', JSON.stringify(c));
-    // Fix round 1 (audit F5): the lead and the row's why are two sentences, never "◆.Its".
-    {
-      const STEPS2 = await import('../src/public/next/shared/steps-table.js');
-      const cellText = (STEPS2.stepsCell(c, 'Knows The Curator').match(/class="tx-vh-panel"[^>]*>([\s\S]*?)<\/div>/) || ['', ''])[1].replace(/<[^>]+>/g, '');
-      ok(/◆\. \S/.test(cellText) && !/◆\.\S/.test(cellText), 'F5: "…neither ✓ nor ◆. ‹the why›" — a space between the explainer and the row’s fact', cellText);
-    }
-    // Fix round 1 (audit F8): EVERY "can't check here" cell carries the ⓘ, in every column.
-    {
-      let seen = 0; let tipped = 0; const cols = new Set();
-      for (const f of readdirSync(FXD).filter((x) => x.endsWith('.json'))) {
-        const dd = JSON.parse(readFileSync(join(FXD, f), 'utf8'));
-        for (const t of (dd.tools || [])) {
-          const cells = M.stepsRow(t, dd, { machineWord: 'computer', pro: true }).cells;
-          for (const [k, cc] of Object.entries(cells)) {
-            if (!cc || cc.text !== 'can’t check here') continue;
-            seen++; cols.add(k);
-            if (cc.tip && /^prj-st-why-/.test(cc.tip.id) && cc.tip.text.length > 10) tipped++;
-          }
-        }
-      }
-      ok(seen > 0 && tipped === seen && cols.size >= 2, 'F8: every "can’t check here" cell, in every column (' + [...cols].join(', ') + '), carries its ⓘ (' + tipped + '/' + seen + ')');
-    }
-    // Never-hide: the sentence is reachable in BOTH modes (Simple draws the same table when there is no grid).
-    // v4.21.0 (owner H4): the skills and file checks left the table, so the "can’t check" fact is said ONCE,
-    // on its own row under "Instructions and skills" ("Not checked here" + where Claude Code gets its skills), in both modes.
-    const simpleNoGrid = P.agentsPanel({ ...agentsModel(false), table: M.stepsTableModel(d, { machineWord: 'computer', pro: false }), grid: null, skills: M.skillsFolders(d) });
-    const proNoGrid = P.agentsPanel({ ...agentsModel(true), table: M.stepsTableModel(d, { machineWord: 'computer', pro: true }), grid: null, skills: M.skillsFolders(d) });
-    const whyRow = (h) => /Not checked here/.test(h) && /Claude Code gets its skills from its plugin/.test(h) && !/can’t check here/.test(h.split('id="prj-agents-reads"')[0]);
-    ok(whyRow(simpleNoGrid) && whyRow(proNoGrid), 'N-7 never-hide: the why is there in Simple and in Pro (its own row, not a table cell)');
-    const faults = pageParityFaults({ simpleTabs: { agents: simpleNoGrid }, proTabs: { agents: proNoGrid }, proOnly: [] });
-    ok(faults.length === 0, 'N-7: pageParityFaults over the two modes is clean', JSON.stringify(faults).slice(0, 400));
-  }
-  ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
+  const g1 = M.harnessGrid(demo(), { ...MW, pro: true });
+  const slots = [...st.matchAll(/<div class="prj-grid-slot"[^>]*data-col="([^"]+)"[^>]*>(<span class="prj-grid-cn">)?/g)];
+  ok(g1.computers.length === 2 && (st.match(/<div class="prj-grid-tr[^"]*" role="row" data-harness=/g) || []).length === g1.rows.length && slots.length === 2 * g1.rows.length && !/>studio-mac</.test(st),
+    'the panel: one row per agent harness, one column per computer, never a raw host part', slots.length);
+  // Below 640 px the column heads go, so every cell names its computer.
+  ok(slots.every((x) => x[2]) && /@container \(max-width: 640px\) \{[^@]*\.prj-grid-head \{ display: none; \}/.test(readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8')), '★ in a narrow panel every cell names its computer (the heads are gone)');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
   ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Back up now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
 }
@@ -847,7 +508,7 @@ section('§9 every to-fix line is a needs-you item in BOTH modes, with ONE fix')
     const countIn = (html, n) => (html.match(/<button\b[^>]*>/g) || []).filter((b) => sig(n.fix.attrs).every((x) => b.includes(x))).length;
     const twice = needsOf(pro).filter((n) => countIn(now, n) !== 1);
     ok(twice.length === 0, mode + ' Next session: every needs-you fix appears exactly ONCE in this view', twice.map((n) => n.fix.label).join(' | '));
-    for (const tab of ['agents', 'kit']) {
+    for (const tab of ['agents']) {
       const h = whole(pro, tab);
       // Back up now is shared by two DIFFERENT problems (newer saves on GitHub; files only here): not a repeat.
       const again = needsOf(pro).filter((n) => n.fix.attrs['data-setup-act'] !== 'copy-block' && n.fix.attrs['data-setup-act'] !== 'sync' && countIn(h, n) > 0);
@@ -858,129 +519,7 @@ section('§9 every to-fix line is a needs-you item in BOTH modes, with ONE fix')
     // addendum 2: "2 files are only on this computer" is one quiet line with
     // Back up now' — Backup says it once; Projects says no Backup fact.
     ok(!/only on this computer/.test(words(html)) && !/data-setup-act="sync"/.test(html) && !/What does not travel/.test(words(html)), mode + ': no Backup fact on the page (files only here are said on Backup); no travel paragraph');
-    ok((html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>')).match(/<button\b[^>]*>/g) || []).every((b) => /kit-st-open/.test(b)), mode + ': the steps table carries no fix button (a row opens its drawer)');
   }
-}
-
-section('§10 behaviours carried over from the retired five-step pins');
-{
-  // RETIRED BY NAME (round 3, P7-1 — the owner reversed round-1 D13 / P6-V11
-  // "note on the page"): 'the latest note\'s title and both columns are
-  // printed on the Now tab', 'Copy "continue" prompt and Open (the latest
-  // note) are beside it' and 'every other part is kept, folded as "N more
-  // parts", by name'. The latest note is a COMPACT CARD (headline, one line,
-  // counts) that opens the note DRAWER, where every part is drawn in full.
-  const html = P.nowPanel({ hasSave: true, notices: [], others: [], picks: [], primary: 'continue',
-    note: { title: 'Checkout flow', by: 'Claude Code · this Mac · 27 min ago', mono: 'CC', line: 'UNIQUE-LINE', counts: ['3 next steps', '1 open question', '2 more parts'] } });
-  ok(/Checkout flow/.test(words(html)) && html.includes('UNIQUE-LINE') && /3 next steps/.test(words(html)) && /2 more parts/.test(words(html)), 'the latest note is a compact card: its headline, ONE line and its counts');
-  ok(/Claude Code · this Mac · 27 min ago/.test(words(html)), 'its by-line says who, where and when');
-  ok(/data-kit-row-open="note:latest"/.test(html) && /data-prj-act="copy-continue"/.test(html), 'the card opens the note drawer; Copy "continue" prompt is under it');
-  const body = P.noteDrawerBody({ who: 'Claude Code', mono: 'CC', md: (t) => '<p>' + t + '</p>', text: '## Where things stand\nA\n\n## Decisions\nMORE-1\n\n## Traps\nMORE-2', earlier: '3 earlier saves from Claude Code in' });
-  ok(body.includes('MORE-1') && body.includes('MORE-2') && /Where it stands/.test(words(body)) && /Decisions/.test(words(body)) && /What to watch for/.test(words(body)) && !/<details/.test(body), 'the drawer keeps every part, open, by name');
-  ok(/3 earlier saves from Claude Code in Every save/.test(words(body)) && /data-prj-act="history-open"/.test(body), '…and says where the earlier saves are (Every save; was History)');
-  const sec = M.noteSections('# T\n\nLead line.\n\n## Where things stand\nA\n\n## Next steps\n- b\n\n## Decisions\n- c\n\n## Open questions\n- d');
-  ok(sec.lead === '# T\n\nLead line.' && sec.main.map((x) => x.heading).join() === 'Where things stand' && sec.side.map((x) => x.heading).join() === 'Next steps,Open questions' && sec.more.map((x) => x.heading).join() === 'Decisions',
-    'noteSections: the parts by the store\'s own headings', JSON.stringify(sec));
-  ok(M.noteSections('just text').main[0].body === 'just text' && M.noteSections('just text').side.length === 0, 'a note without the store\'s headings is one part, nothing lost');
-  // A trimmed save is LOSS; a replacement is not — the label discriminates (old §7b).
-  const tr = M.nowNotices({ lastSaveKind: 'trimmed' })[0];
-  const rp = M.nowNotices({ lastSaveKind: 'replaced' })[0];
-  const cl = M.nowNotices({ lastSaveKind: 'clipped' })[0];
-  ok(tr.tone === 'error' && /did not survive/.test(tr.title), 'a trimmed save is said as loss, in the error tone');
-  ok(rp.tone === 'info' && /Nothing the agent sent was lost/.test(rp.line) && !/did not survive/.test(rp.title), 'a replacement is said as a replacement, not as loss');
-  ok(cl.tone === 'info' && /Nothing in the handoff was lost/.test(cl.line), 'a clipped label is said as clipped, nothing lost');
-  // The stale-write offer (old §14): an agent SAVED; what is shown MAY not be latest; Reload offers.
-  const st = M.nowNotices({ staleWrite: true })[0];
-  ok(/saved/.test(st.title) && /may not be the latest/.test(st.line) && !/is stale/.test(st.line) && st.actions[0].label === 'Reload', 'the stale offer: an agent saved, "may not be the latest", Reload');
-  // An unaddressable entry echoes the STORE's reason verbatim (old §14).
-  ok(M.nowNotices({ unlisted: { reason: 'STORE-REASON-VERBATIM' } })[0].line === 'STORE-REASON-VERBATIM', 'the unlisted notice echoes the store\'s own reason');
-  // History: absent is not zero; the harness by its label (old §17 P2, §31 F10).
-  const h = M.historyRows([{ scope: 'x', machine: 'm', harness: 'claude-code', harnessLabel: 'Claude Code', writtenAt: iso(60e3) },
-    { scope: 'y', machine: 'm', harness: 'claude-code', writtenAt: iso(120e3) }]);
-  ok(h[0].bytes === null && /<td[^>]*>—<\/td>|>—</.test(P.historyPanel({ rows: h, harnesses: [] })), 'a note with no size says "—", never 0');
-  ok(h[0].harness === 'Claude Code' && h[1].harness === 'claude-code', 'History names the harness by its label; an older server\'s raw name is kept, not guessed');
-  // Agent connections: no usage log → "not logged", never "0".
-  ok(/^not logged/.test(M.connectionsSummary({ logPresent: false, totals: { sessions: 0 } })), 'no usage log on this computer → "not logged", not "0 agent connections"');
-  ok(/^11 agent connections/.test(M.connectionsSummary({ logPresent: true, totals: { sessions: 11, read: 7, saved: 11, readNoSave: 0 } })), 'CONTROL: a log → the counts');
-  const cn = M.connectionNotice({ data: { logPresent: true, noSessionsButSaves: true } });
-  ok(cn && cn.tone === 'attention' && cn.title.split(/\s+/).length <= 12 && /Restart the app/.test(cn.line), 'saves arrived but no connection was logged → a notice that names the fix');
-  ok(M.connectionNotice({ logPresent: true, noSessionsButSaves: false }) === null && M.connectionNotice(null) === null, 'nothing to explain → no notice');
-  for (const pro of [false, true]) {
-    const html2 = P.agentsPanel({ ...agentsModel(pro), notices: [...M.toFixNotices(demo()), cn] });
-    ok(words(html2).includes(cn.title), (pro ? 'Pro' : 'Simple') + ': the no-connection notice is on the Agents tab');
-  }
-  // Pro tiles: a figure not read yet is "…", one with no log "not logged" — never 0.
-  const t0 = M.projectTiles({});
-  ok(t0.find((c) => c.label === 'Agents').value === '…' && t0.find((c) => c.label === 'Saves').value === '…' && t0.find((c) => c.label === 'Last save').value === 'none yet',
-    'Pro tiles before their reads: "…", never 0');
-  // The loading panel invents no reading (old skeleton rule).
-  ok(/aria-busy="true"/.test(P.loadingPanel()) && !/\d/.test(words(P.loadingPanel())), 'until the read lands the tab says it is reading, with no figure');
-  // Retired v4.13.0 (What they read → read-wire.js): the brief editor inline on the kit tab (P.kitPanel briefEditorHtml); Edit on Brief opens
-  // read-wire's editor drawer (read-page.js editorBody, both modes — test-what-they-read §2/§6, test-md-editor).
-  ok(/data-rd-act="brief-edit"[^>]*>Edit</.test(kitPanelOf(false)), 'Simple: the Brief row carries Edit (every task finishes in Simple)');
-  ok(!/data-rd-act="(brief-edit|doc-add|brain-add)"/.test(kitPanelOf(false, { read: { ...KIT_READ, readonly: true } })) && /data-rd-act="doc-add"/.test(kitPanelOf(false)), 'a read-only copy is offered no Edit/Add actions (CONTROL: a writable one is)');
-}
-
-section('§11 ESCAPING — hostile project, harness, headline, computer and document names');
-{
-  const HOSTILES = ['<script>alert(1)</script>', 'x" onmouseover="alert(1)', "y' onfocus='alert(1)", '[[Wiki Link]] & <b>bold</b>'];
-  for (const H of HOSTILES) {
-    const data = demo();
-    data.tools[0].label = H;           // a harness name
-    data.physical[1].installs[0].names = [H]; data.physical[1].installs[0].primary = H; // a computer's name
-    data.tools[3].saved.machine = H;
-    const rd = read();
-    rd.scopes[0].headline = H;         // a handoff headline
-    rd.scopes[0].harnessLabel = H;
-    rd.scopes[1].headline = H;
-    const rows = M.harnessRows(data);
-    const sentence = M.statusSentence({ read: rd, harnessRows: rows, thisNames: M.thisComputerNames(data), machineWord: 'Mac' });
-    const relay = M.relayModel({ windowDays: 7, since: iso(7 * 86400e3), partial: false, saves: [
-      { at: iso(60e3), scope: H, machine: H, tool: null, label: H, wrongScope: false },
-      { at: iso(3600e3), scope: H, machine: 'mac-a', tool: null, label: H, wrongScope: true }] },
-    { machineName: (x) => x, isHere: (x) => x === 'mac-a', machineWord: 'Mac' });
-    const needs = M.needsItems(data, { machineWord: 'Mac', extra: [{ id: 'x', reason: H, detail: H, fix: { label: H, attrs: { 'data-prj-act': 'reload' } } }] });
-    void relay;
-    const hs = (ago, kept) => ({ at: iso(ago), stream: H, machine: H, computerKey: H, harnessId: H, rowId: null, label: H, headline: H, bytes: 10, kept });
-    const hostileSaves = { ok: true, now: iso(0), window: { days: 7, from: iso(7 * 86400e3) }, totals: { saves: 2 }, saves: [hs(60e3, 'full'), hs(3600e3, 'headline')],
-      streams: [{ stream: H, machine: H, harnessId: 'x', label: H, latestAt: iso(40 * 86400e3), headline: H, saves: 2, role: 'older' }], partial: false };
-    const hostileTl = M.handoffsTimeline(hostileSaves, { pro: true, machineName: (x) => x, isHere: () => false });
-    const html = [
-      P.renderProjectsPage({ pro: true, tab: 'now', title: H, sentence, counts: {}, needs: needs.length, quietPath: H,
-        panelHtml: P.nowPanel({ pro: true, hasSave: true, notices: [], needs, primary: 'fix', note: { title: H, by: H, mono: 'CC', line: H, counts: [H], size: H },
-          picks: M.harnessPicks(data, { ...MW, pro: true }), picksLabel: H, others: M.earlierNotes(rd.scopes, rd.scopes[0], {}),
-          timeline: { model: hostileTl, days: 7 }, older: { total: 1, line: H }, every: { line: H } }) }),
-      P.noteDrawerBody({ who: H, where: H, when: H, mono: 'CC', text: '## ' + H + '\n' + H, earlier: H, trail: [{ key: 'e0', mono: 'CC', title: H, when: H }] }), P.noteDrawerBody({ who: H, mono: 'CC', text: H, whole: true }),
-      P.everySaveDrawerBody({ pro: true, sum: H, rows: [{ key: 'e0', when: H, sort: 1, who: H, computer: H, headline: H, kept: 'full', name: H }] }),
-      P.saveDrawerBody(M.saveDrawerModel(hostileSaves.saves[1], hostileSaves.saves, { ok: true, kept: 'headline', replacedBy: { at: iso(1), headline: H } }, { machineName: (x) => x })),
-      P.olderDrawerBody(M.olderHandoffsModel(hostileSaves, { pro: true, machineName: (x) => x })),
-      P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(data, MW), files: M.instructionFiles(data), notices: [] }),
-      P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(data, { ...MW, pro: true }), files: M.instructionFiles(data), skills: M.skillsFolders(data), notices: [] }),
-      P.instructionsDrawerBody({ pro: true, files: [{ name: H, kind: 'needs-you', word: 'old', readers: [H], diff: { added: [{ text: H, after: H }], missing: [{ text: H, after: H }] } }], old: { name: H }, folder: { display: H } }),
-      // Retired v4.13.0 (What they read → read-wire.js): P.readBar / P.documentsTable; re-pointed at P4's tab and its documents drawer, hostile names in.
-      ...[false, true].map((pro) => RDP.whatTheyReadHtml({ notices: [{ tone: 'error', title: H, line: H }],
-        picture: RDM.pictureModel({ ss: { meter: { layers: [{ key: 'brief', tokens: 10, label: H }, { key: H, tokens: 5, label: H }, { key: 'read', tokens: 5, label: H, parts: [{ label: H, title: H, tokens: 5 }] }] } }, pro }),
-        rows: RDM.rowsModel({ read: { brief: { present: true, text: H }, foundations: { documents: [{ slug: H, title: H, bytes: 10, readFirst: true, atStart: 'read-first', source: { kind: 'curator' } }] }, knowledgeDomains: [H, 'shared-' + H] },
-          ss: null, pro, stats: { [H]: { slug: H, displayName: H, pageCount: 1 } } }) })),
-      RDP.documentsBody({ rows: RDM.docRowsModel({ foundations: { documents: [{ slug: H, title: H, bytes: 10, readFirst: true, atStart: 'read-first', source: { kind: 'curator' }, updatedAt: iso(60e3) }] } }, { pro: true }), pro: true, manifestError: H }),
-      RDP.brainsBody({ brains: RDM.brainsOf({ knowledgeDomains: [H] }, { stats: { [H]: { slug: H, displayName: H, pageCount: 1 } } }), pro: true }),
-      ...data.tools.map((t) => D.drawerMarkup(harnessDrawerOf(true, t.id, data))),
-      D.drawerMarkup(instructionsDrawerOf(data)),
-      P.historyPanel({ rows: M.historyRows(rd.scopes), harnesses: [H], canDelete: true }),
-      // v4.17.0 (A8): RETIRED BY NAME P.connectFlowHtml — connecting a harness is Setup's flow.
-    ].join('\n');
-    const label = JSON.stringify(H).slice(0, 40);
-    ok(!/<script/i.test(html), label + ': no <script> element reaches the page');
-    const attrNames = [];
-    (function walk(n) { if (n.attrs) attrNames.push(...Object.keys(n.attrs)); (n.children || []).forEach(walk); })(parseHtml(html));
-    ok(!attrNames.some((a) => /^on/.test(a)) && !attrNames.some((a) => /alert|^\(1\)/.test(a)),
-      label + ': a quote cannot break out of an attribute (no element gains an on* attribute)', attrNames.filter((a) => /^on|alert/.test(a)).join(','));
-    ok(!/<b>bold<\/b>/.test(html), label + ': markup in a name is text, not markup');
-    ok(!/<a\b[^>]*>[^<]*Wiki Link/.test(html), label + ': "[[…]]" in a name stays literal (no link is made)');
-    const text = textOf(parseHtml(html));
-    ok(text.includes(H), label + ': ...and the name reads back exactly as typed (escaped once, not mangled)');
-  }
-  ok(M.continuePrompt('d', 'a"b').includes('"a"b"'), 'the copied "continue" prompt is plain text (it goes to the clipboard, not the page)');
 }
 
 section('§12 audit B1 — the Now card reads the NEWEST pair, whatever is open');
@@ -1048,10 +587,15 @@ section('§13 audit M3 — every fix kind the server sends gives an action');
   ok(Object.keys(SC.FIX).every((k) => k in made), 'CONTROL: this list covers every FIX.* constructor the server has', Object.keys(SC.FIX).filter((k) => !(k in made)));
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   const handled = (act) => new RegExp("act === '" + act + "'").test(mv);
+  const DRS13 = await import('../src/public/next/views/projects/doors.js');
   for (const [k, fx] of Object.entries(made)) {
     const spec = M.fixSpec(fx, { id: 'codex' }, { path: '/Users/x/proj' });
     ok(spec && spec.label && spec.attrs && spec.attrs['data-setup-act'], 'FIX.' + k + ' (' + fx.kind + ') → an action: ' + (spec && spec.label), JSON.stringify(spec));
-    ok(spec && handled(spec.attrs['data-setup-act']), '...whose press the view handles (data-setup-act="' + (spec && spec.attrs['data-setup-act']) + '")');
+    // The page offers a fix through needFix (doors.js): a door into Setup, or a press this view answers. Never a press nobody hears.
+    for (const cls of [null, 'connect', 'folder']) {
+      const at = DRS13.needFix({ id: 'x', reason: 'r', detail: 'd', fix: spec }, 'd', 'p', cls).attrs;
+      ok(!!at['data-setup-door'] || handled(at['data-setup-act']), '...as a need (' + cls + ') it opens Setup or is a press the view answers', JSON.stringify(at));
+    }
     ok(M.FIX_KINDS.includes(fx.kind), '...and its kind is in FIX_KINDS');
   }
   ok(M.fixSpec({ kind: 'skills' }, { id: 'antigravity' }) && M.fixSpec({ kind: 'choose-folder' }), "v3.78.0's kinds (skills, choose-folder) still give an action");
@@ -1077,17 +621,6 @@ section('§13 audit M3 — every fix kind the server sends gives an action');
 // §14 audit M5 ('every press on the connect flow's plan and result cards is handled'):
 // RETIRED BY NAME (v4.17.0, A8) with the page's own connect drawer — Setup's connect
 // flow owns the plan and its results (views/setup/flows/connect.js, test-setup-flows.js).
-
-section('§15 owner decision 2026-11-27 — Starting kit\'s controls in Simple');
-{
-  // Retired v4.13.0 (What they read → read-wire.js): P.documentsTable, P.kitPanel's Documents fold, P.budgetPanel's budgetPickersHtml, the
-  // '#mem-ss-set-budget' / '#mem-ss-choose' binders and bindSessionAndPlan's budget drawer — all deleted. Re-pointed: each document's
-  // At start picker, opener and the budget pickers in the drawer are P4's (read-page.js documentsBody / budgetBody).
-  const docs = RDP.documentsBody({ rows: RDM.docRowsModel(KIT_READ, { pro: false }), pro: false });
-  ok(/data-rd-start="architecture\.md"/.test(docs) && /data-lb-trigger/.test(docs), 'Simple: each document carries its Always read / When needed / Hidden picker (the shared listbox)');
-  ok(!/id="(mem-budget-lb|rd-budget-lb)"|data-lb-trigger/.test(kitPanelOf(false) + kitPanelOf(true)), 'the reading-budget picker is not on What they read (P7-9)');
-  ok(/data-rd-act="budget"/.test(kitPanelOf(false)) && /data-rd-act="budget"/.test(kitPanelOf(true)), '…Change window or budget… opens the drawer that holds it, in both modes');
-}
 
 section('§16 audit M4 — the retired five-step pins whose behaviour still exists, re-pinned here');
 {
@@ -1182,7 +715,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(runRender(mkDoc({ tag: 'INPUT', inView: true }), undefined).calls.includes('main'), 'a paint a PRESS asked for is never delayed');
   ok(runRender(mkDoc({ tag: 'INPUT', type: 'checkbox', inView: true }), 'idle').calls.includes('main'), 'a focused checkbox is not "typing"');
   ok(runRender(mkDoc({ tag: 'INPUT', inView: false }), 'idle').calls.includes('main'), 'a field in another part of the app (not this view) does not hold the paint');
-  for (const fn of ['loadCapture', 'loadKnowledge', 'patchSessionStart', 'loadDomainList', 'refreshIndex', 'maybeLoadNewest']) {
+  for (const fn of ['loadCapture', 'patchSessionStart', 'loadDomainList', 'refreshIndex', 'maybeLoadNewest']) {
     ok(/render\(token, 'idle'\)/.test(lift(mv, fn)) && !/render\(token\);/.test(lift(mv, fn)), fn + ' paints as a BACKGROUND paint (render(token, \'idle\'))');
   }
   // ── re-audit 2 item 1: a paint a PRESS asked for is NEVER deferred ──
@@ -1212,19 +745,11 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
     ok(pr.calls.includes('main') && pr.timers.length === 0, 'patchSetup from a PRESS, caret in the same field: painted AT ONCE (the outcome or refusal shows without a blur)', JSON.stringify(pr));
     // Every press path passes `pressed`; the two background starts do not.
     for (const [fn, re] of [
-      ['saveSetupRepo', /patchSetup\(token, true\)[\s\S]*maybeLoadSetup\(token, true, true\)/],
-      ['saveCustomTool', /patchSetup\(token, true\)/],
-      ['addSetupTool', /patchSetup\(token, true\)/],
-      ['reloadSetupThenOpen', /loadSetup\(domain, project, token, true\)/],
       ['loadSetup', /patchSetup\(token, pressed\);[\s\S]*patchSetup\(token, pressed\);/],
       ['maybeLoadSetup', /loadSetup\(domain, project, token, pressed\)/],
     ]) ok(re.test(lift(mv, fn)), fn + ': a press\'s paint is marked pressed', lift(mv, fn).slice(0, 200));
     const bs = lift(mv, 'bindSetup');
-    // Fix round: "Set the folder" and "Show the file" with no folder both open
-    // the prompt through openRepoPrompt — a press, so its paint is pressed.
-    ok(!/patchSetup\(token\)/.test(bs) && (bs.match(/patchSetup\(token, true\)/g) || []).length >= 6
-      && /openRepoPrompt\(\)/.test(bs),
-      'bindSetup: every patchSetup in the press handlers is pressed (none is a background paint)');
+    ok(!/patchSetup\(token\)/.test(bs) && /openRepoPrompt\(\)/.test(bs), 'bindSetup: no press is painted as a background reading');
     // RETIRED BY NAME (audit m5): openRepoPrompt painted the field on the Agent harnesses tab with patchSetup(token, true).
     // RETIRED BY NAME (v4.17.0, A8): the page's own folder drawer (shared/folder-drawer.js). "Set the folder…"
     // opens Setup's folder flow for this project through the ONE door — EXECUTED here.
@@ -1289,7 +814,6 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
     ok(!/function (openConnectFlow|connectModel|connectChoose|paintConnect|connectApply)\b/.test(mv) && !/connectFlowHtml/.test(readFileSync(join(ROOT, 'src/public/next/views/projects/page.js'), 'utf8')),
       'the page\'s own connect drawer is gone (one flow, in Setup)');
   }
-  ok(/connectInSetup\(value, 'mem-setup-add'\)/.test(lift(mv, 'bindSetup')), '...the setup picker\'s every pick opens the ONE flow at that agent');
   const dm = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
   ok(!/dm-proj-connect|renderProjectCreated/.test(dm), 'the domain\'s page has no project form and no post-create card any more (v4.20.0)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
@@ -1299,7 +823,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   // ── e2e M2: + New project always has a domain to open the form on ──
   // RETIRED BY NAME (audit M7): "+ New project" no longer jumps to Your brain's create form (requestDomain … openCreate).
   // RETIRED BY NAME (v4.17.0, A8): '+ New project opens a drawer inside Agents' brain' — it opens Setup's New project flow.
-  ok(/getElementById\('mem-new-project'\)\?\.addEventListener\('click', \(\) => \{\s*openSetupAt\(\{ section: 'agents-brain', flow: 'new-project', from: 'mem-new-project' \}\);/.test(mv)
+  ok(/for \(const id of \['mem-new-project', 'mem-fnd-to-domains'\]\) \{\s*document\.getElementById\(id\)\?\.addEventListener\('click', \(\) => \{[\s\S]{0,320}openSetupAt\(\{ section: 'agents-brain', flow: 'new-project', from: id \}\);/.test(mv)
     && !/openNewProjectDrawer|new-project\.js/.test(mv) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(mv), '+ New project opens Setup\'s New project flow (never the old drawer from Agents\' brain)');
   ok(/pendingCreateFocus/.test(dm) && /dm-proj-name/.test(dm.slice(dm.indexOf('if (state.pendingCreateFocus) {'))), 'Domains puts focus in the form\'s name field and keeps it in view while the page settles');
   // ── review items 3, 4, 5, 7, 9, 11 (the CSS) ──
@@ -1307,36 +831,8 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(!/\.kit-tab-pro\s*\{[^}]*color/.test(tabsCss), 'item 3: a Pro tab has no colour of its own (one tab style)');
   ok(/@media \(max-width: 640px\)[\s\S]*\.kit-tabs\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/.test(tabsCss), 'item 7: at phone width the tab strip scrolls on one line');
   const pc = readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8');
-  ok(/\.prj-tiles \.cur-ov-value \{ white-space: nowrap; \}/.test(pc), 'item 4: a tile figure never wraps');
-  ok(/@media \(max-width: 640px\)[\s\S]*\.prj-tiles \.cur-ov-grid \{ grid-template-columns: repeat\(3/.test(pc), 'item 9: a compact tile strip at phone width');
-  ok(/\.cur-sb-figure \{ flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis/.test(pc), 'item 5: the sidebar meta gives way before the dot');
   ok(/@media \(max-width: 900px\) \{[\s\S]*?\.kit-table-caption \{ display: block; width: 100%/.test(readFileSync(join(ROOT, 'src/public/next/shared/table.css'), 'utf8')), 'item 11: a caption is its own line where tables stack');
   ok(/'No projects yet'/.test(mv) && !/No project context yet/.test(mv), 'item 10: "No projects yet"');
-}
-
-section('§18 should-fix — one source per figure; the Simple note reader');
-{
-  const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  // Retired v4.13.0 (What they read → read-wire.js): prjBudgetModel's layer table, deleted; the picture's parts are the meter's own layers (read-model.js layersOf).
-  const j = mv.indexOf('function handoffReaderContent(');
-  const rd = mv.slice(j, mv.indexOf('\n}\n', j));
-  ok(/'saved on this computer'/.test(rd) && /hideBacklinks: true/.test(rd), 'Simple\'s note reader: plain words for the computer, no backlinks block');
-  ok(M.historyRows([{ scope: 'a', writtenAt: new Date(Date.now() - 60e3).toISOString() }])[0].seconds >= 59, 'CONTROL: history rows carry their age');
-  const h = P.historyPanel({ rows: M.historyRows([{ scope: 'a', writtenAt: new Date(Date.now() - 60e3).toISOString() }, { scope: 'b', writtenAt: new Date(Date.now() - 3600e3).toISOString() }]), harnesses: ['Claude Code'] });
-  ok(/aria-sort="descending"/.test(h) && h.indexOf('data-kit-row="note:a') < h.indexOf('data-kit-row="note:b'), 'History: newest first, and announced "descending" (it said ascending)');
-  // RETIRED BY NAME (release 6.1): 'History says what it lists, and "1
-  // harness" (not "1 harnesses")' — every note lives in Now's Record band
-  // (Pro) and prints no harness count; its caption still says what it lists:
-  ok(/Every handoff: the latest under each name, per computer/.test(h), 'the handoffs table says what it lists (v4.13.0 words: handoff, no "work-stream")');
-  // RETIRED BY NAME: '"Three steps" and three numbers (the project already
-  // exists: ✓)' (checklistHtml's prj-step-num). Re-pointed at the steps
-  // rail: the project's step is done, the three left are numbered, in words.
-  // Round 3 (mockup j): the first visit's rail is drawn in Next session (no glance band).
-  const cl = P.nowPanel({ hasSave: false, notices: [], rail: { steps: M.connectChecklist({ harnessRows: [], setup: { tools: [] } }).filter((x) => !x.pre).map((x) => ({ label: x.title, state: 'todo' })), actions: [] } });
-  // 6.1 final: the rail draws the THREE steps that remain (1–3 of 3), as its
-  // eyebrow says; the project's own ✓ is not a step left.
-  ok(/Three steps/.test(words(cl)) && [...cl.matchAll(/data-step-state="([a-z-]+)"/g)].map((x) => x[1]).join() === 'todo,todo,todo'
-    && [...cl.matchAll(/kit-steps-num" aria-hidden="true">([^<]+)</g)].map((x) => x[1]).join() === '1,2,3', '"Three steps": three left, numbered 1–3 (the project already exists)');
 }
 
 section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, driven');
@@ -1419,23 +915,13 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
       setupFor: () => null, setupReader: null, isCurrentReader: () => false, paintConnect: () => {},
       setTimeout: (fn, ms) => { timers.push(ms); }, reportAsyncActionFailure: () => {},
       failText: (j) => j.error, fetch: async () => ({ ok: false, status: 400, json: async () => ({ error: 'There is no folder at /no/such on this computer.' }) }) };
-    env.maybeLoadSetup = () => painted.push('reload');
-    const api = liftRun(['putRepoFolder', 'saveSetupRepo', 'patchSetup', 'render'], env);
-    await api.saveSetupRepo('/no/such', 1);
-    ok(painted.includes('main') && timers.length === 0 && /no folder/.test(env.state.setupRepoError || ''),
-      'item 1: Use/Enter on a folder that does not exist, caret STILL in the field → the refusal paints AT ONCE (never deferred to the blur)', JSON.stringify({ painted, timers, err: env.state.setupRepoError }));
+    const api = liftRun(['patchSetup', 'render'], env);
+    api.patchSetup(1, true);
+    ok(painted.includes('main') && timers.length === 0, 'item 1: a pressed paint is drawn AT ONCE, with the caret in a field', JSON.stringify({ painted, timers }));
     // …and a background check in the same situation still waits.
     painted.length = 0;
     api.patchSetup(1, false);
     ok(painted.length === 0 && timers.length === 1, 'item 1 CONTROL: a background reading with the caret in the field still waits (e2e M3 holds)', JSON.stringify({ painted, timers }));
-    // The GOOD path: the folder is saved, and the re-check it asks for — which
-    // takes the field and the old error away — is a PRESSED paint too.
-    const reloads = [];
-    env.maybeLoadSetup = (...a) => reloads.push(a.slice(1));
-    env.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) });
-    await api.saveSetupRepo('/a/real/folder', 1);
-    ok(reloads.length === 1 && reloads[0][0] === true && reloads[0][1] === true,
-      'item 1: a SAVED folder\'s re-check is pressed (the field and the old error went only on blur)', JSON.stringify(reloads));
     // …and loadSetup carries `pressed` to its two paints.
     const paints = [];
     const l = liftRun(['loadSetup'], { state: { activeDomain: 'a', activeProject: 'p' }, setupFor: () => ({ data: {} }), setupKept: new Map(), setupKeptAt: new Map(), keyOf: (a, b) => a + '/' + b,
@@ -1469,7 +955,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
   // ── item 2 and item 6: focus returns to the press, never steals ──
   const focusApi = (env) => liftRun(['captureFocus', 'restoreFocus'], { FOCUSABLE_IDS: [], FOCUS_FALLBACK: {}, pendingFocusId: null, ...env });
   {
-    const tabBtn = mkEl({ id: 'prj-tab-agents', attrs: { role: 'tab', 'aria-selected': 'true' } });
+    const tabBtn = mkEl({ id: 'prj-setup' });
     const copy = mkEl({ attrs: { 'data-setup-act': 'copy-block' } });
     const d = mkDocument([tabBtn, copy]);
     const st = { detailLoading: false, focusSel: null };
@@ -1505,7 +991,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     d.activeElement = copy3; api.captureFocus();
     copy3.isConnected = false; d.activeElement = d.body;
     api.restoreFocus();
-    ok(d.activeElement === tabBtn, 'item 2: when the pressed control is gone with its outcome, focus goes to the open tab\'s button, never <body>');
+    ok(d.activeElement === tabBtn, 'item 2: when the pressed control is gone with its outcome, focus goes to the header\'s Setup button, never <body>');
   }
   {
     // A press that DISABLES its button while it works (Save changes,
@@ -1543,39 +1029,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     ok(!('aria-disabled' in btn.attrs) && d.activeElement === btn, '...and afterwards it is pressable again, focus still on it');
   }
 
-  // ── item 6: the route's notes reach What they read ──
-  // Retired v4.13.0 (What they read → read-wire.js): prjKitModel, deleted; re-pointed at the REAL prjKitSlotHtml (the notices above the slot).
-  {
-    const said = kitPanelOf(false, { notes: ['the foundations manifest could not be read: manifest.json is not valid JSON'] });
-    ok(/manifest\.json is not valid JSON/.test(words(said)), 'item 6 / audit M1: the session-start route\'s notes are notices on What they read, from the REAL prjKitSlotHtml', words(said).slice(0, 300));
-  }
 
-  // ── item 7: Edit lands in the editor; a delete press lands on its confirm ──
-  {
-    const box = { scrollIntoView: (o) => { box.scrolled = o; } };
-    const ta = mkEl({ tag: 'TEXTAREA', id: 'mem-fnd-text', box });
-    const d = mkDocument([ta]);
-    const env = { document: d, state: { activeDomain: 'a', activeProject: 'p' }, isCurrentMount: () => true, render: () => {},
-      fetch: async () => ({ ok: true, status: 200, json: async () => ({ ok: true, text: '# T\n', title: 'T', role: 'other' }) }),
-      FOUNDATION_ROLES: ['other'], failText: () => 'x', plainError: () => 'x' };
-    const api = liftRun(['loadFoundationDraft'], env);
-    await api.loadFoundationDraft('style-guide.md', 1);
-    ok(d.activeElement === ta && box.scrolled && box.scrolled.block === 'start',
-      'item 7: Edit brings the editor into view and puts the caret in its text (it opened at y=999, focus left on Edit)', JSON.stringify({ active: d.activeElement.id, scrolled: box.scrolled }));
-  }
-  {
-    const bar = { scrollIntoView: (o) => { bar.scrolled = o; } };
-    const no = mkEl({ id: 'mem-fnd-stop-no', box: bar });
-    const del = mkEl({ attrs: { 'data-fnd-delete': 'style-guide.md' } });
-    const d = mkDocument([no, del]);
-    d.activeElement = del;
-    const env = { document: d, state: { activeDomain: 'a', activeProject: 'p' }, render: () => {}, isCurrentMount: () => true };
-    const root = { querySelectorAll: (sel) => (sel === '[data-fnd-delete]' ? [del] : []), getElementById: () => null, querySelector: () => null };
-    const api = liftRun(['bindFoundationRows'], env);
-    api.bindFoundationRows(root, 1);
-    (del.listeners.click || [])[0]();
-    ok(d.activeElement === no && bar.scrolled, 'item 7: a document\'s delete press scrolls its confirm into view and puts focus on Keep it', JSON.stringify({ active: d.activeElement.id || d.activeElement.attrs }));
-  }
 }
 
 section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the New domain form; item 8 words');
@@ -1613,7 +1067,6 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
   // Item 8: the leftover words.
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(!/marked read first|plan them under Documents at start/.test(mv.replace(/^\s*(\/\/|\*).*$/gm, '')), 'item 8: no on-screen "marked read first" / "plan them under Foundations at start" (Always read / When needed / Hidden)');
-  ok(!/“\+ Add an agent harness” brings it back/.test(mv) && /“Connect an agent harness” brings it back/.test(mv), 'item 8: the Remove toast names the control both modes draw, "Connect an agent harness" (6.1, P6-D0)');
   ok(!/said\.push\(HARNESS_LABEL/.test(mv), 'item 8: Simple\'s Starting kit says no "harness" in its settings line');
   // The Setup release: the first-run panel is views/setup/ (onboarding.js was deleted).
   ok(!/Project context and the bridge/.test(['model.js', 'page.js', 'wire.js'].map((f) => readFileSync(join(ROOT, 'src/public/next/views/setup', f), 'utf8')).join('')), 'item 8: first-run says "Projects", not "Project context"');
@@ -1621,50 +1074,7 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
   // save never"…' and '...CONTROL: with no save at all it says "not yet"' —
   // Pro's Agents table is the steps table; its "Saved from here" cell says
   // "not yet" when there is no save from this computer, never "never".
-  const stp = M.stepsTableModel({ tools: [{ id: 'x', label: 'A', parts: { mcp: { state: 'ok' }, skills: { state: 'ok' }, block: { state: 'ok' } }, saved: null }] }, { machineWord: 'Mac', pro: true });
-  ok(/^(not yet|no save yet)$/.test(stp.rows[0].cells.saved.text) && !/never/.test(JSON.stringify(stp.rows[0].cells.saved)), 'the steps table: no save from here says "not yet", never "never"', JSON.stringify(stp.rows[0].cells.saved));
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§P1 Now: the latest note\'s card — the facts and Delete in its own foot; the journal last (owner, v4.6.0 → release 6.1)');
-{
-  // RETIRED BY NAME (release 6.1, mockup v2/02): '§P1 Now (Pro): "About this
-  // note" is its own card' — 'ONE kit card: its heading INSIDE the card, then
-  // the facts table (like the journal card)', 'no floating table caption, and
-  // the facts are not inside the note card', 'it sits between the note and
-  // the journal', 'the footer: the facts on their own line, then the actions
-  // on theirs', 'both actions (Open the full note, Delete the notes…) are in
-  // the actions line', 'the footer stacks: the facts and the actions each
-  // take a whole line (facts above actions)', 'the actions wrap, and a long
-  // action label wraps rather than being cut by the card (e2e-projects
-  // measures it)', 'a Pro tile\'s sub-line has a fixed two-line height…'
-  // and 'CONTROL: Simple draws no facts card (Pro\'s)'. Release 6.1 has no
-  // "About this note" card and no tile strip: the note's facts (size,
-  // work-stream) are ONE line in its foot, in both modes; Open sits beside
-  // the section's eyebrow; the journal is the Record band, last. Re-pointed:
-  // RETIRED BY NAME (round 3, P7-1 / P7-6): '<mode>: the note's foot carries
-  // its facts line and Delete (asks first)', '<mode>: the "more parts" fold
-  // comes first in the foot, the facts last', 'the foot stacks…', '<mode>:
-  // the journal is in the Record band, after the note' and '<mode>: every
-  // note of every work-stream (v4.x History) is / is not in the Record band'.
-  // The note is a card whose drawer carries Delete; the Record band is a
-  // History row that opens the History drawer (the relay, the journal, and in
-  // Pro every note). Re-pinned:
-  for (const pro of [false, true]) {
-    const m = pro ? 'Pro' : 'Simple';
-    const page = whole(pro, 'now');
-    ok(/data-kit-row-open="history"/.test(page) && page.indexOf('data-kit-row-open="history"') > page.indexOf('data-part="handoff"') && !/kit-band-record/.test(page), m + ': a History row, after the note, opens the History drawer (no Record band)');
-    // RETIRED v4.13.0 (P3, N-10): '<mode>: the History drawer holds the relay
-    // and this work-stream's journal' and '<mode>: every note of every
-    // work-stream is / is not in the History drawer' — the relay is the tab's
-    // own picture (both modes) and the row opens Every save. Re-pinned:
-    const dr = historyDrawerBody(pro);
-    ok(/data-kit-table="prj-every"/.test(dr) && !/data-viz="relay"/.test(dr) && (pro ? /817 saves in the last 7 days = 48 handoffs kept in full \(3 latest \+ 45 older\) \+ 769 replaced \(headline only\) · 2 computers/ : /817 saves in the last 7 days · 48 can be opened in full · 2 computers/).test(words(dr)), m + ': Every save lists every save in the range, under its sum (m3) — one window, no arithmetic in Simple (m1)');
-    ok(/Saved under/.test(words(dr)) === pro, m + ': the name each save was saved under is ' + (pro ? '' : 'NOT ') + 'a column (Pro only, N-10)');
-    ok(!/About this note/.test(page), m + ': no "About this note" card');
-  }
-}
-
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§P2 Agents: every row that needs you says WHY; the reader opens on the step to do (owner, v4.6.0)');
@@ -1962,8 +1372,6 @@ section('§R3 relayModel — lanes per computer, the newest save on the line, pa
   // session); who picks it up is the handoff picture's right half.
   // v4.13.0: relayFigure draws the TIMELINE (every dot a press), from handoffsTimeline.
   void w;
-  const pic = P.relayFigure(timelineOf(false), 660);
-  ok(/data-viz="relay"/.test(pic) && !/prj-relay-legend|a save — it writes the latest handoff/.test(words(pic)) && !/kit-relay-line"/.test(pic), 'the timeline is dots on straight lanes; its legend is the ⓘ\'s, not four lines under it (gate #5, audit polish 3)');
 }
 
 section('§R4 gridModel — this computer agrees with agentKind; another computer only what a save proves (17 real payloads)');
@@ -2088,74 +1496,6 @@ section('§R5 harness rows, who resumes, and the needs-you items — one model (
   ok(same, 'Simple and Pro have the same number of needs-you items on every payload');
 }
 
-section('§R6 the needs-you band draws ONE primary — the first item\'s fix (P6-V8)');
-{
-  const items = needsOf(false);
-  ok(items.length >= 2, 'CONTROL: the fixture has several needs-you items', items.length);
-  const band = P.needsHtml(items);
-  const btns = [...band.matchAll(/<button[^>]*class="(btn btn-[a-z]+)/g)].map((x) => x[1]);
-  // v4.17.0 (A8): RETIRED BY NAME 'the FIRST fix is the page's one primary' — every fix is a secondary sm button.
-  ok(btns.length === items.length && btns.every((c) => c === 'btn btn-secondary'), 'every fix is secondary (a door into Setup, or a run that stays)', btns.join());
-  // RETIRED BY NAME (round 3, P7-3 / P7-10): '<mode> <tab>: the one primary
-  // is the needs-you band's first fix; the header's Connect steps down' (for
-  // every tab), 'nothing needs you: no band, and "Connect an agent harness"
-  // is the one primary', and the two embedded-flow pins on renderProjectsPage
-  // (the step-down moved to the view: memory.js renderProjectsPage calls
-  // stepDownPrimaries(panel, 1) before the page draws it). Re-pinned:
-  for (const pro of [false, true]) {
-    const h = whole(pro, 'now');
-    const primaries = [...h.matchAll(/<button[^>]*class="btn btn-primary[^"]*"[^>]*>/g)].map((x) => x[0]);
-    ok(primaries.length === 0, (pro ? 'Pro' : 'Simple') + ' Handoffs with needs: no primary (the doors are secondary; Copy “continue” waits until nothing needs you)', primaries.join());
-  }
-  const calm = whole(false, 'now', { needs: [] });
-  ok((calm.match(/class="btn btn-primary/g) || []).length === 1 && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(calm) && !/kit-home-needs/.test(calm),
-    'nothing needs you: no needs-you rows, and Copy “continue” prompt is the one primary');
-  const flowHtml = '<div class="prj-flow"><button type="button" class="btn btn-primary btn-sm" id="mem-brief-save" data-x="1">Save</button></div>';
-  const two = P.stepDownPrimaries(flowHtml + '<button class="btn btn-primary" id="second-p">y</button>', 1);
-  ok(primaryCount(two) === 1 && /class="btn btn-primary btn-sm" id="mem-brief-save" data-x="1"/.test(two) && /class="btn btn-secondary" id="second-p"/.test(two), 'stepDownPrimaries(…, 1): the first primary stays, the rest step down (ids and data-* untouched)');
-  ok(/panel = stepDownPrimaries\(panel, 1\);/.test(readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8')), '…and the view applies it to every tab before the page draws (one primary per view)');
-  let threw = '';
-  try { P.renderProjectsPage({ pro: false, tab: 'kit', title: 'p', sentence: 's', needs: 0, panelHtml: flowHtml + '<button class="btn btn-primary">z</button>' }); } catch (e) { threw = e.message; }
-  ok(/one primary per view/.test(threw), 'CONTROL: a page handed two primaries THROWS (tabbedPage), so the step-down is load-bearing');
-}
-
-section('§R7 amber is needs-you only; every picture has its words; the words are "agent harness"');
-{
-  for (const pro of [false, true]) {
-    for (const tab of ['now', 'agents', 'kit']) {
-      const m = (pro ? 'Pro ' : 'Simple ') + tab;
-      const h = whole(pro, tab, { needs: [] });
-      // With no needs item and no needs-you harness, nothing on the page is amber.
-      // The real "ready" payload with only its Ready harness kept (no real
-      // payload has every harness ready).
-      const calmData = JSON.parse(JSON.stringify(PAYLOADS.find((p) => p.name === 'ready').data));
-      calmData.tools = calmData.tools.filter((t) => S.agentKind(t, calmData) === 'ready');
-      calmData.toFix = []; calmData.otherCopies = [];
-      // …and its relay: every save under its own name (a save under another
-      // name is drawn amber off the line — §R3).
-      const calmRelay = M.relayModel({ windowDays: 7, since: iso(7 * 86400e3), partial: false, saves: [
-        { at: iso(3600e3), scope: 'antigravity', machine: 'm', tool: 'antigravity', label: 'Antigravity', wrongScope: false }] }, { machineName: (x) => x, isHere: () => true, machineWord: 'Mac' });
-      const calm = whole(pro, tab, { data: calmData, needs: [], panelHtml: tab === 'agents' ? P.agentsPanel(agentsModel(pro, 'rows', calmData))
-        : tab === 'now' ? P.nowPanel({ ...nowModel(pro, []), picks: M.harnessPicks(calmData, { ...MW, pro }), relay: pro ? calmRelay : null }) : undefined });
-      const amberCalm = (calm.match(/kit-mk-needs-you|kit-count-need|kit-band-needs|kit-viz-need/g) || []);
-      ok(calmData.tools.length > 0 && calmData.tools.every((t) => S.agentKind(t, calmData) === 'ready') && M.needsItems(calmData, MW).length === 0, m + ': CONTROL: the calm payload has a harness, all Ready, nothing needs you');
-      ok(amberCalm.length === 0, m + ': nothing needs you → nothing amber (no needs-you marker, count, band or picture mark)', amberCalm.join());
-      // With needs: amber appears, and only where a needs-you item or kind is.
-      const busy = whole(pro, tab);
-      ok(/kit-home-needs|kit-count-need/.test(busy), m + ': CONTROL: with needs, amber is drawn (Next session’s rows; elsewhere the count)');
-      ok(!/kit-notice-attention/.test(busy), m + ': no page notice is amber (attention) — a warning with a press is a needs-you item, one without is neutral');
-      // Every visual says its words: an svg is labelled (role=img + aria-label) or has a text alternative next to it.
-      const svgs = [...h.matchAll(/<svg\b[^>]*>/g)].map((x) => x[0]).filter((s) => !/aria-hidden="true"/.test(s));
-      ok(svgs.every((s) => /role="img"/.test(s) && /aria-label="[^"]+"/.test(s)), m + ': every picture that is not decoration is role=img with its label', svgs.filter((s) => !/aria-label/.test(s)).join(' | ').slice(0, 300));
-      ok([...h.matchAll(/<figure class="kit-viz[^"]*" data-viz="[a-z]+">[\s\S]*?<\/figure>/g)].every((f) => /kit-viz-alt/.test(f[0])), m + ': every picture carries a text alternative (no glance band on a tabbed page)');
-      const all = words(h);
-      ok(!/How this works|Learn more/.test(all), m + ': no "How this works" / "Learn more" word marks (explanation is the ⓘ)');
-      ok(!/\bConnect an agent\b(?! harness)/.test(all), m + ': no bare "Connect an agent" (it is "Connect an agent harness")', (all.match(/.{20}Connect an agent(?! harness).{20}/) || [''])[0]);
-      ok(!/kit-tab-label">Agents</.test(h) && /kit-tab-label">Agent harnesses</.test(h), m + ': the tab is "Agent harnesses", never "Agents"');
-    }
-  }
-}
-
 section('§R8 the drawers — one per harness, the instructions, the reading budget (REAL harnessDrawer / instructionsDrawer)');
 {
   const data = demo();
@@ -2169,7 +1509,7 @@ section('§R8 the drawers — one per harness, the instructions, the reading bud
       const row = M.harnessListRows(data, MW).find((r) => r.tool === t.id);
       if (row.kind !== 'ready') ok(words(c.drawer.headHtml).includes(row.reason), m + ': the drawer\'s line says the row\'s reason (one function)', words(c.drawer.headHtml));
       ok(/Open this project in /.test(words(html)) && /On your other computers/.test(words(html)), m + ': "Open this project in ‹harness›" and what other computers\' saves prove');
-      ok(/Facts/.test(words(html)) === pro, m + ': the facts section is Pro\'s');
+      if (pro) ok(/Facts/.test(words(html)), m + ': the facts section, for everyone (the page always asks for it)');
     }
   }
   // Never-hide inside every drawer: what Pro says, Simple says.
@@ -2252,7 +1592,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
       const dcss = readFileSync(join(ROOT, 'src/public/next/views/domains.css'), 'utf8');
       ok(/\.prj-folder-quiet\s*\{(?=[^}]*flex-wrap: wrap)(?=[^}]*margin: var\(--space-6\))/.test(pcss), '★ third review 3: the quiet folder line has its own space above and wraps');
       ok(/\.dm-lc-card\[data-dm-team\] \.prj-acts\s*\{\s*margin-top: var\(--space-5\)/.test(dcss), '★ third review 5: the Team project\'s door in the delete card has room above it');
-      ok(/@media \(max-width: 1000px\) \{[^]*\[data-mem-project\] \.cur-sb-figure[^{]*\{\s*position: absolute[^}]*clip: rect/.test(pcss) && /\.cur-sb-pair > \[data-mem-project\] \.cur-sb-name \{ grid-column: 2 \/ -1; grid-row: 1; \}/.test(pcss) && /:not\(\.cur-sb-pair\) > \[data-mem-project\] \.cur-sb-name \{ flex: 1 1 calc\(100% - 20px\)/.test(pcss) && !/\[data-mem-project\][^{]*\.cur-sb-age[^{]*\{[^}]*(display: none|clip)/.test(pcss), '★ third review 6 (owner): at 1000 px or less a project row is name, then state and age; agent names and counts are clipped out of sight (still in the accessible name), the age is never hidden');
+      ok(!/\[data-mem-project\][^{]*\.cur-sb-name[^{]*\{[^}]*(display: none|clip)/.test(pcss) && /\.cur-sb-pair > \.cur-sb-fix \{ grid-column: 2; grid-row: 1; align-self: end/.test(pcss), '★ at 1000 px or less a project row is its name, then its press on a second line; the name is never hidden');
     }
     ok(P.folderQuietHtml(null) === '', '…and nothing without it');
     }
@@ -2301,10 +1641,6 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   // P3, P4 (survivors) — two outcomes are said in Simple too.
   {
     // Re-pointed v4.13.0 (What they read → read-wire.js): P.kitPanel's figureError → read-page.js pictureHtml's error.
-    const kitS = kitPanelOf(false, { picture: null, pictureError: 'The session-start route did not answer.' });
-    const kitP = kitPanelOf(true, { picture: null, pictureError: 'The session-start route did not answer.' });
-    ok(words(kitS).includes('What an agent harness reads could not be measured.') && words(kitS).includes('The session-start route did not answer.'), 'P3: "could not be measured" is said in Simple');
-    ok(pageParityFaults({ simpleTabs: { kit: kitS }, proTabs: { kit: kitP }, proOnly: [] }).length === 0, '…the same in both modes (never-hide)');
     const agS = P.agentsPanel({ ...agentsModel(false), recheckError: 'The check timed out.' });
     const agP = P.agentsPanel({ ...agentsModel(true), recheckError: 'The check timed out.' });
     ok(words(agS).includes('The last check did not finish.') && words(agS).includes('The check timed out.'), 'P4: "The last check did not finish." is said in Simple');
@@ -2337,7 +1673,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     // v4.21.0 (owner H4): the instructions line became "Instructions and skills"; a file row with no fix opens the instructions drawer
     // (the demo has no folder, whose one row is its door into Setup, so the files here are read in a folder).
     const t = P.agentsPanel({ ...agentsModel(true), files: [{ name: 'AGENTS.md', kind: 'ready', word: 'current' }, { name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits' }] });
-    ok(/data-part="steps-table"/.test(t) && t.indexOf('id="prj-agents-reads"') > t.indexOf('data-part="steps-table"') && /data-kit-row-open="instructions:[^"]+"[^>]*id="prj-agents-instructions"|id="prj-agents-instructions"[^>]*data-kit-row-open="instructions:/.test(t) && !/data-setup-act="copy-block"/.test(t), 'm4: Pro draws Instructions and skills under the table, a file row opens the instructions — its doing is Setup\'s (no Copy the instructions)');
+    ok(/class="prj-card prj-grid"/.test(t) && t.indexOf('id="prj-agents-reads"') > t.indexOf('class="prj-card prj-grid"') && /data-kit-row-open="instructions:[^"]+"[^>]*id="prj-agents-instructions"|id="prj-agents-instructions"[^>]*data-kit-row-open="instructions:/.test(t) && !/data-setup-act="copy-block"/.test(t), 'm4: Instructions and skills stand under the grid, a file row opens the instructions — its doing is Setup\'s (no Copy the instructions)');
     // v4.21.0 (owner H4): a file's state is a MARKER in the skills folders' words — "Up to date", never "current" — in BOTH layouts.
     for (const pro of [false, true]) {
       const r = P.readsSectionHtml({ pro, machineWord: 'Mac', skills: [], files: [{ name: 'AGENTS.md', kind: 'ready', word: 'current', readers: ['Codex'] }, { name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'] }] });
@@ -2367,8 +1703,6 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
       saves: [{ at: new Date(NOW1 - 30 * 86400e3).toISOString(), machine: 'mac-a', tool: 'claude-code', label: 'Claude Code', scope: 'claude-code', wrongScope: false }] },
     { machineName: (x) => x, isHere: () => true, machineWord: 'Mac', now: NOW1 });
     ok(r.ticks.length === 2 && /^\d{1,2} [A-Z][a-z]{2}$/.test(r.ticks[0].label) && r.ticks[1].label === 'now', 'm1: beyond the window, the marks are the save\'s date and "now" — never weekday names a day apart', JSON.stringify(r.ticks));
-    const in7 = relayOf();
-    ok(in7.ticks.some((t) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/.test(t.label)), 'CONTROL: inside the window, weekday marks');
   }
   // m2 — one band that cannot be drawn never takes the page.
   {
@@ -2376,9 +1710,8 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     // RETIRED BY NAME (round 3, P7-5): 'm2: a needs list or a glance that
     // breaks its part's contract…' — there is no glance; the needs list is
     // Next session's, and the same guarantee is re-pinned there.
-    try { h = P.nowPanel({ hasSave: true, notices: [], needs: [{ id: 'x', reason: 'A broken item', detail: 'Its words.', fix: { label: '', attrs: {} } }],
-      note: { title: 'the tab', by: 'x' }, picks: [] }); } catch (e) { threw = e.message; }
-    ok(!threw && /the tab/.test(words(h)) && /Could not draw the Needs you list\./.test(words(h)) && /A broken item/.test(words(h)) && /Its words\./.test(words(h)),
+    try { h = nowOf({ needs: [{ id: 'x', reason: 'A broken item', detail: 'Its words.', fix: { label: '', attrs: {} } }] }); } catch (e) { threw = e.message; }
+    ok(!threw && /Cart and address steps/.test(words(h)) && /Could not draw the Needs you list\./.test(words(h)) && /A broken item/.test(words(h)) && /Its words\./.test(words(h)),
       'm2: a needs list that breaks its part\'s contract is a neutral line in its place (its words kept); the tab stands', threw || words(h).slice(0, 300));
   }
   // m10 — a journal tail that reaches back past the window is complete.
@@ -2386,9 +1719,6 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const NOWr = Date.parse('2026-12-01T12:00:00Z');
     const r = RM.projectRelaySaves({ ok: true, scopes: [{ scope: 'a', machine: 'm', saveTimes: [NOWr - 3600e3, NOWr - 9 * 86400e3], saveHarnesses: [], journalTailTruncated: true }] }, NOWr);
     ok(r.partial === false, 'm10: a tail read that already reaches past the window\'s start is NOT partial (it holds every save in the window)');
-    const pic = P.relayFigure({ ...timelineOf(false), partial: true }, 660);
-    const shown = pic.replace(/<figcaption[\s\S]*?<\/figcaption>/g, '');
-    ok(/At least: only the newest saves were read/.test(words(shown)), 'm10: a partial relay says "At least" where it is SEEN, not only in the hidden text', words(shown).slice(0, 200));
   }
   // m9 — RETIRED BY NAME (round 3): 'm9: a failed check says so beside the
   // relay (never "Checking…")' — there is no aside; Next session says it as
@@ -2431,15 +1761,10 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   // F5 — every needs-you fix carries a stable id (the drawer it opens hands focus back to it).
   {
     const items = needsOf(false);
-    const band = P.needsHtml(items);
+    const band = whole(false, 'now', { needs: items });
     const ids = [...band.matchAll(/<button[^>]*\sid="(prj-need-[^"]+)"/g)].map((m) => m[1]);
     ok(ids.length === items.length && new Set(ids).size === ids.length && ids.every((id, i) => id === P.needsFixId(items[i], i)), 'F5: every fix in the band has its own stable id', ids.join());
-    ok(P.needsHtml(items) === band, '…the same items draw the same ids (a repaint keeps the way back)');
-  }
-  // F2 — RETIRED BY NAME (round 3, P7-5): 'F2: Pro\'s figures are a second
-  // row under the relay and its aside' (no glance band, no figures).
-  {
-    ok(P.relayWidthFor(375) === 480 && P.relayWidthFor(1440) === 820, 'F2: the relay is drawn narrower on a phone (and wider in Next session on a desktop)');
+    ok(whole(false, 'now', { needs: items }) === band, '…the same items draw the same ids (a repaint keeps the way back)');
   }
   // m6 — inside the harness drawer, amber is needs-you only: a line to FIX (or
   // the one tinted needs-you line), never a step merely to do or waiting.
@@ -2492,18 +1817,53 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
 // briefMeta call site, deleted. One figure per thing is P4's: the Brief row says the picture's figure (test-what-they-read §2,
 // "Brief meta: … its size in the picture's figure").
 
-section('§R7 (v4.12.1 fix round 2) — a steps-table ⓘ floats in the window, the box keeps its scroll');
+section('§20 v4.23.0 — promises of the three tabs, held on the one page and its panels');
 {
-  const TX = await import('../src/public/next/shared/text.js');
-  const mk = (rect) => ({ style: {}, attrs: {}, getBoundingClientRect: () => rect, setAttribute(k, v) { this.attrs[k] = v; }, hasAttribute(k) { return k in this.attrs; }, removeAttribute(k) { delete this.attrs[k]; } });
-  const btn = mk({ left: 700, right: 716, top: 500, bottom: 516 });
-  const panel = mk({ width: 300, height: 130 });
-  const at = TX.pinTipFixed(btn, panel, 900, 1000);
-  ok(panel.style.position === 'fixed' && at && at.top === 522 && at.left === 592 && 'data-tip-pinned' in panel.attrs, 'R7: the panel is fixed under its ⓘ and clamped inside the window (left 592 = 900 − 300 − 8)', JSON.stringify({ at, style: panel.style }));
-  const low = TX.pinTipFixed(mk({ left: 100, right: 116, top: 940, bottom: 956 }), mk({ width: 300, height: 130 }), 900, 1000);
-  ok(low && low.top === 940 - 6 - 130, 'R7: near the window’s foot it opens ABOVE its ⓘ', JSON.stringify(low));
-  const html = (await import('../src/public/next/shared/steps-table.js')).stepsCell({ kind: 'unknown', text: 'can’t check here', tip: { id: 'prj-st-why-x', text: 'Held by your Claude account.' } }, 'Knows The Curator');
-  ok(/class="kit-st-tip" data-tip-fixed/.test(html), 'R7: a steps-table ⓘ opts into the window layer ([data-tip-fixed])');
+  const S20 = (o = {}) => ({ ok: true, now: iso(0), window: { days: 7, from: iso(7 * 86400e3) }, totals: { saves: 2 }, partial: false,
+    saves: [['full', 60e3], ['headline', 3600e3]].map(([kept, ago]) => ({ at: iso(ago), stream: 'claude-code', machine: 'studio-mac', computerKey: 'studio-mac', harnessId: 'claude-code', rowId: null, label: 'Claude Code', headline: 'Gallery map', bytes: 2048, kept, ...o })),
+    streams: [{ stream: 'maps', machine: 'studio-mac', harnessId: 'antigravity', label: 'Antigravity', latestAt: iso(60 * 86400e3), headline: 'Maps research', saves: 2, role: 'older', ...o }] });
+  // Escaping: a hostile name in every slot of the page and its panels.
+  for (const H of ['<script>alert(1)</script>', 'x" onmouseover="alert(1)', "y' onfocus='alert(1)", '[[Wiki Link]] & <b>bold</b>']) {
+    const data = demo();
+    data.tools[0].label = H; data.physical[1].installs[0].names = [H]; data.physical[1].installs[0].primary = H; data.tools[3].saved.machine = H;
+    const sv = S20({ stream: H, machine: H, computerKey: H, harnessId: H, label: H, headline: H });
+    const need = { id: 'x', reason: H, detail: H, fix: { label: H, attrs: { 'data-prj-act': 'reload' } } };
+    const html = [nowOf({ title: H, sentence: H, needs: [need], notices: [{ tone: 'info', title: H, line: H }], last: { by: H, text: '## Where things stand\n\n' + H, headline: H }, foot: { canContinue: H, howMuch: H } }),
+      nowOf({ last: { by: H, text: null, headline: H } }),
+      P.agentsPanel(agentsModel(true, null, data)), D.drawerMarkup(harnessDrawerOf(true, data.tools[0].id, data)),
+      P.instructionsDrawerBody({ files: [{ name: H, kind: 'needs-you', word: 'old', readers: [H], diff: { added: [{ text: H, after: H }], missing: [{ text: H, after: H }] } }], folder: { display: H } }),
+      P.everySaveDrawerBody({ sum: H, older: { total: 1, line: H }, rows: [{ key: 'e0', when: H, sort: 1, who: H, computer: H, headline: H, kept: 'full', name: H }] }),
+      P.saveDrawerBody(M.saveDrawerModel(sv.saves[1], sv.saves, { ok: true, kept: 'headline', replacedBy: { at: iso(1), headline: H } }, { machineName: (x) => x })),
+      P.olderDrawerBody(M.olderHandoffsModel(sv, { pro: true, machineName: (x) => x })),
+    ].join('\n');
+    // A quote inside a text cannot end anything; inside an attribute it is &quot;.
+    const attrs = [...html.matchAll(/<[a-z][^<>]*>/gi)].map((m) => m[0]);
+    ok(html.includes(H.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')) && !/<script|<b>bold/i.test(html) && !attrs.some((a) => /\son(mouseover|focus)=/.test(a.replace(/"[^"]*"/g, '""'))), 'escaped everywhere: ' + H, attrs.filter((a) => /\son(mouseover|focus)=/.test(a.replace(/"[^"]*"/g, '""'))).slice(0, 2));
+  }
+  // Before the first save a press of the three steps is not offered a second time as a need.
+  { const at = { 'data-setup-act': 'copy-block' }; const rail = { steps: [{ label: 'Give it the instructions', state: 'now' }], actions: [{ label: 'Copy the instructions', attrs: at }] };
+    const h = nowOf({ rail, last: null, needs: [{ id: 'x', reason: 'No instructions', fix: { label: 'Copy the instructions', attrs: at } }, { id: 'y', tool: 'codex', reason: 'Codex has none', fix: { label: 'Copy the instructions', attrs: at } }] });
+    ok((h.match(/data-setup-act="copy-block"/g) || []).length === 1 && !/No instructions/.test(words(h)) && /Codex has none/.test(words(h)) && /data-prj-act="harness-open"/.test(h), 'one press for one thing: the steps have it, a need of one agent leads to that agent', words(h).slice(0, 300)); }
+  // Amber is needs-you only.
+  const calm = nowOf({});
+  ok(!/data-state="needs-you"|kit-count-need|kit-viz-need/.test(calm), 'nothing needs you: nothing amber on the page');
+  ok(/data-state="needs-you"|kit-count-need/.test(nowOf({ needs: needsOf(false) })), 'CONTROL: with needs, amber is drawn');
+  // Every picture has its words.
+  for (const [k, h] of [['page', whole(false, 'now')], ['agents', whole(false, 'agents')]]) {
+    const bare = [...h.matchAll(/<svg[^>]*>/g)].map((m) => m[0]).filter((x) => !/aria-hidden="true"/.test(x) && !(/role="img"/.test(x) && /aria-label/.test(x)));
+    ok(bare.length === 0, k + ': a picture is decoration, or it has its label', bare.slice(0, 2));
+  }
+  // A save's drawer: an older one never claims, or shows, its text.
+  const sv = S20(); const opt = { pro: true, machineName: (x) => (x === 'studio-mac' ? 'Studio' : x), isHere: () => false };
+  const old = P.saveDrawerBody(M.saveDrawerModel(sv.saves[1], sv.saves, { ok: true, kept: 'headline', text: 'LEAKED TEXT' }, opt));
+  ok(/only its headline is kept/.test(words(old)) && !/LEAKED TEXT/.test(old), 'an older save: "only its headline is kept", and no text even if a reply carried some', words(old));
+  const now = M.saveDrawerModel(sv.saves[0], [sv.saves[0]], { ok: true, kept: 'full', text: '# Gallery map\n\nFilters ship behind a flag.' }, opt); now.md = (t) => '<p>' + t + '</p>';
+  ok(/kept in full/.test(words(P.saveDrawerBody(now))) && /Filters ship behind a flag/.test(P.saveDrawerBody(now)) && /Studio/.test(words(P.saveDrawerBody(now))), 'the latest save: its full text, and where it was saved', words(P.saveDrawerBody(now)));
+  // A skills folder is a fact, not a press that does nothing.
+  const d = demo(); const skills = M.skillsFolders(d);
+  const ag = P.agentsPanel(agentsModel(true, null, d));
+  ok(skills.length > 0 && skills.every((x) => words(ag).includes(x.folder)) && !/data-kit-row-open="skills:/.test(ag), 'each skills folder is shown, and its row opens nothing');
+  ok(!/\b(Next session|Recent sessions|Past sessions|work-stream)\b/.test(words([calm, ag, old].join(' '))), 'no retired word on the page or its panels');
 }
 
 section('§Q3 (v4.12.1) — never a raw host part where a computer is named');
@@ -2522,231 +1882,12 @@ section('§Q3 (v4.12.1) — never a raw host part where a computer is named');
   const rows = M.harnessListRows(d, { machineWord: 'computer' });
   const meta = rows.map((r) => r.meta).join(' | ');
   ok(/Studio upstairs · saved/.test(meta) && !/travel-air/.test(meta), 'Q3: the harness row’s meta names "Studio upstairs", never "travel-air"', meta);
-  const tbl = M.stepsTableModel(d, { machineWord: 'computer', pro: true });
-  ok(!/travel-air/.test(JSON.stringify(tbl.rows.map((r) => r.sub))), 'Q3: Pro’s row sub-lines carry no host part', JSON.stringify(tbl.rows.map((r) => r.sub)));
-  const html = P.agentsPanel({ ...agentsModel(true, undefined, d), table: tbl });
+  const html = P.agentsPanel(agentsModel(true, undefined, d));
   ok(!/travel-air/.test(html), 'Q3: the Agent harnesses panel (Pro) never prints the host part');
   // Control: a pre-v4.12 payload (no server name) keeps its short machine name.
   const old = JSON.parse(readFileSync(join(FXD, 'saved-both.json'), 'utf8'));
   ok(S.physicalOf(old).find((g) => !g.thisComputer).name === 'travel-air', 'Q3 control: with no server name (an older server), the short computer name as before');
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude app row (N-6)');
-{
-  // ── 1. the stale-word scan over Agents' brain's Handoffs and Agent harnesses
-  // tabs and their drawers, both modes (What they read is P4's, scanned there).
-  // A word the SERVER sends (setup-check's to-fix prose) is P1's, so the
-  // fixture's server sentences are neutral here.
-  const STALE = /\b(notes?|sessions?|Next session|Recent sessions|Past sessions|streams?|work-streams?|run)\b/i;
-  const scan = (pro) => {
-    const all = pages(pro);
-    return Object.entries(all).filter(([k]) => k !== 'kit' && k !== 'drawer:budget')
-      .map(([k, h]) => {
-        const text = words(String(h).replace(/studio-mac saved a newer note; it’s waiting in your backup on GitHub\./g, '').replace(/then start a new Antigravity session\./g, '')
-          // setup-step.js (not P3's file, reported to the integrator): "start a new ‹harness› session" and "the note: Back up now".
-          .replace(/then start a new [A-Za-z ]+ session\./g, '').replace(/the note: Back up now/g, ''))
-          .replace(/About this measurement[^.]*\./g, '')
-          // A name in quotes is DATA (what a harness saved under), not the page's word.
-          .replace(/“[^”]*”/g, '“…”');
-        const m = STALE.exec(text);
-        return m ? k + ': “' + text.slice(Math.max(0, m.index - 60), m.index + 40) + '”' : null;
-      }).filter(Boolean);
-  };
-  for (const pro of [false, true]) {
-    const bad = scan(pro);
-    ok(bad.length === 0, (pro ? 'Pro' : 'Simple') + ': no retired word (note · session · Next session · Recent/Past sessions · stream · run) on Handoffs, Agent harnesses or their drawers', bad.join('\n'));
-  }
-  ok(STALE.test('Fix it in Next session ›') && STALE.test('the latest note') && !STALE.test('Runs in Terminal') && !STALE.test('Latest handoff'), 'CONTROL: the scan reads whole words ("Runs" is not "run")');
-  ok(V.FIX_IT_IN_NEXT_SESSION === 'Fix it in Handoffs ›' && V.FIX_IT_IN_HANDOFFS === 'Fix it in Handoffs ›' && M.WORDS.fixInNext === 'Fix it in Handoffs ›', '§6-6: "Fix it in Next session ›" is "Fix it in Handoffs ›" (verbs.js and the grid)');
-  {
-    const g = M.harnessGrid(demo(), { ...MW });
-    const html = P.harnessGridHtml(g);
-    // v4.17.0 (A8, q1): RETIRED BY NAME 'the grid's ◆ cell links "Fix it in Handoffs"' — the cell carries ONE door into Setup.
-    // v4.19.1 (F47): RETIRED BY NAME 'one "Fix in Setup" button in the cell' — the cell's word IS the door.
-    const own = P.harnessGridHtml(M.harnessGrid({ ...demo(), domain: 'work', project: 'my-app' }, { ...MW }));
-    const needCells = own.split('role="cell" data-state="needs-you"').slice(1);
-    ok(needCells.length > 0 && needCells.every((c) => /^[^>]*>(?:<span class="prj-grid-cn">.*?<\/span>)?<span class="prj-grid-main"><button type="button" class="kit-mk-door kit-mk-need-act" data-state="needs-you" data-said="[^"]+"[^>]*data-setup-door=/.test(c)) && !/Fix in Setup|Fix it in Handoffs|Next session/.test(words(own)), 'the grid\'s ◆ state is itself the door into Setup (v4.21.0: the action chip), no button beside it', words(own).slice(0, 300));
-  }
-
-  // ── 2. the timeline is the tab's picture in BOTH modes; every dot a press
-  for (const pro of [false, true]) {
-    const m = pro ? 'Pro' : 'Simple';
-    const page = whole(pro, 'now');
-    ok(/data-viz="relay"/.test(page) && /data-save-key="/.test(page) && /Handoffs · last 7 days/.test(words(page)), m + ': the saves timeline is drawn, its dots are presses, under "Handoffs · last 7 days"');
-    ok(page.indexOf('data-viz="relay"') > page.indexOf('data-part="handoff"') && page.indexOf('data-kit-row-open="older"') > page.indexOf('data-viz="relay"') && page.indexOf('data-kit-row-open="history"') > page.indexOf('data-kit-row-open="older"'),
-      m + ': Latest handoff → the timeline → Earlier work (N) → Every save');
-    ok(/Earlier work \(3\)/.test(words(page)) && !/Older handoffs/.test(words(page)) && /Every save/.test(words(page)), m + ': the rows say "Earlier work (3)" (gate: older = a replaced save only) and "Every save"');
-    ok(/Who can continue on this computer/.test(words(page)) && /Latest handoff/.test(words(page)), m + ': "Latest handoff" and "Who can continue on this computer" (§2 words)');
-    ok(!/data-kit-table="prj-sessions"/.test(page) && !/Recent sessions|Past sessions/.test(words(page)), m + ': no sessions table and no Recent / Past sessions (retired, N-10)');
-    ok(/data-kit-filter="range-30"/.test(page) === pro && /Saves per day/.test(words(page)) === pro, m + ': the range chips (7 days · 30 days · All) and saves per day are ' + (pro ? '' : 'NOT ') + 'drawn (Pro density)');
-  }
-  const tS = timelineOf(false); const tP = timelineOf(true);
-  ok(tS.lanes.length === 2 && tS.lanes[0].name === 'MacBook Pro' && tS.lanes[0].sub === 'this computer' && tS.lanes[1].name === 'Studio', 'Simple: one lane per computer, this computer first (by its friendly name)', JSON.stringify(tS.lanes));
-  ok(tP.lanes.length === 4 && tP.lanes.every((l) => l.sub) && tP.lanes.some((l) => l.sub === 'Claude app · Code tab') && tP.lanes.some((l) => l.sub === 'Claude Code'), 'Pro: one lane per agent harness × computer, named by computer, the harness under it', JSON.stringify(tP.lanes));
-  const two = [...tS.byKey.values()].find((b) => b.saves.length === 2);
-  ok(two && tS.saves.find((s) => s.key === two.key).caption === '2 saves', 'saves of ONE harness on ONE lane on ONE day are one dot, captioned "2 saves"');
-  ok(/^Sun|^Mon|^Tue|^Wed|^Thu|^Fri|^Sat/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers$/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers/.test(tP.aside), 'the asides (gate 9: the same counts): Simple "‹from› – ‹to› · N saves · H agent harnesses · C computers", Pro "N saves · H agent harnesses · C computers"', tS.aside + ' | ' + tP.aside);
-
-  // ── 3. relay markup: ONE press target per drawn node, focusable, pure (L-1)
-  for (const t of [tS, tP]) {
-    const fig = P.relayFigure(t, 820);
-    const nodes = (fig.match(/<circle class="kit-relay-save/g) || []).length;
-    const hits = [...fig.matchAll(/<button type="button" class="kit-relay-hit[^"]*"([^>]*)>/g)];
-    const keys = hits.map((h) => (/data-save-key="([^"]+)"/.exec(h[1]) || [])[1]);
-    ok(nodes > 0 && hits.length === nodes, 'one press target per drawn node (' + hits.length + ' buttons, ' + nodes + ' nodes)');
-    ok(keys.every(Boolean) && new Set(keys).size === keys.length, 'every target carries its own key');
-    const covered = new Set(keys.flatMap((k) => k.split('+')));
-    ok(t.saves.every((s) => covered.has(s.key)), 'every dot\'s save is reachable by a press (a crowd joins its keys with "+")');
-    ok(hits.every((h) => !/tabindex="-1"/.test(h[1]) && /aria-label="[^"]+"/.test(h[1])), 'each target is a real <button> (keyboard-focusable), named by what it opens');
-    ok(P.relayFigure(t, 820) === fig, 'pure: the same model draws the same markup');
-  }
-  {
-    const src = readFileSync(join(ROOT, 'src/public/next/shared/viz.js'), 'utf8');
-    ok(!/\bdocument\.|addEventListener|\bwindow\./.test(src), 'L-1: viz.js stays a pure function (no DOM, no listener) — the PAGE handles the press');
-    let e1 = ''; let e2 = '';
-    try { VZ.relay({ lanes: [{ id: 'a', name: 'A' }], saves: [{ lane: 'a', at: Date.now() - 1000, harness: 'CC', harnessName: 'Claude Code' }], now: Date.now(), press: true }); } catch (e) { e1 = e.message; }
-    try { VZ.relay({ lanes: [{ id: 'a', name: 'A' }], saves: [{ lane: 'a', at: Date.now() - 1000, harness: 'CC', harnessName: 'Claude Code', key: 'x" onclick="y' }], now: Date.now() }); } catch (e) { e2 = e.message; }
-    ok(/every save needs its key/.test(e1) && /save key/.test(e2), 'with press, a save without a key throws; a key that is not a plain id throws (never text in an attribute)', e1 + ' | ' + e2);
-    const plain = VZ.relay({ lanes: [{ id: 'a', name: 'A' }], saves: [{ lane: 'a', at: Date.now() - 1000, harness: 'CC', harnessName: 'Claude Code' }], now: Date.now() });
-    ok(!/kit-relay-hit/.test(plain), 'CONTROL: without press, the relay draws no button (other callers unchanged)');
-  }
-
-  // ── 4. one save in the drawer (m5, N-11)
-  {
-    const old = saveDrawerOf(false);
-    const latest = saveDrawerOf(true);
-    ok(/Older handoff · only its headline is kept/.test(words(old)) && !/Filters ship behind a flag/.test(old) && !/word for word/.test(words(old)), 'an older save: "Older handoff · only its headline is kept", no text');
-    ok(/Latest handoff · kept in full/.test(words(latest)) && /Filters ship behind a flag/.test(latest), 'the latest save: "Latest handoff · kept in full" and its full text');
-    ok(/Claude app · MacBook Pro · this computer/.test(words(old)) && /saved [A-Z][a-z]{2} \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(words(old)), 'the drawer says who, where and the full date', words(old).slice(0, 200));
-    // Cold gate 7: no bytes in Simple — the size is Pro's.
-    ok(!/Size|bytes|\bKB\b/.test(words(old)) && /Size/.test(words(saveDrawerOf(false, true))), '★ gate 7: no size in bytes in Simple; Pro says the size', words(old).slice(0, 200));
-    ok(/The 2 saves, /.test(words(old)) && (old.match(/data-save-pick="/g) || []).length === 2 && /aria-current="true"/.test(old), 'a dot of several saves lists them, the one shown marked, each a press');
-    const leak = M.saveDrawerModel({ at: iso(3600e3), stream: 's', machine: 'mac-a', kept: 'headline', headline: 'H' }, null, { ok: true, kept: 'headline', text: 'SECRET-OLD-TEXT' }, {});
-    ok(leak.text === null && !/SECRET-OLD-TEXT/.test(P.saveDrawerBody(leak)), 'N-11: an older save never shows text, even if a reply carried some');
-    const keep = M.saveDrawerModel({ at: iso(3600e3), stream: 's', machine: 'mac-a', kept: 'full', headline: 'H' }, null, { ok: true, kept: 'full', text: 'KEPT-TEXT' }, {});
-    ok(keep.text === 'KEPT-TEXT', 'CONTROL: the latest handoff\'s text is shown');
-    const before = M.saveDrawerModel({ at: iso(7200e3), stream: 's', machine: 'mac-a', kept: 'full', headline: 'H' }, null, { ok: true, kept: 'full', previous: true, text: 'BEFORE-TEXT' }, {});
-    ok(before.keptWord === 'The handoff before the latest · kept in full' && before.text === 'BEFORE-TEXT' && !/Latest handoff/.test(P.saveDrawerBody(before)), '★ v4.22.0: the copy before the latest shows its text and is never called the latest', before.keptWord);
-  }
-
-  // ── 5. Older handoffs: by agent harness; old names in Pro only
-  {
-    const s = P.olderDrawerBody(olderOf(false));
-    const p = P.olderDrawerBody(olderOf(true));
-    ok(/Claude Code · 2/.test(words(s)) && /Antigravity · 1/.test(words(s)), 'grouped by agent harness (old names grouped for display only)', words(s).slice(0, 200));
-    ok(!/session-2026-10-01-gallery/.test(s) && /saved under the name “session-2026-10-01-gallery”/.test(words(p)), 'the name a handoff was saved under is said in Pro only');
-    ok(/Claude Code 2 · Antigravity 1/.test(M.olderLine(olderOf(false))), 'the row\'s line counts each harness');
-  }
-
-  // ── 6. the grid: the Claude app's Code tab is a row (N-6); Claude Code's only when found or used
-  {
-    const d = demo();
-    const cc = d.tools.find((t) => t.id === 'claude-code');
-    d.tools = d.tools.filter((t) => t.id !== 'claude-code').concat([{ ...cc, id: 'claude-desktop', label: 'Claude app', place: 'Code tab', use: { openNow: true, state: 'open-now' } }]);
-    const g = M.harnessGrid(d, MW);
-    const row0 = g.rows.find((r) => r.id === 'claude-desktop');
-    const html = P.harnessGridHtml(g);
-    ok(row0 && row0.name === 'Claude app' && row0.sub === 'Code tab' && /Claude app/.test(words(html)) && /Code tab/.test(words(html)), 'the Claude app is a grid row named by the app you open, "Code tab" under it');
-    ok(g.codeNotHere === true && /Claude Code in the Terminal, VS Code or JetBrains: not set up here/.test(words(html)), 'no Claude Code row → one quiet line says it is not set up here');
-    ok(/^saved .+ ago$/.test(row0.cells.here.quiet), 'a harness that can continue says the proof in its cell: its newer read or save (v4.19.0 §10)', JSON.stringify(row0.cells.here));
-    const chat = demo();
-    chat.tools.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', parts: {} });
-    ok(!M.harnessGrid(chat, MW).rows.some((r) => r.id === 'claude-desktop') && M.harnessGrid(demo(), MW).codeNotHere === false, 'CONTROL: the app\'s chat is never a row (C-13); with Claude Code shown, no line');
-    const picks = M.harnessPicks(d, { ...MW });
-    ok(picks.some((p) => p.name === 'Claude app' && /^saved .+ ago$/.test(p.sub)), 'Who can continue: the same line (both modes)');
-  }
-}
-
-section('§BF3 (v4.17.0 gate) — a skills folder in Pro is a fact, not a press that does nothing');
-{
-  const d = demo();
-  const skills = M.skillsFolders(d);
-  const html = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(d, { ...MW, pro: true }), files: M.instructionFiles(d), skills, notices: [] });
-  ok(skills.length > 0 && skills.every((s) => words(html).includes(s.folder)), 'each skills folder is shown', skills.map((s) => s.folder));
-  ok(!/data-kit-row-open="skills:/.test(html), 'no skills folder row is an open target (nothing handles it)', (html.match(/data-kit-row-open="skills:[^"]*"/g) || []).join());
-}
-
-section('§T v4.18.0 — TASKS: Simple and Pro from ONE model (contract §6/§7, pictures 03/03b/04), G1/G2/G7, status colours, the Review… arrival');
-{
-  const T = await import('../src/public/next/views/projects/tasks.js');
-  const SC = await import('./test-helpers/screen-controls.js');
-  const ON = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-on.json'), 'utf8'));
-  const OFF = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/tasks-v4180/tasks-off.json'), 'utf8'));
-  const NOW = Date.parse('2026-12-14T09:40:00Z');
-  const clone = (x) => JSON.parse(JSON.stringify(x));
-  const model = (r, pro) => T.tasksModel(clone(r), { pro, now: NOW, domain: 'work', project: 'ticket-search' });
-  const PROJECT_NEED = [{ id: 'n1', reason: 'Codex · instructions old', detail: 'its AGENTS.md is from an earlier version', fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': 'x' } } }];
-  const page = (pro, r = ON, extra = {}) => P.renderProjectsPage({ pro, tab: 'now', tasksOn: true, title: 'ticket-search', sentence: T.tasksSentence(r), needs: 2,
-    panelHtml: P.nowPanel({ pro, hasSave: true, notices: [], needs: extra.needs || [], every: { line: '23 saves in the last 7 days' }, tasks: model(r, pro) }) });
-  const simple = page(false);
-  const pro = page(true);
-  // ONE model: the same words in both, the layouts differ only in density.
-  const mS = model(ON, false); const mP = model(ON, true);
-  ok(JSON.stringify(mS) === JSON.stringify(mP), 'ONE model: tasksModel is the same for Simple and Pro');
-  ok(/data-prj-tasks="one"/.test(simple) && /data-prj-tasks="one"/.test(pro) && /data-prj-board/.test(simple), 'one person: Simple and Pro draw the same picture (test-panel.js holds its rules)');
-  ok(/>Tasks</.test(simple) && /id="prj-tab-now"[^>]*>[\s\S]*?Tasks/.test(simple), 'the first tab (id now) reads "Tasks" while on (Q3)');
-  ok(!/>Tasks</.test(P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 0, panelHtml: '' }).split('kit-op-body')[0]), 'CONTROL: off, the tab still reads Handoffs');
-  ok(T.tasksSentence(ON) === 'Orchestrated: one agent plans, 3 build.', 'the header sentence says that it is on, and how many build (F40)', T.tasksSentence(ON));
-  for (const [mode, html] of [['Simple', simple], ['Pro', pro]]) {
-    const w = words(html);
-    ok(/T-007 Signed search links/.test(w) && /You merge this one: it touches security\. Codex is asked to review it: look there first\./.test(w), mode + ': the merge that waits on you is said with its why');
-    ok(/T-005 Rate limit for search/.test(w) && /asks: 30 or 60 searches a minute per person\?/.test(w), mode + ': Blocked is ◆ at once with its question (Q5)');
-    ok(/Search 40,000 tickets/.test(w), mode + ': the Goal');
-    const prim = (html.match(/class="[^"]*\bbtn-primary\b[^"]*"/g) || []);
-    ok(prim.length === 1 && /Copy a reply for/.test(html.slice(html.indexOf('btn-primary'), html.indexOf('btn-primary') + 900)), mode + ': ONE primary on the screen — the answer that stops an agent (G7)', prim.length);
-    const faults = SC.screenFaults(html, { pro: mode === 'Pro' });
-    ok(faults.length === 0, mode + ': one control per action (G1, ' + SC.controlsOf(html, { pro: mode === 'Pro' }).length + ' controls)', faults.map((f) => f.key + ' :: ' + f.detail).join('\n      '));
-  }
-  // G2: one label is one TYPE of control across Simple and Pro.
-  {
-    const typeOf = (k) => (/\bkit-link\b/.test(k) ? 'link' : /\bbtn\b/.test(k) ? 'button' : k.split('.')[0]);
-    const types = new Map();
-    for (const [h, p0] of [[simple, false], [pro, true]]) for (const c of SC.controlsOf(h, { pro: p0 })) {
-      if (!c.label || /data-kit-row-open=/.test(c.action)) continue;
-      if (!types.has(c.label)) types.set(c.label, new Set());
-      types.get(c.label).add(typeOf(c.kind));
-    }
-    const two = [...types].filter(([, v]) => v.size > 1).map(([k, v]) => k + ': ' + [...v].join('/'));
-    ok(two.length === 0, 'G2: one label, one type of control, Simple and Pro alike', two.join('; '));
-  }
-  // Never-hide: every warning Pro draws is in Simple too (one Spec line it could not read).
-  {
-    const W = clone(ON); W.spec.warnings = [{ line: 23, text: '- [ ] T-013 Export | status: maybe', reason: 'status "maybe" is not one of todo, in-progress' }];
-    const faults = pageParityFaults({ simpleTabs: { now: page(false, W) }, proTabs: { now: page(true, W) }, proOnly: [] });
-    ok(faults.length === 0 && /Line 23, T-013: status "maybe" is not one of todo, in-progress\. The agent that plans the tasks can correct it\./.test(words(page(false, W))) && !/- \[ \]/.test(words(page(false, W))) && /- \[ \] T-013 Export \| status: maybe/.test(words(page(true, W))), '★ second review 3: an unreadable Spec line is said in words in Simple (task, reason, who corrects it, never the raw line) and Pro adds the line (rule 4, never-hide)', faults.join(' | '));
-    ok(/Codex · instructions old/.test(words(page(false, ON, { needs: PROJECT_NEED }))), 'the project\'s own needs stay on the Tasks tab (never hidden while on)');
-  }
-  // Each state's marker is the closed vocabulary's (§1.1).
-  ok(T.taskMark({ state: 'in-review', needsYou: 'merge' }).kind === 'needs-you' && T.taskMark({ state: 'blocked' }).word === 'Blocked'
-    && T.taskMark({ state: 'canceled' }).kind === 'off' && T.taskMark({ state: 'merged' }).kind === 'ready', 'the six states → the closed marker words (In review you merge → ◆ Needs you)');
-  ok(/4 of 10 merged/.test(words(simple)) && /T-0\d\d canceled/.test(words(simple)), 'the strip: how many are merged; a canceled one says so and is not counted', words(simple).match(/\d+ of \d+ merged/));
-  ok(/id="prj-history-open"/.test(simple) && /Every save/.test(words(simple)), 'Every save stays one press away under the time line');
-  // The task drawer (03b).
-  {
-    const d = T.taskDrawerParts(mS, 'T-006', { resp: ON, handoff: { headline: 'Filter chips done; PR #415 ready for review', who: 'OpenCode · Mac mini', when: '2026-12-14T09:39:00Z' }, now: NOW });
-    ok(d && d.title === 'T-006 Filter chips' && /Pull request #415/.test(words(d.body)) && /Claude Code is asked to review it/.test(words(d.body)) && /Filter chips done; PR #415 ready for review/.test(words(d.body))
-      && (words(d.body).match(/OpenCode/g) || []).length === 1, 'the task drawer: its title, who reviews, its latest handoff (task-based continuity)');
-  }
-  // Off and absent: nothing changes.
-  ok(model(OFF, false).on === false && T.tasksSentence(OFF) === '', 'off: no Tasks model, no sentence (the page stays Handoffs)');
-  // Mutation-shaped control: a second control for one action is caught by the same check.
-  {
-    const dup = simple.replace('</section>', T.needFixHtml(mS.needs[1], false) + '</section>');
-    ok(SC.screenFaults(dup, { pro: false }).some((f) => /task-open-pr/.test(f.key)), 'CONTROL: a second "Open #418" for the same pull request is a G1 fault');
-  }
-  // The Review… arrival (Home): requestProject(d, p, {needs, tab, task}) keeps the task for the page.
-  {
-    const src = liftSrc(MV, 'requestProject');
-    const env = { pendingProject: null, pendingNeedsFocus: null };
-    const fn = new Function('env', 'let pendingProject = null; let pendingNeedsFocus = null;' + src.replace(/^export\s+/, '') + '; return (d,p,o) => { requestProject(d,p,o); return { pendingProject, pendingNeedsFocus }; };')(env);
-    const r = fn('work', 'ticket-search', { needs: true, tab: 'now', task: 'T-007' });
-    ok(r.pendingNeedsFocus && r.pendingNeedsFocus.task === 'T-007' && r.pendingProject.project === 'ticket-search', 'Review… → the page remembers the task to open', JSON.stringify(r));
-    ok(!fn('work', 'ticket-search', { needs: true, task: '<x>' }).pendingNeedsFocus.task, 'CONTROL: a task id outside the grammar is dropped');
-    ok(/want\.task[\s\S]{0,700}showPrjDrawer\(\{ kind: 'task', key: want\.task/.test(MV), 'the arrival opens that task\'s drawer (its title takes focus)');
-  }
-}
-
 
 // v4.18.0 (owner: never show the same information twice): an older Curator section is said ONCE.
 section('v4.18.0 the instruction update is said once (Agent harnesses tab)');

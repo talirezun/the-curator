@@ -508,7 +508,7 @@ const escapeHtml = new Function(extractFunction(
 // `freshnessStep` and `state.projects`) and the tray's newer-elsewhere reading
 // (`newerOnAnotherMachine`), so both travel with it. A lift list that is short
 // by one collaborator is a ReferenceError, not a failing assertion.
-const LIFT_VIEW = ['formatAge', 'effectiveSave', 'newestPair', 'harnessOf',
+const LIFT_VIEW = ['formatAge', 'effectiveSave', 'harnessOf',
   'newerOnAnotherMachine',
   // `saveLine` IS GONE (v3.65.0): every qualification under the save reading
   // is a `renderMonitor` LINE or `loud` entry now, so the collaborator this

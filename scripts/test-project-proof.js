@@ -48,9 +48,8 @@ function one({ saved = null, read = null, elsewhere = null, missing = null } = {
 function surfaces({ d, t }) {
   const row = M.harnessRow(t, d, {});
   const grid = M.harnessGrid(d, { machineWord: 'computer' });
-  const table = M.stepsTableModel(d, { pro: true }).rows[0];
   const dm = M.harnessDrawerModel(t, d, { machineWord: 'computer' });
-  return { state: M.harnessState(t, d), pick: M.harnessPicks(d, {})[0], cell: grid && grid.rows[0] ? grid.rows[0].cells.here : null, table: table.end, drawer: { kind: dm.kind, word: dm.word }, row, dm, needs: M.needsItems(d, { machineWord: 'computer' }) };
+  return { state: M.harnessState(t, d), pick: M.harnessPicks(d, {})[0], cell: grid && grid.rows[0] ? grid.rows[0].cells.here : null, drawer: { kind: dm.kind, word: dm.word }, row, dm, needs: M.needsItems(d, { machineWord: 'computer' }) };
 }
 
 console.log('\n§1 the state table');
@@ -76,7 +75,7 @@ for (const [o, kind, word, sub] of [
   [{ saved: 20 }, 'ready', 'Can continue', /^saved 20 min ago$/],
 ]) {
   const s = surfaces(one(o)); const n = JSON.stringify(o);
-  const all = [s.state, s.pick, { kind: s.cell.kind, word: s.cell.text }, s.table, s.drawer].map((x) => x.kind + ' ' + x.word);
+  const all = [s.state, s.pick, { kind: s.cell.kind, word: s.cell.text }, s.drawer].map((x) => x.kind + ' ' + x.word);
   ok(all.every((x) => x === kind + ' ' + word), n + ': ' + word + ' on five surfaces', all);
   ok(sub.test(s.pick.sub) && sub.test(s.cell.quiet), n + ': the same line under it', [s.pick.sub, s.cell.quiet]);
   ok(s.needs.length === 0, n + ': never a need', s.needs.map((x) => x.reason));

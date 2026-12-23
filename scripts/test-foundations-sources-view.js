@@ -150,14 +150,13 @@ const stateBox = {};
 const V = new Function('state', 'escapeHtml', 'icon', 'renderMarkdown', 'renderStatus', 'renderDescription',
   'renderRoleOptions', 'FOUNDATION_ROLES', 'FOUNDATION_SLUG_RE', 'MAX_FOUNDATION_BYTES', 'FOUNDATIONS_BUDGET_BYTES',
   'formatBytes', 'renderDepthCell', 'renderListboxHtml', 'fndSuggestCellHtml', 'FSRC',
-  'const READ_FIRST_BUDGET_BYTES = 120 * 1024;\n' + constSrc('START_STATES')
+  'const READ_FIRST_BUDGET_BYTES = 120 * 1024;\n'
   // Retired v4.13.0 (What they read → read-wire.js): fndStartCfg, foundationsOwnershipWord, foundationsWord,
   // foundationsSummaryMeta, fndRowHtml, renderFoundationStop, renderFoundationEditor — deleted with the old foundations
   // table and editor; what is lifted below still ships.
-  + ['skeletonOf', 'copiedFromOf', 'formatAge', 'fndSize', 'fndStartOf', 'foundationsFacts',
-    'foundationsUncheckedWhy', 'fndStats', 'fndSlugError', 'fndShrinkWarn']
+  + ['skeletonOf', 'copiedFromOf', 'formatAge', 'fndSize', 'foundationsFacts']
     .map((n) => extractFunction(viewSrc, n)).join('\n')
-  + '\nreturn { foundationsFacts, foundationsUncheckedWhy };')(
+  + '\nreturn { foundationsFacts };')(
   stateBox, escapeHtml, () => '<svg></svg>', (t) => '<md>' + escapeHtml(t) + '</md>',
   (o) => '<div class="tx-status">' + escapeHtml(o.title) + escapeHtml(o.detail || '') + '</div>',
   (t) => '<p class="tx-desc">' + escapeHtml(t) + '</p>',
@@ -239,10 +238,6 @@ section('§3 — the per-row words (§3.4), from each row\'s OWN group');
     FSRC.rowFreshWord({ source: { kind: 'repo', path: 'a.md', group: 's9' }, freshness: 'unreachable' }, bare).word,
     'GitHub · not checked');
   // Retired v4.13.0 (What they read → read-wire.js): the painted rows (fndRowHtml) saying those words — deleted; P4's documents drawer is read-model.js docRowsModel's.
-  const why = V.foundationsUncheckedWhy(facts(F.mixed), 'lumina-architecture.md');
-  ok('...and its "why?" names THAT row\'s repository', /acme\/lumina/.test(why.title), JSON.stringify(why));
-  const why3 = V.foundationsUncheckedWhy(facts(F.mixed), 'cedar-notes.md');
-  ok('...while the folder row\'s names ITS folder', /cedar-notes is not on this computer/.test(why3.title), JSON.stringify(why3));
   // Retired v4.13.0 (What they read → read-wire.js): foundationsWord's summary word — deleted with the fold summary.
 }
 
