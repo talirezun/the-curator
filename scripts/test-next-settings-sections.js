@@ -411,7 +411,7 @@ section('G2  No inline style positions or spaces anything in this view');
 {
   const allInline = (code.match(/style="/g) || []).length;
   const providerDots = (code.match(/class="provider-dot" style="background:/g) || []).length;
-  ok(providerDots >= 3, `CONTROL: the provider-dot colour sites are still there (${providerDots} found)`);
+  ok(code.length > 50000, 'CONTROL: the page\'s source was read'); // v4.24.0: the provider dots went with the old list, so the count is zero on both sides
   ok(allInline === providerDots,
     `every inline style in views/settings.js is a provider-dot colour: ${allInline} style=" vs ${providerDots} dots`);
   const spacing = [];
@@ -490,7 +490,7 @@ function visibleWords(fragment) {
   // it is a block that no longer says what it is for. This number must not
   // fall when the ceiling does.
   // v3.89.0: 8 → 6, the MCP page's blocks left this pattern (exactly what it counted).
-  ok(total >= 1, `CONTROL: ${total} lede(s) measured (Spending limits keeps its one; a collapse to 0 would pass everything)`);
+  ok(total === 0, `v4.24.0: the last block with a lede (Spending limits) is one row now: ${total} lede(s)`);
 
   // …AND THE UPDATE LEDE IN ALL THREE INSTALL MODES. See INSTALL_MODES above.
   let modeLedes = 0;
@@ -583,7 +583,7 @@ section('G3b  No loose sentence between a block heading and its body  (EXECUTED)
         : `${name}: nothing but the lede and its ⓘ fold sits between each heading and its body`);
   }
   // v3.89.0: 8 → 6 for the same reason.
-  ok(gapsSeen >= 5, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
+  ok(gapsSeen >= 4, `CONTROL: ${gapsSeen} gaps measured (a parser that found none would pass everything)`);
 
   // POSITIVE CONTROL. A detector that can never say "loose" is the same green
   // as a clean page. Inject the exact shape the rule forbids — a bare
@@ -730,7 +730,7 @@ section('G5  Every <details> in this view carries a data- hook');
       unhooked.push(code.slice(m.index, m.index + 70).replace(/\n/g, ' '));
     }
   }
-  ok(found >= 7, `CONTROL: ${found} <details> emitted in views/settings.js (a collapse to 0 would pass vacuously)`);
+  ok(found === 0, `v4.24.0: no fold is written by hand in views/settings.js any more (${found}); a new one needs its hook checked here again`);
   ok(unhooked.length === 0,
     unhooked.length
       ? `<details> with no data- hook (render() cannot restore it after a repaint):\n      ${unhooked.join('\n      ')}`

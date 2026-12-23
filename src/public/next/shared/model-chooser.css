@@ -61,7 +61,7 @@ button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset
 @keyframes mdl-breathe { to { background: var(--accent); } }
 
 /* In a card a notice is a band of it, edge to edge. */
-.mdl-card > .kit-notice { border-radius: 0; border-width: 1px 0 0; }
+.mdl-line-notice > * { border-radius: 0; border-width: 1px 0 0; }
 
 /* Settings: two jobs, two lines. */
 .mdl-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); overflow: hidden; }

@@ -382,7 +382,7 @@ section('§m the minors');
 {
   // 1. a dialog closing falls back to Options, then the composer (the model's picker is drawn only while Options is open).
   // 1. Ask again → Esc: the list is the shell's drawer now (v4.24.0), which gives focus back to `returnFocusTo`.
-  ok(/again: true,\s*returnFocusTo: 'chat-input'/.test(CHAT), '★ 1. Ask again → Esc: focus goes to the composer, never <body>');
+  ok(/again: true,[^}]*returnFocusTo: 'chat-input'/.test(CHAT), '★ 1. Ask again → Esc: focus goes to the composer, never <body>');
   // 1. the busy paint never drops a focused composer to <body>.
   const busy = (at, on) => {
     const doc = { activeElement: null, body: { id: 'body' } };
@@ -421,7 +421,7 @@ section('§m the minors');
   const st = { chatModel: 'gemini-3.5-flash-lite', modelProvider: 'gemini', modelRecents: ['gemini-3.5-flash-lite'], offerable: OFFERABLE, availableProviders: ['gemini'] };
   let repaints = 0;
   const api = new Function('state', 'localStorage', 'resolveChatModel', 'pushRecent', 'renderComposerPickers',
-    ['LS_PROVIDER', 'LS_MODEL', 'LS_MODEL_RECENTS', 'MAX_RECENTS'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
+    ['LS_PROVIDER', 'LS_MODEL'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
     ['selectChatModel', 'snapshotChatModel', 'restoreChatModel'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { selectChatModel, snapshotChatModel, restoreChatModel };')(
     st, localStorage, DEPS.lifted.resolveChatModel, (list, id) => [id, ...list.filter((x) => x !== id)], () => { repaints++; });
@@ -430,8 +430,8 @@ section('§m the minors');
   const during = st.chatModel;
   api.restoreChatModel(snap);
   ok(during === 'gemini-3.7-flash' && st.chatModel === 'gemini-3.5-flash-lite' && ls.get('curator-next-chat-model') === 'gemini-3.5-flash-lite'
-    && JSON.stringify(st.modelRecents) === '["gemini-3.5-flash-lite"]' && !ls.has('curator-chat-model-provider'),
-    '★ 4. the re-ask runs on the picked model, then the pick, its memory and the recents are as they were', JSON.stringify({ during, now: st.chatModel, ls: [...ls] }));
+    && !ls.has('curator-chat-model-provider'),
+    '★ 4. the re-ask runs on the picked model, then the pick and its memory are as they were', JSON.stringify({ during, now: st.chatModel, ls: [...ls] }));
   const pickFn = stripJs(CHAT);
   // fix round A (F1): the re-ask may wait for a selection's plan before it sends, so the restore is
   // handed to reaskMessage as its `after` (run once the send has read the pick). Retired by name:

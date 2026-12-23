@@ -23,7 +23,7 @@ export function modelLineHtml(job, line, keys) {
       '<span class="mdl-line-text"><span class="mdl-line-job">' + j.title + '</span>' +
         '<span class="mdl-meta"><b>' + esc(line.label) + '</b> · ' + facts + '</span>' + riseHtml(line.rise) + '</span>' +
       priceHtml(line.price, j.unit) + change +
-    '</div>' + noticeHtml(line);
+    '</div>' + (line.notice ? '<div class="mdl-line-notice">' + noticeHtml(line) + '</div>' : '');
 }
 
 /** What is being tested right now, or the outcome nobody has looked at yet. */

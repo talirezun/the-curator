@@ -7406,7 +7406,10 @@ function patchComposerNotice() {
 
 // ── Try once (views/chat/try-once.js) ────────────────────────────────────────
 let trialAbort = null;
-function dropTrial() { if (trialAbort) { trialAbort.abort(); trialAbort = null; } state.trial = null; }
+function dropTrial() {
+  if (trialAbort) { trialAbort.abort(); trialAbort = null; }
+  state.trial = null;
+}
 function renderTriedAnswer(m) {
   const at = state.trial && state.trial.reply === m ? -2 : -1; // not a turn of the thread: a number below zero, for its citations only
   const r = renderAnswer(m.content || '', { titles: m.citationTitles || null, citations: Array.isArray(m.citations) ? m.citations : [],

@@ -325,8 +325,9 @@ function composer(over = {}) {
   ok(JSON.stringify(shut.called) === '["domain","line"]' && shut.panel.hidden === true && shut.panel.innerHTML === '', '★ shut: the domain and Options, and an empty panel', JSON.stringify(shut.called));
   ok(/id="chat-options-btn"[^>]*aria-expanded="false"[^>]*aria-controls="chat-options"[^>]*><span>Options</.test(shut.row), 'Options is a kit button that says it is shut');
   ok(/><span>Options · Flash 3\.7 · Long</.test(pickers(false, ['Flash 3.7', 'Long']).row), '★ what is not at its default is on the button while the panel is shut');
-  const open = pickers(true);
-  ok(/id="chat-model-btn"/.test(open.panel.innerHTML) && ['length:balanced', 'project'].every((x) => open.called.includes(x)) && open.panel.hidden === false && /aria-expanded="true"/.test(open.row), '★ open: the model, the length and the project', JSON.stringify(open.called));
+  const was = globalThis.modelButtonHtml; globalThis.modelButtonHtml = () => '<b>MODEL-BUTTON</b>';
+  const open = pickers(true); globalThis.modelButtonHtml = was;
+  ok(/MODEL-BUTTON/.test(open.panel.innerHTML) && ['length:balanced', 'project'].every((x) => open.called.includes(x)) && open.panel.hidden === false && /aria-expanded="true"/.test(open.row), '★ open: the model, the length and the project', JSON.stringify(open.called));
   ok(/role="radiogroup"[^>]*>.*>Short<.*>Balanced<.*>Long</.test(open.panel.innerHTML) && /id="chat-next-line">Runs on Flash Lite 3\.5</.test(open.panel.innerHTML), 'the length is a kit segmented, and the line at the foot says what goes with the question');
 }
 
