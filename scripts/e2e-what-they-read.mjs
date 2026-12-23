@@ -340,7 +340,7 @@ try {
     const said = await page.evaluate(() => ({ t: document.querySelector('#reader-root .kit-drawer').textContent, dis: document.getElementById('rd-refresh').disabled, focusInside: !!document.activeElement && document.activeElement !== document.body }));
     step('the outcome is said on the panel, the button is ready again, focus is not lost', /1 re-copied/.test(said.t) && !said.dis && said.focusInside && !/changed at the source/.test(said.t), JSON.stringify(said).slice(0, 900));
     const rooms = await api(MEM + '/foundations/rooms.md');
-    step('the source that is gone kept its copy, and the panel says so', /Three rooms/.test(rooms.text || '') && /no longer at the source|not refreshed and is unchanged/.test(said.t), said.t.slice(-600));
+    step('the source that is gone kept its copy, and the panel says so', /Three rooms/.test(rooms.text || '') && /linked-more was not refreshed and is unchanged: its folder is not on this computer\./.test(said.t), said.t.slice(-600));
     await shot('r5-refreshed');
     await esc(); await drawerGone();
   }

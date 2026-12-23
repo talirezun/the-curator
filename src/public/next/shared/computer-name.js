@@ -21,7 +21,6 @@
  */
 
 import { drawerContent, drawerGroup } from './drawer.js';
-import { icon } from './icons.js';
 import { fmtAgeSkew, clockAheadNote, withAge } from './format.js';
 import { machineWord } from './platform.js';
 

@@ -476,7 +476,9 @@ export function refreshOutcome(data, sources) {
     // The store's message may be a raw read failure (a file system error);
     // the line carries its plain sentence, and the raw text stays as the
     // line's technical detail (net.js errorDetailHtml prints it under it).
-    const why = str(g.message) ? plainError(str(g.message)) : null;
+    const why = /^repo[-_]unreachable$/.test(str(g.reason) || '') && !(known && known.remote)
+      ? 'its folder is not on this computer. Refresh on the computer that has it.'
+      : str(g.message) ? plainError(str(g.message)) : null;
     const line = label + ' was not refreshed and is unchanged'
       + (why ? ': ' + why : (str(g.reason) ? ' (' + str(g.reason) + ')' : '.'));
     if (why) rememberErrorDetail(line, errorDetailOf(why));

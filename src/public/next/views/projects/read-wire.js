@@ -358,6 +358,9 @@ export function mountWhatTheyRead(el, ctx) {
       if (out.said.length) said('ready', 'Refreshed: ' + out.said.join(', ') + '.');
     }
     await afterWrite();
+    // The button waited, so the browser let go of the focus: it goes back to it.
+    const again = doc.getElementById('rd-refresh');
+    if (again && docState().kind && (!doc.activeElement || doc.activeElement === doc.body)) again.focus({ preventScroll: true });
   }
   async function fitPropose() {
     const st = docState();
