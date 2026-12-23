@@ -53,7 +53,7 @@ import { appPath } from './paths.js';
 import { installId } from './working-state.js';
 import {
   readCloudSettings, writeCloudSettings, writeCloudRemoved, readAdminSecret, makeAdminSecret, settleAdminSecret, clearAdminSecret,
-  cfTokenShape, keepCfToken, readCfToken, cfTokenKept, clearCfToken, dropCfTokenOfRemoved,
+  cfTokenShape, keepCfToken, readCfToken, cfTokenKept, clearCfToken, dropStaleCfToken,
   readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable, markRemoveLeft, readRemoveLeft, clearRemoveLeft,
 } from './cloud-config.js';
 
@@ -122,6 +122,8 @@ export const CLAUDE_CONNECTORS_LINK = 'https://claude.ai/settings/connectors';
 export const CF_WORDS = Object.freeze({
   'cf-shape': ['That doesn’t look like a Cloudflare token.', 'Copy the whole token from Cloudflare’s page (the line under “Copy”) and paste it again.'],
   'cf-none-kept': ['No Cloudflare token is kept on this computer.', 'Create one with “Create the Cloudflare token” and paste it here.'],
+  'cf-record-moved': ['The saved record of your server names another Cloudflare account than the one this token was kept for.', 'If you moved your server yourself, press “Stop keeping it” and paste a new token.'],
+  'cf-paste-needed': ['The Curator could not make sure that this press comes from your own user account.', 'So removing needs the Cloudflare token pasted, this once.'],
   'cf-token-refused': ['Cloudflare did not accept this token.', 'Create a new token with “Create the Cloudflare token”, copy all of it, and paste it here.'],
   'cf-token-inactive': ['This Cloudflare token is switched off or has ended.', 'Create a new token with “Create the Cloudflare token” and paste it here.'],
   'cf-permission': ['This Cloudflare token is missing a permission.', 'Create the token again: the link fills in all three permissions for you.'],
@@ -251,20 +253,31 @@ function noteUpdatesOn(kept) {
   } catch { /* the token's own file is what counts */ }
 }
 /** The person's answer to "Keep it on this computer", once the token has proved itself. → was it kept? */
-function settleToken(worker, token, keep) {
+function settleToken(worker, accountId, token, keep) {
   let kept = false;
-  if (keep === true) { try { keepCfToken({ worker, token }); kept = true; } catch { kept = false; } }
+  if (keep === true) { try { keepCfToken({ worker, accountId, token }); kept = true; } catch { kept = false; } }
   if (!kept) clearCfToken();
   return kept;
 }
-/** Run with the pasted token, or with the kept one when none was pasted. A kept token Cloudflare refuses goes, and that is said. */
-async function withToken(worker, pasted, fn) {
+/**
+ * Run with the pasted token, or with the kept one when none was pasted. `s`: the settings of the server.
+ * A kept token Cloudflare refuses goes, and that is said. `mayUse`: a question asked before the kept one is used at all.
+ */
+async function withToken(s, pasted, fn, mayUse = null) {
   const own = pasted === null || pasted === undefined || pasted === '';
-  const token = own ? readCfToken(worker) : pasted;
-  if (own && !token) return refusal('cf-none-kept');
+  const mine = own ? readCfToken(s.worker) : null;
+  if (own && !mine) return refusal('cf-none-kept');
+  // The account stands in a synced record: another computer, or a damaged file, must not aim or cost this token.
+  if (own && mine.accountId !== s.accountId) return refusal('cf-record-moved');
+  if (own && mayUse && !(await mayUse())) return refusal('cf-paste-needed');
+  const token = own ? mine.token : pasted;
   if (!cfTokenShape(token)) return refusal('cf-shape');
   const { vague, tokenEnded, ...out } = await fn(token.trim(), own);
-  if (!own || !(tokenEnded || ended({ ...out, vague }))) return out;
+  if (!own) return out;
+  if (!(tokenEnded || ended({ ...out, vague }))) {
+    // Refused without a reason of Cloudflare's own (a proxy): nothing is said against a token that stays.
+    return vague && TOKEN_ENDED.has(out.code) ? { ...out, ...refusal('cf-refused', { fix: 'Press again. If it happens again, press “Stop keeping it” and paste a new token.' }) } : out;
+  }
   const gone = clearCfToken();
   noteUpdatesOn(false);
   return { ...out, keptEnded: true, words: out.words + (gone ? ' The copy kept on this computer is deleted.' : ' The copy kept on this computer could not be deleted.') };
@@ -552,7 +565,7 @@ export function deploy({ cfToken, keep = false, domains, accountId = null, onSte
     st.set('address', 'done');
 
     // From here the server exists and works: keep it, and say so.
-    const tokenKept = settleToken(worker, token, keep);
+    const tokenKept = settleToken(worker, where.accountId, token, keep);
     const own = writeCloudSettings({
       on: true, worker, subdomain: where.subdomain, accountId: where.accountId, kvId: made.kvId, domains: ticked,
       deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag, adminOn: installId(), updatesOn: tokenKept ? installId() : null,
@@ -581,7 +594,7 @@ export function update({ cfToken = null, keep = false, onStep = null } = {}) {
   return oneAtATime('update', onStep, (st) => {
     const s = readCloudSettings();
     if (!s || !s.on) return refusal('not-set-up');
-    return withToken(s.worker, cfToken, (token, own) => sendUpdate(st, s, token, own ? null : keep === true));
+    return withToken(s, cfToken, (token, own) => sendUpdate(st, s, token, own ? null : keep === true));
   });
 }
 /** `keep`: the person's answer for a pasted token, or null when the kept one is used (it simply stays). */
@@ -602,7 +615,7 @@ async function sendUpdate(st, s, token, keep) {
   const up = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}`, { form: uploadForm({ bundle, kvId: s.kvId, repo, migrateFrom: s.migrationTag, keepSecrets: true }) });
   if (!succeeded(up)) return cfRefusal(up);
   st.set('upload', 'done');
-  const tokenKept = keep === null ? true : settleToken(s.worker, token, keep);
+  const tokenKept = keep === null ? true : settleToken(s.worker, s.accountId, token, keep);
   if (keep !== null) noteUpdatesOn(tokenKept);
   st.set('secrets', 'doing');
   // A computer without a working admin secret makes a new one: pairing codes move here.
@@ -630,13 +643,13 @@ async function sendUpdate(st, s, token, keep) {
  * Remove everything. → { ok, effects: [{ id, done, words }], byHand: [{ words, link }], steps }
  * `ok` only when every effect is done; a part not done can be removed again.
  */
-export function remove({ cfToken = null, onStep = null } = {}) {
+export function remove({ cfToken = null, mayUseKept = null, onStep = null } = {}) {
   return oneAtATime('remove', onStep, (st) => {
     const s = readCloudSettings();
     // AUDIT421 I2: the server is gone but the branch was left: finish that, with no Cloudflare token.
     if ((!s || !s.on) && readRemoveLeft()) return finishRemoval(st);
     if (!s || !s.on) return refusal('not-set-up');
-    return withToken(s.worker, cfToken, (token) => removeAll(st, s, token));
+    return withToken(s, cfToken, (token) => removeAll(st, s, token), mayUseKept);
   });
 }
 async function removeAll(st, s, token) {
@@ -800,10 +813,10 @@ export async function sendReadToken() {
 
 /** The row's local answer: no request, no secret. */
 export function cloudStatus() {
+  dropStaleCfToken();
   const s = readCloudSettings();
   if (!s || !s.on) {
     const left = readRemoveLeft();
-    dropCfTokenOfRemoved();
     // v4.22.0: a first set-up is not "set up" until its server stands, and its steps are read here all the same.
     return { setUp: false, running: runningJob(), last: _last, tokenLink: CF_TOKEN_LINK, signUpLink: CF_SIGNUP_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
       // AUDIT421 I2: Remove deleted the server but not the index branch; the row says so and offers to finish.

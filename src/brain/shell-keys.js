@@ -12,24 +12,43 @@
  * Imported FIRST by the two programs that can make a paid call (src/server.js,
  * before `dotenv/config`; mcp/server.js), and it acts when it is evaluated:
  * the inherited keys are taken out of THIS process's environment, so a value
- * found there afterwards came from `.env`. The shell itself is untouched. One
- * line on stderr names what was left alone, never a value; stdout is not used
- * (the MCP's stream).
+ * found there afterwards came from `.env`. The shell itself is untouched, and
+ * so are Windows' user variables, which reach the installed app the same way.
+ * The two programs say on stderr what was left alone, never a value, and where
+ * a key goes; the app says it on the card that asks for a key, and only while
+ * it has none (`shellKeyWhy`).
+ *
+ * The names travel to a restarted server in CURATOR_SHELL_KEYS_LEFT: a restart
+ * hands on this process's environment, where the keys are gone already and
+ * those of `.env` are not the shell's.
  *
  * CURATOR_USE_SHELL_KEYS=1 is the explicit yes, for a person who hands the app
  * its keys that way on purpose (a secrets manager, a container).
  */
-export const PROVIDER_KEY_VARS = Object.freeze(['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']);
+const NAMES = Object.freeze({ GEMINI_API_KEY: 'Gemini', ANTHROPIC_API_KEY: 'Anthropic', OPENROUTER_API_KEY: 'OpenRouter' });
+export const PROVIDER_KEY_VARS = Object.freeze(Object.keys(NAMES));
 
 /** Takes them out of `env`. → the names that were there. */
 export function dropShellKeys(env = process.env) {
   if (env.CURATOR_USE_SHELL_KEYS === '1') return [];
-  const found = PROVIDER_KEY_VARS.filter((k) => typeof env[k] === 'string' && env[k] !== '');
+  const handedOn = env.CURATOR_SHELL_KEYS_LEFT;
+  const found = PROVIDER_KEY_VARS.filter((k) => (typeof handedOn === 'string' ? handedOn.split(',').includes(k) : typeof env[k] === 'string' && env[k] !== ''));
   for (const k of PROVIDER_KEY_VARS) delete env[k];
+  env.CURATOR_SHELL_KEYS_LEFT = found.join(',');
   return found;
 }
+const left = Object.freeze(dropShellKeys());
+/** The variables left alone in this process. */
+export const shellKeysLeft = () => left;
 
-const left = dropShellKeys();
-if (left.length) {
-  console.error(`[The Curator] ${left.join(', ')} from your shell ${left.length > 1 ? 'are' : 'is'} not used. Add a key in Settings › AI model & keys, or in the .env file beside the app.`);
+const list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+/** For the card that asks for a key: why, in plain words, or '' when no key was left alone. The caller knows that none is set. Pure. */
+export function shellKeyWhy(names = left, platform = process.platform) {
+  if (!names.length) return '';
+  const many = names.length > 1;
+  return `Your ${list(names.map((k) => NAMES[k]))} ${many ? 'keys are' : 'key is'} set only in ${platform === 'win32' ? 'Windows’ user variables' : 'your terminal'}, and The Curator no longer reads ${many ? 'them' : 'it'} there. Add ${many ? 'them' : 'it'} here once.`;
 }
+/** For the app's own output: one line, or ''. */
+export const serverLine = (names = left) => (names.length ? `[The Curator] ${list(names)} from your shell ${names.length > 1 ? 'are' : 'is'} not used. Add a key in Settings › AI model & keys, or in the .env file beside the app.` : '');
+/** For the MCP server: the program that started it handed the key on, and `.env` is never read there. */
+export const mcpWhy = (names = left) => (names.length ? `${list(names)} of the program that started this server ${names.length > 1 ? 'are' : 'is'} not used. The key belongs in The Curator: Settings › AI model & keys.` : '');

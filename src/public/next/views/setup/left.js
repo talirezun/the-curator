@@ -428,8 +428,9 @@ export function startItems(ov) {
   const out = [];
   const add = (id, section, title, detail, verb, target, x) => out.push({ key: 'start:' + id, kind: 'section', group: 'start', section, level: 'amber', word: 'Needs you', markKind: 'needs-you', title, detail, verb, target: { section, item: null, flow: null, args: {}, ...target }, ...x });
   const open = (id) => itemsOf(gs).some((i) => i.id === id && i.state === 'needs-you');
+  const whyKey = (itemsOf(gs).find((i) => i.id === 'api-key') || {}).why || '';   // v4.24.0: a key set only in the environment is no longer read
   if (open('knowledge-folder')) add('knowledge-folder', 'get-started', 'Choose your knowledge folder', 'The folder where your pages are kept', 'Choose the folder', { flow: 'knowledge-folder' });
-  if (open('api-key')) add('api-key', 'get-started', 'Add an API key', 'It lets The Curator read your sources and answer you. Only using agents? You don’t need one.', 'Add an API key', { flow: 'api-key' }, { agentsOnly: true });
+  if (open('api-key')) add('api-key', 'get-started', 'Add an API key', whyKey || 'It lets The Curator read your sources and answer you. Only using agents? You don’t need one.', 'Add an API key', { flow: 'api-key' }, { agentsOnly: true, ...(whyKey ? { why: whyKey } : {}) });
   if (yb && yb.state !== 'ready') {
     const doms = domainsOf(ov);
     if (!doms.length) add('domain', 'your-brain', 'Name your first domain', 'A subject, like “Garden” or “Work”', 'New domain', { flow: 'new-domain' });

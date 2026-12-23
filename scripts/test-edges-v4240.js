@@ -49,7 +49,7 @@ for (const [d, head] of [['mine', '# mine\n'], ['shared-team', '---\nreadonly: t
 }
 const env = (o = {}) => {
   const e = { ...process.env, CURATOR_TEST_USER_DATA_DIR: USER_DATA, CURATOR_TEST_DOMAINS_DIR: DOMAINS, CURATOR_TEST_LOG_FALLBACK_DIR: LOGS, CURATOR_NO_OPEN: '1', HOME, USERPROFILE: HOME, DOTENV_CONFIG_PATH: path.join(TMP, 'no.env') };
-  for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'DOMAINS_PATH', 'LLM_MODEL', 'CURATOR_USE_SHELL_KEYS']) delete e[k];
+  for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'DOMAINS_PATH', 'LLM_MODEL', 'CURATOR_USE_SHELL_KEYS', 'CURATOR_SHELL_KEYS_LEFT']) delete e[k];
   return { ...e, ...o };
 };
 const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -86,6 +86,9 @@ try {
 
     section('§2 whose AI key');
     ok((await keyItem(port)) === 'needs-you', 'a key of the shell is no key of the app: Setup still asks for one', await keyItem(port));
+    const { startItems } = await import('../src/public/next/views/setup/left.js');
+    const ask = startItems(JSON.parse((await get(port, '/api/setup/connect/overview')).text)).find((i) => i.key === 'start:api-key');
+    ok(ask && new RegExp('^Your Anthropic key is set only in ' + (process.platform === 'win32' ? 'Windows’ user variables' : 'your terminal') + ', and The Curator no longer reads it there\\. Add it here once\\.$').test(ask.detail) && ask.why === ask.detail, '★ the card that asks for the key says why', ask && ask.detail);
     ok(/ANTHROPIC_API_KEY from your shell is not used/.test(c.text) && !c.text.includes(KEY), 'one line names it and says where a key goes, never the key', c.text.slice(0, 400));
     await end(c);
   }
@@ -97,15 +100,36 @@ try {
     ok(probe({ ANTHROPIC_API_KEY: 'shell', DOTENV_CONFIG_PATH: file }).keys === JSON.stringify([null, KEY, null]), 'the .env file still works, and its key wins over the shell’s');
     const yes = probe({ ...three, CURATOR_USE_SHELL_KEYS: '1' });
     ok(yes.keys === '["a","b","c"]' && yes.err === '', 'CURATOR_USE_SHELL_KEYS=1 is the person’s own yes', yes);
+    const W = await import('../src/brain/shell-keys.js');
+    const why = W.shellKeyWhy || (() => '');
+    ok(why(['GEMINI_API_KEY'], 'win32') === 'Your Gemini key is set only in Windows’ user variables, and The Curator no longer reads it there. Add it here once.' && /^Your Gemini and Anthropic keys are set only in your terminal, .* reads them there\. Add them here once\.$/.test(why(['GEMINI_API_KEY', 'ANTHROPIC_API_KEY'], 'darwin')) && why([], 'win32') === '', 'in plain words, on Windows too, and nothing to a person without one');
+    const kept = { ANTHROPIC_API_KEY: 'x' }; const again = (W.dropShellKeys(kept), W.dropShellKeys({ ...kept, GEMINI_API_KEY: 'from .env' }));
+    ok(again.join() === 'ANTHROPIC_API_KEY', 'a restarted server still knows the reason, and does not take .env’s keys for the shell’s', again);
+    const { noKeyWords } = await import('../mcp/tools/health.js');
+    const mcpSays = noKeyWords ? noKeyWords(new Error('No LLM API key found. Add one in Settings, or .env.'), W.mcpWhy(['ANTHROPIC_API_KEY'])) : '';
+    ok(/ANTHROPIC_API_KEY of the program that started this server is not used/.test(mcpSays) && !/\.env/.test(mcpSays), '★ an agent that asks for a paid check hears the same reason', mcpSays);
     const src = readFileSync(path.join(ROOT, 'src/server.js'), 'utf8');
-    ok(/^import '\.\/brain\/shell-keys\.js';[^\n]*\nimport 'dotenv\/config';/.test(src), 'the server drops them before it reads .env');
+    ok(/^import [^\n]*'\.\/brain\/shell-keys\.js';[^\n]*\nimport 'dotenv\/config';/.test(src), 'the server drops them before it reads .env');
 
     const m = start([path.join(ROOT, 'mcp/server.js'), '--domains-path', DOMAINS], { cwd: ROOT, env: env({ GEMINI_API_KEY: KEY }) });
     m.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }) + '\n');
     for (let i = 0; i < 150 && !m.out.includes('\n'); i++) await wait(100);
-    ok(/GEMINI_API_KEY from your shell is not used/.test(m.text) && !m.text.includes(KEY), 'the MCP server does the same');
+    ok(/GEMINI_API_KEY of the program that started this server is not used/.test(m.text) && !/\.env/.test(m.text) && !m.text.includes(KEY), '★ the MCP server does the same, and names no file it never reads', m.text.slice(0, 300));
     ok(m.out.trim().split('\n').every((l) => { try { return JSON.parse(l).jsonrpc === '2.0'; } catch { return false; } }), 'and its stream holds nothing but answers', m.out.slice(0, 200));
     await end(m);
+  }
+
+  section('§2b a secret file is owner-only from its first byte');
+  if (process.platform !== 'win32') {
+    const probe = spawnSync(process.execPath, ['--input-type=module', '-e', `process.umask(0o022);
+      const fs = (await import('node:fs')).default; const { syncBuiltinESMExports } = await import('node:module'); const seen = [];
+      const look = (p) => seen.push(fs.statSync(p).mode & 0o777);
+      const cs = fs.chmodSync; fs.chmodSync = (p, m) => { look(p); cs(p, m); }; const ca = fs.promises.chmod; fs.promises.chmod = async (p, m) => { look(p); await ca(p, m); }; syncBuiltinESMExports();
+      const A = await import('./src/brain/atomic-write.js'); const d = process.argv[1];
+      for (const c of ['text', Buffer.from('bytes')]) { A.writeFileAtomicSync(d + '/s', c, { mode: 0o600 }); await A.writeFileAtomic(d + '/a', c, { mode: 0o600 }); }
+      A.writeFileAtomicSync(d + '/page', 'x'); seen.push(fs.statSync(d + '/page').mode & 0o777);
+      process.stdout.write(seen.map((m) => m.toString(8)).join());`, TMP], { cwd: ROOT, encoding: 'utf8' });
+    ok(probe.stdout === '600,600,600,600,644', '★ before the chmod too, both writers, text and bytes; a page keeps its ordinary rights', probe.stdout + probe.stderr);
   }
 
   section('§3 whose words an agent reads');

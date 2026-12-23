@@ -1,4 +1,4 @@
-import './brain/shell-keys.js';   // before dotenv: an AI key inherited from the shell is not one the person gave the app
+import { serverLine } from './brain/shell-keys.js';   // before dotenv: an AI key inherited from the shell is not one the person gave the app
 import 'dotenv/config';
 import express from 'express';
 import path from 'path';
@@ -65,6 +65,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Audit I F-1 (v4.17.0): on Windows, never let a bare program name (git, npm,
 // explorer) be found in a spawn's cwd — a project folder could hold git.exe.
 closeCwdExeLookup();
+if (serverLine()) console.error(serverLine());
 // APP_ROOT is the CODE root (read-only in a packaged .app). Used for the
 // restart spawn and as its cwd. User-data paths come from paths.js instead.
 const PROJECT_ROOT = APP_ROOT;

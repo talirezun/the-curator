@@ -16,7 +16,7 @@
  * so behaviour is deterministic regardless of cwd.
  */
 
-import '../src/brain/shell-keys.js';   // first: a key of the agent harness that started this server is not this app's key
+import { mcpWhy } from '../src/brain/shell-keys.js';   // first: a key of the agent harness that started this server is not this app's key
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createStorageAdapter } from './storage/local.js';
@@ -27,6 +27,8 @@ import { setCliDomainsDir } from '../src/brain/config.js';
 import { appendSessionLine, setSessionIdentity, setSessionApp } from '../src/brain/mcp-usage.js';
 import { detectOwnApp } from '../src/brain/mcp-bridge-status.js';
 import { readClientName } from '../src/brain/mcp-clients.js';
+
+if (mcpWhy()) console.error(`[The Curator] ${mcpWhy()}`);
 
 const args = process.argv.slice(2);
 const domainsPathIdx = args.indexOf('--domains-path');

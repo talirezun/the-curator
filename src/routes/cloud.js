@@ -25,6 +25,7 @@ import { gate, sameSiteOnly } from './setup-connect.js';
 import { hasActiveWrites, isUpdateInProgress, conflictResponse } from '../brain/write-registry.js';
 import { cloudConfigUnreadable, setCloudDomains, readCloudSettings } from '../brain/cloud-config.js';
 import { sendAfterPress } from '../brain/cloud-publish.js';
+import { fromThisUser } from '../brain/same-user.js';
 import { runSyncJob } from '../brain/sync-job.js';
 import { backupFacts } from './setup-overview.js';
 import { listDomains } from '../brain/files.js';
@@ -38,7 +39,7 @@ const STATUS = {
   bad_request: 400, 'cf-shape': 400, 'no-domains': 400,
   config_unreadable: 409, busy: 409, 'already-set-up': 409, 'not-set-up': 409, 'no-backup': 409, 'no-read-token': 409, 'read-token-unreadable': 409,
   'no-admin': 409, 'app-older': 409, 'backup-running': 409, 'cf-choose-account': 409, 'cf-no-subdomain': 409, 'cf-no-account': 409, 'cf-other-account': 409,
-  'cf-none-kept': 409,
+  'cf-none-kept': 409, 'cf-record-moved': 409, 'cf-paste-needed': 403,
   'cf-token-refused': 422, 'cf-token-inactive': 422, 'cf-permission': 422, 'remove-partial': 207,
   'cf-busy': 503, 'cf-down': 502, offline: 502, 'admin-failed': 502, 'admin-refused': 502, 'not-answering': 504, switching: 503,
   'cf-too-large': 422, 'cf-limit': 422, 'cf-refused': 502, 'no-bundle': 500, failed: 500,
@@ -131,7 +132,7 @@ router.post('/update', gate, readable, noWrites('update Claude & ChatGPT'), wrap
 router.post('/remove', gate, readable, noWrites('remove Claude & ChatGPT'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token?']);
   if (!b || !tokenOk(b)) return bad(res);
-  const out = await remove({ cfToken: tokenOf(b) });
+  const out = await remove({ cfToken: tokenOf(b), mayUseKept: () => fromThisUser(req) });
   // Off here: the other computers hear it now, so none of them sends the index again.
   if (out.effects && out.effects.some((e) => e.id === 'local' && e.done)) out.cloudIndex = await sendIndexNow();
   // A partial removal still lists what was done and what is left.

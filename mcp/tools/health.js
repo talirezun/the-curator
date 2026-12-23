@@ -21,6 +21,7 @@
  * call (with preview: false) allowed to apply.
  */
 
+import { mcpWhy } from '../../src/brain/shell-keys.js';
 import {
   scanWiki,
   fixIssue,
@@ -474,6 +475,11 @@ function noOpReport(type, reason, domainName, missing) {
 
 // ── scan_semantic_duplicates ─────────────────────────────────────────────────
 
+/** No key at all, because the only one was the environment's: said as it is here (this server never reads `.env`). */
+export function noKeyWords(err, why = mcpWhy()) {
+  return why && /^No LLM API key found\./.test(String(err && err.message)) ? `No AI key. ${why}` : err.message;
+}
+
 export const scanSemanticDuplicatesDefinition = {
   name: 'scan_semantic_duplicates',
   description:
@@ -556,7 +562,7 @@ export async function scanSemanticDuplicatesHandler(args, storage) {
           + `Approx ${n(est.estimatedTokens)} tokens on ${est.model || 'the configured model'}. ${cost}`,
       };
     } catch (err) {
-      return { ok: false, error: `Estimate failed: ${err.message}` };
+      return { ok: false, error: `Estimate failed: ${noKeyWords(err)}` };
     }
   }
 
@@ -573,7 +579,7 @@ export async function scanSemanticDuplicatesHandler(args, storage) {
       },
     );
   } catch (err) {
-    return { ok: false, error: `Scan failed: ${err.message}` };
+    return { ok: false, error: `Scan failed: ${noKeyWords(err)}` };
   }
 
   const total = lastEvent?.totalPairs ?? 0;

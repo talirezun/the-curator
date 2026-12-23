@@ -111,7 +111,8 @@ function allSettings(domainsDir) {
   const dir = cloudSettingsDir(domainsDir);
   let names = [];
   try { names = dir && existsSync(dir) ? readdirSync(dir).filter((n) => /^[0-9a-f]{4,16}\.json$/.test(n)) : []; } catch { names = []; }
-  return names.sort().map((n) => { const r = readJsonFile(path.join(dir, n)); return r.state === 'ok' ? cleanSettings(r.value) : null; }).filter(Boolean);
+  const read = names.sort().map((n) => { const r = readJsonFile(path.join(dir, n)); return r.state === 'ok' ? cleanSettings(r.value) : null; });
+  return Object.assign(read.filter(Boolean), { damaged: read.includes(null) });
 }
 /** A server named by any removal is gone, whatever a record written later says of it. */
 const removedServers = (all) => new Set(all.filter((c) => !c.on && c.worker).map((c) => c.worker));
@@ -247,19 +248,19 @@ export function cfTokenShape(v) {
 }
 
 /** Keep it for the updates of `worker`. The one before it is replaced; a file nobody can read holds nothing worth keeping. */
-export function keepCfToken({ worker, token, now = Date.now() }) {
-  if (!WORKER_RE.test(String(worker)) || !cfTokenShape(token)) throw new Error('Not a Cloudflare token for a Claude & ChatGPT server.');
+export function keepCfToken({ worker, accountId, token, now = Date.now() }) {
+  if (!WORKER_RE.test(String(worker)) || !ID_RE.test(String(accountId)) || !cfTokenShape(token)) throw new Error('Not a Cloudflare token for a Claude & ChatGPT server.');
   const file = getCloudTokenPath();
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileAtomicSync(file, JSON.stringify({ v: FORMAT, worker, token: token.trim(), since: new Date(now).toISOString() }) + '\n', { encoding: 'utf8', mode: 0o600 });
+  writeFileAtomicSync(file, JSON.stringify({ v: FORMAT, worker, accountId, token: token.trim(), since: new Date(now).toISOString() }) + '\n', { encoding: 'utf8', mode: 0o600 });
 }
 function keptToken() {
   const r = readJsonFile(getCloudTokenPath());
   const v = r.value;
-  return r.state === 'ok' && v.v === FORMAT && WORKER_RE.test(String(v.worker)) && cfTokenShape(v.token) ? v : null;
+  return r.state === 'ok' && v.v === FORMAT && WORKER_RE.test(String(v.worker)) && ID_RE.test(String(v.accountId)) && cfTokenShape(v.token) ? v : null;
 }
-/** → the token | null. INTERNAL to the deploy: never sent to a page. */
-export function readCfToken(worker) { const v = keptToken(); return v && v.worker === worker ? v.token : null; }
+/** → { token, accountId } | null; `accountId`: the account it was kept for, never the synced record's word. INTERNAL to the deploy: never sent to a page. */
+export function readCfToken(worker) { const v = keptToken(); return v && v.worker === worker ? { token: v.token, accountId: v.accountId } : null; }
 /** What a page may know: { since } | null. */
 export function cfTokenKept(worker) {
   const v = keptToken();
@@ -270,10 +271,16 @@ export function clearCfToken() {
   try { rmSync(getCloudTokenPath(), { force: true }); } catch { /* said by the answer */ }
   return !existsSync(getCloudTokenPath());
 }
-/** Another computer removed the server this token is for: it has no use left, so it does not stay behind. */
-export function dropCfTokenOfRemoved({ domainsDir = getDomainsDir() } = {}) {
+/**
+ * A token whose server is gone, or is not the one the settings name (removed, or set up again elsewhere), is shown on no
+ * page and has no use left: it does not stay behind. Only when every settings record could be read: a damaged one may be the newest.
+ */
+export function dropStaleCfToken({ domainsDir = getDomainsDir() } = {}) {
   const v = keptToken();
-  if (v && removedServers(allSettings(domainsDir)).has(v.worker)) clearCfToken();
+  if (!v) return;
+  const all = allSettings(domainsDir);
+  const s = all.damaged ? null : readCloudSettings({ domainsDir });
+  if (s && !(s.on && s.worker === v.worker)) clearCfToken();
 }
 
 // ── The GitHub read token (read only; the row lives in GitHub access) ──

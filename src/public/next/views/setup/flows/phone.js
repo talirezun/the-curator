@@ -518,7 +518,7 @@ function updateHtml(st) {
   return picture + '<div id="su-ph-form"' + (picture ? ' hidden' : '') + '>' + whyHtml(st) + lead + cfStepsHtml(st, { ...verb, keeps: true }, '', '', !!picture) + '</div>';
 }
 /** Is a Cloudflare token kept on this computer (never the token itself)? */
-const kept = (st) => !!(st.status && st.status.tokenKept);
+const kept = (st) => !!(st.status && st.status.tokenKept) && !(st.page === 'remove' && st.mustPaste);
 /** "Your server has a newer version": one card, one button. With a kept token the press IS the update. */
 function newerCard(st, keyless, second) {
   const s = st.status || {};
@@ -613,7 +613,7 @@ function removeHtml(st) {
     // The kept token does it: this page is the one question, and nothing has to be pasted.
     (kept(st) ? progressHtml(st.steps) + (st.error ? refusalHtml(st.error, false) : '') + mainActs({ kind: 'destructive', solid: true, inConfirm: true, label: st.busy ? 'Removing…' : PHONE_WORDS.remove, id: 'su-ph-remove-go', disabled: st.busy, attrs: act('ph-remove-go') })
       : '<h4 class="su-eyebrow">' + esc(PHONE_WORDS.removeEyebrow) + '</h4>' + whyHtml(st) +
-    cfStepsHtml(st, { kind: 'destructive', solid: true, inConfirm: true, name: PHONE_WORDS.remove, label: st.busy ? 'Removing…' : PHONE_WORDS.remove, id: 'su-ph-remove-go', attrs: act('ph-remove-go') }, PHONE_WORDS.removeWhy));
+    cfStepsHtml(st, { kind: 'destructive', solid: true, inConfirm: true, name: PHONE_WORDS.remove, label: st.busy ? 'Removing…' : PHONE_WORDS.remove, id: 'su-ph-remove-go', attrs: act('ph-remove-go') }, st.mustPaste ? '' : PHONE_WORDS.removeWhy));
 }
 
 // ── The flow ─────────────────────────────────────────────────────────────
@@ -638,7 +638,7 @@ export const flow = {
   init() {
     return { status: null, step: 1, domains: [], gh: { row: null, see: null, checking: false, shape: false, seq: 0, timer: null, busy: false, error: null, replace: false },
       cfShape: null, accounts: null, account: null, steps: null, busy: false, error: null, check: null, checking: false, code: null, codeBusy: false, page: null, removed: null, said: '', address: '', seq: 0,
-      live: null, end: null, kind: 'deploy', keep: true, why: '', fresh: false, older: false, recheck: false, pick: 'claude', waitsFor: null, latest: null, move: null, moveN: 0, looked: false, looking: false, lookedAt: 0, onBack: null, codeTimer: null };
+      live: null, end: null, kind: 'deploy', keep: true, mustPaste: false, why: '', fresh: false, older: false, recheck: false, pick: 'claude', waitsFor: null, latest: null, move: null, moveN: 0, looked: false, looking: false, lookedAt: 0, onBack: null, codeTimer: null };
   },
   async load(st, api) {
     const j = await api.get('/api/cloud/status').catch(() => null);
@@ -729,7 +729,7 @@ export const flow = {
   /** Cloudflare refused the token this computer kept, and it is deleted: the steps for a new one, in the same place, with the reason. */
   async askForToken(st, api, out) {
     st.live = st.end = null; st.error = null; cfReset(st); st.why = words(out);
-    st.status = { ...st.status, tokenKept: null };
+    if (!st.mustPaste) st.status = { ...st.status, tokenKept: null };
     const s = await api.get('/api/cloud/status').catch(() => null);
     if (!api.isCurrent(st)) return;
     if (s && s.ok) st.status = s;
@@ -1002,7 +1002,7 @@ export const flow = {
         api.changed({ section: 'connect', item: 'phone', flow: 'phone' });
         api.render(); api.focus('su-title'); return;
       }
-      if (j && (j.keptEnded || j.code === 'cf-none-kept')) { await this.askForToken(st, api, j); return; }
+      if (j && (j.keptEnded || j.code === 'cf-none-kept' || j.code === 'cf-paste-needed')) { st.mustPaste = j.code === 'cf-paste-needed'; await this.askForToken(st, api, j); return; }
       st.error = { simple: j && j.words ? words(j) : 'The Curator did not answer. Nothing was changed.' };
       api.render(); api.focus(own ? 'su-ph-remove-go' : CF_FIELD); return;
     }
@@ -1062,7 +1062,7 @@ export const flow = {
       api.render(); api.focus('su-ph-signout'); return;
     }
     if (a === 'ph-update' || a === 'ph-move') { st.page = 'update'; st.moving = a === 'ph-move'; st.said = ''; st.why = ''; st.older = false; st.error = null; cfReset(st); api.render(); api.focus(kept(st) ? 'su-ph-update-go' : 'su-ph-cf-create'); return; }
-    if (a === 'ph-remove') { st.page = 'remove'; st.moving = false; st.removed = null; st.error = null; st.why = ''; st.older = false; st.code = null; cfReset(st); api.render(); api.focus(kept(st) ? 'su-ph-remove-go' : 'su-ph-cf-create'); return; }
+    if (a === 'ph-remove') { st.page = 'remove'; st.mustPaste = false; st.moving = false; st.removed = null; st.error = null; st.why = ''; st.older = false; st.code = null; cfReset(st); api.render(); api.focus(kept(st) ? 'su-ph-remove-go' : 'su-ph-cf-create'); return; }
     if (a === 'ph-keep') { const from = st.removed ? 'su-title' : st.moving ? 'su-ph-move' : st.page === 'update' ? 'su-ph-update' : 'su-ph-remove'; api.clear(CF_FIELD); cfReset(st); st.live = st.end = null; st.why = ''; st.page = null; st.error = null; api.render(); api.focus(from); return; }
     if (a === 'ph-removed') { api.finish({ section: 'connect', outcome: { kind: 'ready', text: PHONE_WORDS.removed } }); }
   },

@@ -133,6 +133,7 @@ async function fetchImpl(url, init = {}) {
 }
 const deps = { fetchImpl, sleep: async () => {}, git: async () => ({ code: 0, stdout: '', stderr: '' }), backupRepo: async () => H.REPO, backupRunning: async () => false };
 CD.__setCloudDeployForTest(deps);
+const held = () => { const v = CC.readCfToken(CC.readCloudSettings().worker); return v && v.token; };
 const answers = [];
 const say = async (p) => { const r = await p; answers.push(JSON.stringify(r)); return r; };
 const fresh = () => {
@@ -170,7 +171,7 @@ section('§2  one press');
   const up = async () => { fresh(); await CD.deploy({ cfToken: TOKEN, keep: true, domains: ['alpha'] }); cf.calls.length = 0; };
   await up();
   let r = await say(CD.update());
-  ok(r.ok && r.tokenKept === true && CC.readCfToken(CC.readCloudSettings().worker) === TOKEN, 'an update without a paste uses the kept token, which stays', r);
+  ok(r.ok && r.tokenKept === true && held() === TOKEN, 'an update without a paste uses the kept token, which stays', r);
   // Refused, in each way Cloudflare says it: at the first question and later.
   for (const [name, fault, code] of [
     ['deleted at Cloudflare', () => { cf.good.clear(); }, 'cf-token-refused'],
@@ -186,24 +187,24 @@ section('§2  one press');
   for (const [name, fault, code] of [
     ['no internet', () => { cf.fault = () => 'offline'; }, 'offline'], ['Cloudflare busy', () => { cf.fault = (m, p) => (p === '/accounts' ? no(429, 971) : null); }, 'cf-busy'],
     ['Cloudflare down', () => { cf.fault = (m, p) => (p === '/accounts' ? no(503, 1) : null); }, 'cf-down'],
-    ['a refusal that is not Cloudflare’s own (a proxy)', () => { cf.fault = () => new Response('<html>', { status: 403 }); }, 'cf-permission'],
+    ['a refusal that is not Cloudflare’s own (a proxy)', () => { cf.fault = () => new Response('<html>', { status: 403 }); }, 'cf-refused'],
     ['the upload refused for its size', () => { cf.fault = (m) => (m === 'PUT' ? no(413, 10027) : null); }, 'cf-too-large'],
   ]) {
     await up(); fault();
     r = await say(CD.update());
-    ok(r.code === code && !r.keptEnded && !('vague' in r) && CC.readCfToken(CC.readCloudSettings().worker) === TOKEN, `★ ${name}: the token stays`, r);
+    ok(r.code === code && !r.keptEnded && !('vague' in r) && held() === TOKEN, `★ ${name}: the token stays`, r);
   }
   await up(); CC.clearCfToken();
   r = await say(CD.update());
   ok(r.code === 'cf-none-kept' && cf.calls.length === 0, 'none kept: said, and Cloudflare is asked nothing', r);
   cf.good.add(NEWER);
   r = await say(CD.update({ cfToken: NEWER, keep: true }));
-  ok(r.ok && CC.readCfToken(CC.readCloudSettings().worker) === NEWER, 'a pasted one with the tick is kept');
+  ok(r.ok && held() === NEWER, 'a pasted one with the tick is kept');
   r = await say(CD.update({ cfToken: TOKEN, keep: false }));
   ok(r.ok && r.tokenKept === false && !existsSync(FILE), 'pasted without the tick: the older kept one goes too');
-  cf.good.delete(NEWER); CC.keepCfToken({ worker: CC.readCloudSettings().worker, token: TOKEN });
+  cf.good.delete(NEWER); CC.keepCfToken({ worker: CC.readCloudSettings().worker, accountId: ACCOUNT, token: TOKEN });
   r = await say(CD.update({ cfToken: NEWER, keep: true }));
-  ok(r.code === 'cf-token-refused' && !r.keptEnded && CC.readCfToken(CC.readCloudSettings().worker) === TOKEN, 'a pasted one that is refused leaves the kept one alone', r);
+  ok(r.code === 'cf-token-refused' && !r.keptEnded && held() === TOKEN, 'a pasted one that is refused leaves the kept one alone', r);
   writeFileSync(FILE, '{ damaged');
   r = await say(CD.update());
   ok(r.code === 'cf-none-kept' && CD.cloudStatus().tokenKept === null, 'a damaged file is no token; the form asks for one');
@@ -233,6 +234,51 @@ section('§3  the way out');
   writeFileSync(path.join(paths.cloudSettingsDir(DOMAINS), 'ffff01.json'), JSON.stringify({ v: 1, at: new Date(Date.now() + 5000).toISOString(), by: 'ffff01', on: false, worker: w }));
   CD.cloudStatus();
   ok(!existsSync(FILE), 'removed on another computer: the token here goes too');
+  // Removed there and set up again: that computer's record holds only the new server.
+  await up();
+  const elsewhere = path.join(paths.cloudSettingsDir(DOMAINS), 'ffff01.json');
+  writeFileSync(elsewhere, JSON.stringify({ ...CC.readCloudSettings(), address: undefined, by: 'ffff01', worker: 'curator-bbbbbb', at: new Date(Date.now() + 5000).toISOString() }));
+  writeFileSync(path.join(paths.cloudSettingsDir(DOMAINS), 'ffff02.json'), '{ damaged');
+  CD.cloudStatus();
+  ok(existsSync(FILE), 'a settings record that cannot be read: nothing is concluded, the token stays');
+  rmSync(path.join(paths.cloudSettingsDir(DOMAINS), 'ffff02.json'));
+  const st = CD.cloudStatus();
+  ok(!existsSync(FILE) && st.tokenKept === null, '★ the settings name another server: a token no page would show does not stay on the disk');
+  // The synced record names another account: this token is neither aimed there nor lost.
+  await up(); const s0 = CC.readCloudSettings();
+  writeFileSync(elsewhere, JSON.stringify({ ...s0, address: undefined, by: 'ffff01', accountId: 'b'.repeat(32), at: new Date(Date.now() + 5000).toISOString() }));
+  cf.calls.length = 0;
+  for (const what of ['update', 'remove']) { r = await say(CD[what]()); ok(r.code === 'cf-record-moved' && !r.keptEnded && existsSync(FILE) && cf.calls.length === 0, `★ ${what}, a record with another account: refused before Cloudflare is asked, the token stays`, r); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§3b  the press that removes the server comes from this user account');
+{
+  const U = await import('../src/brain/same-user.js').catch(() => ({}));
+  const proc = '  sl  local_address rem_address   st tx rx tr tm retr uid\n   0: 0100007F:0D05 0100007F:D431 01 0:0 0:0 0 1000 0 1\n   1: 0100007F:D431 0100007F:0D05 01 0:0 0:0 0 1001 0 1\n';
+  ok(U.ownerInProc && U.ownerInProc(proc, 0xD431, 0x0D05) === 1001 && U.ownerInProc(proc, 0xD432, 0x0D05) === null, 'Linux: the owner of the CLIENT’s end, never the server’s');
+  ok(U.endInLsof && U.endInLsof('p1\nn127.0.0.1:54321->127.0.0.1:3333\n', 54321, 3333) && !U.endInLsof('p1\nn127.0.0.1:3333->127.0.0.1:54321\n', 54321, 3333) && !U.endInLsof('', 54321, 3333), 'macOS: the client’s end; a connection this account does not own is not in the list');
+  ok(U.fromThisUser && (await U.fromThisUser({ socket: { remotePort: 1, localPort: 2 } }, { platform: 'win32' })) === false, 'Windows: never certain');
+  const express = (await import('express')).default;
+  const cloud = (await import('../src/routes/cloud.js')).default;
+  const app = express(); app.use(express.json());
+  // Another account's program: the same request, on a connection this account does not own.
+  app.use((q, _res, next) => { if (q.get('x-other-account')) Object.defineProperty(q, 'socket', { value: { localPort: q.socket.localPort, remotePort: 1 } }); next(); });
+  app.use('/api/cloud', cloud);
+  const srv = await new Promise((res) => { const x = app.listen(0, '127.0.0.1', () => res(x)); }); const port = srv.address().port;
+  const http = await import('node:http');
+  const post = (body, other) => new Promise((res, rej) => { const q = http.request({ host: '127.0.0.1', port, path: '/api/cloud/remove', method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}`, ...(other ? { 'x-other-account': '1' } : {}) } }, (x) => { let t = ''; x.on('data', (c) => { t += c; }); x.on('end', () => { answers.push(t); res(JSON.parse(t)); }); }); q.on('error', rej); q.end(JSON.stringify(body)); });
+  fresh(); await CD.deploy({ cfToken: TOKEN, keep: true, domains: ['alpha'] }); cf.calls.length = 0;
+  let r = await post({}, true);
+  ok(r.code === 'cf-paste-needed' && cf.scripts.size === 1 && cf.calls.length === 0 && held() === TOKEN, '★ a right Origin from another account of this computer removes nothing: Cloudflare is not asked, the token stays', r);
+  r = await post({ token: TOKEN }, true);
+  ok(r.ok === true && cf.scripts.size === 0, 'who has the token itself can remove, as before', r);
+  if ((process.platform === 'darwin' || process.platform === 'linux') && process.getuid() !== 0) {
+    fresh(); await CD.deploy({ cfToken: TOKEN, keep: true, domains: ['alpha'] });
+    r = await post({}, false);
+    ok(r.ok === true && cf.scripts.size === 0, '★ the person’s own press removes with the kept token, nothing pasted', r);
+  }
+  await new Promise((res) => srv.close(res));
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -253,7 +299,7 @@ section('§4  the address and the sign-ins never change with an update');
     const s = cf.scripts.get(WORKER); s.open = true;
     const secret = CC.makeAdminSecret(WORKER); s.secrets.set(C.secrets.admin, secret); s.secrets.set(C.secrets.githubToken, H.TOKEN);
     CC.writeCloudSettings({ on: true, worker: WORKER, subdomain: 'example', accountId: ACCOUNT, kvId, domains: ['alpha'], deployedVersion: '4', migrationTag: C.migrationTag, deployedAt: '2026-12-21T09:00:00.000Z', adminOn: installId() });
-    CC.keepCfToken({ worker: WORKER, token: TOKEN });
+    CC.keepCfToken({ worker: WORKER, accountId: ACCOUNT, token: TOKEN });
     const theEnv = () => { const x = cf.scripts.get(WORKER); return [x.mod, { ...x.env, ...Object.fromEntries(x.secrets) }]; };
     const app = await (async () => {
       const [mod, env] = theEnv(); const client = await H.registerClient(mod, env);
@@ -301,7 +347,7 @@ const sync = await load('src/brain/sync.js'); const CC = await load('src/brain/c
 sync.__setSyncTestOverrides({ gitDir: path.join(HOME, '.knowledge-git'), configFile: path.join(HOME, '.sync-config.json') });
 (await load('src/brain/cloud-publish.js')).__setServerProbeForTest(async () => true);
 CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'example', accountId: '${ACCOUNT}', domains: ['alpha'] });
-CC.makeAdminSecret('curator-abc123'); CC.keepCfToken({ worker: 'curator-abc123', token: process.env.MARKED });
+CC.makeAdminSecret('curator-abc123'); CC.keepCfToken({ worker: 'curator-abc123', accountId: '${ACCOUNT}', token: process.env.MARKED });
 const out = {};
 await sync.setup(REMOTE, 't', 'push');
 (await import('node:fs')).appendFileSync(path.join(ALL, 'alpha', 'wiki', 'entities', 'tern.md'), 'More.\\n');
@@ -331,10 +377,10 @@ console.log('\\u0001' + JSON.stringify(out)); process.exit(0);
   ok(/curator-cloud/.test(line ? rgit('branch', '--list') : ''), '(control) the phone’s copy was sent', out.copy);
   for (const [p, [status, text]] of Object.entries(out.pages || {})) ok(status === 200 && !text.includes(TOKEN), `the answer of ${p} does not hold it`, [status, text.slice(0, 200)]);
   ok(/"tokenKept":\{"since"/.test((out.pages || {})['/api/cloud/status'] && out.pages['/api/cloud/status'][1]), '(control) while a token is kept', out.pages);
-  const held = [];
-  const walk = (d) => { for (const n of readdirSync(d)) { const p = path.join(d, n); if (statSync(p).isDirectory()) walk(p); else if (readFileSync(p).includes(TOKEN)) held.push(path.relative(TMP, p)); } };
+  const holders = [];
+  const walk = (d) => { for (const n of readdirSync(d)) { const p = path.join(d, n); if (statSync(p).isDirectory()) walk(p); else if (readFileSync(p).includes(TOKEN)) holders.push(path.relative(TMP, p)); } };
   walk(TMP);
-  ok(held.length === 1 && held[0] === path.join('one-folder', path.basename(FILE)), '★ of every file under the test folder (settings, logs, git, user data) only its own holds it', held);
+  ok(holders.length === 1 && holders[0] === path.join('one-folder', path.basename(FILE)), '★ of every file under the test folder (settings, logs, git, user data) only its own holds it', holders);
   ok(!(String(r.stdout) + String(r.stderr) + printed.join('')).includes(TOKEN) && !answers.some((a) => a.includes(TOKEN) || a.includes(NEWER)), 'nothing printed and no answer holds it');
   ok(!cf.calls.some((c) => c.url.includes(TOKEN) || c.body.includes(TOKEN)), 'no address and no body sent to Cloudflare holds it (the header does)');
 }

@@ -719,6 +719,11 @@ section('§4d an update in one press; the tick; the way out; a token that Cloudf
   ok(w.sent.length === 0 && h.includes('will be deleted') && !h.includes('su-ph-cf-token') && h.includes('id="su-ph-remove-go"') && w.at === 'su-ph-remove-go' && clean(h), 'Remove: asks first, with nothing to paste');
   p = PF.flow.press('ph-remove-go', el(), w.st, w.api); await wait(10);
   ok(JSON.stringify(w.sent[0]) === '["/api/cloud/remove",{}]', 'one press'); w.answer({ ok: true, effects: [] }); await p;
+  w = world(); await PF.flow.press('ph-remove', el(), w.st, w.api); p = PF.flow.press('ph-remove-go', el(), w.st, w.api); await wait(10);
+  w.answer({ ok: false, code: 'cf-paste-needed', words: CD.CF_WORDS['cf-paste-needed'][0], fix: CD.CF_WORDS['cf-paste-needed'][1] }); await p; h = w.html();
+  ok(h.includes('from your own user account') && h.includes('id="su-ph-cf-token"') && !h.includes(PF.PHONE_WORDS.removeWhy) && w.at === 'su-ph-cf-create' && clean(h), 'not certain who pressed: the paste steps in the same place, the reason first', h.slice(0, 600));
+  await PF.flow.press('ph-keep', el(), w.st, w.api);
+  ok(w.html().includes('id="su-ph-forget"'), 'and the token is still kept');
   w = world({ updateAvailable: false }); w.st.check = { ok: false, code: 'no-admin', words: CD.CF_WORDS['no-admin'][0], fix: CD.CF_WORDS['no-admin'][1] };
   await PF.flow.press('ph-move', el(), w.st, w.api); h = w.html();
   ok(h.includes('signed-in apps stay signed in') && !h.includes('su-ph-cf-token') && h.includes('>Show codes here<') && clean(h), 'Show codes here: says what it does, one press');

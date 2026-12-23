@@ -14,7 +14,7 @@
  * An answer about the person's own domain is byte-identical to before.
  * Applied at the one dispatch (mcp/tools/index.js), so no tool can forget it.
  * Every tool stands in exactly one of the two lists below
- * (scripts/test-mcp-shared-label.js).
+ * (scripts/test-edges-v4240.js §3).
  * Nothing here writes to stdout.
  */
 import { isValidDomain } from './util.js';
