@@ -139,7 +139,6 @@ import { CHANGED } from '../shared/changed.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { routeOf } from '../shared/route.js';
-import { isPro } from '../shared/pro.js';
 import { runsInWords } from '../shared/harness-pick.js';
 import { cachedCatalogue, loadCatalogue } from './harness-catalogue.js';
 // ── THE PROJECTS PAGE (phase 2, 2026-11-27) ─────────────────────────────────
