@@ -15,7 +15,7 @@ export const STOPS = Object.freeze(['Planned', 'Built', 'Checked', 'Merged']);
 /** So many open tasks of a project and so many rows stand on the page; the rest is one press away. */
 export const TASKS_SHOWN = 4;
 export const ROWS_SHOWN = 4;
-/** In use now: heard of within this time (brain/in-use.js IN_USE_NOW_MS, the word Home uses). */
+/** In use now: heard of on THIS computer within this time (brain/in-use.js IN_USE_NOW_MS, Home's word and Home's rule). */
 export const NOW_MS = 10 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -44,7 +44,7 @@ export function lineOf(t, p, o) {
   const reviewer = agentAt(t.review, t.reviewAgent) || (t.offeredReview ? whoOf(t.offeredReview.name) : null);
   const merger = t.merge === 'you' ? (p.team && str(t.waitsFor) ? whoOf(t.waitsFor) : YOU) : planner;
   const heard = (agent) => { const r = row(agent); return r ? ms(r.lastSaved) : 0; };
-  const inUse = (agent) => { const r = row(agent); return !!r && (now - heard(agent) <= NOW_MS || (r.here && busy.has(r.harness))); };
+  const inUse = (agent) => { const r = row(agent); return !!r && r.here === true && (now - heard(agent) <= NOW_MS || busy.has(r.harness)); };
   const mine = (person) => !p.team || !person || person.here === true;
   const pr = t.pr && str(t.pr.label);
   const finished = isFinished(t);

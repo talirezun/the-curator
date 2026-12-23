@@ -70,6 +70,7 @@ p.ap-share svg { color: var(--st-done); }
 .ap-task.is-at-3 .ap-rail i { transform: scaleX(1); }
 .ap-task.is-set .ap-car, .ap-task.is-set .ap-rail i { transition: none; }
 .ap-tok { position: absolute; left: -13px; top: 0; display: grid; place-items: center; width: 26px; height: 26px; box-sizing: border-box; border: 1.5px solid var(--text-3); border-radius: 8px; background: var(--surface-raised); color: var(--text-2); box-shadow: 0 0 0 4px var(--surface); transition: background var(--t-layout), border-color var(--t-layout), color var(--t-layout); }
+.ap-tok .kit-mk-shape { color: inherit; }
 .ap-task:hover .ap-tok { box-shadow: 0 0 0 4px var(--surface-hover); }
 .ap-tok.is-wait { border-color: var(--accent); color: var(--accent-text); }
 .ap-tok.is-go { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); }

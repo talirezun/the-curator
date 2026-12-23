@@ -84,7 +84,8 @@ try {
   ok(long.length <= 221 && /…$/.test(long) && !/[\s,]…$/.test(long), 'a long step ends at a word', long);
   ok(d.rows.find((r) => r.project === 'spring-fair').hands.length === 1, 'a project older than the history still names who had it', d.rows.find((r) => r.project === 'spring-fair'));
   ok(A.handsOf([{ agent: { id: null, name: '' }, computer: { key: 'a', name: 'A' } }, { agent: { id: 'codex', name: 'Codex' }, computer: { key: 'a', name: 'A' } }]).length === 1, 'a save that names nobody is no change of hands');
-  ok(A.namedClaude([{ saves: [{ at: 2, agent: { id: 'claude-code', name: 'Claude app' }, computer: { name: 'A' } }] }])([{ id: 'claude-code', name: 'Claude', computer: 'A' }, { id: 'claude-code', name: 'Claude', computer: 'B' }]).map((h) => h.name).join() === 'Claude app,Claude', 'an old save that says only “Claude” is the Claude known on that computer, and no other');
+  ok(A.handsOf([{ agent: { id: 'codex', name: 'Codex' }, computer: { key: 'a', name: 'A' } }, { agent: { id: 'codex', name: 'Codex' }, computer: { key: 'b', name: 'B' } }]).length === 2, 'the same agent on another computer is another hand');
+  ok(A.namedClaude([{ saves: [{ at: 2, agent: { id: 'claude-code', name: 'Claude app' }, computer: { name: 'A' } }] }])([{ id: 'claude-code', name: 'Claude', computer: 'A' }, { id: 'claude-code', name: 'Claude', computer: 'B' }, { id: 'codex', name: 'Codex', computer: 'A' }]).map((h) => h.name).join() === 'Claude app,Claude,Codex', 'an old save that says only “Claude” is the Claude known on that computer, and no other');
   ok((await A.allProjects({ since: now - 10 * H }, now + 1000)).rows.find((r) => r.project === 'engine-sim').saves === 1, 'new saves are counted from the last look');
   ok(d.presence.here.some((x) => x.id === 'claude-code' && x.at), 'an agent that only saved here (no log of its calls) is heard of by its save', d.presence.here);
   ok(!JSON.stringify(d).includes('It opens.') && !JSON.stringify(d).includes('Things stand well'), 'no goal and no handoff text travels with it');
@@ -109,6 +110,10 @@ try {
   ok(L['T-001'].say === '“May I test on Thursday?”' && L['T-003'].say === 'After T-001.', 'the question in the agent’s words; what a task comes after', [L['T-001'].say, L['T-003'].say]);
   ok(L['T-008'].copy && L['T-008'].say === 'Type “continue” in Antigravity on Travel MacBook.' && L['T-004'].copy && /#41 waits to be checked\. Type “continue” in Claude.* on Studio Mac\./.test(L['T-004'].say), 'who waits for whom, and what to do about it', [L['T-008'].say, L['T-004'].say]);
   ok(/^Claude/.test(L['T-002'].stops[1].name) && L['T-002'].stops[1].place === 'Studio Mac', 'a task under an old save name stands with its real agent', L['T-002'].stops[1]);
+  ok(L['T-002'].say === 'Last heard of Claude 1 day ago.', 'and is heard of by that agent’s newest save, under whatever name', L['T-002'].say);
+  const fresh = JSON.parse(JSON.stringify(d)); for (const a of fresh.plans[0].agents) a.lastSaved = new Date(now).toISOString(); fresh.plans[0].tasks[7].state = 'in-progress';
+  const F = Object.fromEntries(model(fresh).plans[0].all.map((l) => [l.id, l]));
+  ok(F['T-002'].live && /is in use now/.test(F['T-002'].say) && !F['T-008'].live && /^Last heard of Antigravity/.test(F['T-008'].say), 'in use now is said of this computer only, as on Home', [F['T-002'].say, F['T-008'].say]);
   ok(L['T-006'].stops[3].you === true && L['T-008'].stops[2] === null, 'you merge; no check asked is said as such');
   ok(m.plans[0].lines.length === M.TASKS_SHOWN && m.plans[0].left === 2 && ['T-001', 'T-006'].every((id) => m.plans[0].lines.some((l) => l.id === id)), 'four lines; what needs you is never among those left out', m.plans[0].lines.map((l) => l.id));
   ok(m.plans[0].lines.map((l) => l.id).join() === [...m.plans[0].lines].map((l) => l.id).sort().join(), 'the lines keep the plan’s order');
