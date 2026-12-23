@@ -55,8 +55,6 @@ Once enabled, the full Shared Brain page shows two cards:
 - **I have an invite code** — *From my group, team, or research group.* — `[Join →]` button
 - **I'm starting a new Shared Brain** — *Set one up for my group or team.* — `[Set up →]` button
 
-![The retired Shared Brain page, enabled but with nothing connected. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The sidebar reads Shared Brain with a beta pill over 'No Shared Brains connected yet.' The main column reads YOUR TEAM'S BRAIN over the title Shared Brain and offers two cards side by side: 'I have an invite code — From my group, team, or research group.' with a filled Join button, and 'I'm starting a new Shared Brain — Set one up for my group or team.' with an outlined Set up button.](images/curator-shared-brain.png)
-
 You only do this once per computer. The setting is remembered in `.curator-config.json`.
 
 ---

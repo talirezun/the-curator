@@ -2703,9 +2703,9 @@ Your choice stays until you change it.
 <a id="the-page-head--domain-title--save-to-wiki"></a><a id="the-composer--domain-project-length-model"></a>
 The sidebar with your conversations, the head with **Save ▾**, the conversation itself, and the question box.
 
-![The Curator's Ask view in an older version, on the demo domain Early Computing: the list of conversations at the left, the question What linked the Analytical Engine to the stored-program computer, its answer with numbered citations, the cited pages under it, and the question box at the foot.](images/curator-chat.png)
+![The Ask page on an invented demo domain, Early Computing: the list of conversations at the left, one question and its answer with numbered citations, the cited pages as numbered chips, then Copy, Ask again, Show on the map, What it read and the cost, and under them the question box with the domain, Options and Ask with its price.](images/curator-chat.png)
 
-*This picture is from before v4.5.0 and shows an old screen: today the model, length and project are under **Options**, and the cited pages are numbered chips.*
+*The Ask page, on invented demo data.*
 
 #### One conversation list, across every domain
 

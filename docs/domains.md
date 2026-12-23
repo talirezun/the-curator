@@ -47,12 +47,11 @@ The easiest way to create, rename, or delete a domain is from within the app —
 
 Opening a domain shows one page with three tabs, **Add** (where sources go in), **Pages** (every page, opening in the reader) and **Health**, the button
 **Ask ‹domain›** and a **···** menu (**Rename…**, **Projects…**, **New project…**, **Shared Brain…**, **Delete…**).
-[user-guide §10](user-guide.md#10-manage-your-domains) has the page in full. The
-screenshot below predates the tabs:
+[user-guide §10](user-guide.md#10-manage-your-domains) has the page in full.
 
-![The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow 'not checked' health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Add — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace.](images/curator-domains.png)
+![Your brain on invented demo data: the list of domains at the left, and the domain Archive open on its Pages tab, with what it holds, a search box, filters, Rows or Table, and one row per page.](images/curator-your-brain.png)
 
-*Shown on the synthetic demo workspace, before v4.4.0's tabs; `node scripts/screenshots.mjs` regenerates it.*
+*A domain's Pages tab, on invented demo data.*
 
 > **Already have a knowledge folder?** Don't create a domain — **point the app at the folder you already have.** The Domains sidebar carries **Use existing folder** in every state of the view, and the empty-state card carries it too. **Pick the folder that CONTAINS your domains, not one of the domains** — the difference, and why an empty list cannot tell you which mistake you made, is in [user-guide.md § Pick the folder that CONTAINS your domains](user-guide.md#pick-the-folder-that-contains-your-domains).
 

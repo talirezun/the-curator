@@ -259,9 +259,9 @@ wiki already is**, not on the document — because the prompt carries the existi
 the model can link into them. The same short note measured tens of times more expensive against
 a mature wiki than an empty one. That is what the estimate explains rather than hides:
 
-![The Add tab of the Early Computing demo domain with a two-file batch staged. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The section heads 'Batch add — 2 files' over '1.5 KB total · Gemini · Flash Lite 2.5', a Domain picker, a dashed drop zone reading Drop more files here, and WILL BE INGESTED (LARGEST FIRST) listing manchester-baby.md (875 B) and the-z3.md (615 B), each with a remove cross. A card reads Estimated cost ≈$0.0019, sized against this wiki's real page list, and Estimated tokens 5,192 in / 3,334 out · 2 AI calls, with the line 'Runs on Flash Lite 2.5 · ≈9k tokens · ≈$0.0019 · Change model' and a 'How this range was worked out' info mark. Under it an optional Budget cap field reading No cap, an unticked 'Overwrite existing pages for files already added' box, and three buttons: a violet-tinted Start batch, Add more files and Clear all.](images/curator-ingest.png)
+![The Add tab of an invented demo domain, Archive: the box to drop sources on with Choose files, and under it the AI model with what a typical article costs and a Change link.](images/curator-ingest.png)
 
-*The INGEST section of a domain page with a batch staged; the same panel is also a full-page view. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
+*The Add tab of a domain, before a file is staged, on invented demo data.*
 
 ### 4.2 The wiki and its graph
 
@@ -320,9 +320,9 @@ thinking animation it cannot substantiate.
 **Reach for it when** the answer needs several sources at once: *"how does X relate to Y?"*,
 *"what do I already know about Z?"*, *"which of these sources disagree?"*
 
-![The Curator's Ask view, showing the synthetic Early Computing demo domain. Down the left, the icon rail — Ask (selected), Domains, Context, with the theme toggle, Backup and Settings at the foot. Beside it the Ask list: a filled New conversation button, a Filter conversations box, an All domains filter reading 5 conversations and a Select button, then rows grouped TODAY, YESTERDAY, PREVIOUS 7 DAYS and EARLIER — each row a domain colour dot, the question, a message count, a live age (4 min ago, 3 hr ago, 1 day ago, 3 days ago, 1 week ago), the domain name (Early Computing, or Night Sky in a second colour) and a trash icon; the newest row is selected. The main column opens with the eyebrow ASK YOUR WIKI over the conversation's title, What linked the Analytical Engine to the stored-program computer?, an info mark, a Compile to Wiki button, and the facts line Early Computing · 23 pages · 1 question · 1 answer · started 6 min ago. The question sits in a bubble labelled YOU; the answer is labelled THE CURATOR · Flash Lite 2.5 · $0.0020 and renders headings, a blockquote attributed to Ada Lovelace, a numbered list and small numbered citation markers 1 to 5 in the text. Below it, SOURCES · 5 PAGES lists the cited pages as numbered chips coloured by page type — 1 Analytical Engine, 2 Punched Card, 3 ENIAC, 4 Turing Computer (entities and concepts), 5 First Draft of a Report on the EDVAC (a summary) — with an entity / concept / summary key and an Ask again with another model button. The composer at the foot reads Ask a follow-up in Early Computing… with pills for the domain (Early Computing), Project (No project), Length (Balanced) and the model (Gemini default), each value shown whole, and the note cost varies with response length.](images/curator-chat.png)
+![The Ask page on an invented demo domain, Early Computing: the list of conversations at the left, one question and its answer with numbered citations, the cited pages as numbered chips, then Copy, Ask again, Show on the map, What it read and the cost, and under them the question box with the domain, Options and Ask with its price.](images/curator-chat.png)
 
-*Shown on a synthetic demo domain; `node scripts/screenshots.mjs` regenerates it.*
+*Ask, on invented demo data.*
 
 ### 4.4 Compiling a conversation into the wiki
 
@@ -537,7 +537,7 @@ model, **All models** (the whole catalogue with live filter counts, price bands,
 *worth testing for this job* shortlist that is a filter with a sentence attached and never a
 ranking), the model lists, the nine-run test, and the spending-limit fields. It is the same for everyone.
 
-![Settings → Providers & keys on an install with no key yet (before v4.6.0; now Settings › AI model & keys). Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers & keys (selected), Brain, MCP server, Health & scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers & keys. Step 1, Connect a provider: 'Start here. One key per provider — connect as many as you like.', then three rows — Gemini (Google), Anthropic and OpenRouter ('One key onto many vendors') — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this computer. Step 2, Your AI model: 'Every AI job runs on this one model…' over a dashed card reading 'Nothing builds your knowledge yet. Connect a provider above…', and a closed Used by row (6 jobs). Step 3, Ask, reads 'No models are available to Ask yet.'](images/curator-providers-keys.png)
+![Settings, the AI model and keys tab, with invented data: your AI model with its price, what an answer in Ask costs, one row per provider (Gemini connected), Verify AI connection, and the closed fold All models and spending limits.](images/curator-providers-keys.png)
 
 **Two jobs, not one setting.** This is the organising idea.
 
@@ -1323,11 +1323,8 @@ features.
 ## A look inside
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="images/curator-chat-dark.png">
-    <img src="images/curator-chat.png" alt="The Curator's Chat view, showing the synthetic Early Computing demo domain. Down the left, the icon rail — Chat (selected), Domains, Context, with the theme toggle, Sync and Settings at the foot. Beside it the Chat list: a filled New chat button, a Filter conversations box, an All domains filter reading 5 conversations and a Select button, then rows grouped TODAY, YESTERDAY, PREVIOUS 7 DAYS and EARLIER — each row a domain colour dot, the question, a message count, a live age (4 min ago, 3 hr ago, 1 day ago, 3 days ago, 1 week ago), the domain name (Early Computing, or Night Sky in a second colour) and a trash icon; the newest row is selected. The main column opens with the eyebrow ASK YOUR WIKI over the conversation's title, What linked the Analytical Engine to the stored-program computer?, an info mark, a Compile to Wiki button, and the facts line Early Computing · 23 pages · 1 question · 1 answer · started 6 min ago. The question sits in a bubble labelled YOU; the answer is labelled THE CURATOR · Flash Lite 2.5 · $0.0020 and renders headings, a blockquote attributed to Ada Lovelace, a numbered list and small numbered citation markers 1 to 5 in the text. Below it, SOURCES · 5 PAGES lists the cited pages as numbered chips coloured by page type — 1 Analytical Engine, 2 Punched Card, 3 ENIAC, 4 Turing Machine (entities and concepts), 5 First Draft of a Report on the EDVAC (a summary) — with an entity / concept / summary key and an Ask again with another model button. The composer at the foot reads Ask a follow-up in Early Computing… with pills for the domain (Early Computing), Project (No project), Length (Balanced) and the model (Gemini default), each value shown whole, and the note cost varies with response length." width="800">
-  </picture><br>
-  <em>Ask across one domain's wiki: every answer cites the pages it was built from, as numbered markers plus one Sources list, and the domain, project, length and model are composer pills. Every screenshot on this page is taken on a synthetic demo workspace — <code>page scripts/screenshots.mjs</code> regenerates them.</em>
+  <img src="images/curator-chat.png" alt="The Ask page on an invented demo domain, Early Computing: the list of conversations at the left, one question and its answer with numbered citations, the cited pages as numbered chips, then Copy, Ask again, Show on the map, What it read and the cost, and under them the question box with the domain, Options and Ask with its price."><br>
+  <em>Ask across one domain's wiki: every answer cites the pages it was built from, as numbered markers and page chips. The screenshots on this page show invented demo data.</em>
 </p>
 
 ---
@@ -1383,8 +1380,8 @@ use publication dates, recorded only when a source states them. [Plan, then read
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="images/curator-domains-dark.png">
-    <img src="images/curator-domains.png" alt="The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow &#x27;not checked&#x27; health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Ingest — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace." width="800">
+    <source media="(prefers-color-scheme: dark)" srcset="images/curator-your-brain-dark.png">
+    <img src="images/curator-your-brain.png" alt="Your brain on invented demo data: the list of domains at the left, and the domain Archive with its Add, Pages and Health tabs open on Pages: what it holds, a search box, filters for the kinds of page, Rows or Table, and one row per page.">
   </picture><br>
   <em>One domain is one compounding wiki: the counts, then Add, then the pages themselves — every page a file on disk you can open in any editor.</em>
 </p>
@@ -1511,9 +1508,9 @@ for your project, to paste into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or your Cu
 
 <p align="center">
   <picture>
-    <img src="images/curator-projects-page.png" alt="The Projects page as it was in release 6.1 (this picture predates the round-3 tabs Next session, Agent harnesses and What they read): the sentence Claude Code resumes from Claude Code&#x27;s note, 8 min ago, on this Mac — Antigravity won&#x27;t until one step from you; the relay — every save of the week on one line per computer, with a dashed next node and a save under another name on its own row under the line; who resumes from it (Claude Code Resumes, Antigravity Needs you); the amber Needs you band with one fix per row; the tabs Now, Agent harnesses and Starting kit; and the latest note in two columns." width="800">
+    <img src="images/curator-projects-page.png" alt="The page of an invented demo project, exhibit-site: what needs you, who builds what, the last handoff, what the agents know at the start, and which agent can continue here.">
   </picture><br>
-  <em>Layer 3, on disk: which project, which handoff, which tool on which computer, and how long ago an agent last wrote it down — here two tools, Claude Code and Antigravity, working one project.</em>
+  <em>Layer 3, in the app: one page per project, with what needs you, who builds what and where the last agent stopped. Invented demo data.</em>
 </p>
 
 ### Shared Brain — shared wikis (opt-in)
