@@ -931,7 +931,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
       person: person(offerTo.person), number: offerTo.offer, toYou: offerTo.person === me && !(rec.orchestrates && rec.orchestrates.offer === offerTo.offer),
       declined: offerTo.person === me ? !!(rec.orchestrates && rec.orchestrates.offer === offerTo.offer && rec.orchestrates.answer === 'declined') : (meOf.get(offerTo.person) || {}).declined === offerTo.offer,
     } : null,
-    people: [...people.values()].filter((p) => p.id === me || p.id === ownerId || meOf.has(p.id)),
+    people: [...people.values()].filter((p) => p.id === me || p.id === ownerId || meOf.has(p.id) || p.state === 'removed'),
     held,
     spec: plan ? {
       present: true, version: plan.version, saved: plan.saved, title: oneLine(texts.title, 200, clean), goal: texts.goal, decisions: texts.decisions,

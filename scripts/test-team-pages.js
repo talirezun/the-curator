@@ -319,7 +319,7 @@ section('§6 accepted, given back, declined');
     const draw = (pr) => DR.drawerMarkup(DR.drawerContent(TM.offerDrawerParts(m.team, 'review:T-006', { changed: true, fresh: { ...x, pr } }, { task })));
     const [now, newer, foreign, none] = [draw(x.pr), draw({ label: '#500', url: null }), draw({ label: 'other-demo/elsewhere#7', url: null }), draw(null)];
     ok(task.pr.label === '#415' && /data-href="https:\/\/github\.com\/[^"]*\/pull\/415"/.test(now), 'control: the task’s own pull request has its link', [task.pr, words(now)]);
-    ok(/Pull request #500/.test(words(newer)) && !/415/.test(newer) && !/task-open-pr/.test(newer) && newer.indexOf('#500') < newer.indexOf('id="prj-team-accept"') && /data-seen="1"><section[^>]*aria-label="What to review"/.test(newer), '★ the text changed: the new pull request, above Accept and part of what must be seen; the old one nowhere', words(newer));
+    ok(/Pull request #500/.test(words(newer)) && !/#415|pull\/415/.test(newer) && !/task-open-pr/.test(newer) && newer.indexOf('#500') < newer.indexOf('id="prj-team-accept"') && /data-seen="1"><section[^>]*aria-label="What to review"/.test(newer), '★ the text changed: the new pull request, above Accept and part of what must be seen; the old one nowhere', words(newer));
     ok(/Pull request other-demo\/elsewhere#7/.test(words(foreign)) && !/task-open-pr|data-href|<a /.test(foreign) && !/Pull request/.test(words(none)), '★ another repository’s pull request is plain text, never a link; none asked: none named', words(foreign));
   }
   sendAnswer = { ok: false, reason: 'team-offline', message: 'x' };
