@@ -219,6 +219,15 @@ export function aiActionDisabledAttrs(runsOn, lineId) {
   return ' disabled aria-disabled="true"' + (id ? ' aria-describedby="' + id + '"' : '');
 }
 
+/** Heard by a page that shows a price: the model that builds was changed from one of its doors. */
+export const MODEL_PICKED = 'curator:model-picked';
+async function openBuildChooser(btn) {
+  const [app, m] = await Promise.all([import('../app.js'), import('./model-chooser.js')]);
+  if (!btn.id) btn.id = 'ai-run-door-' + Math.random().toString(36).slice(2, 8);
+  m.openModelChooser({ app, job: 'build', token: app.currentMountToken(), returnFocusTo: btn.id,
+    onPick: (row) => document.dispatchEvent(new CustomEvent(MODEL_PICKED, { detail: { provider: row.provider, id: row.id } })) });
+}
+
 const _wired = new WeakSet();
 
 /**
@@ -242,6 +251,9 @@ export function wireAiRunDoors(root, deps) {
     if (!btn) return;
     if (typeof e.preventDefault === 'function') e.preventDefault();
     const want = btn.getAttribute && btn.getAttribute('data-ai-run-door');
+    // v4.24.0: "Change model" opens the one list of models right here (shared/model-chooser.js).
+    // Over a dialog there is no room for a panel, so there it is still the page's door.
+    if (want === 'model' && typeof document !== 'undefined' && document.getElementById('reader-root') && btn.closest('#view-root')) { openBuildChooser(btn); return; }
     d.requestSettingsSection(DOOR_SECTIONS.has(want) ? want : 'providers');
     d.navigate('settings');
   });

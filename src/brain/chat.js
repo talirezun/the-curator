@@ -3395,6 +3395,12 @@ async function loadTurn(domain, conversationId, userMessage, opts = {}) {
       ? await readConversation(domain, conversationId)
       : readEphemeral(domain, conversationId);
   }
+  // v4.24.0 "Try once": the same question for another model, from the same place: the conversation as it
+  // stood BEFORE that question. A copy, because nothing of it is kept (sendMessage).
+  if (opts.tryOnce === true && conversation) {
+    const at = conversation.messages.findLastIndex((m) => m && m.role === 'user' && m.content === userMessage);
+    conversation = { ...conversation, messages: at >= 0 ? conversation.messages.slice(0, at) : conversation.messages.slice() };
+  }
 
   if (!conversation) {
     isNew = true;
@@ -3968,7 +3974,8 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   conversation.updatedAt = new Date().toISOString();
   // The write runs inside the conversation's lock and takes `views` from disk,
   // so a view saved while the model was answering is kept (CN-26.2).
-  if (persist) {
+  if (opts.tryOnce === true) { /* tried once: nothing is kept */ }
+  else if (persist) {
     await withConversationLock(domain, conversation.id, async () => {
       let onDisk = null;
       try { onDisk = await readConversation(domain, conversation.id); } catch { onDisk = null; }
@@ -4006,7 +4013,8 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     // rather than inferring persistence from the domain name. False means the
     // thread lives only in this server process — see the ephemeral-store
     // comment above for why that is the behaviour rather than a refusal.
-    persisted: persist,
+    persisted: persist && opts.tryOnce !== true,
+    ...(opts.tryOnce === true ? { triedOnce: true } : {}),
     provider: chatProvider,   // null → global active provider was used
     // The model that ANSWERED — measured, never the request. Differs from
     // opts.model whenever the allow-list refused it or a fallback rung served

@@ -22,6 +22,7 @@ import { currentResult, buildFailure, roundOf } from './model-results.js';
 import { APP_CONTEXT_FLOOR_BUILD_TOKENS } from './openrouter-eligibility.js';
 import { typicalAnswerRange } from '../public/next/views/chat/model.js';
 import { answerCostUsd } from '../public/next/shared/answer-price.js';
+import { centsUp, moneyWords } from '../public/next/shared/format-usd.js';
 import { getApiKeys, getSelectedModel, getActiveProvider } from './config.js';
 
 export const PROVIDERS = Object.freeze(['gemini', 'anthropic', 'openrouter']);
@@ -43,6 +44,7 @@ const GOOD = Object.freeze({
   build: ['claude-haiku-5-5', 'gemini-3.5-flash-lite', 'upstage/solar-pro4', 'z-ai/glm-5.3-flash'],
 });
 
+export { centsUp, moneyWords };
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export function dayWords(iso, nowMs = Date.now()) {
@@ -50,16 +52,6 @@ export function dayWords(iso, nowMs = Date.now()) {
   if (!m) return '';
   const far = Math.abs(Date.parse(m[0] + 'T00:00:00Z') - nowMs) > 300 * DAY;
   return Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + (far ? ' ' + m[1] : '');
-}
-
-/** "up to 5 ¢" is never below the figure behind it: whole cents, rounded UP. */
-export function centsUp(usd) {
-  if (!isNum(usd) || usd < 0) return null;
-  return Math.max(1, Math.ceil(Math.round(usd * 1e6) / 1e4));
-}
-export function moneyWords(usd) {
-  const c = centsUp(usd);
-  return c === null ? '' : (c < 100 ? c + ' ¢' : '$' + (c / 100).toFixed(2));
 }
 
 /** { label, maker, via }: "Z.ai: GLM 5.3 Flash" is the name GLM 5.3 Flash by Z.ai, through OpenRouter. */
