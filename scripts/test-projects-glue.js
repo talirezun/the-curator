@@ -393,6 +393,12 @@ section('§10 v4.23.0 (picture 3) — an agent that waits for the person marks i
   ok(w.prjRowState(other).word === 'Needs you' && w.prjRowState(p).word === 'Folder not set', 'another project: GET /api/needs says so');
 }
 
+section('§11 v4.23.0 — before the first save the folder is a quiet line too, never a counted need');
+{
+  const m = glue(payload('folder-not-set'), NOREAD).api.prjNowModel(NOREAD);
+  ok(!!m.rail && !!m.folderQuiet && m.folderQuiet.rawId === 'folder' && !m.needs.some((n) => n.rawId === 'folder'), 'the three steps, the quiet line with its door, and no need of it', JSON.stringify(m.needs.map((n) => n.id)));
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

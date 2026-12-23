@@ -3039,10 +3039,11 @@ function prjNowModel(read) {
   const cant = new Set(m.red.map((x) => x.tool));
   if (cant.size) m.needs = m.needs.filter((n) => !(n.tool && cant.has(n.tool) && classOfNeed(n, prjReasonWord(n, data)) === 'connect'));
   if (s && s.error && !data) m.notices.push({ tone: 'info', title: 'Could not check this ' + word + '.', line: String(s.error) });
-  if (!scopes.length) { m.rail = prjFirstRail(data); return m; }
-  // Owner Q2: once something was saved, "Folder not set" is a quiet line, not a need: out of the list and out of the count, its door stays.
+  // Owner Q2: "Folder not set" is a quiet line, never a need: out of the list and out of the count, its door stays. Before the
+  // first save too, or the page counts a need that Setup, Home and the list do not.
   m.folderQuiet = m.needs.find((n) => n && n.rawId === 'folder') || null;
   if (m.folderQuiet) m.needs = m.needs.filter((n) => n !== m.folderQuiet);
+  if (!scopes.length) { m.rail = prjFirstRail(data); return m; }
   if (nd && nd.current && !nd.current.present) m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this name on this computer yet.' });
   else if (state.nowFailed && state.nowFailed.key === activeKey()) m.notices.push({ tone: 'error', title: 'The newest handoff could not be read.', line: state.nowFailed.error });
   m.last = newest ? prjLast(newest, nd, cur) : null;
