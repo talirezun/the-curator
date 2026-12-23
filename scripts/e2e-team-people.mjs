@@ -383,9 +383,10 @@ try {
     step('Ana’s agent plans again', !!await sees(a, (x) => x.team.planner && x.team.planner.here));
     const r = await a.agent.plan(spec({ by10: `claude-code/${a.machine}`, s11: 'canceled', by11: `claude-code/${a.machine}`, n9: 'Use the rule of the kit, and show the carry in blue.', more: `- [ ] T-012 Check the numbers | status: todo | by: claude-code/${a.machine}\n` + '- [ ] T-013 Print the plate | status: todo | by: @ben-demo | note: On plain paper.\n' }));
     step('and writes new tasks', r.ok === true, r);
-    await TC.visit(page, W, a, 'home');
-    const asOf = await page.evaluate(() => [...document.querySelectorAll('[data-person]')].map((n) => n.textContent.replace(/\s+/g, ' ')).join(' | '));
-    step('Home says how old Ben’s part is', /Ben Ito/.test(asOf) && /(7 days|1 week|a week) ago/.test(asOf), asOf);
+    // v4.23.0: Home no longer draws who works where; a person's part stands on the project's board.
+    await TC.visitProject(page, W, a);
+    const asOf = await page.evaluate(() => [...document.querySelectorAll('[id^="prj-person-"]')].map((n) => (n.closest('tr, li, .prj-person') || n).textContent.replace(/\s+/g, ' ')).join(' | '));
+    step('the project says how old Ben’s part is', /Ben Ito/.test(asOf) && /(7 days|1 week|a week) ago/.test(asOf), asOf);
     await snap('12-a-week-later');
     await delay(70_000);
     await W.start(ben);
