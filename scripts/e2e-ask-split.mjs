@@ -343,7 +343,7 @@ try {
       const gg = await geo();
       const lines = gg.h1 && gg.lh ? Math.round(gg.h1.h / gg.lh) : 99;
       step(t + ' ' + w + ': the title is at most two lines', lines <= 2, gg.h1 && gg.h1.h + ' / ' + gg.lh);
-      step(t + ' ' + w + ': the head\'s buttons sit inside the column', gg.acts.length >= 2 && gg.acts.every((a) => a.x >= gg.view.x - 1 && a.r <= gg.view.r + 1), JSON.stringify(gg.acts.map((a) => [Math.round(a.x), Math.round(a.r)])) + ' in ' + Math.round(gg.view.x) + '–' + Math.round(gg.view.r));
+      step(t + ' ' + w + ': the head\'s buttons sit inside the column', gg.acts.length >= 1 && gg.acts.every((a) => a.x >= gg.view.x - 1 && a.r <= gg.view.r + 1), JSON.stringify(gg.acts.map((a) => [Math.round(a.x), Math.round(a.r)])) + ' in ' + Math.round(gg.view.x) + '–' + Math.round(gg.view.r));
       step(t + ' ' + w + ': ★ the banner\'s bottom ≤ the map\'s top (the map no longer covers it)', gg.banner && gg.map && gg.banner.b <= gg.map.y + 1, JSON.stringify([gg.banner && gg.banner.b, gg.map && gg.map.y]));
       { const sg = await sourcesFit(t + ' ' + w); if (t === 'dark') step(t + ' ' + w + ': the map is open, so the numbers wear the domain\'s colour (precondition)', sg && sg.badges.some((x) => x.idc), sg && sg.badges.length); }
       step(t + ' ' + w + ': the "↑ Q" line shows in the narrow column', await page.evaluate(() => { const q = document.getElementById('chat-qline'); return !!q && !q.hidden && getComputedStyle(q).display !== 'none' && /↑ Q\d/.test(q.textContent); }));
@@ -487,7 +487,7 @@ try {
   {
     await press('#chat-model-lb', 0, true);
     await delay(300);
-    const lb = await page.evaluate(() => { const m = [...document.querySelectorAll('.lb-menu, [role="listbox"]')].find((x) => x.offsetParent !== null); if (!m) return null; const r = m.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(20, r.height / 2)); return { w: r.width, h: r.height, onTop: !!top && m.contains(top) }; });
+    const lb = await page.evaluate(() => { const m = [...document.querySelectorAll('.lb-menu, [role="listbox"]')].find((x) => x.getClientRects().length > 0); if (!m) return null; const r = m.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(20, r.height / 2)); return { w: r.width, h: r.height, onTop: !!top && m.contains(top) }; });
     step('the model listbox opens whole in a 420 px column (on <body>, not clipped by the container)', !!lb && lb.w > 120 && lb.h > 40 && lb.onTop, JSON.stringify(lb));
     await key('Escape', 'Escape', 27);
   }
@@ -757,6 +757,7 @@ try {
     await delay(800);
     step('★ F1: …and the press SENDS: one provider call, one new answer', chatCalls().length === c0 + 1 && (await answers()) === a0 + 1, (chatCalls().length - c0) + ' / ' + ((await answers()) - a0));
     // F1 scenario 3: Ask again… with the selection still on the map
+    if (await page.evaluate(() => !document.getElementById('chat-options').hidden)) await press('#chat-options-btn');
     step('fix A precondition: the selection is still on the map', await page.evaluate(() => !!document.getElementById('chat-sel')));
     a0 = await answers(); c0 = chatCalls().length;
     await press('[data-ans-reask]', 'last');

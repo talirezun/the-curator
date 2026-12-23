@@ -372,6 +372,13 @@ try {
     await delay(400);
     step('★ closing the map puts focus on the answer\'s "Show on the map"', await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-ans-map') && document.activeElement.getAttribute('aria-pressed') === 'false'), await activeId());
   }
+  // the light model's note: its one press opens the picker, which stands in Options (shut until now)
+  if (step('the note about a more accurate model is under the answer (precondition)', await page.evaluate(() => !!document.querySelector('[data-light-pick]')))) {
+    await press('[data-light-pick]', 'last'); await delay(400);
+    step('★ "Choose a model" opens Options and the model picker in it', await page.evaluate(() => !document.getElementById('chat-options').hidden && document.querySelector('[data-lb-trigger="chat-model-lb"]').getAttribute('aria-expanded') === 'true'));
+    await key('Escape', 'Escape', 27); await delay(200); await key('Escape', 'Escape', 27); await delay(200);
+    step('…and Esc twice shuts both', await page.evaluate(() => document.getElementById('chat-options').hidden));
+  }
 
   // ── 2. A source opens in the reader ──────────────────────────────────────
   await press('.chat-msg-assistant .answer-sources [data-src-row="1"]', 'last');

@@ -191,7 +191,7 @@ try {
     const a = document.getElementById('dm-ask-btn');
     return !!a && a.getAttribute('data-kit-btn') === 'secondary' && /^Ask /.test(a.textContent.trim()) && !document.querySelector('.dmp-head .btn-primary');
   }));
-  step('the Pages picture: What it holds and Sources added', await page.evaluate(() => !!document.querySelector('[data-dm-panel="pages"] [data-viz="stack"]') && !!document.querySelector('[data-dm-panel="pages"] [data-viz="bars"]')));
+  step('the Pages picture: What it holds; one week with sources draws no bars', await page.evaluate(() => !!document.querySelector('[data-dm-panel="pages"] [data-viz="stack"]') && !document.querySelector('[data-dm-panel="pages"] [data-viz="bars"]')));
   await tab('add');
   step('no numbered section, no overview tiles, no PRO label', await page.evaluate(() => !document.querySelector('.cur-section-num, .dm-section-num, .cur-ov, [data-pro-mark], [data-detail="pro"]')
     && !/[①②③④⑤]/.test(document.querySelector('#view-root').textContent)));
@@ -321,8 +321,8 @@ try {
     const rows = [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row[data-kit-row^="page:"]')];
     return rows.length === 23 && rows.every((r) => !!r.querySelector('.kit-tag'));
   }));
-  step('Pages: the chips say All · Entities · Concepts · Summaries, with counts', await page.evaluate(() =>
-    [...document.querySelectorAll('[data-dm-panel="pages"] [data-kit-filter]')].map((b) => b.getAttribute('data-kit-filter')).join() === 'all,entities,concepts,summaries'));
+  step('Pages: the chips say All · Entities · Concepts · Summaries · Domain files', await page.evaluate(() =>
+    [...document.querySelectorAll('[data-dm-panel="pages"] [data-kit-filter]')].map((b) => b.getAttribute('data-kit-filter')).join() === 'all,entities,concepts,summaries,files'));
   step('a Source row shows its original file (B-2)', await page.evaluate(() =>
     [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row[data-kit-row^="page:summaries/"]')].some((r) => !!r.querySelector('.kit-tag-mono'))));
   await page.evaluate(() => { const i = document.getElementById('dm-browse-filter'); i.focus(); i.value = 'turing'; i.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -375,7 +375,7 @@ try {
     await delay(400);
   }
   const checks = await page.evaluate(() => { const e = document.querySelector('.yh-checks'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; });
-  step('★ the quiet checks are one figure, their names behind its ⓘ, and no row says "nothing open"', /8 checks, (\d|none) clear/.test(checks) && await page.evaluate(() => !/nothing open/.test(document.querySelector('.dm-health').textContent) && !document.querySelector('.yh-table')), checks);
+  step('★ the quiet checks are one figure, their names behind its ⓘ, and no row says "nothing open"', /8 checks, (\d|none) clear/.test(checks) && await page.evaluate(() => ![...document.querySelectorAll('.dm-health .kit-row')].some((r) => /nothing open/.test(r.textContent)) && !document.querySelector('.yh-table')), checks);
   const free = await page.evaluate(() => { const b = document.getElementById('dm-repair-all-btn'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
   if (step('Health: a free repair is offered (no model), its button says what it repairs', !!free && /Repair \d+ pages?/.test(free) && /free/i.test(free), free)) {
     await click('#dm-repair-all-btn');

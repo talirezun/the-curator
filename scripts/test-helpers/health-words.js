@@ -255,7 +255,7 @@ export const YOUR_BRAIN_LINES = [
   'The page list is out of date', 'Two pages may be the same', 'Pages that may be the same',
   'undo for 30 days', 'Recent changes', 'Left as is', 'Check',
   // v4.23.0: the quiet checks are one figure, their names behind its ⓘ.
-  '· {n} checks, {n} clear', '· {n} checks, none clear',
+  '· {n} checks, {n} clear', '· {n} checks, none clear', 'checked {age} · {n} checks, {n} clear', 'checked {age} · {n} checks, none clear',
   'Every look at this wiki runs these checks, without AI. A check with nothing open is clear.',
   'Runs on {name} · each AI action shows its cost · Change model', 'each AI action shows its cost',
   // Fix round A (gate #8): the model's name is the AI lane's note; the rest is its ⓘ.

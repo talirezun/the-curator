@@ -25,19 +25,20 @@
 function composerFaults(page) {
   return page.evaluate(() => {
     const strip = document.getElementById('chat-composer-pickers'); if (!strip) return { missing: true };
+    const panel = document.getElementById('chat-options');
     const sel = document.querySelector('#chat-composer[data-selection] .chp-sel-send #chat-sel-ask');
     const send = sel && sel.getBoundingClientRect().width ? sel : document.getElementById('chat-send-btn');
     const sr = send ? send.getBoundingClientRect() : null; const st = strip.getBoundingClientRect();
     const bad = [];
-    const parts = [...strip.querySelectorAll('.lb-btn, [data-kit-seg]')].filter((e) => e.getBoundingClientRect().width > 0);
+    const parts = [strip, panel].filter(Boolean).flatMap((box) => [...box.querySelectorAll('.lb-btn, #chat-options-btn, [data-kit-seg]')]).filter((e) => e.getBoundingClientRect().width > 0);
     for (const e of parts) {
       const r = e.getBoundingClientRect(); const t = (e.textContent || '').trim().slice(0, 20);
-      if (r.right > st.right + 1) bad.push(t + ' past the strip');
+      if (r.right > (panel && panel.contains(e) ? panel.getBoundingClientRect() : st).right + 1) bad.push(t + ' past the strip');
       if (sr && r.left < sr.right && r.right > sr.left && r.top < sr.bottom && r.bottom > sr.top) bad.push(t + ' under ' + send.id);
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       if (!hit || !(hit === e || e.contains(hit))) bad.push(t + ' covered');
     }
-    return { segs: strip.querySelectorAll('[data-kit-seg]').length, parts: parts.length, sendId: send && send.id, selection: !!sel, bad };
+    return { segs: parts.filter((e) => e.hasAttribute('data-kit-seg')).length, parts: parts.length, sendId: send && send.id, selection: !!sel, bad };
   });
 }
 async function composerAtWidths(C, label) {

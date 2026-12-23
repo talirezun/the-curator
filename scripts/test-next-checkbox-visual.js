@@ -621,6 +621,7 @@ try {
     // MODE of views/chat-list.js); before that press the list has none.
     await page.evaluate(function (port) {
       if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
+      if (!document.getElementById('chat-select-btn')) document.getElementById('chat-list-tools')?.click();
       document.getElementById('chat-select-btn')?.click();
     }, PORT);
     await new Promise(r => setTimeout(r, 500));
@@ -741,6 +742,7 @@ try {
   // Select mode again: the row checkbox exists only while it is on.
   await page.evaluate(function (port) {
     if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
+    if (!document.getElementById('chat-select-btn')) document.getElementById('chat-list-tools')?.click();
     document.getElementById('chat-select-btn')?.click();
   }, PORT);
   await new Promise(r => setTimeout(r, 500));

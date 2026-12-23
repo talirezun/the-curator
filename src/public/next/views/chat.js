@@ -817,6 +817,8 @@ function onAskViewClick(e) {
   }
   // fix round R4: the light-tier note's one press opens the model picker (the person chooses; nothing changes by itself)
   if (t.closest('[data-light-pick]')) {
+    // the picker stands in Options: open it first
+    if (!state.optionsOpen) setOptionsOpen(true);
     const trig = document.querySelector('[data-lb-trigger="chat-model-lb"]');
     if (trig) { trig.focus({ preventScroll: true }); trig.click(); }
     return;
@@ -9023,6 +9025,13 @@ function renderThreadOnly(token, opts) {
   };
 
   answerSources.clear();
+  // A repaint keeps the focus on the same control of the same answer (closing the
+  // map gives it to "Show on the map", and the thread is painted once more after).
+  const act = document.activeElement;
+  const actKey = act && act.hasAttribute && el.contains && el.contains(act)
+    ? ['data-ans-map', 'data-ans-copy', 'data-ans-reask', 'data-ans-read', 'data-src-row'].find((k) => act.hasAttribute(k)) : null;
+  const actMsg = actKey && act.closest('[data-msg-index]');
+  const actSel = actMsg ? '[data-msg-index="' + actMsg.getAttribute('data-msg-index') + '"] [' + actKey + '="' + act.getAttribute(actKey) + '"]' : '';
   el.innerHTML = state.thread.map((m, i) => {
     // Compile-to-Wiki outcome cards (see the "Compile to Wiki" section
     // above runCompile()). Pushed into `state.thread` itself — NOT
@@ -9169,6 +9178,8 @@ function renderThreadOnly(token, opts) {
   // renderShell, which rebuilds the bar), and writing "0 questions" here would
   // be inventing an answer for it.
   refreshCompileCaption();
+
+  if (actSel) { const back = el.querySelector(actSel); if (back) back.focus({ preventScroll: true }); }
 
   // Amendment 6: ONE delegated wiring for the answer body (H's
   // wireAnswerBody, bound once per thread element; a repaint only refreshes
