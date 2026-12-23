@@ -97,8 +97,8 @@ const backup = (status, overview) => {
 
 // The other pages are held in the browser: scripts/e2e-page-size.mjs.
 const PAGES = [
-  { page: 'A project', words: 0, controls: 0, isNeed: KIT_NEED, calm: () => projectPage(), bad: () => projectPage({ red: [need(1)], needs: [need(2), need(3), need(4)] }), needs: 4, rows: /class="kit-home-need[ "]/g },
-  { page: 'Backup', words: 0, controls: 0, isNeed: KIT_NEED, calm: () => backup(FX.statusSafe, FX.overviewSafe), bad: () => backup(FX.statusNeeds, FX.overviewNeeds), needs: null },
+  { page: 'A project', words: 85, controls: 13, isNeed: KIT_NEED, calm: () => projectPage(), bad: () => projectPage({ red: [need(1)], needs: [need(2), need(3), need(4)] }), needs: 4, rows: /class="kit-home-need[ "]/g },
+  { page: 'Backup', words: 115, controls: 8, isNeed: KIT_NEED, calm: () => backup(FX.statusSafe, FX.overviewSafe), bad: () => backup(FX.statusNeeds, FX.overviewNeeds), needs: null },
   { page: 'Home', words: 70, controls: 9,
     calm: () => home({ data: { presence }, carry: ownerCarry }),
     bad: () => home({ data: { presence, taskNeeds: [question], team }, left: badLeft, sync: badSync, carry: ownerCarry }), needs: 9 },

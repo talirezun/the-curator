@@ -199,7 +199,7 @@ try {
     await press('[data-stg-key="gemini"]'); await type('#replace-input-gemini', KEY); await arm(); await press('[data-save-key="gemini"]');
   }, { noPage: true });
   await measure('pressed: New domain, in Your brain', async () => { await press('#dm-new-domain-btn'); await type('#dm-lc-name', 'Garden'); await arm(); await press('#dm-lc-submit'); }, { view: 'domains', noPage: true });
-  await measure('pressed: Rename this computer, on Home', async () => { await press('[data-cn-act="rename"]'); await type('#cn-name-input', 'Garden desk'); await arm(); await press('#cn-save'); });
+  await measure('pressed: Rename this computer, in Backup', async () => { await press('#syn-cn-rename'); await type('#cn-name-input', 'Garden desk'); await arm(); await press('#cn-save'); }, { view: 'sync', noPage: true });
   await measure('GitHub token saved', async () => must(await call('PUT', `/api/github-access/code:dana-demo`, { token: TOKEN, repo: 'dana-demo/kite' }), 'token'));
   if (args.includes('--json')) writeFileSync(opt('--json', ''), JSON.stringify(rows, null, 1));
 } catch (e) { step('the run finished', false, String(e && e.stack)); } finally {

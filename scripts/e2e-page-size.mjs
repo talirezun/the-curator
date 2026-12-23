@@ -32,22 +32,22 @@ const ROW = '#sidebar .cur-sb-row';
 const TAB = '#main [role="tab"]';
 /** page, how to get there ([selector, text] presses), and its ceilings. */
 const PAGES = [
-  { page: 'Home', view: 'home', words: 0, controls: 0 },
-  { page: 'Ask', view: 'chat', words: 0, controls: 0 },
-  { page: 'A domain, Add', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Add']], words: 0, controls: 0 },
-  { page: 'A domain, Pages', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Pages']], words: 0, controls: 0 },
-  { page: 'A domain, Health', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Health']], words: 0, controls: 0 },
-  { page: 'Team’s brain', view: 'shared', words: 0, controls: 0 },
-  { page: 'A project', view: 'memory', go: [[ROW, 'exhibit-site']], words: 0, controls: 0 },
-  { page: 'Backup', view: 'sync', words: 0, controls: 0 },
-  { page: 'Settings, General', view: 'settings', go: [[TAB, 'General']], words: 0, controls: 0 },
-  { page: 'Settings, AI model & keys', view: 'settings', go: [[TAB, 'AI model']], words: 0, controls: 0 },
-  { page: 'Settings, Knowledge folder', view: 'settings', go: [[TAB, 'folder']], words: 0, controls: 0 },
+  { page: 'Home', view: 'home', words: 55, controls: 8 },
+  { page: 'Ask', view: 'chat', words: 70, controls: 22 },
+  { page: 'A domain, Add', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Add']], words: 95, controls: 13 },
+  { page: 'A domain, Pages', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Pages']], words: 345, controls: 44 },
+  { page: 'A domain, Health', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Health']], words: 125, controls: 19 },
+  { page: 'Team’s brain', view: 'shared', words: 72, controls: 5 },
+  { page: 'A project', view: 'memory', go: [[ROW, 'exhibit-site']], words: 90, controls: 13 },
+  { page: 'Backup', view: 'sync', words: 105, controls: 7 },
+  { page: 'Settings, General', view: 'settings', go: [[TAB, 'General']], words: 160, controls: 24 },
+  { page: 'Settings, AI model & keys', view: 'settings', go: [[TAB, 'AI model']], words: 185, controls: 16 },
+  { page: 'Settings, Knowledge folder', view: 'settings', go: [[TAB, 'folder']], words: 66, controls: 9 },
 ];
 
 /** → { words, controls } of what is seen in the page, without the needs, the notices and the person's own text. */
 function measure() {
-  const LEFT_OUT = '[data-need], .hm-lvl-red, .hm-lvl-amber, .kit-home-needs, .kit-band-needs, .kit-notice, #model-retirement-banner, .chat-msg-user, .answer-body, .prj-last-text, .visually-hidden, [aria-hidden="true"], script, style';
+  const LEFT_OUT = '[data-need], .hm-lvl-red, .hm-lvl-amber, .kit-home-needs, .kit-band-needs, .kit-notice, #model-retirement-banner, .chat-msg-user, .chat-answer, .prj-last-text, .visually-hidden, [aria-hidden="true"], script, style';
   const root = document.querySelector('#main');
   const seen = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && !e.closest(LEFT_OUT) && !e.closest('.cur-leaving'); };
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0;
