@@ -666,7 +666,7 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
   // and neither claim is checkable from one of them alone.
   // eslint-disable-next-line no-new-func
   const api = new Function(
-    'let pendingProject = null;\n'
+    'let pendingProject = null; let allWanted = false; const isPro = () => false;\n'
     + lift('requestProject') + '\n'
     + lift('takePendingProject') + '\n'
     + 'return { requestProject, takePendingProject, peek: () => pendingProject };')();

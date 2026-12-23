@@ -3393,7 +3393,7 @@ try {
       'rememberProject', 'fetchState', 'refreshIndex', 'loadScope', 'reportAsyncMountFailure',
       'loadCapture',
       'JOURNAL_PAGE',
-      extractFunction(viewSrc, 'effectiveSave', 'memory.js') + '\n'
+      'const closeAll = () => {};\n' + extractFunction(viewSrc, 'effectiveSave', 'memory.js') + '\n'
       + extractFunction(viewSrc, 'workStreamOrder', 'memory.js') + '\n'
       // ── THE PROJECT CACHE (v3.57.0) ─────────────────────────────────────
       // `selectProject` consults the cache before deciding whether to paint a
