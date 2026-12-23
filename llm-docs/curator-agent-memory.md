@@ -1,6 +1,6 @@
 # The Curator: project context (working state and foundations)
 
-This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.23.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
+This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.24.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
 
 ## What is project context?
 

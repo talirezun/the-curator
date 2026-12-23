@@ -69,7 +69,7 @@ The app is free. You pay the provider only for features that call a model: **add
 | Claude Haiku 5.5 | Anthropic | $0.10 in, $0.50 out up to a 100,000-token prompt; $0.50 / $2.50 above | The cheapest Anthropic model; each call is charged at its own rate. Measured best at keeping facts (88% at $0.020 a source, against 39% for Gemini 3.5 Flash Lite) |
 | Solar Pro 4 | OpenRouter | $0.15 in, $0.60 out | The OpenRouter default |
 
-One model runs every AI job (add, compile, Health, Shared Brain, reading plans), and every button that spends money says first what it will cost and afterwards what it did cost. Ask keeps its own model picker. Across the measured models prices span about 50 times on input. An admin running a large group's Shared Brain combine weekly is more like 10 to 20 euros a month.
+One model runs every AI job (add, compile, Health, Shared Brain, reading plans), and every button that spends money says first what it will cost and afterwards what it did cost. Ask keeps its own model picker. Settings shows one price for an article and one for an answer, and a price above the one you agreed to waits for your press. Across the measured models prices span about 50 times on input. An admin running a large group's Shared Brain combine weekly is more like 10 to 20 euros a month.
 
 ## What costs nothing?
 
@@ -135,4 +135,4 @@ Do not add what your provider may not see. The server listens on `127.0.0.1` onl
 
 ## What version is it, and is the project active?
 
-Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases . These files describe version 4.23.0; the newest one is shown there. The official website, with this assistant, is https://mycurator.xyz.
+Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases . These files describe version 4.24.0; the newest one is shown there. The official website, with this assistant, is https://mycurator.xyz.

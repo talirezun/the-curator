@@ -1,6 +1,6 @@
 # The Curator: installing and using the app
 
-These files describe version 4.23.0.
+These files describe version 4.24.0.
 
 ## How should the assistant guide someone?
 
