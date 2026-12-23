@@ -135,7 +135,7 @@
     "views/projects/read-model.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/projects/read-page.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":0,"privateChip":0},
     "views/projects/read-wire.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
-    "views/settings.js": {"rawButton":46,"btnClass":43,"inlineStyle":3,"rawFold":10,"rawNotice":18,"privateRow":23,"privateChip":15},
+    "views/settings.js": {"rawButton":44,"btnClass":41,"inlineStyle":3,"rawFold":10,"rawNotice":18,"privateRow":21,"privateChip":15},
     "views/settings/map-setting.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":1,"privateRow":0,"privateChip":0},
     "views/settings/model.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "views/settings/page.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},

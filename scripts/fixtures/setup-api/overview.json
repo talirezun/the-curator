@@ -6,6 +6,11 @@
     "named": false,
     "platform": "darwin"
   },
+  "places": {
+    "antigravity": "terminal",
+    "cursor": "terminal",
+    "codex": "terminal"
+  },
   "counted": 4,
   "ready": 2,
   "next": {
