@@ -265,10 +265,14 @@ try {
   for (const t of TABS) {
     await pressTab(t);
     await delay(400);
-    const panel = () => page.evaluate(() => document.querySelector('[data-stg-panel]').innerText.replace(/\s+/g, ' ').replace(/just now|\d+ min ago/g, 'then'));
-    const plain = await panel();
+    // ONE thing more in Pro (v4.24.0, owner decision 29): the exact technical name under each model. It is taken out here and counted below.
+    const ids = () => page.evaluate(() => [...document.querySelectorAll('[data-stg-panel] .mdl-id')].map((e) => e.textContent));
+    const panel = () => page.evaluate(() => { const p = document.querySelector('[data-stg-panel]'); let w = p.innerText; for (const e of p.querySelectorAll('.mdl-id')) w = w.replace(e.innerText, ''); return w; }).then((w) => w.replace(/\s+/g, ' ').replace(/just now|\d+ min ago/g, 'then').trim());
+    const plain = await panel(); const without = await ids();
     await pressPro();
     step('Pro on · ' + t + ': word for word the same panel, focus not on <body>', await selected() === t && (await panel()) === plain && await notBody(), await activeId());
+    const names = await ids();
+    if (t === 'providers') step('Pro names each model exactly, Simple does not', without.length === 0 && names.length >= 1 && names.every((x) => /^[a-z0-9.:/_-]+$/i.test(x)), names.join(','));
     await pressPro();
   }
   await pressTab('trash');
