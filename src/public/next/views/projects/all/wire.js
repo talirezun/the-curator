@@ -1,0 +1,163 @@
+// views/projects/all/wire.js — ALL PROJECTS on screen (v4.24.0). The host (views/memory.js) mounts it, only in Pro:
+//
+//   const page = mountAllProjects({ token, open(domain, project, o) });   // o: { task } | { needs: true, task }
+//   page.look(force?)   the host's own poll, focus and CHANGED call this: there is no timer and no listener on time here
+//   page.stop()         on teardown, or when a project is opened
+//
+// THE GLIDE (the owner's yes, 2026-12-23): on opening, every sign stands where this person last saw it and moves to where
+// it is now, one after the other, once. What was seen is kept on this computer only (localStorage), when a reading was on screen.
+
+import { patchMain, setMain, isCurrentMount, openReader, reportAsyncMountFailure } from '../../../app.js';
+import { copyPress } from '../../../shared/copy.js';
+import { isHidden } from '../../../shared/while-visible.js';
+import { drawerContent } from '../../../shared/drawer.js';
+import { renderMarkdown } from '../../../shared/markdown.js';
+import { continuePrompt } from '../model.js';
+import { tasksModel, taskDrawerParts } from '../tasks.js';
+import { openTaskPr, reducedMotion, tasksPath, pullCheckPath, readTasksAnswer } from '../tasks-wire.js';
+import { pageModel, lookOf } from './model.js';
+import { allProjectsHtml, idOf } from './page.js';
+
+export const SEEN_KEY = 'curator-all-projects-seen-v1';
+/** The host may call look() as often as it likes: a reading younger than this is kept (Home's minute, less one poll). */
+export const FRESH_MS = 55000;
+/** A step's journey is all.css's 0.8 s; the next one starts a little before it has ended, never more than MOST of them. */
+const STEP_MS = 480;
+const MOST = 8;
+
+export function readSeen(store) {
+  try { const s = JSON.parse(store.getItem(SEEN_KEY) || 'null'); return s && Number.isFinite(s.at) && s.pos && typeof s.pos === 'object' ? s : null; } catch { return null; }
+}
+export function keepSeen(store, m) { try { store.setItem(SEEN_KEY, JSON.stringify(lookOf(m))); } catch { /* a full or closed store: the next opening does not glide */ } }
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const local = () => { try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; } };
+
+export function mountAllProjects({ token, open }) {
+  const seen = readSeen(local());       // what the person saw LAST time: it stays the measure for the whole visit
+  const since = seen ? '?since=' + encodeURIComponent(new Date(seen.at).toISOString()) : '';
+  let model = null; let error = ''; let all = false; let readAt = 0; let reading = null; let stopped = false; let drawn = false; let asked = false; let play = 0;
+  const alive = () => !stopped && isCurrentMount(token);
+  const root = () => document.querySelector('#view-root .ap-page');
+
+  function paint() {
+    if (!alive()) return;
+    const html = allProjectsHtml(model, { all, error });
+    if (drawn) patchMain(html, token); else { setMain(html, token); drawn = true; }
+    bind();
+  }
+
+  async function read() {
+    let d = null;
+    try { const r = await fetch('/api/all-projects' + since, { headers: { Accept: 'application/json' } }); d = await r.json(); if (!r.ok || !d || d.ok !== true) throw new Error((d && d.error) || ''); } catch (e) { d = null; error = (e && e.message) || 'The Curator did not answer.'; }
+    readAt = Date.now();
+    if (!alive()) return;
+    const first = !model;
+    if (d) { model = pageModel(d, seen); error = ''; }
+    paint();
+    if (d && !isHidden()) keepSeen(local(), model);
+    if (d && first) await glide();
+    if (d) askGitHub().catch(() => {});
+  }
+  function look(force = false) {
+    if (!alive() || (isHidden() && !force)) return null;
+    if (reading) return force ? reading.then(() => look(true)) : reading;
+    if (!force && Date.now() - readAt < FRESH_MS) return null;
+    reading = read().catch((err) => reportAsyncMountFailure(token, err)).finally(() => { reading = null; });
+    return reading;
+  }
+
+  // Was a pull request merged? Asked once per opening and per coming back, by the project page's own route, one after the other.
+  async function askGitHub() {
+    if (asked || !model) return;
+    asked = true;
+    let changed = false;
+    for (const p of model.ask) {
+      if (!alive() || isHidden()) return;
+      try { const j = await (await fetch(pullCheckPath(p.domain, p.project), { method: 'POST', headers: { Accept: 'application/json' } })).json(); changed = changed || (!!j && j.ok === true && j.changed === true); } catch { /* the page stays as it is */ }
+    }
+    if (changed) look(true);
+  }
+
+  async function glide() {
+    const list = model ? model.moved.slice(0, MOST) : [];
+    const page = root();
+    if (!list.length || !page || reducedMotion() || isHidden()) return;
+    const mine = ++play;
+    const steps = list.map((x) => ({ el: document.getElementById(idOf(x.key)), from: x.from })).filter((x) => x.el);
+    const at = (el, n) => { for (let i = 0; i < 4; i++) el.classList.toggle('is-at-' + i, i === n); };
+    const to = steps.map(({ el }) => Number((/\bis-at-(\d)/.exec(el.className) || [])[1]) || 0);
+    steps.forEach(({ el, from }) => { el.classList.add('is-set'); at(el, from); });
+    void page.offsetWidth;
+    steps.forEach(({ el }) => el.classList.remove('is-set'));
+    await wait(STEP_MS);
+    for (let i = 0; i < steps.length; i++) {
+      // Stopped half way: everything stands where it belongs at once.
+      if (mine !== play || !alive() || isHidden()) { steps.slice(i).forEach(({ el }, k) => at(el, to[i + k])); return; }
+      const { el } = steps[i];
+      at(el, to[i]); el.classList.remove('is-fresh'); void el.offsetWidth; el.classList.add('is-fresh');
+      await wait(STEP_MS);
+    }
+  }
+
+  async function openTask(d, p, id, back) {
+    let a = null;
+    try { const r = await fetch(tasksPath(d, p), { headers: { Accept: 'application/json' } }); a = readTasksAnswer(r.status, await r.json()); } catch { a = null; }
+    if (!alive()) return;
+    const parts = a && a.kind === 'on' ? taskDrawerParts(tasksModel(a.data, { domain: d, project: p }), id, { resp: a.data, md: renderMarkdown }) : null;
+    if (!parts) { open(d, p, { task: id }); return; }
+    // The presses that change something or need the project's own page lead there; reading and the pull request stay here.
+    const end = parts.footer.end.map((b) => (b.attrs && b.attrs['data-href'] ? b : { ...b, attrs: { ...b.attrs } }));
+    openReader(drawerContent({ ...parts, brain: 'agents', kicker: 'Agents’ brain · ' + p + ' · task', footer: { end: end.concat([{ kind: 'secondary', label: 'Open the project', attrs: { 'data-ap-act': 'project', 'data-domain': d, 'data-project': p } }]) }, returnFocusTo: back }), token);
+    const at = document.getElementById('reader-root');
+    if (at) at.querySelectorAll('[data-prj-act], [data-ap-act]').forEach((b) => b.addEventListener('click', () => {
+      const act = b.getAttribute('data-prj-act') || b.getAttribute('data-ap-act');
+      if (act === 'project') open(d, p);
+      else if (act === 'task-open-pr') openTaskPr(b.getAttribute('data-href') || '');
+      else if (act === 'task-copy-reply') { const n = tasksModel(a.data, { domain: d, project: p }).needs.find((x) => x.id === id && x.fix && x.fix.copy); if (n) copyPress(b, n.fix.copy); } else open(d, p, { needs: true, task: id });
+    }));
+  }
+
+  function press(b) {
+    const act = b.getAttribute('data-ap-act'); const d = b.getAttribute('data-domain'); const p = b.getAttribute('data-project'); const id = b.getAttribute('data-ap-task');
+    if (act === 'project') open(d, p, id ? { needs: true, task: id } : undefined);
+    else if (act === 'task') openTask(d, p, id, b.id).catch((err) => reportAsyncMountFailure(token, err));
+    else if (act === 'pr') openTaskPr(b.getAttribute('data-href') || '');
+    else if (act === 'copy') copyPress(b, continuePrompt(d, p));
+    else if (act === 'replay') glide().catch(() => {});
+    else if (act === 'again') look(true);
+    else if (act === 'team') { const t = model && model.plans.find((x) => x.team); if (t) open(t.domain, t.project); }
+    else if (act === 'all') { all = !all; paint(); } else if (act === 'find') {
+      const line = document.getElementById(idOf(b.getAttribute('data-ap-find')));
+      const to = line && (line.querySelector('.is-need [data-ap-act], .is-need button') || line.querySelector('.kit-link'));
+      const plan = !line && model.plans.find((x) => x.all.some((l) => l.key === b.getAttribute('data-ap-find')));
+      if (to) { line.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); to.focus({ preventScroll: true }); } else if (plan) open(plan.domain, plan.project, { needs: true });
+    }
+  }
+
+  // Pointing at an agent, or going to it with the keyboard: its work stays bright.
+  function light(who) {
+    const page = root();
+    if (page) page.querySelectorAll('[data-ap-agents]').forEach((el) => el.classList.toggle('is-dim', !!who && !el.getAttribute('data-ap-agents').split('|').includes(who)));
+  }
+  const lifeOf = (e) => { const x = e.target && e.target.closest ? e.target.closest('[data-ap-life]') : null; return x ? x.getAttribute('data-ap-life') : ''; };
+
+  function bind() {
+    const page = root();
+    if (!page || page.__apBound) return;
+    page.__apBound = true;
+    page.addEventListener('click', (e) => { const b = e.target.closest('[data-ap-act]'); if (b && page.contains(b)) press(b); });
+    page.addEventListener('mouseover', (e) => light(lifeOf(e)));
+    page.addEventListener('mouseleave', () => light(''));
+    page.addEventListener('focusin', (e) => light(e.target.matches(':focus-visible') ? lifeOf(e) : ''));
+  }
+
+  paint();
+  look(true);
+  return {
+    look,
+    /** The window came back: GitHub may be asked again, once. */
+    back() { asked = false; return look(Date.now() - readAt > 2000); },
+    stop() { stopped = true; play++; },
+  };
+}

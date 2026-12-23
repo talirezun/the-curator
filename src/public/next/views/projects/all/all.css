@@ -1,0 +1,141 @@
+/* views/projects/all/all.css — ALL PROJECTS (v4.24.0; the owner's yes to control-room/, 2026-12-23). Owns `ap-`.
+   Movement is live-steps.css's own: its curve, its 0.8 s journey, its breath; transform and opacity only, every loop
+   ends in var(--loop), and a page where nothing happens draws nothing. Widths follow the page's own box: Setup may stand beside it. */
+.ap-page { container-type: inline-size; min-width: 0; --ap-cols: minmax(0, 230px) minmax(0, 1fr) minmax(0, 236px); }
+.ap-page p, .ap-page ol, .ap-page ul { margin: 0; padding: 0; }
+.ap-page ol, .ap-page ul { list-style: none; }
+.ap-card { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); min-width: 0; }
+.ap-none { padding: var(--space-10); color: var(--text-2); }
+.ap-quiet { color: var(--text-3); }
+
+.ap-sec { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: var(--space-14) 0 var(--space-5); }
+.ap-sec h2 { font: 600 var(--text-base)/1.3 var(--font-sans); color: var(--text); }
+.ap-sec p, .ap-sec-end { font: var(--type-body-sm); color: var(--text-3); }
+.ap-sec-end { display: flex; align-items: baseline; gap: var(--space-5); margin-left: auto; }
+.ap-more { padding: var(--space-5) var(--space-10); border-top: 1px solid var(--border-subtle); }
+.ap-foot { padding: var(--space-5) var(--space-1) 0; font: var(--type-body-sm); color: var(--text-3); }
+
+/* ── A sign ─────────────────────────────────────────────────────────── */
+.ap-sign { position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface-raised); color: var(--text); font: 600 var(--text-2xs)/1 var(--font-mono); }
+.ap-sign.is-you { border-radius: 50%; }
+.ap-sign.is-before { color: var(--text-3); }
+.ap-sign.is-live::after { content: ""; position: absolute; inset: -4px; border: 1.5px solid var(--accent); border-radius: 10px; animation: kl-breathe 2.4s var(--ease-in-out) infinite var(--loop); }
+.ap-name { min-width: 0; font: 500 var(--text-sm)/1.25 var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
+.ap-name small, .ap-life small, .ap-age small { display: block; font: 400 var(--text-xs)/1.3 var(--font-sans); color: var(--text-3); }
+
+/* ── A project with a plan ─────────────────────────────────────────────── */
+.ap-plan + .ap-plan { margin-top: var(--space-7); }
+.ap-head, .ap-task { display: grid; grid-template-columns: var(--ap-cols); gap: 0 var(--space-7); padding: var(--space-8) var(--space-10) var(--space-6); }
+.ap-head { align-items: center; border-bottom: 1px solid var(--border); }
+.ap-proj .kit-link { font: 600 var(--text-lg)/1.3 var(--font-sans); color: var(--text); text-align: left; overflow-wrap: anywhere; }
+.ap-proj .kit-link > span { color: var(--text-3); }
+.ap-proj p { font: var(--type-body-sm); color: var(--text-3); }
+.ap-names, .ap-stops { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ap-names { font: 600 var(--text-sm)/1.2 var(--font-sans); color: var(--text-2); text-align: center; }
+.ap-share { display: grid; gap: var(--space-3); font: 600 var(--text-md)/1.2 var(--font-sans); color: var(--text); }
+.ap-share .kl-share { max-width: 180px; margin: 0; }
+p.ap-share { grid-auto-flow: column; justify-content: start; align-items: center; }
+p.ap-share svg { color: var(--st-done); }
+
+.ap-task { position: relative; align-items: start; overflow-x: clip; transition: background var(--t-state), opacity var(--t-layout); }
+.ap-task + .ap-task { border-top: 1px solid var(--border-subtle); }
+.ap-task:hover, .ap-project:hover { background: var(--surface-hover); }
+.ap-id { display: flex; align-items: center; gap: var(--space-3); font: 500 var(--text-sm)/1.3 var(--font-mono); color: var(--text-3); }
+.ap-new { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.ap-title .kit-link { display: block; margin-top: 3px; font: 600 var(--text-base)/1.35 var(--font-sans); color: var(--text); text-align: left; text-wrap: balance; overflow-wrap: anywhere; }
+.ap-title .kit-link > span, .ap-c1 .kit-link > span { display: none; }
+/* The whole line and the whole row are one press: the name's own button, stretched; other presses stand above it. */
+.ap-title .kit-link::after, .ap-c1 .kit-link::after { content: ""; position: absolute; inset: 0; }
+.ap-title .kit-link:focus-visible, .ap-c1 .kit-link:focus-visible { box-shadow: none; }
+.ap-title .kit-link:focus-visible::after, .ap-c1 .kit-link:focus-visible::after { box-shadow: inset 0 0 0 2px var(--accent); }
+
+.ap-line { position: relative; min-height: 66px; }
+.ap-rail { position: absolute; left: 12.5%; width: 75%; top: 12px; height: 2px; overflow: hidden; background: var(--border-strong); }
+.ap-rail i { position: absolute; inset: 0; background: var(--brain-agents); transform: scaleX(0); transform-origin: left; transition: transform 0.8s var(--ease-in-out); }
+.ap-stop { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 34px; min-width: 0; }
+.ap-stop::before { content: ""; position: absolute; top: 8px; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--border-strong); border-radius: 50%; background: var(--surface); }
+.ap-stop.is-past::before { border-color: var(--brain-agents); background: var(--brain-agents); }
+.ap-stop.is-none::before { display: none; }
+.ap-who { display: flex; align-items: center; gap: 7px; max-width: 100%; }
+.ap-stop:not(.is-past) .ap-who { opacity: 0.66; }
+.ap-stop.is-here .ap-name { color: var(--text); font-weight: 600; }
+.ap-no { padding-top: 6px; font: 400 var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
+/* As long as the way from the first stop to the last, so a third of it is one step. */
+.ap-car { position: absolute; left: 12.5%; width: 75%; top: 0; height: 26px; pointer-events: none; transition: transform 0.8s var(--ease-in-out); }
+.ap-task.is-at-1 .ap-car { transform: translateX(33.3333%); }
+.ap-task.is-at-2 .ap-car { transform: translateX(66.6666%); }
+.ap-task.is-at-3 .ap-car { transform: translateX(100%); }
+.ap-task.is-at-1 .ap-rail i { transform: scaleX(0.3333); }
+.ap-task.is-at-2 .ap-rail i { transform: scaleX(0.6666); }
+.ap-task.is-at-3 .ap-rail i { transform: scaleX(1); }
+.ap-task.is-set .ap-car, .ap-task.is-set .ap-rail i { transition: none; }
+.ap-tok { position: absolute; left: -13px; top: 0; display: grid; place-items: center; width: 26px; height: 26px; box-sizing: border-box; border: 1.5px solid var(--text-3); border-radius: 8px; background: var(--surface-raised); color: var(--text-2); box-shadow: 0 0 0 4px var(--surface); transition: background var(--t-layout), border-color var(--t-layout), color var(--t-layout); }
+.ap-task:hover .ap-tok { box-shadow: 0 0 0 4px var(--surface-hover); }
+.ap-tok.is-wait { border-color: var(--accent); color: var(--accent-text); }
+.ap-tok.is-go { border-color: var(--accent); background: var(--accent); color: var(--text-on-accent); }
+.ap-tok.is-need { border-color: var(--st-need); background: var(--st-need); color: var(--canvas); }
+.ap-tok.is-done { border-color: var(--st-done); border-radius: 50%; background: var(--st-done); color: var(--canvas); }
+.ap-tok.is-live::after { content: ""; position: absolute; inset: -6px; border: 2px solid var(--accent); border-radius: 12px; animation: kl-breathe 2.4s var(--ease-in-out) infinite var(--loop); }
+.ap-now { min-width: 0; font: var(--type-body-sm); color: var(--text-3); overflow-wrap: anywhere; }
+.ap-now .kit-mk-word { color: var(--text); }
+.ap-now > p { margin-top: 2px; }
+.ap-act { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-4); width: fit-content; margin-top: var(--space-4); }
+.ap-task.is-fresh .ap-now > * { animation: curator-panel-in var(--dur-slower) var(--ease-out); }
+
+/* ── Projects without a plan ────────────────────────────────────────── */
+.ap-heads, .ap-project { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 276px) minmax(0, 1fr) 96px 16px; gap: 0 var(--space-8); align-items: center; padding: var(--space-6) var(--space-10); }
+.ap-heads { font: 500 var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
+.ap-heads span:last-child { text-align: right; }
+.ap-project { position: relative; min-height: 60px; box-sizing: border-box; border-top: 1px solid var(--border-subtle); transition: background var(--t-state), opacity var(--t-layout); }
+.ap-c1 .kit-link { font: 600 var(--text-base)/1.3 var(--font-sans); color: var(--text); text-align: left; overflow-wrap: anywhere; }
+.ap-hands { display: flex; align-items: center; min-width: 0; }
+.ap-hands u { flex: none; width: 16px; height: 2px; background: var(--brain-agents); opacity: 0.7; }
+.ap-hands .ap-name { margin-left: var(--space-5); }
+.ap-next { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: var(--type-body-sm); color: var(--text-2); overflow-wrap: anywhere; }
+.ap-age { font: var(--type-body-sm); color: var(--text-3); text-align: right; }
+.ap-chev { color: var(--text-3); }
+
+/* ── Last sign of life ─────────────────────────────────────────────── */
+.ap-life { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ap-life > div { min-width: 0; padding: var(--space-7) var(--space-8) var(--space-8); }
+.ap-life > div + div { border-left: 1px solid var(--border-subtle); }
+.ap-life h3 { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); font: 600 var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); }
+.ap-life h3 svg { color: var(--st-wait); }
+.ap-life p { font: var(--type-body-sm); }
+.ap-life li { position: relative; display: flex; align-items: center; gap: var(--space-5); padding: var(--space-3); margin: 0 calc(-1 * var(--space-3)); border-radius: var(--radius-md); transition: background var(--t-state); }
+.ap-life li:hover { background: var(--surface-hover); }
+.ap-life li > div { min-width: 0; overflow-wrap: anywhere; }
+.ap-life .kit-link { font: 500 var(--text-md)/1.3 var(--font-sans); color: var(--text); text-align: left; }
+.ap-life .kit-link > span { display: none; }
+.ap-life .kit-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.ap-life .kit-link:focus-visible { box-shadow: none; }
+.ap-life .kit-link:focus-visible::after { box-shadow: inset 0 0 0 2px var(--accent); }
+/* Pointing at an agent: what is not its work steps back. */
+.ap-page .is-dim { opacity: 0.32; }
+
+@container (max-width: 860px) {
+  .ap-head, .ap-task { grid-template-columns: minmax(0, 1fr) minmax(0, 260px); row-gap: var(--space-6); }
+  .ap-names, .ap-line { grid-column: 1 / -1; grid-row: 2; }
+  .ap-heads, .ap-project { grid-template-columns: minmax(0, 130px) minmax(0, 210px) minmax(0, 1fr) 84px; gap: 0 var(--space-6); }
+  .ap-chev { display: none; }
+  .ap-life { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ap-life > div:nth-child(3) { border-left: 0; }
+  .ap-life > div:nth-child(n+3) { border-top: 1px solid var(--border-subtle); }
+}
+@container (max-width: 600px) {
+  .ap-head, .ap-task { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-7); }
+  .ap-names, .ap-line { grid-row: auto; }
+  .ap-names { font-size: var(--text-xs); }
+  .ap-who { flex-direction: column; text-align: center; gap: var(--space-2); }
+  .ap-stop .ap-name { font-size: var(--text-xs); }
+  .ap-heads { display: none; }
+  .ap-project { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); padding-inline: var(--space-7); }
+  .ap-age { grid-column: 2; grid-row: 1; }
+  .ap-hands, .ap-next { grid-column: 1 / -1; }
+  .ap-life { grid-template-columns: minmax(0, 1fr); }
+  .ap-life > div + div { border-left: 0; border-top: 1px solid var(--border-subtle); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ap-rail i, .ap-car, .ap-tok, .ap-task, .ap-project, .ap-life li { transition: none; }
+  .ap-sign.is-live::after, .ap-tok.is-live::after, .ap-task.is-fresh .ap-now > * { animation: none; }
+}

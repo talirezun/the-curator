@@ -1,0 +1,90 @@
+// views/projects/all/page.js — ALL PROJECTS (v4.24.0), drawn. DOM-free: strings from model.js, built from the kit.
+// A line's place is a class (is-at-0 … is-at-3), so a patch in place lets the sign glide (all.css) and nothing is redrawn.
+
+import { objectPage } from '../../../shared/object-page.js';
+import { button, linkButton } from '../../../shared/button.js';
+import { icon } from '../../../shared/icons.js';
+import { marker, markerShape } from '../../../shared/status.js';
+import { share } from '../../../shared/live-steps.js';
+import { notice } from '../../../shared/notice.js';
+import { skeletonRows, skeletonBlock } from '../../../shared/skeleton.js';
+import { STOPS, ROWS_SHOWN } from './model.js';
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cls = (...c) => c.filter(Boolean).join(' ');
+export const idOf = (key) => 'ap-' + String(key).replace(/[^A-Za-z0-9_-]+/g, '-');
+
+/** One sign per agent; a person's is round. */
+const sign = (w, more = '') => '<span class="' + cls('ap-sign', w.you && 'is-you', more) + '" aria-hidden="true">' + (w.you ? icon('person', { size: 15 }) : esc(w.mono)) + '</span>';
+const who = (w) => (w ? '<span class="ap-who" title="' + esc([w.name, w.place].filter(Boolean).join(' · ')) + '">' + sign(w) + '<span class="ap-name">' + esc(w.name) + (w.place ? '<small>' + esc(w.place) + '</small>' : '') + '</span></span>' : '');
+const TOK = Object.freeze({ todo: markerShape('off', 14), need: markerShape('needs-you', 14), done: icon('tick', { size: 16 }), go: icon('chev', { size: 16 }), wait: icon('chev', { size: 16 }) });
+
+function act(l, p) {
+  const data = { 'data-ap-task': l.id, 'data-domain': p.domain, 'data-project': p.project };
+  const need = l.act ? button({ kind: 'secondary', size: 'sm', label: l.act.label, icon: l.act.kind === 'pr' ? 'ext' : undefined, id: idOf(l.key) + '-act', attrs: { ...data, 'data-ap-act': l.act.kind, ...(l.act.url ? { 'data-href': l.act.url } : {}) } }) : '';
+  const copy = l.copy ? button({ kind: 'secondary', size: 'sm', label: 'Copy “continue”', icon: 'copy', id: idOf(l.key) + '-copy', attrs: { ...data, 'data-ap-act': 'copy' } }) : '';
+  return need || copy ? '<div class="ap-act' + (need ? ' is-need' : '') + '">' + need + copy + '</div>' : '';
+}
+
+/** One task: what it is · the line · what happens now. */
+export function lineHtml(l, p, moved) {
+  const stops = l.stops.map((w, i) => '<div class="' + cls('ap-stop', !w && 'is-none', i <= l.pos && 'is-past', i === l.pos && i > 0 && 'is-here') + '">' + (w ? who(w) : '<span class="ap-no">' + (i === 2 ? 'no check asked' : 'nobody yet') + '</span>') + '</div>').join('');
+  return '<li class="ap-task is-at-' + l.pos + '" id="' + idOf(l.key) + '" data-ap-key="' + esc(l.key) + '" data-ap-agents="' + esc(l.stops.slice(0, 3).filter((w) => w && !w.you).map((w) => w.mono + '@' + w.place).join('|')) + '">'
+    + '<div class="ap-title"><p class="ap-id">' + esc(l.id) + (moved ? '<i class="ap-new" title="Changed since you last looked"></i><span class="visually-hidden">changed since you last looked</span>' : '') + '</p>'
+    + linkButton({ label: l.title, id: idOf(l.key) + '-open', attrs: { 'data-ap-act': 'task', 'data-ap-task': l.id, 'data-domain': p.domain, 'data-project': p.project, 'aria-haspopup': 'dialog' } }) + '</div>'
+    + '<div class="ap-line"><div class="ap-rail" aria-hidden="true"><i></i></div><div class="ap-stops">' + stops + '</div>'
+    + '<div class="ap-car" aria-hidden="true"><span class="' + cls('ap-tok', 'is-' + l.tok, l.live && 'is-live') + '">' + TOK[l.tok] + '</span></div></div>'
+    + '<div class="ap-now">' + marker(l.mark.kind, { word: l.mark.word }) + '<p>' + esc(l.say) + '</p>' + act(l, p) + '</div></li>';
+}
+
+function planHtml(p, moved) {
+  const open = { 'data-ap-act': 'project', 'data-domain': p.domain, 'data-project': p.project };
+  const end = p.over ? '<p class="ap-share">' + markerShape('ready', 14) + '<b>Plan finished</b></p>' : '<div class="ap-share"><b>' + p.done + ' of ' + p.total + ' merged</b>' + (p.total <= 24 ? share({ n: p.done, of: p.total }) : '') + '</div>';
+  return '<section class="ap-card ap-plan" id="' + idOf(p.key) + '" aria-label="' + esc(p.project) + '"><header class="ap-head"><div class="ap-proj">' + linkButton({ label: p.project, id: idOf(p.key) + '-open', attrs: open }) + '<p>' + esc(p.sub) + '</p></div>'
+    + '<div class="ap-names" aria-hidden="true">' + STOPS.map((s) => '<span>' + s + '</span>').join('') + '</div>' + end + '</header><ol class="ap-tasks">' + p.lines.map((l) => lineHtml(l, p, moved.has(l.key))).join('') + '</ol>'
+    + (p.left ? '<p class="ap-more">' + linkButton({ label: 'All ' + p.total + ' tasks', id: idOf(p.key) + '-all', attrs: open }) + '</p>' : '') + '</section>';
+}
+
+function rowHtml(r) {
+  const last = r.hands[r.hands.length - 1];
+  return '<li class="ap-project" id="' + idOf(r.key) + '" data-ap-agents="' + esc(r.hands.map((h) => h.mono + '@' + h.place).join('|')) + '"><div class="ap-c1">' + linkButton({ label: r.project, id: idOf(r.key) + '-open', attrs: { 'data-ap-act': 'project', 'data-domain': r.domain, 'data-project': r.project } }) + '</div>'
+    + '<div class="ap-hands">' + r.hands.map((h, i) => (i ? '<u></u>' : '') + '<span title="' + esc([h.name, h.place].filter(Boolean).join(' · ')) + '">' + sign(h, cls(h !== last && 'is-before', h === last && r.live && 'is-live')) + '</span>').join('')
+    + (last ? '<span class="ap-name">' + esc(last.name) + (last.place ? '<small>' + esc(last.place) + '</small>' : '') + '</span>' : '<span class="ap-quiet">Not named in its save</span>') + '</div>'
+    + '<p class="ap-next">' + (r.next ? esc(r.next) : '<span class="ap-quiet">No next step was written down.</span>') + '</p>'
+    + '<p class="ap-age">' + esc(r.age || 'no save yet') + (r.saves ? '<small>' + r.saves + (r.saves === 1 ? ' new save' : ' new saves') + '</small>' : '') + '</p>' + '<span class="ap-chev" aria-hidden="true">' + icon('chev', { size: 14 }) + '</span></li>';
+}
+
+function lifeHtml(life) {
+  const one = (a, now) => '<li data-ap-life="' + esc(a.mono + '@' + a.place) + '">' + sign(a, now ? 'is-live' : '') + '<div>' + linkButton({ label: a.name, id: idOf('life-' + a.id + '-' + a.place), attrs: a.person ? { 'data-ap-act': 'team' }
+    : { 'data-setup-door': JSON.stringify(a.here ? { section: 'connect', item: 'harness:' + a.id } : { section: 'github' }) } }) + '<small>' + esc(a.place + ' · ' + a.say) + '</small></div></li>';
+  return '<section class="ap-card ap-life" aria-labelledby="ap-life-h">' + life.cols.map((c) => '<div><h3>' + (c.id === 'now' ? markerShape('waiting', 11) : '') + esc(c.label) + '</h3>'
+    + (c.agents.length ? '<ul>' + c.agents.map((a) => one(a, c.id === 'now')).join('') + '</ul>' : '<p class="ap-quiet">Nobody.</p>') + '</div>').join('') + '</section>'
+    + life.silent.map((s) => '<p class="ap-foot">' + esc(s) + '</p>').join('');
+}
+
+const head = (id, title, note, end = '') => '<div class="ap-sec"><h2 id="' + id + '">' + title + '</h2><p>' + note + '</p>' + (end ? '<div class="ap-sec-end">' + end + '</div>' : '') + '</div>';
+
+/** m = pageModel() or null while it is read. o = { all: every row open, error, waits, gone: the replay is over } */
+export function allProjectsHtml(m, o = {}) {
+  const door = button({ kind: 'secondary', label: 'Orchestrate a project…', id: 'ap-orchestrate', attrs: { 'data-setup-door': JSON.stringify({ section: 'orchestrate' }) } });
+  const page = (status, body, more = '') => '<div class="ap-page">' + objectPage({ title: 'All projects', brain: 'agents', statusSentence: status, primaryAction: more + door, body }) + '</div>';
+  const bad = o.error ? notice({ tone: 'error', title: 'Your projects could not be read just now.', line: m ? 'What you see is from the last reading.' : String(o.error), actions: [{ label: 'Try again', attrs: { 'data-ap-act': 'again' } }] }) : '';
+  if (!m) return page('', bad || skeletonBlock(skeletonRows(4), 'Reading your projects…'));
+  const moved = new Set(m.moved.map((x) => x.key));
+  const needs = m.needs.n ? button({ kind: 'secondary', label: m.needs.n + (m.needs.n === 1 ? ' waits for you' : ' wait for you'), id: 'ap-needs', attrs: { 'data-ap-act': 'find', 'data-ap-find': m.needs.key } }) : '';
+  const out = [bad];
+  if (m.missing.length) out.push(notice({ tone: 'info', title: 'Not everything could be read.', line: 'Missing: ' + [...new Set(m.missing)].join(', ') + '.' }));
+  if (!m.plans.length && !m.rows.length) out.push('<div class="ap-card ap-none"><p>No project has a save yet. A project begins with the first save of an agent, or with New project.</p></div>');
+  if (m.plans.length) {
+    out.push(head('ap-plans-h', 'Projects with a plan', 'Each task moves along its line.', m.since ? '<span>' + esc(m.since) + '</span>' + linkButton({ label: 'Show again', id: 'ap-replay', attrs: { 'data-ap-act': 'replay' } }) : ''));
+    out.push('<div class="ap-plans">' + m.plans.map((p) => planHtml(p, moved)).join('') + '</div>');
+  }
+  if (m.rows.length) {
+    const shown = o.all || m.rows.length <= ROWS_SHOWN + 1 ? m.rows : m.rows.slice(0, ROWS_SHOWN);
+    out.push(head('ap-rows-h', m.plans.length ? 'Projects without a plan' : 'Your projects', 'One agent at a time, from save to save.'));
+    out.push('<section class="ap-card" aria-labelledby="ap-rows-h"><div class="ap-heads" aria-hidden="true"><span>Project</span><span>Who had it last</span><span>Next step, from the last handoff</span><span>Last save</span></div><ul class="ap-rows">' + shown.map(rowHtml).join('') + '</ul>'
+      + (m.rows.length > ROWS_SHOWN + 1 ? '<p class="ap-more">' + linkButton({ label: o.all ? 'Only the newest ' + ROWS_SHOWN : 'All ' + m.rows.length, id: 'ap-all', attrs: { 'data-ap-act': 'all', 'aria-expanded': o.all ? 'true' : 'false' } }) + '</p>' : '') + '</section>');
+  }
+  if (m.life) out.push(head('ap-life-h', 'Last sign of life', 'When an agent last read or saved in The Curator. What it does in between, the app cannot see.') + lifeHtml(m.life));
+  return page(m.sentence, out.join(''), needs);
+}
