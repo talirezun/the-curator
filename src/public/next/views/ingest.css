@@ -1467,7 +1467,7 @@
 .ing-add { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
 .ing-add-card {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface-raised);
   min-width: 0;
   overflow: hidden;
@@ -1564,7 +1564,7 @@
 }
 .ing-add-recent-list {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   background: var(--surface-raised);
   overflow: hidden;
 }
