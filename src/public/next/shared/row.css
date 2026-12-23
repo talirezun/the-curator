@@ -65,6 +65,11 @@
 /* v4.13.0 re-audit F6 (never-hide): a meta line that is a SENTENCE a person needs
    (a paused automatic backup's reason) wraps in full, never ellipsised. */
 .kit-row-wrap-meta .kit-row-meta { white-space: normal; overflow-wrap: anywhere; }
+/* …also when it holds words AND a route mark (v4.24.0): as two boxes on one flex line the mark took the width
+   and the words ran down letter by letter. The words are a line, the route is the next one, both wrap. */
+.kit-row-wrap-meta .kit-row-meta-tags { display: block; }
+.kit-row-wrap-meta .kit-row-meta .kit-route { display: flex; align-items: baseline; margin-top: var(--space-1); color: inherit; font: inherit; white-space: normal; }
+.kit-row-wrap-meta .kit-row-meta .kit-route .kit-ic { align-self: center; }
 
 /* The open target: a plain-looking button or link whose ::after covers the
    row. */

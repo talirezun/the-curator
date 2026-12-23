@@ -22,7 +22,8 @@
 /* The last handoff, in the agent's own words. */
 .prj-last-card { padding: var(--space-6) var(--space-8); display: grid; gap: var(--space-4); }
 .prj-last-by { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-3); }
-.prj-last-text { margin: 0; max-width: 72ch; color: var(--text); font: var(--type-body); overflow-wrap: anywhere; }
+/* The text takes the whole card (v4.24.0; it stopped at 72ch, two thirds of it): the page's own width is its limit. */
+.prj-last-text { margin: 0; color: var(--text); font: var(--type-body); overflow-wrap: anywhere; }
 .prj-last-text > * { margin: 0; }
 .prj-last-text > * + * { margin-top: var(--space-4); }
 .prj-last-text ul, .prj-last-text ol { padding-left: var(--space-8); }
@@ -58,6 +59,9 @@
   font: var(--weight-medium) var(--text-xs)/1.3 var(--font-mono); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--text-3);
   background: var(--surface-sunken); border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .prj-reads .prj-reads-group:first-child { border-top: 0; }
+/* A panel's rows of parts: the heading belongs to its card, so the room between two parts is wider than the room inside one. */
+[data-prj-section="agents"] { gap: var(--space-10); }
+[data-prj-section="agents"] > p, [data-prj-section="agents"] .prj-sub { margin-bottom: 0; }
 .prj-reads-aside { font: var(--weight-regular) var(--text-xs)/1.4 var(--font-sans); letter-spacing: 0; text-transform: none; min-width: 0; overflow-wrap: anywhere; }
 .prj-empty { padding: var(--space-10); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-6); color: var(--text-2); }
 .prj-empty p { margin: 0; }
@@ -193,13 +197,15 @@
 .prj-save-text { font-size: var(--text-sm); line-height: var(--leading-normal); }
 .prj-grid-names { display: flex; flex-direction: column; min-width: 0; }
 .prj-grid-rsub { font-size: var(--text-xs); color: var(--text-3); }
-.prj-grid-code { margin: var(--space-3) 0 0; display: flex; align-items: center; gap: var(--space-2); }
+.prj-grid-code.prj-sub { margin: var(--space-5) 0 0; display: flex; align-items: center; gap: var(--space-2); }
 
 /* v4.17.0 (SIMPLIFY #27): the grid stacks by the room IT has, not the window's —
    at a 900 px window the main column is ~580 px and the columns scrolled sideways
    with their heads cut. Same stacked form as the phone rule above. */
 @container (max-width: 640px) {
-  .prj-grid-tr { grid-template-columns: 1fr; }
+  /* v4.24.0: the harness on its own line, its computers beside each other under it. */
+  .prj-grid-tr { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+  .prj-grid-rh { grid-column: 1 / -1; }
   .prj-grid-head { display: none; }
   .prj-grid-honesty { margin-left: 0; }
   .prj-grid-slot { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
