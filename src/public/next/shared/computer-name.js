@@ -1,30 +1,21 @@
 /**
- * shared/computer-name.js — "This computer: Mac mini · Rename" and the
- * name drawer (C-1, v4.12.0; picture e1).
+ * shared/computer-name.js — the name drawer of this computer (C-1, v4.12.0;
+ * picture e1), opened by Rename in Backup and in Setup.
  *
- * THE LINE, in every page header that shows anything per computer (Backup,
- * Agents' brain project page, Home):
- *   thisComputerLine({ computers, idPrefix, showCount, token? }) → HTML
- *     computers  GET /api/computers (CONTRACT §1.6); null/unreadable → ''.
- *     idPrefix   a DOM id prefix for the Rename button ("syn" → #syn-cn-rename).
- *     showCount  true → "· 2 computers"; a string → "· 2 computers ‹string›"
- *                ("back up to you/my-brain"). Only with ≥ 2 computers.
- *   wireThisComputerLine(root, { onSaved, token }) → void
- *     One delegated listener on `root` for every Rename under it.
  *   openComputerNameDrawer({ returnFocusTo, onSaved, token, computers? }) → Promise<void>
  *     The e1 drawer: ONE field (prefilled with this computer's name), the
  *     hint from `osName` (shown on THIS computer only — the OS name is never
  *     sent anywhere by this drawer), "Your other computers" read-only, Save
  *     the name (PUT /api/computers/this) · Cancel.
  *   `token` is the caller's mount token (app.js openReader refuses without
- *   one) — an ADDITIVE option to the three signatures in PLAN.md.
+ *   one).
  *
  * HONESTY: another computer's name is UNTRUSTED input (a file it wrote); it
  * reaches the page only through escaping (escapeHtml here, the drawer kit's
  * own escaping). A save that did not publish says when others will see it:
  * "after this computer's next backup".
  *
- * The pure parts (line, drawer content, savedWords) run in Node
+ * The pure parts (drawer content, savedWords) run in Node
  * (scripts/test-computer-name-drawer.js); app.js is imported lazily, only
  * when the drawer opens, so this module never pulls the shell into a suite.
  */
@@ -46,30 +37,11 @@ function escapeHtml(s) {
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
 }
-const okId = (s) => (typeof s === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(s) ? s : 'cn');
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 
 /** The computers reading, or null when it is not a readable answer. */
 function reading(c) {
   return c && c.ok !== false && c.thisComputer && typeof c.thisComputer === 'object' ? c : null;
-}
-
-export function thisComputerLine(o) {
-  const opts = o || {};
-  const c = reading(opts.computers);
-  if (!c) return '';
-  const name = str(c.thisComputer.name) || 'This computer';
-  const pre = okId(opts.idPrefix);
-  const others = Array.isArray(c.others) ? c.others.filter((x) => x && str(x.name)) : [];
-  const total = others.length + 1;
-  let tail = '';
-  if (opts.showCount && total >= 2) {
-    tail = ' · ' + total + ' computers' + (typeof opts.showCount === 'string' && str(opts.showCount) ? ' ' + escapeHtml(str(opts.showCount)) : '');
-  }
-  return '<p class="cn-line" data-cn-line>' + icon('computer', { size: 14 }) +
-    '<span class="cn-line-k">This computer:</span> <strong class="cn-line-name">' + escapeHtml(name) + '</strong> ' +
-    '<button type="button" class="cn-line-rename" id="' + pre + '-cn-rename" data-cn-act="rename">' + RENAME + '</button>' +
-    (tail ? '<span class="cn-line-tail">' + tail + '</span>' : '') + '</p>';
 }
 
 /** The hint under the field: where the suggested name came from (this computer only). */
@@ -199,14 +171,4 @@ export async function openComputerNameDrawerWith(app, showToast, o) {
     if (typeof opts.onSaved === 'function') opts.onSaved(data);
   }
   paint();
-}
-
-export function wireThisComputerLine(root, o) {
-  if (!root || typeof root.querySelectorAll !== 'function') return;
-  const opts = o || {};
-  root.querySelectorAll('[data-cn-act="rename"]').forEach((b) => {
-    if (b.dataset.cnWired) return;
-    b.dataset.cnWired = '1';
-    b.addEventListener('click', () => openComputerNameDrawer({ returnFocusTo: b.id || undefined, onSaved: opts.onSaved, token: opts.token, computers: opts.computers }));
-  });
 }

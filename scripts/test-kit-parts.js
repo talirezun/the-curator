@@ -475,8 +475,12 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   const walk = (dir, rel = '') => readdirSync(path.join(NEXT, dir), { withFileTypes: true })
     .flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name), path.join(rel, e.name)) : e.name.endsWith('.css') ? [path.join(rel, e.name)] : []);
   const others = walk('.').filter((r) => !KIT_CSS.includes(path.basename(r)) || !r.startsWith('shared'));
-  const leak = others.filter((r) => /\.kit-[a-z]/.test(stripCss(read(r))));
-  ok(leak.length === 0, 'no other stylesheet defines a `kit-` rule', leak.join(','));
+  // Pro's Home lines the kit's day tabs up with its boxes, column by column (v4.23.0): its sheet alone may place
+  // kit parts, and only inside its own page (every such selector starts at a wk- class).
+  const WORK = path.join('views', 'home', 'work', 'work.css');
+  const kitSel = (r) => [...stripCss(read(r)).matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => x.trim()).filter((x) => /\.kit-[a-z]/.test(x));
+  const leak = others.filter((r) => (r === WORK ? kitSel(r).some((x) => !/^\.wk-/.test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
+  ok(leak.length === 0, 'no other stylesheet defines a `kit-` rule (Pro’s Home places them inside its own page only)', leak.join(','));
   const index = read('index.html');
   ok(KIT_CSS.every((f) => index.includes('<link rel="stylesheet" href="/next/shared/' + f + '">')), 'index.html links every kit sheet');
 

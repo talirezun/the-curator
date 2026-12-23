@@ -41,7 +41,6 @@ const SRC = readFileSync(join(ROOT, 'src/public/next/views/sync.js'), 'utf8');
 
 const SM = await import('../src/public/next/views/sync/model.js');
 const SP = await import('../src/public/next/views/sync/page.js');
-const { thisComputerLine } = await import('../src/public/next/shared/computer-name.js');
 const { domainIdentityClass } = await import('../src/public/next/shared/sidebar.js');
 const { livePicture } = await import('../src/public/next/views/sync/live.js');
 const { backupReportHtml, backupWarningsHtml, connectReviewHtml } = await import('../src/public/next/views/sync-backup.js');
@@ -141,9 +140,9 @@ function build(env) {
   `;
   // v4.12.0: the Backup page's parts renderConfigured now draws with.
   return new Function('SM', 'SP', 'domainIdentityClass', 'livePicture', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode',
-    'backupWarningsHtml', 'thisComputerLine', body)(
+    'backupWarningsHtml', body)(
     SM, SP, domainIdentityClass, livePicture, backupReportHtml, connectReviewHtml, isCatalogueCode,
-    backupWarningsHtml, thisComputerLine);
+    backupWarningsHtml);
 }
 
 const V = build();

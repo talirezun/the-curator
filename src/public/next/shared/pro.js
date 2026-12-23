@@ -57,7 +57,7 @@ let _env = null;
 export function __setProEnv(env) { _env = env || null; }
 /** Tests only: forget all state, as a fresh page load would. */
 export function __resetPro() {
-  _on = false; _confirmed = false; _seq = 0; _initPromise = null; _delegated = false; _subs.clear(); _shimmerTimer = null; _lastDoorAnchorId = null;
+  _on = false; _confirmed = false; _seq = 0; _initPromise = null; _delegated = false; _subs.clear(); _shimmerTimer = null;
 }
 
 function g(name) {

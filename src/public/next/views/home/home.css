@@ -46,7 +46,7 @@
 .hm-lvl-amber .hm-lvl-count > svg { color: var(--st-need); }
 .hm-lvl-grey .hm-lvl-count { color: var(--text-2); }
 .hm-clear { margin: 0; }
-.hm-clear .kit-mk-word { white-space: normal; }
+.hm-clear span { white-space: normal; }
 .hm-quiet { margin: 0; color: var(--text-2); font: var(--type-body-sm); }
 .hm-sk { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4) 0; }
 .hm-snoozed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; color: var(--text-3); font: var(--type-body-sm); }

@@ -38,12 +38,8 @@ function lift(src, name) {
   return src.slice(at, i);
 }
 
-section('§1 M1 — Rename gets its mount token');
+section('§1 M1 — Rename has one place, with its mount token');
 {
-  const seen = [];
-  const fn = new Function('wireThisComputerLine', lift(memSrc, 'wireThisComputerLineIn') + '; return wireThisComputerLineIn;')((root, o) => seen.push(o));
-  fn({}, () => {}, 7);
-  ok('wireThisComputerLineIn hands the mount token to the drawer’s wiring', seen.length === 1 && seen[0].token === 7, JSON.stringify(seen));
   // v4.23.0: the name left Home and the project's page; Backup is where it is changed, with its token.
   ok('Home draws no Rename; Backup opens the name drawer with its token', !/wireThisComputerLineIn|thisComputerLineHtml/.test(homeSrc)
     && /openComputerNameDrawer\(\{ returnFocusTo: t\.id, token,/.test(readFileSync(path.join(NEXT, 'views/sync.js'), 'utf8')));

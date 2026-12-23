@@ -31,18 +31,6 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const text = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const NOW = Date.parse(FX.now);
 
-section('§1 the line');
-{
-  const l = CN.thisComputerLine({ computers: FX.computers, idPrefix: 'syn', showCount: 'back up to you/my-brain' });
-  ok(text(l) === 'This computer: Mac mini Rename · 2 computers back up to you/my-brain', 'b1: "This computer: Mac mini Rename · 2 computers back up to you/my-brain"', text(l));
-  ok(/id="syn-cn-rename"/.test(l) && /data-cn-act="rename"/.test(l), 'Rename carries its id and press hook');
-  ok(text(CN.thisComputerLine({ computers: FX.computers, idPrefix: 'p', showCount: true })).endsWith('· 2 computers'), 'showCount: true → "· 2 computers" (e1)');
-  ok(!/computers/.test(text(CN.thisComputerLine({ computers: FX.computers }))), 'no showCount → no count');
-  ok(CN.thisComputerLine({ computers: null }) === '' && CN.thisComputerLine({ computers: { ok: false } }) === '', 'no reading → nothing drawn (never a guessed name)');
-  const evil = clone(FX.computers); evil.thisComputer.name = '<b>x</b>';
-  ok(!/<b>x<\/b>/.test(CN.thisComputerLine({ computers: evil })), 'this computer’s name is escaped');
-}
-
 section('§2 the drawer (e1)');
 {
   const p = CN.computerNameDrawerContent({ computers: FX.computers, now: NOW });

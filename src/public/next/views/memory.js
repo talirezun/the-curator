@@ -179,7 +179,6 @@ import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 
 import { infoTip as kitInfoTip, linkButton } from '../shared/button.js';
-import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
 
 import { wireRows } from '../shared/row.js';
 import { wireTable } from '../shared/table.js';
