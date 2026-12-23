@@ -94,6 +94,8 @@ import { composeProjectSection, COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES } from '.
 // v3.67.2: the ONE "message that results from an action". A successful copy
 // is a toast that goes away on its own; a REFUSED copy stays in flow, because
 // it hands over the text to be selected by hand (see renderCopyOutcome).
+import { isPro, onProChange } from '../shared/pro.js';
+import { mountAllProjects } from './projects/all/wire.js';
 import { showToast } from '../shared/toast.js';
 
 
@@ -824,13 +826,15 @@ registerView('memory', {
       if (!isCurrentMount(mountToken)) return;
       tickAges();   // the clock stood still while the window was hidden
       askWaits(mountToken);
+      if (allPage) allPage.back();
       revalidateReadings(mountToken);
       refreshIndex(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
     };
     if (typeof window !== 'undefined') window.addEventListener('focus', wakeHandler);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeHandler);
     prjWaitsDue = true;
-    changedHandler = () => { if (isCurrentMount(mountToken)) askWaits(mountToken); };
+    changedHandler = () => { if (isCurrentMount(mountToken)) { askWaits(mountToken); if (allPage) allPage.look(true); } };
+    offPro = onProChange(() => { if (!isCurrentMount(mountToken)) return; if (allWanted && !isPro()) { closeAll(); const x = arrivalPick(null); if (x) selectProject(x.domain, x.project, mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); else render(mountToken); } else render(mountToken); });
     if (typeof document !== 'undefined') document.addEventListener(CHANGED, changedHandler);
     schedulePoll(mountToken);
     // v4.17.1 (UI2): Setup's one answer changed — the sidebar's words and the page follow it.
@@ -865,6 +869,8 @@ registerView('memory', {
       // v3.67.0: the helper's cost gate is a view-owned overlay too.
       closeConfirmIfOpen();
       if (offLeft) { offLeft(); offLeft = null; }
+      if (offPro) { offPro(); offPro = null; }
+      closeAll();
       prjUnmountWhatTheyRead();
       if (wakeHandler) {
         if (typeof window !== 'undefined') window.removeEventListener('focus', wakeHandler);
@@ -949,6 +955,7 @@ function schedulePoll(token) {
     const hidden = typeof document !== 'undefined' && document.hidden;
     if (hidden) { schedulePoll(token); return; }
     revalidateReadings(token);
+    if (allPage) allPage.look();
     refreshIndex(token)
       .catch((err) => reportAsyncMountFailure(token, err))
       .finally(() => { if (isCurrentMount(token)) schedulePoll(token); });
@@ -1435,6 +1442,12 @@ async function reloadActive(token) {
 // This function is named inside `loadIndex` only — never `wire()` — and the
 // WRITER is views/domains.js, which calls the export.
 let pendingProject = null;
+// v4.24.0 — ALL PROJECTS (views/projects/all/): Pro's first page here, shown until a project is chosen. Only `mountAllProjects` draws it.
+let allWanted = false;
+let allPage = null;
+let offPro = null;
+function closeAll() { allWanted = false; if (allPage) { allPage.stop(); allPage = null; } }
+function openAll(token) { if (allWanted) return; closeReader(); state.activeDomain = null; state.activeProject = null; allWanted = true; render(token); }
 
 /**
  * ASK THIS VIEW TO OPEN ONE PROJECT ON ITS NEXT ARRIVAL.
@@ -1508,6 +1521,7 @@ function maybeLoadComputers(token, force) {
 function takePendingProject() {
   const want = pendingProject;
   pendingProject = null;
+  allWanted = !want && isPro();
   return want;
 }
 
@@ -1515,6 +1529,7 @@ function takePendingProject() {
  *  request first, then the project that was open when the user left, then
  *  initialPick. `want` is the consumed request (or null). */
 function arrivalPick(want, wantAgain) {
+  if (allWanted) return null;
   const w = want || wantAgain || null;
   const asked = w && Array.isArray(state.projects)
     ? state.projects.find((r) => r && r.domain === w.domain && r.project === w.project)
@@ -1599,7 +1614,7 @@ async function loadIndex(token) {
     ? state.projects.find((r) => r && r.domain === lastOpened.domain
       && r.project === lastOpened.project)
     : null;
-  const pick = asked || back || initialPick(state.projects, readRememberedProjects());
+  const pick = allWanted ? null : asked || back || initialPick(state.projects, readRememberedProjects());
 
   settleGate(gate, () => {
     state.loading = false;
@@ -1697,6 +1712,7 @@ export function initialPick(projects, remembered) {
  * ordinary case — it never paints a half-resolved project at all.
  */
 async function selectProject(domain, project, token, opts = {}) {
+  closeAll();
   const key = keyOf(domain, project);
   const changed = state.activeDomain !== domain || state.activeProject !== project;
   state.activeDomain = domain;
@@ -2630,7 +2646,8 @@ function renderSidebar(token) {
   const find = long
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Find a project"'
       + ' aria-label="Find a project" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
-  const rows = find + (listed.length ? renderProjectGroups(listed, state.activeDomain, state.activeProject, state.domainIdentity, {
+  const first = isPro() ? '<div class="cur-sb-list prj-all">' + renderSidebarRow({ id: 'mem-all-projects', name: 'All projects', active: allWanted, ariaCurrent: allWanted }) + '</div>' : '';
+  const rows = find + first + (listed.length ? renderProjectGroups(listed, state.activeDomain, state.activeProject, state.domainIdentity, {
     markOf: prjSidebarMark, doorOf: prjSidebarDoor, needs: prjNeedsPerson, long, allIdle: !!q || state.sidebarAllIdle === true,
     menuOf: (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }) }) : renderDescription('No project has “' + (state.projectFilter || '').trim() + '” in its name.'));
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
@@ -4004,6 +4021,11 @@ const prjLedger = (() => {
 
 function renderMain(token) {
   let body;
+  if (allWanted && !state.indexError) {
+    if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = null;
+    if (!allPage) allPage = mountAllProjects({ token, open(d, p, o) { closeReader(); if (o) { requestProject(d, p, o); pendingProject = null; } selectProject(d, p, token).catch((err) => reportAsyncMountFailure(token, err)); } });
+    return;
+  }
   if (state.loading) {
     body = gatedLoader(loadGate, 'Loading your projects…');
   } else if (state.indexError) {
@@ -5256,6 +5278,7 @@ function bindWorkStreamDelete(root, token) {
     render(token);
     backToPress();
   });
+  byId('mem-all-projects')?.addEventListener('click', () => openAll(token));
   byId('mem-ws-del-dismiss')?.addEventListener('click', () => {
     state.wsDeleteOutcome = null;
     pendingFocusId = null;
