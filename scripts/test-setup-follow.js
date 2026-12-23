@@ -302,7 +302,7 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
   const checking = overviewOf(); const it = checking.sections[1].items.find((i) => /ticket-search/.test(i.id)); it.state = 'checking'; it.needs = null;
   await fresh({ ov: checking });
   const wordOf = (n) => text(rowBtn(n).parentNode);
-  ok(dock().hidden && !/Not checked|Needs you/.test(wordOf('ticket-search')) && !/kit-mk/.test(rowBtn('ticket-search').parentNode.innerHTML) && SU.setupLeftNow().projects.find((l) => l.project === 'ticket-search').word === 'Not checked here' && later.length === 1, 'the app has just started, Setup is closed: the project is not checked yet, and ONE more reading is due', [wordOf('ticket-search'), later.length]);
+  ok(dock().hidden && !/Not checked|Needs you/.test(wordOf('ticket-search')) && !/data-state="unknown"/.test(rowBtn('ticket-search').parentNode.innerHTML) && SU.setupLeftNow().projects.find((l) => l.project === 'ticket-search').word === 'Not checked here' && later.length === 1, 'the app has just started, Setup is closed: the project is not checked yet, and ONE more reading is due', [wordOf('ticket-search'), later.length]);
   const done = overviewOf(); done.sections[1].items.find((i) => /ticket-search/.test(i.id)).needs = [{ cls: 'instructions' }]; done.sections[1].items.find((i) => /ticket-search/.test(i.id)).state = 'needs-you';
   world.ov = done; later.shift()(); await tick(); paint();
   ok(dock().hidden && /Needs you/.test(wordOf('ticket-search')) && later.length === 0, '★ the check is done: the list says Needs you without a reload, and nothing more is asked', [wordOf('ticket-search'), later.length]);
