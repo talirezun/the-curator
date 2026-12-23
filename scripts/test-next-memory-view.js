@@ -2309,6 +2309,7 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     'let prjWaitsDue, changedHandler = null; const CHANGED = \'curator:changed\'; const askWaits = (t) => { (__proLog.waits ||= []).push(t); };\n' +
     // v4.24.0: leaving the view closes All projects (views/projects/all/).
     'let allPage = null; const closeAll = () => { __proLog.allClosed = (__proLog.allClosed || 0) + 1; };\n' +
+    'const prjStopLive = () => { __proLog.liveStopped = (__proLog.liveStopped || 0) + 1; };\n' +
     'const prjUnmountWhatTheyRead = () => { __proLog.readUnmounted = (__proLog.readUnmounted || 0) + 1; };\n' +
     'const __view = {' + liftOnEnter() + '};\n' +
     'return { onEnter: __view.onEnter, wake: () => wakeHandler, token: () => myMountToken,' +
@@ -2366,6 +2367,7 @@ try {
     probe.onEnter(8)();
     eq('teardown: the mounted What they read is destroyed (prjUnmountWhatTheyRead, v4.13.0)', probe.log.pro.readUnmounted, 1);
     eq('teardown: All projects is closed (closeAll, v4.24.0)', probe.log.pro.allClosed, 1);
+    eq('teardown: the live look of the pictures stops (prjStopLive, v4.24.0)', probe.log.pro.liveStopped, 1);
   }
 
   {

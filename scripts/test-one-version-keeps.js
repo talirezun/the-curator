@@ -94,7 +94,7 @@ console.log('\n§3 a word or a door that said too little');
   // Pro's Home left open overnight: Home repaints once a minute, and the first repaint of a new day reads once.
   const WM = await mod('home/work/model.js');
   let looks = 0; const host = {};
-  const repaint = lift('home/work/page.js', ['renderWork'], { WM, ctx: null, host, paint: () => {}, data: { today: '2026-12-22' }, dayAsked: '', lookAgain: () => { looks++; } }, 'return (el) => { renderWork(el, {}); return (d) => { data = d; }; };');
+  const repaint = lift('home/work/page.js', ['renderWork', 'savesOf'], { WM, savesSeen: '', ctx: null, host, paint: () => {}, data: { today: '2026-12-22' }, dayAsked: '', lookAgain: () => { looks++; } }, 'return (el) => { renderWork(el, {}); return (d) => { data = d; }; };');
   const setData = repaint(host); repaint(host); repaint(host);
   const first = looks; setData({ today: WM.dayOf(Date.now()) }); repaint(host);
   ok(first === 1 && looks === 1, '★ Pro’s Home: a new day is read once, not at every repaint', [first, looks]);

@@ -58,8 +58,8 @@ export const LAST_HANDOFF = 'The last handoff';
 export const KNOW_AT_START = 'What they know at the start';
 export const READ_IT_ALL = 'Read it all';
 
-const flow = (html, key) => (isStr(html) ? '<div class="prj-flow" data-prj-flow="' + esc(key) + '">' + html + '</div>' : '');
-const notices = (list) => (Array.isArray(list) ? list : []).map((n) => notice(n)).join('');
+export const flow = (html, key) => (isStr(html) ? '<div class="prj-flow" data-prj-flow="' + esc(key) + '">' + html + '</div>' : '');
+export const notices = (list) => (Array.isArray(list) ? list : []).map((n) => notice(n)).join('');
 const card = (inner, label, id) => '<section class="prj-card"' + (id ? ' id="' + esc(id) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + inner + '</section>';
 const btn = (label, attrs, kind, id) => button({ kind: kind || 'secondary', size: 'sm', label, attrs, id });
 /** A section's head: small caps name, an optional count, ⓘ, and an aside. */
@@ -79,7 +79,9 @@ const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-
  *   rail: {steps, actions, note}|null (before the first save),
  *   tasks: tasksModel()|null, panel: panelInput, tasksError,
  *   last: lastHandoff()'s input|null, deleteHtml, knowNotices,
- *   foot: { canContinue, howMuch } }
+ *   foot: { canContinue, howMuch },
+ *   computerHtml: the line of this computer (Pro),
+ *   pro: (m) → everything under the head (pictures/project.js body; views/memory.js gives it while Pro is on) }
  */
 export function projectPage(m) {
   const past = !!(m.panel && m.panel.band);
@@ -99,15 +101,16 @@ export function projectPage(m) {
     // An empty line keeps the sentence's place (objectPage drops a blank one), so nothing below it moves when it lands.
     statusSentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),
     statusMark: mark,
+    subline: typeof m.computerHtml === 'string' ? m.computerHtml : '',
     primaryAction: acts,
     moreMenu: typeof m.menuHtml === 'string' ? m.menuHtml : '',
-    body: '<div class="prj-stack">' + (m.outcomeHtml || '') + (m.reading ? (m.error ? '' : skeletonBlock(skeletonRows(3), 'Reading this project…')) : past ? tasksHtml(m) : nowHtml(m)) + (m.reading && m.error ? errorHtml(m) : '') + '</div>',
+    body: '<div class="prj-stack">' + (m.outcomeHtml || '') + (m.reading ? (m.error ? '' : skeletonBlock(skeletonRows(3), 'Reading this project…')) : past ? tasksHtml(m) : m.pro ? m.pro(m) : nowHtml(m)) + (m.reading && m.error ? errorHtml(m) : '') + '</div>',
   }) + '</div>';
   if (primaryCount(html) > 1) throw new Error('projectPage: one primary per view (got ' + primaryCount(html) + ')');
   return html;
 }
-const errorHtml = (m) => (m.error ? notice({ tone: 'error', title: 'Could not read this project’s handoffs.', line: m.error }) : '');
-const tasksHtml = (m) => (m.tasks && m.tasks.on === true ? tasksPanel(m.tasks, { ...(m.panel || {}), error: m.tasksError || null, lead: !(m.red && m.red.length) }) : '');
+export const errorHtml = (m) => (m.error ? notice({ tone: 'error', title: 'Could not read this project’s handoffs.', line: m.error }) : '');
+export const tasksHtml = (m) => (m.tasks && m.tasks.on === true ? tasksPanel(m.tasks, { ...(m.panel || {}), error: m.tasksError || null, lead: !(m.red && m.red.length) }) : '');
 
 /** The page at the present moment. */
 function nowHtml(m) {
@@ -127,7 +130,7 @@ function nowHtml(m) {
 }
 
 /** A need whose fix is the pending step's own press is said, and opens that harness instead; one with no harness IS that step. */
-function needsOf(m) {
+export function needsOf(m) {
   const needs = Array.isArray(m.needs) ? m.needs : [];
   if (!m.rail) return needs;
   const keys = new Set((m.rail.actions || []).map((a) => fixKey(a)).filter(Boolean));
@@ -138,7 +141,7 @@ function needsOf(m) {
 }
 
 /** An agent can't work, then Needs you: the tasks' own needs first, then the project's. A list that cannot be drawn says its words instead. */
-function needsSections(red, needs, tasks) {
+export function needsSections(red, needs, tasks) {
   try {
     return needsHome({ label: CANT_WORK_LABEL, tone: 'error', items: needSpecs(red, true) })
       + needsHome({ label: NEEDS_HOME_LABEL, items: (tasks ? taskNeedSpecs(tasks, red.length === 0) : []).concat(needSpecs(needs)) });
@@ -148,7 +151,7 @@ function needsSections(red, needs, tasks) {
 }
 
 /** Before the first save: three steps, the pending one with its press. */
-function railHtml(r, otherPrimary) {
+export function railHtml(r, otherPrimary) {
   const acts = (r.actions || []).map((a, i) => btn(a.label, a.attrs, i === 0 && !otherPrimary && !(a.attrs && a.attrs['data-setup-door']) ? 'primary' : 'secondary', a.id)).join('');
   return '<div>' + eyebrow('Three steps, then your agent harness remembers', { id: 'prj-check-h', info: infoTip({ id: 'prj-steps-info', key: 'context.setup' }) })
     + '<section class="prj-rail" aria-label="Three steps">' + stepsRail({ label: 'Three steps, then your agent harness remembers', steps: r.steps.length ? r.steps : [{ label: 'Connect an agent harness', state: 'todo' }] })
@@ -175,15 +178,16 @@ export function lastWords(text) {
 }
 
 /** m = { by, text (null while it is read), headline, md, targetId } or null: nothing to draw. */
-export function lastHandoffHtml(m) {
+export function lastHandoffHtml(m, o = {}) {
   if (!m) return '';
-  const head = eyebrow(LAST_HANDOFF, { id: 'prj-now-h', aside: linkButton({ label: EVERY_SAVE, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } }) });
+  const head = eyebrow(LAST_HANDOFF, { id: 'prj-now-h', aside: o.every === false ? '' : linkButton({ label: EVERY_SAVE, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } }) });
   const waiting = m.text === null || m.text === undefined;
   const w = waiting ? null : lastWords(m.text);
   const md = typeof m.md === 'function' ? m.md : (t) => '<p>' + esc(t) + '</p>';
   const said = w && (w.stands || w.next);
+  // Its headline first, in large type (v4.22.0's, back in v4.24.0): the agent's own name for what it did.
   const body = said
-    ? (w.stands ? '<div class="prj-last-text">' + md(w.stands) + '</div>' : '')
+    ? (isStr(m.headline) ? '<p class="prj-last-title">' + esc(m.headline) + '</p>' : '') + (w.stands ? '<div class="prj-last-text">' + md(w.stands) + '</div>' : '')
       + (w.next ? '<div class="prj-last-text prj-last-next"><b>Next:</b> ' + md(w.next).replace(/^<p>/, '<span>').replace(/<\/p>\s*$/, '</span>') + (w.more ? ' <span class="prj-sub">and ' + fmtCount(w.more) + ' more</span>' : '') + '</div>' : '')
     : (isStr(m.headline) ? '<p class="prj-last-text">' + esc(m.headline) + '</p>' : waiting ? '' : '<p class="prj-sub">This handoff is empty.</p>') + (waiting ? skeletonRows(1) : '');
   return '<section class="prj-last" aria-label="' + esc(LAST_HANDOFF) + '">' + head + '<div class="prj-card prj-last-card"' + (waiting ? ' aria-busy="true"' : '') + '><p class="prj-last-by">' + esc(m.by || '') + '</p>' + body

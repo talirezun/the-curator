@@ -24,6 +24,8 @@
  *       drawn by views/home.js's own paint() from one reading, on a calm day,
  *       on bad ones and when parts could not be read, and every need, warning
  *       and word about the backup on Default's Home stands on Pro's.
+ *
+ *   §7  (v4.24.0) PRO HAS THE PICTURES, in their order; Default neither shows, loads nor reads them.
  */
 import { proGuardFaults, parityFaults, protectedTexts, protectedReason } from './test-helpers/pro-guard.js';
 
@@ -125,6 +127,10 @@ section('§5 only Home and the switch read Pro (v4.23.0)');
   const seen = (f) => (f === 'public/next/views/domains.js' ? once.replace('curator-next-pro', '') : code(f));
   const strangers = files.filter((f) => !MAY(f) && READS.test(seen(f)));
   ok(!strangers.length, 'every other screen has ONE version: nobody else reads Pro', strangers.map((f) => f + ' (' + READS.exec(seen(f))[0] + ')').join('\n      '));
+  // v4.24.0 (owner): a project has its pictures in Pro. views/memory.js reads the switch for that, in prjPro() and where a
+  // paint wires them; Default's page (page.js nowHtml) stands for everyone who has it off. All projects, its first page in
+  // Pro (views/projects/all/), asks four times: the arrival, the row in the list, and the switch while it is open.
+  { const mem = code('public/next/views/memory.js'); ok((mem.match(/\bisPro\(\)/g) || []).length <= 7 && /function prjPro\(\) \{\s*if \(!isPro\(\)\) return null;/.test(mem) && /import\('\.\/projects\/pictures\/project\.js'\)/.test(mem) && !/from '\.\/projects\/pictures\//.test(mem), 'a project’s page: Pro gives it its pictures, loaded only then, and nothing else reads the switch there'); }
   // app.js draws the switch and starts it, shell.css dresses it on the rail; neither decides anything by it.
   ok(!/\bisPro\b|onProChange|uiDetail/.test(code('public/next/app.js')), 'the shell only draws the switch');
 
@@ -155,15 +161,15 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
   /** One Home as paint() draws it: Default's markup, or Pro's whole page with what paint() handed it. */
   function draw(data, { pro, left = { known: true, projects: [], items: [] }, told = true }) {
     let html = ''; let given = null;
-    const names = ['splitNeeds', 'needsOf', 'modelOf', 'paint'];
+    const names = ['splitNeeds', 'needsOf', 'modelOf', 'setupsAgents', 'paint'];
     const env = {
-      ...HP, HM, homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, snoozeRule: null, snoozeItems: null,
+      ...HP, HM, homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, harnessItems: () => [], snoozeRule: null, snoozeItems: null,
       askModel: () => null, firstShows: () => false, mountFirst: () => {}, carryCards: () => [], isCurrentMount: () => true, showsWork: () => pro, leaveWork: () => {}, painted: false,
       setMain: (h) => { html = h; }, patchMain: (h) => { html = h; }, loadWork: () => {}, workOn: false, workPage: { renderWork: (el, c) => { given = c; } },
       document: { getElementById: () => ({}) }, goFromWork: () => {}, bind: () => {}, setHomeNeedsCount: () => {},
     };
     new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + names.map((n) => functionSource(src, n)).join('\n') + '\npaint(1);')(env);
-    return pro ? workPageHtml({ data: null, range: 'week', needsHtml: given.needsHtml }) : html;
+    return pro ? workPageHtml({ data: null, range: 'week', ...given }) : html;
   }
   /** Everything on a page that is a need, a warning or a word nobody may miss, as text. The ask box's price is Ask's own. */
   function says(html) {
@@ -196,6 +202,30 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
     if (data.missing.length || (o && o.left && !o.left.known)) ok(!/Nothing needs you right now/.test(html), `${name}: and neither Home says that nothing needs you right now`);
   }
   ok(says('<p data-never-pro>a</p><section id="hm-askbox"><b data-never-pro>$1</b></section>').size === 1, 'the comparison reads a protected line, and leaves the ask box’s price out');
+}
+
+// ════════════════════════════════════════════════════════════════════════
+section('§7 PRO HAS THE PICTURES (v4.24.0, owner 2026-12-23): for all projects, live, and Default neither shows nor reads them');
+{
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const DIR = new URL('../src/public/next/views/home/', import.meta.url);
+  const code = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const { workPageHtml, ALL_PROJECTS } = await import('../src/public/next/views/home/work/page.js');
+  const { homePageHtml } = await import('../src/public/next/views/home/page.js');
+  const now = new Date().toISOString();
+  const home = { known: ['you', 'team', 'agents', 'backup', 'presence'], missing: [], domains: [{ slug: 'd' }], team: { enabled: false, connections: [] }, projects: [], projectCount: 2, sync: { configured: true, changesCount: 0, needs: [], lastSync: now, repoUrl: 'https://github.com/a/b' }, folder: '~/Curator',
+    presence: { ok: true, thisComputer: { name: 'Studio Mac' }, here: [{ id: 'codex', label: 'Codex', state: 'in-use-now', inUseNow: true, lastUsedAt: now, project: { domain: 'd', project: 'p' } }], others: [{ key: 'x', name: 'Travel MacBook', backupAt: now, saves: [{ harnessId: 'claude-code', label: 'Claude Code', at: now, domain: 'd', project: 'p' }] }], lane: { on: false, backupConnected: true }, cloud: { setUp: false } } };
+  const html = workPageHtml({ data: null, range: 'week', needsHtml: '<b id="n">N</b>', home });
+  const at = (s) => html.indexOf(s);
+  const order = [ALL_PROJECTS, '>Who is working where<', '>Saves<', 'id="n"', '>How your knowledge moves<'].map(at);
+  ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), '★ Pro’s Home, in this order: all your projects · Who is working where · the saves, the needs at their side · How your knowledge moves', order);
+  ok(/Codex[\s\S]*in use now[\s\S]*Your backup[\s\S]*Travel MacBook[\s\S]*Claude Code/.test(html) && !/<details|cur-fold/.test(html), 'with the agents, the computers and what is between them, behind nothing');
+  const def = homePageHtml({ levels: { red: [], amber: [], grey: [] }, unchecked: {}, missing: [], known: [], carry: [], ask: null, presence: null, folder: '' });
+  ok(!/hm-presence|hm-map|Who is working where|How your knowledge moves/.test(def), 'Default’s Home has neither');
+  const stat = (f) => [...code(f).matchAll(/^\s*(?:import|export)[^;]*?from '([^']+)'/gm)].map((x) => x[1]);
+  ok(['../home.js', 'page.js', 'model.js', 'carry.js', 'ask-box.js'].every((f) => !stat(f).some((x) => /pictures\/|work\//.test(x))) && /import\('\.\/home\/work\/page\.js'\)/.test(code('../home.js')), '★ Default does not even load them: only Pro’s page names them, and it is loaded when Pro opens');
+  const files = readdirSync(new URL('pictures/', DIR)).filter((f) => f.endsWith('.js'));
+  ok(files.length === 8 && files.every((f) => !/\bfetch\(|setInterval|EventSource|WebSocket|XMLHttpRequest/.test(code('pictures/' + f))), '★ and they ask nothing and have no timer that repeats: they are drawn from Home’s own reading (' + files.length + ' files)');
 }
 
 P.__resetPro();

@@ -76,17 +76,18 @@
 .kit-lane-pulse {
   position: absolute;
   top: 50%;
-  left: calc(100% - 11px);
+  right: 1px;
   width: 10px;
   height: 10px;
   margin-top: -5px;
   border-radius: 50%;
-  background: var(--text);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 18%, transparent);
-  animation: kit-lane-travel 1.6s var(--ease-out) 1 both;
+  background: var(--accent);
+  box-shadow: 0 1px 4px var(--accent-glow);
 }
-@keyframes kit-lane-travel { from { left: 2px; } to { left: calc(100% - 11px); } }
-@media (prefers-reduced-motion: reduce) { .kit-lane-pulse { animation: none; } }
+/* v4.24.0 (owner: ONE MOTION): it goes as the Backup page's runner does (shared/live-steps.css): its box is as long as the way, moved by transform. */
+.kit-lane-way { position: absolute; inset: 0; animation: kit-lane-travel 1.5s var(--ease-in-out) 1 both; }
+@keyframes kit-lane-travel { from { transform: translateX(calc(12px - 100%)); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .kit-lane-way { animation: none; } }
 .kit-lane-moved { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0; color: var(--text-2); font: var(--type-body-sm); }
 .kit-lane-problem { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text-2); font: var(--type-body-sm); }
 /* A broken lane says it with its ◆ and its words and its door — never colour alone. */

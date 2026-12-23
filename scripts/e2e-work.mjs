@@ -103,7 +103,7 @@ try {
     await page.click(h.x, h.y);
   };
   const seen = () => page.evaluate(() => ({
-    day: (document.getElementById('wk-day-h') || {}).textContent, n: (document.querySelector('.wk-n') || {}).textContent, status: document.querySelector('.wk-page .kit-op-status').textContent,
+    day: (document.getElementById('wk-day-h') || {}).textContent, n: [...document.querySelectorAll('.wk-line [data-wk-act="saves"]')].reduce((t, b) => t + parseInt(b.textContent.replace(/,/g, ''), 10), 0), status: document.querySelector('.wk-said').textContent,
     rows: document.querySelectorAll('.wk-project').length, focus: document.activeElement === document.body ? 'BODY' : document.activeElement.id || document.activeElement.className,
   }));
   const wide = () => page.evaluate(() => { const m = document.getElementById('main'); return document.scrollingElement.scrollWidth <= innerWidth + 1 && m.scrollWidth <= m.clientWidth + 1; });
@@ -115,7 +115,7 @@ try {
   await open(N.origin);
   const api = await (await fetch(N.origin + '/api/work?range=week')).json();
   let s = await seen();
-  step('the sentence, the lines and the day are the reading’s', s.status.startsWith(api.totals.saves + ' saves on ' + api.totals.projects + ' projects in the last 7 days') && s.rows === api.rows.length && s.n.includes(api.list.total + ' save'), [s, api.totals]);
+  step('the sentence, the lines and the day are the reading’s', s.status.startsWith(api.totals.saves + ' saves on ' + api.totals.projects + ' projects in the last 7 days') && s.rows === api.rows.length && s.n === api.list.total, [s, api.totals]);
   step('one reading when the page opens', (await page.evaluate(() => window.__asked.length)) === 1, await page.evaluate(() => window.__asked));
   step('nothing moves when the reading arrives (layout shift ≤ 0.1)', (await page.evaluate(() => window.__shift)) <= 0.1, await page.evaluate(() => window.__shift));
   step('who works now stands on its project', await page.evaluate(() => /exhibit-site/.test(document.querySelector('.wk-using')?.closest('.wk-project').textContent || '')));
@@ -152,7 +152,7 @@ try {
   await until('the pressed day', (d) => document.querySelector('[data-kit-tab="' + d + '"]').getAttribute('aria-selected') === 'true' && document.querySelectorAll('.wk-box.is-on[data-wk-day="' + d + '"]').length > 0, other);
   const listed = await (await fetch(N.origin + '/api/work?range=week&day=' + other)).json();
   await delay(200); s = await seen();
-  step('a press on a box lists that day', s.n.includes(listed.list.total + ' save'), [s, listed.list.total]);
+  step('a press on a box lists that day', s.n === listed.list.total, [s, listed.list.total]);
   await page.evaluate((d) => document.querySelector('[data-kit-tab="' + d + '"]').focus(), other);
   for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
   await delay(400);
@@ -162,19 +162,14 @@ try {
   s = await seen();
   step('› to the last day: its button is off and the focus is on the day’s name, not the body', s.focus === 'wk-day-h', s);
 
-  if (listed.list.total > 7) {
-    await pressAt('[data-kit-tab="' + other + '"]'); await delay(400);
-    await pressAt('#wk-all'); await delay(300); s = await seen();
-    step('Show all shows all, focus kept', s.n === listed.list.total + ' saves' && s.focus !== 'BODY', s);
-  }
   await pressAt('[data-kit-tab="' + api.day + '"]'); await delay(400);
-  await pressAt('[data-wk-act="read"]');
-  const text = await until('the handoff', () => document.querySelector('#reader-root .kit-drawer-prose')?.textContent);
-  step('Read it opens the full text in the reader', /TEXT OF /.test(text), text.slice(0, 200));
-  await delay(400); await shot('read-it');
-  await page.pressKey('Escape'); await delay(500);
-  s = await seen();
-  step('closing it gives the focus back to its press', /^wk-read-/.test(s.focus), s);
+  const line0 = await page.evaluate(() => ({ p: document.querySelector('.wk-line strong').textContent.trim(), n: document.querySelectorAll('.wk-line').length }));
+  step('the day is one line per project', line0.n === new Set(api.list.saves.map((x) => x.domain + x.project)).size, line0);
+  if (!ALONE) {
+    await pressAt('.wk-line .kit-row-open'); await until('the project', (n) => (document.querySelector('.prj-page h1') || {}).textContent === n, line0.p);
+    step('a line opens its project in Agents’ brain', true);
+    await open(N.origin);
+  }
 
   await pressAt('#wk-computer'); await delay(200);
   await pressAt('.lb-opt:last-child'); await delay(500);
@@ -208,7 +203,7 @@ try {
   step('none while the window is hidden', (await asked()) === a0);
   appendFileSync(path.join(N.domains, 'projects/state/star-atlas/claude-code', HERE, 'journal.jsonl'), JSON.stringify({ at: new Date().toISOString(), scope: 'claude-code', machine: HERE, harness: 'claude-code', headline: 'Saved while nobody looked', bytes: 9 }) + '\n');
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }); await delay(900);
-  step('one when it is seen again, with the save made meanwhile', (await asked()) === a0 + 1 && (await page.evaluate(() => document.querySelector('.wk-page .kit-op-status').textContent)).startsWith((api.totals.saves + 1) + ' saves'), [a0, await asked()]);
+  step('one when it is seen again, with the save made meanwhile', (await asked()) === a0 + 1 && (await page.evaluate(() => document.querySelector('.wk-said').textContent)).startsWith((api.totals.saves + 1) + ' saves'), [a0, await asked()]);
   a0 = await asked(); await delay(4000);
   step('left alone it asks nothing', (await asked()) === a0);
 

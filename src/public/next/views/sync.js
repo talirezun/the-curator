@@ -1396,6 +1396,17 @@ function noteAge(at, now) {
 // ── v4.12.0: the Backup page's drawers (b4 originals, b5 connection, the
 // changes and the report). One right-side drawer at a time (app.js
 // openReader); Esc and Close hand the focus back to the row that opened it.
+let pendingDrawer = false;
+/** v4.24.0 (back from v4.22.0): Home's picture of the computers opens Backup with its connection up, once the page has
+ *  its status (≤ 5 s); a Backup that is not connected shows its page. */
+export function requestBackupDrawer() { pendingDrawer = true; setTimeout(() => openPendingDrawer(0), 50); }
+function openPendingDrawer(tries) {
+  if (!pendingDrawer) return;
+  if (state && myMountToken && isCurrentMount(myMountToken) && !state.loading && state.status) {
+    pendingDrawer = false;
+    if (state.status.configured === true) openBackupDrawer('connection', myMountToken, 'syn-open-connection');
+  } else if (tries < 100) setTimeout(() => openPendingDrawer(tries + 1), 50); else pendingDrawer = false;
+}
 // ── THE AUTOMATIC-BACKUP SWITCH, in its row (v4.24.0; it was in the Connection drawer) ──
 // The status reading's `auto` draws it; PUT /api/sync/auto on a press.
 async function toggleAutoBackup(token, btn) {

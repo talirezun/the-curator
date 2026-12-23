@@ -87,7 +87,7 @@ export function codeWords(text) {
 
 /**
  * THE CARD on the left of the picture: who and when, its headline, its one line.
- *   n = { by, mono, over?, title, line?, counts?, size?, openId?, targetId? }
+ *   n = { by, mono, over?, title, line?, next?, counts?, size?, openId?, targetId? }   (`next`: what comes next, on its own line)
  *   `over`    a short word above the title ("Goal", "T-004 · its latest handoff")
  *   no openId → the card opens nothing and is not a control (v4.19.1).
  */
@@ -103,24 +103,19 @@ export function noteCard(n, hidden = 'Open the latest handoff: ') {
     + (str(n.over) ? '<span class="kit-ho-over">' + escapeHtml(n.over) + '</span>' : '')
     + '<span class="kit-ho-title">' + codeWords(title) + '</span>'
     + (str(n.line) ? '<span class="kit-ho-line1">' + codeWords(n.line) + '</span>' : '')
+    + (str(n.next) ? '<span class="kit-ho-line1"><b>Next:</b> ' + codeWords(n.next) + '</span>' : '')
     + (counts.length ? '<span class="kit-ho-counts">' + counts.map((c) => tag({ label: c })).join('') + '</span>' : '')
     + (still ? '</div>' : CHEV + '</button>');
 }
 
-export function handoff(o) {
-  const opts = o || {};
-  const n = opts.note;
-  if (!n || typeof n !== 'object') throw new Error('handoff: a handoff is required');
-  const title = str(n.title);
-  if (!title) throw new Error('handoff: the handoff needs its headline');
-  const picks = (Array.isArray(opts.picks) ? opts.picks : []).map((p) => (p && typeof p === 'object' ? { ...p } : p));
+/** WHO GOES ON FROM IT: the lines to them, and one row each. `picks` as handoff() takes them. '' without one. */
+export function picksHtml(list, label) {
+  const picks = (Array.isArray(list) ? list : []).map((p) => (p && typeof p === 'object' ? { ...p } : p));
   for (const p of picks) {
     if (!p || !str(p.name)) throw new Error('handoff: every pick needs a name');
     p.kind = safeKind('handoff pick', p.kind, STATUS_KINDS);
   }
-  const card = noteCard(n);
-  const picksHtml = picks.length
-    ? '<div class="kit-ho-picks">' + (str(opts.picksLabel) ? '<p class="kit-ho-picks-h">' + escapeHtml(opts.picksLabel) + '</p>' : '')
+  return !picks.length ? '' : linesSvg(picks) + '<div class="kit-ho-picks">' + (str(label) ? '<p class="kit-ho-picks-h">' + escapeHtml(label) + '</p>' : '')
       + '<ul class="kit-ho-pick-list">' + picks.map((p) => {
         const a = p.action && typeof p.action === 'object' && str(p.action.label)
           ? button({ kind: 'quiet', size: 'sm', label: p.action.label, attrs: p.action.attrs }) : '';
@@ -144,10 +139,19 @@ export function handoff(o) {
           + (p.live === true ? inUseNowMark() : '') + '</span>'
           + (oid ? CHEV : '<span></span>')
           + '</li>';
-      }).join('') + '</ul></div>'
-    : '';
-  return '<section class="kit-ho' + (picks.length ? '' : ' is-alone') + '" data-part="handoff" aria-label="' + escapeHtml(str(opts.label) || 'The latest handoff and who can continue from it') + '">'
-    + '<div class="kit-ho-main">' + card + (picks.length ? linesSvg(picks) + picksHtml : '') + '</div>'
+      }).join('') + '</ul></div>';
+}
+
+export function handoff(o) {
+  const opts = o || {};
+  const n = opts.note;
+  if (!n || typeof n !== 'object') throw new Error('handoff: a handoff is required');
+  const title = str(n.title);
+  if (!title) throw new Error('handoff: the handoff needs its headline');
+  const picks = picksHtml(opts.picks, opts.picksLabel);
+  const card = noteCard(n);
+  return '<section class="kit-ho' + (picks ? '' : ' is-alone') + '" data-part="handoff" aria-label="' + escapeHtml(str(opts.label) || 'The latest handoff and who can continue from it') + '">'
+    + '<div class="kit-ho-main">' + card + picks + '</div>'
     + (typeof opts.foot === 'string' && opts.foot ? '<div class="kit-ho-foot">' + opts.foot + '</div>' : '')
     + '</section>';
 }
