@@ -494,7 +494,7 @@ If something else is writing to that domain (an add, a backup, an MCP write) you
 
 ## How do I point The Curator at wiki files I already have?
 
-**Use existing folder** in **Your brain** while it has no domain, or **Choose folder** in **Setup › Start › Knowledge folder**. Both open a folder picker (on Linux via zenity, kdialog or yad). If it cannot open, paste the folder's full path into the field and press **Use this folder**.
+**Use existing folder** in **Your brain** while it has no domain, or **Change…** in **Setup › Start › Knowledge folder**. Both open a folder picker (on Linux via zenity, kdialog or yad). If it cannot open, paste the folder's full path into the field and press **Use this folder**.
 
 **Pick the folder that CONTAINS your domains, not a domain.** Each domain folder holds a `CLAUDE.md` and a `wiki/`.
 
@@ -691,7 +691,7 @@ Limits: it finds words and figures, not meaning; a question about pages selected
 
 ## How does Ask choose the pages it reads?
 
-On a wiki too big for one answer, in two steps. Step 1: a planning model reads a short card of every page and picks the ones to read (Gemini 3.7 Flash or Claude Haiku 5.5; on OpenRouter your own Ask model; you can pick another in Settings › AI model & keys › All models and spending limits). Step 2: those pages are read in order with a fair share of the budget each, and your chosen model writes the answer. Both calls are priced, shown as a range before you send. If planning fails, Ask falls back to keyword search and says "Pages were chosen by matching words".
+On a wiki too big for one answer, in two steps. Step 1: a planning model reads a short card of every page and picks the ones to read (chosen by the app; on OpenRouter your own Ask model). Step 2: those pages are read in order with a fair share of the budget each, and your chosen model writes the answer. Both calls are priced, shown as a range before you send. If planning fails, Ask falls back to keyword search and says "Pages were chosen by matching words".
 
 "Latest" questions are dated by code: "my latest five articles" or "what did I write in October" takes the newest by publication date (or the day added), and "October" means the latest October on or before today.
 
