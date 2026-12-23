@@ -2018,7 +2018,7 @@ function classifyPickResponse(status, body) {
       kind: 'unsupported',
       title: 'This build cannot open a folder picker',
       detail: [serverMsg, hint].filter(Boolean).join(' ') ||
-        'Set the folder in Settings › Knowledge folder instead.',
+        'Set the folder in Setup › Start instead.',
       support,
     };
   }
@@ -3771,8 +3771,7 @@ function renderSidebar(token) {
       className: 'dm-new-btn', iconHtml: icon('grid', 13),
     },
     // v4.17.0 (owner A8, SIMPLIFY #10): no "Use existing folder" here. The
-    // knowledge folder is set up in Setup › Get started (and Settings ›
-    // Knowledge folder); the first-run card below keeps its one route for the
+    // knowledge folder is set up in Setup › Start; the first-run card below keeps its one route for the
     // person who opens a fresh install with a folder elsewhere.
   });
 

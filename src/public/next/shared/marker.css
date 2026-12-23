@@ -127,3 +127,6 @@
 }
 .kit-filter:hover { background: var(--surface-hover); }
 .kit-filter.is-on { background: var(--text); border-color: var(--text); color: var(--canvas); font-weight: var(--weight-semibold); }
+
+/* Where an agent lives (shared/agent-place.js): a quiet sign beside its name. */
+.kit-place { display: inline-grid; flex: none; vertical-align: -2px; color: var(--text-3); }

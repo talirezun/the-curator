@@ -24,13 +24,14 @@
 import { markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
+import { nameBeside, placeSign } from '../../shared/agent-place.js';
 import { KEEP_COMPUTERS_IN_STEP, AI_APPS } from '../../shared/words.js';
 import { liveLine, optionButton } from './page.js';
 import { LEVEL_TEXT, esc } from './level.js';
 import { faceOf } from './left.js';
 import { idOf } from './parts.js';
 
-export const TREE_WORDS = Object.freeze({ left: 'What is left', find: 'Find a project', none: 'No project has that name.', commit: 'Changes to commit',
+export const TREE_WORDS = Object.freeze({ left: 'What is left', find: 'Find a project', none: 'No project has that name.', commit: 'Not sent yet',
   connect: 'Connect another…', connectTitle: 'Connect another agent harness', noProjects: 'None yet', away: (n) => n + ' without a folder here', fewer: 'Show fewer' });
 /** The search field appears only above this many projects (owner, 2026-12-16). */
 export const FIND_OVER = 12;
@@ -39,7 +40,7 @@ export const FIND_OVER = 12;
 export const LAYER_OF = Object.freeze({ 'get-started': 'start', 'your-brain': 'start', backup: 'github', github: 'github', team: 'team', messaging: 'team' });
 /** A layer's own section (what a press on its block opens). */
 export const SECTION_OF = Object.freeze({ start: 'get-started', github: 'backup', team: 'team' });
-const LOOK = Object.freeze({ start: { icon: 'key', brain: 'you' }, github: { icon: 'git', brain: '' }, team: { icon: 'team', brain: 'team' }, agents: { icon: 'harness', brain: 'agents' }, projects: { icon: 'project', brain: 'agents' } });
+const LOOK = Object.freeze({ start: { icon: 'key', brain: 'you' }, github: { icon: 'git', brain: '' }, team: { icon: 'team', brain: 'team' }, agents: { icon: 'agents', brain: 'agents' }, projects: { icon: 'project', brain: 'agents' } });
 
 /** What a flow without a title of its own is called as the page's title. */
 const FLOW_TITLES = Object.freeze({ folder: 'Project folder', skills: 'Curator skills', instructions: 'Agent instructions',
@@ -112,7 +113,7 @@ export function treeRows(m, place, o) {
   if (x.left !== false) add({ key: 'left', title: TREE_WORDS.left, word: m.count ? String(m.count) : '', markKind: m.red ? 'error' : m.count ? 'needs-you' : m.checking ? 'unknown' : 'ready' });
   block('start');
   block('github');
-  list('agents', LEVEL_TEXT.agents, m.agents.length, m.agents.map((l) => Object.assign(branch(l), l.kind === 'phone' ? { glyph: 'phone' } : {})).concat([{ key: 'connect', title: TREE_WORDS.connect, add: true }]));
+  list('agents', LEVEL_TEXT.agents, m.agents.length, m.agents.map((l) => Object.assign(branch(l), { title: nameBeside(l.title), lives: l.kind === 'phone' ? 'phone' : l.harness })).concat([{ key: 'connect', title: TREE_WORDS.connect, add: true }]));
   block('team');
   if (!m.projects.length) { add({ key: 'projects', title: LEVEL_TEXT.projects, sub: TREE_WORDS.noProjects, word: 'Not yet', markKind: 'off', look: LOOK.projects }); return rows; }
   if (find) list('projects', LEVEL_TEXT.projects, m.projects.length, m.projects.filter((l) => String(l.title).toLowerCase().indexOf(find) !== -1).map(branch));
@@ -162,7 +163,7 @@ function rowHtml(r, tab, kids, x) {
   const inner = r.key === 'left' ? '<span class="su-ly-ic is-mark">' + markHtml(r) + '</span><b>' + esc(r.title) + '</b>' + (r.word ? '<small>' + esc(r.word) + '</small>' : '')
     : r.group ? tile + '<b>' + esc(r.title) + '</b><small>' + esc(r.word) + '</small><span class="su-ly-fold">' + ROW_CHEVRON + '</span>'
       : r.look ? tile + '<span class="su-ly-t"><span><b>' + esc(r.title) + '</b>' + readyHtml(r) + markHtml(r) + '</span><span><small>' + esc(r.sub || '') + '</small>' + wordHtml(r) + '</span></span>'
-        : '<b>' + esc(r.title) + (r.glyph ? icon(r.glyph, { size: 14 }) : '') + '</b>' + (r.word || r.markKind ? '<span class="su-tn-st">' + readyHtml(r) + wordHtml(r) + markHtml(r) + '</span>' : '') + (r.fold && !r.open ? ROW_CHEVRON : '');
+        : (r.lives ? placeSign(r.lives, { size: 16 }) : '') + '<b>' + esc(r.title) + '</b>' + (r.word || r.markKind ? '<span class="su-tn-st">' + readyHtml(r) + wordHtml(r) + markHtml(r) + '</span>' : '') + (r.fold && !r.open ? ROW_CHEVRON : '');
   const top = r.level === 1;
   const act = r.group ? 'tree-fold' : r.fold ? 'tree-away' : 'branch';
   const find = r.group === 'projects' && r.open && x.findHtml ? x.findHtml : '';

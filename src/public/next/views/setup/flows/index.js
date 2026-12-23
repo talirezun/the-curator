@@ -2,6 +2,7 @@
 // ONLY views/setup/ imports a flow module (test-setup-flow-imports.js): every
 // other page opens a flow through the door, openSetupAt({...}).
 import { flow as folder } from './folder.js';
+import { flow as knowledgeFolder } from './knowledge-folder.js';
 import { flow as connect } from './connect.js';
 import { flow as skills } from './skills.js';
 import { flow as instructions } from './instructions.js';
@@ -24,7 +25,7 @@ import { pageDoorOf, PAGE_DOOR_FLOWS } from './page-door.js';
 
 /** flow id → its module (connect hosts `connect`, `harness` and `chat-app`). */
 export const FLOWS = Object.freeze({
-  folder, connect, harness: connect, 'chat-app': connect, skills, instructions, custom, extension,
+  folder, 'knowledge-folder': knowledgeFolder, connect, harness: connect, 'chat-app': connect, skills, instructions, custom, extension,
   'add-computer': addComputer, 'another-computer': anotherFlow, 'backup-connect': backupConnect, undo,
   // v4.17.1 (package UI): the agent instructions card and Fix everything.
   'instructions-all': instructionsAll, 'fix-all': fixAll,

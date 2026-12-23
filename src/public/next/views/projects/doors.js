@@ -87,7 +87,7 @@ export const FIX_WORDS = Object.freeze({
   'no skills': 'skills', '1 of 2 skills': 'skills',
   'not connected': 'connect', 'not connected here': 'connect', 'lost its connection': 'connect', failed: 'connect',
   'not connected in the terminal': 'card', 'connected in the claude app only': 'card',
-  'not committed yet': 'commit', 'not pushed yet': 'commit',
+  'not sent yet': 'commit', 'not saved in git yet': 'commit',
   'update available': 'part', 'needs you': 'part', 'needs a fix': 'part', 'not set up': 'part', 'not yet': 'part',
 });
 
@@ -138,7 +138,7 @@ export function statusTarget(domain, project, state) {
   if (s.flow === 'team') t = { section: 'agents-brain', item: projectItemId(domain, project), flow: 'team', args: { domain, project } };
   else if (s.needClass) t = hasSetupFlow(s.needClass) ? projectTarget(domain, project, s.needClass) : null;
   else if (s.word === 'Folder not set') t = projectTarget(domain, project, 'folder');
-  else if (s.word === LEFT_WORDS.commit || s.word === LEFT_WORDS.push) t = projectTarget(domain, project);
+  else if (s.word === LEFT_WORDS.unsent || s.word === LEFT_WORDS.unsaved) t = projectTarget(domain, project);
   else if (s.counted === true) t = projectTarget(domain, project, 'instructions');
   return t ? { ...t, keepWork: true } : null;
 }
@@ -230,8 +230,8 @@ export function commitNeed(c, domain, project) {
   if (!c) return null;
   const files = c.list[0].files;
   const names = files.length > 1 ? files.slice(0, -1).join(', ') + ' and ' + files[files.length - 1] : files[0];
-  const reason = c.push ? 'Its agent instructions are not pushed yet.' : 'Its agent instructions are not committed yet.';
-  return { id: 'commit', rawId: 'commit', cls: 'commit', icon: 'git', reason, detail: names + ' · your other computers get ' + (files.length > 1 ? 'them' : 'it') + ' after your agent ' + (c.push ? 'pushes' : 'commits and pushes'),
+  const reason = c.local ? 'Its note for your agents is not saved in git yet.' : 'Your other computers don’t have its note for your agents yet.';
+  return { id: 'commit', rawId: 'commit', cls: 'commit', icon: 'git', reason, detail: names + ' · your agent ' + (c.local ? 'saves ' + (files.length > 1 ? 'them' : 'it') + ' in git' : 'sends ' + (files.length > 1 ? 'them' : 'it') + ' to GitHub'),
     fix: doorFix(projectTarget(domain, project)) };
 }
 

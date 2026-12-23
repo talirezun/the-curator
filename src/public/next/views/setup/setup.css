@@ -198,7 +198,7 @@
 .su-card-k { display: flex; align-items: center; gap: var(--space-4); margin: 0 0 var(--space-5); font: var(--weight-medium) var(--text-xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
 .su-card-k > :first-child { letter-spacing: 0; text-transform: none; font-family: var(--font-sans); }
 .su-card-t { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
-.su-card-s { margin: var(--space-2) 0 0; font: var(--type-body-sm); color: var(--text-2); max-width: 60ch; text-wrap: pretty; }
+.su-card-s { margin: var(--space-2) 0 0; font: var(--type-body-sm); color: var(--text-2); text-wrap: pretty; }
 .su-card-acts { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-7); flex-wrap: wrap; }
 .su-card-aside { color: var(--text-3); font: var(--type-body-sm); }
 .su-card-ok { display: flex; align-items: flex-start; gap: var(--space-4); margin: var(--space-6) 0 0; font: var(--type-body-sm); color: var(--text-2); }
@@ -315,7 +315,11 @@ body.setup-wide .su-dock { box-shadow: none; }
    is never alone on a line. */
 .su-tn:not(.su-ly-h) { flex-wrap: wrap; row-gap: 2px; }
 .su-tn > b { flex: 1 1 auto; min-width: 0; max-width: calc(100% - 16px - var(--space-4)); font-weight: inherit; overflow-wrap: break-word; }
-.su-tn > b > svg { margin-left: 6px; vertical-align: -2px; color: var(--text-3); }
+/* Where an agent lives (v4.24.0): a column of its own under the block's icon, so it never pushes a name or a state. */
+.su-tree .su-tn { position: relative; }
+.su-tn > .kit-place { position: absolute; left: 17px; top: calc(var(--space-2) + (1lh - 16px) / 2 + 2px); }
+.su-li-t + .kit-place { margin-left: 6px; }
+.su-dh > .kit-place, .su-crumb-t > .kit-place { margin-right: 8px; }
 .su-tn-st { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-4); flex: 0 1 auto; min-width: 0; margin-left: auto; }
 .su-tn-st > em { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--text); font: var(--type-body-sm); text-align: right; }
 .su-tn-st > em.is-quiet { color: var(--text-2); }
@@ -363,6 +367,8 @@ body.setup-wide .su-dock { box-shadow: none; }
 
 /* The computers' drawing (layers.js): this computer · GitHub · the others; one under another where it is narrow. */
 .su-net { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr) 84px minmax(0, 1.15fr); align-items: center; margin: 0 0 var(--space-8); padding: var(--space-10); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-sunken); }
+/* In a card (level.js, "Not sent yet"): without its own frame. */
+.su-net.is-bare { margin: var(--space-7) 0 0; padding: 0; border: 0; background: none; }
 .su-net.is-two { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); }
 .su-node { display: flex; align-items: center; gap: var(--space-5); box-sizing: border-box; width: 100%; min-height: 60px; padding: var(--space-4) var(--space-6); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: var(--type-body); text-align: left; }
 .su-node > svg { flex: none; color: var(--text-2); }
@@ -455,7 +461,7 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 @container sugh (max-width: 520px) { .su-gh > li { grid-template: "mark name act" auto "mark life life" auto "mark repos repos" auto / 16px minmax(0, 1fr) auto; gap: var(--space-4) var(--space-5); padding: var(--space-6); } .su-gh-life { display: flex; align-items: center; gap: var(--space-5); width: auto; } .su-gh-bar { flex: 1; min-width: 0; margin: 0; } }
 .su-gh-here { display: flex; align-items: center; gap: var(--space-4); margin: var(--space-7) 0 0; font: var(--type-body-sm); color: var(--text-2); } .su-gh-here svg { flex: none; }
 /* The one step (shared/github-step.js): Setup, Connect Backup, the Shared Brain wizard, the Team steps. */
-.su-gs { margin: 0; padding: 0; list-style: none; max-width: 640px; }
+.su-gs { margin: 0; padding: 0; list-style: none; }
 .su-gs > li { position: relative; padding: 2px 0 var(--space-10) 40px; } .su-gs > li:last-child { padding-bottom: 0; }
 .su-gs > li::after { content: ""; position: absolute; left: 12px; top: 30px; bottom: 2px; width: 1px; background: var(--border-strong); } .su-gs > li:last-child::after { display: none; }
 .su-gs-n { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid var(--border-strong); border-radius: 50%; box-sizing: border-box; font: var(--weight-semibold) var(--text-sm)/1 var(--font-sans); color: var(--text); } .su-gs-n.is-done { border: 0; }
@@ -483,9 +489,9 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-flow > .su-rail { margin-bottom: var(--space-8); }
 /* A flow's name and what it covers (the wide head): "Claude & ChatGPT on your phone and the web". */
 .su-dh-sub { font-weight: var(--weight-regular); font-size: var(--text-md); color: var(--text-2); }
-.su-gs-first { max-width: 640px; margin: 0 0 var(--space-10); }
+.su-gs-first { margin: 0 0 var(--space-10); }
 .su-gs-create { margin: var(--space-6) 0 0; } .su-gs-lead { margin: 0 0 var(--space-8); } .su-gs-err { margin: var(--space-6) 0 0 40px; }
-.su-panel .su-nextcard.su-gs-decide { max-width: 640px; margin: var(--space-8) 0 0; } .su-gs-decide:focus, #su-bk-decide-t:focus { outline: none; }
+.su-panel .su-nextcard.su-gs-decide { margin: var(--space-8) 0 0; } .su-gs-decide:focus, #su-bk-decide-t:focus { outline: none; }
 .su-gs-decide .sync-decision-files { margin: var(--space-5) 0 var(--space-6); } .su-gs-decide code { overflow-wrap: anywhere; }
 .su-gs-last { margin-top: var(--space-10); }
 
@@ -516,3 +522,7 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-ph-pic-nt { font: 700 var(--text-2xs) var(--font-mono); fill: var(--surface-raised); }
 .su-ph-progress { margin-top: var(--space-8); } .su-ph-progress small { display: block; margin-top: var(--space-2); font: inherit; }
 @media (max-width: 520px) { .su-ph-addr { grid-template-columns: minmax(0, 1fr) auto; } .su-ph-k { grid-column: 1 / -1; } .su-ph-code { font-size: var(--text-2xl); } }
+/* Two small actions of one part, and what a press answered, in the part itself. */
+.su-part-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); flex: none; }
+.su-path { overflow-wrap: anywhere; }
+.su-said { display: block; margin-top: var(--space-2); color: var(--text); }

@@ -15,6 +15,7 @@
 // kit's `asks`) and the press that writes is "Connect" / "Update".
 
 import { button } from '../../shared/button.js';
+import { notSentHtml } from './net.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { ROW_CHEVRON } from '../../shared/row.js';
@@ -38,9 +39,8 @@ export const LEVEL_TEXT = Object.freeze({
   recent: 'Recent changes',
   checking: 'Checking…',
   commitCopy: 'Copy the request for my agent',
-  commitWhere: 'Paste it into Claude Code, or any agent that can use git. This clears by itself once git says it is done.',
-  commitDone: 'They’re committed',
-  pushDone: 'They’re pushed',
+  commitCopied: 'Copied. Now paste it in your agent',
+  commitAgain: 'Check again',
   // v4.18.0 (P8b): Remove from this computer (the destructive outline; its confirm is the flow).
   remove: 'Remove from this computer',
 });
@@ -85,7 +85,7 @@ export function copyButton(o) {
   const st = copiedNow(id);
   const b = button({ kind: o.kind || 'secondary', size: o.size || 'md', label: 'X', id, attrs: o.attrs || {} });
   // The pressed tone (kit-copied) is painted by shared/copy.js after each patch (repaintCopied).
-  return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }) }));
+  return b.replace('<span>X</span>', copyLabelHtml(o.label, { state: st, icon: icon('copy', { size: 15 }), done: o.done }));
 }
 
 /** The head (no ring): title, the sentence + "Checking…" at its end, [Wide panel] [×] pinned right (A33). */
@@ -116,19 +116,19 @@ export function heldHtml(title) {
   return title ? liveLine('su-line su-held', esc(setupHeldWords(title === 'Setup' ? '' : title)), 'status', ' id="su-held" tabindex="-1" data-never-pro') : '';
 }
 
-/** The two presses of a request to commit or push: copy it, and "They’re committed" (git is asked again). `it.about` = one project's key; none: all of them. */
+/** The two presses of the request: copy it (the one main button of a card), and Check again (git is asked, nothing else). `it.about` = one project's key; none: all of them. */
 export function commitButtonsHtml(it, size) {
   const about = it.about || '';
-  return copyButton({ id: 'su-commit-copy', size, label: LEVEL_TEXT.commitCopy, attrs: { 'data-su-act': 'copy-commit', 'data-su-value': about } }) +
-    optionButton({ cls: 'kit-link', id: 'su-commit-done', act: 'commit-done', value: about, extra: ' data-kit-link', inner: esc(it.push ? LEVEL_TEXT.pushDone : LEVEL_TEXT.commitDone) });
+  return copyButton({ id: 'su-commit-copy', size, kind: size === 'md' ? 'primary' : 'secondary', label: LEVEL_TEXT.commitCopy, done: LEVEL_TEXT.commitCopied, attrs: { 'data-su-act': 'copy-commit', 'data-su-value': about } }) +
+    button({ kind: 'quiet', size, label: LEVEL_TEXT.commitAgain, id: 'su-commit-done', attrs: { 'data-su-act': 'commit-done', 'data-su-value': about } });
 }
 /**
  * v4.21.1 (P1): a project's own changes to commit or push, as its own card: the request names this folder only.
  *   c = commitOf(m, line.key); `id` 'su-card-2' when nothing else is left for the project, else a card of its own under that.
  */
-export function commitCardHtml(c, line, id) {
+export function commitCardHtml(c, line, id, here) {
   const it = Object.assign({}, c, { about: line.key });
-  return cardHtml({ key: line.key, items: [it], first: it, title: c.title, level: c.level, word: c.word, markKind: c.markKind, verb: c.verb }, { id });
+  return cardHtml({ key: line.key, items: [it], first: it, title: c.title, level: c.level, word: c.word, markKind: c.markKind, verb: c.verb }, { id, here });
 }
 
 /** What a card says under its title. */
@@ -137,8 +137,7 @@ export function cardText(it) {
   // A section Setup counts (a first run's API key or first domain): its own summary, never
   // another kind's sentence (the e2e-setup gate found "Its agents still work…" on Get started).
   if (it.kind === 'section') return it.detail.replace(/[”.]?$/, (c) => (c === '”' ? '”.' : '.'));
-  if (it.kind === 'commit') return it.push ? 'It is committed on this computer but not pushed, so your other computers can’t get it. We copy one request for your agent: it only pushes, and stops to tell you if other work of yours would go along.'
-    : 'The Curator never commits. We copy one request for your agent: it looks on GitHub first, because another computer may have sent the same change, then commits and pushes only the files named. Your other changes stay as they are; if it can’t finish safely, it stops and tells you.';
+  if (it.kind === 'commit') return it.says;
   if (it.kind === 'agent') {
     if (it.unconfirmed) return unconfirmedText(it);
     if (it.level === 'red' && it.how === 'entry') return 'Its entry in ' + it.title + '’s settings is incomplete, so ' + it.title + ' can’t use your brain.';
@@ -197,6 +196,7 @@ export function manualCardHtml(line, o) {
  * THE CARD. `card` = nextCard(m) (level 1) or {items:[it], title, …} (level 2).
  *   o.open      the flow on screen belongs to this card: `o.flowHtml` is drawn inside it
  *   o.id        the card's DOM id
+ *   o.here      this computer's name (the picture of what is not sent yet)
  *   o.bare      the wide form's card under a branch's parts (wide.js): the parts say the state, so no state
  *               line here, and the sentence only with o.says (a reason or a choice the parts cannot say)
  */
@@ -219,8 +219,7 @@ export function cardHtml(card, o) {
     acts = '<p class="su-card-s">' + esc(REPORT_WORDS.rare) + '</p><div class="su-card-acts">' +
       copyButton({ id: (opts.id || 'su-card') + '-report', label: REPORT_WORDS.copy, attrs: { 'data-su-act': 'copy-report', 'data-su-value': it.key } }) + '</div>';
   } else if (it.kind === 'commit') {
-    acts = '<p class="su-card-ok">' + markerShape('info', 14) + '<span>' + esc(LEVEL_TEXT.commitWhere) + '</span></p>' +
-      '<div class="su-card-acts">' + commitButtonsHtml(it, 'md') + '</div>';
+    acts = (it.local ? '' : notSentHtml(opts.here)) + '<div class="su-card-acts">' + commitButtonsHtml(it, 'md') + '</div>';
   } else {
     acts = '<div class="su-card-acts">' + button({ kind: 'primary', label: card.verb || 'Update', asks: !it.opens, id: opts.id ? opts.id + '-go' : 'su-card-go',
       attrs: { 'data-su-act': 'card-open', 'data-su-value': card.key } }) + (it.agentsOnly ? button({ kind: 'secondary', size: 'sm', label: 'I only use agents', id: 'su-agents-only', attrs: { 'data-su-act': 'agents-only', 'aria-pressed': 'false' } }) : '') +
@@ -228,7 +227,7 @@ export function cardHtml(card, o) {
       (it.group === 'team-token' || it.kind === 'github' || it.kind === 'section' ? '' : '<span class="su-card-aside">' + esc(LEVEL_TEXT.aside) + '</span>') + '</div>';
   }
   return '<section class="su-nextcard' + tone + '" id="' + esc(opts.id || 'su-card') + '" data-su-card="' + esc(card.key) + '" aria-label="' + esc(card.title) + '">' + k +
-    '<p class="su-card-t">' + esc(card.title) + '</p>' +
+    '<p class="su-card-t">' + esc(it.kind === 'commit' ? it.head : card.title) + '</p>' +
     // Open, a card keeps its sentence only for one project's instructions (03a); an agent's card shows what changes instead.
     ((opts.bare ? !opts.says : opts.open && it.kind !== 'commit' && !(it.kind === 'project' && card.items.length === 1)) ? '' : '<p class="su-card-s">' + esc(text) + '</p>') +
     acts + '</section>';
@@ -251,9 +250,9 @@ export function levelOneHtml(x) {
 }
 
 /** Level 2's crumb: a real Back button and the page's title. */
-export function crumbHtml(title) {
+export function crumbHtml(title, sign) {
   return '<div class="su-crumb">' + button({ kind: 'secondary', size: 'sm', label: LEVEL_TEXT.back, icon: 'chev', id: 'su-level-back', attrs: { 'data-su-act': 'level-back' } }) +
-    '<p class="su-crumb-t">' + esc(title) + '</p></div>';
+    '<p class="su-crumb-t">' + (sign || '') + esc(title) + '</p></div>';
 }
 
 /**

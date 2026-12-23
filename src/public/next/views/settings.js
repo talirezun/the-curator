@@ -144,7 +144,6 @@ import {
   navigate,
 } from '../app.js';
 import { notice as kitNotice } from '../shared/notice.js';
-import { button as kitButton } from '../shared/button.js';
 import { row as kitRow } from '../shared/row.js';
 // ── SETTINGS › TRASH (v3.76.0) ────────────────────────────────────────────
 // The words, the one typed-confirmation predicate and the outcome sentences,
@@ -201,7 +200,7 @@ import { renderRunsOn, aiActionDisabledAttrs } from '../shared/ai-run.js';
 import { renderStatus } from '../shared/text.js';
 // Plain-language errors (v3.99.2): a failure reads as a sentence, with its
 // technical detail on a visible, muted line below it (shared/net.js).
-import { plainError, errorDetailOf, errorCodeOf, errorDetailHtml, errorFromResponse, renderUserError, rememberErrorDetail } from '../shared/net.js';
+import { plainError, errorDetailOf, errorCodeOf, errorDetailHtml, errorFromResponse, renderUserError } from '../shared/net.js';
 // v3.87.1: "Waiting for Finder…" is a Mac word; other platforms say "folder picker".
 import { browserPlatform } from '../shared/platform.js';
 // G5 (v3.71.0, COPY.md §3): `general` was the one section with no entry in
@@ -248,7 +247,7 @@ import { renderMonitor } from '../shared/monitor.js';
 // the tabs, Simple and Pro composed per the proposal's table (a).
 import {
   SETTINGS_TABS_ID, landingTab, settingsTabItems,
-  settingsStatusSentence, folderSentence,
+  settingsStatusSentence,
   checksSimpleShows, limitWords, installFactsLine, checkChipKind, updateStateLine,
 } from './settings/model.js';
 import {
@@ -258,7 +257,6 @@ import {
 import { wireTabs, segmented } from '../shared/tabs.js';
 import { statusChip, marker } from '../shared/status.js';
 import { showToast } from '../shared/toast.js';
-import { copyPress } from '../shared/copy.js';
 import { fmtCount, fmtTokenFigure } from '../shared/format.js';
 // P5-D10: the typical-article price is Domain › Add's own words and constant,
 // and Chat's range is Chat's own function over the same pricer formula.
@@ -332,7 +330,6 @@ import {
 const SETTINGS_SECTIONS = [
   ['general',   'General',          'Updates, appearance, Pro, system check'],
   ['providers', 'AI model & keys',  'Keys, your AI model, what it costs'],
-  ['storage',   'Knowledge folder', 'Where your domains live, GitHub token'],
   // v3.76.0: last, because it is the least often visited — a place you go
   // to after a delete, not a setting. See views/trash-list.js.
   ['trash',     'Trash',            'Deleted domains, projects, handoffs'],
@@ -1085,21 +1082,6 @@ function freshState() {
     // GET /api/domains/stats, in listDomains() order — which IS the install's
     // domain index the identity dot keys on. Rides loadConfig.
     vaultDomains: null,      // [{slug, displayName, pageCount, index}]
-    vaultDomainsError: null,
-    pickingFolder: false,
-    pathCopyFeedback: null,
-    // v3.87.1: a folder picker that could not open or did not finish. Shown
-    // INLINE under the path row, with the typed-path fallback, instead of
-    // replacing the whole block through `configError`.
-    folderPickError: null,
-    folderPickReason: null,
-    // The Windows app: what a folder route said about a folder it ACCEPTED
-    // (`warnings[].message`, e.g. a long path). Shown under the path, never
-    // instead of it; cleared by the next pick or typed path.
-    folderWarning: null,
-    typedFolderValue: '',
-    typedFolderError: null,
-    typedFolderBusy: false,
 
     // General → Menu bar. Kept apart from `configError` on purpose: that
     // field means "the section could not load"; these mean "this one save
@@ -1485,7 +1467,6 @@ function sectionLoaderFor(section) {
   const need = (k) => state[k] === null || !!(state.staleReads && state.staleReads.has(k));
   if (section === 'providers') return need('keys') ? loadKeys : null;
   if (section === 'health') return need('aiHealth') ? loadAiHealth : null;
-  if (section === 'storage') return need('config') ? loadConfig : null;
   if (section === 'general') return need('config') ? loadConfig : null;
   if (section === 'trash') return need('trash') ? loadTrash : null;
   return null;
@@ -1545,7 +1526,7 @@ function startSectionLoad(section, token, paint) {
 /** The reading a section draws, by its state key (null: none). PURE. */
 function sectionReadingKey(section) {
   return section === 'providers' ? 'keys' : section === 'health' ? 'aiHealth'
-    : (section === 'storage' || section === 'general') ? 'config' : section === 'trash' ? 'trash' : null;
+    : section === 'general' ? 'config' : section === 'trash' ? 'trash' : null;
 }
 
 async function ensureSectionData(section, token, opts) {
@@ -1766,7 +1747,7 @@ async function loadConfig(token, paint) {
     state.configError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
-    state.configError = plainError(err, { fallback: 'Could not load the knowledge folder path.' });
+    state.configError = plainError(err, { fallback: 'Could not read this computer’s settings.' });
   }
   await domainsLoad;
   await ddLoad;
@@ -1812,7 +1793,6 @@ async function loadVaultDomains(token) {
   }
   if (!isCurrentMount(token)) return;
   state.vaultDomains = rows;
-  state.vaultDomainsError = rows ? null : err;
 }
 
 // v4.17.0: the theme is ONE control, the rail's Light/Dark pair (consistency
@@ -2098,8 +2078,7 @@ function renderMain(token, force) {
   let body;
   if (tab === 'general') body = renderGeneralTab();
   else if (tab === 'providers') body = renderAiTab();
-  else if (tab === 'trash') body = renderTrash();
-  else body = renderFolderTab();
+  else body = renderTrash();
 
   const html =
     renderSettingsHeader({ sentence: settingsSentence(), items: settingsTabItemsNow(), tab }) +
@@ -2549,21 +2528,6 @@ async function refreshBuildTypical(token) {
   renderIdle(token);
 }
 
-// ── KNOWLEDGE FOLDER ───────────────────────────────────────────────────────
-
-function renderFolderTab() {
-  // v4.21.0: the domain list left (Your brain lists
-  // every domain with its pages); the count is the folder row's meta.
-  const vaultErr = state.config && state.vaultDomainsError
-    ? renderUserError({ error: state.vaultDomainsError, detail: errorDetailOf(state.vaultDomainsError) }, { title: 'Could not list your domains' }) : '';
-  return renderStorage('') + vaultErr;
-}
-
-// ── AGENTS ─────────────────────────────────────────────────────────────────
-
-
-
-
 // ── WIRING ─────────────────────────────────────────────────────────────────
 
 /** Switch to a tab: remember it, paint it (a PRESS paint), focus its tab. */
@@ -2670,10 +2634,6 @@ function wireSettingsPage() {
   });
   document.querySelectorAll('details[data-fold-key="stg-checks"]').forEach((el) => {
     el.addEventListener('toggle', () => { state.checksOpen = !!el.open; });
-  });
-  // Open Sync, beside the refusal that names it.
-  document.querySelectorAll('[data-stg-act="open-sync"]').forEach((btn) => {
-    btn.addEventListener('click', () => navigate('sync'));
   });
   // (The notice's own Connect an agent is wired by wireInstallListeners, which
   // runs on Agents in both modes.)
@@ -3091,6 +3051,7 @@ function renderBackgroundMode() {
   const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
   return '<div class="stg-set" id="block-background-mode">' + kitRow({ title, info: info.btn, meta: 'Shows what your agents just saved', control }) + info.panel + dock +
     (chosen ? '<p class="settings-hint-text">' + escapeHtml(chosen) + '</p>' : '') +
+    (state.configError ? '<div class="settings-inline-error">' + escapeHtml(state.configError) + '</div>' + errorDetailHtml(state.configError) : '') +
     (state.backgroundModeError ? '<div class="settings-inline-error">' + escapeHtml(state.backgroundModeError) + '</div>' + errorDetailHtml(state.backgroundModeError) : '') + '</div>';
 }
 
@@ -9609,96 +9570,6 @@ function wireTrashListeners() {
   if (okBtn) okBtn.addEventListener('click', () => { state.trashOutcome = null; render(token); });
 }
 
-// ── Knowledge base ────────────────────────────────────────────────────────
-
-/**
- * ── ONE UNNUMBERED BLOCK ───────────────────────────────────────────────────
- *
- * The cross-write banner goes in `settingsBlock`'s NOTICE slot, which renders
- * above the heading and outside the ⓘ entirely — the same slot block 2 of
- * Providers uses for the retired-model banner, and for the same reason. It is
- * a data warning: changing this folder mid-write sends that write's remaining
- * pages into the new folder, since every write resolves the path fresh, per
- * call, and nothing caches it. A warning is never foldable.
- *
- * The one-line note under the path row is the opposite case — it is the
- * reassurance that makes the primary button safe to press, so it stays
- * visible, one line, directly under the thing it is about.
- */
-function renderStorage(domainsMonitorHtml) {
-  if (state.configError) {
-    return '<div class="settings-inline-error">' + escapeHtml(state.configError) + '</div>' + errorDetailHtml(state.configError);
-  }
-  if (!state.config) {
-    return gatedLoader(loadGate, 'Loading…');
-  }
-  // Cross-view write gate (see file-header comment): changing the folder
-  // mid-write sends that write's REMAINING pages to a different folder,
-  // since every write resolves it fresh, per call, never cached.
-  const crossBusy = crossWriteBusy();
-  const chooseDisabled = state.pickingFolder || crossBusy;
-  const chooseTitle = (crossBusy && !state.pickingFolder)
-    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
-    : '';
-
-  // v4.21.0: ONE kit row — the folder's path, how much is in it, and its
-  // two buttons. "Moving loses nothing" is the heading's ⓘ; the Backup
-  // refusal stays visible (a refusal is never behind a click).
-  const count = Array.isArray(state.vaultDomains) ? folderSentence(state.vaultDomains) : '';
-  const folderRow = kitRow({
-    icon: 'domain', wrap: true, wrapMeta: true,
-    title: state.config.domainsPath,
-    meta: (count ? count + ', listed in Your brain · ' : '') + 'open this folder in Obsidian as a vault',
-    control:
-      // "Copy" is a clipboard-only read — deliberately not gated (see file-header comment).
-      kitButton({ kind: 'secondary', size: 'sm', icon: 'copy', id: 'btn-copy-path', label: 'Copy' }) +
-      kitButton({ kind: 'secondary', size: 'sm', id: 'btn-choose-folder', disabled: !!chooseDisabled,
-        title: chooseTitle ? crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.') : undefined,
-        label: state.pickingFolder ? (browserPlatform() === 'darwin' ? 'Waiting for Finder…' : 'Waiting for the folder picker…') : 'Choose folder' }),
-  });
-  const body =
-    '<div class="stg-card" data-stg-folder>' + folderRow + '</div>' +
-    '<p class="settings-hint-text">While Backup is connected the folder can\u2019t change: disconnect Backup first.</p>' +
-    (state.folderWarning ? renderStatus({ state: 'attention', title: 'Worth knowing about this folder', detail: state.folderWarning }) : '') +
-    renderTypedFolderFallback() +
-    (typeof domainsMonitorHtml === 'string' ? domainsMonitorHtml : '');
-
-  return settingsBlock(null, 'storage-folder', 'Knowledge folder', '', body, 'settings.vault-folder',
-    renderCrossWriteBanner('wait for it to finish before changing the knowledge folder.'));
-}
-
-/**
- * v3.87.1 — the typed-path fallback, shown only after the folder picker could
- * not open or did not finish. The field is the provider row's replace row
- * (`.provider-replace-row` / `.provider-replace-input`), the hint `.settings-hint-text`, the button a plain
- * primary `.btn`, the error the block's own `.settings-inline-error`. The path
- * goes to the EXISTING POST /api/config/domains-path, which validates it.
- */
-function renderTypedFolderFallback() {
-  if (!state.folderPickError) return '';
-  // v4.1.2 (E2E D3): a pick refused because Sync is connected offers no path
-  // field — the typed path is held to the same rule (src/routes/config.js),
-  // so a field here only led to a second refusal. One honest line instead.
-  if (state.folderPickReason === 'sync-connected') {
-    return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Backup is connected.</p>' +
-      // v4.6.0: the way out, beside the refusal that names it.
-      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Backup</button></div>';
-  }
-  const busy = state.typedFolderBusy || state.pickingFolder || crossWriteBusy();
-  return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-    '<div class="provider-replace-row">' +
-      '<input type="text" class="provider-replace-input mono" id="typed-folder-input"' +
-        ' placeholder="Paste the folder\u2019s full path" autocomplete="off" spellcheck="false"' +
-        ' aria-label="The knowledge folder\u2019s full path" value="' + escapeHtml(state.typedFolderValue || '') + '"' +
-        (busy ? ' disabled' : '') + '>' +
-      '<button type="button" class="btn btn-primary btn-xs" id="typed-folder-use"' + (busy ? ' disabled' : '') + '>' +
-        (state.typedFolderBusy ? 'Checking\u2026' : 'Use this folder') + '</button>' +
-    '</div>' +
-    '<p class="settings-hint-text">File Explorer\u2019s address bar (or Finder\u2019s Get Info) shows a folder\u2019s full path.</p>' +
-    (state.typedFolderError ? '<div class="settings-inline-error">' + escapeHtml(state.typedFolderError) + '</div>' + errorDetailHtml(state.typedFolderError) : '');
-}
-
 // ── Listeners ─────────────────────────────────────────────────────────────
 // Re-wired after every render() since setSidebar/setMain replace the DOM
 // wholesale each call (same pattern as every other view in this shell).
@@ -9729,7 +9600,6 @@ function wireGlobalListeners() {
   // v4.6.0: Spending limits (was Health & scan limits) lives on AI model & keys.
   else if (state.section === 'providers') { wireProviderListeners(); wireHealthListeners(); wireVerifyListeners(); }
   else if (state.section === 'health') wireHealthListeners();
-  else if (state.section === 'storage') wireStorageListeners();
   else if (state.section === 'trash') wireTrashListeners();
 }
 
@@ -10099,23 +9969,6 @@ function wireHealthListeners() {
   if (cost) cost.addEventListener('input', () => { state.costCeilingInput = cost.value; state.limitsDirty = true; state.aiHealthSaved = false; });
   const pairs = document.getElementById('input-max-pairs');
   if (pairs) pairs.addEventListener('input', () => { state.maxPairsInput = pairs.value; state.limitsDirty = true; state.aiHealthSaved = false; });
-}
-
-function wireStorageListeners() {
-  const chooseBtn = document.getElementById('btn-choose-folder');
-  if (chooseBtn) chooseBtn.addEventListener('click', () => onChooseFolder(myMountToken));
-  const copyBtn = document.getElementById('btn-copy-path');
-  if (copyBtn) copyBtn.addEventListener('click', () => onCopyPath(myMountToken, copyBtn));
-  // v3.87.1: the typed-path fallback (rendered only after a picker failure).
-  const typedInput = document.getElementById('typed-folder-input');
-  const typedUse = document.getElementById('typed-folder-use');
-  const submitTyped = () => onUseTypedFolder(typedInput ? typedInput.value : '', myMountToken);
-  if (typedUse) typedUse.addEventListener('click', submitTyped);
-  if (typedInput) {
-    typedInput.addEventListener('input', () => { state.typedFolderValue = typedInput.value; });
-    typedInput.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') submitTyped(); });
-  }
-
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────
@@ -11818,86 +11671,6 @@ async function onSaveScanLimits(token) {
   } finally {
     if (isCurrentMount(token)) { state.aiHealthSaving = false; render(token); }
   }
-}
-
-/** PURE. A folder route's `warnings: [{code, message}]` as one sentence run, or null. */
-function folderWarningText(body) {
-  const list = body && Array.isArray(body.warnings) ? body.warnings : [];
-  const words = list.map((w) => (w && typeof w.message === 'string' ? w.message.trim() : '')).filter(Boolean).slice(0, 5);
-  return words.length ? words.join(' ') : null;
-}
-
-async function onChooseFolder(token) {
-  // Opens a native, BLOCKING Finder dialog via osascript on the server's
-  // machine. Deliberately not exercised by automated browser verification
-  // for this view (see this session's report) — it's a real OS-level
-  // picker, not something a headless click can drive or safely dismiss.
-  state.pickingFolder = true;
-  render(token);
-  try {
-    const res = await fetch('/api/config/pick-folder', { method: 'POST' });
-    const data = await res.json();
-    if (!isCurrentMount(token)) return;
-    if (data.cancelled) { /* user hit Cancel in Finder — nothing to do */ }
-    // v3.87.1: a picker failure is shown INLINE with the typed-path fallback
-    // (renderTypedFolderFallback), never by replacing the block — the old
-    // `configError` route hid the path row and every control with it.
-    else if (data.error) {
-      state.folderPickError = [plainError(data), data.hint].filter((x) => typeof x === 'string' && x.trim()).join(' ');
-      state.folderPickReason = typeof data.reason === 'string' ? data.reason : null;
-      rememberErrorDetail(state.folderPickError, errorDetailOf(plainError(data)));
-      state.typedFolderError = null;
-    }
-    else { state.folderPickError = null; state.folderPickReason = null; state.folderWarning = folderWarningText(data); await loadConfig(token); }
-  } catch (err) {
-    if (isCurrentMount(token)) { state.folderPickError = plainError(err); state.folderPickReason = null; state.typedFolderError = null; }
-  } finally {
-    if (isCurrentMount(token)) { state.pickingFolder = false; render(token); }
-  }
-}
-
-/** v3.87.1 — use a typed folder path, through the EXISTING POST /api/config/domains-path. */
-async function onUseTypedFolder(typed, token) {
-  if (state.typedFolderBusy) return;
-  const value = typeof typed === 'string' ? typed : '';
-  state.typedFolderValue = value;
-  if (!value.trim()) {
-    state.typedFolderError = 'Paste the full path of your knowledge folder first.';
-    render(token);
-    return;
-  }
-  state.typedFolderBusy = true;
-  state.typedFolderError = null;
-  render(token);
-  try {
-    const res = await fetch('/api/config/domains-path', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: value }),
-    });
-    let data = null;
-    try { data = await res.json(); } catch { /* non-JSON error page */ }
-    if (!isCurrentMount(token)) return;
-    if (!res.ok) {
-      state.typedFolderError = plainError(data, { status: res.status });
-      return;
-    }
-    state.folderPickError = null;
-    state.folderPickReason = null;
-    state.folderWarning = folderWarningText(data);
-    state.typedFolderValue = '';
-    await loadConfig(token);
-  } catch (err) {
-    if (isCurrentMount(token)) state.typedFolderError = plainError(err);
-  } finally {
-    if (isCurrentMount(token)) { state.typedFolderBusy = false; render(token); }
-  }
-}
-
-async function onCopyPath(token, btn) {
-  if (!state.config) return;
-  // D10: the pressed button answers ("Copied ✓" / "Couldn’t copy"), no repaint.
-  await copyPress(btn, state.config.domainsPath);
 }
 
 // ── TEST SEAM (v4.6.0) ─────────────────────────────────────────────────────

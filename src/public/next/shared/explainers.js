@@ -746,7 +746,7 @@ const E = {
     lead: 'The **Knowledge folder** holds every domain as plain files, with no database behind them.',
     points: [
       { icon: 'folder', text: 'In Obsidian, use Open folder as vault to see the graph.' },
-      { icon: 'refresh', text: '**Choose folder** points The Curator elsewhere; it moves nothing itself.' },
+      { icon: 'refresh', text: '**Change…** points The Curator elsewhere; it moves nothing itself.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },

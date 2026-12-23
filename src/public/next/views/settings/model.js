@@ -9,7 +9,7 @@
 // ── THE PAGE (P5-D1) ────────────────────────────────────────────────────────
 // ONE object page: kicker "Settings", the title, ONE status sentence, the
 // tab strip
-//   General · AI model & keys · Knowledge folder · Trash
+//   General · AI model & keys · Trash
 // with NO sidebar: there is one object, so the tabs are the navigation.
 // v4.17.0 (owner A8, "pages show, Setup does"): Settings keeps PREFERENCES
 // only. The Agents tab left (connecting an agent harness or a chat app is
@@ -18,14 +18,14 @@
 // lands on General and opens Setup › Connect (`setup` below).
 //
 // ── THE TAB IDS ARE THE OLD SECTION IDS ─────────────────────────────────────
-// `general`, `providers`, `storage`, `trash` (`mcp` retired in v4.17.0). Fifty-odd suites, the
+// `general`, `providers`, `trash` (`mcp` retired in v4.17.0, `storage` in v4.24.0). Fifty-odd suites, the
 // section loaders and every door in the app (Health's refusal link, Projects'
 // "Settings › …" links, ai-run's "Change model", onboarding) speak these ids,
 // so the tab keeps the id and only its LABEL changes. The one section that is
 // gone as a place, `health` (Health & scan limits), resolves to the AI tab's
 // Spending limits (P5-D2) through SECTION_ALIASES below.
 
-import { fmtCount, fmtPages } from '../../shared/format.js';
+import { fmtCount } from '../../shared/format.js';
 
 /** The tab strip's id prefix (DOM ids `stt-tab-<id>`, `stt-panel-<id>`). */
 export const SETTINGS_TABS_ID = 'stt';
@@ -36,7 +36,6 @@ export const SETTINGS_TABS_ID = 'stt';
 export const SETTINGS_TABS = Object.freeze([
   Object.freeze({ id: 'general', icon: 'gear', label: 'General', hint: 'Updates, appearance, system check' }),
   Object.freeze({ id: 'providers', icon: 'spark', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
-  Object.freeze({ id: 'storage', icon: 'folder', label: 'Knowledge folder', hint: 'Where your domains live, GitHub token' }),
   Object.freeze({ id: 'trash', icon: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
 ]);
 export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
@@ -50,8 +49,8 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  *   providers · ai                     → AI model & keys
  *   model · keys                       → AI model & keys › Your AI model (#stg-model) · Providers (#stg-keys)
  *   health · limits                    → AI model & keys › Spending limits (P5-D2)
- *   storage · folder                   → Knowledge folder
- *   github-token                       → Knowledge folder, and Setup › GitHub access opens (v4.20.0)
+ *   storage · folder                   → General, and Setup › Start opens (v4.24.0)
+ *   github-token                       → General, and Setup › GitHub access opens (v4.20.0)
  *   mcp · agents                       → General, and Setup › Connect opens (v4.17.0)
  *   trash                              → Trash
  *
@@ -66,9 +65,10 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   keys: Object.freeze({ tab: 'providers', anchor: 'stg-keys' }),
   health: Object.freeze({ tab: 'providers', anchor: 'stg-limits' }),
   limits: Object.freeze({ tab: 'providers', anchor: 'stg-limits' }),
-  storage: Object.freeze({ tab: 'storage', anchor: null }),
-  folder: Object.freeze({ tab: 'storage', anchor: null }),
-  'github-token': Object.freeze({ tab: 'storage', anchor: null, setup: 'github' }),
+  // v4.24.0: the knowledge folder's one home is Setup › Start.
+  storage: Object.freeze({ tab: 'general', anchor: null, setup: 'get-started' }),
+  folder: Object.freeze({ tab: 'general', anchor: null, setup: 'get-started' }),
+  'github-token': Object.freeze({ tab: 'general', anchor: null, setup: 'github' }),
   // v4.17.0: the Agents tab is Setup now.
   mcp: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
   agents: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
@@ -176,23 +176,6 @@ export function limitWords(ai) {
   return out;
 }
 
-
-// ── KNOWLEDGE FOLDER ────────────────────────────────────────────────────────
-
-/** "4 domains · 5,202 pages" from the vault list (null when not read). */
-export function folderSentence(domains) {
-  if (!Array.isArray(domains)) return '';
-  const n = domains.length;
-  let pages = 0;
-  let known = true;
-  for (const d of domains) {
-    const p = d && Number.isFinite(d.pageCount) ? d.pageCount : (d && Number.isFinite(d.pages) ? d.pages : null);
-    if (p === null) { known = false; continue; }
-    pages += p;
-  }
-  const head = n === 1 ? '1 domain' : fmtCount(n) + ' domains';
-  return n > 0 && known ? head + ' · ' + fmtPages(pages) : head;
-}
 
 // ── GENERAL › SYSTEM CHECK ──────────────────────────────────────────────────
 

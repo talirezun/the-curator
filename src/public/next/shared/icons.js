@@ -40,6 +40,8 @@ const BODIES = {
   curator: '<path d="M17.6 7.1A7.6 7.6 0 1 0 17.6 16.9"/><circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none"/>',
   // v4.21.0 (owner H4): a folder — a skills folder on this computer (it replaced the markdown glyph, which named a file).
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  // v4.24.0: an app on this computer (never one of your computers).
+  window: '<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M3 9h18M6 6.8h.01M8.4 6.8h.01"/>',
   computer: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.6"/><path d="M2.5 19h19"/>',
   // v4.21.0: Home's map — a phone (Claude and ChatGPT on your phone and the web) and your cloud.
   phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M10.6 18h2.8"/>',
@@ -98,7 +100,7 @@ export const ICON_NAMES = Object.freeze(Object.keys(BODIES));
 /** What each icon names — the kit page's caption and the docs' table. */
 export const ICON_MEANS = Object.freeze({
   you: 'your brain', team: 'team’s brain', agents: 'agents’ brain',
-  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness', curator: 'the Curator', folder: 'folder', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
+  page: 'page', source: 'source', domain: 'domain', project: 'project', harness: 'agent harness in the terminal', window: 'app on this computer', curator: 'the Curator', folder: 'folder', computer: 'computer', phone: 'phone and web', cloud: 'your cloud',
   server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',
   handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice', sync: 'sync',
   markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock',
