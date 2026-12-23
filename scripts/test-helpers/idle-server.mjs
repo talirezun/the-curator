@@ -90,16 +90,25 @@ export async function readOverview(s) {
   await s.get('/api/setup/connect/overview');
   await s.get('/api/setup/instructions-all/plan', { method: 'POST', body: {} });
 }
-export async function readHome(s) {
-  const [, , memory] = await Promise.all(HOME_READS.map((u) => s.get(u)));
+/** `own`: what only Default Home shows (home.js readDefaultPart), read when the page opens and after a change. */
+export async function readHome(s, { own = false } = {}) {
+  const e = encodeURIComponent;
+  const talks = own ? await s.get('/api/chat?limit=2') : null;
+  await Promise.all(((talks && talks.conversations) || []).map((c) => s.get('/api/chat/' + e(c.domain) + '/' + e(c.id))));
+  const [stats, , memory] = await Promise.all(HOME_READS.map((u) => s.get(u)));
   const list = ((memory && memory.projects) || []).slice().sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || ''))).slice(0, 12);
-  await Promise.all(list.map((p) => s.get('/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/last')));
+  await Promise.all(list.map((p) => s.get('/api/setup/projects/' + e(p.domain) + '/' + e(p.project) + '/last')));
+  if (!own) return;
+  await s.get('/api/config/api-keys');
+  if (list[0]) await s.get('/api/memory/' + e(list[0].domain) + '/' + e(list[0].project) + '/tasks');
+  const fed = ((stats && stats.domains) || []).filter((d) => d.lastIngestDate).sort((a, b) => String(b.lastIngestDate).localeCompare(String(a.lastIngestDate)));
+  if (fed[0]) await s.get('/api/ingest/recent?domain=' + e(fed[0].slug));
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The requests of one page load that lands on Home, until the needs check is done (asked again every `pollMs`, as Home does). */
 export async function openHome(s, { pollMs = 4000, maxPolls = 15 } = {}) {
-  await Promise.all([Promise.all(BOOT_READS.map((u) => s.get(u))), readOverview(s), readHome(s)]);
+  await Promise.all([Promise.all(BOOT_READS.map((u) => s.get(u))), readOverview(s), readHome(s, { own: true })]);
   for (let i = 0; i < maxPolls; i++) {
     const j = await s.get('/api/memory/projects/needs-summary');
     if (!j || j.computing !== true) break;

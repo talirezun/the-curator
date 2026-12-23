@@ -154,7 +154,7 @@ try {
     await until(view, ready, null, 40000);
     await delay(1500);
   };
-  const homeReady = () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]') && !!document.querySelector('.hm-presence') && !document.querySelector('.hm-needs[aria-busy]');
+  const homeReady = () => !!document.querySelector('.hm-page .kit-band-quiet') && !document.querySelector('.hm-page [aria-busy]');
   // v4.23.0: a project is ONE page (its last handoff and its tiles are drawn); the harness grid, every save and the figures are panels.
   const prjReady = () => !!document.querySelector('.prj-page .prj-last-text') && !!document.querySelector('.prj-page .rd-tile');
   const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 #syn-line');
@@ -170,8 +170,6 @@ try {
   const h = await page.evaluate(() => ({
     status: ((document.querySelector('.hm-page .kit-op-status') || {}).textContent || '').replace(/\s+/g, ' '),
     needs: [...document.querySelectorAll('.hm-need')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
-    other: ((document.querySelector('.hm-presence .hm-pc-node:not(.is-here)') || {}).textContent || '').replace(/\s+/g, ' '),
-    here: ((document.querySelector('.hm-presence .hm-pc-node.is-here') || {}).textContent || '').replace(/\s+/g, ' '),
     body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
   }));
   // v4.22.0: 16, not 15 — previous.md is kept on EVERY overwrite, so Antigravity's save just now
@@ -186,66 +184,24 @@ try {
   // these old changes 40 px below, with the press, so the chip is away while it does (a waiting change with no need: §Q0 (a)).
   step('h1 G2: the sentence never says "last backup" or "backed up", and no chip repeats what Needs you says', !/\b(last backup|backed up)\b/.test(sentenceOnly) && !/since your last backup/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
   step('h1 D5: the Backup need says what it counts — "16 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /16 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
-  // v4.13.0 (N-5, §2 AS_OF_BACKUP): "as of its backup ‹age›".
-  step('h1 G6: MacBook Pro "as of its backup 20 min ago"', /MacBook Pro/.test(h.other) && /as of its backup 20 min ago/.test(h.other), h.other);
-  // v4.19.0 (F3, picture 01): RETIRED BY NAME 'MacBook Pro’s node says "1 newer handoff waiting on GitHub"': the Needs-you row says it.
-  step('h1 F3: MacBook Pro’s node does not repeat what waits on GitHub', !/newer handoff/.test(h.other), h.other);
   step('h1 H8/E1: the newer handoffs are folded into ONE Backup row with Back up now — no "saved newer handoffs" row of its own', !h.needs.some((n) => /saved newer (notes|handoffs)/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer handoffs/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
-  // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
-  // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
-  step('h1 N-6 (was E3): the Claude app is named ONCE on Home — never a chat chip of its own', (h.here.match(/Claude app/g) || []).length === 1, h.here);
-  // v4.21.0 (scale) re-pointed: at most four rows; this fifth, chat-only one folds into "+1 more". Its row's
-  // words, "its chat only", are held by test-home.js §gate 8, where it is one of the four.
-  step('h1 gate 8: the Claude app whose chat was used lately is folded into "+1 more", never under Set up later', /\+1 more, used earlier · Claude app/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
-  step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
-  step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
+  // v4.23.0: RETIRED BY NAME every check of Who is working where: the picture left Home. test-presence-view.js holds what it said.
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
-  // v4.12.1 Q1 (N-2 / F2): the checkout the knowledge folder sits in is THIS Mac.
-  const titles = await page.evaluate(() => [...document.querySelectorAll('.hm-presence .hm-pc-title')].map((t) => t.textContent.trim()));
-  step('h1 Q1: ONE "Mac mini" on Home — the source checkout is never "Mac mini · 2"', titles.filter((t) => /^Mac mini/.test(t)).length === 1 && !titles.some((t) => / · \d$/.test(t)) && titles.includes('MacBook Pro'), JSON.stringify(titles));
-  // v4.12.1 Q0 (F1): ONE count — the rail and Home's chip.
+  // v4.12.1 Q0 (F1): ONE count — the rail, and the need on Home.
   const one = await page.evaluate(() => {
-    const chip = document.querySelector('.hm-page [data-hm-backup-count]');
-    const btn = chip && chip.querySelector('[data-hm-act="back-up-now"]');
-    return { chip: chip ? Number(chip.getAttribute('data-hm-backup-count')) : null, chipState: chip ? chip.getAttribute('data-state') : null,
-      chipWords: chip ? chip.textContent.replace(/\s+/g, ' ').trim() : '', secondary: !!btn && !/primary/.test(btn.className),
-      // SIMPLIFY #5 (v4.17.0): ONE Back up now per screen — the Needs-you row's when it has one, else the chip's.
+    return {
+      // SIMPLIFY #5 (v4.17.0): ONE Back up now per screen — the Needs-you row's.
       backUpNow: [...document.querySelectorAll('.hm-page [data-hm-act="back-up-now"], .hm-page [data-fix-kind="back-up-now"]')].concat([...document.querySelectorAll('.hm-page button')].filter((b) => b.textContent.trim() === 'Back up now')).filter((b, i, a) => a.indexOf(b) === i).filter((b) => !/primary/.test(b.className)).length,
-      backUpNowAll: [...document.querySelectorAll('.hm-page button')].filter((b) => b.textContent.trim() === 'Back up now').length,
-      line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
+      backUpNowAll: [...document.querySelectorAll('.hm-page button')].filter((b) => b.textContent.trim() === 'Back up now').length };
   });
   const rb = await railBadge();
-  step('h1 Q0: the 16 old changes are said once, in Needs you, with the ONE Back up now, secondary', one.chip === null && one.backUpNowAll === 1 && one.backUpNow === 1, JSON.stringify(one));
+  step('h1 Q0: the 16 old changes are said once, in Needs you, with the ONE Back up now', one.backUpNowAll === 1, JSON.stringify(one));
   step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 16', rb.state === 'needs-you' && /16 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
-  // v4.19.0 (pictures 01, 09): RETIRED BY NAME '"Your backup" says the same 15': the chip says the count, once; the node says how the connection stands.
-  step('h1: "Your backup" says how the connection stands, and repeats no count', /handoffs travel only when you back up/.test(one.line) && !/\d+ changes/.test(one.line), one.line);
-  // Q4: the ⓘ of the other computer travels with its "as of" words.
-  const tipGeo = await page.evaluate(() => {
-    const w = document.querySelector('.hm-presence .hm-pc-node:not(.is-here) .hm-pc-asof-wrap');
-    if (!w) return null;
-    const a = w.querySelector('.hm-pc-asof').getBoundingClientRect(); const i = w.querySelector('[data-tx-info]').getBoundingClientRect();
-    return { dy: Math.abs((a.top + a.bottom) / 2 - (i.top + i.bottom) / 2), left: i.left >= a.right - 1 };
-  });
-  step('h1 Q4: the other computer’s ⓘ sits on its "as of" line, never alone', !!tipGeo && tipGeo.dy < 12 && tipGeo.left, JSON.stringify(tipGeo));
   await shot('h1-home-simple');
   await shotRail('rail-b-need');
-  await pressAt('.hm-presence .hm-pc-node:not(.is-here) [data-tx-info]');
-  await until('the ⓘ open', () => !!document.querySelector('.hm-presence .hm-pc-node:not(.is-here) [data-tx-info][aria-expanded="true"]'), null, 5000);
-  await key('Escape', 'Escape', 27);
-  await delay(200);
-  const back = await page.evaluate(() => { const a = document.activeElement; return { onTip: !!a && a.matches('.hm-presence .hm-pc-node:not(.is-here) [data-tx-info]'), open: !!document.querySelector('.hm-presence [data-tx-info][aria-expanded="true"]') }; });
-  step('h1 Q4: Escape closes the ⓘ and gives focus back to it (never body)', back.onTip && !back.open, JSON.stringify(back));
   await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
-  await setPro(true);
-  await go('home', homeReady);
-  step('h2 G11: Pro\'s strip says its time (24 h ago · 12 h ago · now)', /24 h ago\s*12 h ago\s*now/.test(await words('.hm-activity')), await words('.hm-activity'));
-  await shot('h2-home-presence-pro');
-  await setPro(false);
   await page.setViewport(375, 812, 2);
   await go('home', homeReady);
-  // RETIRED with the chip (above): 'p1 gate 5: at 375 px the backup chip is below the headline sentence'; test-home.js holds its css.
-  const order = await page.evaluate(() => { const n = document.querySelector('.hm-needs'); const p = document.querySelector('.hm-presence'); return n && p ? n.getBoundingClientRect().top < p.getBoundingClientRect().top : null; });
-  step('p1 G12: at 375 px Needs you comes above Who is working where', order === true, String(order));
   step('p1: no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));
   await shot('p1-home-375');
   await page.setViewport(1440, 1000, 1);
@@ -375,47 +331,37 @@ try {
     step('F1/F5 (real route, from Health): Fix renames that domain’s garbled name', /Fixed 1 file name\./.test(fixed) && (raws[0].includes('Block Labs’ notes.md') || raws[1].includes('Star’s chart.md')), fixed.slice(0, 300));
     await esc();
   }
-  // v4.12.1 Q0 (F1): ONE fresh change, nothing wrong → a GREY count on the
-  // rail, Home's grey chip and its "Your backup" line — the same number.
+  // v4.12.1 Q0 (F1): ONE fresh change, nothing wrong → a GREY count on the rail, and nothing about it on Home.
   appendFileSync(path.join(W.ws.domains, DOMAIN, 'wiki', 'concepts', readdirSync(path.join(W.ws.domains, DOMAIN, 'wiki', 'concepts')).filter((f) => f.endsWith('.md')).sort()[0]), '\nA fresh line, just now.\n');
   await go('home', homeReady);
-  await until('the grey chip', () => !!document.querySelector('.hm-page [data-hm-backup-count][data-state="waiting"]'), null, 20000).catch(() => null);
+  await until('the grey count', () => !!document.querySelector('#rail [data-view="sync"] [data-state="waiting"]'), null, 20000).catch(() => null);
   await delay(800);
   const a = await page.evaluate(() => {
-    const chip = document.querySelector('.hm-page [data-hm-backup-count]');
-    return { chip: chip ? Number(chip.getAttribute('data-hm-backup-count')) : null, state: chip ? chip.getAttribute('data-state') : null,
+    return {
       // Fix round 1 (audit F2): the 'backup:incoming' filter is REMOVED — no row
       // tagged Backup at all when the backup has no need.
       needs: document.querySelectorAll('.hm-need[data-brain="backup"]').length,
-      stale: [...document.querySelectorAll('.hm-need')].filter((n) => /saved newer notes/.test(n.textContent)).length, line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
+      stale: [...document.querySelectorAll('.hm-need')].filter((n) => /saved newer notes/.test(n.textContent)).length , body: document.querySelector('.hm-page').innerText };
   });
   const ar = await railBadge();
   step('F2: after Back up now brought MacBook Pro’s notes in, no "saved newer notes" row is left on Home', a.stale === 0, JSON.stringify(a));
-  // Fix round 2 (re-audit R1, R2): after Back up now, ONE count on Home and
-  // no stale "newer handoff waiting" on the other computer's node.
+  // Fix round 2 (re-audit R1): after Back up now, ONE count.
   const after = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('.hm-need')];
-    const card = [...document.querySelectorAll('.hm-card[data-brain="agents"] .hm-row')].find((r) => /exhibit-site/.test(r.textContent));
     const homeBadge = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need');
     // v4.17.1 (A31 rule 1, picture 01b): "N things need you" counts the red + amber rows (the rail's
     // Home badge too); grey rows ("When you have time") are listed, never counted there.
-    return { rows: rows.length, urgent: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length,
+    return { urgent: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length,
       badge: homeBadge ? Number(homeBadge.textContent.replace(/\D/g, '')) || 0 : 0,
-      header: ((document.querySelector('.hm-page .kit-op-status-text') || {}).textContent || '').trim(),
-      card: card ? card.textContent.replace(/\s+/g, ' ').trim() : '', aStep: /needs? a step/.test((document.querySelector('.hm-page') || {}).textContent || ''),
-      waiting: /newer handoff waiting/.test(((document.querySelector('.hm-presence') || {}).textContent || '')) };
+    };
   });
-  const hn = (after.header.match(/^(\d+) things? needs? you/) || [])[1];
-  step('R1: after Back up now the header\'s count, the red + amber rows and the rail\'s Home badge agree (no "needs a step" left)', Number(hn || 0) === after.urgent && after.badge === after.urgent && !after.aStep, JSON.stringify(after));
-  step('R2: after Back up now no "newer handoff waiting on GitHub" is left on the other computer’s node', !after.waiting, JSON.stringify(after));
-  step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no row tagged Backup in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
-  step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
-  step('Q0 (a): "Your backup" repeats no count (v4.19.0)', !/\d+ changes?/.test(a.line), a.line);
+  step('R1: after Back up now the red + amber rows and the rail\'s Home badge agree', after.badge === after.urgent, JSON.stringify(after));
+  step('Q0 (a): a fresh change, no need → no row tagged Backup, and Home says no number of its own', a.needs === 0 && !/\d+ changes?/.test(a.body), JSON.stringify(a));
+  step('Q0 (a): the rail draws a GREY count, never ◆, never amber', ar.state === 'waiting' && Number(ar.text) > 0, JSON.stringify(ar));
   await shot('h3-home-pending');
   await shotRail('rail-a-pending');
   await go('sync', backupReady);
   const bA = await page.evaluate(() => document.querySelector('.syn-v412 #syn-line .kl-words').innerText.replace(/\s+/g, ' ').trim());
-  step('Q0 (a): the Backup page’s headline says the same number', new RegExp('^' + a.chip + ' changes? (here (is|are) )?not backed up').test(bA), bA);
+  step('Q0 (a): the Backup page’s headline says the rail’s number', new RegExp('^' + Number(ar.text) + ' changes? (here (is|are) )?not backed up').test(bA), bA);
   step('Q0 (c): after Back up now (0 waiting, no need) the rail drew NOTHING', zeroRail.state === null && zeroRail.text === '', JSON.stringify(zeroRail));
   await page.setViewport(375, 812, 2);
   await go('sync', backupReady);
@@ -521,15 +467,12 @@ try {
     await delay(600);
   }
   const m1 = await page.evaluate(() => ({
-    presence: ((document.querySelector('.hm-presence') || {}).textContent || '').replace(/\s+/g, ' '),
     snoozed: ((document.querySelector('.hm-snoozed') || {}).textContent || '').replace(/\s+/g, ' '),
     backupRowsWithNotNow: [...document.querySelectorAll('.hm-need[data-brain="backup"]')].filter((r) => r.querySelector('[data-hm-act="snooze"]')).length,
     notNow: document.querySelectorAll('.hm-need [data-hm-act="snooze"]').length,
     body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
   }));
   SCREEN_TEXT.home = m1.body;
-  step('m1 N-4: Cursor is "open now" on the Mac mini (its bridge runs) and Codex "in use now"', /Cursor[^]*open now/.test(m1.presence) && /in use now/.test(m1.presence), m1.presence.slice(0, 400));
-  step('m1 N-5: MacBook Pro says "as of its backup" and that it backs up automatically', /as of its backup/.test(m1.presence) && /automatic/i.test(m1.presence), m1.presence.slice(0, 500));
   step('m1 N-8: Night Sky’s snoozed choices leave the count but are said: "1 snoozed · back ‹day›"', /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}/.test(m1.snoozed) && !/Night Sky · \d+ choices?\s*Review/.test(m1.body.replace(m1.snoozed, '')), m1.snoozed);
   step('m1 N-8: no Backup row offers "Not now"', m1.backupRowsWithNotNow === 0);
   await shot('m1-home-presence-snooze');

@@ -329,10 +329,9 @@ try {
   await until('Home', () => !!document.querySelector('.hm-page'), null, 30000);
   await delay(3000);
   step('O8: an existing person never gets Setup by itself', !(await dockOpen()));
-  // UX1-3: Pro is a free view — the tile says so (tooltip + accessible description), and so does Home.
-  const proWords = await page.evaluate(() => { const t = document.getElementById('rail-pro-switch'); const q = document.querySelector('.hm-page .kit-band-pro'); return { title: t.getAttribute('title'), desc: t.getAttribute('aria-description'), home: q ? q.textContent.replace(/\s+/g, ' ').trim() : null }; });
+  // UX1-3: Pro is a free view — the tile says so (tooltip + accessible description).
+  const proWords = await page.evaluate(() => { const t = document.getElementById('rail-pro-switch'); return { title: t.getAttribute('title'), desc: t.getAttribute('aria-description') }; });
   step('UX1-3: the PRO tile\'s tooltip and accessible description: "Pro: Home shows the work of all your agents over time. Free."', proWords.title === 'Pro: Home shows the work of all your agents over time. Free.' && proWords.desc === proWords.title, JSON.stringify(proWords));
-  step('UX1-3: Home says "More detail in Pro view (free) · Turn on", never "More in Pro · Turn on Pro"', proWords.home === 'More detail in Pro view (free) Turn on', JSON.stringify(proWords.home));
   const ov = await page.evaluate(async () => (await fetch('/api/setup/connect/overview')).json());
   await until('the rail\'s reading', () => / — /.test(document.getElementById('rail-setup').getAttribute('aria-label') || ''), null, 10000).catch(() => '');
   const fig = await page.evaluate(() => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '') || '0');
@@ -356,7 +355,7 @@ try {
     const dock = document.getElementById('setup-dock');
     const h1 = document.querySelector('#view-root h1');
     const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-    const kick = document.querySelector('#view-root .hm-kicker, #view-root .kit-op-kicker');
+    const kick = document.querySelector('#view-root .kit-op-kicker');
     const btns = [...document.querySelectorAll('#view-root .kit-op-acts button, #view-root .kit-op-acts a')];
     const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
     const kr = kick ? r(kick) : null;
@@ -382,16 +381,8 @@ try {
       step(tag + 'the panel is open at its ONE width, 420 px (Pro adds words, not width)', lp.dockOpen && Math.abs(lp.dockW - 420) < 1.5, JSON.stringify(lp));
       step(tag + 'the page keeps >= ' + MAIN_MIN + ' px beside the strip, or the panel overlays (no strip)', lp.usable >= MAIN_MIN || lp.padR === 0, JSON.stringify(lp));
       step(tag + 'Home\'s H1 is ONE line, never broken mid-word', !!lp.h1 && lp.h1.lines === 1 && lp.h1.h <= lp.h1.lh * 1.5 && lp.h1.text === 'Home', JSON.stringify(lp.h1));
-      step(tag + 'no head button overlaps the breadcrumb', lp.kicker && lp.btnCount >= 1 && lp.btns.every((b) => !b.hitsKicker), JSON.stringify(lp.btns));
+      step(tag + 'no head button overlaps the line above the title', lp.btns.every((b) => !b.hitsKicker), JSON.stringify(lp.btns));
       if (vw === 1000) await shot('u1-1000-' + (wantPro ? 'pro' : 'simple'));
-      // The cold gate (dark Pro): the backup chip never lies over Home's sentence.
-      const ov2 = await page.evaluate(() => {
-        const a = document.querySelector('.hm-page .kit-op-status-text'); const b = document.querySelector('.hm-page .hm-backup-chip');
-        if (!a || !b) return { skip: true };
-        const r1 = a.getBoundingClientRect(); const r2 = b.getBoundingClientRect();
-        return { hit: r1.left < r2.right - 0.5 && r2.left < r1.right - 0.5 && r1.top < r2.bottom - 0.5 && r2.top < r1.bottom - 0.5, r1: [r1.left, r1.top, r1.right, r1.bottom].map(Math.round), r2: [r2.left, r2.top, r2.right, r2.bottom].map(Math.round) };
-      });
-      step(tag + 'the backup chip never overlaps "N things need you."', ov2.skip || !ov2.hit, JSON.stringify(ov2));
       if (vw === 1000 && wantPro) {
         // The cold gate: at 1000 px in Pro, the press that writes was cut in half by the footer.
         // v4.17.1: open Codex's card from its line (level 2), its verb "Connect…", scroll to the top.
@@ -585,13 +576,14 @@ try {
   step('UX1-8: every harness row has the purposes\' radio', pk.rows > 0 && pk.radios, JSON.stringify(pk));
   step('A11 ★ the four automatic harnesses, then ONE "Custom agent harness" — no growing named list', ['claude-desktop', 'claude-code', 'antigravity', 'codex', 'opencode'].every((x) => pk.ids.includes(x)) && pk.custom === 1 && !pk.long, JSON.stringify(pk));
   step('UX1-6: "agent harness" is glossed', pk.gloss);
-  // One source: every harness Home lists on THIS computer is in Setup's list.
-  const par = await page.evaluate(() => {
-    const home = [...document.querySelectorAll('.hm-pc-node.is-here .hm-pc-chip[data-presence]')].map((c) => c.getAttribute('data-presence')).filter((id) => id && !/chat/.test(id));
+  // One source: every agent harness used here lately (GET /api/presence) is in Setup's list.
+  const par = await page.evaluate(async () => {
+    const p = await (await fetch('/api/presence')).json();
+    const used = p.here.filter((x) => x.kind !== 'chat-app' && x.state !== 'set-up-later').map((x) => x.id);
     const found = [...document.querySelectorAll('#setup-dock [data-su-act="harness"]')].map((el) => el.getAttribute('data-su-value'));
-    return { home, found, missing: home.filter((id) => !found.includes(id)) };
+    return { used, found, missing: used.filter((id) => !found.includes(id)) };
   });
-  step('every harness Home lists on this computer is in Setup\'s list (' + par.home.join(', ') + ')', par.home.length > 0 && par.missing.length === 0, JSON.stringify(par));
+  step('every agent harness used on this computer is in Setup\'s list (' + par.used.join(', ') + ')', par.used.length > 0 && par.missing.length === 0, JSON.stringify(par));
   // v4.17.0 gate (bug 2): focus on a flow's control WITHOUT an id survives a
   // repaint (an overview refresh): it moves to the flow's first control or the
   // panel title, never to <body> (the "Fix in Setup" › instructions doors).

@@ -107,27 +107,20 @@ section('§2 the rail: grey while waiting, ◆ for a need, nothing at 0');
 
 // ═════════════════════════════════════════════════════════════════════════
 const { livePicture } = await import('../src/public/next/views/sync/live.js');
-section('§3 one reading, three places, one number');
+section('§3 one reading, two places, one number');
 {
-  const textNode = (h) => h.replace(/<[^>]*>/g, ' ');
   const numberOf = (html, re) => { const m = re.exec(html); return m ? Number(m[1]) : null; };
   const placesFrom = (st) => {
     const railHtml = rail.syncBadgeMarkup(rail.syncNeedsFromStatus(st), rail.syncPendingFromStatus(st));
-    const chip = HM.backupChip(st);
-    const page = homePageHtml({ pro: false, needs: [], cards: { you: { rows: [], more: 0, empty: '' }, team: { rows: [], more: 0, empty: '' }, agents: { rows: [], more: 0, empty: '' } },
-      sentence: HM.homeSentence({ sync: st, now: NOW }), chip, presence: HM.presenceModel({ ok: true, now: new Date(NOW).toISOString(), thisComputer: { name: 'Mac mini' }, here: [], lane: { on: false, backupConnected: true }, others: [{ key: 'k', name: 'MacBook Pro', backupAt: new Date(NOW - 36e5).toISOString(), saves: [] }] }),
-      folder: '~/Curator' });
     const backup = livePicture({ now: NOW, f: SM.backupFacts({ status: st, overview: { ok: true, configured: true, thisComputer: { pending: 3 }, needs: [] } }) }).lines[0];
     return {
       rail: numberOf(railHtml, /(\d+)<\/span>$/),
-      chip: numberOf(page, /data-hm-backup-count="(\d+)"/),
-      // v4.19.0: RETIRED BY NAME '"Your backup" 20': the node says how the connection stands; the chip says the count, once.
-      twice: (textNode(page).match(/\d+ changes?/g) || []).length,
       backup: numberOf(backup.words, /^(\d+) change/),
     };
   };
   const p = placesFrom(status(20));
-  ok(p.rail === 20 && p.chip === 20 && p.twice === 1 && p.backup === 20, 'one reading of 20 → rail 20, Home chip 20 (and nowhere else on Home), Backup headline 20 (never the overview’s stale 3)', JSON.stringify(p));
+  // v4.23.0: Home says no count of its own (the rail beside it does); a need among them is still its row.
+  ok(p.rail === 20 && p.backup === 20, 'one reading of 20 → rail 20, Backup headline 20 (never the overview’s stale 3)', JSON.stringify(p));
   // Behaviour across reads: the rail paints EVERY reading; Home reads fresh
   // through the store — so after Home's read, the rail shows Home's number.
   store.__resetSyncStatus();
@@ -137,7 +130,7 @@ section('§3 one reading, three places, one number');
   await store.readSyncStatus({ origin: 'rail' });
   eq(railNow, 20, 'the rail’s poll: 20');
   const home = await store.readSyncStatus({ origin: 'home' });
-  const homeN = HM.backupChip(home.data).count;
+  const homeN = rail.syncPendingFromStatus(home.data);
   ok(homeN === 44 && railNow === 44, 'Home opens a minute later (44): the rail repaints from Home’s reading — the same 44 (the owner’s 44 vs 20)', JSON.stringify({ homeN, railNow }));
 }
 

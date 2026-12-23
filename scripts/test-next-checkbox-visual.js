@@ -594,19 +594,12 @@ try {
     document.getElementById('cbx-rig')?.remove();
   }, PORT);
 
-  // Ask has no rail button since the three-brain rail (2026-12-02): a person
-  // opens it with the Ask button on Home.
+  // Ask has no rail button since the three-brain rail (2026-12-02): it is opened as the app itself opens it.
   const openAsk = async (p) => {
-    await p.evaluate(function (port) {
+    await p.evaluate(async function (port) {
       if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-      document.querySelector('#rail .rail-btn[data-view="home"]').click();
+      (await import('/next/app.js')).navigate('chat');
     }, PORT);
-    for (let i = 0; i < 40; i++) {
-      const there = await p.evaluate(function () { const b = document.getElementById('hm-ask'); if (b) b.click(); return !!b; });
-      if (there) return;
-      await new Promise(r => setTimeout(r, 250));
-    }
-    throw new Error('Home drew no Ask button');
   };
   const realSites = [];
   for (const view of ['chat']) {

@@ -1,30 +1,21 @@
 #!/usr/bin/env node
 /**
- * test-home.js — OFFLINE suite: HOME (B-18, owner-approved 2026-12-02; h1).
+ * test-home.js — OFFLINE suite: HOME (v4.23.0, the owner's pictures 1 and 2; B-18's needs unchanged).
  *
- * Drives the REAL views/home/model.js and page.js in plain Node:
- *   §1 aggregation truth — Needs you is exactly the things that need you,
- *      counted from the data the app already has: a Shared Brain's pages
- *      waiting (a pull that is behind NEVER), a domain's last Health scan with
- *      issues (never a domain never scanned, never a read-only mirror), a
- *      project's kept reading with needs (never a project with no reading);
- *      each row tagged with its brain; nothing invented when a part could not
- *      be read.
- *   §2 one primary by state — the FIRST row's button, priced when it is a
- *      Send; none when nothing needs you.
- *   §3 never-hide and Pro parity over the real render — Pro adds only the
- *      flow; the price and the reason ride the Send row in Simple; Home never
- *      says "In sync".
- *   §4 the cards — three, one per brain, in order, ≤ 3 rows, the rest counted;
- *      "Not checked" for what was never read, never ✓.
+ * Drives the REAL views/home/model.js, page.js and carry.js in plain Node:
+ *   Needs you is exactly the things that need you, counted from what the app
+ *   already has; nothing is invented when a part could not be read, and Home
+ *   never says "fine" over something nobody checked; ONE press per row and one
+ *   filled button of the page's size; an agent's question in its own words;
+ *   the ask box, "Carry on", the first steps and the foot, each only when true;
+ *   Pro's side column holds the same rows as Default.
  */
 import { readFileSync } from 'node:fs';
-import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const HM = await import('../src/public/next/views/home/model.js');
-const MAPM = await import('../src/public/next/views/home/map-model.js');
-const { homePageHtml } = await import('../src/public/next/views/home/page.js');
-const { primaryCount } = await import('../src/public/next/shared/bands.js');
+const HP = await import('../src/public/next/views/home/page.js');
+const CARRY = await import('../src/public/next/views/home/carry.js');
 
 let pass = 0;
 let fail = 0;
@@ -34,6 +25,13 @@ function ok(cond, name, detail) {
 const eq = (a, b, name) => ok(a === b, name, 'got ' + JSON.stringify(a) + ', expected ' + JSON.stringify(b));
 const section = (t) => console.log('\n' + t);
 const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+
+/** Home as views/home.js composes it, from homeNeeds()' rows. */
+const model = (needs, o = {}) => ({ loading: false, levels: HM.homeLevels(needs, null), unchecked: HM.uncheckedSources(o.data || {}), missing: [], ask: null, carry: [], folder: '~/Curator', sentence: '', ...o });
+const page = (needs, o) => HP.homePageHtml(model(needs, o));
+/** The filled buttons of a page: [of the page's size, in a row]. */
+const primaries = (h) => { const all = h.match(/class="btn btn-primary[^"]*"/g) || []; const sm = all.filter((x) => /btn-xs/.test(x)).length; return [all.length - sm, sm].join(); };
+const ASK = { draft: '', slot: 1, name: 'Early Computing', button: { label: 'Ask', paid: { low: 0.001, high: 0.009, exact: true } } };
 
 const NOW = Date.now();
 const ago = (h) => new Date(NOW - h * 3600 * 1000).toISOString();
@@ -84,77 +82,58 @@ section('§1 aggregation truth');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§2 one primary by state');
+section('§2 one press per row, one filled button of the page’s size');
 {
   const n = HM.homeNeeds(DATA);
-  eq(n.filter((x) => x.primary).length, 1, 'exactly one row is primary');
-  ok(n[0].primary && n[0].fix.kind === 'send' && n[0].fix.paid && n[0].fix.paid.low === 0.02, 'the first row, and its Send carries the price');
-  const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), map: MAPM.homeMap(DATA), folder: '~/Curator' });
-  eq(primaryCount(html), 1, 'the page draws ONE primary');
-  ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(words(html)), 'the primary is Send 23 with its price ON it', words(html).slice(0, 400));
-  const quiet = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
-  eq(primaryCount(quiet), 0, 'nothing needs you: no primary');
-  ok(/Nothing needs you right now/.test(words(quiet)), '…and it says so');
-  const onlyHealth = HM.homeNeeds({ domains: DOMAINS });
-  ok(onlyHealth[0].primary && onlyHealth[0].fix.label === 'Review…', 'with no send waiting, the first health row is the primary (Review…)');
+  ok(n[0].fix.kind === 'send' && n[0].fix.paid && n[0].fix.paid.low === 0.02, 'the first row, and its Send carries the price');
+  const html = page(n, { ask: ASK });
+  eq(primaries(html), '1,1', 'Ask is the page’s one primary; the first need’s press is filled in its row');
+  ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(words(html)), 'Send 23 has its price ON it', words(html).slice(0, 400));
+  ok(/Ask ≈ \$0\.001\d*–\$0\.009/.test(words(html)), 'and so has Ask', words(html));
+  const lis = html.split('<li class="hm-need').slice(1);
+  ok(lis.length === n.length && lis.every((l) => (l.split('</li>')[0].match(/<button /g) || []).filter(Boolean).length === 1), 'one press per row', lis.length);
+  const door = page(HM.homeNeeds({ projects: [PROJECTS[0]], now: NOW }));
+  ok(/data-setup-door/.test(door) && primaries(door) === '0,0', 'a door into Setup is never filled, first or not (one face everywhere)', primaries(door));
+  const quiet = page([]);
+  ok(primaries(quiet) === '0,0' && /Nothing needs you right now/.test(words(quiet)), 'nothing needs you: it says so, with nothing filled');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§3 never-hide and Pro parity over the real render');
+section('§3 the page: what needs you, ask, carry on, what can wait, one quiet line');
 {
-  // v4.12.0: with Who is working where (h1) and Pro's 24-hour strip (h2).
-  const PRES = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
-  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), map: MAPM.homeMap(DATA), folder: '~/Curator',
-    presence: HM.presenceModel(PRES, { now: Date.parse(PRES.now) }), activity: HM.activityModel(PRES, { now: Date.parse(PRES.now) }) });
-  const s = homePageHtml(model(false));
-  const p = homePageHtml(model(true));
-  const faults = pageParityFaults({ simpleTabs: { home: s }, proTabs: { home: p } });
-  ok(faults.length === 0, 'never-hide parity, Simple vs Pro', faults.join('\n      '));
-  // v4.21.0: How your knowledge moves is in Simple AND Pro (it carries states and doors; B-18's "Pro only" retired).
-  ok(/How your knowledge moves/.test(words(p)) && /How your knowledge moves/.test(words(s)), 'v4.21.0: the map is in both modes');
-  // v4.21.0 (owner-approved order): Needs you → Who is working where → How your knowledge moves → the three brains.
-  const order = (h) => ['class="hm-needs', 'class="hm-presence"', 'class="hm-map-sec"', 'class="hm-cards"'].map((t) => h.indexOf(t));
-  ok([s, p].every((h) => { const o = order(h); return o.every((x) => x >= 0) && o.every((x, i) => i === 0 || x > o[i - 1]); }), 'v4.21.0: Needs you, then Who is working where, then the map, then the brains — both modes', order(s));
-  ok(/Activity · last 24 hours/.test(words(p)) && !/Activity · last 24 hours/.test(words(s)), 'h2: the 24-hour strip is Pro density only');
-  ok(/24 h ago 12 h ago now/.test(words(p)) && !/used here \(its own log\)/.test(words(p)), 'G11: the strip says its time (24 h ago · 12 h ago · now); the captions say the sources once, no second hint in the head');
-  // U2 (v4.15.1): the Agents' brain card's ⓘ names itself, never "About Home" (that is the page heading's).
-  for (const [mode, h] of [['Simple', s], ['Pro', p]]) {
-    const card = (/<article class="hm-card" data-brain="agents"[\s\S]*?<\/header>/.exec(h) || [''])[0];
-    const label = (/id="hm-agents-info"[^>]*aria-label="([^"]*)"|aria-label="([^"]*)"[^>]*id="hm-agents-info"/.exec(card) || [])
-    ;
-    const name = label[1] || label[2] || '';
-    ok(name === 'About Agents\u2019 brain' && /id="hm-info"[^>]*aria-label="About Home"|aria-label="About Home"[^>]*id="hm-info"/.test(h), mode + ': the Agents\u2019 brain card\u2019s ⓘ is "About Agents\u2019 brain"; the page heading\u2019s stays "About Home"', name + ' | ' + card.slice(0, 300));
-  }
-  ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
-  ok(/Updated 6 days ago/.test(words(s)), 'Star Club reads "Updated 6 days ago" on its card (a state)');
-  // h1 (v4.12.0): the header leads with the count — "5 things need you · backed up 2 hr ago".
-  ok(/backed up 2 hr ago/.test(words(s)) && /Needs you 5/.test(words(s)), 'the header: backed up ‹age›; the band head counts the rows', words(s).slice(0, 300));
-  ok(/Team’s brain · from Early Computing/.test(words(s)), 'each row is tagged with its brain');
-  const loading = homePageHtml({ pro: false, loading: true, needs: [], cards: null });
-  ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)), 'loading: skeletons with words for a screen reader');
-  const missing = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), missing: ['team'] });
-  ok(/Team’s brain could not be read just now/.test(words(missing)) && /Check again/.test(words(missing)) && !/Read again/.test(words(missing)), 'a part that could not be read is said, never silently dropped; its re-read is "Check again" (V-8)');
+  const carry = CARRY.carryCards({ now: NOW, domains: DOMAINS, projects: PROJECTS, conversations: [{ id: 'c-1', domain: 'night-sky', title: 'Which stars?', updatedAt: ago(1) }], added: { domain: 'fresh', row: { title: 'Notes', pagesWritten: 2, pages: ['entities/a.md', 'summaries/b.md'] } } });
+  const o = { ask: ASK, carry, data: DATA, note: HM.footNote({ configured: false }, true) };
+  const h = page(HM.homeNeeds(DATA), o);
+  const at = ['data-level="amber"', 'id="hm-askbox"', 'class="hm-carry"', 'data-level="grey"', 'class="kit-band-quiet"'].map((t) => h.indexOf(t));
+  ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), '★ in the picture’s order', at);
+  ok(!/Who is working where|How your knowledge moves|Activity|This computer:|Rename|The Curator \/ Home|since your last backup|More detail in Pro|Turn on/.test(words(h)), 'what the owner took away is gone', words(h));
+  ok(!/\bin[\s-]+sync\b|\bfine\b/i.test(words(h)), 'Home never says "In sync", nor "fine"');
+  ok(/Needs you 3/.test(words(h)) && /When you have time 2/.test(words(h)), 'each group says its count once', words(h).slice(0, 200));
+  // Pro shows the same needs beside its page: the same rows, words and presses, in the same order.
+  const side = HP.needsHtml(model(HM.homeNeeds(DATA), o));
+  const rows = (x) => [...x.matchAll(/<li class="hm-need[\s\S]*?<\/li>/g)].map((m) => m[0]);
+  ok(rows(side).length === 5 && JSON.stringify(rows(side)) === JSON.stringify(rows(h)), '★ Pro’s side column holds exactly Default’s rows', [rows(side).length, rows(h).length]);
+  const loading = HP.homePageHtml({ loading: true });
+  ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)) && !/Nothing needs you/.test(words(loading)), 'loading: a place with words for a screen reader, never "Nothing needs you"');
+  const missing = page([], { missing: ['team'] });
+  ok(/Team’s brain could not be read just now/.test(words(missing)) && /Check again/.test(words(missing)), 'a part that could not be read is said, with its re-read');
+  ok(/could not be read just now/.test(words(HP.needsHtml(model([], { missing: ['team'] })))), '...in Pro too');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§4 the cards');
+section('§4 what nobody checked is counted, over every source');
 {
-  const c = HM.homeCards(DATA);
-  eq(c.you.rows.length, 3, 'Your brain: three rows');
-  eq(c.you.more, 1, '…and "1 more" (the four non-read-only copies)');
-  ok(c.you.rows.every((r) => r.title !== 'Lab Notes'), 'no read-only copy on Your brain’s card');
-  const fresh = HM.homeCards({ domains: [DOMAINS[3]] }).you.rows[0];
-  ok(fresh.kind === 'unknown' && fresh.word === 'Not checked', 'a domain never scanned: "Not checked", never ✓');
-  eq(HM.homeCards({ domains: [DOMAINS[1]] }).you.rows[0].kind, 'ready', 'a clean, current scan: ✓ Healthy');
-  const t = c.team.rows;
-  ok(t[0].kind === 'needs-you' && t[0].word === '23 to send', 'Lab Notes: ◆ 23 to send');
-  ok(t[1].kind === 'off' && t[1].word === 'Updated 6 days ago', 'Star Club: ○ Updated 6 days ago');
-  const a = c.agents.rows;
-  ok(a[0].kind === 'needs-you' && a[1].kind === 'ready' && a[1].word === 'Can continue' && a[2].word === 'Not checked here', 'Agents’ brain: ◆ needs a step · ✓ Can continue · ○ Not checked here');
-  const page = homePageHtml({ pro: false, needs: [], cards: c, sentence: 'x' });
-  const order = [...page.matchAll(/class="hm-card" data-brain="([a-z]+)"/g)].map((m) => m[1]).join(',');
-  eq(order, 'you,team,agents', 'three cards in brain order');
-  ok(/Your brain/.test(words(page)) && /Team’s brain/.test(words(page)) && /Agents’ brain/.test(words(page)), 'one label per brain (B-26)');
+  const u = (o) => HM.uncheckedSources({ now: NOW, ...o });
+  eq(JSON.stringify(u(DATA)), JSON.stringify({ you: 1, team: 1, agents: 1 }), 'the domain never scanned, the send count that could not be taken, the project never read here');
+  eq(u({ domains: [DOMAINS[1]] }).you, 0, 'a clean, current scan is checked');
+  eq(u({ domains: [DOMAINS[4]] }).you, 0, 'a read-only copy is not one of Your brain’s domains');
+  const free = { slug: 'x', health: { count: 7, choices: 0, free: 1, scannedAt: ago(1) } };
+  ok(u({ domains: [free] }).you === 0 && u({ domains: [free], background: { running: 'x' } }).you === 1, 'free repairs alone are a checked domain; while the background scan reads it, it is not (C-7)');
+  const p = (x) => ({ domain: 'd', project: 'p', keptAt: ago(1), needs: [], ...x });
+  eq(u({ projects: [p(), p({ savedAnywhere: false, needs: null }), p({ needs: null }), p({ keptAt: ago(30) })] }).agents, 2, 'never read here, or read more than a day ago; one waiting for its first handoff is not');
+  const left = (markKind, need) => ({ known: true, items: [], projects: [{ key: 'project:d/p', markKind, word: 'x', ...need }] });
+  ok(u({ projects: [p({ needs: null })], left: left('ready') }).agents === 0 && u({ projects: [p()], left: left('unknown') }).agents === 1, 'Setup’s answer for a project decides, where it has one');
+  eq(u({ projects: [p({ needs: null })], taskNeeds: [{ kind: 'tasks', domain: 'd', project: 'p', tasks: [{ id: 'T-001', why: 'merge' }] }] }).agents, 0, 'a project that needs you is a row, never "not checked"');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -164,88 +143,49 @@ section('§5 fix round A — one ◆ count per domain (M2), kept readings by age
   // ◆ counts CHOICES, never the raw issue total.
   const n = HM.homeNeeds({ domains: [d({ count: 9, choices: 3, free: 2, scannedAt: ago(1) })], now: NOW });
   ok(n.length === 1 && /^3 choices wait in X$/.test(n[0].title), 'nine issues, three of them choices: "3 choices wait" (the picture h1)', JSON.stringify(n.map((x) => x.title)));
-  eq(HM.homeCards({ domains: [d({ count: 9, choices: 3, free: 2, scannedAt: ago(1) })], now: NOW }).you.rows[0].word, '3', 'the card counts the same three');
   // Free repairs alone are not a need, and not "Healthy" either.
   const free = d({ count: 7, choices: 0, free: 1, scannedAt: ago(1) });
   eq(HM.homeNeeds({ domains: [free], now: NOW }).length, 0, 'free repairs alone: no need');
-  const fr = HM.homeCards({ domains: [free], now: NOW }).you.rows[0];
-  ok(fr.kind === 'off' && fr.word === '1 free repair', 'free repairs alone: a neutral "1 free repair", never ◆ or Healthy', JSON.stringify(fr));
   // Audit survivor m14: a stale zero count is never Healthy.
   for (const h of [{ count: 0, choices: 0, free: 0, stale: true, scannedAt: ago(1) }, { count: 3, choices: 0, free: 3, stale: true, scannedAt: ago(1) }]) {
-    const r = HM.homeCards({ domains: [d(h)], now: NOW }).you.rows[0];
-    ok(r.kind !== 'ready' && !/Healthy/.test(r.word), 'a stale zero is never Healthy (' + JSON.stringify(h) + ' → ' + r.kind + ' ' + r.word + ')');
-    eq(HM.domainHealth(d(h)).kind, 'unknown', '…domainHealth says unknown');
+    eq(HM.domainHealth(d(h)).kind, 'unknown', 'a stale zero is never Healthy (' + JSON.stringify(h) + ')');
   }
   // A summary kept before choices were recorded is not a count.
-  const legacy = HM.homeCards({ domains: [d({ count: 4, scannedAt: ago(1) })], now: NOW }).you.rows[0];
-  ok(legacy.kind === 'unknown' && legacy.word === 'Not checked', 'a summary with no choices count: "Not checked", never a guess');
+  eq(HM.domainHealth(d({ count: 4, scannedAt: ago(1) })).kind, 'unknown', 'a summary with no choices count: not checked, never a guess');
   eq(HM.homeNeeds({ domains: [d({ count: 4, scannedAt: ago(1) })], now: NOW }).length, 0, '…and no need');
   // v4.22.0 (B2 F2): after a Backup every handoff it brought has just ARRIVED; what a person reads is when the agent SAVED.
-  const arrived = HM.homeCards({ projects: [{ domain: 'p', project: 'a', writtenAt: ago(3), lastWriteAt: ago(0.001), needs: [], keptAt: ago(1) }, { domain: 'p', project: 'b', writtenAt: null, lastWriteAt: ago(2), needs: [], keptAt: ago(1) }], now: NOW }).agents.rows;
-  ok(/^saved 3 hr ago/.test(arrived[0].sub) && /^saved 2 hr ago/.test(arrived[1].sub), '★ “saved 3 hr ago” when the file arrived just now; the file’s time only for a save without one', arrived.map((r) => r.sub).join(' | '));
+  const saved = (p) => CARRY.carryCards({ now: NOW, projects: [{ domain: 'p', project: 'a', ...p }] })[0].foot;
+  ok(saved({ writtenAt: ago(3), lastWriteAt: ago(0.001) }) === 'saved 3 hr ago' && saved({ writtenAt: null, lastWriteAt: ago(2) }) === 'saved 2 hr ago', '★ “saved 3 hr ago” when the file arrived just now; the file’s time only for a save without one', saved({ writtenAt: ago(3), lastWriteAt: ago(0.001) }));
   // M6: a kept Agents' brain reading older than a day is not drawn as a state.
   const oldP = [{ domain: 'p', project: 'old-one', lastWriteAt: ago(1), keptAt: ago(30), needs: ['No save yet'], resumes: false },
     { domain: 'p', project: 'old-ready', lastWriteAt: ago(1), keptAt: ago(48), needs: [], resumes: true },
     { domain: 'p', project: 'no-date', lastWriteAt: ago(1), needs: ['No save yet'], resumes: false }];
   eq(HM.homeNeeds({ projects: oldP, now: NOW }).length, 0, 'an old (or undated) kept reading raises no ◆');
-  const rows = HM.homeCards({ projects: oldP, now: NOW }).agents.rows;
-  ok(rows.every((r) => r.kind === 'unknown' && r.word === 'Open to check'), 'old readings read neutral "Open to check" — never ◆, never Can continue', JSON.stringify(rows));
-  ok(/checked 1 day ago|checked 30 hr ago|checked 1 d/.test(rows[0].sub) || /checked /.test(rows[0].sub), 'the row says the reading’s age', rows[0].sub);
+  eq(HM.uncheckedSources({ projects: oldP, now: NOW }).agents, 3, 'old readings are not checked: never ◆, never a clearance');
   const fresh = HM.homeNeeds({ projects: [{ domain: 'p', project: 'f', keptAt: ago(2), needs: ['No save yet'] }], now: NOW });
   ok(fresh.length === 1 && /checked 2 hr ago/.test(fresh[0].detail), 'a fresh reading is a need, with its age', JSON.stringify(fresh.map((x) => x.detail)));
-  // Gate #9: no folder path in the sentence; the quiet line carries it once.
-  const sent = HM.homeSentence({ folder: '/var/folders/r0/x/domains', sync: { configured: true, lastSync: ago(2), changesCount: 0, needsCount: 0 }, now: NOW });
-  ok(!/\/var|folders|~/.test(sent) && /^Plain markdown, yours · backed up/.test(sent), 'the sentence names no folder path', sent);
-  const page = homePageHtml({ pro: false, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: null, folder: '~/Curator' });
-  eq((words(page).match(/~\/Curator/g) || []).length, 1, 'the folder appears once on the page (the quiet line)');
+  const h9 = page(HM.homeNeeds(DATA), { ask: ASK });
+  eq((words(h9).match(/~\/Curator/g) || []).length, 1, 'the folder appears once on the page (the quiet line)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§5b G2 — the backup state in the header, one source with Backup');
+section('§5b the line under Home, and the foot’s word about the backup');
 {
-  const base = { configured: true, lastSync: ago(3) };
-  eq(HM.backupWords({ ...base, changesCount: 0, needsCount: 0 }, NOW), 'backed up 3 hr ago', 'nothing waiting, no need: "backed up 3 hr ago"');
-  eq(HM.backupWords({ ...base, changesCount: 15, needsCount: 1 }, NOW), 'last backup 3 hr ago · 15 changes waiting', 'changes waiting: "last backup 3 hr ago · 15 changes waiting" (never "backed up")');
-  eq(HM.backupWords({ ...base, changesCount: 0, needsCount: 1 }, NOW), 'last backup 3 hr ago', 'a need with nothing pending: "last backup", never "backed up"');
-  eq(HM.backupWords({ ...base, changesCount: 0, needsCount: 0, heldBack: 2 }, NOW), 'last backup 3 hr ago', 'a held-back file: "last backup"');
-  eq(HM.backupWords({ configured: false }, NOW), null, 'not connected: nothing');
-  eq(HM.backupWords({ ...base }, NOW), 'last backup 3 hr ago', 'changes not counted: "last backup", never a claim');
   eq(HM.backupNeedTitle({ id: 'stale-changes', count: 15, days: 6 }), '15 changes not backed up · the oldest is 6 days old', 'D5: Home’s need says it counts the OLDEST change, the same words as Backup');
-  const sent = HM.homeSentence({ sync: { ...base, changesCount: 15, needsCount: 1 }, needsCount: 1, now: NOW });
-  // v4.12.1 (F1): RETIRED PIN (named) the header's "· 15 changes waiting" — the
-  // count is the backup chip's beside the line now (said once).
-  // Fix round 1 (cold gate 4, m1): with changes waiting the sentence says nothing of the backup;
-  // the chip says "N changes since your last backup, ‹age›" — never "last backup just now" beside "N not backed up".
-  ok(!/backed up|last backup/.test(sent) && !/15 changes/.test(sent), 'the header never says "backed up" or "last backup" beside the chip; the count and age are the chip’s', sent);
-  const chip = HM.backupChip({ ...base, changesCount: 15, needsCount: 1 }, NOW);
-  ok(chip && chip.count === 15 && chip.kind === 'needs-you' && chip.words === '15 changes since your last backup, 3 hr ago', 'F1 + gate 4: with a need, the chip is ◆ "15 changes since your last backup, 3 hr ago"', JSON.stringify(chip));
-  ok(HM.homeSentence({ sync: { ...base, changesCount: 0, needsCount: 0 }, now: NOW }).includes('backed up 3 hr ago'), 'gate 4: nothing waiting → the sentence says the last backup (no chip)');
-  const grey = HM.backupChip({ ...base, changesCount: 20, needsCount: 0, needs: [] });
-  ok(grey && grey.kind === 'waiting' && grey.count === 20, 'F1: 20 pending and no need → the grey waiting chip', JSON.stringify(grey));
-  eq(HM.backupChip({ ...base, changesCount: 0, needsCount: 0 }), null, 'F1: nothing waiting → no chip');
-  eq(HM.backupChip({ configured: false, changesCount: 9 }), null, 'F1: not connected → no chip');
-  const pg = (pro) => homePageHtml({ pro, needs: [], cards: HM.homeCards(DATA), sentence: HM.homeSentence({ sync: { ...base, changesCount: 20, needsCount: 0 }, now: NOW }), chip: grey, flow: null, folder: '~/Curator' });
-  for (const pro of [false, true]) {
-    const h = pg(pro);
-    ok(/data-hm-backup-count="20"/.test(h) && /data-state="waiting"/.test(h) && /20 changes since your last backup/.test(words(h)) && /data-hm-act="back-up-now"/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip "● 20 changes since your last backup, ‹age› · Back up now" beside the header', words(h).slice(0, 300));
-    ok(!/kit-btn-primary[^>]*hm-back-up-now|id="hm-back-up-now"[^>]*kit-btn-primary/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip’s Back up now is secondary');
-  }
-  // Release review of v4.22.0: the same changes stood in the chip and, 40 px below, in Needs you.
-  {
-    const row = (key, title, fix) => ({ key, brain: 'backup', level: 'amber', title, fix });
-    const at = (needs) => homePageHtml({ pro: false, needs, cards: HM.homeCards(DATA), sentence: 'x', chip: { count: 16, kind: 'needs-you', words: '16 changes since your last backup, 4 days ago', auto: '' }, flow: null, folder: '~/Curator' });
-    const back = { kind: 'back-up-now', label: 'Back up now' };
-    for (const k of ['backup:stale-changes', 'backup:never-backed-up']) ok(!/hm-backup-chip/.test(at([row(k, '16 changes not backed up', back)])), 'no chip while Needs you holds it (' + k + ')');
-    ok(/hm-backup-chip/.test(at([row('backup:token-refused', 'GitHub refused the token', { kind: 'backup', label: 'Open Backup' })])) && /hm-backup-chip/.test(at([])), 'CONTROL: another need, or none (snoozed): the count is still said');
-  }
-  // Third review 4: with "automatic backup is off…" as a LINK (not a .btn) and the Back up now press elsewhere, the chip has no .btn: its right edge gets room
-  {
-    const withAuto = { ...grey, auto: 'automatic backup is off · turn it on' };
-    const h = homePageHtml({ pro: false, needs: [{ key: 'n', brain: 'you', level: 'amber', title: 'x', fix: { kind: 'back-up-now', label: 'Back up now' } }], cards: HM.homeCards(DATA), sentence: 'x', chip: withAuto, flow: null, folder: '~/Curator' });
-    const chip = (/<span class="hm-backup-chip"[\s\S]*?<\/span><\/span>/.exec(h) || [''])[0];
-    const css = readFileSync(new URL('../src/public/next/views/home/home.css', import.meta.url), 'utf8');
-    ok(/hm-backup-auto/.test(chip) && !/class="btn /.test(chip) && /\.hm-backup-chip:not\(:has\(\.btn\)\)\s*\{[^}]*padding-right/.test(css), '★ third review 4: the words are a link, not a .btn, and the room at the chip\'s right end is asked of "no .btn", not "no button"', chip.slice(0, 300));
-  }
+  const lv = (red, amber) => ({ red: Array.from({ length: red }, () => ({})), amber: Array.from({ length: amber }, () => ({})), badge: red + amber });
+  eq(HM.homeLine(lv(1, 7), null), 'An agent can’t work. Seven more things need you.', '★ the picture’s sentence on a bad day');
+  eq(HM.homeLine(lv(1, 0), null), 'An agent can’t work.', 'one, alone');
+  eq(HM.homeLine(lv(2, 1), null), 'Two agents can’t work. One more thing needs you.', 'two and one');
+  eq(HM.homeLine(lv(1, 11), null), 'An agent can’t work. 11 more things need you.', 'above ten: figures');
+  eq(HM.homeLine(lv(0, 4), null), '', 'needs without a stopped agent: the group’s own count says it');
+  eq(HM.homeLine(null, null), '', 'nothing read: nothing said');
+  const f = (sync, brain = true) => HM.footNote(sync, brain);
+  ok(f({ configured: false }).words === 'only on this computer' && f({ configured: false }).press === 'Back up…', '★ a brain without a backup says where it is');
+  ok(f({ configured: false }, false) === null && f(null) === null && f({ configured: true, changesCount: 20 }) === null, 'no brain yet, a status not read, or changes waiting (the rail’s number): nothing');
+  for (const auto of [{ enabled: true, lastOutcome: 'needs-you-deletions' }, { enabled: true, lastOutcome: 'failed', paused: 'failed' }]) ok(f({ configured: true, auto }).words === 'automatic backup paused', '★ an automatic backup that stopped to ask is still said on Home, in both modes', auto);
+  ok(f({ configured: true, auto: { enabled: true, lastOutcome: 'sent', paused: null } }) === null && f({ configured: true, auto: { enabled: false } }) === null, 'running, or off by choice: nothing');
+  const h = page([], { note: f({ configured: false }) });
+  ok(/only on this computer Back up…/.test(words(h)) && /id="hm-note" data-hm-act="backup"/.test(h), 'its press opens Backup');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -256,35 +196,30 @@ section('§6 reaudit N1 — never a ✓ over sources nobody checked');
     { slug: 'a', displayName: 'Alpha', pageCount: 3, health: null },
     { slug: 'b', displayName: 'Beta', pageCount: 3, health: { count: 4, choices: null, free: null, scannedAt: '2026-12-03T09:00:00Z', stale: false } },
   ], projects: [{ domain: 'a', project: 'p1', needs: null, resumes: false, keptAt: null }] };
-  const cards = HM.homeCards(unchecked);
+  const counts = HM.uncheckedSources(unchecked);
   eq(HM.homeNeeds(unchecked).length, 0, 'nothing known needs you');
-  const cl = HM.homeClearLine(cards);
+  const cl = HM.homeClearLine(counts);
   ok(cl.kind === 'unknown' && cl.unchecked === 3, 'three sources not checked → a neutral line', JSON.stringify(cl));
-  const html = homePageHtml({ pro: false, needs: [], cards, sentence: 'Plain markdown, yours', flow: null });
+  const html = page([], { unchecked: counts });
   ok(!/Nothing needs you right now/.test(words(html)), 'the page never says "Nothing needs you" while sources are unchecked', words(html).slice(0, 300));
   // RETIRED BY NAME (v4.12.0 integration, screen note C4): '…it says "Nothing found · 3 not checked"'.
   ok(/Nothing needs you · 2 domains and 1 project not checked yet/.test(words(html)), '…it says "Nothing needs you · 2 domains and 1 project not checked yet"', words(html).slice(0, 400));
-  ok(/<section class="hm-needs hm-needs-clear" aria-label="Needs you"><h2 class="hm-sec-head">Needs you<\/h2><p class="hm-clear"/.test(html), '…as the needs list\u2019s own line, in the needs place');
+  ok(/<div class="hm-body"><p class="hm-clear"/.test(html) && /Nothing needs you · 2 domains/.test(words(HP.needsHtml(model([], { unchecked: counts })))), '…first on the page, and in Pro’s side column');
   ok(/data-hm-clear="unknown"/.test(html) && !/data-hm-clear="ready"/.test(html), '…in the neutral state, never the ready one');
-  // Counted over ALL sources, not only the three drawn on a card.
+  // Counted over ALL sources, not only some of them.
   const many = { now, domains: Array.from({ length: 5 }, (_, i) => ({ slug: 'd' + i, displayName: 'D' + i, health: null })) };
-  eq(HM.homeClearLine(HM.homeCards(many)).unchecked, 5, 'five unchecked domains (two beyond the card) count as five');
+  eq(HM.homeClearLine(HM.uncheckedSources(many)).unchecked, 5, 'five unchecked domains count as five');
   // Every source read and clear: the ready line.
   const clear = { now, domains: [{ slug: 'a', displayName: 'Alpha', health: { count: 0, choices: 0, free: 0, scannedAt: '2026-12-03T09:00:00Z', stale: false } }],
     projects: [{ domain: 'a', project: 'p1', needs: [], resumes: true, keptAt: '2026-12-03T09:30:00Z' }] };
-  const cl2 = HM.homeClearLine(HM.homeCards(clear));
+  const cl2 = HM.homeClearLine(HM.uncheckedSources(clear));
   ok(cl2.kind === 'ready' && cl2.word === 'Nothing needs you right now', 'all read and clear → ✓ Nothing needs you right now', JSON.stringify(cl2));
   // A project reading older than a day is unchecked too.
   const old = { now, projects: [{ domain: 'a', project: 'p1', needs: [], resumes: true, keptAt: '2026-11-20T09:30:00Z' }] };
-  eq(HM.homeClearLine(HM.homeCards(old)).unchecked, 1, 'an old project reading counts as not checked');
+  eq(HM.homeClearLine(HM.uncheckedSources(old)).unchecked, 1, 'an old project reading counts as not checked');
   // A send count that could not be taken is unchecked.
-  const team = { now, team: { enabled: true, connections: [{ id: 'x', label: 'X', pending_count: null }] } };
-  ok(HM.homeClearLine(HM.homeCards(team)).unchecked >= 0, 'a team connection is read without throwing');
-  // v4.12.0 integration (screen note C5): Team's brain card's empty words are
-  // the approved ones, whether Shared Brain is on or off on this computer.
-  for (const t of [{ enabled: false, connections: [] }, { enabled: true, connections: [] }, undefined]) {
-    eq(HM.homeCards({ now, team: t }).team.empty, 'You’re in no Shared Brain yet', 'Team card empty words (team ' + JSON.stringify(t) + ')');
-  }
+  const team = { now, team: { enabled: true, connections: [{ id: 'x', label: 'X', pending_pages: null }] } };
+  ok(HM.homeClearLine(HM.uncheckedSources(team)).unchecked === 1, 'a send count that could not be taken is not checked');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -304,14 +239,13 @@ section('§7 gate final #1 — Home and the Projects sidebar count a kept readin
     if (k.state !== 'fresh' || k.count !== simple || k.reasons.length !== simple) bad.push(f + ' ' + JSON.stringify(k) + ' vs ' + simple);
     // Home's row and needs list from the same reading say the same count.
     const proj = { domain: 'd', project: 'p', needs: k.reasons, needRows: k.rows, resumes: false, keptAt: fresh };
-    const row = HM.homeCards({ now, projects: [proj] }).agents.rows[0];
     const listed = HM.homeNeeds({ now, projects: [proj] });
-    if (simple > 0 && !(row.kind === 'needs-you' && listed.length === simple && row.word === 'Needs you' && row.count === simple)) bad.push(f + ' home row/list disagree');
-    if (simple === 0 && (row.kind === 'needs-you' || listed.length)) bad.push(f + ' home raised a need from a clear reading');
+    if (simple > 0 && listed.length !== simple) bad.push(f + ' home’s list disagrees');
+    if (simple === 0 && listed.length) bad.push(f + ' home raised a need from a clear reading');
     if (PM.keptReadingNeeds(reading, stale, now).state !== 'old') bad.push(f + ' a 3-day-old reading is not old');
     checked++;
   }
-  ok(checked >= 15 && bad.length === 0, 'over every real setup payload: one count, the same on Home\'s row, its needs list and the sidebar\'s function (' + checked + ' payloads)', bad.join('; '));
+  ok(checked >= 15 && bad.length === 0, 'over every real setup payload: one count, the same in Home\'s needs list and the sidebar\'s function (' + checked + ' payloads)', bad.join('; '));
   ok(PM.keptReadingNeeds(null, fresh, now).state === 'none' && PM.keptReadingNeeds({}, null, now).state === 'old', 'no reading → none; a reading with no time → old (never fresh by default)');
   eq(HM.KEPT_READING_FRESH_MS, PM.KEPT_READING_FRESH_MS, 'one day rule, declared once');
 }
@@ -329,8 +263,8 @@ section('§8 gate final #4 — the folder in the user\'s terms, never a temp pat
   const win = { home: 'C:\\Users\\ann', tmp: 'C:\\Users\\ann\\AppData\\Local\\Temp' };
   eq(d('C:\\Users\\ann\\Curator', win), '~/Curator', 'Windows: the home folder reads ~');
   eq(d('C:\\Users\\ann\\AppData\\Local\\Temp\\x', win), null, 'Windows: a temp folder is never shown');
-  const page = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
-  ok(/your knowledge folder · plain markdown, yours/.test(words(page)) && !/\/var\/folders/.test(page), 'with no showable folder the quiet line says "your knowledge folder"');
+  const h8 = page([], { folder: '' });
+  ok(/your knowledge folder · plain markdown, yours/.test(words(h8)) && !/\/var\/folders/.test(h8), 'with no showable folder the quiet line says "your knowledge folder"');
 }
 
 section('§9 REAUDIT minor 4 (v4.11.1) — Home counts the remembered open duplicate pairs, as the domain header does');
@@ -350,7 +284,6 @@ section('§9 REAUDIT minor 4 (v4.11.1) — Home counts the remembered open dupli
   const n = HM.homeNeeds({ domains: [dom], now: NOW });
   ok(header === 2 && kept.choices === header, 'the kept choices equal the header\'s (' + kept.choices + ' / ' + header + ')');
   ok(n.length === 1 && n[0].title === header + ' choices wait in X', 'Home says "' + header + ' choices wait" — never "Healthy" while the header says choices wait', JSON.stringify(n.map((x) => x.title)));
-  eq(HM.homeCards({ domains: [dom], now: NOW }).you.rows[0].word, String(header), 'the Your brain card counts the same number');
   // CONTROL: without the remembered pairs the summary would have said none (the bug).
   ok(HS.countChoicesAndFree(report).choices === 0 && HM.homeNeeds({ domains: [{ ...dom, health: { ...dom.health, choices: 0 } }], now: NOW }).length === 0, 'CONTROL: the report alone holds no choice, so the old count made Home say nothing');
   // V-8 (a), owner 2026-12-03: §3's re-read word is "Check again" (shared/verbs.js CHECK_AGAIN).
@@ -381,18 +314,6 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   ok(after.length === 0, 'F2: a backup later than the kept reading → no "saved newer notes" row (it would be false)', after);
   const before = HM.homeNeeds({ projects: [{ ...proj([incoming]), keptAt: ago(0.5) }], sync: { configured: true, lastSync: ago(2), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
   ok(before.length === 1, 'F2 control: a backup EARLIER than the reading keeps the row', before);
-  // Fix round 2 (re-audit R1): ONE count — after a later backup, the Agents'
-  // brain card counts the same list as Needs you (never "2 things need you"
-  // above "3 need a step").
-  {
-    const P = { ...proj([incoming, folder, { title: 'Codex: Instructions old', kind: 'block-old', use: '' }]), keptAt: ago(2) };
-    const S = { configured: true, lastSync: ago(0.5), changesCount: 0, needs: [], needsCount: 0 };
-    const rows = HM.homeNeeds({ projects: [P], sync: S, now: NOW });
-    const card = HM.homeCards({ projects: [P], sync: S, now: NOW }).agents.rows[0];
-    ok(rows.length === 2 && card && card.word === 'Needs you' && card.count === 2, 'R1: after a later backup, Needs you has 2 rows and the card counts 2 (its word: "Needs you", one word per state)', JSON.stringify({ rows: rows.length, card: card && card.word }));
-    const card0 = HM.homeCards({ projects: [{ ...P, keptAt: ago(0.1) }], sync: S, now: NOW }).agents.rows[0];
-    ok(card0 && card0.word === 'Needs you' && card0.count === 3, 'R1 control: a backup EARLIER than the reading — the card counts all 3', card0 && card0.word);
-  }
   const tok = HM.homeNeeds({ sync: { configured: true, lastSync: ago(1), needs: [{ id: 'token-refused' }], needsCount: 1 }, now: NOW });
   ok(tok[0].fix.kind === 'door' && tok[0].fix.door.flow === 'github-token' && tok[0].fix.door.args.row === 'backup', 'a refused token leads to its row in Setup › GitHub access (v4.20.0)', tok[0].fix);
   {
@@ -401,43 +322,14 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
     ok(lv.amber.length === 1 && lv.badge === 1 && lv.amber[0].fix.door.args.row === 'backup', 'Setup lists the same token: one row and one count, not two', lv.amber.map((r) => r.key));
     ok(HM.homeLevels(tok, { known: true, items: [], count: 0 }).amber.length === 1, 'and while Setup does not list it, Home still does');
   }
-  const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
-  ok(/data-hm-act="back-up-now"[^>]*>[^<]*Back up now/.test(html.replace(/<span[^>]*>|<\/span>/g, '')) || /data-hm-act="back-up-now"/.test(html), 'the row draws the Back up now press (data-hm-act="back-up-now")');
-  // E2: the log's reach is the ⓘ's, never a footnote on the page.
-  const PRES2 = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
-  PRES2.logCovers = { from: ago(30), full14d: false };
-  const { presenceHtml } = await import('../src/public/next/views/home/page.js');
-  const ph = presenceHtml(HM.presenceModel(PRES2, { now: Date.parse(PRES2.now) }), { pro: false });
-  ok(!/covers less than 14 days/.test(words(ph)), 'E2: no "log covers less than 14 days" prose on Home (it is the presence ⓘ)');
-  const EX = await import('../src/public/next/shared/explainers.js');
-  const tip = JSON.stringify((EX.EXPLAINERS || EX.default || {})['home.presence'] || EX);
-  ok(/in use now[^"]*called The Curator here within ten minutes/.test(tip) && /less than 14 days/.test(tip), 'H8/E2: the presence ⓘ defines "in use now" and says the log’s reach');
-  // H8: in use with no project says "not on a project".
-  const P3 = JSON.parse(JSON.stringify(PRES2));
-  const codex = P3.here.find((h) => h.id === 'codex') || P3.here[0];
-  codex.inUseNow = true; codex.project = null;
-  ok(HM.presenceModel(P3, { now: Date.parse(P3.now) }).chips.find((c) => c.id === codex.id).line === 'not on a project', 'H8: a harness in use with no project says "not on a project"');
+  ok(/data-hm-act="back-up-now"/.test(page(n)), 'the row draws the Back up now press (data-hm-act="back-up-now")');
   // E3: the Claude app's code is "CA" everywhere.
   const PM = await import('../src/public/next/views/projects/model.js');
   ok(PM.monogram('claude-desktop', 'Claude app') === 'CA', 'E3: the Claude app chip reads "CA"');
 }
 
-section('§11 R6 — the backup needs could not be read: "can’t check now", never "backed up"');
-{
-  const w = HM.backupWords({ configured: true, lastSync: ago(3), changesCount: 0, needs: [], needsCount: null, needsUnknown: true }, NOW);
-  ok(/can’t check now/.test(w) && !/backed up/.test(w), 'R6: needsUnknown → "last backup 3 hours ago · can’t check now"', w);
-}
-
-// ═════════════════════════════════════════════════════════════════════════
-// v4.13.0 package P2 (CONTRACT §1.3/§1.4/§1.7/§1.8, §6-3/§6-6; picture m1)
-// ═════════════════════════════════════════════════════════════════════════
-// THE RULE. CONTRACT §1.8: shared/needs-snooze-rule.js is P1's (pure). Until
-// it lands this suite drives Home with a CONTRACT-FAITHFUL stand-in (key
-// grammar, §6-3's list, 3 days, fingerprint, expiry); once the real file
-// exists the same checks run against it too (RULES below).
-// Integrated (v4.13.0): the contract stand-in is gone — the REAL rule only,
-// so Home's item shape (snoozeItemOf) and P1's fingerprint are one rule.
-const RULES = [{ ...(await import('../src/public/next/shared/needs-snooze-rule.js')), name: 'P1 rule' }];
+// The REAL rule, so Home's item shape (snoozeItemOf) and the server's fingerprint are one.
+const RULES = [{ ...(await import('../src/public/next/shared/needs-snooze-rule.js')), name: 'real rule' }];
 
 section('§12 v4.13.0 N-8 — snooze: "Not now · back in 3 days" on optional needs only');
 for (const RULE of RULES) {
@@ -478,12 +370,6 @@ for (const RULE of RULES) {
   ok(s1.active[0].primary === true && s1.active.filter((x) => x.primary).length === 1, 'the first counted row keeps the one primary');
   const line = HM.snoozedLine(s1);
   ok(line && line.count === 2 && line.words === '2 snoozed · back ' + HM.fmtBackDay(until) && /Early Computing · 3 choices · OpenCode · Instructions old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
-  eq(HM.homeSentence({ ...base, needsCount: s1.active.length }).split(' · ')[0], fmtN(s1.active.length) + ' things need you', 'the header counts the counted rows only');
-  // The cards: a snoozed need leaves their ◆ too, said in grey.
-  const cs = HM.homeCards({ ...base, snoozed: s1.snoozed });
-  const ec = cs.you.rows.find((r) => r.key === 'early-computing');
-  const pc = cs.agents.rows.find((r) => r.key === 'projects/exhibit-site');
-  ok(ec.kind === 'off' && ec.word === '3 choices · snoozed' && pc.kind === 'needs-you' && pc.word === 'Needs you' && pc.count === 1, 'the cards: Early Computing "3 choices · snoozed" (grey), exhibit-site counts only its unsnoozed step', { ec, pc });
   // A change brings it back early (its fingerprint differs).
   const more = HM.homeNeeds({ ...base, domains: [{ ...DOMAINS[0], health: { ...DOMAINS[0].health, choices: 5 } }] });
   const s2 = HM.applySnooze(more, { rule: RULE, items, now: NOW });
@@ -496,85 +382,47 @@ for (const RULE of RULES) {
   const s3 = HM.applySnooze(all, { rule: RULE, items, now: Date.parse(until) + 1 });
   eq(s3.snoozed.length, 0, 'past its day, a snoozed need is back in the count');
   // Page: Not now only on snoozable rows; the snoozed line in BOTH modes.
-  const cards = HM.homeCards(base);
-  const page = (pro) => homePageHtml({ pro, needs: s1.active, snoozed: line, cards, sentence: 'x', map: MAPM.homeMap(base), folder: '~/Curator' });
-  const simple = page(false);
+  const m12 = model(s1.active, { snoozed: line });
+  const simple = HP.homePageHtml(m12);
   const sw = words(simple);
   const notNowIn = (re) => { const li = simple.split('<li class="hm-need"').find((x) => re.test(x)); return !!li && /Not now · back in 3 days/.test(li); };
   ok(!notNowIn(/not backed up/) && !notNowIn(/ready to send/) && !notNowIn(/Saves under another name/), 'the page draws no Not now on a Backup, send or "Saves under another name" row');
   ok(/2 snoozed · back/.test(sw) && /Early Computing · 3 choices/.test(sw) && /\bShow\b/.test(sw), 'never-hide: the snoozed needs stay visible on the page (the line and Show)');
   ok(/Needs you\s*◆?\s*\d/.test(sw) || /data-state="needs-you"/.test(simple), 'Needs you keeps its count');
-  const faults = pageParityFaults({ simpleTabs: { home: simple }, proTabs: { home: page(true) } });
-  ok(faults.length === 0, 'pageParityFaults both modes (the snoozed line, Not now and the chip are the same in Simple and Pro)', faults);
-  ok(primaryCount(simple) === 1, 'one primary on Home with snoozed needs');
+  ok((sw.match(/2 snoozed/g) || []).length === 1 && (words(HP.needsHtml(m12)).match(/2 snoozed · back/g) || []).length === 1, 'said once, in Default and in Pro’s side column');
+  ok(/hm-snoozed/.test(page(s1.active.filter((x) => x.brain !== 'you'), { snoozed: line })), '...also when nothing stands under "When you have time"');
   // The drawer: each snoozed need with its day and Show again.
-  const { snoozedDrawerBody } = await import('../src/public/next/views/home/page.js');
-  const dr = snoozedDrawerBody(s1.snoozed, HM.fmtBackDay);
+  const dr = HP.snoozedDrawerBody(s1.snoozed, HM.fmtBackDay);
   ok((dr.match(/data-hm-unsnooze=/g) || []).length === 2 && /Show again/.test(dr) && words(dr).includes('back ' + HM.fmtBackDay(until)), 'Show: the drawer lists both, each with its day and Show again');
   // All snoozed: the clear line and the snoozed line, never a silent list.
   const onlyOpt = HM.homeNeeds({ domains: [DOMAINS[0]], now: NOW });
   const sAll = HM.applySnooze(onlyOpt, { rule: RULE, items: [{ key: onlyOpt[0].snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(onlyOpt[0])) }], now: NOW });
-  const ph = homePageHtml({ pro: false, needs: sAll.active, snoozed: HM.snoozedLine(sAll), cards: HM.homeCards({ domains: [DOMAINS[0]], now: NOW }), sentence: 'x', flow: null, folder: '' });
+  const ph = page(sAll.active, { snoozed: HM.snoozedLine(sAll) });
   ok(sAll.active.length === 0 && /1 snoozed · back/.test(words(ph)), 'everything snoozed: the snoozed line still says it (never hidden)');
 }
-function fmtN(n) { return String(n); }
 
-section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
+section('§13 v4.13.0 N-4 / N-6 — who is at work (the sentence, who asks, and the widget)');
 {
   const P = {
     ok: true, now: new Date(NOW).toISOString(), thisComputer: { name: 'MacBook Pro' },
     here: [
-      { id: 'claude-desktop', label: 'Claude app', kind: 'harness', state: 'in-use-now', inUseNow: true, openNow: true, place: 'Code tab', lastUsedAt: ago(0.05), project: { project: 'exhibit-site' }, chat: { lastUsedAt: ago(24 * 35) } },
-      { id: 'antigravity', label: 'Antigravity', kind: 'harness', state: 'open-now', inUseNow: false, openNow: true, openSince: ago(0.2), lastUsedAt: null, lastSavedAt: null, project: { project: 'exhibit-site' } },
-      { id: 'opencode', label: 'OpenCode', kind: 'harness', state: 'used', inUseNow: false, openNow: false, lastUsedAt: ago(96), lastSavedAt: ago(100), project: { project: 'exhibit-site' } },
+      { id: 'claude-desktop', label: 'Claude app', kind: 'harness', state: 'in-use-now', inUseNow: true, openNow: true, lastUsedAt: ago(0.05), chat: { lastUsedAt: ago(24 * 35) } },
+      { id: 'antigravity', label: 'Antigravity', kind: 'harness', state: 'open-now', openNow: true, openSince: ago(0.2), lastUsedAt: null },
+      { id: 'opencode', label: 'OpenCode', kind: 'harness', state: 'used', lastUsedAt: ago(96) },
     ],
     hereIdle: [{ id: 'codex', label: 'Codex', lastUsedAt: ago(24 * 35) }, { id: 'cursor', label: 'Cursor', lastUsedAt: ago(24 * 60), openNow: true }],
-    others: [{ key: 'install:0a0b0c', name: 'Mac mini', asOf: ago(14 / 60), asOfKind: 'backup', autoBackup: true, backupAt: ago(14 / 60), open: [{ harnessId: 'antigravity', label: 'Antigravity' }],
-      saves: [{ harnessId: 'antigravity', label: 'Antigravity', at: ago(72), project: 'exhibit-site' }] }],
+    others: [{ key: 'install:0a0b0c', name: 'Mac mini', open: [{ harnessId: 'antigravity', label: 'Antigravity' }], saves: [{ harnessId: 'antigravity', label: 'Antigravity', at: ago(72), project: 'exhibit-site' }] }],
   };
   const m = HM.presenceModel(P, { now: NOW });
-  eq(m.chips.concat(m.folded).map((c) => c.id + ':' + c.state).join(' '), 'claude-desktop:in-use-now antigravity:open-now cursor:open-now opencode:used', 'three states, in order: in use now › open now › used');
-  // v4.21.0 (scale): a row only while active (in use now, open now, a task, used in the last 24 h); OpenCode,
-  // used 4 days ago, is in ONE line "+1 more, used earlier", never a row.
-  eq(m.chips.map((c) => c.id).join(' ') + ' | ' + m.moreLine, 'claude-desktop antigravity cursor | +1 more, used earlier · OpenCode', 'v4.21.0: a harness not active now folds into one line');
-  ok(!/Cursor/.test(m.idleLine) && /^Set up later here: Codex · used /.test(m.idleLine), 'N-4: a harness open now is never under "Set up later" (Cursor), the rest are (Codex)', m.idleLine);
-  // Integration: the Claude app whose Code tab is not used here sits under Set up later
-  // CARRYING its chat line (P1, routes/computers.js) — named once, never a row of its own.
-  const idleChat = HM.presenceModel({ ...P, here: P.here.filter((h) => h.id !== 'claude-desktop'),
-    hereIdle: [{ id: 'claude-desktop', label: 'Claude app', state: 'set-up-later', lastUsedAt: null, chat: { lastUsedAt: ago(24 * 35) } }] }, { now: NOW });
-  // Fix round 1 (cold gate 8): a Claude app whose chat was used lately is never "Set up later" —
-  // ONE quiet row "its chat only" with its chat line (never in use, never a need).
-  const ca8 = idleChat.chips.concat(idleChat.folded).find((c) => c.id === 'claude-desktop');
-  ok(!/Claude app/.test(idleChat.idleLine || '') && ca8 && ca8.state === 'chat' && ca8.line === 'its chat only' && /^its chat: last searched your brain /.test(ca8.sub) && !ca8.live && !ca8.open,
-    'gate 8: a chat-only Claude app is ONE quiet row, "its chat only" + its chat line — never under Set up later', JSON.stringify({ idle: idleChat.idleLine, ca8 }));
-  const ca = m.chips[0];
-  ok(ca.line === 'Code tab · exhibit-site' && /^its chat: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
-  const all = m.chips.concat(m.folded);
-  ok(all[1].line === 'exhibit-site' && all[3].used === 'used 4 days ago' && /last save/.test(all[3].line), 'what saves prove: "last save …"; a missing save is never said (v4.19.0 §10, retired: "no save here yet"); "used ‹age›" on the right');
-  // A v4.12-shaped chat-app entry beside the same app's harness row: still ONE row.
+  eq(m.chips.map((c) => c.id + ':' + c.state).join(' '), 'claude-desktop:in-use-now antigravity:open-now cursor:open-now', 'in use now, then open now; one used 4 days ago, or set up later, is not at work');
   const P2 = JSON.parse(JSON.stringify(P));
-  delete P2.here[0].chat;
-  P2.here.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', inUseNow: false, lastUsedAt: ago(1) });
-  const m2 = HM.presenceModel(P2, { now: NOW });
-  ok(m2.chips.filter((c) => c.id === 'claude-desktop').length === 1 && /^its chat: last searched your brain \d+ (hr|hour)s? ago$/.test(m2.chips[0].sub), 'the Claude app is shown once even when the chat comes as its own entry', m2.chips.map((c) => c.id));
-  // Another computer: as of its backup, never live; open at that backup; automatic backup there.
-  const o = m.others[0];
-  ok(o.asOf === 'as of its backup 14 minutes ago' || o.asOf === 'as of its backup 14 min ago', 'N-5: "as of its backup ‹age›"', o.asOf);
-  ok(o.saves.length === 1 && /^open at that backup · exhibit-site · last save 3 days ago$/.test(o.saves[0].line), 'what was open at that backup and its last save — one row per harness', o.saves);
-  ok(o.auto === 'Backs up automatically every 15 min while The Curator is open there', 'its automatic backup (from its file) is said');
-  ok(HM.presenceModel({ ...P, others: [{ ...P.others[0], autoBackup: false }] }, { now: NOW }).others[0].auto === '', 'off or unknown there: nothing said');
-  const { presenceHtml } = await import('../src/public/next/views/home/page.js');
-  const h = presenceHtml(m, { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 20, lastSync: ago(2) }, NOW) });
-  const t = words(h);
-  ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
-  ok(/Antigravity exhibit-site open now/.test(t) && !/OpenCode exhibit-site/.test(t) && /\+1 more, used earlier · OpenCode/.test(t), 'open now on its row; OpenCode, used 4 days ago, only in "+1 more, used earlier" (v4.21.0 scale)', t);
-  // v4.19.0 (pictures 01, 09): RETIRED BY NAME 'the backup node: … what waits from this computer' — the header's chip says that count, once.
-  ok(/Your backup GitHub · you\/my-brain handoffs travel only when you back up/.test(t) && !/20 changes/.test(t), 'the backup node: where, and how the connection stands', t);
-  ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used 3 days ago when it last asked \(an example\)/.test(t), 'the legend (v4.15.1: a real example, never the template "‹age›")', t);
-  const mac = (h.split('<article').find((x) => /Mac mini/.test(x)) || '').split('</article>')[0];
-  ok(!/in use now|open now|\blive\b/.test(words('<article' + mac).replace(/open at that backup/, '')), 'another computer is never live, in use now or open now', words('<article' + mac));
-  // A server without the v4.13 fields: in use now from inUseNow, else used.
+  P2.here.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', lastUsedAt: ago(1) });
+  eq(HM.presenceModel(P2, { now: NOW }).chips.filter((c) => c.id === 'claude-desktop').length, 1, 'N-6: the Claude app is one row even when its chat comes as its own entry');
+  const chatOnly = HM.presenceModel({ ...P, here: [], hereIdle: [{ id: 'claude-desktop', label: 'Claude app', state: 'set-up-later', chat: { lastUsedAt: ago(2) } }] }, { now: NOW });
+  ok(chatOnly.chips.every((c) => c.state === 'chat' && !c.live && !c.open), 'gate 8: a chat alone is never an agent at work', chatOnly.chips);
+  ok(m.others[0].saves.length === 1 && m.others[0].name === 'Mac mini', 'another computer: one row per agent, from what it saved');
   eq(HM.presenceStateOf({ inUseNow: true }) + ' ' + HM.presenceStateOf({ openNow: true }) + ' ' + HM.presenceStateOf({}), 'in-use-now open-now used', 'derived states for an older server');
+  eq(HM.homeLine(null, m), '', 'nobody on a task: Home says nothing (what works stays quiet)');
 }
 
 section('§13b v4.19.0 — what a Team project adds to Needs you, as the server words it');
@@ -591,18 +439,13 @@ section('§13b v4.19.0 — what a Team project adds to Needs you, as the server 
   const split = HM.applySnooze(needs, { rule: { isSnoozable: () => true, isSnoozed: () => false }, items: [], now: NOW });
   const lv = HM.homeLevels(split.active, { known: true, items: [], projects: [], count: 0 });
   ok(lv.amber.length === 5 && lv.badge === 5 && split.active.every((x) => !x.snoozable), 'each is amber, counted once, and never offered "Not now"');
-  const { levelsHtml } = await import('../src/public/next/views/home/page.js');
-  const html = levelsHtml(lv, null);
+  const html = HP.levelsHtml(lv);
   const lis = html.split('<li class="hm-need"').slice(1);
   ok(lis.every((l) => (l.match(/<button /g) || []).length === 1), '★ one press for each');
   ok(!/<b>Highlight/.test(html) && /&lt;b&gt;Highlight/.test(html), 'a task’s title is another person’s text: drawn as text');
   ok(/data-hm-act="tasks"[^>]*data-hm-task="T-009"/.test(lis[0]) && /data-hm-plan="1"/.test(lis[1]) && /data-hm-held="200-1a2b3c4d"/.test(lis[2]) && /data-hm-task="T-007"/.test(lis[3]), 'the press says where: the task, the role offered, the change held back', lis.map((l) => (/<button [^>]*>/.exec(l) || [''])[0]));
   ok(/data-setup-door="[^"]*&quot;flow&quot;:&quot;team&quot;/.test(lis[4]) && /Fix in Setup/.test(lis[4]), 'a team that stopped: its door into Setup');
   ok(HM.teamNeedRows([{ ...rows[0], fix: null }, { ...rows[0], kind: 'else' }, rows[0], rows[0]]).length === 1, 'a row with no place to go, of a kind nobody knows, or twice: not drawn');
-  const card = HM.homeCards({ projects: [{ domain: 'work', project: 'ticket-search', needs: [], needRows: [], keptAt: ago(0.1), resumes: true }], taskNeeds: [rows[0]], now: NOW }).agents.rows[0];
-  ok(card.kind === 'needs-you', 'the Agents’ brain card says Needs you for that project too', card);
-  const T = (teams) => HM.homeCards({ team: { enabled: true, connections: [{ id: 'c1', label: 'Platform team', local_domains: [], last_pull_at: ago(2) }] }, presence: { teams }, now: NOW }).team.rows[0].sub;
-  ok(T([{ project: 'ticket-search', brain: { id: 'c1' } }]) === 'used by your project ticket-search' && T([]) === 'member' && T([{ project: 'x', brain: { id: 'c2' } }]) === 'member', 'the Team’s brain card names the Team project that lives there (picture 09); without one, as it was');
   // F7: one computer by its name, one nobody named or several by their number.
   const inc = (names) => HM.homeNeeds({ sync: { configured: true, needs: [] }, now: NOW, projects: names.map((n, i) => ({ domain: 'work', project: 'p' + i, keptAt: ago(0.1), inUse: true, savedAnywhere: true, needs: ['x'], needRows: [{ title: 'newer', kind: 'sync-incoming', computerName: n, use: '' }] })) })[0];
   eq(inc(['Mac mini']).title, 'Mac mini saved newer handoffs', 'one named computer: its name');
@@ -621,21 +464,9 @@ section('§13c v4.19.0 — one presence answer: Home asks nothing more for a Tea
   ok(!/\/api\/team/.test(SRC13), 'no request to /api/team from Home: the presence answer carries its `teams`');
 }
 
-section('§14 v4.13.0 the chip from v4.12.1 kept, with this computer’s automatic backup (N-5, §6-4)');
+section('§14 a paused automatic backup is a word at the foot, never a need of its own');
 {
-  const s = { configured: true, lastSync: ago(2), changesCount: 20, needsCount: 0, needs: [] };
-  ok(/^20 changes since your last backup, /.test(HM.backupChip(s).words), 'the chip’s words (gate 4, m1): "20 changes since your last backup, ‹age›"', HM.backupChip(s).words);
-  eq(HM.backupChip(s).auto, '', 'an older server (no `auto`): nothing said about automatic backup');
-  eq(HM.backupChip({ ...s, auto: { enabled: false } }).auto, 'automatic backup is off on this computer', 'off → said, as m1');
-  eq(HM.backupChip({ ...s, auto: { enabled: true, lastOutcome: 'sent' } }).auto, 'backs up automatically every 15 min', 'on → said');
-  eq(HM.backupChip({ ...s, auto: { enabled: true, lastOutcome: 'needs-you-deletions' } }).auto, 'automatic backup paused · Back up now to decide', '§6-8: refused → a quiet paused state, never a need');
-  ok(HM.homeNeeds({ sync: { ...s, auto: { enabled: true, lastOutcome: 'waiting-for-back-up-now' } }, now: NOW }).length === 0, '§6-8: a paused automatic backup adds no Needs you row by itself');
-  const html = homePageHtml({ pro: false, needs: [], chip: HM.backupChip({ ...s, auto: { enabled: false } }), cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
-  ok(/data-hm-act="auto-backup"[^>]*>automatic backup is off on this computer</.test(html), 'the words are a link to the ONE switch (Backup › Connection)');
-  // v4.17.0 (A8): RETIRED BY NAME '§6-6: "Fix it in Handoffs ›"' — a need's one press is "Fix in Setup".
-  ok(HM.FIX_IN_NEXT === undefined, 'A8: no "Fix it in Handoffs ›" left in Home’s model');
-  ok(!/Next session/.test(readFileSync(new URL('../src/public/next/views/home/model.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[^]*?\*\//g, '')),
-    'stale-word scan: no "Next session" left in Home’s words (code, not comments)');
+  ok(HM.homeNeeds({ sync: { configured: true, lastSync: ago(2), changesCount: 20, needs: [], auto: { enabled: true, lastOutcome: 'waiting-for-back-up-now' } }, now: NOW }).length === 0, '§6-8: it adds no Needs you row by itself');
 }
 
 section('§15 v4.13.0 the ONE automatic-backup switch (Backup › Connection, §6-4) and the domain’s grey snoozed line');
@@ -651,9 +482,6 @@ section('§15 v4.13.0 the ONE automatic-backup switch (Backup › Connection, §
   // records 'failed' yet is a pause; status.auto carries `paused` too.
   const tokenPaused = SM.autoBackupModel({ enabled: true, last: { at: ago(0.2), outcome: 'failed' }, paused: 'failed' });
   ok(tokenPaused.paused && tokenPaused.sub === 'Automatic backup paused · Back up now to decide', 'a pause the server reports (a refused token, last outcome "failed") is said as paused on the drawer', tokenPaused.sub);
-  ok(HM.autoBackupWords({ auto: { enabled: true, lastAt: ago(0.2), lastOutcome: 'failed', paused: 'failed' } }) === 'automatic backup paused · Back up now to decide'
-    && HM.autoBackupWords({ auto: { enabled: true, lastAt: ago(0.2), lastOutcome: 'sent', paused: null } }) === 'backs up automatically every 15 min',
-  'Home’s backup line says paused from the status reading’s `paused` (and not when it is null)');
   const sent = SM.autoBackupModel({ enabled: true, lastAt: ago(0.2), lastOutcome: 'sent' });
   ok(!sent.paused && /^Last automatic backup sent changes · /.test(sent.sub), 'the status reading’s `auto` shape works too', sent.sub);
   const body = (a) => SPg.connectionDrawerBody([{ k: 'Repository', v: 'github.com/you/my-brain' }], false, '', a);
@@ -759,22 +587,44 @@ section('§18 v4.22.0 (C1 F8) — an agent\'s question to the person stands firs
   const lv = HM18.homeLevels(list, { known: true, projects: [], items: [{ level: 'amber', key: 'x', title: 'Add an API key', section: 'get-started' }] });
   ok(lv.amber[0] && lv.amber[0].key === 'tasks:d/beta', '★ it is the first of Needs you, before Setup\'s own steps and everything else', lv.amber.map((r) => r.key).join());
   ok(list[0].key === 'tasks:d/beta' && list[0].primary === true, '...and first in the list the widget reads', list.map((r) => r.key).join());
+  // v4.23.0 (picture 1): the row shows the question large, and who asks where the presence reading names the task.
+  const pres = (more) => HM.presenceModel({ ok: true, here: [{ id: 'antigravity', label: 'Antigravity', kind: 'harness', inUseNow: true, lastUsedAt: ago(0.1), task: { id: 'T-001', title: 'Offline test <kiosk>', state: 'blocked', project: 'beta', ...more } }] }, { now: NOW });
+  const li = (presence) => /<li class="hm-need is-question"[\s\S]*?<\/li>/.exec(HP.levelsHtml(lv, ['amber'], { presence }))[0];
+  const known = words(li(pres()));
+  ok(/^AG Project beta · Offline test <kiosk> “Which floor plan do you want, A or B\? x+…” Antigravity asks you · T-002 waits for your merge Review…$/.test(known), '★ its project and task, the question itself, who asks, and what else waits there', known);
+  ok(!/<kiosk>/.test(li(pres())), 'an agent’s words are drawn as text');
+  const nobody = words(li(pres({ project: 'alpha' })));
+  ok(/^Project beta “Which/.test(nobody) && /” T-001 asks you · T-002/.test(nobody) && !/Antigravity/.test(nobody), 'the same task number in another project names nobody', nobody);
   const plain = HM18.taskNeedRows([{ kind: 'tasks', domain: 'd', project: 'p', tasks: [{ id: 'T-001', why: 'blocked' }] }]);
   ok(plain[0].detail === 'T-001 asks you a question', 'a blocked task without words still says it asks', plain[0].detail);
 }
 
-section('§19 v4.22.0 (B2 F7) — Home\'s cards open the thing they name');
+section('§19 v4.23.0 — Carry on: the last conversation, the last project, the last source added');
 {
-  const HM19 = await import('../src/public/next/views/home/model.js');
-  const HP19 = await import('../src/public/next/views/home/page.js');
-  const domains = ['a', 'b', 'c', 'd', 'e'].map((x) => ({ slug: 'dom-' + x, displayName: 'Domain ' + x, pageCount: 1 }));
-  const cards = HM19.homeCards({ domains, projects: [{ domain: 'dom-a', project: 'star-atlas', needs: null }] });
-  const html = HP19.homePageHtml({ pro: false, needs: [], cards, sentence: 'x', folder: '' });
-  ok((html.match(/role="link" tabindex="0" id="hm-card-open-dom-[abc]" data-hm-act="review" data-hm-target="dom-[abc]"/g) || []).length === 3, '★ each domain\'s name opens that domain');
-  ok(/data-hm-act="open" data-hm-domain="dom-a" data-hm-project="star-atlas"/.test(html), '★ a project\'s name opens that project');
-  ok(/data-hm-act="more" data-hm-brain="you"/.test(html) && !/hm-card-open-dom-d/.test(html), '★ "and 2 more" is a press');
-  const all = HP19.homePageHtml({ pro: false, needs: [], cards, sentence: 'x', folder: '', allRows: new Set(['you']) });
-  ok(/hm-card-open-dom-d/.test(all) && /hm-card-open-dom-e/.test(all) && !/data-hm-act="more"/.test(all), '...which shows the rest');
+  const talk = (id, h, more) => ({ id, domain: 'night-sky', title: 'Question ' + id, createdAt: ago(h + 9), updatedAt: ago(h), ...more });
+  const added = { domain: 'early-computing', row: { title: 'Notes on the Analytical Engine', pagesWritten: 23, pages: [...Array(11).keys()].map((i) => 'entities/e' + i + '.md').concat([...Array(8).keys()].map((i) => 'concepts/c' + i + '.md'), ['summaries/s.md']) } };
+  const base = { now: NOW, domains: DOMAINS.map((d, i) => ({ ...d, identitySlot: i + 1 })), conversations: [talk('a', 1), talk('b', 3)], cites: { a: 7, b: 2 }, added };
+  const kinds = (o) => CARRY.carryCards(o).map((c) => c.kind).join();
+  eq(kinds({ ...base, projects: PROJECTS }), 'conversation,project,added', 'with a project');
+  eq(kinds({ ...base, projects: [] }), 'conversation,conversation,added', '★ a writer without agents: two conversations');
+  eq(kinds({ ...base, projects: [{ domain: 'd', project: 'new', savedAnywhere: false, lastWriteAt: ago(1) }] }), 'conversation,conversation,added', 'a project never saved is nothing to carry on');
+  eq(kinds({ now: NOW, domains: [] }), '', 'nothing yet: nothing drawn');
+  const tasks = { ok: true, on: true, counts: { todo: 2, 'in-progress': 1, 'in-review': 0, merged: 1, blocked: 1, canceled: 4, done: 0 } };
+  const pres = HM.presenceModel({ ok: true, here: ['codex', 'antigravity', 'opencode'].map((id, i) => ({ id, label: id, inUseNow: true, agent: id + '/mac', task: { id: 'T-00' + (i + 1), title: 't', state: 'in-progress', project: i < 2 ? 'tidepool' : 'other' } })) }, { now: NOW });
+  const h = page([], { carry: CARRY.carryCards({ ...base, projects: PROJECTS, tasks, presence: pres }) });
+  const w = words(h);
+  ok(/Project tidepool 1 of 5 done · 2 agents at work/.test(w), '★ the picture’s words: canceled tasks are not counted, nor agents of another project', w);
+  ok((h.match(/<rect data-part="off"/g) || []).length === 2 && (h.match(/<rect data-part=/g) || []).length === 5 + 3, 'one part per task; the source’s pages by kind');
+  ok(/Conversation Question a 1 2 3 4 5 \+2 7 pages quoted, 1 hr ago/.test(w) && /cur-sb-dot-2/.test(h), 'five numbered pages in the domain’s colour, the rest counted', w);
+  ok(/Added Notes on the Analytical Engine Early Computing · 23 pages/.test(w), 'the source, its domain and its pages');
+  ok(/data-hm-act="conversation" data-hm-target="night-sky" data-hm-id="a"/.test(h) && /data-hm-act="open" data-hm-domain="projects" data-hm-project="tidepool"/.test(h) && /data-hm-act="added" data-hm-target="early-computing"/.test(h), '★ each opens the thing it names');
+  const bare = page([], { carry: CARRY.carryCards({ ...base, cites: {}, projects: PROJECTS, tasks: { ok: true, on: false } }) });
+  ok(!/pages quoted/.test(words(bare)) && /Project tidepool saved 12 min ago/.test(words(bare)), 'what could not be read is left out; without a plan the save’s age', words(bare));
+  ok(!/<img/.test(page([], { carry: CARRY.carryCards({ ...base, conversations: [talk('x', 1, { title: '<img src=x>' })] }) })), 'a title is drawn as text');
+  const newest = CARRY.newestAdded([{ domain: 'a', row: { title: 'A', date: '2026-12-20', finishedAt: '2026-12-20T09:00:00Z' } }, { domain: 'b', row: { title: 'B', date: '2026-12-20', finishedAt: '2026-12-20T11:00:00Z' } }, null, { domain: 'c' }]);
+  eq(newest.domain, 'b', 'two domains fed the same day: the later one');
+  const first = page([], { hello: true });
+  ok(/Drop in what you read It becomes linked pages Ask, with the source beside it/.test(words(first)) && !/id="hm-askbox"|Carry on/.test(first), 'the first launch: three steps, no box to ask nothing');
 }
 
 section('§20 v4.22.0 — Home asks who is working once a minute, not twice (B3 no. 8)');

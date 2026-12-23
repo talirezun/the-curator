@@ -204,19 +204,13 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
 // scripts/fixtures/setup-api/v2/marks-world.json is fed to every surface that
 // answers "where does this project stand here": projectMark itself, Setup's
 // Agents' brain rows (routes/setup-overview.js agentsSection — the server's
-// real builder), and Home's card (home/model.js homeCards). They must say the
-// same kind, count and word. The sidebar ◆ and the project header call
-// projectMark once P1 rewires them (package P1 owns those files); until then
-// Home's card is checked on every project whose needs it already reads the
-// ONE way — the two it does not yet (A9 "Skills old" never a need; "Waiting
-// for its first handoff") are P1's rewire, named here so they cannot hide.
+// real builder), and Home's rows (home/model.js countedNeedRows). They must say the
+// same kind, count and word.
 {
   const PM = await import('../src/public/next/shared/project-mark.js');
   const OV = await import('../src/routes/setup-overview.js');
   const MW4 = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/setup-api/v2/marks-world.json'), 'utf8'));
   const now = Date.parse(MW4.now);
-  // v4.17.0 (package P1): Home's card now asks projectMark (home/model.js countedNeedRows) — nothing waits for P1's rewire.
-  const P1_REWIRES = new Set([]);
   let setupSame = 0;
   let homeSame = 0;
   const diffs = [];
@@ -227,18 +221,18 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
     const row = [...sec.items, ...((sec.fold && sec.fold.items) || [])][0];
     if (JSON.stringify(row.mark) === JSON.stringify(mark) && JSON.stringify(mark) === JSON.stringify(expected)) setupSame++;
     else diffs.push('setup ' + key + ': ' + JSON.stringify(row.mark.word));
-    if (P1_REWIRES.has(key)) continue;
     const homeP = { domain: input.domain, project: input.project, lastWriteAt: '2026-12-11T09:00:00.000Z', resumes: true, keptAt: input.checkedAt,
       savedAnywhere: input.savedAnywhere, inUse: input.inUse, knowledgeOnly: input.knowledgeOnly,
       needs: input.checkedAt ? input.needRows.map((r) => r.reason) : null,
       needRows: input.checkedAt ? input.needRows.map((r) => ({ title: r.reason, reason: r.reason, tool: r.tool || null, needId: r.needId, kind: r.needId === 'sync-incoming' ? 'sync-incoming' : null })) : undefined };
-    const snz = MW4.snoozed.map((k) => ({ key: k }));
-    const card = HM.homeCards({ projects: [homeP], snoozed: snz, now }).agents.rows[0];
-    if (card && card.word === expected.word.simple) homeSame++;
-    else diffs.push('home ' + key + ': "' + (card && card.word) + '" vs "' + expected.word.simple + '"');
+    // The rows Home lists, less the ones snoozed there: as many as the mark counts, and none where it is no need.
+    const rows = (HM.countedNeedRows(homeP, null, now, MW4.computer) || []).filter((r) => !r.stale);
+    const left = rows.filter((r) => !MW4.snoozed.includes('agents:' + key + ':' + r.tool + ':' + HM.reasonId(r.reason))).length;
+    if ((expected.kind === 'needs') === (left > 0)) homeSame++;
+    else diffs.push('home ' + key + ': ' + left + ' rows vs ' + JSON.stringify(expected.word.simple));
   }
   ok(setupSame === MW4.projects.length, '★ v4.17.0 one world: Setup\'s rows carry projectMark\'s answer, exactly, for all ' + MW4.projects.length + ' projects', diffs);
-  ok(homeSame === MW4.projects.length - P1_REWIRES.size, '★ v4.17.0 one world: Home\'s card says the same word as projectMark (' + homeSame + ' projects; ' + [...P1_REWIRES].join(', ') + ' wait for P1\'s rewire)', diffs);
+  ok(homeSame === MW4.projects.length, '★ v4.17.0 one world: Home lists a need exactly where projectMark says one (' + homeSame + ' projects)', diffs);
 }
 
 console.log('\n' + '─'.repeat(60));

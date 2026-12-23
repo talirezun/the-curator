@@ -26,7 +26,7 @@ const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 /** name → { view, open(steps) }. `tasks`: is the project shared, with one task in progress? */
 export const PAGES = Object.freeze({
-  home: { view: 'home', ready: '.hm-pc-chip.is-live', what: 'Home, an agent in use now' },
+  home: { view: 'home', ready: '.hm-page:not(:has([aria-busy])) .kit-band-quiet', what: 'Home' },
   projects: { view: 'memory', ready: '#sidebar .cur-sb-row', what: 'the list of projects' },
   tasks: { view: 'memory', tasks: true, project: true, ready: '[data-task], [id^="prj-task-"]', what: 'Tasks, one in progress' },
   project: { view: 'memory', project: true, ready: '.prj-page .rd-tile', what: 'a project where nobody works' },
