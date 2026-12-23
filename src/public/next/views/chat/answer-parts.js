@@ -153,7 +153,8 @@ export function answerActionsHtml(o) {
         ? '<span class="answer-cost-parts" data-never-pro> (' + escapeHtml(x.costParts) + ')</span>' : '');
     // the model only when it is not the one Ask is set to (views/chat.js answerMetaHtml)
     cost = '<span class="answer-cost">Cost ' + fig +
-      (x.answeredBy ? '<span class="answer-sep" aria-hidden="true"> · </span>answered by ' + escapeHtml(x.answeredBy) : '') + '</span>';
+      // Pro: which model answered and how long it took stand in sight under every answer (v4.22.0's line)
+      (typeof x.proLine === 'string' && x.proLine ? '<span class="answer-sep" aria-hidden="true"> · </span><span data-pro-line>' + escapeHtml(x.proLine) + '</span>' : x.answeredBy ? '<span class="answer-sep" aria-hidden="true"> · </span>answered by ' + escapeHtml(x.answeredBy) : '') + '</span>';
   }
   // "What it read ›": the drawer with the pages, the limits, the model, the time and the tokens
   const read = !failed && x.read ? linkButton({ label: 'What it read', id: 'ans-read-' + i, attrs: { 'data-ans-read': i } }) : '';

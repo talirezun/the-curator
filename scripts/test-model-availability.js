@@ -284,7 +284,7 @@ eq(llm.recordLiveModelListing('not-a-provider', ['x']).recorded, false, 'an unkn
 eq(llm.catalogueAbsence('not-a-provider', 'x'), null, '…and answers null');
 eq(llm.catalogueAbsence('openrouter', ''), null, 'an empty model id answers null');
 eq(llm.catalogueAbsence('openrouter', null), null, 'a non-string model id answers null');
-eq(llm.catalogueAbsence('gemini', 'gemini-2.5-flash-lite'), null,
+eq(llm.catalogueAbsence('gemini', 'gemini-3.5-flash-lite'), null,
   'a provider with no recorded listing answers null, even for an id we ship');
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -330,10 +330,13 @@ section('§4. A chain may degrade capability; it may not start billing you [M10]
     '★ a FREE head gets no paid rungs — a user who chose a zero-cost model is never silently moved onto a billed one [M10]');
   eq(fallbackRungsFor('openrouter', 'upstage/solar-pro4').join(','), rungs.join(','),
     '★ a PAID head gets the full chain, in order, byte-unchanged [M10 leaves this green, which is why it is stated separately]');
-  eq(fallbackRungsFor('gemini', 'gemini-2.5-flash-lite').join(','), FALLBACK_CHAINS.gemini.join(','),
-    'every Gemini path is untouched');
-  eq(fallbackRungsFor('anthropic', 'claude-haiku-4-5').join(','), FALLBACK_CHAINS.anthropic.join(','),
-    'every Anthropic path is untouched');
+  // v4.24.0 (owner, decision 8): no rung that costs more than the head, so nobody is moved to a dearer bill unasked.
+  eq(fallbackRungsFor('gemini', 'gemini-3.5-flash-lite').join(','), '',
+    '★ Gemini: every rung costs more than the default, so none is walked');
+  eq(fallbackRungsFor('anthropic', 'claude-haiku-4-5').join(','), 'claude-haiku-5-5',
+    '★ Anthropic: only the rung that costs less');
+  eq(fallbackRungsFor('anthropic', 'claude-sonnet-5').join(','), FALLBACK_CHAINS.anthropic.join(','),
+    'CONTROL: a head at the top of the chain keeps every rung');
   eq(fallbackRungsFor('not-a-provider', 'x').length, 0, 'an unknown provider has no rungs and does not throw');
 }
 

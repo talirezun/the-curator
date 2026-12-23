@@ -61,6 +61,7 @@
  *     Host guard are therefore not exercised here.
  */
 
+import './test-helpers/ask-model-globals.js';
 import { readFileSync, mkdirSync, writeFileSync, rmSync, mkdtempSync, existsSync } from 'fs';
 import './test-helpers/chat-globals.js'; // v4.5.0: the real focusOffBody, visible to lifted chat.js task functions
 import path from 'path';

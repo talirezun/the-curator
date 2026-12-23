@@ -473,9 +473,9 @@ try {
   // ── Ask again: priced per answer BEFORE anything is spent ──
   const stubBefore = readFileSync(path.join(base, 'stub.log'), 'utf8').length;
   await press('[data-ans-reask]', 'last');
-  await until('the Ask again dialog', () => !!document.querySelector('.chat-browse'), null, 5000);
-  const dlg = await page.evaluate(() => [...document.querySelectorAll('.chat-browse-pick')].map((b) => ({ id: b.getAttribute('data-model-id'), price: (b.querySelector('[data-reask-price]') || {}).textContent || '' })));
-  step('★ §3: every Ask again row says what ONE answer costs, before anything is spent', dlg.length > 0 && dlg.every((r) => /an answer$|^free$|^price not published$/.test(r.price)), JSON.stringify(dlg.slice(0, 4)));
+  await until('the Ask again dialog', () => document.querySelectorAll('#reader-root .mdl-item').length > 0, null, 5000);
+  const dlg = await page.evaluate(() => [...document.querySelectorAll('#reader-root [data-mdl-use]')].map((b) => ({ id: b.getAttribute('data-mdl-use').split('|')[1], price: (b.querySelector('.mdl-price') || {}).textContent || '' })));
+  step('★ §3: every Ask again row says what ONE answer costs, before anything is spent', dlg.length > 0 && dlg.every((r) => /^(up to .+|free|price not published)an answer$/.test(r.price)), JSON.stringify(dlg.slice(0, 4)));
   step('…and opening the dialog spent nothing', readFileSync(path.join(base, 'stub.log'), 'utf8').length === stubBefore);
   await key('Escape', 'Escape', 27);
   await delay(200);
@@ -483,12 +483,13 @@ try {
   // ── the model listbox and a drawer in a narrow column (not trapped by the container) ──
   await gripTo(420);
   await press('#chat-options-btn', 0, true);
-  await until('Options', () => !!document.querySelector('#chat-model-lb'), null, 5000);
+  await until('Options', () => !!document.querySelector('#chat-model-btn'), null, 5000);
   {
-    await press('#chat-model-lb', 0, true);
+    await press('#chat-model-btn', 0, true);
     await delay(300);
-    const lb = await page.evaluate(() => { const m = [...document.querySelectorAll('.lb-menu, [role="listbox"]')].find((x) => x.getClientRects().length > 0); if (!m) return null; const r = m.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(20, r.height / 2)); return { w: r.width, h: r.height, onTop: !!top && m.contains(top) }; });
-    step('the model listbox opens whole in a 420 px column (on <body>, not clipped by the container)', !!lb && lb.w > 120 && lb.h > 40 && lb.onTop, JSON.stringify(lb));
+    await until('the list', () => document.querySelectorAll('#reader-root .mdl-item').length > 0, null, 5000);
+    const lb = await page.evaluate(() => { const m = document.querySelector('#reader-root .mdl-item'); const r = m.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + Math.min(20, r.height / 2)); return { w: r.width, h: r.height, onTop: !!top && m.contains(top) }; });
+    step('the list of models opens whole beside a 420 px column (the shell\'s panel, not clipped by the container)', lb.w > 240 && lb.h > 40 && lb.onTop, JSON.stringify(lb));
     await key('Escape', 'Escape', 27);
   }
   await press('#chat-options-btn', 0, true);
@@ -729,18 +730,12 @@ try {
     const before = await selBtn();
     const p1 = await plans();
     await press('#chat-options-btn', 0, true);
-    await until('Options', () => !!document.getElementById('chat-model-lb'), null, 5000);
-    await press('#chat-model-lb', 0, true);
-    await until('the model menu', () => [...document.querySelectorAll('.lb-opt[role="option"]')].some((o) => o.offsetParent !== null), null, 5000);
-    const picked = await page.evaluate(() => {
-      const o = [...document.querySelectorAll('.lb-opt[role="option"]')].filter((x) => x.offsetParent !== null && x.getAttribute('aria-selected') !== 'true' && x.getAttribute('aria-disabled') !== 'true')
-        .find((x) => /\$/.test(x.textContent) && !/free/i.test(x.textContent));
-      if (!o) return null;
-      o.setAttribute('data-e2e-model', '1'); o.scrollIntoView({ block: 'center' });
-      return (o.querySelector('.lb-opt-label') || o).textContent.trim();
-    });
-    step('fix A precondition: another priced model to pick', !!picked, picked);
-    if (picked) await press('[data-e2e-model="1"]', 0, true);
+    await until('Options', () => !!document.getElementById('chat-model-btn'), null, 5000);
+    await press('#chat-model-btn', 0, true);
+    await until('the list', () => document.querySelectorAll('#reader-root [data-mdl-use]').length > 1, null, 5000);
+    const other = await page.evaluate(() => [...document.querySelectorAll('#reader-root [data-mdl-use]')].findIndex((b) => b.getAttribute('aria-checked') !== 'true'));
+    step('fix A precondition: another priced model to pick', other >= 0, other);
+    if (other >= 0) await press('#reader-root [data-mdl-use]', other, true);
     await delay(700);
     const afterModel = await selBtn();
     step('★ F1: after a model pick the ONE button is still pressable and priced (never a dead "Checking what fits…")', !!afterModel && !afterModel.disabled && !!afterModel.cost && !/Checking/.test(afterModel.text), JSON.stringify({ before, afterModel }));
@@ -761,10 +756,10 @@ try {
     step('fix A precondition: the selection is still on the map', await page.evaluate(() => !!document.getElementById('chat-sel')));
     a0 = await answers(); c0 = chatCalls().length;
     await press('[data-ans-reask]', 'last');
-    await until('the Ask again dialog', () => !!document.querySelector('.chat-browse'), null, 5000);
-    const rowIdx = await page.evaluate(() => { const r = [...document.querySelectorAll('.chat-browse-pick')]; const i = r.findIndex((b, k) => k > 0 && /an answer$/.test((b.querySelector('[data-reask-price]') || {}).textContent || '')); return i === -1 ? 0 : i; });
-    const rowId = await page.evaluate((i) => document.querySelectorAll('.chat-browse-pick')[i].getAttribute('data-model-id'), rowIdx);
-    await press('.chat-browse-pick', rowIdx, false);
+    await until('the Ask again dialog', () => document.querySelectorAll('#reader-root .mdl-item').length > 0, null, 5000);
+    const rowIdx = await page.evaluate(() => { const r = [...document.querySelectorAll('#reader-root [data-mdl-use]')]; const i = r.findIndex((b) => b.getAttribute('aria-checked') !== 'true'); return i === -1 ? 0 : i; });
+    const rowId = await page.evaluate((i) => document.querySelectorAll('#reader-root [data-mdl-use]')[i].getAttribute('data-mdl-use').split('|')[1], rowIdx);
+    await press('#reader-root [data-mdl-use]', rowIdx, false);
     await until('the re-asked answer', (n) => !document.querySelector('#chat-send-btn[data-send-stop]') && document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > n, a0, 30000).catch(() => null);
     await delay(1200);
     const calls = chatCalls().slice(c0);

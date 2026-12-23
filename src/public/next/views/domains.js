@@ -38,7 +38,7 @@ import {
 // scan — what actually ran and what it cost. With no provider key the three
 // buttons stay VISIBLE and disabled, described by the no-key line, whose door
 // lands on Settings › Providers & keys (it used to land on General).
-import { renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
+import { MODEL_PICKED, renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
 import { readDomainStats } from '../shared/domain-stats.js';
 import { patchInPlace } from '../shared/morph.js';
 // v3.99.2 — plain-language errors. Every failure this view shows is the plain
@@ -10346,6 +10346,13 @@ registerView('domains', {
     // into the kit.
     if (typeof document !== 'undefined') {
       wireAiRunDoors(document.getElementById('view-root'), { requestSettingsSection, navigate });
+      // v4.24.0: the model was changed from the run line's own door: the line says the new one.
+      const picked = async () => {
+        if (!isCurrentMount(mountToken)) { document.removeEventListener(MODEL_PICKED, picked); return; }
+        const info = await fetchJSON('/api/health/ai-available').catch(() => null);
+        if (info && info.runsOn && isCurrentMount(mountToken)) { state.aiRunsOn = info.runsOn; render(mountToken); }
+      };
+      document.addEventListener(MODEL_PICKED, picked);
     }
 
     loadGate = createLoadingGate({

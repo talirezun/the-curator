@@ -97,7 +97,6 @@ const KNOWN = {
   'views/projects/tasks-wire.js timer': 'aware',
   'views/settings.js pollForRestart': 'bounded: 30 seconds, after an update',
   'views/settings.js pollInAppUpdate': 'bounded: while an update downloads',
-  'views/settings.js qualifyTickId': 'bounded: the clock of a model test in progress; text only',
 };
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === 'vendor' ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : /\.js$/.test(e.name) ? [path.join(d, e.name)] : []));
 const found = new Map();

@@ -6,7 +6,8 @@ import { promisify } from 'util';
 import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
-import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
+import { moneyWords } from '../brain/model-choice.js';
+import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 import { getDomainsDir } from '../brain/config.js';
 import { listOtherInstances, instanceIdentity } from '../brain/instance-probe.js';
@@ -829,6 +830,15 @@ function retiredModelMap() {
   return retired;
 }
 
+/** Retired models whose successor is dearer: { id: { provider, label } }. */
+function goneModelMap() {
+  const out = {};
+  for (const [id, r] of Object.entries(llmModule.RETIRED_MODELS || {})) {
+    if (llmModule.retiredModelSuccessor(r.provider, id) === null) out[id] = { provider: r.provider, label: r.label };
+  }
+  return out;
+}
+
 router.get('/model-retirement', (_req, res) => {
   try {
     res.json({ ok: true, retired: retiredModelMap(), notes: getModelMigrationNotes() });
@@ -1395,6 +1405,9 @@ router.post('/pick-path', (req, res) => pickPathHandler(req, res));
 // ── API Keys ────────────────────────────────────────────────────────────────
 
 /** Mask an API key: show only last 4 chars */
+/** Where a new person with only an Anthropic key starts (v4.24.0). */
+const NEW_ANTHROPIC_MODEL = 'claude-haiku-5-5';
+
 function maskKey(key) {
   if (!key || key.length < 8) return key ? '••••' : '';
   return '••••••••' + key.slice(-4);
@@ -1872,30 +1885,6 @@ function cheapestMeasuredBuild(keys, currentProvider, currentModel) {
   });
 }
 
-/**
- * The ingest recommendation, or null. A recommendation is a claim we can show
- * our working for: Haiku 5.5 measured 88% of facts captured (78% on a stricter
- * judge) at $0.020 a source, against Flash Lite 3.5's 39% (24%) at $0.033 and
- * Flash Lite 3.1's 28% (16%) at $0.026 — six real sources, 12 runs each,
- * 2026-11-07. Null without a saved Anthropic key, when the model is not
- * build-lane, or when the provider's live list says it is gone.
- */
-function recommendedIngestFor(keys, currentProvider, currentModel) {
-  const rec = llmModule.INGEST_RECOMMENDATION;
-  if (!rec || !keys || !keys.anthropicApiKey) return null;
-  try {
-    if (!isBuildLaneAllowed(rec.provider, rec.model)) return null;
-    if (liveMissingFor(rec.provider, rec.model) === true) return null;
-  } catch { return null; }
-  const entry = offerableFor(rec.provider).find(e => e && e.id === rec.model) || null;
-  return {
-    provider: rec.provider,
-    model: rec.model,
-    label: entry && entry.label ? entry.label : rec.model,
-    why: rec.why,
-    same: currentProvider === rec.provider && currentModel === rec.model,
-  };
-}
 
 /** GET /api/config/api-keys — returns masked keys + active provider info */
 router.get('/api-keys', (_req, res) => {
@@ -2029,6 +2018,8 @@ router.get('/api-keys', (_req, res) => {
     // forward before it resolves it. Not key-gated: it names no offer, only a
     // mapping between ids the app no longer offers and ones it does.
     retiredModels: retiredModelMap(),
+    // v4.24.0: taken away, and the next one costs more: nobody is moved, Ask stops and asks.
+    goneModels: goneModelMap(),
     // Fix round R3 (2026-12-08), ADDITIVE: the PLANNING model per keyed
     // provider — the model Ask's step 1 ("choosing pages") runs on when the
     // answer is on that provider (llm.js planningModelFor): { model, source:
@@ -2044,13 +2035,6 @@ router.get('/api-keys', (_req, res) => {
     // Fix round R3, ADDITIVE: the LIGHT answer tier (llm.js LIGHT_ANSWER_MODELS),
     // so an answer on one of them carries "For more detail, choose a stronger model".
     lightModels: Array.isArray(llmModule.LIGHT_ANSWER_MODELS) ? llmModule.LIGHT_ANSWER_MODELS.slice() : [],
-    // Fix round R4 (owner decision 2026-12-08), ADDITIVE: the answer model RECOMMENDED for Ask per keyed
-    // provider (llm.js recommendedAskModelFor: offerable only) — a tag and a note, never a default.
-    recommendedAsk: {
-      gemini:     keys.geminiApiKey     ? llmModule.recommendedAskModelFor('gemini')     : null,
-      anthropic:  keys.anthropicApiKey  ? llmModule.recommendedAskModelFor('anthropic')  : null,
-      openrouter: keys.openrouterApiKey ? llmModule.recommendedAskModelFor('openrouter') : null,
-    },
     offerable: {
       gemini:     keys.geminiApiKey     ? withMeasurement('gemini')     : [],
       anthropic:  keys.anthropicApiKey  ? withMeasurement('anthropic')  : [],
@@ -2182,10 +2166,6 @@ router.get('/api-keys', (_req, res) => {
         // The model that was asked for and did not answer, on the fallback
         // source only; null otherwise.
         requestedModel: onFallback ? requested : null,
-        // ── RECOMMENDED FOR INGEST (owner decision, 2026-11-07) ──────────────
-        // Offered only when an Anthropic key is SAVED and Haiku 5.5 can build.
-        // The figures are the measured ones (docs/user-guide.md model table).
-        recommendedIngest: recommendedIngestFor(keys, p, model),
         // The facts a user makes a spending decision from, all read off the
         // catalogue entry — never re-typed, never inferred from a family name.
         // Every one is null when the entry does not carry it: absent means
@@ -2373,8 +2353,15 @@ router.post('/api-keys', guardConcurrent('save API keys'), (req, res) => {
     // providerCanBuild is INJECTED, not computed in brain/config.js — that file
     // may not import llm.js (standing no-cycle invariant), and WITHOUT this
     // argument setApiKeys activates NOTHING by design. Never drop it.
+    // v4.24.0 (owner, decision 9): a NEW person whose only key is Anthropic's starts with Haiku 5.5.
+    // New = no key was saved here before. Everybody else keeps what they have and sees a suggestion.
+    const before = getApiKeys();
+    const isNew = !before.geminiApiKey && !before.anthropicApiKey && !before.openrouterApiKey;
     const { skippedActivation, activationDeferred, activationPolicy } =
       setApiKeys(update, { canActivate: providerCanBuild });
+    const after = getApiKeys();
+    if (isNew && after.anthropicApiKey && !after.geminiApiKey && !after.openrouterApiKey && !getSelectedModel('anthropic')
+        && llmModule.isBuildLaneModel('anthropic', NEW_ANTHROPIC_MODEL)) setSelectedModel('anthropic', NEW_ANTHROPIC_MODEL);
     let provider = null;
     try { provider = getProviderInfo(); } catch {}
     res.json({
@@ -2643,6 +2630,7 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
       });
     }
     const stored = setSelectedModel(provider, clearing ? '' : model);
+    if (provider === 'openrouter' && !clearing) llmModule.agreeToOpenRouterPrice?.(model);
     let info = null;
     try { info = getProviderInfo(); } catch {}
     res.json({
@@ -2722,36 +2710,9 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
 function planningFacts(provider) {
   try {
     const r = typeof llmModule.planningModelFor === 'function' ? llmModule.planningModelFor(provider) : null;
-    const picked = getPlanningModelPick(provider);
-    return r ? { model: r.model, source: r.source, picked } : { model: null, source: 'answer', picked };
+    return r ? { model: r.model, source: r.source } : { model: null, source: 'answer' };
   } catch { return null; }
 }
-
-/**
- * POST /api/config/api-keys/planning-model { provider, model } — Pro's pick of
- * the model that chooses Ask's pages on that provider (fix round R3). Absent /
- * empty / null clears it (back to the provider's planning default). Same gates
- * as the chat lane: a key saved in Settings, an offerable id (any lane: planning
- * builds nothing). Never echoes the caller's string.
- */
-router.post('/api-keys/planning-model', guardConcurrent('change the planning model'), (req, res) => {
-  const { provider, model } = req.body || {};
-  if (!knownProvider(provider)) return badProvider(res);
-  const clearing = model === undefined || model === null || model === '';
-  if (!clearing && typeof model !== 'string') return res.status(400).json({ error: 'model must be a string' });
-  try {
-    const keys = getApiKeys();
-    const field = { gemini: 'geminiApiKey', anthropic: 'anthropicApiKey', openrouter: 'openrouterApiKey' }[provider];
-    if (!keys[field]) return res.status(400).json({ error: `No ${provider} key is saved in Settings — connect one before choosing a model for it.` });
-    if (!clearing && !llmModule.isOfferableModel(provider, model)) {
-      return res.status(400).json({ error: `That model is not available for ${provider}. Pick one from the list in Settings.` });
-    }
-    setPlanningModelPick(provider, clearing ? null : model);
-    return res.json({ ok: true, provider, planning: planningFacts(provider) });
-  } catch (err) {
-    return res.status(err && err.code === 'config_unreadable' ? 409 : 500).json({ error: err && err.message ? String(err.message).slice(0, 300) : 'Could not save the planning model.' });
-  }
-});
 
 router.post('/api-keys/build-model', guardConcurrent('change the AI model'), (req, res) => {
   const { provider, model } = req.body || {};
@@ -2805,6 +2766,7 @@ router.post('/api-keys/build-model', guardConcurrent('change the AI model'), (re
 
     const providerBefore = getActiveProvider();
     const stored = setSelectedModel(provider, model);      // write 1 — see order note
+    if (provider === 'openrouter') llmModule.agreeToOpenRouterPrice?.(model); // the line that was pressed shows today's price
     const activeAfter = provider === providerBefore
       ? providerBefore
       : setActiveProvider(provider, { canActivate: providerCanBuild });  // write 2
@@ -3376,7 +3338,9 @@ export function storeQualification(record) {
       };
     }
   }
-  return llmModule.recordLocalQualification(record);
+  // v4.24.0: a test belongs to the maker's version it ran on (isLocallyQualified compares it).
+  const facts = typeof llmModule.openRouterFacts === 'function' ? llmModule.openRouterFacts(record && record.modelId) : null;
+  return llmModule.recordLocalQualification(facts && facts.version ? { ...record, version: facts.version } : record);
 }
 
 /**
@@ -3419,9 +3383,13 @@ router.get('/openrouter/qualify/estimate', async (req, res) => {
     ? llmModule.getModelPrice(pre.modelId) : null;
 
   const estimate = estimateQualification({ prompt, runs, modelId: pre.modelId, isFree, price });
+  // v4.24.0: the figure on the button is the MOST it can cost: the whole room for every answer, a thinking model fills it.
+  const usdUpTo = price ? runs * (prompt.promptChars / 3 * price.input + prompt.maxTokens * price.output) / 1e6 : null;
   res.json({
     ok: true,
     ...estimate,
+    usdUpTo,
+    priceWords: usdUpTo === null ? null : 'up to ' + moneyWords(usdUpTo),
     domain: pre.domain,
     sourceName: prompt.sourceName,
     indexChars: prompt.indexChars,
@@ -3552,8 +3520,9 @@ router.post('/openrouter/qualify', guardConcurrent('test a model on your knowled
     // three runs running. That is exactly the defect this feature exists to
     // catch, and refusing to persist it would throw away the finding.
     let stored = null;
-    const measuredNothing = typeof record.aborted === 'string'
-      && record.aborted.startsWith('NOT_MEASURED_');
+    // v4.24.0: nor a test in which a reply never came (a rate limit, a timeout): outcome NOT_MEASURED.
+    const measuredNothing = record.outcome === 'NOT_MEASURED' || (typeof record.aborted === 'string'
+      && record.aborted.startsWith('NOT_MEASURED_'));
     if (!record.cancelled && !measuredNothing) {
       stored = storeQualification(record);
     }

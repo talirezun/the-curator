@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "note": "What The Curator's own tests showed, one entry per model. It ships with the app. scripts/model-test-round.mjs writes the newest round into it. A result counts only for the maker's version it was measured on.",
+  "rounds": {
+    "build-2026-11-07": { "job": "build", "date": "2026-11-07", "articles": 6, "runs": 2, "what": "six articles, two runs each, into a wiki of 3,407 pages" },
+    "ask-2026-12-08": { "job": "ask", "date": "2026-12-08", "questions": 31, "what": "31 questions on a wiki of 3,500 pages" },
+    "plan-2026-08-27": { "job": "plan", "date": "2026-08-27", "what": "the plan of one article, nine times" }
+  },
+  "models": {
+    "claude-haiku-5-5": {
+      "version": "claude-haiku-5-5",
+      "build": { "round": "build-2026-11-07", "facts": 88, "factsStrict": 78, "seconds": 87 }
+    },
+    "gemini-3.5-flash-lite": {
+      "version": "gemini-3.5-flash-lite",
+      "build": { "round": "build-2026-11-07", "facts": 39, "factsStrict": 24, "seconds": 15 },
+      "ask": { "round": "ask-2026-12-08", "questions": 31, "lacked": 11 }
+    },
+    "gemini-3.1-flash-lite": {
+      "version": "gemini-3.1-flash-lite",
+      "build": { "round": "build-2026-11-07", "facts": 28, "factsStrict": 16, "seconds": 15 }
+    },
+    "gemini-3.7-flash": {
+      "version": "gemini-3.7-flash",
+      "nowServes": "gemini-3.8-flash",
+      "nowServesLabel": "Flash 3.8",
+      "ask": { "round": "ask-2026-12-08", "questions": 31, "word": "Most complete" }
+    },
+    "gemini-3.5-flash": {
+      "version": "gemini-3.5-flash",
+      "nowServes": "gemini-3.6-flash",
+      "nowServesLabel": "Flash 3.6"
+    },
+    "z-ai/glm-4.7": {
+      "version": null,
+      "build": { "round": "plan-2026-08-27", "failed": "wrote broken pages in 9 of 9 tests" }
+    },
+    "minimax/minimax-m3": {
+      "version": null,
+      "build": { "round": "plan-2026-08-27", "failed": "wrote broken pages in 9 of 9 tests" }
+    }
+  }
+}

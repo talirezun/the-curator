@@ -94,6 +94,7 @@ function errorBodyOf(err) {
     const u = toUserError(err, { area: 'ai', surface: 'chat' });
     if (u) return u.detail ? u : { error: u.error, code: u.code };
   }
+  if (err && err.curatorModelGone) return { error: scrubPaths(String(err.message)), code: 'MODEL_GONE' };
   return { error: scrubPaths(String((err && err.message) || 'Unexpected error')) };
 }
 
@@ -540,7 +541,7 @@ router.post('/:domain', async (req, res) => {
     }
 
     const result = await sendMessage(domain, conversationId || null, message, {
-      responseStyle, provider, model, signal: controller.signal, persist,
+      responseStyle, provider, model, signal: controller.signal, persist, tryOnce: req.body.tryOnce === true,
       // EMPTY STRING → undefined, so a body with no project takes a
       // byte-identical path to before: sendMessage branches on a non-empty
       // string, and `project: ''` would be falsy there anyway — passing

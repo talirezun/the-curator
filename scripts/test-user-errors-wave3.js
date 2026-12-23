@@ -380,19 +380,6 @@ try {
     // v4.17.0 (owner A8: Setup › Connect connects; its refusals are Setup's).
     ok(!/function applyInstall\(/.test(settings), 'install apply: gone from Settings (v4.17.0)');
 
-    // item 7: the OpenRouter qualify stream's error frame goes through net.js.
-    const qState = { qualify: null, qualifyAbort: null, qualifyTickId: null };
-    const RAW_OR = 'OpenRouter /chat/completions → HTTP 401: {"error":{"message":"No auth credentials found","code":401}}';
-    const onQualifyGo = new Function('state', 'fetch', 'isCurrentMount', 'render', 'stopQualifyClock', 'setInterval',
-      fn('onQualifyGo') + '\nreturn onQualifyGo;')(qState,
-      async () => new Response(new ReadableStream({ start(c) {
-        c.enqueue(new TextEncoder().encode('event: error\ndata: ' + JSON.stringify({ error: RAW_OR }) + '\n\n')); c.close(); } }), { status: 200 }),
-      () => true, () => {}, () => {}, () => 0);
-    await onQualifyGo('m/x', 1);
-    const qe = qState.qualify && qState.qualify.error;
-    ok(qState.qualify && qState.qualify.phase === 'error' && typeof qe === 'string', 'qualify: CONTROL the error frame ends the run', qState.qualify);
-    ok(!/HTTP 401|\{"error"/.test(qe) && net.errorDetailOf(qe).includes('No auth credentials found'),
-      'qualify: a raw provider error frame becomes the sentence, the raw text its detail', qe);
   }
 } finally {
   rmSync(TMP, { recursive: true, force: true });

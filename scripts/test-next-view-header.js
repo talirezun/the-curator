@@ -928,7 +928,7 @@ section('§10  A WARNING IS NEVER BEHIND THE MARK');
       })()));
   // Settings' money/timing banners stayed in the body too.
   ok('settings.js keeps the fallback-model banner unfolded (it is a billing change)',
-    /renderFallbackBanner\(k\.fallback\)/.test(VIEWS['settings.js']));
+    /errorLine\(s\.keysActionError\) \+ fallbackHtml\(k\.fallback\) \+/.test(read('views/settings/ai-tab.js')));
   ok('settings.js keeps every cross-write banner unfolded',
     (VIEWS['settings.js'].match(/renderCrossWriteBanner\(/g) || []).length >= 2);
 }

@@ -67,21 +67,17 @@ for (const id of chain) {
   ok(a.input <= b.input && a.output <= b.output, `${id} cannot cost more than the default it backs up`);
 }
 
-console.log('§4 a stored pick moves forward, and the note says why and what it costs');
+console.log('§4 a stored pick whose successor costs more waits for the person');
 const cfgFile = path.join(tmpUD, '.curator-config.json');
 writeFileSync(cfgFile, JSON.stringify({
   openrouterApiKey: 'fixture-openrouter-key-placeholder', activeProvider: 'openrouter',
   selectedModels: { openrouter: GRANITE },
 }));
 ok(llm.getProviderInfo().provider === 'openrouter', 'fixture: OpenRouter is the resolved provider');
-ok(llm.getProviderInfo().model === DEFAULTS.openrouter, 'READ side: before any rewrite, the pick resolves to Solar Pro 4');
-const notes = llm.migrateRetiredModelSelections(new Date('2026-11-07T12:00:00Z'));
-ok(notes.length === 1 && notes[0].from === GRANITE && notes[0].to === 'upstage/solar-pro4', 'WRITE side: one migration');
-ok(config.getSelectedModel('openrouter') === 'upstage/solar-pro4', 'the stored pick names the successor');
-ok(/no longer serves/.test(notes[0].text), 'the note gives the real reason');
-ok(!/Anthropic/.test(notes[0].text), '…and not the Anthropic generation rule, which is not why');
-ok(/costs more/.test(notes[0].text) && /\$0\.017/.test(notes[0].text), '…and says the successor costs more');
-ok(llm.migrateRetiredModelSelections().length === 0, 'idempotent');
+// v4.24.0 (owner decision 8): Solar Pro 4 costs more than Granite did, so nobody is moved: the person is asked.
+ok(llm.migrateRetiredModelSelections(new Date('2026-11-07T12:00:00Z')).length === 0 && config.getSelectedModel('openrouter') === GRANITE, '★ the pick is not moved to a dearer model');
+ok(llm.getProviderInfo().model === GRANITE && llm.catalogueAbsence('openrouter', GRANITE) === 'missing', 'every reader sees it as gone');
+ok(/no longer serves/.test(llm.RETIRED_MODELS[GRANITE].why) && llm.RETIRED_MODELS[GRANITE].lastPrice.input === 0.017, 'with the reason and the price it had');
 
 rmSync(tmpUD, { recursive: true, force: true });
 console.log(`\n${passed} passed, ${failed} failed`);

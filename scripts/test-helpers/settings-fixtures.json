@@ -1433,5 +1433,57 @@
    "free": false,
    "costNote": "priced"
   }
+ },
+ "/api/models": {
+  "ok": true,
+  "connected": [
+   "gemini"
+  ],
+  "build": {
+   "line": {
+    "provider": "gemini",
+    "id": "gemini-3.5-flash-lite",
+    "label": "Flash Lite 3.5",
+    "maker": "Google",
+    "via": "",
+    "by": "Google",
+    "word": "Fastest",
+    "note": "",
+    "usd": 0.08,
+    "price": "up to 8 ¢",
+    "rise": null,
+    "gone": false,
+    "also": "",
+    "notice": null,
+    "follows": false,
+    "state": "can-build"
+   },
+   "count": 5,
+   "testable": 0,
+   "suggestion": null
+  },
+  "ask": {
+   "line": {
+    "provider": "gemini",
+    "id": "gemini-3.5-flash-lite",
+    "label": "Flash Lite 3.5",
+    "maker": "Google",
+    "via": "",
+    "by": "Google",
+    "word": "",
+    "note": "",
+    "usd": 0.031,
+    "price": "up to 4 ¢",
+    "rise": null,
+    "gone": false,
+    "also": "",
+    "notice": null,
+    "follows": true,
+    "state": "tested"
+   },
+   "count": 5,
+   "testable": 0
+  },
+  "openrouterList": null
  }
 }

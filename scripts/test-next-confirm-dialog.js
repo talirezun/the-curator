@@ -46,6 +46,7 @@
  *     location.reload; the branch it guards is asserted structurally).
  */
 
+import './test-helpers/ask-model-globals.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import './test-helpers/chat-globals.js'; // v4.5.0: the real focusOffBody, visible to lifted chat.js task functions
 import './test-helpers/net-globals.js'; // v3.99.2: the real net.js helpers, visible to lifted view functions

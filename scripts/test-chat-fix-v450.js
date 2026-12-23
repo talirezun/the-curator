@@ -21,6 +21,7 @@
  *       stored `read` always normalised
  *   §m  minors 1–9
  */
+import './test-helpers/ask-model-globals.js';
 import { loadAnswerModules } from './test-helpers/answer-modules.js';
 import './test-helpers/net-globals.js';
 import { readFileSync } from 'node:fs';
@@ -362,9 +363,9 @@ section('§M5 the audit\'s unpinned guards');
     // v4.19.1 (a36ed9c1): the line is drawn by chat/page.js quietLineInner (its "add a key" words are a door to Setup).
     P.quietLineInner);
   pick('my-app');
-  ok(label.textContent === 'Options · project my-app', '★ picking a project is said on Options at once (D1)', label.textContent);
+  ok(label.textContent === 'Options · Flash Lite 3.5 · project my-app', '★ picking a project is said on Options at once (D1)', label.textContent);
   pick(null);
-  ok(label.textContent === 'Options', '…and "No project" takes it back out');
+  ok(label.textContent === 'Options · Flash Lite 3.5', '…and "No project" takes it back out');
 
   // (d) the stored `read` is always normalised.
   const dirty = { intent: 'synthesis', pages: 3, pageChars: 900, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: false,
@@ -380,19 +381,8 @@ section('§m the minors');
 // ═════════════════════════════════════════════════════════════════════════
 {
   // 1. a dialog closing falls back to Options, then the composer (the model's picker is drawn only while Options is open).
-  const close = (present) => {
-    const els = {};
-    const doc = { body: { id: 'body' }, activeElement: null, getElementById: (id) => els[id] || null };
-    for (const id of present) els[id] = { id, disabled: false, focus() { doc.activeElement = this; } };
-    const root = { parentNode: { removeChild() {} } };
-    const fn = new Function('document', 'clearTimeout', 'browseState',
-      'let browseUi = browseState; let browseRefreshTimer = null;\n' + extract(CHAT, 'closeBrowseDialog') + '\nreturn closeBrowseDialog;')(doc, () => {}, { root, restoreFocusTo: 'chat-model-lb' });
-    fn();
-    return doc.activeElement && doc.activeElement.id;
-  };
-  ok(close(['chat-input']) === 'chat-input', '★ 1. Ask again → Esc: focus lands on the composer, never <body>');
-  ok(close(['chat-options-btn', 'chat-input']) === 'chat-options-btn', '★ 1. …on Options while it is shut');
-  ok(close(['chat-model-lb', 'chat-options-btn', 'chat-input']) === 'chat-model-lb', '1. …on the Model picker while Options is open');
+  // 1. Ask again → Esc: the list is the shell's drawer now (v4.24.0), which gives focus back to `returnFocusTo`.
+  ok(/again: true,[^}]*returnFocusTo: 'chat-input'/.test(CHAT), '★ 1. Ask again → Esc: focus goes to the composer, never <body>');
   // 1. the busy paint never drops a focused composer to <body>.
   const busy = (at, on) => {
     const doc = { activeElement: null, body: { id: 'body' } };
@@ -431,7 +421,7 @@ section('§m the minors');
   const st = { chatModel: 'gemini-3.5-flash-lite', modelProvider: 'gemini', modelRecents: ['gemini-3.5-flash-lite'], offerable: OFFERABLE, availableProviders: ['gemini'] };
   let repaints = 0;
   const api = new Function('state', 'localStorage', 'resolveChatModel', 'pushRecent', 'renderComposerPickers',
-    ['LS_PROVIDER', 'LS_MODEL', 'LS_MODEL_RECENTS', 'MAX_RECENTS'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
+    ['LS_PROVIDER', 'LS_MODEL'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
     ['selectChatModel', 'snapshotChatModel', 'restoreChatModel'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { selectChatModel, snapshotChatModel, restoreChatModel };')(
     st, localStorage, DEPS.lifted.resolveChatModel, (list, id) => [id, ...list.filter((x) => x !== id)], () => { repaints++; });
@@ -440,13 +430,13 @@ section('§m the minors');
   const during = st.chatModel;
   api.restoreChatModel(snap);
   ok(during === 'gemini-3.7-flash' && st.chatModel === 'gemini-3.5-flash-lite' && ls.get('curator-next-chat-model') === 'gemini-3.5-flash-lite'
-    && JSON.stringify(st.modelRecents) === '["gemini-3.5-flash-lite"]' && !ls.has('curator-chat-model-provider'),
-    '★ 4. the re-ask runs on the picked model, then the pick, its memory and the recents are as they were', JSON.stringify({ during, now: st.chatModel, ls: [...ls] }));
+    && !ls.has('curator-chat-model-provider'),
+    '★ 4. the re-ask runs on the picked model, then the pick and its memory are as they were', JSON.stringify({ during, now: st.chatModel, ls: [...ls] }));
   const pickFn = stripJs(CHAT);
   // fix round A (F1): the re-ask may wait for a selection's plan before it sends, so the restore is
   // handed to reaskMessage as its `after` (run once the send has read the pick). Retired by name:
   // the adjacency form "reaskMessage(messageIndex, question); if (once) restoreChatModel(once);".
-  ok(/const once = mode === 'reask' \? snapshotChatModel\(\) : null;[\s\S]{0,400}if \(mode === 'reask'\) reaskMessage\(messageIndex, question, once \? \(\) => restoreChatModel\(once\) : null\);/.test(pickFn)
+  ok(/const once = snapshotChatModel\(\);\s*if \(selectChatModel\(row\.id, row\.provider\)\) reaskMessage\(x\.messageIndex, x\.question, \(\) => restoreChatModel\(once\)\);/.test(pickFn)
     && /function reaskMessage\(index, question, after\)[\s\S]{0,2400}sendCurrentMessage\(\);\s*return done\(\);/.test(CHAT),
     'SOURCE 4. the dialog\'s pick restores after the re-ask has sent — reaskMessage runs `after` once the send read it (one rule in both modes: no mode branch in task code)');
 

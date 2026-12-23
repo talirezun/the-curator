@@ -50,7 +50,7 @@ const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 function answers(over = {}) {
-  world.answers = Object.assign(Object.create(null), clone(FIX), over);
+  world.answers = Object.assign(Object.create(null), clone(FIX), { '/api/config/api-keys/disconnect': { ok: true } }, over);
 }
 /** The selected tab's panel (what is on screen under the header). */
 function panelOf(html) {
@@ -94,6 +94,7 @@ ok(Object.values(sentences).every((x) => x === ''), 'nothing needs the person: n
 // ═══════════════════════════════════════════════════════════════════════════
 section('§B never-hide: every warning, cost, refusal, confirm and outcome is in Simple');
 // ═══════════════════════════════════════════════════════════════════════════
+const gone = (l) => Object.assign(l, { gone: true, price: '–', notice: { kind: 'gone', title: 'Flash Lite 3.5 is gone. Building has stopped, nothing was spent.', text: 'Google no longer has it.' } });
 const fixtures = [
   { tab: 'general', name: 'an update that failed', words: 'network was down',
     mutate: (s) => { s.updatePhase = 'failed'; s.updateError = 'The update did not finish: the network was down.'; } },
@@ -107,32 +108,22 @@ const fixtures = [
     mutate: (s) => { s.live = { ok: false, error: 'The provider said 401.' }; } },
   { tab: 'providers', name: 'Verify AI connection\'s confirm, with its cost', words: 'one real API call',
     mutate: (s) => { s.liveConfirmOpen = true; s.liveRunsOn = null; } },
-  { tab: 'providers', name: 'a fallback model (a silent change to the bill)', words: 'Using fallback model',
+  { tab: 'providers', name: 'a fallback model (a silent change to the bill)', words: 'Another model stands in',
     mutate: (s) => { s.keys.fallback = { provider: 'gemini', requestedModel: 'gemini-3.5-flash-lite', usingModel: 'gemini-3.5-flash', costTier: 'costlier' }; } },
-  { tab: 'providers', name: 'the build model gone from the provider', words: null,
-    mutate: (s) => { s.keys.liveMissingByModel = { gemini: { 'gemini-3.5-flash-lite': true } }; } },
+  { tab: 'providers', name: 'the build model gone from the provider', words: 'Building has stopped, nothing was spent',
+    mutate: () => { gone(T.ai.reading.data.build.line); } },
   { tab: 'providers', name: 'the cross-write gate', words: 'wait for it to finish',
     mutate: () => { world.writeGate.busy = true; } },
-  { tab: 'providers', name: 'a build pick refused (owned by a row of the list Simple does not draw)', words: 'not measured for building',
-    mutate: (s) => { s.modelPickError = { build: 'That model is not measured for building a wiki.' }; s.modelPickErrorAt = 'gemini::gemini-3.1-flash-lite'; } },
   { tab: 'providers', name: 'a key that could not be saved', words: 'disk is full',
     mutate: (s) => { s.keysActionError = 'Could not save the key: the disk is full.'; } },
-  { tab: 'providers', name: 'a saved key that did not become active', words: 'did not become the active provider',
-    mutate: (s) => { s.keysActivationNotice = { kind: 'unreported', provider: 'openrouter' }; } },
-  // Audit M3: Test on your pages is started in Pro, but a PAID run outlives
-  // the switch; its confirm with the cost, its progress and Stop, and its
-  // error are drawn in Simple too.
-  { tab: 'providers', name: 'Test on your pages, its confirm with the cost', words: 'About $0.12',
-    mutate: (s) => { s.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'confirm', runs: [], estimate: { runs: 9, domain: 'work', promptChars: 1000, time: { fastestSeconds: 60, slowestSeconds: 300 }, cost: { kind: 'priced', usd: 0.12, note: 'for 9 runs' } } }; } },
-  { tab: 'providers', name: 'Test on your pages, running (progress and Stop)', words: 'Stop',
-    mutate: (s) => { s.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; } },
-  { tab: 'providers', name: 'Test on your pages, failed', words: 'The test failed: quota',
-    mutate: (s) => { s.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'error', runs: [], error: 'The test failed: quota.' }; } },
+  { tab: 'providers', name: 'a saved key that did not become active', words: 'Building goes on with the model shown above',
+    mutate: (s) => { s.keysActivationNotice = { kind: 'skipped' }; } },
+  { tab: 'providers', name: 'a price that rises', words: 'Google doubles its price on 1 January: up to 11 ¢',
+    mutate: () => { T.ai.reading.data.ask.line.rise = { near: true, text: 'Google doubles its price on 1 January: up to 11 ¢' }; } },
+  { tab: 'providers', name: 'the models that could not be read', words: 'The models could not be read: boom', mutate: () => { T.ai.reading.error = 'The models could not be read: boom'; } },
   { tab: 'providers', name: 'a spending limit Save refused', words: 'whole number',
     mutate: (s) => { s.scanLimitsValidationError = 'Enter a whole number of tokens.'; } },
   // Audit minor 5: three errors Pro said and Simple did not.
-  { tab: 'providers', name: 'a model list check that failed', words: 'Gemini did not answer',
-    mutate: (s) => { s.modelCheckError = { gemini: 'Gemini did not answer.' }; } },
   // v4.17.0: the agents' default domain for writes is a preference on General.
   { tab: 'general', name: 'the default domain not saved', words: 'refused the domain',
     mutate: (s) => { s.defaultDomainError = 'The server refused the domain.'; } },
@@ -164,21 +155,15 @@ for (const f of fixtures) {
   }
 }
 {
-  const simple = await paint('providers', false, fixtures.find((x) => /refused \(owned/.test(x.name)).mutate);
-  ok(/id="build-pick-error"/.test(simple), '#build-pick-error exists in Simple (revealInMain can reach the refusal)');
-  const running = await paint('providers', false, (st) => { st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
-  ok(/id="qualify-stop"/.test(running) && (running.match(/id="browse-qualify-host"/g) || []).length === 1, 'Simple: a running test keeps its Stop, in ONE panel (unique ids)');
-  const runningPro = await paint('providers', false, (st) => { st.moreOpen = true; st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
-  ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'with the fold open: the catalogue hosts the panel, the outside block is not drawn beside it');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§C every door lands, in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'stg-updates'], ['providers', 'providers', null],
-  ['health', 'providers', 'stg-limits'], ['storage', 'general', null], ['github-token', 'general', null],
+  ['health', 'providers', 'stg-spending'], ['storage', 'general', null], ['github-token', 'general', null],
   ['mcp', 'general', null], ['agents', 'general', null], ['trash', 'trash', null], ['bogus', 'general', null],
-  ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-limits'],
+  ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-spending'],
   ['ai', 'providers', null], ['folder', 'general', null], ['constructor', 'general', null]]) {
   for (const pro of [false, true]) {
     answers();
@@ -205,9 +190,9 @@ for (const name of Object.keys(M.SECTION_ALIASES)) {
   answers();
   await setPro(false);
   await mount({ section: 'health' });
-  ok(T.state.landAnchor === 'stg-limits' || T.state.landAnchor === null, 'the Health door asks for Spending limits to be brought into view');
+  ok(T.state.landAnchor === 'stg-spending' || T.state.landAnchor === null, 'the Health door asks for Spending limits to be brought into view');
   const simple = lastMain();
-  ok(/id="stg-limits"[\s\S]*id="input-cost-ceiling"/.test(simple) && /<details class="cur-fold"[^>]*data-fold-key="stg-more"[^>]* open>/.test(simple), 'the Health door opens the all-models fold, with the spending-limit inputs in it');
+  ok(/id="stg-spending"[\s\S]*stg-ceiling/.test(simple) && !/<details/.test(panelOf(simple)), 'the Health door lands on the spending line, which stands open on the page');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -216,17 +201,15 @@ section('§E Simple\'s rows: tasks finish in Simple');
 {
   const simple = await paint('providers', false);
   const p = panelOf(simple);
-  ok((p.match(/data-stg-key="/g) || []).length === 3 && !/data-disconnect=/.test(p), 'three provider rows, each a kit Row with one action');
+  ok((p.match(/data-stg-change="key:/g) || []).length === 3 && !/data-disconnect=/.test(p), 'three key rows, each a kit Row with one action');
+  ok(/With a free key outside the EU, the UK and Switzerland, Google may use your text\./.test(words(p)), 'what a free Google key means stands beside it, open');
   ok(!/A <strong>local model<\/strong>/.test(p), 'the local-model footnote is Pro\'s (it describes a feature that is not built)');
-  ok(!/build-lb-price/.test(p) && !/per 1M/.test(words(p)), 'Simple says no per-1M rate (P5-D10)');
+  ok(!/per 1M|context|thinks|promo/.test(words(p)), 'no per-1M rate and no word of the old lists');
   const open = await paint('providers', false, (s) => { s.stgKeyOpen = 'gemini'; });
-  ok(/data-disconnect="gemini"/.test(open) && /data-replace="gemini"/.test(open), 'Manage opens today\'s key row in place: Replace key and Disconnect (every key task in Simple)');
-  const adding = await paint('providers', false, (s) => { s.stgKeyOpen = 'anthropic'; s.replacing = 'anthropic'; });
-  ok(/id="replace-input-anthropic"/.test(adding) && /data-save-key="anthropic"/.test(adding), 'Add key opens the key field with Save');
-  const proHtml = await paint('providers', false, (st) => { st.moreOpen = true; });
-  // v4.21.0: the local-model footnote left (it described a feature that is not built); Pro's providers are Simple's rows.
-  ok(/per 1M/.test(words(proHtml)) && !/A <strong>local model<\/strong>/.test(proHtml) && (panelOf(proHtml).match(/data-stg-key="/g) || []).length === 3,
-    'the fold keeps the rates; the same three provider rows and no local-model footnote');
+  ok(/data-disconnect="gemini"/.test(open) && /id="replace-input-gemini"/.test(open) && /data-save-key="gemini"/.test(open) && !/data-test-key="gemini"/.test(open), 'Change opens the key in place: the field with Save, and Disconnect (one press, not two)');
+  ok(/type="password"[^>]*id="replace-input-gemini"/.test(open) && !/AIza|sk-/.test(open), 'the field is a password field, and no key is in the page');
+  const adding = await paint('providers', false, (s) => { s.stgKeyOpen = 'anthropic'; });
+  ok(/id="replace-input-anthropic"/.test(adding) && !/data-disconnect="anthropic"/.test(adding) === !FIX['/api/config/api-keys'].hasAnthropicKey, 'Add key opens the same field; Disconnect only for a saved key');
 
   // v4.17.0 (owner A8): Settings keeps preferences only — the agents' default
   // domain for writes stays (General, both modes); connecting is Setup's.
@@ -237,7 +220,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
   }
 
   const quiet = await paint('providers', false, null, { '/api/health/ai-settings': Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 }) });
-  ok(/Duplicate scans stop at 150,000 tokens — your setting\./.test(words(quiet)), 'a non-default spending limit is said on the page, in words');
+  ok(/Search for duplicate pages Stops before it costs more than this/.test(words(quiet)), 'the spending limit is one line on the page');
   // v4.21.0: no "More in Pro" quiet line on any tab (retired by name: "<tab>: Simple ends with the quiet line and Turn on Pro ›").
   for (const tab of M.SETTINGS_TAB_IDS) {
     const h = await paint(tab, false);
@@ -282,59 +265,39 @@ section('§E2 v4.21.0: one shape — kit rows, one control each; an update waiti
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§F P5-D10: the typical prices, in both modes');
+section('§F v4.24.0: two jobs, two lines, one price each; the keys\' presses');
 // ═══════════════════════════════════════════════════════════════════════════
-for (const pro of [false, true]) {
-  world.requests.length = 0;
-  const html = await paint('providers', pro);
-  await settle(20);
-  const after = lastMain();
-  const asked = world.requests.find((r) => r.path === '/api/ingest-queue/estimate');
-  const body = asked ? JSON.parse(asked.body) : null;
-  ok(body && body.files && body.files[0].size === 20 * 1024, (pro ? 'Pro' : 'Simple') + ': the estimate route is asked about Domain › Add\'s 20 KB article', asked && asked.body);
-  ok(/about \$0\.04–\$0\.07 for a typical article/.test(words(after)), (pro ? 'Pro' : 'Simple') + ': "about $0.04–$0.07 for a typical article" under Your AI model', words(panelOf(after)).slice(0, 600));
-  ok(/about \$0\.\d+–\$0\.\d+ an answer/.test(words(after)), (pro ? 'Pro' : 'Simple') + ': Ask\'s range, "about $x–$y an answer"');
-  void html;
-}
-
 {
-  // Audit minor 6: with only Shared Brain mirrors the price is still worked
-  // out (a mirror stands in); with no domain, or a failing estimate, the row
-  // SAYS so — never a blank where a cost goes. In both modes.
-  const vd = FIX['/api/vault/domains'] || FIX['/api/config/vault-domains'];
-  const shapes = [
-    ['only a read-only copy of a Shared Brain', (v) => v.map((x) => Object.assign({}, x, { slug: 'shared-' + x.slug })), null, /about \$0\.04–\$0\.07 for a typical article/],
-    ['no domain at all', () => [], null, /shown once you have a domain/],
-    ['a failing estimate', null, () => ({ ok: false, status: 500, json: async () => ({ error: 'boom' }), text: async () => '', headers: { get: () => 'application/json' } }), /could not be worked out just now/],
-  ];
-  for (const [name, mapDomains, estimate, want] of shapes) {
-    for (const pro of [false, true]) {
-      const over = {};
-      if (estimate) over['/api/ingest-queue/estimate'] = estimate;
-      await paint('providers', pro, null, over);
-      if (mapDomains) { T.state.vaultDomains = mapDomains(T.state.vaultDomains || []); }
-      T.state.buildTypicalKey = null;
-      await T.refreshBuildTypical();
-      await settle(10);
-      ok(want.test(words(lastMain())), (pro ? 'Pro' : 'Simple') + ' · ' + name + ': the typical-article price says ' + want, (/typical article[^.]*/.exec(words(lastMain())) || [''])[0]);
-    }
+  const h = panelOf(await paint('providers', false)); const w = words(h);
+  ok(/Your models Building your wiki Flash Lite 3\.5 · Google · fastest up to 8 ¢ an article Change Answering in Ask Flash Lite 3\.5 · Google · the model that builds your wiki up to 4 ¢ an answer Change/.test(w), '★ which model, and what one article or one answer costs', w.slice(0, 500));
+  ok(/Your models[\s\S]*Your keys[\s\S]*Spending/.test(w) && !/<details/.test(h), 'models, keys, spending: nothing in a fold');
+  /** The tab's own wiring over a root that holds one pressed thing (and the open field). */
+  const press = async (sel, attr, value, field) => {
+    let run = null; const el = { id: '', getAttribute: (a) => (a === attr ? value : null), addEventListener: (_, f) => { run = f; } };
+    T.ai.wire({ querySelectorAll: (q) => (q === sel ? [el] : []), querySelector: () => null });
+    const real = document.getElementById; document.getElementById = (id) => (field && id === field.id ? field : null);
+    try { run(); await settle(20); } finally { document.getElementById = real; }
+  };
+  for (const [id, body] of [['gemini', 'geminiApiKey'], ['anthropic', 'anthropicApiKey'], ['openrouter', 'openrouterApiKey']]) {
+    await paint('providers', false); T.state.stgKeyOpen = id; T.state.replaceValue = ''; world.requests.length = 0;
+    await press('[data-save-key]', 'data-save-key', id, { id: 'replace-input-' + id, value: '  fixture-key-value ' });
+    const sent = world.requests.find((r) => r.method === 'POST' && r.path === '/api/config/api-keys');
+    ok(sent && JSON.stringify(JSON.parse(sent.body)) === JSON.stringify({ [body]: 'fixture-key-value' }), '★ ' + id + ': Save sends its own key and no other', sent && sent.body);
   }
-  void vd;
+  const RAW = "EACCES: permission denied, open '/Users/a/.curator-config.json'";
+  await paint('providers', false, (st) => { st.stgKeyOpen = 'anthropic'; }, { '/api/config/api-keys': (o) => (o && o.method === 'POST' ? { ok: false, status: 500, json: async () => ({ error: RAW }) } : { ok: true, status: 200, json: async () => clone(FIX['/api/config/api-keys']) }) });
+  await press('[data-save-key]', 'data-save-key', 'anthropic', { id: 'replace-input-anthropic', value: 'x-key' });
+  ok(/didn't let The Curator use a file it needs \(\.curator-config\.json\)/.test(String(T.state.keysActionError)) && T.state.stgKeyOpen === 'anthropic' && T.state.replaceValue === 'x-key', '★ a refused save says why in a sentence, and what was pasted stays in the open field', T.state.keysActionError);
+  await paint('providers', false); world.requests.length = 0;
+  await press('[data-disconnect]', 'data-disconnect', 'openrouter');
+  const gone2 = world.requests.find((r) => r.path === '/api/config/api-keys/disconnect');
+  ok(gone2 && JSON.parse(gone2.body).provider === 'openrouter', 'Disconnect sends the provider pressed');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§K the screen review (REVIEW-screen-v460) items, on the real page');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  // 1. Your AI model in Simple: the provider and the typical price on ONE
-  //    line INSIDE the card (role="status"), after the picker.
-  await paint('providers', false);
-  await settle(20);
-  const card = (/<div class="build-current[^"]*" role="status">([\s\S]*?)<\/div>(?=<div class="build-cheapest|<\/div>|$)/.exec(lastMain()) || [])[0] || '';
-  const top = (/<div class="build-current-top">([\s\S]*?)<\/span><\/div>/.exec(lastMain()) || [])[0] || '';
-  ok(/build-current-provider">Gemini</.test(top) && /data-stg-typical>about \$0\.04–\$0\.07 for a typical article</.test(top),
-    '1. Simple: "Gemini · about $0.04–$0.07 for a typical article" on the picker\'s line, inside the card', words(top) || words(card).slice(0, 300));
-  ok(!/<p class="stg-typical"/.test(panelOf(lastMain())), '1. …and not as an orphan paragraph under the card');
   // 3. Software update states where you are, in both modes.
   for (const pro of [false, true]) {
     const g = await paint('general', pro);
@@ -398,35 +361,23 @@ section('§J a background read waits while the user types or a menu is open (aud
   ok(world.paints.main.length > n0 && lastMain() !== before, 'once the field lets go, the deferred paint lands (nothing is lost)');
   // (v4.17.0: the press-read case — Agents' Check again — left with the Agents tab;
   // a tab press's read is held by §L's `{pressed: true}` path.)
-  // The late price and the scan limits read are background reads too.
-  // (Each answer differs from what is on screen, so a paint WOULD change it.)
-  // The price is first taken OFF the screen (a paint), so the late price
-  // read would change what is drawn if it painted.
-  T.state.buildTypicalKey = null;
-  T.state.buildTypicalWords = '';
+  // The two lines and the spending limit are background reads too.
   document.activeElement = null; T.repaint(); document.activeElement = field;
   const n2 = world.paints.main.length;
   world.answers['/api/health/ai-settings'] = Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 });
-  await T.refreshBuildTypical();
+  await T.ai.load(true);
   await T.loadAiHealth();
   await settle(10);
-  ok(world.paints.main.length === n2, 'the typical price and the scan limits read wait too');
+  ok(world.paints.main.length === n2, 'the models and the spending limit read wait too');
   document.activeElement = null;
   await new Promise((r) => setTimeout(r, 800));
-  ok(world.paints.main.length > n2 && /id="input-cost-ceiling" value="150000"/.test(lastMain()), 'and land once the field lets go');
+  ok(world.paints.main.length > n2 && T.state.aiHealth.costCeilingTokens === 150000, 'and land once the field lets go');
 }
 {
-  // STATE-BACKED: what was typed and not saved survives any repaint — the
-  // late scan-limits read and the Pro switch off and on.
-  await paint('providers', false, (st) => { st.moreOpen = true; });
-  T.state.costCeilingInput = '123456';
-  T.state.limitsDirty = true;
-  await T.loadAiHealth();
-  await settle(10);
-  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'a typed, unsaved spending limit is not reset by the late read', (/id="input-cost-ceiling" value="(\d*)"/.exec(lastMain()) || [])[1]);
-  T.state.moreOpen = false; T.repaint(); await settle(10);
-  T.state.moreOpen = true; T.repaint(); await settle(10);
-  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'nor by closing and opening the fold');
+  // A key that is typed and not saved survives any repaint.
+  await paint('providers', false, (st) => { st.stgKeyOpen = 'gemini'; st.replaceValue = 'half-typed'; });
+  await T.ai.load(true); await settle(10); T.repaint(); await settle(10);
+  ok(T.state.replaceValue === 'half-typed' && T.state.stgKeyOpen === 'gemini' && /id="replace-input-gemini"/.test(lastMain()), 'a typed, unsaved key is not lost by a late read');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -466,7 +417,7 @@ section('§L the entry\'s first reads wait for a menu opened in the first second
   document.activeElement = null;
   await new Promise((r) => setTimeout(r, 800));
   await settle(10);
-  ok(world.paints.main.length > n0 && /data-stg-key=|id="stg-keys"/.test(lastMain()), 'once it closes, the deferred paint lands with what was read', world.paints.main.length - n0);
+  ok(world.paints.main.length > n0 && /data-stg-change="key:|id="stg-keys"/.test(lastMain()), 'once it closes, the deferred paint lands with what was read', world.paints.main.length - n0);
 
   // A TAB PRESS'S READ IS NEVER DEFERRED: the paint after its data lands
   // comes at once, field focused or not.
@@ -507,7 +458,7 @@ section('§N a return paints the last read in its first frame, then reads again 
   const r0 = world.requests.length;
   await mount({ section: 'providers', ticks: 3 });
   const first = world.paints.main[0] || '';
-  ok(/data-stg-key="/.test(first) && !/Loading provider status/.test(first), 'the FIRST paint of the return draws the providers from the last read — no loader, no empty tab', words(first).slice(0, 200));
+  ok(/data-stg-change="key:/.test(first) && !/Loading provider status/.test(first), 'the FIRST paint of the return draws the providers from the last read — no loader, no empty tab', words(first).slice(0, 200));
   ok(T.state.keys !== null && T.state.staleReads.has('keys') && T.state.staleReads.has('config'), '…and marks them stale: they are being read again');
   ok(T.state.replaceValue === '' && !T.state.stgKeyOpen && T.state.liveConfirmOpen === false, 'only READINGS are kept: a typed key, an open row and a confirm start fresh');
   for (const tab of M.SETTINGS_TAB_IDS) {
@@ -527,7 +478,7 @@ section('§N a return paints the last read in its first frame, then reads again 
   answers({});
   world.answers['/api/config/api-keys'] = async () => { throw new Error('The Curator is not answering.'); };
   await mount({ section: 'providers' });
-  ok(T.state.keys !== null && /data-stg-key="/.test(lastMain()) && /Could not check your keys again\. The Curator is not answering\./.test(words(lastMain())),
+  ok(T.state.keys !== null && /data-stg-change="key:/.test(lastMain()) && /Could not check your keys again\. The Curator is not answering\./.test(words(lastMain())),
     'a re-read that fails keeps the last good reading on screen, and says the failure beside it', T.state.keysActionError);
   // A knowledge-folder switch drops it: the next visit is cold.
   T.dropKeptRead();
@@ -537,7 +488,7 @@ section('§N a return paints the last read in its first frame, then reads again 
   let rel2; const g2 = new Promise((r) => { rel2 = r; });
   for (const p of Object.keys(FIX)) { const body = clone(FIX[p]); world.answers[p] = async () => { await g2; return jsonResponse(body); }; }
   await mount({ section: 'providers', ticks: 3 });
-  ok(T.state.keys === null && !/data-stg-key="/.test(world.paints.main[0] || ''), 'CONTROL: with the kept read dropped (a folder switch), the return is cold');
+  ok(T.state.keys === null && !/data-stg-change="key:/.test(world.paints.main[0] || ''), 'CONTROL: with the kept read dropped (a folder switch), the return is cold');
   rel2(); await settle(60);
   // The fallback banner's advice names no sidebar (Settings has none since
   // v4.6.0; final round 2 dropped "or the Updates button in the sidebar").

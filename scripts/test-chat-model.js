@@ -374,12 +374,8 @@ section('8. Source guards — cost warning + boot guard wiring');
   // legacy `costlier` boolean as a fallback so an older payload still renders,
   // and give the unknown-price state its OWN wording rather than letting it
   // read as "similar" — a silent price change is the defect this exists for.
-  const settings = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-  ok(/costTier/.test(settings), 'the fallback banner reads costTier');
-  ok(/fallback\.costlier/.test(settings),
-    'and still honours the legacy costlier boolean (additive payload, older servers)');
-  ok(/'unknown'/.test(settings),
-    'banner has a distinct branch for the unknown-price state');
+  const settings = readFileSync(path.join(ROOT, 'src/public/next/views/settings/ai-tab.js'), 'utf8');
+  ok(/fb\.costTier === 'similar' \? 'the same or less\.' : 'more, or its price is not known here\.'/.test(settings), 'the stand-in notice reads costTier: an unknown price is never called "the same"');
 
   // The boot-guard assertions here read src/public/index.html and
   // src/public/app.js, both deleted in v3.41.0. Repointed at the shell that
@@ -1256,7 +1252,7 @@ section('13. Promotional pricing — date-resolved, and never mistakable for per
   const { MODEL_PRICES_USD_PER_MTOK, PROMOTIONAL_PRICES } = llmTesting;
   ok(Object.isFrozen(PROMOTIONAL_PRICES), 'the promotional table is frozen');
 
-  const EXPECT_PROMO = ['gemini-3.7-flash', 'gemini-3.6-flash'];
+  const EXPECT_PROMO = ['gemini-3.7-flash', 'gemini-3.8-flash', 'gemini-3.6-flash'];
   eq(Object.keys(PROMOTIONAL_PRICES).length, EXPECT_PROMO.length,
     'exactly the promotions this suite knows about');
 
@@ -2378,7 +2374,7 @@ section('19. Promoted measurements — the fields both pickers summarise from');
   // gemini-3.5-flash-lite while it was chat-only; as the default it carries its
   // measured 12-16 (2026-08-26). The absent case stays exercised by latency,
   // which most entries do not record.
-  ok(noPages.length === 0, `corpus: ${noPages.length} entries with NO page measurement — every static entry now records one`);
+  ok(noPages.length === 1 && noPages[0].e.id === 'gemini-3.8-flash', `corpus: ${noPages.length} entry with NO page measurement — Flash 3.8 (v4.24.0), offered for Ask only until a test round passes it`);
   ok(noLatency.length >= 11, `corpus: ${noLatency.length} entries with NO latency — the common case is represented`);
   for (const { e } of ALL) {
     for (const f of ['outlinePagesLow', 'outlinePagesHigh', 'outlinePagesMedian', 'medianLatencyMs']) {

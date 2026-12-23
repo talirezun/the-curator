@@ -14,6 +14,7 @@
  *   §3 the handover: a question or a conversation is recorded once (app.js) and
  *      Ask's boot acts on it (views/chat.js bootListOptions)
  */
+import './test-helpers/ask-model-globals.js';
 import { readFileSync } from 'node:fs';
 import { functionSource } from './test-helpers/source-scan.js';
 
@@ -31,9 +32,9 @@ const section = (t) => console.log('\n' + t);
 
 // ── The real Ask, without its page ─────────────────────────────────────────
 const constOf = (name) => { const m = new RegExp('^const ' + name + ' = [^;]*;', 'm').exec(CHAT); if (!m) throw new Error('chat.js has no const ' + name); return m[0]; };
-const FN = ['providersWithDefaultModel', 'applyApiKeys', 'normalizeOfferable', 'offerableEntries', 'resolveChatModel', 'providerDisplayLabel', 'messageUsageTokens', 'cacheMultipliers', 'messageCostUsd', 'parseIdList', 'nextAnswerModel', 'planPricingFor', 'nextAnswerPriceRange'];
+const FN = ['providersWithDefaultModel', 'applyApiKeys', 'normalizeOfferable', 'offerableEntries', 'resolveChatModel', 'providerDisplayLabel', 'messageUsageTokens', 'cacheMultipliers', 'messageCostUsd', 'nextAnswerModel', 'planPricingFor', 'nextAnswerPriceRange'];
 const realAsk = new Function('typicalAnswerRange', 'migrateStoredChatModel', 'localStorage', 'state',
-  [...['LS_DOMAIN', 'LS_STYLE', 'LS_PROVIDER', 'LS_MODEL', 'LS_MODEL_RECENTS', 'LS_MODEL_STARRED', 'STYLE_ORDER', 'MAX_RECENTS', 'MAX_STARRED', 'MODEL_PICKER_ENABLED', 'PROVIDER_KEY_FLAGS'].map(constOf), ...FN.map((n) => functionSource(CHAT, n))].join('\n')
+  [...['LS_DOMAIN', 'LS_STYLE', 'LS_PROVIDER', 'LS_MODEL', 'STYLE_ORDER', 'MODEL_PICKER_ENABLED', 'PROVIDER_KEY_FLAGS'].map(constOf), ...FN.map((n) => functionSource(CHAT, n))].join('\n')
   + '\nreturn { applyApiKeys, nextAnswerModel, nextAnswerPriceRange, keys: { domain: LS_DOMAIN, provider: LS_PROVIDER, model: LS_MODEL } };');
 function askSays(keys, saved, domain) {
   const store = new Map([['curator-chat-model-provider', saved.provider], ['curator-next-chat-model', saved.model]].filter(([, v]) => v));

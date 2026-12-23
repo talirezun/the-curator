@@ -88,7 +88,7 @@ section('§2 every door resolves (P5-D1: no door in the app breaks)');
 {
   const want = {
     general: ['general', null], updates: ['general', 'stg-updates'],
-    providers: ['providers', null], ai: ['providers', null], health: ['providers', 'stg-limits'], limits: ['providers', 'stg-limits'],
+    providers: ['providers', null], ai: ['providers', null], health: ['providers', 'stg-spending'], limits: ['providers', 'stg-spending'],
     storage: ['general', null], folder: ['general', null], 'github-token': ['general', null],
     mcp: ['general', null], agents: ['general', null], trash: ['trash', null],
   };
@@ -163,19 +163,13 @@ section('§5 the markup: kit parts only; the header in both modes');
   // v4.21.0: the panel holds the tab's body only (retired by name: "each tab opens with its sentence and How this works").
   ok(!/How this works/.test(panel) && !/stg-lede/.test(panel) && /<p>x<\/p>/.test(panel), 'the panel is the body alone: no lede line, no How this works');
   // The kit guard: a stg- class is layout only.
-  const all = SETTINGS + readFileSync(join(ROOT, 'src/public/next/views/settings/page.js'), 'utf8');
+  const all = SETTINGS + readFileSync(join(ROOT, 'src/public/next/views/settings/ai-tab.js'), 'utf8') + readFileSync(join(ROOT, 'src/public/next/views/settings/page.js'), 'utf8');
   const bad = [...new Set((all.match(/\bstg-[a-z-]+/g) || []).filter((c) => /(?:^|-)(?:row|chip|note|notice|table|fold|tab|tabs|badge|pill)$/.test(c)))];
   ok(bad.length === 0, 'no stg- class names a row, chip, note, table, fold or tab (they are the kit\'s)', bad.join(', '));
   const css = readFileSync(join(ROOT, 'src/public/next/views/settings.css'), 'utf8');
   const stgCss = css.slice(css.indexOf('THE OBJECT PAGE (v4.6.0'));
   ok(stgCss.length > 0 && !/\.kit-[a-z]/.test(stgCss), 'the stg- layout sheet restyles no kit- class');
-  // Rows the page draws are kit rows, with ONE action.
-  const pr = P.providerRowHtml({ id: 'gemini', name: 'Gemini', connected: true, keyTail: 'a91F' });
-  ok(/kit-row/.test(pr) && /data-state="ready"/.test(pr) && /Connected/.test(words(pr)) && /····a91F/.test(words(pr)) && (pr.match(/<button/g) || []).length === 1, 'a provider row: kit Row, the ✓ Connected mark (v4.21.0, the state colour table), masked key, ONE action');
-  const off = P.providerRowHtml({ id: 'anthropic', name: 'Anthropic', connected: false, tagline: 'Claude models · one key' });
-  ok(/data-state="off"/.test(off) && !/data-state="needs-you"/.test(off) && /Not connected/.test(words(off)) && /Add key/.test(words(off)), 'not connected: the grey ring says "Not connected" (never ◆: optional) and the action is Add key');
-  const esc = P.providerRowHtml({ id: 'x', name: '<img src=x onerror=1>', connected: false });
-  ok(!/<img/.test(esc), 'names are escaped');
+  // The rows of AI model & keys are views/settings/ai-tab.js's: test-settings-behaviour.js §E on the real page.
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -229,9 +223,6 @@ section('§6 P5-D10: the prices are the ones Domain › Add and Ask say');
     const { formatUsdHonest } = await import('../src/public/next/shared/format-usd.js');
     ok(fn(formatUsdHonest)({ usdLow: 0.04, usdHigh: 0.07 }) === 'about $0.04–$0.07 for a typical article', 'the words are Domain › Add\'s (its function, run)');
   }
-  const settingsImports = /import \{ typicalCostWords, TYPICAL_ARTICLE_BYTES \} from '\.\/ingest\.js';/.test(SETTINGS)
-    && /import \{ typicalAnswerRange, typicalRangeText \} from '\.\/chat\/model\.js';/.test(SETTINGS);
-  ok(settingsImports, 'views/settings.js takes both from their owners (no second copy of either)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -34,6 +34,7 @@
 // the formatter.
 
 import { formatUsdHonest } from './format-usd.js';
+import { modelNoticeHtml, pressModelNotice } from './model-notice.js';
 
 // A byte-for-byte copy of app.js's escapeHtml, for the reason shared/monitor.js
 // and shared/overview.js each carry one (app.js cannot be imported here).
@@ -159,7 +160,8 @@ export function renderRunsOn(runsOn, opts) {
     if (about) parts.push(about);
   }
   if (!o.inSettings) parts.push(door('Change model', 'model'));
-  return wrap(parts.join(SEP), o.id, o.extraLine);
+  // v4.24.0: what must be said about this model first (untested, failed a test, dearer now), with its press.
+  return wrap(parts.join(SEP), o.id, o.extraLine) + modelNoticeHtml(runsOn.notice);
 }
 
 /**
@@ -219,6 +221,15 @@ export function aiActionDisabledAttrs(runsOn, lineId) {
   return ' disabled aria-disabled="true"' + (id ? ' aria-describedby="' + id + '"' : '');
 }
 
+/** Heard by a page that shows a price: the model that builds was changed from one of its doors. */
+export const MODEL_PICKED = 'curator:model-picked';
+async function openBuildChooser(btn) {
+  const [app, m] = await Promise.all([import('../app.js'), import('./model-chooser.js')]);
+  if (!btn.id) btn.id = 'ai-run-door-' + Math.random().toString(36).slice(2, 8);
+  m.openModelChooser({ app, job: 'build', token: app.currentMountToken(), returnFocusTo: btn.id,
+    onPick: (row) => document.dispatchEvent(new CustomEvent(MODEL_PICKED, { detail: { provider: row.provider, id: row.id } })) });
+}
+
 const _wired = new WeakSet();
 
 /**
@@ -238,10 +249,21 @@ export function wireAiRunDoors(root, deps) {
   _wired.add(root);
   root.addEventListener('click', (e) => {
     const t = e && e.target;
+    const press = t && typeof t.closest === 'function' ? t.closest('[data-mdl-agree], [data-mdl-tested], [data-mdl-keep]') : null;
+    const said = press && !press.closest('[data-mdl-host], [data-stg-models]') ? pressModelNotice(press) : null;
+    if (said) {
+      const box = press.closest('.kit-notice');
+      said.then((how) => { if (box) box.remove(); if (how !== 'keep') document.dispatchEvent(new CustomEvent(MODEL_PICKED, { detail: { how } })); },
+        (err) => { press.disabled = false; const l = box && box.querySelector('.kit-notice-line'); if (l) l.textContent = err.message; });
+      return;
+    }
     const btn = t && typeof t.closest === 'function' ? t.closest('[data-ai-run-door]') : null;
     if (!btn) return;
     if (typeof e.preventDefault === 'function') e.preventDefault();
     const want = btn.getAttribute && btn.getAttribute('data-ai-run-door');
+    // v4.24.0: "Change model" opens the one list of models right here (shared/model-chooser.js).
+    // Over a dialog there is no room for a panel, so there it is still the page's door.
+    if (want === 'model' && typeof document !== 'undefined' && document.getElementById('reader-root') && btn.closest('#view-root')) { openBuildChooser(btn); return; }
     d.requestSettingsSection(DOOR_SECTIONS.has(want) ? want : 'providers');
     d.navigate('settings');
   });

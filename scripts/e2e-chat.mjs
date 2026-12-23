@@ -263,8 +263,8 @@ try {
     await tryPress('Copy', '[data-ans-copy]', () => [...document.querySelectorAll('[data-copy-status]')].some((x) => /^(Copied|Could not copy)$/.test(x.textContent)),
       async () => { await delay(1700); });
     // Ask again…: the dialog prices each model PER ANSWER before anything is spent
-    await tryPress('Ask again…', '[data-ans-reask]', () => !!document.querySelector('.chat-browse-root') && /\$\d/.test(document.querySelector('.chat-browse-root').textContent),
-      async () => { await key('Escape', 'Escape', 27); await until('the dialog closed', () => !document.querySelector('.chat-browse-root'), null, 5000).catch(() => {}); });
+    await tryPress('Ask again…', '[data-ans-reask]', () => !!document.querySelector('#reader-root .mdl') && /up to/.test(document.querySelector('#reader-root .mdl').textContent),
+      async () => { await key('Escape', 'Escape', 27); await until('the dialog closed', () => !document.querySelector('#reader-root .mdl'), null, 5000).catch(() => {}); });
     // "What it read ›": the drawer; Esc returns focus to it
     await tryPress('What it read', '[data-ans-read]', () => !!document.querySelector('[data-kit-drawer]') && /What this answer read/.test(document.getElementById('reader-root').textContent),
       async () => {
@@ -338,7 +338,7 @@ try {
   await press('[data-chat-example]');
   step('the example fills the composer and focus goes there', await page.evaluate(() => document.activeElement.id === 'chat-input' && /main ideas/.test(document.getElementById('chat-input').value)));
   step('the composer: the text box, the domain, Options (shut) and Ask', await page.evaluate(() =>
-    document.querySelectorAll('#chat-composer .lb-btn').length === 1 && !document.querySelector('#chat-composer .kit-seg') && document.getElementById('chat-options-btn').textContent.trim() === 'Options' && !!document.getElementById('chat-send-btn')));
+    document.querySelectorAll('#chat-composer .lb-btn').length === 1 && !document.querySelector('#chat-composer .kit-seg') && /^Options · \S/.test(document.getElementById('chat-options-btn').textContent.trim()) && !!document.getElementById('chat-send-btn')));
   step('nothing stands in the way, so there is no line under the composer', await page.evaluate(() => document.getElementById('chat-quiet-line').hidden && document.getElementById('chat-quiet-line').textContent === ''));
   const askCost = await page.evaluate(() => (document.getElementById('chat-send-btn') || { getAttribute: () => '' }).getAttribute('data-kit-cost') || '');
   step('Ask carries a typical answer\'s price on its face (audit M1)', /\$[\d.]+/.test(askCost), askCost);
@@ -406,9 +406,9 @@ try {
   // the light model's note: its one press opens the picker, which stands in Options (shut until now)
   if (step('the note about a more accurate model is under the answer (precondition)', await page.evaluate(() => !!document.querySelector('[data-light-pick]')))) {
     await press('[data-light-pick]', 'last'); await delay(400);
-    step('★ "Choose a model" opens Options and the model picker in it', await page.evaluate(() => !document.getElementById('chat-options').hidden && document.querySelector('[data-lb-trigger="chat-model-lb"]').getAttribute('aria-expanded') === 'true'));
-    await key('Escape', 'Escape', 27); await delay(200); await key('Escape', 'Escape', 27); await delay(200);
-    step('…and Esc twice shuts both', await page.evaluate(() => document.getElementById('chat-options').hidden));
+    step('★ "Choose a model" opens the list of models', await until('the list', () => document.querySelectorAll('#reader-root .mdl-item').length > 0, null, 8000).then(() => true, () => false));
+    await key('Escape', 'Escape', 27); await delay(400);
+    step('…and Esc shuts it', await page.evaluate(() => !document.querySelector('#reader-root .mdl')));
   }
 
   // ── 2. A source opens in the reader ──────────────────────────────────────
@@ -491,8 +491,9 @@ try {
   await ask('List every machine that used punched cards TRUNCATE');
   step('a cut-off answer says so', await page.evaluate(() => /This answer was cut off because it reached the response length limit/.test([...document.querySelectorAll('.chat-msg-assistant')].pop().textContent)));
   await ask('Which model is this? FALLBACK');
-  const fb = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant')].pop(); const n = m.querySelector('.chat-msg-fallback'); return n ? n.textContent : ''; });
-  step('a fallback (nothing picked) is said, naming both models', /was not available — answered by .+\. You are billed for the model that answered\./.test(fb), fb);
+  // v4.24.0 (owner, decision 8): every other Gemini model costs more, so none of them answers unasked.
+  const fb = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant')].pop(); return { error: m.classList.contains('chat-msg-error'), other: !!m.querySelector('.chat-msg-fallback'), text: m.textContent }; });
+  step('★ a model that is gone, and only dearer ones left: said, and no other model answers', fb.error && !fb.other && /no longer (offers|available)|not available|is gone/i.test(fb.text), JSON.stringify(fb));
   await ask('This one should FAIL');
   step('a provider error is said in full, with Ask again', await page.evaluate(() => {
     const m = [...document.querySelectorAll('.chat-msg-assistant')].pop();
@@ -525,18 +526,18 @@ try {
   await press('#chat-options-btn');
   await until('Options open', () => !!document.querySelector('#chat-options:not([hidden]) .kit-seg'), null, 5000);
   step('★ Options: one press, focus goes into it: the Project, Short · Balanced · Long and Model pickers', await page.evaluate(() =>
-    !!document.getElementById('chat-project-lb') && !!document.getElementById('chat-model-lb') && document.getElementById('chat-options').contains(document.activeElement)
+    !!document.getElementById('chat-project-lb') && !!document.getElementById('chat-model-btn') && document.getElementById('chat-options').contains(document.activeElement)
     && [...document.querySelectorAll('[data-kit-segmented="chat-length"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Short · Balanced · Long'), await activeId());
   const nl = await page.evaluate(() => document.getElementById('chat-next-line').textContent);
   step('…and what goes with the next question: the model, the questions, the tokens (no id)', /^Runs on .+ · \d+ questions? · started .* tokens of this conversation go with your next question$/.test(nl) && !/\(id /.test(nl), nl);
   await press('[data-kit-segmented="chat-length"] [data-kit-seg="comprehensive"]');
   await delay(300);
   const optText = () => page.evaluate(() => document.getElementById('chat-options-btn').textContent.trim());
-  step('★ picking Long is said on Options at once', (await optText()) === 'Options · Long', await optText());
+  step('★ picking Long is said on Options at once', /^Options · .+ · Long$/.test(await optText()), await optText());
   await shot('options-open-dark');
   await key('Escape', 'Escape', 27);
   await delay(200);
-  step('★ Esc shuts Options, focus is on its button, and Long is still said', await page.evaluate(() => document.getElementById('chat-options').hidden && document.activeElement.id === 'chat-options-btn') && (await optText()) === 'Options · Long', await activeId());
+  step('★ Esc shuts Options, focus is on its button, and Long is still said', await page.evaluate(() => document.getElementById('chat-options').hidden && document.activeElement.id === 'chat-options-btn') && /^Options · .+ · Long$/.test(await optText()), await activeId());
   await press('.chat-msg-assistant:not(.chat-msg-error) [data-ans-read]', 0);
   const dr = await until('the drawer', () => { const d = document.querySelector('[data-kit-drawer]'); return d ? d.innerText.replace(/\s+/g, ' ') : null; }, null, 10000).catch(() => '');
   step('What it read: Pages read · Titles listed · Conversation so far, the model, the time and the tokens', /Pages read/.test(dr) && /Titles listed/.test(dr) && /Conversation so far/.test(dr) && /Flash.*· \d+(\.\d)? s/.test(dr) && /tokens in/.test(dr), dr.slice(-400));
@@ -556,21 +557,21 @@ try {
   await toBottom();
   await shot('bottom-dark');
 
-  // The Pro switch changes nothing on this page, a draft in the box included.
+  // v4.24.0 (owner, lost/LIST.md): Pro shows the model, the length and the project in the box; a draft in the box stays.
   await press('#chat-input');
   await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; });
   await typeText('a half-written question');
-  const face = () => page.evaluate(() => document.getElementById('main').innerText.replace(/\s+/g, ' '));
-  const faceBefore = await face();
+  const openly = () => page.evaluate(() => { const b = document.getElementById('chat-model-btn'); return !!b && b.getClientRects().length > 0 && !document.getElementById('chat-options-btn'); });
+  const openBefore = await openly();
   const sw = await page.evaluate(() => { const all = [...document.querySelectorAll('[role="switch"]')]; const i = all.findIndex((x) => x.closest('.rail') || x.hasAttribute('data-pro-switch')); return i === -1 ? 0 : i; });
   await press('[role="switch"]', sw);
   await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 10000);
   await delay(600);
-  step('★ the Pro switch changes no word on Ask', (await face()) === faceBefore);
+  step('★ Pro puts the model, the length and the project into the box, without Options', !openBefore && await openly());
   step('…keeps the draft', await page.evaluate(() => document.getElementById('chat-input').value === 'a half-written question'));
   step('…and focus is not on <body>', await notBody(), await activeId());
   await setPro(false);
-  step('★ after a reload the length that was picked is still said on Options', (await optText()) === 'Options · Long', await optText());
+  step('★ after a reload the length that was picked is still said on Options', /^Options · .+ · Long$/.test(await optText()), await optText());
   await page.evaluate(() => { document.getElementById('chat-input').value = ''; });
 
   // ── 7. Both themes, 375 px ────────────────────────────────────
@@ -886,11 +887,11 @@ try {
     const planBefore = planKinds();
     await until('the answer after reload', () => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > 0, null, 20000).catch(() => {});
     await press('[data-ans-reask]', 'last');
-    await until('the Ask again dialog', () => !!document.querySelector('.chat-browse-root') && /\$\d/.test(document.querySelector('.chat-browse-root').textContent), null, 8000);
-    const rowPrice = await page.evaluate(() => { const m = /≈ \$[\d.]+–\$[\d.]+ an answer/.exec(document.querySelector('.chat-browse-root').textContent); return m ? m[0] : ''; });
+    await until('the Ask again dialog', () => !!document.querySelector('#reader-root .mdl') && /up to/.test(document.querySelector('#reader-root .mdl').textContent), null, 8000);
+    const rowPrice = await page.evaluate(() => { const m = /up to ([\d.]+) ¢\s*an answer/.exec(document.querySelector('#reader-root .mdl').textContent); return m ? '$' + Number(m[1]) / 100 : ''; });
     step('★ PLAN: Ask again\'s per-model rows say a two-step range, higher than a small brain\'s ("' + rowPrice + '")', rowPrice !== '' && hi(rowPrice) > hi(small.cost), JSON.stringify({ rowPrice, small: small.cost, big: big.cost }));
     await key('Escape', 'Escape', 27);
-    await until('the dialog closed', () => !document.querySelector('.chat-browse-root'), null, 5000).catch(() => {});
+    await until('the dialog closed', () => !document.querySelector('#reader-root .mdl'), null, 5000).catch(() => {});
 
     // a fallback: the planner's reply cannot be read → matching words, said on the answer's face
     await ask('ARCHIVEQ PLANBAD what is in the archive?');
@@ -901,11 +902,11 @@ try {
     const fb2 = await lastFace();
     step('PLAN: a planner call that failed outright says so ("the AI call failed") and bills no first part', fb2.includes('(the AI call failed)') && !/choosing pages \$/.test(fb2), fb2.slice(-300));
     const planAfter = planKinds();
-    // fix round R3: a failed planning model (Flash 3.7) is followed by ONE more try on the answer's model, never a third
+    // fix round R3: a failed planning model (Flash 3.8) is followed by ONE more try on the answer's model, never a third
     // (retired pin: "Ask again and both fallback asks each made exactly one page-choosing call (never re-asked)")
     const planModels = readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.kind === 'plan').slice(planBefore).map((x) => x.model);
     step('PLAN: both fallback asks each made exactly two page-choosing calls — the planning model, then the answer\'s model — never a third', planAfter - planBefore === 4
-      && JSON.stringify(planModels) === JSON.stringify(['gemini-3.7-flash', 'gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.5-flash-lite']), 'plan calls since Ask again: ' + JSON.stringify(planModels));
+      && JSON.stringify(planModels) === JSON.stringify(['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']), 'plan calls since Ask again: ' + JSON.stringify(planModels));
 
     // a failure after step 1 was billed says what step 1 cost
     await press('#chat-input');

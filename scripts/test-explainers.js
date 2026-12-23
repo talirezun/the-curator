@@ -216,10 +216,7 @@ const REQUIRED = [
   'domains.overview', 'ingest.page', 'domains.projects',
   'domains.new-project',
   'domains.shared-brain',
-  'settings.connect', 'settings.build', 'settings.chat', 'settings.all-models',
-  'settings.measured', 'settings.fetched-models', 'settings.update-recovery',
-  'settings.update-recovery-installer', 'settings.menu-bar', 'settings.tray',
-  'settings.vault-folder',
+  'settings.build', 'settings.update-recovery', 'settings.update-recovery-installer', 'settings.vault-folder', 'settings.menu-bar', 'settings.tray',
   'settings.trash',
   'team.who-wrote', 'team.send', 'domains.health-ai', 'domains.health-checks',   // Team's brain and Home (2026-12-02)
   'shared.enable', 'shared.token-check', 'shared.wizard-repo', 'shared.wizard-token',

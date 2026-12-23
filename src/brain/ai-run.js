@@ -33,6 +33,7 @@
 import {
   getProviderInfo,
   getModelPrice,
+  openRouterPriceHold,
   isFreeModel,
   isOfferableModel,
   listOfferableModels,
@@ -178,6 +179,9 @@ export function describeRun({
   }
   out.priceKnown = priceKnown;
   out.free = free;
+  // v4.24.0: the figures above are the new price; nothing runs at it before the press in this notice.
+  const hold = provider === 'openrouter' && typeof openRouterPriceHold === 'function' ? openRouterPriceHold(model) : null;
+  if (hold) out.notice = { kind: 'price', title: `${out.modelLabel} costs more now. Nothing runs until you agree`, text: 'OpenRouter raised its price; the cost above is the new one.', agree: { id: hold.id, input: hold.now.input, output: hold.now.output, label: 'Go on at the new price' } };
   out.costNote = free ? 'free' : (price ? 'priced' : 'price-not-published');
 
   const ms = entry ? entry.medianLatencyMs : null;

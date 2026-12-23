@@ -62,6 +62,7 @@
  *       exists.
  */
 
+import './test-helpers/ask-model-globals.js';
 import * as KIT_BUTTON_A6 from '../src/public/next/shared/button.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -854,7 +855,10 @@ section('§6  NO TEARDOWN PATH CAN ABORT  ★ the constraint');
   // abort reached through an alias (`const a = c.abort; a()`), nor one issued
   // from another module. That is why §6a EXECUTES the teardown rather than
   // trusting this. The pair is the guarantee, not either half.
-  const sites = [...chatSrc.matchAll(/\.abort\s*\(/g)];
+  // v4.24.0: dropTrial() stops the unsaved second answer of "Try once", never a turn. It is the one other place.
+  const drop = extractFunction(chatSrc, 'dropTrial');
+  ok(/trialAbort\.abort\(\)/.test(drop) && !/abortController|sendAbort|state\.abort/.test(drop), 'dropTrial aborts its own controller only');
+  const sites = [...chatSrc.replace(drop, '').matchAll(/\.abort\s*\(/g)];
   ok(sites.length === 1, `exactly one .abort( call site in chat.js (found ${sites.length})`);
   const cancelFn = extractFunction(chatSrc, 'cancelCurrentSend');
   ok(/\.abort\s*\(/.test(cancelFn), 'and it is inside cancelCurrentSend — the Stop button is its only caller');
@@ -1152,7 +1156,10 @@ section('§10  STOPPING A STREAMED TURN  ★ the abort now lands somewhere else'
   // is NOT an abort, and adding a real one anywhere would break the guarantee
   // §6 exists for. The count must stay at one even now that a second async
   // teardown path (the stream reader) exists.
-  const sites = [...chatSrc.matchAll(/\.abort\s*\(/g)];
+  // v4.24.0: dropTrial() stops the unsaved second answer of "Try once", never a turn. It is the one other place.
+  const drop = extractFunction(chatSrc, 'dropTrial');
+  ok(/trialAbort\.abort\(\)/.test(drop) && !/abortController|sendAbort|state\.abort/.test(drop), 'dropTrial aborts its own controller only');
+  const sites = [...chatSrc.replace(drop, '').matchAll(/\.abort\s*\(/g)];
   ok(sites.length === 1, `§10g still exactly one .abort( call site with streaming landed (found ${sites.length})`);
   const consume = extractFunction(chatSrc, 'consumeChatStream');
   ok(!/abort/i.test(consume), 'the stream consumer mentions abort nowhere — it only ever propagates one');

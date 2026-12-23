@@ -1063,11 +1063,11 @@ section('§7. Availability fields are additive [M7, M21]');
     // with a saved Anthropic key) and `requestedModel` (the model asked for
     // when a fallback rung answers) joined the contract deliberately.
     'cheapestMeasured', 'facts', 'liveListing', 'liveMissing', 'model', 'provider',
-    'recommendedIngest', 'requestedModel', 'source',
+    'requestedModel', 'source', // v4.24.0: `recommendedIngest` left; the one list is GET /api/models
   ].join(',');
   if (after.build) {
     eq(Object.keys(after.build).sort().join(','), BUILD_CONTRACT_KEYS,
-      "★★ `build` carries EXACTLY the nine fields the wire contract names [M21: any tenth reds here, and only here]");
+      "★★ `build` carries EXACTLY the eight fields the wire contract names [M21: any tenth reds here, and only here]");
   }
   eq(JSON.stringify(Object.fromEntries(Object.entries(after.models).map(([k, v]) => [k, typeof v]))), modelsShape,
     '★ `models` is STILL a map of strings — the /old "[object Object]" hazard §3 pins is untouched by any of this');

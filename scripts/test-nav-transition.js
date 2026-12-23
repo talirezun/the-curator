@@ -50,6 +50,7 @@
  *
  * Zero dependencies — node: builtins only.
  */
+import './test-helpers/ask-model-globals.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

@@ -31,7 +31,7 @@ import { tabs } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
-import { statusChip, marker } from '../../shared/status.js';
+import { statusChip } from '../../shared/status.js';
 import { SETTINGS_TABS_ID, checkChipKind } from './model.js';
 
 function esc(s) {
@@ -67,44 +67,6 @@ export function renderTabPanel(tab, bodyHtml) {
 // ═══════════════════════════════════════════════════════════════════════════
 // AI MODEL & KEYS
 // ═══════════════════════════════════════════════════════════════════════════
-
-/**
- * One kit Row per provider (Simple). The row's ONE action opens today's key
- * row in place (Add key / Replace key), which holds Save, Cancel, Disconnect,
- * Test this key and every outcome — so every key task finishes in Simple.
- *   p = { id, name, tagline, connected, keyTail }
- */
-export function providerRowHtml(p) {
-  const x = p || {};
-  const meta = x.connected
-    ? (x.keyTail ? 'Key ····' + x.keyTail + ' · saved on this computer' : 'Key saved on this computer')
-    : (x.tagline || '');
-  return row({
-    title: x.name || x.id || '',
-    meta,
-    // v4.21.0: the state colour table's marks (status.js, HARNESSTAB): ✓ Connected,
-    // ○ Not connected — a provider you do not use is "not yet", never a nag; the
-    // row's one button is its action.
-    status: x.connected ? marker('ready', { word: 'Connected' }) : marker('off', { word: 'Not connected' }),
-    action: { label: x.connected ? 'Replace key' : 'Add key', attrs: { 'data-stg-key': x.id, 'aria-label': (x.connected ? 'Replace the ' : 'Add a ') + (x.name || x.id) + ' key' } },
-  });
-}
-
-/** The providers card in Simple: rows (or a provider's open key row) in one card. */
-export function providersCardHtml(rowsHtml) {
-  return '<div class="stg-card" data-stg-providers>' + (rowsHtml || '') + '</div>';
-}
-
-/**
- * Chat, in one row (Simple and Pro): "Answers on ‹model›" and Chat's quiet-line
- * range. `pick` = the composer's remembered pick on this computer, said.
- */
-export function chatRowHtml(c) {
-  const x = c || {};
-  if (!x.label) return '';
-  const meta = [x.price, x.pick ? 'your pick in Ask: ' + x.pick : 'the same model unless you pick another in Ask'].filter(Boolean).join(' · ');
-  return '<div class="stg-card" data-stg-chat>' + row({ title: 'Answers on ' + x.label, meta }) + '</div>';
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // GENERAL › SYSTEM CHECK

@@ -77,6 +77,7 @@
  * an extractable named function.
  */
 
+import './test-helpers/ask-model-globals.js';
 import * as SAVE_A6 from '../src/public/next/views/chat/save-menu.js';
 import { fmtSize } from '../src/public/next/shared/format.js';
 import './test-helpers/chat-globals.js'; // v4.5.0: the real focusOffBody, visible to lifted chat.js task functions

@@ -193,15 +193,16 @@ ok(modals.every((m) => m.cls),
 // This is deliberately an EQUALITY, not a floor: a sixth modal must come
 // past this suite, and a deleted one must be noticed too.
 // v3.85.0: four — the MCP wizard (mcpw-card) was retired; the panel in block 5 replaced it.
-const EXPECTED_MODAL_COUNT = 4;
+const EXPECTED_MODAL_COUNT = 3;
 ok(modals.length === EXPECTED_MODAL_COUNT,
   `exactly ${EXPECTED_MODAL_COUNT} modal surfaces in /next (got ${modals.length}) — a sixth must be conformed, not merely added`);
 
 // §1c — and they are the five we think they are, by class.
 const classes = modals.map((m) => m.cls).sort();
-const EXPECTED = ['cfd-card', 'chat-browse', 'reader-panel', 'sbw-card'];
+// v4.24.0: chat-browse left with the old model list; the one list opens in the shell's reader panel.
+const EXPECTED = ['cfd-card', 'reader-panel', 'sbw-card'];
 ok(JSON.stringify(classes) === JSON.stringify(EXPECTED),
-  `the four are ${EXPECTED.join(', ')} (got ${classes.join(', ')})`);
+  `the three are ${EXPECTED.join(', ')} (got ${classes.join(', ')})`);
 
 // ── Build a comment-free view of every CSS rule in /next ────────────────
 // Declarations are collected per class token. Deliberately textual: see the
@@ -254,7 +255,7 @@ function declares(cls, prop, valueRe) {
   });
 }
 
-ok(bodiesFor('cfd-card').length > 0 && bodiesFor('chat-browse').length > 0,
+ok(bodiesFor('cfd-card').length > 0 && bodiesFor('sbw-card').length > 0,
   'anti-vacuity: the rule extractor finds real rules for known classes (an extractor returning nothing would pass every check below)');
 ok(bodiesFor('this-class-does-not-exist-anywhere').length === 0,
   'control: …and returns nothing for a class that does not exist — it discriminates');
@@ -366,7 +367,7 @@ section('§3  RADIUS — "Modals 14px", stated three ways in the bundle');
    properties (radius, surface, shadow), and each of those is asserted, with
    the alert's own answers left exactly as they were. A single list with the
    sheets deleted from it would have been the relaxation; this is not that. */
-const CENTERED = ['cfd-card', 'chat-browse'];
+const CENTERED = ['cfd-card'];
 const SHEETS = ['sbw-card'];
 for (const cls of CENTERED) {
   ok(declares(cls, 'border-radius', /var\(\s*--radius-xl\s*\)/),
@@ -409,7 +410,7 @@ section('§4  BACKDROP BLUR — the system scopes it to exactly two places');
 // The confirm dialog and chat-browse omitted it, so the app shipped two
 // visual grades of modal: one frosted, one flat, side by side in the same
 // session.
-const SCRIMS = ['cfd-scrim', 'sbw-scrim', 'chat-browse-scrim', 'reader-scrim'];
+const SCRIMS = ['cfd-scrim', 'sbw-scrim', 'reader-scrim'];
 for (const cls of SCRIMS) {
   ok(declares(cls, 'backdrop-filter', /blur\(\s*6px\s*\)/),
     `.${cls} carries backdrop-filter: blur(6px)`);

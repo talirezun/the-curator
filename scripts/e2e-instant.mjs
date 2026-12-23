@@ -196,7 +196,7 @@ try {
   await call('POST', '/api/config/api-keys/disconnect', { provider: 'gemini' });
   await measure('pressed: API key, in Settings', async () => {
     await press('#rail .rail-btn[data-view="settings"]'); await until('the tab', () => /AI model & keys/.test(document.body.innerText)); await delay(600); await byText('#view-root button, #view-root [role="tab"]', 'AI model & keys'); await press('[data-e2e="AI model & keys"]');
-    await press('[data-stg-key="gemini"]'); await type('#replace-input-gemini', KEY); await arm(); await press('[data-save-key="gemini"]');
+    await press('[data-stg-change="key:gemini"]'); await type('#replace-input-gemini', KEY); await arm(); await press('[data-save-key="gemini"]');
   }, { noPage: true });
   await measure('pressed: New domain, in Your brain', async () => { await press('#dm-new-domain-btn'); await type('#dm-lc-name', 'Garden'); await arm(); await press('#dm-lc-submit'); }, { view: 'domains', noPage: true });
   await measure('pressed: Rename this computer, in Backup', async () => { await press('#syn-cn-rename'); await type('#cn-name-input', 'Garden desk'); await arm(); await press('#cn-save'); }, { view: 'sync', noPage: true });
