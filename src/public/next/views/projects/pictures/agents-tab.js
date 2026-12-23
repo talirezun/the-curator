@@ -13,16 +13,16 @@ import { optionButton } from '../../setup/page.js';
 import { agentsPanel, readsSectionHtml } from '../page.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/** Words of a row that say that the agent does not reach The Curator here at all. */
-const NOT_CONNECTED = /not connected|can’t work|set up later/i;
+/** What it can do here: a set-up agent that is not in use on this project is not "Set up later". */
+const canOf = (r) => { const h = (r.cells && r.cells.here) || { kind: 'off', text: '—' }; return h.fact || h; };
 
 function rowHtml(r, cols) {
   const here = (r.cells && r.cells.here) || { kind: 'off', text: '—' };
-  const conn = NOT_CONNECTED.test(here.text) ? marker('off', { word: 'Not connected', solo: true }) : marker('ready', { word: 'Connected', solo: true });
+  const conn = here.connected === true ? marker('ready', { word: 'Connected', solo: true }) : marker('off', { word: 'Not connected', solo: true });
   const cell = (c) => { const x = (r.cells && r.cells[c.id]) || {}; return '<td data-label="' + esc(c.name) + '">' + (c.here ? (x.live ? inUseNowMark() : esc(x.quiet || 'not yet')) : esc(x.quiet || x.text || '—')) + '</td>'; };
   return '<tr data-harness="' + esc(r.id) + '"' + (r.later ? ' class="is-later"' : '') + '><th scope="row"><span class="pp-ag">' + monoTile(r.mono) + '<span>' + optionButton({ cls: 'pp-ag-n', id: 'prj-agent-' + r.id.replace(/[^A-Za-z0-9_-]/g, '-'), extra: ' data-kit-row-open="harness:' + esc(r.id) + '"', inner: esc(r.name) }) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span></span></th>'
     + '<td data-label="Connected">' + conn + '</td>' + cols.map(cell).join('')
-    + '<td data-label="On this project, here">' + stateDoor(marker(here.kind, { word: here.text }), here.door || null, { word: here.text, about: r.name, id: 'prj-grid-door-' + r.id }) + '</td></tr>';
+    + '<td data-label="On this project, here">' + stateDoor(marker(canOf(r).kind, { word: canOf(r).text }), here.door || null, { word: canOf(r).text, about: r.name, id: 'prj-grid-door-' + r.id }) + '</td></tr>';
 }
 
 /** m = views/memory.js prjAgentsModel(), the same model as the panel's. */
@@ -42,6 +42,6 @@ export function agentsTabHtml(m) {
 export function agentsState(m) {
   const rows = m.grid && Array.isArray(m.grid.rows) ? m.grid.rows : null;
   if (!rows) return null;
-  const can = rows.filter((r) => r.cells && r.cells.here && r.cells.here.kind === 'ready');
+  const can = rows.filter((r) => canOf(r).kind === 'ready');
   return { can, of: rows.length, needs: rows.filter((r) => r.cells && r.cells.here && r.cells.here.kind === 'needs-you').length };
 }

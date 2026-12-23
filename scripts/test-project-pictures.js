@@ -144,6 +144,20 @@ const pageOf = (m, x) => PG.projectPage({ title: 'p', domain: 'work', project: '
   ok(!/role="tab"|pp-/.test(def) && /prj-last-title">Offline queue merged</.test(def), '★ Default keeps its one page, now with the handoff’s headline');
 }
 
+section('§5b an agent that is connected and only has to start');
+{
+  // Seen on the real data: Codex, connected and used on another project, stood as "Not connected", "say continue in it" and "Set up later" in one row.
+  const AT = await import(V + 'pictures/agents-tab.js');
+  const idle = structuredClone(data); const t = idle.tools.find((x) => M.harnessState(x, idle, {}).kind === 'ready'); t.use = { ...t.use, inUse: false, inUseNow: false };
+  const draw = (x, change) => { const g = M.harnessGrid(x, { machineWord: 'Mac', pro: true }); const r = g.rows.find((y) => y.id === t.id); if (change) change(r.cells.here); const h = AT.agentsTabHtml({ grid: g, files: [], skills: [] }); const at = h.indexOf('data-harness="' + t.id); return { r, row: h.slice(at, h.indexOf('</tr>', at)), can: AT.agentsState({ grid: g }).can.some((y) => y.id === t.id) }; };
+  const a = draw(idle);
+  ok(/>Connected</.test(a.row) && /Can continue/.test(a.row) && !/Set up later|Not connected/.test(a.row) && a.can, '★ connected and proven here, not in use on this project: it can continue, and is counted', words(a.row));
+  const b = draw(idle, (h) => { h.fact = { kind: 'off', text: 'Ready to start' }; });
+  ok(/Ready to start/.test(b.row) && !b.can, 'one that only has to start says so, and is not counted', words(b.row));
+  const c = draw(idle, (h) => { h.connected = false; h.fact = null; });
+  ok(/>Not connected</.test(c.row) && /Set up later/.test(c.row), 'one that is not connected still says so', words(c.row));
+}
+
 section('§6 hostile');
 {
   const evil = soloAnswer('day'); evil.tasks[0].title = '<img src=x onerror=1>'; evil.orchestration.agents[1].name = '<script>x</script> · y';

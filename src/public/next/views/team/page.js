@@ -272,7 +272,7 @@ export function brainPageHtml(m) {
   const rowsHtml = (m.rows || []).map(brainRow).join('');
   const sync = rowsHtml ? section('Send and receive', '<div class="tb-card">' + rowsHtml + '</div>') : '';
 
-  const people = peopleHtml(m.people || { state: 'loading' });
+  const people = peopleHtml(m.people || { state: 'loading' }, m.pro === true);
   const conn = connectionHtml(m.connection || {});
 
   // "This connection" is ONE row (V-3 a, picture t6): the token's state, ›
@@ -305,7 +305,7 @@ function projectsHtml(rows) {
     actionHtml: r.join ? setupDoor(r.join.target, { id: 'tb-join-' + r.key, label: r.join.label }) : '' })).join('') + '</div>');
 }
 
-function peopleHtml(p) {
+function peopleHtml(p, pro) {
   if (p.state === 'loading') {
     return '<div class="tb-card tb-sk" aria-busy="true"><span class="visually-hidden">Reading who wrote it…</span>' + skeletonRows(3) + '</div>';
   }
@@ -319,6 +319,21 @@ function peopleHtml(p) {
   // v4.11.2 (screen t6 #10): the empty state is a normal row — icon · words · line.
   if (!rows.length) return '<div class="tb-card"><div class="tb-row tb-people-empty"><span class="tb-row-ic" aria-hidden="true">' + markerShape('off', 14) + '</span><span class="tb-row-text">'
     + '<span class="tb-row-title">No one listed yet</span><span class="tb-row-line">you appear here after your first send</span></span></div></div>' + asOf;
+  // Pro (v4.24.0, back from v4.22.0): a table, so that people can be compared; the list says the same less sends and first sent.
+  if (pro) {
+    const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</th><th scope="col" class="tb-th">Share of pages sent</th>' +
+      '<th scope="col" class="tb-th tb-num">Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +
+      '<th scope="col" class="tb-th tb-th-chev"><span class="visually-hidden">Open</span></th></tr></thead>';
+    const body = rows.map((r) => '<tr class="tb-tr">' +
+      '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
+      '<td class="tb-td tb-num" data-label="Pages sent">' + fmtCount(r.pages) + '</td>' +
+      '<td class="tb-td" data-label="Share of pages sent">' + shareBar(r.share) + '</td>' +
+      '<td class="tb-td tb-num" data-label="Sends">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
+      '<td class="tb-td" data-label="Last sent">' + esc(r.lastText) + '</td>' +
+      '<td class="tb-td" data-label="First sent">' + esc(r.firstText) + '</td>' +
+      '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></td></tr>').join('');
+    return '<div class="tb-card tb-table-wrap"><table class="tb-table tb-people-table" aria-label="Who wrote it">' + head + '<tbody>' + body + '</tbody></table></div>' + asOf;
+  }
   return '<div class="tb-card"><p class="tb-people-key">Pages sent · Share of pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</p>' + rows.map((r) => '<div class="tb-row tb-person">' +
     '<span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span>' +
     '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.display) + '</span>' + (r.since ? '<span class="tb-row-line">' + esc(r.since) + '</span>' : '') + '</span>' +

@@ -50,6 +50,7 @@
 }
 /* v4.11.2 (gate F5): an ⓘ in a column head does not grow the line, so its
    words sit on the same baseline as every other head's. */
+.tb-num { text-align: right; font-variant-numeric: tabular-nums; }
 .tb-th > span { margin-block: -6px; vertical-align: -3px; }
 .tb-th small { display: block; text-transform: none; letter-spacing: 0; font-family: inherit; color: var(--text-3); margin-top: 2px; }
 .tb-th-chev, .tb-td-chev { width: 32px; padding-inline: var(--space-2) var(--space-6); }
@@ -188,6 +189,7 @@
   .tb-td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font: var(--type-body-sm); margin-bottom: 2px; }
   .tb-td-act { text-align: left; }
   .tb-td-chev { display: none !important; }
+  .tb-people-table .tb-td-chev { display: block !important; }
   .tb-row { flex-wrap: wrap; }
   .tb-row-text { flex-basis: calc(100% - 40px); }
   .tb-row-state, .tb-row-act { margin-left: calc(28px + var(--space-6)); }
