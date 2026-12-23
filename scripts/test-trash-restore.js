@@ -525,10 +525,11 @@ try {
     ok('a ready row: kind, name, owner, age + UTC, where, what it held', html.includes('<span class="trash-kind">project</span>')
       && html.includes('deleted 2 hr ago (2026-09-25 16:00 UTC)') && !html.includes('from domains/alpha/state/proj/')
       && html.includes('brief · handoffs from 2 agents · 2 KB in 3 files'), html.slice(0, 900));
-    // v4.23.0: the folder an item goes back to, and the trash folder, are in ONE closed fold, for everyone.
-    const fold = (/<details[^>]*>([^]*?)<\/details>/.exec(html) || [])[0] || '';
-    ok('one closed fold "Folder paths": where each goes back to, and the trash folder', !/<details[^>]* open/.test(fold) && fold.includes('Folder paths')
-      && fold.includes('domains/alpha/state/proj/') && (!data.trashDir || fold.includes('Trash:')) && !html.replace(fold, '').includes('domains/alpha/state/proj/'), fold.slice(0, 900));
+    // v4.23.0: the folder an item goes back to, and the trash folder, end the tab's ⓘ, for everyone; the list says neither.
+    const paths = V.trashPathsHtml(data);
+    ok('Folder paths (the ⓘ): where each goes back to, and the trash folder; not in the list, no fold', paths.includes('Folder paths')
+      && paths.includes('domains/alpha/state/proj/') && (!data.trashDir || paths.includes('Trash:')) && !html.includes('domains/alpha/state/proj/') && !/<details/.test(html), paths.slice(0, 900));
+    ok('Folder paths: nothing while the trash is empty or unread', V.trashPathsHtml(null) === '' && V.trashPathsHtml({ entries: [], trashDir: '/x' }) === '');
     ok('...with a Restore button and the ONE neutral trash row-action, labelled', /data-trash-restore>Restore<\/button>/.test(html)
       && html.includes('class="row-act trash-forever" data-trash-delete aria-label="Delete proj forever"'));
     ok('a taken name: the button says "Restore as main-restored" and the reason is unfolded',

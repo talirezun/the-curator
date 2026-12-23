@@ -124,8 +124,8 @@ section('§2 the page');
   ok(P.lifeOf(null).words === 'End date not known', 'no date from GitHub: not known, and never "no end"');
   // L4 (owner, 2026-12-18): a fine-grained token without an end. GitHub named none: a fact, no warning.
   ok(P.lifeOf(null, Date.now(), false, true).words === 'No end date' && P.lifeOf(null, Date.now(), false, true).pct === null, 'L4: GitHub named no end: "No end date", no bar');
-  const noEnd = P.githubPageHtml([bk({ endsAt: null, noEnd: true, tokenKind: 'fine-grained' })], { pro: true, now: Date.now() });
-  ok(/No end date/.test(noEnd) && /Fine-grained · no end date/.test(noEnd) && !/not known/.test(noEnd), 'L4: the row says it in Simple, and Pro adds it to its line', noEnd);
+  const oneTok = [bk({ endsAt: null, noEnd: true, tokenKind: 'fine-grained' })]; const noEnd = P.githubPageHtml(oneTok, { now: Date.now() }); const noEndFold = P.tokenDetailsHtml(oneTok);
+  ok(/No end date/.test(noEnd) && !/Fine-grained/.test(noEnd) && /Fine-grained · no end date/.test(noEndFold) && /^<details(?![^>]* open)/.test(noEndFold) && !/not known/.test(noEnd), 'L4: the row says it, and the kind is in the closed fold "GitHub token details"', noEnd + noEndFold);
   ok(/End date not known/.test(P.githubPageHtml([bk({ endsAt: null })], { now: Date.now() })), 'L4 control: without GitHub\'s answer it stays "not known"');
   const unusedNoEnd = P.githubPageHtml([code({ repos: [], state: 'unused', endsAt: null, noEnd: true, named: ['ana-demo/curator'] })], { now: Date.now() });
   ok(/No end date/.test(unusedNoEnd), 'L4: also on a row that nothing here uses yet (the owner saw none there)', unusedNoEnd);

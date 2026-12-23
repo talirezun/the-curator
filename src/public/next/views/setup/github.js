@@ -151,6 +151,12 @@ export const ADD_CODE_ROW = 'code';
 export const CODE_LEAD = 'For your code, a read-only token lets The Curator read project documents there and see when a change is merged.';
 const ADD_CODE = 'Add a token for your code';
 
+/** Each saved token's figures, in one fold on the page's last line. Pure. */
+export function tokenDetailsHtml(rows, o) {
+  const x = { now: Date.now(), ...(o || {}) };
+  return techHtml((Array.isArray(rows) ? rows : []).filter((r) => r.saved).map((r) => '<p class="su-gh-pro">' + esc(rowName(r) + ': ' + factsOf(r, x)) + '</p>').join(''), 'GitHub token details');
+}
+
 /** The rows, and the way to add the first token for code. At most one primary button: the first token that stopped. Pure. */
 export function githubPageHtml(rows, o) {
   const x = { now: Date.now(), ...(o || {}) };
@@ -160,6 +166,6 @@ export function githubPageHtml(rows, o) {
   const add = list.some((r) => r.kind === 'code') ? '' : '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: ADD_CODE, asks: true, id: 'su-gh-add-code',
     attrs: { 'data-su-act': 'target', 'data-su-target': JSON.stringify({ section: 'github', item: null, flow: 'github-token', step: 1, args: { row: ADD_CODE_ROW } }) } }) + '</p>';
   return '<ul class="su-gh" aria-label="Your GitHub tokens on this computer">' + list.map((r) => rowHtml(r, { ...x, primary: r === first })).join('') + '</ul>' +
-    techHtml(list.filter((r) => r.saved).map((r) => '<p class="su-gh-pro">' + esc(rowName(r) + ': ' + factsOf(r, x)) + '</p>').join(''), 'GitHub token details') + add +
+    add +
     '<p class="su-gh-here">' + icon('computer', { size: 16 }) + '<span>Tokens stay on this computer. Your other computers have their own.</span></p>';
 }

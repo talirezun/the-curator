@@ -50,18 +50,21 @@ const TAB_EXPLAINERS = Object.freeze({
   trash: 'settings.trash',
 });
 
+/** An ⓘ whose panel ends in facts of THIS computer (the install, the trash's folders): one press, no line on the page. `more` is trusted HTML. */
+export const markWith = (mark, more) => (mark && more ? { btn: mark.btn, panel: mark.panel.replace(/<\/div>$/, () => more + '</div>') } : mark);
+
 /**
  * The header (v4.21.0, owner-approved redesign): the title, ONE status
  * sentence, the tab's ⓘ beside the title (its "How this works", opened in
  * place under the sentence), the tab strip. No kicker (it said "Settings"
  * above "Settings"), no lede line under the tabs (the tab's name says it),
  * no figure strip (every figure is on a row below). No header action.
- *   m = { sentence, items, tab }
+ *   m = { sentence, items, tab, more } — `more`: the facts that end the ⓘ's panel
  */
 export function renderSettingsHeader(m) {
   const x = m || {};
   const key = TAB_EXPLAINERS[x.tab];
-  const mark = key ? explainerMark('stg-why-' + x.tab, key) : null;
+  const mark = key ? markWith(explainerMark('stg-why-' + x.tab, key), x.more) : null;
   return '<div class="stg-head">' + objectPage({
     title: 'Settings',
     titleInfo: mark ? mark.btn : '',

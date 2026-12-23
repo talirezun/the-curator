@@ -152,6 +152,8 @@ section('§5 the markup: kit parts only; the header in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const items = M.settingsTabItems({ trashCount: 2 });
+  const more = P.renderSettingsHeader({ sentence: 'S.', items, tab: 'trash', more: '<p id="m">C:\\a$&b</p>' });
+  ok(/<p id="m">C:\\a\$&b<\/p><\/div>/.test(more) && !/id="m"/.test(P.renderSettingsHeader({ sentence: 'S.', items, tab: 'trash' })), 'facts of this computer end the ⓘ\'s panel, a "$&" in a folder name kept as it is', more.slice(-300));
   const simple = P.renderSettingsHeader({ pro: false, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   const pro = P.renderSettingsHeader({ pro: true, sentence: 'S.', items, tab: 'providers', strip: '<div id="strip">tiles</div>' });
   // v4.21.0 (owner-approved redesign): no kicker — it said "Settings" above "Settings".

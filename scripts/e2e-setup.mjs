@@ -728,9 +728,11 @@ try {
     await until('the new name on Setup’s page', () => !document.getElementById('cn-name-input') && /Greenhouse desk/.test(document.querySelector('#setup-dock .su-net').innerText), null, 15000).catch(() => null);
     const rn = await page.evaluate(async () => ({ box: document.querySelector('#setup-dock .su-net').innerText.replace(/\s+/g, ' ').slice(0, 80), server: (await (await fetch('/api/computers')).json()).thisComputer.name, focus: document.activeElement.id }));
     step('…saved: the server and the page both say it, focus back on Rename', rn.server === 'Greenhouse desk' && /Greenhouse desk/.test(rn.box) && rn.focus === 'su-rename-computer', JSON.stringify(rn));
-    // Token details.
+    // GitHub token details.
     const g0 = await seen();
     step('GitHub access: ONE closed fold "GitHub token details"; no end date, account or kind on the page', g0.folds.filter((f) => /^GitHub token details/.test(f)).length === 1 && !/Fine-grained|no end date|\baccount [a-z]/.test(g0.text), JSON.stringify(g0.folds));
+    // The toast of the saved name lies over the page's last line for its few seconds, as over anything there.
+    await until('the toast to leave', () => ![...document.querySelectorAll('.cur-toast')].some((t) => t.getClientRects().length), null, 20000).catch(() => null);
     await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^GitHub token details/.test(x.textContent.trim())); s.id = 'e2e-token-fold'; });
     if (await tryPress('its fold opens with one press', '#e2e-token-fold')) {
       await delay(300);

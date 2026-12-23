@@ -43,6 +43,9 @@ export function titleHtml(title, door, row, hidden, menu, sub) {
 /** The one door to the page a row belongs to. */
 export const doorHtml = (door, row) => button({ kind: 'secondary', size: 'sm', label: door + ' ›', id: 'su-open-page', attrs: { 'data-su-act': 'open-page', 'data-su-value': row } }).replace(' ›</span>', ' <span aria-hidden="true">›</span></span>');
 
+/** A page's last line: its door (narrow; wide has it beside the name) and its technical details, so the fold adds no line of its own. */
+export const endHtml = (door, row, tech) => (!door && !tech ? '' : '<div class="su-end">' + (door ? '<p class="su-acts">' + doorHtml(door, row) + '</p>' : '') + (tech || '') + '</div>');
+
 // ── A branch's parts ─────────────────────────────────────────────────────
 const RANK = { error: 0, 'needs-you': 1, update: 2, off: 3, waiting: 3, unknown: 4, info: 5, ready: 6 };
 const worst = (rows) => rows.slice().sort((a, b) => (RANK[a.kind || 'info'] ?? 5) - (RANK[b.kind || 'info'] ?? 5))[0];
@@ -121,20 +124,20 @@ const reading = '<p class="su-card-s" aria-busy="true">Reading…</p>';
 const needHtml = (x) => (x.need ? needCardHtml(x.need, { flowHtml: x.open === x.need.key ? x.flowHtml : undefined, flow: x.flow }) : '');
 const unread = (dm) => (dm.gone || dm.error ? liveLine('su-refusal', esc(dm.words || 'This could not be read just now.'), 'alert', ' data-never-pro') : '');
 
-/** The precise words of the parts above, in one fold. */
-const techLines = (dm) => techHtml(((dm && dm.tech) || []).map((t) => '<p class="su-pro-detail">' + esc(t) + '</p>').join(''));
+/** The precise words of a page's parts, in one fold: it stands on the page's last line, beside its door (endHtml). */
+export const techLines = (dm) => techHtml(((dm && dm.tech) || []).map((t) => '<p class="su-pro-detail">' + esc(t) + '</p>').join(''));
 
 export function projectHtml(line, item, x) {
   const parts = !x.dm ? reading : unread(x.dm) || partsHtml(projectParts(x.dm, line, item));
   const opt = Array.isArray(x.optional) && x.optional.length ? '<div class="su-parts su-parts-own">' + x.optional.map(openPartHtml).join('') + '</div>' : '';
   // v4.21.1 (P1): its own changes to commit or push, the last step; not while a pressed need is open (F63).
   const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, item ? 'su-card-commit' : 'su-card-2') : '';
-  return needHtml(x) + parts + techLines(x.dm) + opt + stepHtml(item, x) + commit;
+  return needHtml(x) + parts + opt + stepHtml(item, x) + commit;
 }
 
 export function agentHtml(line, item, x) {
   if (!item && line.manual && !x.need) return manualCardHtml(line, { os: x.os }) + hideButtonHtml(line);
-  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item, line)) + techLines(x.dm);
+  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(agentParts(x.dm, item, line));
   const has = x.agent || {};
   // v4.22.0 (C1 F1, F4): what the person does next until it first asks; an old entry of ours in another file of its settings.
   const tryIt = !item && line.markKind === 'waiting' && has.tryIt ? '<p class="su-card-s" data-never-pro>' + esc(has.tryIt.text + ' This turns ✓ by itself when it first asks.') + '</p>' : '';
@@ -189,5 +192,5 @@ export function flowHtml(id, html, back) {
 /** The whole panel, wide: one head, the blocks, the page. `x` = { checking, tree, title, door, row, bodyHtml, done, held, hideTitle }. */
 export function widePanelHtml(m, x) {
   return '<div class="su-panel su-w" data-su-form="wide">' + levelHead(m, { checking: x.checking, wide: true }) + (x.tree ? '<div class="su-side">' + x.tree + '</div>' : '') +
-    '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu, x.sub) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + '</div></section></div>';
+    '<section class="su-d su-scroll" aria-labelledby="su-dh"><div class="su-dw su-body">' + titleHtml(x.title, x.door, x.row, x.hideTitle, x.menu, x.sub) + heldHtml(x.held) + doneLinesHtml(x.done) + x.bodyHtml + endHtml('', '', x.tech) + '</div></section></div>';
 }

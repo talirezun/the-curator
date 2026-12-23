@@ -302,10 +302,13 @@ try {
   await delay(300);
   step('…and shut again the page is as short as before', Math.abs(await page.evaluate(() => document.querySelector('[data-stg-panel]').getBoundingClientRect().height) - closedH) < 3, closedH);
   await pressTab('trash');
-  await press('[data-stg-panel="trash"] details.cur-fold > summary');
-  await delay(200);
-  step('Trash › its fold holds the folder paths, one press', await page.evaluate(() => { const d = document.querySelector('[data-stg-panel="trash"] details.cur-fold'); return d.open && /[~\/]/.test(d.innerText) && /Folder paths/.test(d.innerText); }));
-  await shot('trash-fold-open-1440-dark');
+  const pathsSeen = () => page.evaluate(() => { const d = document.querySelector('.stg-head .trash-folder'); return !!d && d.getClientRects().length > 0 && /Folder paths/.test(d.innerText) && /domains\//.test(d.innerText); });
+  step('Trash: no folder path on the page', !(await pathsSeen()) && !/domains\//.test(await page.evaluate(() => document.querySelector('[data-stg-panel="trash"]').innerText)));
+  await press('#stg-why-trash-btn');
+  await delay(300);
+  step('…one press on its ⓘ says the trash folder and where each thing goes back to', await pathsSeen());
+  await shot('trash-info-open-1440-dark');
+  await press('#stg-why-trash-btn');
 
   // owner decision 2026-12-08: a STRONGER answer model carries no light note (the composer's remembered pick)
   {

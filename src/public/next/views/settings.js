@@ -151,7 +151,7 @@ import { row as kitRow } from '../shared/row.js';
 // in a DOM-free module so scripts/test-trash-restore.js imports the real
 // builders; this file owns the state, the three requests and the listeners.
 import {
-  trashSectionHtml, trashDeleteConfirmMatches, trashDeleteBody, trashRestorePlan,
+  trashSectionHtml, trashPathsHtml, trashDeleteConfirmMatches, trashDeleteBody, trashRestorePlan,
   trashRestoreBody, trashRestoreOutcomeText, trashDeleteOutcomeText,
 } from './trash-list.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
@@ -253,7 +253,7 @@ import {
 } from './settings/model.js';
 import {
   renderSettingsHeader, renderTabPanel, providerRowHtml, providersCardHtml,
-  chatRowHtml, checksTableHtml,
+  chatRowHtml, checksTableHtml, markWith,
 } from './settings/page.js';
 import { wireTabs, segmented } from '../shared/tabs.js';
 import { statusChip, marker } from '../shared/status.js';
@@ -2140,7 +2140,7 @@ function renderMain(token, force) {
   else body = renderFolderTab();
 
   const html =
-    renderSettingsHeader({ sentence: settingsSentence(), items: settingsTabItemsNow(), tab }) +
+    renderSettingsHeader({ sentence: settingsSentence(), items: settingsTabItemsNow(), tab, more: tab === 'trash' ? trashPathsHtml(state.trash) : '' }) +
     // ── THE SECTION BODY IS ITS OWN ELEMENT ─────────────────────────────────
     // A bare `display: block` wrapper (views/settings.css), so it changes
     // nothing about layout: the header keeps its own 22px bottom margin and
@@ -2924,7 +2924,7 @@ function renderGeneral() {
   // the one button (owner, 2026-12-20).
   const mk = !u.waiting ? (UPDATE_MARK[u.kind] ? marker(UPDATE_MARK[u.kind][0], { word: UPDATE_MARK[u.kind][1] }) : marker('off', { word: 'Not checked' })) : '';
   // This install's facts (kind, version on disk and running, where updates come from) end the ⓘ's panel: one press, no check to run first.
-  const recovery = { btn: mark.btn, panel: u.facts ? mark.panel.replace(/<\/div>$/, '<p class="stg-sentence" data-stg-install-facts>' + escapeHtml(u.facts) + '</p></div>') : mark.panel };
+  const recovery = markWith(mark, u.facts ? '<p class="stg-sentence" data-stg-install-facts>' + escapeHtml(u.facts) + '</p>' : '');
   const checkBtn = u.waiting ? '' :
     '<button type="button" class="btn btn-secondary btn-xs" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
       (state.updateChecking ? 'Checking…' : 'Check for updates') + '</button>';

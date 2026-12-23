@@ -30,7 +30,6 @@
 //   opens a card that says it cannot be undone and asks for the entry's name
 //   typed exactly. Red appears only on that card's button.
 
-import { renderFoldRow } from '../shared/section.js';
 import { formatAge } from '../shared/age.js';
 import { fmtSize } from '../shared/format.js';
 // v3.99.2: an error sentence the host made with net.js's plainError carries its
@@ -244,17 +243,18 @@ export function trashSectionHtml(ts, opts = {}) {
     '<ul class="trash-list" aria-label="' + escapeHtml(plural(entries.length, 'item', 'items') + ' in the trash') + '">' +
       entries.map((e) => trashRowHtml(e, { ...opts, action: t.action })).join('') +
     '</ul>' +
-    syncLine +
-    folderPathsHtml(t.data.trashDir, entries);
+    syncLine;
 }
 
-/** Where the trash is and where each item goes back to: precise text, in a fold. */
-function folderPathsHtml(trashDir, entries) {
-  const back = entries.filter((e) => e.restoreTo);
-  if (!trashDir && !back.length) return '';
-  return renderFoldRow({ label: 'Folder paths', hostClass: 'trash-folder', bodyHtml:
+/** Where the trash is and where each item goes back to: precise text, for the page's ⓘ (views/settings.js). '' while it is empty or unread. */
+export function trashPathsHtml(data) {
+  const { trashDir, entries } = data || {};
+  const list = Array.isArray(entries) ? entries : [];
+  if (!list.length) return '';
+  const back = list.filter((e) => e.restoreTo);
+  return '<div class="trash-folder"><b>Folder paths</b>' +
     (trashDir ? '<div>Trash: <code class="mono">' + escapeHtml(trashDir) + '</code></div>' : '') +
-    back.map((e) => '<div>' + escapeHtml((e.name || e.id) + ' → ') + '<code class="mono">' + escapeHtml(e.restoreTo) + '</code></div>').join('') });
+    back.map((e) => '<div>' + escapeHtml((e.name || e.id) + ' → ') + '<code class="mono">' + escapeHtml(e.restoreTo) + '</code></div>').join('') + '</div>';
 }
 
 /** The outcome sentence after a restore, from the SERVER's answer. */
