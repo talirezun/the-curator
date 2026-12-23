@@ -1,6 +1,7 @@
-import { serverLine } from './brain/shell-keys.js';   // before dotenv: an AI key inherited from the shell is not one the person gave the app
+import './brain/drop-shell-keys.js';   // before dotenv: an AI key inherited from the shell is not one the person gave the app
 import 'dotenv/config';
 import express from 'express';
+import { serverLine } from './brain/shell-keys.js';
 import path from 'path';
 import { readFileSync, chmodSync, existsSync, openSync, mkdirSync } from 'fs';
 import { fileURLToPath } from 'url';

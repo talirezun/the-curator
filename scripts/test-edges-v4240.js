@@ -94,7 +94,7 @@ try {
   }
   {
     const file = path.join(TMP, 'app.env'); writeFileSync(file, `ANTHROPIC_API_KEY=${KEY}\n`);
-    const probe = (e) => { const r = spawnSync(process.execPath, ['--input-type=module', '-e', "await import('./src/brain/shell-keys.js'); await import('dotenv/config'); const { getEffectiveKey } = await import('./src/brain/config.js'); process.stdout.write(JSON.stringify(['gemini','anthropic','openrouter'].map((p) => getEffectiveKey(p))));"], { cwd: ROOT, env: env(e), encoding: 'utf8' }); return { keys: r.stdout, err: r.stderr }; };
+    const probe = (e) => { const r = spawnSync(process.execPath, ['--input-type=module', '-e', "await import('./src/brain/drop-shell-keys.js'); await import('dotenv/config'); const { getEffectiveKey } = await import('./src/brain/config.js'); process.stdout.write(JSON.stringify(['gemini','anthropic','openrouter'].map((p) => getEffectiveKey(p))));"], { cwd: ROOT, env: env(e), encoding: 'utf8' }); return { keys: r.stdout, err: r.stderr }; };
     const three = { GEMINI_API_KEY: 'a', ANTHROPIC_API_KEY: 'b', OPENROUTER_API_KEY: 'c' };
     ok(probe(three).keys === '[null,null,null]', 'all three providers', probe(three));
     ok(probe({ ANTHROPIC_API_KEY: 'shell', DOTENV_CONFIG_PATH: file }).keys === JSON.stringify([null, KEY, null]), 'the .env file still works, and its key wins over the shell’s');
@@ -109,7 +109,7 @@ try {
     const mcpSays = noKeyWords ? noKeyWords(new Error('No LLM API key found. Add one in Settings, or .env.'), W.mcpWhy(['ANTHROPIC_API_KEY'])) : '';
     ok(/ANTHROPIC_API_KEY of the program that started this server is not used/.test(mcpSays) && !/\.env/.test(mcpSays), '★ an agent that asks for a paid check hears the same reason', mcpSays);
     const src = readFileSync(path.join(ROOT, 'src/server.js'), 'utf8');
-    ok(/^import [^\n]*'\.\/brain\/shell-keys\.js';[^\n]*\nimport 'dotenv\/config';/.test(src), 'the server drops them before it reads .env');
+    ok(/^import [^\n]*'\.\/brain\/drop-shell-keys\.js';[^\n]*\nimport 'dotenv\/config';/.test(src), 'the server drops them before it reads .env');
 
     const m = start([path.join(ROOT, 'mcp/server.js'), '--domains-path', DOMAINS], { cwd: ROOT, env: env({ GEMINI_API_KEY: KEY }) });
     m.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }) + '\n');

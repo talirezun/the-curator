@@ -9,9 +9,11 @@
  * agent harness that started the MCP server was taken for one of them, and
  * paid calls ran on it.
  *
- * Imported FIRST by the two programs that can make a paid call (src/server.js,
- * before `dotenv/config`; mcp/server.js), and it acts when it is evaluated:
- * the inherited keys are taken out of THIS process's environment, so a value
+ * drop-shell-keys.js does it, imported FIRST by the two programs that can make a
+ * paid call (src/server.js, before `dotenv/config`; mcp/server.js). This file
+ * only holds the rule and the words, so importing it changes nothing.
+ *
+ * The inherited keys are taken out of THIS process's environment, so a value
  * found there afterwards came from `.env`. The shell itself is untouched, and
  * so are Windows' user variables, which reach the installed app the same way.
  * The two programs say on stderr what was left alone, never a value, and where
@@ -37,18 +39,17 @@ export function dropShellKeys(env = process.env) {
   env.CURATOR_SHELL_KEYS_LEFT = found.join(',');
   return found;
 }
-const left = Object.freeze(dropShellKeys());
-/** The variables left alone in this process. */
-export const shellKeysLeft = () => left;
+/** The variables left alone by this program ([] where nothing was dropped, such as a script). */
+export const shellKeysLeft = (env = process.env) => PROVIDER_KEY_VARS.filter((k) => String(env.CURATOR_SHELL_KEYS_LEFT || '').split(',').includes(k));
 
 const list = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 /** For the card that asks for a key: why, in plain words, or '' when no key was left alone. The caller knows that none is set. Pure. */
-export function shellKeyWhy(names = left, platform = process.platform) {
+export function shellKeyWhy(names = shellKeysLeft(), platform = process.platform) {
   if (!names.length) return '';
   const many = names.length > 1;
   return `Your ${list(names.map((k) => NAMES[k]))} ${many ? 'keys are' : 'key is'} set only in ${platform === 'win32' ? 'Windows’ user variables' : 'your terminal'}, and The Curator no longer reads ${many ? 'them' : 'it'} there. Add ${many ? 'them' : 'it'} here once.`;
 }
 /** For the app's own output: one line, or ''. */
-export const serverLine = (names = left) => (names.length ? `[The Curator] ${list(names)} from your shell ${names.length > 1 ? 'are' : 'is'} not used. Add a key in Settings › AI model & keys, or in the .env file beside the app.` : '');
+export const serverLine = (names = shellKeysLeft()) => (names.length ? `[The Curator] ${list(names)} from your shell ${names.length > 1 ? 'are' : 'is'} not used. Add a key in Settings › AI model & keys, or in the .env file beside the app.` : '');
 /** For the MCP server: the program that started it handed the key on, and `.env` is never read there. */
-export const mcpWhy = (names = left) => (names.length ? `${list(names)} of the program that started this server ${names.length > 1 ? 'are' : 'is'} not used. The key belongs in The Curator: Settings › AI model & keys.` : '');
+export const mcpWhy = (names = shellKeysLeft()) => (names.length ? `${list(names)} of the program that started this server ${names.length > 1 ? 'are' : 'is'} not used. The key belongs in The Curator: Settings › AI model & keys.` : '');
