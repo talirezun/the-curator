@@ -222,7 +222,7 @@ section('§1 the tabs and the opening tab by state (B-1)');
   // The badges.
   const h = paint({ choices: 3 });
   const tab = (id) => (new RegExp('<button[^>]*data-kit-tab="' + id + '"[^>]*>[\\s\\S]*?</button>').exec(h) || [''])[0];
-  ok(/kit-tab-count">3</.test(tab('pages')), 'Pages carries its page count');
+  ok(/kit-tab-state">3 pages</.test(tab('pages')), 'Pages says its page count');
   ok(/kit-count-need[\s\S]*>3</.test(tab('health')), 'Health carries ◆ 3 when choices wait');
   ok(!/kit-count/.test((/<button[^>]*data-kit-tab="health"[^>]*>[\s\S]*?<\/button>/.exec(paint({ choices: 0 })) || [''])[0]), 'no badge when no choice waits');
 }
@@ -309,10 +309,10 @@ function unitFaults(text) {
   for (const table of [false, true]) {
     const h = paint({ sbList: CONNS, projects: [{ project: 'site' }, { project: 'book' }], choices: 3 }, table);
     const head = (/<div class="dmp-head"[\s\S]*?<div class="dmp-tabs">/.exec(h) || [''])[0];
-    const status = words((/<p class="kit-op-status">[\s\S]*?<\/p>/.exec(head) || [''])[0]);
+    const status = [...h.matchAll(/<span class="kit-tab-state">([\s\S]*?)<\/span>/g)].map((m) => words(m[1])).join(' · ');
     const goes = words((/<div class="dmp-goes"[\s\S]*?<\/div>/.exec(head) || [''])[0]);
-    ok(unitFaults(status).length === 0 && /3 pages from 1 source · last added 2 days ago/.test(status) && /3 choices wait/.test(status),
-      (table ? 'Table' : 'Rows') + ': the state line says every figure with its unit', status + ' | ' + unitFaults(status).join(', '));
+    ok(unitFaults(status).length === 0 && /Last source 2 days ago · 3 pages · 3 choices wait/.test(status),
+      (table ? 'Table' : 'Rows') + ': the tabs\' states say every figure with its unit', status + ' | ' + unitFaults(status).join(', '));
     ok(unitFaults(goes).length === 0, (table ? 'Table' : 'Rows') + ': the Goes to line says every figure with its unit', goes + ' | ' + unitFaults(goes).join(', '));
     const pic = (/<section class="dmp-picture"[\s\S]*?<\/section>/.exec(h) || [''])[0];
     const visible = words(pic.replace(/<figcaption[\s\S]*?<\/figcaption>/g, ''));

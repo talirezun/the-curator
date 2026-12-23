@@ -32,9 +32,9 @@ export const HOSTED_PANEL_IDS = Object.freeze({ add: 'dm-sources-fold', shared: 
 
 /** The three tabs, in order (B-1). */
 export const DOMAIN_TABS = Object.freeze([
-  { id: 'add', label: 'Add' },
-  { id: 'pages', label: 'Pages' },
-  { id: 'health', label: 'Health' },
+  { id: 'add', icon: 'plus', label: 'Add' },
+  { id: 'pages', icon: 'page', label: 'Pages' },
+  { id: 'health', icon: 'repair', label: 'Health' },
 ]);
 export const DOMAIN_TAB_IDS = Object.freeze(DOMAIN_TABS.map((t) => t.id));
 
@@ -56,21 +56,33 @@ const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
  *   readonly   a `shared-*` mirror: no Add tab (ingest refuses a mirror).
  *   counts     { pages, choices } — `choices` is Health's "choices waiting"
  *              (views/domains.js healthCountFor; null = not known → no badge;
- *              0 → no badge). Pages carries its page count; Health carries
- *              ◆ N as `need` (page.js draws it as the amber count).
+ *              0 → no badge). `lastAdded`: the last ingest's day, `checks`:
+ *              "8 checks, 7 clear" when this page holds the report, `mark`:
+ *              healthMark()'s answer, said when it does not.
+ *   v4.24.0: each tab says under its name what is there now, so the figures
+ *   stand once (they were in the line under the title too).
  */
-export function domainTabItems(o) {
+export function domainTabItems(o, now = Date.now()) {
   const opts = o || {};
   const counts = opts.counts || {};
   const out = [];
   for (const t of DOMAIN_TABS) {
     if (t.id === 'add' && opts.readonly) continue;
-    const item = { id: t.id, label: t.label };
+    const item = { id: t.id, icon: t.icon, label: t.label, state: '' };
     if (HOSTED_PANEL_IDS[t.id]) item.panelId = HOSTED_PANEL_IDS[t.id];
-    if (t.id === 'pages' && whole(counts.pages) !== null) item.count = counts.pages;
-    if (t.id === 'health' && whole(counts.choices) !== null && counts.choices > 0) {
-      // Audit F4: a snoozed Health need is a plain count (grey), never ◆.
-      if (counts.choicesSnoozed === true) item.count = counts.choices; else item.need = counts.choices;
+    if (t.id === 'add') {
+      const age = counts.lastAdded ? dayAge(counts.lastAdded, now) : null;
+      item.state = age ? 'Last source ' + age : counts.pages === 0 ? 'No source yet' : '';
+    }
+    if (t.id === 'pages' && whole(counts.pages) !== null) item.state = counts.pages === 0 ? 'No pages yet' : fmtPages(counts.pages);
+    if (t.id === 'health') {
+      const mark = counts.mark || {};
+      item.state = mark.snoozed || !counts.checks ? String(mark.word || '').replace(/^Health not/, 'Not') : counts.checks;
+      if (whole(counts.choices) !== null && counts.choices > 0) {
+        // Audit F4: a snoozed Health need is a plain count (grey), never ◆.
+        if (counts.choicesSnoozed === true) item.count = counts.choices;
+        else { item.need = counts.choices; item.needWord = counts.choices === 1 ? 'choice waits' : 'choices wait'; }
+      }
     }
     out.push(item);
   }
@@ -105,32 +117,21 @@ export function dayAge(dateStr, now = Date.now()) {
 }
 
 /**
- * THE STATE LINE (y1): "312 pages from 53 sources · last added 2 days ago".
- * Every figure says its unit (F1). The health state is NOT in these words:
- * it is the marker beside them (healthMark), from the same count the Health
- * tab uses.
- *   pages      the domain's page count (every .md under wiki/), null = unknown
- *   sources    summaries — one summary page is written per source read
- *   lastAdded  the last ingest date ('YYYY-MM-DD' or ISO), or null
- *   mirror     a read-only Shared Brain mirror: never "last added"
+ * THE LINE UNDER THE TITLE: only what no tab says. The pages, the last source
+ * and Health stand under their tabs (domainTabItems, v4.24.0).
+ *   pages   the domain's page count, null = unknown
+ *   mirror  a read-only Shared Brain mirror
  */
-export function domainStateLine(o, now = Date.now()) {
+export function domainStateLine(o) {
   const d = o || {};
   const pages = num(d.pages);
   if (pages === null) return 'Reading this domain…';
-  if (pages === 0) return d.mirror ? 'No pages yet · a read-only copy of a Shared Brain' : 'No pages yet · add a source to start';
-  const src = num(d.sources);
-  const parts = [fmtPages(pages) + (src && src > 0 ? ' from ' + plural(src, 'source', 'sources') : '')];
-  if (d.mirror) parts.push('a read-only copy of a Shared Brain');
-  else {
-    const age = d.lastAdded ? dayAge(d.lastAdded, now) : null;
-    if (age) parts.push('last added ' + age);
-  }
-  return parts.join(' · ');
+  if (d.mirror) return pages === 0 ? 'No pages yet · a read-only copy of a Shared Brain' : 'A read-only copy of a Shared Brain';
+  return pages === 0 ? 'No pages yet · add a source to start' : '';
 }
 
 /**
- * The health marker beside the state line, from the SAME number the Health
+ * What Health says when the report is not in hand, from the SAME number the Health
  * tab carries (healthCountFor → "choices waiting"; fix round A, audit M2):
  *   n > 0             ◆ needs-you  "3 choices wait" / "1 choice waits"
  *   n = 0, free > 0   ○ off        "2 free repairs" — never ◆, never Healthy

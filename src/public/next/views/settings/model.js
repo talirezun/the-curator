@@ -34,10 +34,10 @@ export const SETTINGS_TABS_ID = 'stt';
  *  person returns to it), and `views/settings.js` SETTINGS_SECTIONS is built
  *  from it, so `SETTINGS_SECTIONS[0]` still decides the landing tab. */
 export const SETTINGS_TABS = Object.freeze([
-  Object.freeze({ id: 'general', label: 'General', hint: 'Updates, appearance, system check' }),
-  Object.freeze({ id: 'providers', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
-  Object.freeze({ id: 'storage', label: 'Knowledge folder', hint: 'Where your domains live, GitHub token' }),
-  Object.freeze({ id: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
+  Object.freeze({ id: 'general', icon: 'gear', label: 'General', hint: 'Updates, appearance, system check' }),
+  Object.freeze({ id: 'providers', icon: 'spark', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
+  Object.freeze({ id: 'storage', icon: 'folder', label: 'Knowledge folder', hint: 'Where your domains live, GitHub token' }),
+  Object.freeze({ id: 'trash', icon: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
 ]);
 export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
 
@@ -99,7 +99,7 @@ export function landingTab(asked, remembered) {
 export function settingsTabItems(o) {
   const opts = o || {};
   return SETTINGS_TABS.map((t) => {
-    const item = { id: t.id, label: t.label };
+    const item = { id: t.id, icon: t.icon, label: t.label };
     if (t.id === 'trash' && Number.isInteger(opts.trashCount) && opts.trashCount > 0) item.count = opts.trashCount;
     return item;
   });

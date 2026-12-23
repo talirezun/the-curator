@@ -53,6 +53,7 @@ class Node {
   }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   addEventListener(t, fn) { (this._listeners[t] = this._listeners[t] || []).push(fn); }
+  set innerHTML(html) { this.children = parse(html).children; for (const c of this.children) { c.parent = this; const own = (n) => { n.doc = this.doc; n.children.forEach(own); }; own(c); } }
   removeEventListener(t, fn) { this._listeners[t] = (this._listeners[t] || []).filter((f) => f !== fn); }
   focus() { this.doc.activeElement = this; }
   dispatch(type, init = {}) {

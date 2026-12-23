@@ -33,11 +33,12 @@ function motionState(section) {
   return section.__rowMotion;
 }
 
-function reducedMotion() {
+/** Reduced motion, a duration token in ms, a curve token: read by every part that moves with the Web Animations API (shared/tabs.js too). */
+export function reducedMotion() {
   try { return !!window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
 
-function tokenMs(name, fallback) {
+export function tokenMs(name, fallback) {
   try {
     const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const n = parseFloat(raw);
@@ -46,8 +47,8 @@ function tokenMs(name, fallback) {
   } catch { return fallback; }
 }
 
-function tokenEase() {
-  try { return getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out'; }
+export function tokenEase(name) {
+  try { return getComputedStyle(document.documentElement).getPropertyValue(name || '--ease-out').trim() || 'ease-out'; }
   catch { return 'ease-out'; }
 }
 
