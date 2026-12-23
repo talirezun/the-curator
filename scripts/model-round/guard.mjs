@@ -8,8 +8,10 @@
 //
 // After the reply the dearer of two figures counts: its tokens at our prices, and what the provider
 // itself says it cost. A call the provider refused (a 4xx answer) cost nothing. A line that broke
-// counts in full. THREE THINGS END THE ROUND AT ONCE, for every model: a reply that does not say what
-// it used, a price nobody knows, and a reply dearer than was possible (then our figures are wrong).
+// counts in full. A reply that does not say what it used counts in full too, and ends THAT MODEL for the whole
+// round, on the disk: it is "not measured" (two such models one after the other end the round, model-test-round.mjs).
+// TWO THINGS END THE ROUND AT ONCE, for every model: a price nobody knows, and a reply dearer than was
+// possible (then our figures are wrong).
 //
 // THE LEDGER IS A FILE at one fixed place (LEDGER_DIR, from the user account, not from $HOME). A line
 // stands in it, on the disk, BEFORE a call is sent, and a second one after it. A round that starts
@@ -30,7 +32,7 @@ export class RoundLimit extends Error {
 }
 
 const amount = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-const empty = () => ({ spent: 0, byModel: new Map(), over: new Map(), calls: 0, notes: [], torn: false });
+const empty = () => ({ spent: 0, byModel: new Map(), over: new Map(), calls: 0, notes: [], silent: new Set(), torn: false });
 
 /** What a ledger already holds. Throws when it cannot be read whole: then nobody knows what was spent. */
 export function readLedger(file) {
@@ -57,6 +59,7 @@ export function readLedger(file) {
       open.delete(x.n);
       add(o.for, x.usd);
       if (x.usd > o.worst) out.over.set(o.model, x.usd / o.worst);
+      if (/^reserved/.test(x.counted || '') && (x.usage || !x.error)) out.silent.add(o.for);
     } else if (x.k === 'note') out.notes.push(x);
     else if (x.k !== 'refused' && x.k !== 'torn') throw damaged(i);
   });
@@ -103,7 +106,7 @@ export function createGuard({ limitUsd = ROUND_MAX_USD, perModelUsd = Infinity, 
     } catch (e) { unlinkSync(lock); throw e; }
   }
   let spent = had.spent; let reserved = 0; let calls = had.calls; let refused = 0;
-  const { byModel } = had;
+  const { byModel, silent } = had; // silent: models with a reply that did not say what it used
   let ended = had.over.size ? `a reply in this round's ledger cost more than was possible (${[...had.over.keys()].join(', ')})` : ''; // no call any more, for no model
   const usable = limitUsd * 0.95; // the last twentieth is never planned
   const pending = new Map(); // calls whose reply never came, until the same text gets one
@@ -128,6 +131,7 @@ export function createGuard({ limitUsd = ROUND_MAX_USD, perModelUsd = Infinity, 
     open(call) {
       const name = label;
       if (ended) { refused++; throw new RoundLimit(`The round has ended: ${ended}. Nothing was sent.`, 'round'); }
+      if (silent.has(name)) { refused++; throw new RoundLimit(`Not measured: a reply for ${name} did not say what it used. Nothing more is sent for it.`, 'model'); }
       if (!allowed || !allowed.has(call.model)) { refused++; throw new RoundLimit(`Not part of this round: ${call.model}. Nothing was sent.`, 'model'); }
       const w = worst(call);
       if (w === null) { refused++; ended = `no price or no longest answer is known for ${call.model}, so its cost cannot be limited`; throw new RoundLimit(`The round has ended: ${ended}. Nothing was sent.`, 'round'); }
@@ -153,7 +157,7 @@ export function createGuard({ limitUsd = ROUND_MAX_USD, perModelUsd = Infinity, 
         spent += cost;
         byModel.set(name, (byModel.get(name) || 0) + cost);
         if (cost > w) ended = `a reply of ${call.model} cost $${cost.toFixed(4)}, more than the $${w.toFixed(4)} that was possible`;
-        else if (!known && !error) ended = `a reply of ${call.model} did not say what it used`;
+        else if (!known && (usage || !error)) silent.add(name);
         write({ k: 'close', n, model: call.model, usd: cost, ...(amount(tokens) ? { tokensUsd: tokens } : {}), ...(usage && amount(usage.reportedUsd) ? { reportedUsd: said } : {}),
           counted: known ? 'real usage' : turnedDown ? 'refused by the provider' : 'reserved: no usage came back', ...(error ? { error: String(error.code || error.name || 'Error').slice(0, 60), ...(status ? { status } : {}) } : {}), usage: usage || null, spent });
       } };
@@ -161,6 +165,8 @@ export function createGuard({ limitUsd = ROUND_MAX_USD, perModelUsd = Infinity, 
     /** Calls since the last reset that never got a reply, not even when asked again: what they were part of is not measured. */
     unanswered: () => pending.size,
     forget() { pending.clear(); },
+    /** Did a reply for this model come back without saying what it used, now or before a restart? */
+    silent: (name) => silent.has(name),
     /** A finished part, kept beside the money: a round that starts again does not pay for it twice. */
     note(o) { write({ k: 'note', ...o }); },
     notes: had.notes,

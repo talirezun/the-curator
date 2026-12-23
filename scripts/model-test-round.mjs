@@ -9,13 +9,16 @@
  *                      that is deleted at the end. Keys in the environment work as well.
  *   --limit <usd>      a LOWER limit than $10. A higher one is refused.
  *   --per-model <usd>  the most one model may use (default: $2.50)
- *   --only a,b         some of the models
+ *   --only a,b         some of the models, in this order (else the cheapest first)
  *   --out <file>       the results file (default: src/brain/model-results.json, which ships with the app)
  *
  * THE LEDGER: .curator-model-round/<ROUND_ID>.jsonl in the user's own folder (whatever $HOME says), one line before
  * and one after every call. The $10 are for the whole round, not for one start: started again, it goes on from what
  * the file says and skips what is finished. Deleting that file or changing ROUND_ID is a new $10: only with a new yes.
  * NOT MEASURED is not FAILED: a rate limit, a timeout or a broken line in a part means that part has no result.
+ *
+ * A reply that does not say what it used counts at the most it could have cost, and its model is not measured: no
+ * result at all, also after a restart. Two such models one after the other end the round.
  *
  * For each model, in this order, each part only while the money lasts:
  *   plan      the plan of one article, nine times: every reply must be one the app can use
@@ -120,8 +123,12 @@ export async function testRound(o) {
     if (guard.before > 0) say(`\nGoing on: $${guard.before.toFixed(4)} of this round are already spent.`);
     const results = [];
     let stopped = null;
-    for (const m of models.filter((x) => !x.why).sort((a, b) => a.expected - b.expected)) {
+    let silentRow = 0; // models one after the other whose replies did not say what they used
+    const turn = models.filter((x) => !x.why);
+    if (!o.inOrder) turn.sort((a, b) => a.expected - b.expected);
+    for (const m of turn) {
       if (stopped) break;
+      if (guard.silent(m.id)) { say(`\n${m.id}\n  not measured: before the restart a reply did not say what it used`); continue; }
       process.env.LLM_MODEL = m.call; // the developer's own pick: an untested model may not build in the app
       setCfg(m.provider);
       const planner = llm.planningModelFor(m.provider);
@@ -132,9 +139,9 @@ export async function testRound(o) {
       const part = async (name, fn) => {
         const key = m.id + '|' + name + '|' + res.version;
         if (kept.has(key)) { res[name] = kept.get(key); say(`  ${name}: ${res[name].words} (finished before)`); return; }
-        if (stopped) return;
+        if (stopped || guard.silent(m.id)) return;
         guard.forget();
-        try { res[name] = await fn(); if (guard.unanswered()) { delete res[name]; throw new Error(`not measured: ${guard.unanswered()} call(s) never got a reply (a rate limit, a timeout or a host that is down)`); } guard.note({ id: m.id, part: name, version: res.version, value: res[name] }); say(`  ${name}: ${res[name].words} · $${guard.state().byModel[m.id].toFixed(3)} so far`); }
+        try { res[name] = await fn(); if (guard.silent(m.id)) { delete res[name]; throw new Error('not measured: a reply did not say what it used'); } if (guard.unanswered()) { delete res[name]; throw new Error(`not measured: ${guard.unanswered()} call(s) never got a reply (a rate limit, a timeout or a host that is down)`); } guard.note({ id: m.id, part: name, version: res.version, value: res[name] }); say(`  ${name}: ${res[name].words} · $${guard.state().byModel[m.id].toFixed(3)} so far`); }
         catch (err) {
           if (err instanceof RoundLimit || (err && err.code === 'ROUND_LIMIT')) { say(`  ${name}: ${err.message}`); if (err.scope === 'round') stopped = err.message; }
           else if (guard.state().ended) { stopped = 'The round has ended: ' + guard.state().ended; say(`  ${name}: ${stopped}`); }
@@ -184,6 +191,12 @@ export async function testRound(o) {
         }
         return { questions: qs.length, right, honest, seconds: Math.max(1, Math.round(ms / qs.length / 1000)), words: `${right} of ${qs.length} right, ${honest} of 4 "not there"` };
       }));
+      if (guard.silent(m.id)) { // no result, also not for a part that was finished
+        say(`  not measured: a reply did not say what it used ($${guard.state().byModel[m.id].toFixed(3)} counted)`);
+        if (++silentRow >= 2 && !stopped) stopped = 'two models one after the other did not say what they used';
+        continue;
+      }
+      silentRow = 0;
       results.push(res);
       writeResults(o.out, results, day);
     }
@@ -254,6 +267,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!Object.keys(keys).length) { console.error('No key. Give --keys <file>.'); process.exit(2); }
   const only = arg('only') ? arg('only').split(',') : null;
   testRound({ keys, limitUsd: limit, perModelUsd: per, run: flag('run'), out: arg('out') || path.join(ROOT, 'src/brain/model-results.json'),
-    ledger: path.join(LEDGER_DIR, ROUND_ID + '.jsonl'), models: only ? ROUND.filter((m) => only.includes(m.id)) : ROUND })
+    ledger: path.join(LEDGER_DIR, ROUND_ID + '.jsonl'), models: only ? only.map((id) => ROUND.find((m) => m.id === id)).filter(Boolean) : ROUND, inOrder: !!only })
     .then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
 }

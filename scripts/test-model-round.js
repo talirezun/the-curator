@@ -36,7 +36,8 @@ console.log('§1 the ledger');
   ok(Math.abs(g.state().spent - 0.02) < 1e-9 && g.state().reserved < 1e-9, 'the real usage replaces the reservation');
   g.open(call).close(null);
   ok(Math.abs(g.state().spent - 0.42) < 1e-9, '★ no usage came back: counted at its dearest, never as free', g.state().spent);
-  let z0 = null; try { g.open(call); } catch (x) { z0 = x; } ok(z0 && z0.scope === 'round' && /did not say what it used/.test(z0.message), '★ and a reply without usage ends the round');
+  let z0 = null; try { g.open(call); } catch (x) { z0 = x; } ok(z0 && z0.scope === 'model' && /did not say what it used/.test(z0.message) && g.silent('a') && !g.silent('b'), '★ and a reply without usage ends that model', z0 && z0.message);
+  g.begin('b', ['b']); g.open({ ...call, model: 'b' }).close({ usd: 0.01 }); ok(Math.abs(g.state().spent - 0.43) < 1e-9, '★ the next model goes on, on top of what was counted'); g.begin('c', ['c', 'unpriced']);
   { const h = createGuard({ limitUsd: 1, rates, price }); h.begin('a', ['a']); const t = h.open(call); t.close({ usd: 0.1 }); t.close({ usd: 0.1 }); ok(Math.abs(h.state().spent - 0.1) < 1e-9, 'a call is counted once');
     h.open(call).close({ usd: 0.1, reportedUsd: 0.3 }); ok(Math.abs(h.state().spent - 0.4) < 1e-9, '★ the provider says it cost more than our price: the dearer counts');
     h.open(call).close({ usd: 0.1, reportedUsd: 0.01 }); ok(Math.abs(h.state().spent - 0.5) < 1e-9, 'and says less: ours counts');
@@ -91,6 +92,7 @@ const fetchImpl = async (url, init) => {
   if (u.endsWith('/zdr')) return json(200, { data: LIST.map((x) => host(...x)) });
   const body = JSON.parse(init.body);
   net.paid.push(body.model);
+  if ((net.mute || []).includes(body.model) && (net.muteFrom || 0) < net.paid.filter((x) => x === body.model).length) return json(200, { id: 'x', model: body.model, choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: reply(body) } }], usage: { prompt_tokens: 0, completion_tokens: 0 } });
   if (net.drop) throw new TypeError('fetch failed');
   if (net.mode === 'limited' && net.paid.length > 3) return json(429, { error: { message: 'slow down', code: 429 } });
   if (net.mode === 'one' && net.paid.length > 9 && !body.response_format) return json(400, { error: { message: 'host down', code: 400 } });
@@ -156,6 +158,24 @@ console.log('§3b not measured is not failed');
   net.mode = 'one'; await round({ models: only, out: file }); net.mode = '';
   const u = JSON.parse(readFileSync(file, 'utf8')).models[GOOD];
   ok(u.build.passed === true && !u.ask && /ask: not finished/.test(said.join('\n')), '★ questions whose replies never came: the building result stays, Ask has none', J([u, said]));
+}
+console.log('§3c a reply that does not say what it used');
+{
+  const file = path.join(TMP, 'mute.json'); const fresh = () => writeFileSync(file, J({ version: 1, rounds: {}, models: {} }));
+  const read = () => JSON.parse(readFileSync(file, 'utf8')).models; const led = path.join(TMP, 'mute.jsonl');
+  const two = [{ id: BAD }, { id: GOOD }];
+  fresh(); net.mute = [BAD]; const r = await round({ models: two, inOrder: true, out: file, ledger: led });
+  ok(net.paid.filter((x) => x === BAD).length === 1 && !read()[BAD] && read()[GOOD].build.passed && read()[GOOD].ask && !r.stopped, '★ one call, that model has no result, the next one is tested whole', J([net.paid.length, read(), said]));
+  const lines = readFileSync(led, 'utf8').split('\n').filter(Boolean).map(JSON.parse); const o1 = lines.find((x) => x.k === 'open'); const c1 = lines.find((x) => x.k === 'close');
+  ok(c1.usd === o1.worst && c1.usd > 0.01 && r.guard.spent > c1.usd, '★ counted at its full reservation', J([o1, c1]));
+  net.mute = []; const again = await round({ models: two, inOrder: true, out: file, ledger: led });
+  ok(net.paid.length === 0 && !read()[BAD] && Math.abs(again.guard.spent - r.guard.spent) < 1e-9, '★ and after a restart it is not asked again', J([net.paid.length, said]));
+  fresh(); await round({ models: [{ id: GOOD }], out: file }); const whole = net.paid.length;
+  fresh(); net.mute = [GOOD]; net.muteFrom = whole - 1; const last = await round({ models: [{ id: GOOD }], out: file });
+  ok(net.paid.length === whole && !read()[GOOD] && last.results.length === 0, '★ also when it is the very last reply: finished parts give no result either', J([net.paid.length, whole, said]));
+  fresh(); net.muteFrom = 0; net.mute = [BAD, GOOD]; const s = await round({ models: [...two, { id: 'claude-haiku-5-5', or: GOOD }], inOrder: true, out: file });
+  ok(net.paid.length === 2 && /two models one after the other/.test(s.stopped) && Object.keys(read()).length === 0, '★ two such models in a row end the round, a third is not asked', J([net.paid, said]));
+  net.mute = []; net.muteFrom = 0;
 }
 console.log('§5 a crash and a restart');
 {
