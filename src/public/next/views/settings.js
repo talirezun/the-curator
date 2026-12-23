@@ -899,9 +899,10 @@ function freshState() {
     // this section repaints on things the user did not do (the cross-view write
     // gate fires whenever an ingest starts or finishes anywhere). A shelf that
     // snapped shut mid-read, for no visible reason, would look like a bug.
-    modelShelfOpen: false,
-    // Block 2's "Used by" fold (v3.67.0). Closed on every mount.
-    usedByOpen: false,
+    // These three lists stand inside the ONE fold "All models and spending
+    // limits" (v4.23.0), so they are open when it opens: one press, never two.
+    modelShelfOpen: true,
+    usedByOpen: true,
     // Block 2's `Change…` disclosure — the build-lane list. State-backed for
     // the same reason the shelf is: this section repaints on things the user
     // did not do, so a native <details open> would snap shut mid-read. It is
@@ -909,7 +910,7 @@ function freshState() {
     // write belongs to a row inside it, and that override is deliberately not
     // written back here — a forced-open disclosure is a temporary state of the
     // page, not a preference the user expressed.
-    buildListOpen: false,
+    buildListOpen: true,
     // Which INDIVIDUAL model rows are expanded, by model id. Same reason as
     // modelPickerOpen above, one level down, and it was missing.
     //
@@ -2220,7 +2221,7 @@ function renderGeneralTab() {
   const line = updateStateLine({ verdict, version: state.version && state.version.version,
     checking: !!state.updateChecking, checkedAgo: at ? (formatAge((Date.now() - at) / 1000) || '') : '' });
   // v4.21.0: ONE row. Its meta says where you are (this install's facts are in
-  // the System check); its marker says the state; an update that waits shows
+  // its ⓘ); its marker says the state; an update that waits shows
   // its install button below and NO marker (owner, same rule as the harness tab).
   const facts = state.version ? installFactsLine({
     form: state.version && state.version.capabilities && state.version.capabilities.updateStyle === 'download-installer'
@@ -2381,10 +2382,10 @@ function planningRowHtml(k) {
       onChange: (value) => { onPickPlanningModel(f.provider, String(value || '')); },
     };
     pendingListboxes.push(cfg);
-    control = '<div data-stg-planning-pick>' + renderListboxHtml(cfg) + '</div>';
+    control = '<span data-stg-planning-pick>' + renderListboxHtml(cfg) + '</span>';
   }
   const err = state.planningPickError ? '<div class="settings-inline-error" role="alert">' + escapeHtml(state.planningPickError) + '</div>' : '';
-  return '<div class="stg-card" data-stg-planning>' + kitRow({ title: 'Pages chosen by ' + f.label, meta }) + control + err + '</div>';
+  return '<div class="stg-card" data-stg-planning>' + kitRow({ title: 'Pages chosen by ' + f.label, meta, wrapMeta: true, control }) + err + '</div>';
 }
 /**
  * The LIGHT-TIER note (owner decision 2026-12-08): while the model answers run
@@ -2510,8 +2511,8 @@ function renderAiTab() {
   const open = state.moreOpen === true;
   const more = !open ? '' : renderBuildMore(k, crossBusy)
     + (typeof planningRowHtml === 'function' ? planningRowHtml(k) : '')
-    + renderAllModelsBlock(k, crossBusy)
-    + anchor('stg-limits', renderHealthLimits());
+    + anchor('stg-limits', renderHealthLimits())
+    + renderAllModelsBlock(k, crossBusy);
   return banners + listErrs
     + anchor('stg-model', renderBuildBlock(k, crossBusy))
     + (open ? '' : renderQualifyOutside(k))
@@ -2912,7 +2913,7 @@ function renderGeneral() {
   // Re-checking mid-install would race the very process being replaced.
   const updatesBusy = updatesAreBusy(state, inAppUpdate);
   const installerMode = installUpdateStyle() === 'download-installer';
-  const recovery = explainerMark('settings-update-recovery-info',
+  const mark = explainerMark('settings-update-recovery-info',
     installerMode ? 'settings.update-recovery-installer' : 'settings.update-recovery');
   const quick = state.quick;
   const summary = quick && !quick.error ? quick.summary : null;
@@ -2922,6 +2923,8 @@ function renderGeneral() {
   // waits there is no marker and no Check button: the install box below holds
   // the one button (owner, 2026-12-20).
   const mk = !u.waiting ? (UPDATE_MARK[u.kind] ? marker(UPDATE_MARK[u.kind][0], { word: UPDATE_MARK[u.kind][1] }) : marker('off', { word: 'Not checked' })) : '';
+  // This install's facts (kind, version on disk and running, where updates come from) end the ⓘ's panel: one press, no check to run first.
+  const recovery = { btn: mark.btn, panel: u.facts ? mark.panel.replace(/<\/div>$/, '<p class="stg-sentence" data-stg-install-facts>' + escapeHtml(u.facts) + '</p></div>') : mark.panel };
   const checkBtn = u.waiting ? '' :
     '<button type="button" class="btn btn-secondary btn-xs" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
       (state.updateChecking ? 'Checking…' : 'Check for updates') + '</button>';
@@ -3546,9 +3549,8 @@ function renderQuickSummary(quick) {
       + '<span class="check-label">' + escapeHtml(c.label) + '</span>' + statusChip(checkChipKind(c.status))
       + '<span class="check-detail">' + escapeHtml(c.detail) + '</span></div>';
   }).join('');
-  const facts = (state.updateRow && state.updateRow.facts) || '';
   const all = renderFoldRows(renderFoldRow({ key: 'stg-checks', label: 'Every check', open: state.checksOpen === true,
-    bodyHtml: (facts ? '<p class="stg-sentence" data-stg-install-facts>' + escapeHtml(facts) + '</p>' : '') + checksTableHtml(quick.checks) }));
+    bodyHtml: checksTableHtml(quick.checks) }));
   return (
     '<div class="settings-check-results">' +
       '<div class="check-summary-line mono">' + escapeHtml(parts.join(' · ') || 'No checks ran.') + '</div>' +
@@ -5895,14 +5897,12 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   const warn = ((b.source === 'selected' && !b.honoured) || b.source === 'fallback')
     ? ' build-current-warn' : '';
 
-  // Two facts that are warnings stay on the card (v4.23.0): a live price that
-  // differs from the recorded one, and a note about the outline. The rest of
-  // the facts are renderBuildFacts', in the all-models fold.
+  // One fact is a warning and stays on the card (v4.23.0): a live price that
+  // differs from the recorded one. The others are renderBuildFacts', in the fold.
   const liveEntry = ((k && k.offerable && Array.isArray(k.offerable[b.provider])) ? k.offerable[b.provider] : [])
     .find((e) => e && e.id === b.model) || null;
   const liveWords = livePriceText(liveEntry);
-  const warnFacts = (liveWords ? '<span class="build-fact model-price-live" role="note">' + escapeHtml(liveWords) + '</span>' : '') +
-    (b.outlineNote ? '<span class="build-fact">' + escapeHtml(b.outlineNote) + '</span>' : '');
+  const warnFacts = (liveWords ? '<span class="build-fact model-price-live" role="note">' + escapeHtml(liveWords) + '</span>' : '');
 
   const typicalWords = (typeof state !== 'undefined' && state && typeof state.buildTypicalWords === 'string') ? state.buildTypicalWords : '';
   // The list in the fold offers this very pick ("Use this"): one control per action.
@@ -5973,6 +5973,7 @@ function renderBuildFacts(k) {
     (priceChip ? '<span class="build-fact build-fact-num mono">' + escapeHtml(priceChip) + '</span>' : '') +
     (bAsOf ? '<span class="build-fact">' + escapeHtml(bAsOf) + '</span>' : '') +
     '<span class="build-fact build-fact-measured">' + escapeHtml(chip.label) + '</span>' +
+    (b.outlineNote ? '<span class="build-fact">' + escapeHtml(b.outlineNote) + '</span>' : '') +
     chipInfo.btn + '</div>' + chipInfo.panel;
 }
 

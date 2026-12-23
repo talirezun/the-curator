@@ -236,7 +236,7 @@ const FNS = [
   // a failing assertion.
   'modelGoneFacts', 'renderModelGoneBanner',
   'settingsBlock', 'renderConnectBlock', 'renderAllModelsBlock',
-  'renderBuildBlock', 'renderBuildCurrent', 'renderBuildList', 'renderChatBlock',
+  'renderBuildBlock', 'renderBuildCurrent', 'renderBuildList', 'renderBuildMore', 'renderBuildFacts', 'renderChatBlock',
   'renderProviderRow', 'renderActivationNotice', 'renderProviders',
   'buildPickButtonId', 'classifyFallback',
 ];
@@ -289,6 +289,8 @@ try {
   const body =
     CONSTS.map((n) => extractConst(settingsSrc, n)).join('\n') + '\n' +
     FNS.map((n) => extractFunction(settingsSrc, n)).join('\n') + '\n' +
+    // v4.23.0: block 2's facts are drawn in the page's one fold; the card and the fold are read together, as settings.js composes them.
+    '{ const card = renderBuildBlock; renderBuildBlock = (k, c) => card(k, c) + renderBuildMore(k, c); }\n' +
     'return { ' + CONSTS.concat(FNS).join(', ') + ' };';
   R = new Function(...names, body)(...names.map((n) => INJECTED[n]));
   ok(typeof R.renderProviders === 'function' && typeof R.buildLaneFacts === 'function',
@@ -446,9 +448,9 @@ section('\u00a73. A free model renders as `free` \u2014 never $0.00, never blank
   c.build.cheapestMeasured.priceIn = null;
   c.build.cheapestMeasured.priceOut = null;
   const cHtml = renderWith(c);
-  okContains(cHtml, 'Cheapest measured', 'the cheapest-measured line renders when it differs from the model in force');
-  okContains(cHtml, '<span class="mono">free</span>',
-    '\u2026and a free alternative is quoted as the word `free`');
+  // RETIRED BY NAME (v4.23.0): 'the cheapest-measured line renders when it differs…', '…quoted as the word `free`':
+  // the line is gone, the list beside it is sorted by price.
+  okMissing(cHtml, 'Cheapest measured', 'no cheapest-measured line: the list itself is sorted by price');
   okMissing(cHtml, '$0.00', '\u2026never as $0.00');
 }
 
