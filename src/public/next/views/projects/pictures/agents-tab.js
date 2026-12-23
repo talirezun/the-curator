@@ -1,0 +1,46 @@
+// views/projects/pictures/agents-tab.js — PRO'S PROJECT PAGE, the tab AGENTS (v4.22.0's wide grid, back in v4.24.0 as in the
+// owner's picture of 2026-12-23): agents down, computers across, and at the end what each can do on this project here;
+// under it what they follow: the instruction files and the skills folders, in two cards. Another computer says only what
+// it saved. The rows are model.js harnessGrid()'s, the files page.js readsSectionHtml()'s: one answer with Default's
+// panel "Which agent can continue here". DOM-FREE.
+
+import { button } from '../../../shared/button.js';
+import { marker, stateDoor, inUseNowMark } from '../../../shared/status.js';
+import { monoTile } from '../../../shared/handoff.js';
+import { notice } from '../../../shared/notice.js';
+import { CHECK_AGAIN } from '../../../shared/verbs.js';
+import { agentsPanel, readsSectionHtml } from '../page.js';
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Words of a row that say that the agent does not reach The Curator here at all. */
+const NOT_CONNECTED = /not connected|can’t work|set up later/i;
+
+function rowHtml(r, cols) {
+  const here = (r.cells && r.cells.here) || { kind: 'off', text: '—' };
+  const conn = NOT_CONNECTED.test(here.text) ? marker('off', { word: 'Not connected', solo: true }) : marker('ready', { word: 'Connected', solo: true });
+  const cell = (c) => { const x = (r.cells && r.cells[c.id]) || {}; return '<td data-label="' + esc(c.name) + '">' + (c.here ? (x.live ? inUseNowMark() : esc(x.quiet || 'not yet')) : esc(x.quiet || x.text || '—')) + '</td>'; };
+  return '<tr data-harness="' + esc(r.id) + '"' + (r.later ? ' class="is-later"' : '') + '><th scope="row"><span class="pp-ag">' + monoTile(r.mono) + '<span><button type="button" class="pp-ag-n" id="prj-agent-' + esc(r.id.replace(/[^A-Za-z0-9_-]/g, '-')) + '" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span></span></th>'
+    + '<td data-label="Connected">' + conn + '</td>' + cols.map(cell).join('')
+    + '<td data-label="On this project, here">' + stateDoor(marker(here.kind, { word: here.text }), here.door || null, { word: here.text, about: r.name, id: 'prj-grid-door-' + r.id }) + '</td></tr>';
+}
+
+/** m = views/memory.js prjAgentsModel(), the same model as the panel's. */
+export function agentsTabHtml(m) {
+  const g = m.grid;
+  if (!g || !Array.isArray(g.rows) || !g.rows.length) return agentsPanel(m);   // reading, not read, or none yet: the panel's own words
+  const tools = (m.checkedWords ? '<span class="prj-sub">' + esc(m.checkedWords) + '</span>' : '') + button({ kind: 'secondary', size: 'sm', label: m.checking ? 'Checking…' : CHECK_AGAIN, id: 'prj-check-again', attrs: { 'data-setup-act': 'check' } });
+  const two = [readsSectionHtml({ ...m, skills: [] }), readsSectionHtml({ ...m, files: [] })].map((h) => h.replace(/^<div class="prj-eyebrow-bar">[\s\S]*?<\/div>(?=<section)/, '').replace(' id="prj-agents-reads"', '')).filter(Boolean);
+  return (m.recheckError ? notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }) : '')
+    + '<section aria-labelledby="prj-agents-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-agents-h">Which agent can continue here</h2><span class="prj-eyebrow-aside">' + tools + '</span></div>'
+    + '<div class="prj-card pp-agents"><table><thead><tr><th scope="col">Agent</th><th scope="col">Connected</th>' + g.computers.map((c) => '<th scope="col">' + esc(c.name) + '<small>' + esc(c.here ? 'last read or save here' : c.sub || '') + '</small></th>').join('') + '<th scope="col">On this project, here</th></tr></thead><tbody>'
+    + g.rows.map((r) => rowHtml(r, g.computers)).join('') + '</tbody></table>' + (g.computers.length > 1 && g.honesty ? '<p class="prj-sub">' + esc(g.honesty) + '</p>' : '') + '</div></section>'
+    + (two.length ? '<section aria-labelledby="prj-follow-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-follow-h">What they follow</h2><span class="prj-sub">One file or folder can serve several agents.</span></div><div class="pp-two">' + two.join('') + '</div></section>' : '')
+    + (Array.isArray(m.notices) ? m.notices : []).map((n) => notice(n)).join('');
+}
+/** "2 of 4 can continue", and who. null until this computer was checked. */
+export function agentsState(m) {
+  const rows = m.grid && Array.isArray(m.grid.rows) ? m.grid.rows : null;
+  if (!rows) return null;
+  const can = rows.filter((r) => r.cells && r.cells.here && r.cells.here.kind === 'ready');
+  return { can, of: rows.length, needs: rows.filter((r) => r.cells && r.cells.here && r.cells.here.kind === 'needs-you').length };
+}

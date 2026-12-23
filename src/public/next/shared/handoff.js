@@ -87,7 +87,7 @@ export function codeWords(text) {
 
 /**
  * THE CARD on the left of the picture: who and when, its headline, its one line.
- *   n = { by, mono, over?, title, line?, counts?, size?, openId?, targetId? }
+ *   n = { by, mono, over?, title, line?, next?, counts?, size?, openId?, targetId? }   (`next`: what comes next, on its own line)
  *   `over`    a short word above the title ("Goal", "T-004 · its latest handoff")
  *   no openId → the card opens nothing and is not a control (v4.19.1).
  */
@@ -103,6 +103,7 @@ export function noteCard(n, hidden = 'Open the latest handoff: ') {
     + (str(n.over) ? '<span class="kit-ho-over">' + escapeHtml(n.over) + '</span>' : '')
     + '<span class="kit-ho-title">' + codeWords(title) + '</span>'
     + (str(n.line) ? '<span class="kit-ho-line1">' + codeWords(n.line) + '</span>' : '')
+    + (str(n.next) ? '<span class="kit-ho-line1"><b>Next:</b> ' + codeWords(n.next) + '</span>' : '')
     + (counts.length ? '<span class="kit-ho-counts">' + counts.map((c) => tag({ label: c })).join('') + '</span>' : '')
     + (still ? '</div>' : CHEV + '</button>');
 }

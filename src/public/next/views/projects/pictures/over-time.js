@@ -1,6 +1,7 @@
-// views/projects/pictures/over-time.js — PRO'S PROJECT PAGE: HANDOFFS OVER TIME (v4.20.0 to v4.22.0; back in v4.24.0,
-// owner 2026-12-23). One line per real agent and computer (shared/agent-rows.js: never one per old save name), or per
-// person in a Team project; every save a dot one can press, with its task's number; a merge GitHub reports beside them.
+// views/projects/pictures/over-time.js — PRO'S PROJECT PAGE: HANDOFFS OVER TIME (v4.20.0 to v4.22.0; back in v4.24.0, drawn
+// as in the owner's picture of 2026-12-23, version 2). One line per real agent and computer (shared/agent-rows.js: never
+// one per old save name), or per person in a Team project; seven stretches of time across; in each a sign with how often
+// that agent saved, and the numbers of the tasks it was about. A press opens that stretch's saves.
 //
 // WHAT IS KNOWN ABOUT WHOM. Your own agents: every save (GET …/saves). Another person: the newest report per task and
 // nothing else, and their line says so. A merge: GitHub's time, when it was asked.
@@ -8,47 +9,44 @@
 // DOM-FREE. It reads nothing: the page gives it the saves it holds.
 
 import { infoTip } from '../../../shared/button.js';
+import { segmented } from '../../../shared/tabs.js';
 import { agentRows } from '../../../shared/agent-rows.js';
 import { fmtCount } from '../../../shared/format.js';
-import { filterChip } from '../../../shared/labels.js';
-import { monogram, saveWho, savesOf, dayLabel } from '../model.js';
-import { clockOf, dayOf, dayStartOf, shortAt } from '../moments.js';
-import { relay } from './relay.js';
+import { markerShape } from '../../../shared/status.js';
+import { monogram, saveWho, savesOf } from '../model.js';
+import { dayStartOf, shortAt } from '../moments.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const arr = (v) => (Array.isArray(v) ? v : []);
-const DAY = 86400e3; const HOUR = 3600e3;
-
-/** The ranges: the day first. */
-export const RANGES = Object.freeze([{ days: 1, label: 'Today' }, { days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 'all', label: 'All' }]);
+const DAY = 86400e3;
+/** How many stretches stand side by side. */
+export const COLUMNS = 7;
+export const RANGES = Object.freeze([{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: 'all', label: 'All' }]);
+const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The agent harness behind another person's report, by the name their own agents have. */
 const harnessIdOf = (p, from) => { const who = arr(p.team && p.team.people).find((x) => x.person === from.person); const a = who && arr(who.agents).find((x) => x.label === from.agent); return a ? a.id : null; };
 
-/** What a save is about, under its dot: "Plan 3", "T-004", "T-004 +1". */
-export function capOf(s) {
-  if (s.kind === 'spec') return Number.isInteger(s.version) ? 'Plan ' + s.version : 'Plan';
-  const ids = [...new Set(arr(s.tasks).map((t) => t && t.id).filter(Boolean))];
-  return ids.length ? ids[0] + (ids.length > 1 ? ' +' + (ids.length - 1) : '') : '';
+/** The numbers a save is about: ["Plan 3"], ["T-004", "T-007"]. */
+export function numbersOf(s) {
+  if (s.kind === 'spec') return [Number.isInteger(s.version) ? 'Plan ' + s.version : 'Plan'];
+  return [...new Set(arr(s.tasks).map((t) => t && t.id).filter(Boolean))];
 }
 
-/** The time marks: hours within a day, days within a month, else the first of each month. */
-export function marksOf(from, now) {
-  const out = []; const span = now - from;
-  if (span <= 30 * HOUR) {
-    const step = span <= 8 * HOUR ? 1 : span <= 16 * HOUR ? 2 : 4;
-    const d = new Date(from); d.setMinutes(0, 0, 0);
-    for (let t = d.getTime() + HOUR; t < now - span * 0.04; t += HOUR) if (new Date(t).getHours() % step === 0) out.push({ at: t, label: clockOf(t) });
-  } else {
-    const step = span <= 9 * DAY ? 1 : span <= 45 * DAY ? 7 : 30;
-    for (let t = dayStartOf(from + DAY), k = 0; t < now - DAY / 4 && k < 14; k++) {
-      const d = new Date(t);
-      out.push({ at: t, label: dayLabel(t).replace(/ \w+$/, step === 1 ? '' : '$&') });
-      t = step === 30 ? new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() : new Date(d.getFullYear(), d.getMonth(), d.getDate() + step).getTime();
-    }
-  }
-  return out.concat([{ at: now, label: 'now' }]);
+/** The stretches: whole days, the newest ends today. [{ from, to, label }] */
+export function columnsOf(days, oldest, now) {
+  const today = dayStartOf(now);
+  const plus = (t, n) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
+  if (days === 7) return Array.from({ length: COLUMNS }, (x, i) => { const from = plus(today, i - 6); const d = new Date(from); return { from, to: plus(from, 1), label: i === 6 ? 'today' : WEEK[d.getDay()] + ' ' + d.getDate() }; });
+  const first = days === 'all' ? Math.min(dayStartOf(oldest), plus(today, -6)) : plus(today, 1 - days);
+  const n = Math.round((plus(today, 1) - first) / DAY);
+  return Array.from({ length: COLUMNS }, (x, i) => {
+    const from = plus(first, Math.floor((i * n) / COLUMNS)); const to = plus(first, Math.floor(((i + 1) * n) / COLUMNS));
+    const a = new Date(from); const b = new Date(plus(to, -1)); const m = (d) => MONTH[d.getMonth()]; const y = a.getFullYear() !== new Date(now).getFullYear() ? ' ' + a.getFullYear() : '';
+    return { from, to, label: from === b.getTime() ? a.getDate() + ' ' + m(a) + y : m(a) === m(b) && !y ? a.getDate() + '–' + b.getDate() + ' ' + m(b) : a.getDate() + ' ' + m(a) + y + '–' + b.getDate() + ' ' + m(b) };
+  });
 }
 
 /** A project without a plan: the same picture over its saves alone. */
@@ -56,9 +54,11 @@ const NO_PLAN = (now) => ({ now, m: { orchestrator: null, all: [] }, held: {}, r
 
 /**
  * THE TIME LINE. `p` = the panel of a project with a plan (panel.js panelModel), null without one.
- *   o = { saves: GET …/saves (null while it is read), days: 1|7|30|'all', machineName, isHere, hereName, keptFrom }
- * → { label, days, lanes, saves, byKey, from, now, ticks, moment, keptFrom, partial } or null without a lane
- * A key "t:T-017" is a task (another person's report, a merge): its press opens the task. Any other is a save.
+ *   o = { saves: GET …/saves (null while it is read), days: 7|30|'all', asked: what the person chose (the note says when
+ *         more is shown), machineName, isHere, hereName }
+ * → { days, note, total, partial, columns, lanes: [{ id, name, sub, cells: [cell|null] }], byKey } or null without a lane.
+ *   cell = { key, mono, count, numbers, latest, done, title }. A key "t:T-017" is a task (another person's report, a merge):
+ *   its press opens the task. Any other is that stretch's saves (byKey).
  */
 export function overTimeModel(p0, o = {}) {
   const p = p0 || NO_PLAN(Number.isFinite(o.now) ? o.now : Date.now());
@@ -73,7 +73,7 @@ export function overTimeModel(p0, o = {}) {
   const wantRow = p.held.person && p.held.person !== 'none' ? p.held.person : '';
   const rowsById = new Map(p.rows.map((x) => [x.id, x]));
   if (p.tm) {
-    for (const x of p.rows) if (!wantRow || x.id === wantRow) lanes.push({ id: x.id, name: x.name, sub: x.you ? x.asOf.replace(/^from your saves$/, 'your agents') : o.width < 560 ? 'latest only' : 'latest save per task' });
+    for (const x of p.rows) if (!wantRow || x.id === wantRow) lanes.push({ id: x.id, name: x.name, sub: x.you ? 'your agents' : 'latest save per task' });
     const me = p.rows.find((x) => x.you);
     if (me) for (const s of own) all.push({ lane: me.id, at: s.ms, s });
     // Another person: only their newest report of each task.
@@ -115,61 +115,47 @@ export function overTimeModel(p0, o = {}) {
   const onLine = new Set(lanes.map((l) => l.id));
   for (let i = all.length - 1; i >= 0; i--) if (!onLine.has(all[i].lane)) all.splice(i, 1);   // one person is open: the others' saves stand on no line
 
-  // Which stretch of time: today, unless nothing happened today; at an earlier moment enough to show it.
+  // A key that stays the same from paint to paint: the line and the stretch.
+  const days = o.days === 30 || o.days === 'all' ? o.days : 7;
   const oldest = all.reduce((a, x) => Math.min(a, x.at), now);
-  const at = p.past ? Date.parse(p.past.at) : NaN;
-  let days = o.days === undefined ? 1 : o.days;
-  if (days === 1 && (p.past ? at < dayStartOf(now) : all.filter((x) => x.at >= dayStartOf(now)).length < 2 && all.length > 1)) days = 7;
-  if (p.past && days !== 'all' && at < now - days * DAY) days = now - at < 30 * DAY ? 30 : 'all';
-  const start = days === 1 ? dayStartOf(now) : days === 'all' ? oldest : now - days * DAY;
-  const shown = all.filter((x) => x.at >= start);
-  const first = shown.reduce((a, x) => Math.min(a, x.at), now);
-  // The picture begins a little before its first save, so that a quiet morning takes no room.
-  const span = Math.max(now - (p.past ? Math.min(first, at) : first), days === 1 ? HOUR : DAY);
-  const from = Math.max(days === 'all' ? -Infinity : start, now - span * 1.08);
-  if (p.tm) for (const l of lanes) {
-    if (shown.some((x) => x.lane === l.id)) continue;
-    const last = all.filter((x) => x.lane === l.id).sort((a, b) => b.at - a.at)[0];
-    if (!rowsById.get(l.id).you) l.sub = last ? (o.width < 560 ? 'last ' : 'last save ') + (now - last.at < 7 * DAY ? dayOf(last.at, now).split(' ')[0] : dayLabel(last.at)) : 'no save yet';
-  }
-
-  // Over more than a day, one dot per line, day and agent.
-  const byKey = new Map(); const saves = [];
-  const groups = new Map();
-  for (const x of shown.slice().sort((a, b) => b.at - a.at)) {
-    const k = days === 1 || !x.s ? 'x' + groups.size : [x.lane, dayStartOf(x.at), saveWho(x.s), x.s.kind === 'spec' ? capOf(x.s) : ''].join('|');
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(x);
-  }
-  let i = 0;
-  for (const g of groups.values()) {
-    const x = g[0];
-    if (!x.s) { saves.push({ lane: x.lane, at: x.at, harness: x.done ? 'GH' : monogram(x.hid, x.who), harnessName: x.who, key: 't:' + x.task.id, caption: x.task.id, title: x.task.id + ' ' + x.task.title, done: x.done === true }); continue; }
-    const key = 'pb' + (i++); const who = saveWho(x.s);
-    const caps = [...new Set(g.map((y) => capOf(y.s)).filter(Boolean))];
-    byKey.set(key, { key, lane: x.lane, saves: g.map((y) => y.s) });
-    saves.push({ lane: x.lane, at: x.at, harness: monogram(x.s.harnessId, who), harnessName: who, key, saveCount: g.length,
-      caption: caps.length ? caps[0] + (caps.length > 1 && !/\+\d+$/.test(caps[0]) ? ' +' + (caps.length - 1) : '') : g.length > 1 ? fmtCount(g.length) + ' saves' : '', title: str(x.s.headline) });
-  }
-  saves.sort((a, b) => a.at - b.at);
-  const kept = p.past && o.keptFrom ? Date.parse(o.keptFrom) : NaN;
-  const who = wantRow ? rowsById.get(wantRow) : null;
-  return { label: 'Handoffs · ' + (days === 1 ? 'today' : days === 7 ? 'last 7 days' : days === 'all' ? 'all' : 'last ' + days + ' days') + (who ? ' · ' + who.name : ''), days, lanes, saves, byKey, from, now, ticks: marksOf(from, now),
-    moment: p.past ? { at, label: shortAt(at, now) } : null, keptFrom: Number.isFinite(kept) ? Math.max(kept, from) : null, keptWords: Number.isFinite(kept) ? 'no board yet: kept since ' + shortAt(kept, now) : '', partial: !!(r && r.partial === true), reading: !r };
+  const columns = columnsOf(days, oldest, now);
+  const shown = all.filter((x) => x.at >= columns[0].from);
+  const newest = shown.filter((x) => x.s).sort((a, b) => b.at - a.at)[0] || null;
+  const byKey = new Map();
+  const cellOf = (lane, c, i) => {
+    const g = shown.filter((x) => x.lane === lane.id && x.at >= c.from && x.at < c.to).sort((a, b) => b.at - a.at);
+    if (!g.length) return null;
+    const own1 = g.filter((x) => x.s); const top = own1[0] || g[0];
+    const numbers = [...new Set(g.flatMap((x) => (x.s ? numbersOf(x.s) : [x.task.id])))];
+    const merged = g.filter((x) => x.done).map((x) => x.task.id);
+    const key = own1.length ? 'pb' + lane.id + '-' + i : g.slice().reverse().map((x) => 't:' + x.task.id).join('+');
+    if (own1.length) byKey.set(key, { key, lane: lane.id, saves: own1.map((x) => x.s) });
+    const who = top.s ? saveWho(top.s) : top.who;
+    return { key, mono: top.done && !own1.length ? '' : monogram(top.s ? top.s.harnessId : top.hid, who), count: own1.length || g.filter((x) => !x.done).length, numbers, done: !own1.length && merged.length === g.length, latest: !!newest && own1.includes(newest),
+      title: lane.name + ' · ' + who + ', ' + c.label + ': ' + (own1.length ? fmtCount(own1.length) + (own1.length === 1 ? ' save' : ' saves') + ', the newest ' + shortAt(own1[0].at, now) + (str(own1[0].s.headline) ? ' “' + str(own1[0].s.headline) + '”' : '')
+        : g.map((x) => x.task.id + ' ' + x.task.title).join(', ')) + (merged.length ? '. Merged on GitHub: ' + merged.join(', ') : '') };
+  };
+  const drawn = lanes.map((l) => ({ ...l, cells: columns.map((c, i) => cellOf(l, c, i)) }));
+  // Own agents without a save in these days have no line; a person of a team keeps theirs.
+  const kept = p.tm ? drawn : drawn.filter((l) => l.cells.some(Boolean));
+  if (!kept.length) return null;
+  const asked = o.asked === undefined ? days : o.asked;
+  return { days, note: asked !== days ? 'No save in the last ' + asked + ' days, so this shows ' + (days === 'all' ? 'all of them' : days) + '.' : '', total: shown.filter((x) => x.s).length, partial: !!(r && r.partial === true), columns, lanes: kept, byKey };
 }
 
+const NAME = (t) => 'Handoffs' + (!t ? '' : t.days === 'all' ? '' : ', last ' + t.days + ' days');
 /**
- * THE PICTURE with its head: what it shows, the way it travels in one quiet press, the ranges.
- *   m = { model: overTimeModel()|null, width, error, reading, wayHtml?: a press the page gives (travels.js travelPress) }
+ * THE PICTURE with its head. m = { model: overTimeModel()|null, days, error, reading, older: how many earlier handoffs, footHtml: the page's own doors }
  */
 export function overTimeHtml(m) {
   const t = m.model || null;
-  const chips = t && !t.moment ? '<span class="prj-range" role="group" aria-label="Range">' + RANGES.map((r) => filterChip({ id: 'range-' + r.days, label: r.label, on: r.days === t.days })).join('') + '</span>' : '';
-  const kept = t && t.keptWords ? '<span class="prj-sub">' + esc(t.keptWords) + '</span>' : '';
-  const head = '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-over-time-h">' + esc(t ? t.label : 'Handoffs') + '</h2>' + infoTip({ id: 'prj-relay-info', key: 'projects.over-time' })
-    + '<span class="prj-eyebrow-aside">' + kept + (m.wayHtml || '') + chips + '</span></div>';
-  const fig = t ? relay({ label: t.label, width: Number.isFinite(m.width) ? m.width : 820, lanes: t.lanes, saves: t.saves, now: t.now, from: t.from, ticks: t.ticks, partial: t.partial, chainLine: false, press: true, pressIdPrefix: 'prj-save-', latestWord: false, nowLine: true,
-    ...(t.moment ? { moment: t.moment, keptFrom: t.keptFrom } : {}) }) + (t.partial ? '<p class="prj-sub">At least: only the newest saves were read, there may be more.</p>' : '')
-    : '<p class="prj-sub">' + esc(m.error ? 'The saves could not be read.' : m.reading ? 'Reading the saves…' : 'No save yet.') + '</p>';
-  return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-relay">' + fig + '</div></section>';
+  const head = '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-over-time-h">' + esc(NAME(t)) + '</h2>' + infoTip({ id: 'prj-relay-info', key: 'projects.over-time' })
+    + (t ? '<span class="prj-sub">' + esc(t.note || (t.partial ? 'at least ' : '') + fmtCount(t.total) + (t.total === 1 ? ' save' : ' saves')) + '</span>' : '')
+    + '<span class="prj-eyebrow-aside">' + segmented({ id: 'prj-range', label: 'Time shown', items: RANGES, active: String(t ? t.days : m.days || 7) }) + '</span></div>';
+  if (!t) return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes is-empty"><p class="prj-sub">' + esc(m.error ? 'The saves could not be read.' : m.reading ? 'Reading the saves…' : 'No save yet.') + '</p>' + (m.footHtml ? '<p class="pp-foot">' + m.footHtml + '</p>' : '') + '</div></section>';
+  const cell = (c) => (!c ? '<span class="pp-cell"></span>' : '<span class="pp-cell"><button type="button" class="pp-dot' + (c.latest ? ' is-latest' : '') + (c.done ? ' is-done' : '') + '" id="prj-save-' + esc(c.key.replace(/[^A-Za-z0-9_-]/g, '-')) + '" data-save-key="' + esc(c.key) + '" title="' + esc(c.title) + '" aria-label="' + esc(c.title) + '">'
+    + (c.mono ? esc(c.mono) : markerShape('ready', 14)) + '</button><small aria-hidden="true">' + (c.count ? fmtCount(c.count) : '') + (c.numbers.length ? '<b>' + esc(c.numbers[0] + (c.numbers.length > 1 ? ' +' + (c.numbers.length - 1) : '')) + '</b>' : '') + '</small></span>');
+  return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes"><div class="pp-lane pp-lane-h" aria-hidden="true"><span></span>' + t.columns.map((c, i) => '<span' + (i === t.columns.length - 1 ? ' class="is-now"' : '') + '>' + esc(c.label) + '</span>').join('') + '</div>'
+    + '<ul>' + t.lanes.map((l) => '<li class="pp-lane"><span class="pp-lane-n"><strong>' + esc(l.name) + '</strong><small>' + esc(l.sub) + '</small></span>' + l.cells.map(cell).join('') + '</li>').join('') + '</ul>'
+    + '<p class="pp-foot"><span class="prj-sub">The number is how many times that agent saved.</span>' + (m.footHtml || '') + '</p></div></section>';
 }

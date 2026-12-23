@@ -38,7 +38,9 @@ export function liveView({ frame = null, auto = false, phone = null, once = null
 export function watchLive(repaint) {
   let frame = null; let pacer = null; let once = null; let heard = null; let auto = false; let seenRun = 0;
   let off = false;
-  const paint = () => { if (!off) repaint(); };
+  let last = 'null';
+  /** Only what is new to see is drawn: a look that found the same moves nothing. */
+  const paint = () => { if (off) return; const now = JSON.stringify(view()); if (now === last) return; last = now; repaint(); };
   const onSteps = () => {
     const s = syncSteps();
     if (currentSyncRun()) {
@@ -76,10 +78,11 @@ export function watchLive(repaint) {
     if (heard.handoff !== was.handoff && isNews(heard.handoff, now)) journey('handoff', d.lastHandoff.direction === 'out' ? 'there' : 'back', heard.handoff);
     else if (heard.auto !== was.auto && d.auto.lastOutcome === 'sent' && isNews(heard.auto, now) && Date.parse(heard.auto) > seenRun) journey('page', 'there', heard.auto);
   };
+  const view = () => liveView({ frame, auto, phone: currentSyncRun() ? null : syncSteps().phone, once });
   const offs = [onSyncSteps(onSteps), onSyncRunChange(onRun), onSyncStatus(onStatus)];
   if (currentSyncRun()) onSteps();
   return {
-    view: () => liveView({ frame, auto, phone: currentSyncRun() ? null : syncSteps().phone, once }),
+    view,
     /** A backup that ran (presence's event), unless it was seen running. */
     backedUp: (at) => { if (!frame && !(Date.parse(at) <= seenRun + 5000)) journey('page', 'there', at); },
     stop() { off = true; if (pacer) pacer.stop(); for (const f of offs) if (typeof f === 'function') f(); },
