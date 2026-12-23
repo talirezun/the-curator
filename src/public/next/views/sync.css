@@ -373,3 +373,6 @@
 /* The deletion question's own answer: a clear outline, as its two neighbours have. */
 #btn-deletions-confirm { background: var(--surface); border-color: var(--danger); }
 #btn-deletions-confirm:hover { background: var(--danger-tint); }
+
+/* A domain in the changes panel: its dot beside its name. A flex line, since an empty inline dot has no size. */
+.syn-dom { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }

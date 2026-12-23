@@ -465,6 +465,11 @@ try {
   step('a column head sorts one step a press, also on a second opening, and keeps the focus', !!so1.how && !!so2.how && so1.how !== so2.how && so1.focus === 'up' && so2.focus === 'up', JSON.stringify([so1, so2]));
   const domainsTable = await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="syn-domains"] tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()).join(':')));
   step('By domain: articles up 2 / down 2, lectures 1 / 0, work 0 / 1', domainsTable.includes('articles:2:2') && domainsTable.includes('lectures:1:0') && domainsTable.includes('work:0:1'), JSON.stringify(domainsTable));
+  for (const w of [375, 1440]) {
+    await page.setViewport(w, 900, 1); await delay(400);
+    const dots = await page.evaluate(() => [...document.querySelectorAll('#reader-root .syn-dom')].filter((e) => e.querySelector('.cur-sb-dot')).map((e) => { const d = e.querySelector('.cur-sb-dot').getBoundingClientRect(); const n = e.lastElementChild.getBoundingClientRect(); return { w: d.width, h: d.height, gap: Math.round(n.left - d.right), line: Math.abs((d.top + d.bottom) / 2 - (n.top + n.bottom) / 2) < 6 }; }));
+    step(w + ' px: a domain’s dot is seen, beside its name', dots.length >= 3 && dots.every((d) => d.w >= 5 && d.h >= 5 && d.gap >= 0 && d.gap <= 14 && d.line), JSON.stringify(dots));
+  }
   const upFiles = await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="syn-files"] tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()).join('|')));
   step('Files (Up): path · change · domain', upFiles.includes('articles/wiki/concepts/new-idea.md|new|articles') && upFiles.includes('articles/wiki/concepts/retry-storm.md|changed|articles') && upFiles.length === 3, JSON.stringify(upFiles));
   step('"Showing 3 of 3"', await page.evaluate(() => /Showing 3 of 3/.test(document.querySelector('.syn-shown').textContent)));

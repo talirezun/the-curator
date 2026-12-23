@@ -130,7 +130,7 @@ export function byDomainTable(rows, dotOf, sortBy) {
       return {
         id: 'd-' + (r.domain || 'top'),
         cells: {
-          domain: { html: (dot ? '<span class="cur-sb-dot ' + esc(dot) + '" aria-hidden="true"></span> ' : '') + esc(r.name || domainWord(r.domain)), sort: r.name || domainWord(r.domain) },
+          domain: { html: '<span class="syn-dom">' + (dot ? '<span class="cur-sb-dot ' + esc(dot) + '" aria-hidden="true"></span> ' : '') + '<span>' + esc(r.name || domainWord(r.domain)) + '</span></span>', sort: r.name || domainWord(r.domain) },
           up: r.up === null ? { text: 'unknown', sort: -1 } : r.up,
           down: r.down === null ? { text: 'unknown', sort: -1 } : r.down,
         },
