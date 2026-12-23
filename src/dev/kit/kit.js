@@ -171,7 +171,7 @@ wireTable(root, {
   onSort: (col, tid) => {
     tableState[tid] = nextSort(tableState[tid] || { id: 'when', dir: 'desc' }, col, SAVE_COLS);
     const wrap = root.querySelector('[data-kit-table="' + tid + '"]');
-    if (wrap) wrap.outerHTML = savesTable(tid, /-p-/.test(tid));
+    if (wrap) wrap.outerHTML = savesTable(tid);
   },
   onOpen: () => {},
 });

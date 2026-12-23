@@ -185,7 +185,7 @@ function page(theme) {
     sentence: 'Claude Code saved 8 minutes ago on this computer. Antigravity needs one step from you.',
     actions: button({ kind: 'secondary', label: 'Connect an agent harness', icon: 'plus' }),
     more: iconButton({ icon: 'more', label: 'More' }),
-    glance: glanceBand({ visual: stackBar({ label: 'Tasks', unit: 'tasks', parts: [{ label: 'Done', value: 4, tone: 'done' }, { label: 'To do', value: 2, tone: 'neutral' }] }), figures: [{ label: 'Saves this week', value: 6 }, { label: 'Computers', value: 2 }] }),
+    glance: glanceBand({ visual: stackBar({ label: 'What it holds', unit: 'pages', parts: [{ label: 'Entities', value: 12, tone: 'entity' }, { label: 'Concepts', value: 7, tone: 'concept' }] }), figures: [{ label: 'Saves this week', value: 6 }, { label: 'Computers', value: 2 }] }),
     needs: needsBand({ items: [{ icon: 'harness', reason: 'Antigravity saved under another name', detail: 'Its save on Studio Mini is outside the chain, so the next harness will not resume from it.', fix: button({ kind: 'primary', size: 'sm', label: 'Fix it', asks: true }) }] }),
     tabs: tabs({ id: tabId, label: 'exhibit-site', items: [{ id: 'now', label: 'Now' }, { id: 'harnesses', label: 'Agent harnesses', count: 3 }, { id: 'kit', label: 'Foundations' }], active: 'harnesses' }),
     content,
