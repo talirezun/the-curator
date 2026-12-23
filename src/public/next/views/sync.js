@@ -1134,7 +1134,7 @@ async function refreshExtras(token, pressed) {
     if (!isCurrentMount(token)) return;
     keepLastRead();
     const now = extrasKey(state);
-    if (state.drawer === 'changes') paintFilesRegion();
+    if (state.drawer === 'changes') paintChangesPanel();
     if (now === shown && !pressed) return;
     shown = now;
     if (pressed) render(token); else paintIdle(token);
@@ -1304,8 +1304,6 @@ function runButtonsHtml(acting, disabled) {
     SP.kitButton({ kind: 'secondary', id: 'btn-sync-pull', disabled: !!disabled, label: acting === 'pull' ? 'Getting…' : 'Get only' });
 }
 
-/** The "···" menu's config (shared/listbox.js). */
-
 /**
  * The connected page (v4.12.0, the Backup page): the header, the alerts
  * (every never-hide item), then the picture, the needs and the rows, the same for
@@ -1364,7 +1362,7 @@ function renderConfigured(s) {
   });
   // The alerts' own primary (Try again after a failed status read) comes first: the line's and the needs' step down.
   const asks = SP.primaryCount(alertsHtml) > 0;
-  let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
+  let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, oneWay: !!state.outcome && state.outcome.ok === false && state.outcome.kind !== 'sync', askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
   if (asks) pictureHtml = pictureHtml.replace(/btn-primary/g, 'btn-secondary');
   const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || p.header === 'primary' || SP.primaryCount(pictureHtml) > 0);
   const place = p.header;
@@ -1500,8 +1498,7 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow, noAutoRead) {
   } else if (kind === 'changes') {
     content = drawerContent({
       kicker: 'Backup · changes',
-      title: f.pending === 1 ? '1 change here' : (f.pending || 0) + ' changes here',
-      line: 'Back up now sends them to GitHub and brings in what waits there.',
+      ...SM.changesPanelHead(f),
       body: changesBodyHtml(),
       returnFocusTo: back,
     });
@@ -1524,7 +1521,7 @@ function changesBodyHtml() {
   const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
   return SP.changesDrawerBody({
     runButtonsHtml: runButtonsHtml(state.acting, !!(state.acting || crossWriteBusy())),
-    domainRows: SM.byDomainRows({ domains: state.domains, pending: state.pending, remote: state.remote }),
+    domainRows: !state.pending ? null : SM.byDomainRows({ pending: state.pending, remote: state.remote, names: SM.domainNames(state.overview, state.originals) }),
     dotOf: (d) => domainIdentityClass(state.identity, d),
     domainsSort: state.domainsSort,
     filesError: state.pendingState === 'error' && !state.pending ? state.pendingError : null,
@@ -1537,35 +1534,34 @@ function changesBodyHtml() {
 }
 
 /** The changes panel's presses (the drawer is not the page, so it is wired on its own). */
-function wireChangesDrawer(root, token, back) {
-  const again = () => openBackupDrawer('changes', token, back);
+function wireChangesDrawer(root, token) {
+  // On the panel's own node, never on #reader-root: that one outlives the drawer, so a second open would sort twice.
+  const body = root.querySelector('[data-syn-changes]');
+  if (!body) return;
   const run = (kind) => (b) => b.addEventListener('click', () => { state.drawer = null; closeReader(); onAction(kind, token); });
-  root.querySelectorAll('#btn-sync-push').forEach(run('push'));
-  root.querySelectorAll('#btn-sync-pull').forEach(run('pull'));
-  wireSegmented(root, (id) => {
+  body.querySelectorAll('#btn-sync-push').forEach(run('push'));
+  body.querySelectorAll('#btn-sync-pull').forEach(run('pull'));
+  wireSegmented(body, (id) => {
     state.filesDir = id === 'down' ? 'down' : 'up';
     state.filesAll = false;
     paintFilesRegion();
   });
-  const filter = root.querySelector('#syn-files-filter');
+  const filter = body.querySelector('#syn-files-filter');
   if (filter) filter.addEventListener('input', () => { state.filesFilter = filter.value; state.filesAll = false; paintFilesRegion(); });
   // Delegated: "Show all" is drawn inside the Files region, which is repainted alone.
-  const body = root.querySelector('[data-syn-changes]');
-  if (body) body.addEventListener('click', (e) => {
+  body.addEventListener('click', (e) => {
     const t = e.target && e.target.closest ? e.target.closest('[data-syn-act]') : null;
     const act = t && t.getAttribute('data-syn-act');
     if (act === 'files-all') { state.filesAll = true; paintFilesRegion(); if (filter) filter.focus(); }
-    else if (act === 'pending-retry') { state.pendingState = 'loading'; again(); refreshExtras(token, true).then(() => { if (isCurrentMount(token) && state.drawer === 'changes') again(); }); }
+    else if (act === 'pending-retry') { state.pendingState = 'loading'; paintChangesPanel(); if (filter) filter.focus(); refreshExtras(token, true); }
   });
-  wireTable(root, {
+  wireTable(body, {
     onSort: (col, tableId) => {
       if (tableId === 'syn-domains') state.domainsSort = nextSort(state.domainsSort, col, SP.DOMAIN_COLUMNS);
       else if (tableId === 'syn-files') state.filesSort = nextSort(state.filesSort, col, SP.FILE_COLUMNS);
-      again();
-      try {
-        const b = document.querySelector('#reader-root [data-kit-table="' + tableId + '"] [data-kit-sort="' + col + '"]');
-        if (b) b.focus();
-      } catch { /* not focusable */ }
+      paintChangesPanel();
+      const b = body.querySelector('[data-kit-table="' + tableId + '"] [data-kit-sort="' + col + '"]');
+      if (b) b.focus();
     },
   });
 }
@@ -1574,7 +1570,7 @@ function wireBackupDrawer(kind, token, back) {
   const root = document.getElementById('reader-root');
   if (!root) return;
   if (kind === 'originals' && state.garbled) wireGarbled(root, state.garbled);
-  if (kind === 'changes') wireChangesDrawer(root, token, back);
+  if (kind === 'changes') wireChangesDrawer(root, token);
   root.querySelectorAll('[data-syn-act="reveal"]').forEach((b) => b.addEventListener('click', () => revealDomain(b.getAttribute('data-domain'), b)));
   root.querySelectorAll('[data-syn-act="reveal-folder"]').forEach((b) => b.addEventListener('click', () => revealFolder(b)));
   root.querySelectorAll('[data-syn-dr="copy-list"]').forEach((b) => b.addEventListener('click', () => copyOriginalsList(b)));
@@ -1831,6 +1827,17 @@ function paintFilesRegion() {
     const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
     region.innerHTML = filesRegionHtml(fr);
   } catch { /* the next paint draws it */ }
+}
+
+/** The open changes panel after a reading landed: the counts and both lists, its nodes (focus, caret, listeners) kept. */
+function paintChangesPanel() {
+  try {
+    const live = document.querySelector('#reader-root [data-syn-changes]');
+    if (!live) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = changesBodyHtml();
+    if (!patchInPlace(live, tpl.content.firstElementChild)) paintFilesRegion();
+  } catch { /* the next open draws it */ }
 }
 
 function wirePage(token) {

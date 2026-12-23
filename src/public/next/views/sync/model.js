@@ -151,22 +151,30 @@ export function sharedBrainRow(lines) {
 export function domainWord(d) { return d ? d : 'top level'; }
 
 /**
- * By domain: one row per domain in the folder or in either list, Up and Down.
+ * By domain: one row per domain where something waits, Up and Down.
  * Down is null for every row when the incoming count is unknown.
  */
-export function byDomainRows({ domains, pending, remote }) {
+export function byDomainRows({ pending, remote, names: shown }) {
   const up = (pending && pending.up && pending.up.byDomain) || {};
   const downKnown = downCount(remote) !== null || (pending && pending.down && typeof pending.down.total === 'number');
   const down = (pending && pending.down && pending.down.byDomain) || (remote && remote.byDomain) || {};
   const names = new Set();
-  for (const d of Array.isArray(domains) ? domains : []) if (typeof d === 'string') names.add(d);
   for (const d of Object.keys(up)) names.add(d);
   for (const d of Object.keys(down)) names.add(d);
   return [...names].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b))).map((d) => ({
     domain: d,
+    name: (shown && shown[d]) || domainWord(d),
     up: pending && pending.up ? (up[d] || 0) : null,
     down: downKnown ? (down[d] || 0) : null,
   }));
+}
+
+/** { slug: the name a person gave it }, from the readings that carry one (the overview's waiting domains, the original files). */
+export function domainNames(overview, originals) {
+  const out = {};
+  const tc = overview && overview.thisComputer;
+  for (const d of [].concat((originals && originals.domains) || [], (tc && tc.pendingDomains) || [])) if (d && typeof d.domain === 'string') out[d.domain] = domainShown(d);
+  return out;
 }
 
 /** The words of a change kind. */
@@ -551,6 +559,13 @@ export function garbledOutcomeWords(res) {
       + (fixed > 0 ? 'Undo it for 30 days in Wiki health › Recent changes, until a later change in that domain (a new upload counts). ' : '')
       + 'Fixes the names on this computer; your other computers fix their own.',
   };
+}
+
+/** The changes panel's title and line: what is here, else what waits on GitHub. PURE. */
+export function changesPanelHead(f) {
+  const here = f.pending || 0; const there = f.incoming || 0;
+  const what = here ? fmtCount(here) + (here === 1 ? ' change here' : ' changes here') : fmtCount(there) + (there === 1 ? ' change waits' : ' changes wait') + ' on GitHub';
+  return { title: what + (here && there ? ' · ' + fmtCount(there) + ' on GitHub' : ''), line: 'Back up now sends what is here and brings in what waits on GitHub. Send only and Get only do one of the two.' };
 }
 
 /** The connection drawer's facts (b5): everything the backup is bound to. PURE. */

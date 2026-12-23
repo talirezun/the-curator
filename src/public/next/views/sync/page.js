@@ -119,9 +119,10 @@ export const FILE_COLUMNS = Object.freeze([
   { id: 'domain', label: 'Domain', sort: true },
 ]);
 
-/** The By domain table. rows = model.byDomainRows; dotOf(domain) → identity class. */
+/** The By domain table. rows = model.byDomainRows, null while they are read; dotOf(domain) → identity class. */
 export function byDomainTable(rows, dotOf, sortBy) {
-  if (!rows || !rows.length) return '<p class="syn-quiet">No domains in this backup yet.</p>';
+  if (!rows) return '<p class="syn-quiet" aria-busy="true">Counting the changes by domain…</p>';
+  if (!rows.length) return '<p class="syn-quiet">Nothing waits in either direction.</p>';
   return table({
     id: 'syn-domains', caption: 'By domain', columns: DOMAIN_COLUMNS, pro: true, sortBy: sortBy || null,
     rows: rows.map((r) => {
@@ -129,7 +130,7 @@ export function byDomainTable(rows, dotOf, sortBy) {
       return {
         id: 'd-' + (r.domain || 'top'),
         cells: {
-          domain: { html: (dot ? '<span class="cur-sb-dot ' + esc(dot) + '" aria-hidden="true"></span> ' : '') + esc(domainWord(r.domain)), sort: domainWord(r.domain) },
+          domain: { html: (dot ? '<span class="cur-sb-dot ' + esc(dot) + '" aria-hidden="true"></span> ' : '') + esc(r.name || domainWord(r.domain)), sort: r.name || domainWord(r.domain) },
           up: r.up === null ? { text: 'unknown', sort: -1 } : r.up,
           down: r.down === null ? { text: 'unknown', sort: -1 } : r.down,
         },
@@ -175,7 +176,7 @@ export function changesDrawerBody(m) {
   return '<div class="syn-changes" data-syn-changes>'
     + '<div class="syn-toolbar">' + (m.runButtonsHtml || '') + '</div>'
     // By domain is named by its own table caption (shared/table.js).
-    + byDomainTable(m.domainRows, m.dotOf, m.domainsSort)
+    + (filesErr && !m.domainRows ? '' : byDomainTable(m.domainRows, m.dotOf, m.domainsSort))
     + '<h3 class="syn-h" id="syn-files-h">Files</h3>'
     + filesErr
     + '<div class="syn-toolbar"><input type="search" class="syn-filter" id="syn-files-filter" placeholder="Filter files…" aria-label="Filter files" value="' + esc(m.filter || '') + '">' + dir + '</div>'
@@ -249,7 +250,9 @@ function underLine(l, m, first) {
             attrs: l.button.act === 'try-again' ? { 'data-syn-act': 'try-again' } : {} });
   return (l.quiet ? '<p class="syn-wait">' + esc(l.quiet) + '</p>' : '')
     + (l.support ? '<p class="syn-support">Technical detail (for support): <code>' + esc(l.support) + '</code></p>' : '')
-    + b + (first && m.checking ? m.checking : '');   // after the button, which so stays where it is
+    // Send only or Get only refused: the counts are not drawn over a failure, so the way back to the other one is here.
+    + b + (first && m.oneWay ? '<p class="syn-wait">' + linkButton({ label: 'Send only or Get only', id: 'syn-open-changes', attrs: { 'data-syn-act': 'open-changes', 'aria-haspopup': 'dialog' } }) + '</p>' : '')
+    + (first && m.checking ? m.checking : '');   // after the button, which so stays where it is
 }
 
 /**

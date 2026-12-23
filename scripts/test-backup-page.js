@@ -174,7 +174,7 @@ section('§5 the changes panel: what only Pro had, for everyone');
 {
   const n = render(NEEDY());
   const body = SP.changesDrawerBody({ runButtonsHtml: '<button id="btn-sync-push">Send only</button><button id="btn-sync-pull">Get only</button>',
-    domainRows: SM.byDomainRows({ domains: ['early-computing'], pending: { up: { byDomain: { 'early-computing': 9 } } }, remote: null }), dotOf: () => '', filesError: null, dir: 'up', filesHtml: '' });
+    domainRows: SM.byDomainRows({ pending: { up: { byDomain: { 'early-computing': 9 } } }, remote: null }), dotOf: () => '', filesError: null, dir: 'up', filesHtml: '' });
   ok(/Send only/.test(text(body)) && /Get only/.test(text(body)) && /By domain/.test(text(body)) && /syn-files-filter/.test(body), 'Send only, Get only, By domain and the file filter', text(body));
   ok(/data-syn-act="open-changes"/.test(n.picture), 'and the picture’s "14 to send" is the press that opens it');
   const incoming = SAFE(); incoming.overview.remote.incoming = 3; incoming.status = { ...incoming.status, changesCount: 0 };

@@ -88,10 +88,10 @@ section('§3 the changes panel\'s models');
       { path: 'lectures/wiki/w1.md', change: 'deleted', domain: 'lectures' }], truncated: false },
     down: { total: 2, byDomain: { work: 2 }, files: [{ path: 'work/a.md', change: 'new', domain: 'work' }, { path: 'README.md', change: 'changed', domain: '' }], truncated: false },
   };
-  const rows = M.byDomainRows({ domains: ['articles', 'business', 'lectures', 'work'], pending, remote });
+  const rows = M.byDomainRows({ pending, remote, names: { work: 'Work notes' } });
   ok(JSON.stringify(rows) === JSON.stringify([
-    { domain: 'articles', up: 2, down: 0 }, { domain: 'business', up: 0, down: 0 }, { domain: 'lectures', up: 1, down: 0 }, { domain: 'work', up: 0, down: 2 }]), 'By domain: every domain, Up and Down', JSON.stringify(rows));
-  const unknownDown = M.byDomainRows({ domains: ['a'], pending: { up: { byDomain: {} } }, remote: { remoteChecked: false, behindFiles: null } });
+    { domain: 'articles', name: 'articles', up: 2, down: 0 }, { domain: 'lectures', name: 'lectures', up: 1, down: 0 }, { domain: 'work', name: 'Work notes', up: 0, down: 2 }]), 'By domain: every domain where something waits, by its name, Up and Down', JSON.stringify(rows));
+  const unknownDown = M.byDomainRows({ pending: { up: { byDomain: { a: 1 } } }, remote: { remoteChecked: false, behindFiles: null } });
   ok(unknownDown[0].down === null, 'Down unknown → null per row, never 0');
   const fr = M.fileRows({ pending, dir: 'up', filter: '', all: false });
   ok(fr.rows.length === 3 && fr.rows[0].change === 'changed' && fr.rows[2].domain === 'lectures', 'Files (Up): rows with change and domain');
@@ -128,8 +128,14 @@ section('§5 the panels');
   ok(/data-kit-table="syn-domains"/.test(ch) && /cur-sb-dot-2/.test(ch) && />unknown</.test(ch), 'By domain: the kit table, the identity dot, an unknown Down said as such');
   ok(/value="x&quot;y"/.test(ch), 'the filter value is escaped');
   ok(/aria-checked="true"[^>]*data-kit-seg="down">Down 2</.test(ch) && /data-kit-seg="up">Up 3</.test(ch), 'Up / Down segmented, with the counts, Down selected');
+  const head = (p, i) => M.changesPanelHead({ pending: p, incoming: i }).title;
+  ok(head(3, 3) === '3 changes here · 3 on GitHub' && head(1, 0) === '1 change here' && head(0, 1) === '1 change waits on GitHub' && head(0, 4) === '4 changes wait on GitHub', 'the panel’s title counts what is here and what waits there, never "0 changes here"', head(0, 1));
   const bad = P.changesDrawerBody({ filesError: 'The Curator could not list the files.', domainRows: [], dir: 'up' });
   ok(/could not be read/.test(words(bad)) && /data-syn-act="pending-retry"/.test(bad), 'a list that could not be read says so, with Try again');
+  ok(/aria-busy="true"/.test(P.changesDrawerBody({ domainRows: null, dir: 'up' })) && !/Nothing waits/.test(P.changesDrawerBody({ domainRows: null, dir: 'up' })), 'while the counts are read the panel says so, never "Nothing waits"');
+  ok(/Nothing waits in either direction/.test(P.changesDrawerBody({ domainRows: [], dir: 'up' })), 'read, and nothing there: said');
+  const named = M.byDomainRows({ pending: { up: { byDomain: { early: 2, '': 1 } } }, remote: null, names: M.domainNames({ thisComputer: { pendingDomains: [{ domain: 'early', name: 'Early Computing', count: 2 }, { domain: '', name: 'files at the top of the folder', count: 1 }] } }, null) });
+  ok(named.map((x) => x.name).join('|') === 'Early Computing|files at the top of the folder', 'By domain says the name a person gave, never the slug', JSON.stringify(named));
   const files = P.filesRegion({ rows: [{ path: '<script>.md', change: 'new', domain: 'a' }], more: 2, listed: 3 }, 'Showing 1 of 3', null, 'ready');
   ok(/&lt;script&gt;\.md/.test(files) && !/<script>/.test(files), 'a file path is escaped');
   ok(/id="syn-files-all"/.test(files), 'Show all when more are listed');
