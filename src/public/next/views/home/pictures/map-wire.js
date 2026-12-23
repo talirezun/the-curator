@@ -1,5 +1,5 @@
-// views/home/pictures/map-wire.js — v4.21.0: the map's wires, its pointing and its one
-// event, in the browser. Called by pictures.js after every paint (a repaint
+// views/home/pictures/map-wire.js — v4.21.0: the map's wires, its pointing,
+// in the browser. Called by pictures.js after every paint (a repaint
 // clears the wire layer) — no timer, no read, no observer of its own beyond
 // the resize the wires need. A press is the node's own door (data-hm-act or
 // data-setup-door, bound like every other press on Home).
@@ -7,8 +7,7 @@
 //   · pointing (hover or focus) lights the node's routes and says, in the line
 //     under the map, what travels there and where a press goes;
 //   · Enter or Space on a node is its press (pictures.js);
-//   · a real event (a backup that just ran) lights its wire ONCE; never with
-//     reduced motion, never while the page is hidden.
+//   · what travels on a wire is live.js's runner, over it.
 
 import { edge } from './motion.js';
 
@@ -88,16 +87,4 @@ export function bindMap(root) {
   sec.addEventListener('mouseleave', () => point(sec, null));
   sec.addEventListener('focusin', (e) => { const n = at(e); if (n) point(sec, idOf(n)); });
   sec.addEventListener('focusout', (e) => { if (!sec.contains(e.relatedTarget)) point(sec, null); });
-}
-
-/** One real event: its wire lights once (CSS, 1.2 s). Never with reduced motion or a hidden page. */
-export function playMapEvent(root, edgeId, reduced) {
-  if (reduced || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) return false;
-  const p = root && root.querySelector('.hm-map-wire[data-edge="' + edgeId + '"]');
-  if (!p) return false;
-  p.classList.remove('is-moved');
-  void p.getBoundingClientRect();
-  p.classList.add('is-moved');
-  p.addEventListener('animationend', () => p.classList.remove('is-moved'), { once: true });
-  return true;
 }

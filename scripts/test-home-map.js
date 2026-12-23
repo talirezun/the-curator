@@ -134,9 +134,17 @@ section('§5 the event: a backup that just ran, once');
   ok(HM.motionPlan({ events: kept, chips: [], others: [] }).length === 0, 'the token motion ignores it');
   ok(MM.mapEvents(kept).length === 1 && MM.mapEvents(kept)[0].edge === 'folder-backup', 'the map lights the folder → Backup wire');
   const css = readFileSync(path.join(ROOT, 'src/public/next/views/home/pictures/pictures.css'), 'utf8');
-  ok(/prefers-reduced-motion: reduce\) \{ \.hm-map-wire\.is-moved \{ animation: none; \}/.test(css) && /animation: hm-map-moved 1\.2s var\(--ease-out\) 1;/.test(css), 'it plays once, and never with reduced motion');
+  ok(!/@keyframes|animation/.test(css.slice(css.indexOf('.hm-map-wire'), css.indexOf('/* ── v4.12.0'))), 'the map has no movement of its own: what travels is the Backup page’s runner');
   const wire = readFileSync(path.join(ROOT, 'src/public/next/views/home/pictures/map-wire.js'), 'utf8').replace(/\/\/.*$/gm, '');
   ok(!/setInterval|setTimeout|fetch\(/.test(wire), 'the map adds no timer and no read');
+  const LV = await import('../src/public/next/views/home/pictures/live.js');
+  const { viewSteps } = await import('../src/public/next/views/sync/live.js');
+  const at = (id, state, n) => LV.liveView({ frame: viewSteps([{ id, state, startedAt: new Date().toISOString(), ...(n ? { n } : {}) }]) });
+  ok(LV.liveView({}) === null && LV.liveView({ phone: { state: 'done', steps: [] } }) === null, '★ nothing goes: nothing moves');
+  ok(at('look', 'doing').busy && !at('look', 'doing').run && at('send', 'doing', 3).run.how === 'going' && at('send', 'doing', 3).run.label === '3' && at('in', 'doing').run.how === 'coming' && at('send', 'done').run === null, '★ the runner goes only while its own step runs, towards GitHub or back; work here breathes', [at('look', 'doing'), at('send', 'doing', 3), at('send', 'done')]);
+  const word = (live, o = {}) => MM.homeMap({ sync: { configured: true, ...o }, presence: { ok: true, cloud: { setUp: true } } }, { live }).nodes;
+  const mk = (nodes, id) => nodes.find((n) => n.id === id).mark.word;
+  ok(mk(word(at('send', 'doing')), 'backup') === 'Backing up…' && mk(word(null), 'backup') === 'Connected' && mk(word(null, { needsCount: 1 }), 'backup') === 'Needs you' && mk(word(LV.liveView({ phone: { state: 'doing', steps: [{ id: 'phone', state: 'doing' }] } })), 'cloud') === 'Being refreshed…', '★ the places say what goes on; a backup that needs you says so here too');
 }
 
 section('§6 the cloud node');

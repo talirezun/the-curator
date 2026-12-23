@@ -244,7 +244,9 @@ export const MARKER_WORDS = Object.freeze({
   // v4.17.0 (storyboard, one word per state): 'To do' (v4.15.1's Setup-only
   // word) is retired — Setup says 'Needs you', as Home and every page do.
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
-  'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress']),
+  'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress',
+    // v4.24.0: Pro's map while a backup, or the phone's copy after it, goes.
+    'Backing up…', 'Being refreshed…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
   'off': Object.freeze(['Off', 'Not set up', 'No task', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not here yet', 'Not checked', 'Not connected in the terminal', 'Hidden on this computer', 'Not in the backup', 'Not backed up yet', 'Coming next',

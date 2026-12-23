@@ -16,8 +16,10 @@
 .hm-map-wire[data-state="need"] { stroke: var(--st-need); stroke-width: 2; }
 .hm-map.is-pointing .hm-map-wire { opacity: .2; }
 .hm-map.is-pointing .hm-map-wire.is-lit { opacity: 1; stroke: var(--accent-text); stroke-width: 2.2; }
-.hm-map-wire.is-moved { animation: hm-map-moved 1.2s var(--ease-out) 1; }
-@keyframes hm-map-moved { 0% { stroke: var(--accent-text); stroke-width: 3.5; } 100% { stroke-width: 1.5; } }
+/* What travels on a wire: the Backup page's runner (shared/live-steps.css) in a box live.js lays over the wire. */
+.hm-run-host { position: absolute; z-index: 2; pointer-events: none; }
+.hm-run-host > .kl-r { height: 100%; }
+.hm-run-host > .kl-r::before { content: none; }
 .hm-map-grid { position: relative; z-index: 1; display: grid; gap: var(--space-5) var(--space-12);
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1.1fr) minmax(0, 1.35fr);
   grid-template-areas: "p1 p1 p1 p2 p3"; align-items: center; }
@@ -69,7 +71,7 @@
   .hm-map-h { grid-area: h; } .hm-map-m { grid-area: m; } .hm-map-f { grid-area: f; } .hm-map-b { grid-area: b; } .hm-map-k { grid-area: k; } .hm-map-s { grid-area: s; } .hm-map-c { grid-area: c; } .hm-map-t { grid-area: t; }
   .hm-map-grid { gap: var(--space-6) var(--space-8); grid-template-columns: repeat(6, minmax(0, 1fr));
     align-items: start;
-    grid-template-areas: "p1 p1 p1 p1 p1 p1" "h h m m f f" "p2 p2 p2 p2 p2 p2" "b b b s s s" "p3 p3 p3 p3 p3 p3" "c c c c k k" "t t t t t t"; }
+    grid-template-areas: "p1 p1 p1 p1 p1 p1" "h h m m f f" "p2 p2 p2 p2 p2 p2" "s s s b b b" "p3 p3 p3 p3 p3 p3" "k k c c c c" "t t t t t t"; }
   .hm-map-h, .hm-map-m { align-self: center; }
   .hm-map-c, .hm-map-t { flex-flow: row wrap; } .hm-map-c .hm-map-node, .hm-map-t .hm-map-node { flex: 1 1 200px; }
 }
@@ -85,7 +87,6 @@
   .hm-map-sub { white-space: normal; }
   .hm-map-place, .hm-map-node[data-off] { background: var(--surface); }
 }
-@media (prefers-reduced-motion: reduce) { .hm-map-wire.is-moved { animation: none; } }
 
 /* ── v4.12.0: Who is working where (h1/h2, C-4 · C-13) ────────────────── */
 .hm-pc-map {
@@ -124,6 +125,9 @@
 .hm-pc-others { grid-column: 2; display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .hm-pc-link { display: flex; align-items: flex-start; justify-content: center; }
 .hm-pc-link-node { display: inline-flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); }
+/* While a backup goes its box breathes, as a place on the Backup page does. */
+.hm-pc-link-node.is-busy { border-color: var(--accent); }
+.hm-pc-link-node.is-busy::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent-tint); pointer-events: none; animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
 .hm-pc-link-node { width: 100%; max-width: 260px; }
 .hm-pc-link-node > svg { flex: none; }
 .hm-pc-link-node > span { display: flex; flex-direction: column; min-width: 0; }
@@ -177,8 +181,8 @@
 .hm-pc-task[data-k="needs-you"] .hm-pc-task-w { color: var(--text-2); font-weight: 600; }
 /* While a task is on its way, the receiver's line waits quietly; it lands with a soft wash. */
 .hm-pc-task.is-awaiting { opacity: .35; }
-.hm-pc-task.is-landed { animation: hm-pc-land 600ms var(--ease-out) both; }
-@keyframes hm-pc-land { from { background: var(--mat-row-active); } to { background: transparent; } }
+.hm-pc-task.is-landed { animation: hm-pc-land var(--dur-slower) var(--ease-out) both; }
+@keyframes hm-pc-land { from { opacity: .35; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 @keyframes hm-pc-fade { from { opacity: .4; } to { opacity: 1; } }
 /* In use now: a still ring on the chip's mono tile (v4.19.1: it breathed without end, and drew the whole
    time Home was open). An OUTLINE, never a box or a transform past the tile: those count as the
@@ -189,14 +193,15 @@
 /* The token: a task id travelling along the wire, once per real event. */
 .hm-pc-token { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
   display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3);
-  border: 1px solid var(--border-strong); border-radius: var(--radius-full); background: var(--surface-raised);
-  color: var(--text-2); font: 600 var(--text-xs)/1.3 var(--font-mono); white-space: nowrap;
-  box-shadow: 0 2px 8px rgb(0 0 0 / .12); will-change: offset-distance, opacity; opacity: 0;
+  border-radius: 8px; background: var(--accent);
+  color: var(--text-on-accent); font: 600 var(--text-xs)/1.3 var(--font-mono); white-space: nowrap;
+  box-shadow: 0 1px 4px var(--accent-glow); will-change: offset-distance, opacity; opacity: 0;
   offset-rotate: 0deg; offset-anchor: 50% 50%; }
 /* (Its travel is a Web Animation in views/home/motion.js: the path is that moment's geometry.) */
-.hm-pc-token > svg { flex: none; color: var(--st-wait); }
+.hm-pc-token > svg { flex: none; color: inherit; }
 /* Reduced motion: no token and no travel at all; a line that changes fades in (200 ms). */
 @media (prefers-reduced-motion: reduce) {
+  .hm-pc-link-node.is-busy::after { animation: none; }
   .hm-pc-token { display: none; animation: none; }
   .hm-pc-task.is-landed, .hm-pc-instep.is-fresh .hm-pc-asof { animation: hm-pc-fade 200ms linear both; }
   .hm-pc-wires path { transition: none; }

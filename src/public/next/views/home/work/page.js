@@ -28,6 +28,7 @@ import { CHANGED } from '../../../shared/changed.js';
 import { isHidden } from '../../../shared/while-visible.js';
 import { continuePrompt } from '../../projects/model.js';
 import { picturesHtml, wirePictures, playPictures, motionBusy } from '../pictures/pictures.js';
+import { watchLive, arrive } from '../pictures/live.js';
 import * as WM from './model.js';
 
 function esc(s) {
@@ -126,21 +127,23 @@ let due = false;
 let settle = null;
 let dayAsked = '';   // the new day already read for
 let held = false;    // a repaint asked for while a task travels waits until it has landed
+let live = null;     // ../pictures/live.js: a backup that goes, while the page is open
+let savesSeen = '';  // the newest saves the last look at the agents knew
 let played = null;   // the reading whose events were played
 
 function paint() {
   if (!host) return;
   if (motionBusy()) { held = true; return; }
   const at = host.contains(document.activeElement) ? document.activeElement : null;
-  const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml, home: (ctx && ctx.home) || null, harnessItems: ctx && ctx.harnessItems }) + '</div>';
+  const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml, home: (ctx && ctx.home) || null, harnessItems: ctx && ctx.harnessItems, live: live && live.view() }) + '</div>';
   const next = document.createElement('div');
   next.innerHTML = html;
   const live = host.firstElementChild;
   if (!live || !live.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
   else patchInPlace(live, next.firstElementChild);
   for (const kind of ['agent', 'computer']) mountPick(kind);
-  wirePictures(host);
-  if (ctx && ctx.home && ctx.home.presence !== played) { played = ctx.home.presence; playPictures(host, ctx.home, () => { if (held) { held = false; paint(); } }); }
+  wirePictures(host, live && live.view());
+  if (ctx && ctx.home && ctx.home.presence !== played) { played = ctx.home.presence; playPictures(host, ctx.home, live, () => { if (held) { held = false; paint(); } }); }
   // The press that ended the list (the last day back, "Show all") took its own button away: focus goes to the day's name.
   if (at && (at.disabled || !at.isConnected) && [at, document.body, null].includes(document.activeElement)) focusOn(host.querySelector('#wk-day-h'));
 }
@@ -173,8 +176,24 @@ async function load() {
     if (r.ok && j && j.ok === true) d = j; else if (j && typeof j.error === 'string') said = j.error;
   } catch { /* said below */ }
   if (mine !== seq || !host) return;
+  const before = d ? data : null;
   if (d) { data = d; error = ''; view.agent = d.agent || ''; view.computer = d.computer || ''; if (view.day && view.day !== d.day) view.day = ''; } else error = said;
   paint();
+  if (before) showNew(before, data);
+}
+/** A save that came since the last reading comes in softly: its mark in the box, and the day's line. */
+function showNew(was, now) {
+  if (was.range !== now.range || was.day !== now.day || was.agent !== now.agent || was.computer !== now.computer) return;
+  const old = new Map(was.rows.map((r) => [r.domain + '/' + r.project, r]));
+  for (const r of now.rows) {
+    const o = old.get(r.domain + '/' + r.project);
+    const li = host.querySelector('[data-wk-project="' + CSS.escape(r.domain + '/' + r.project) + '"]');
+    if (!li || (o && o.saves >= r.saves)) continue;
+    if (!o) { arrive(li); continue; }
+    li.querySelectorAll('.wk-box').forEach((box, i) => (r.boxes[i].parts || [r.boxes[i]]).forEach((p, k) => { if (p.n > ((o.boxes[i] || {}).parts || [o.boxes[i] || { n: 0 }])[k].n) arrive(box.children[k], { slide: false }); }));
+    const n = WM.dayLines(now).findIndex((x) => x.domain === r.domain && x.project === r.project);
+    if (n >= 0) arrive(host.querySelectorAll('.wk-line .kit-row-title')[n]);
+  }
 }
 function lookAgain() {
   due = true;
@@ -210,10 +229,20 @@ function press(e) {
 function focusOn(el) { if (!el) return; if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); }
 function pickDay(day) { view.day = day; load(); }
 
+/** The newest saves Home's reading of the agents holds, as one word to compare. */
+function savesOf(home) {
+  const p = home && home.presence;
+  return p ? JSON.stringify([(p.here || []).map((h) => [h.id, h.lastSavedAt || '']), (p.others || []).map((c) => [c.key, (c.saves || []).map((s) => s.at)])]) : '';
+}
 export function renderWork(el, c) {
   ctx = c;
+  // Home looks at the agents once a minute: when that look knows a save this page has not read, it is read once.
+  const newest = savesOf(c.home);
+  const newer = savesSeen !== '' && newest !== '' && newest !== savesSeen;
+  if (newest) savesSeen = newest;
   if (host === el) {
     paint();
+    if (newer) lookAgain();
     // Home repaints once a minute while it is on screen: a new day since the reading is read once.
     const today = WM.dayOf(Date.now());
     if (data && data.today !== today && dayAsked !== today) { dayAsked = today; lookAgain(); }
@@ -230,6 +259,7 @@ export function renderWork(el, c) {
   on(window, 'focus', lookAgain);
   on(document, CHANGED, lookAgain);
   on(document, 'visibilitychange', () => { if (!isHidden()) lookAgain(); });
+  live = watchLive(paint);
   paint();
   load();
 }
@@ -239,5 +269,6 @@ export function disposeWork() {
   off = [];
   if (host) closeAllListboxes();
   held = false;
+  if (live) { live.stop(); live = null; }
   host = null; ctx = null; due = false; seq++;
 }

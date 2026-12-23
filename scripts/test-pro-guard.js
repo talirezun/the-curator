@@ -24,6 +24,8 @@
  *       drawn by views/home.js's own paint() from one reading, on a calm day,
  *       on bad ones and when parts could not be read, and every need, warning
  *       and word about the backup on Default's Home stands on Pro's.
+ *
+ *   §7  (v4.24.0) PRO HAS THE PICTURES, in their order; Default neither shows, loads nor reads them.
  */
 import { proGuardFaults, parityFaults, protectedTexts, protectedReason } from './test-helpers/pro-guard.js';
 
@@ -196,6 +198,30 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
     if (data.missing.length || (o && o.left && !o.left.known)) ok(!/Nothing needs you right now/.test(html), `${name}: and neither Home says that nothing needs you right now`);
   }
   ok(says('<p data-never-pro>a</p><section id="hm-askbox"><b data-never-pro>$1</b></section>').size === 1, 'the comparison reads a protected line, and leaves the ask box’s price out');
+}
+
+// ════════════════════════════════════════════════════════════════════════
+section('§7 PRO HAS THE PICTURES (v4.24.0, owner 2026-12-23): for all projects, live, and Default neither shows nor reads them');
+{
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const DIR = new URL('../src/public/next/views/home/', import.meta.url);
+  const code = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const { workPageHtml, ALL_PROJECTS } = await import('../src/public/next/views/home/work/page.js');
+  const { homePageHtml } = await import('../src/public/next/views/home/page.js');
+  const now = new Date().toISOString();
+  const home = { known: ['you', 'team', 'agents', 'backup', 'presence'], missing: [], domains: [{ slug: 'd' }], team: { enabled: false, connections: [] }, projects: [], projectCount: 2, sync: { configured: true, changesCount: 0, needs: [], lastSync: now, repoUrl: 'https://github.com/a/b' }, folder: '~/Curator',
+    presence: { ok: true, thisComputer: { name: 'Studio Mac' }, here: [{ id: 'codex', label: 'Codex', state: 'in-use-now', inUseNow: true, lastUsedAt: now, project: { domain: 'd', project: 'p' } }], others: [{ key: 'x', name: 'Travel MacBook', backupAt: now, saves: [{ harnessId: 'claude-code', label: 'Claude Code', at: now, domain: 'd', project: 'p' }] }], lane: { on: false, backupConnected: true }, cloud: { setUp: false } } };
+  const html = workPageHtml({ data: null, range: 'week', needsHtml: '<b id="n">N</b>', home });
+  const at = (s) => html.indexOf(s);
+  const order = [ALL_PROJECTS, '>Who is working where<', '>Saves<', 'id="n"', '>How your knowledge moves<'].map(at);
+  ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), '★ Pro’s Home, in this order: all your projects · Who is working where · the saves, the needs at their side · How your knowledge moves', order);
+  ok(/Codex[\s\S]*in use now[\s\S]*Your backup[\s\S]*Travel MacBook[\s\S]*Claude Code/.test(html) && !/<details|cur-fold/.test(html), 'with the agents, the computers and what is between them, behind nothing');
+  const def = homePageHtml({ levels: { red: [], amber: [], grey: [] }, unchecked: {}, missing: [], known: [], carry: [], ask: null, presence: null, folder: '' });
+  ok(!/hm-presence|hm-map|Who is working where|How your knowledge moves/.test(def), 'Default’s Home has neither');
+  const stat = (f) => [...code(f).matchAll(/^\s*(?:import|export)[^;]*?from '([^']+)'/gm)].map((x) => x[1]);
+  ok(['../home.js', 'page.js', 'model.js', 'carry.js', 'ask-box.js'].every((f) => !stat(f).some((x) => /pictures\/|work\//.test(x))) && /import\('\.\/home\/work\/page\.js'\)/.test(code('../home.js')), '★ Default does not even load them: only Pro’s page names them, and it is loaded when Pro opens');
+  const files = readdirSync(new URL('pictures/', DIR)).filter((f) => f.endsWith('.js'));
+  ok(files.length === 8 && files.every((f) => !/\bfetch\(|setInterval|EventSource|WebSocket|XMLHttpRequest/.test(code('pictures/' + f))), '★ and they ask nothing and have no timer that repeats: they are drawn from Home’s own reading (' + files.length + ' files)');
 }
 
 P.__resetPro();

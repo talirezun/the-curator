@@ -133,14 +133,14 @@ export function whoHtml(m, o = {}) {
   const computers = m.others.slice(0, PRESENCE_CAPS.computers).map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: 'computer', // While the lane is on its time is a last CHANGE, which can be old: the ⓘ says how it catches up.
     tip: infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer', detail: m.connection.state === 'off' ? undefined : LAST_CHECK_HOW }) })).join('');
   const line = (t, mk) => '<span class="hm-pc-line' + (mk ? ' hm-pc-link-lane' : '') + '">' + (mk ? icon('curator', { size: 13 }) : '') + esc(t) + '</span>';
-  const linkNode = (ic, title, lines, door, attr = '') => '<div class="hm-pc-link"' + attr + '><span class="hm-pc-link-node">' + icon(ic, { size: 14 }) + '<span><strong' + place(...door) + '>' + esc(title) + '</strong>' + lines + '</span></span></div>';
+  const linkNode = (ic, title, lines, door, attr = '', busy = false) => '<div class="hm-pc-link"' + attr + '><span class="hm-pc-link-node' + (busy ? ' is-busy' : '') + '">' + icon(ic, { size: 14 }) + '<span><strong' + place(...door) + '>' + esc(title) + '</strong>' + lines + '</span></span></div>';
   // v4.19.0 (pictures 01, 09): each way to travel stands beside what travels on it. Your backup: where it
   // is, how the connection stands (shared/arrivals.js) and, while it is off, the ONE door to keeping the
   // computers in step. While it is stopped its sentence is the Needs-you row's, so the node only says that it is.
   const c0 = m.connection;
   const link = m.backupConnected || o.link
-    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) + (o.link.when ? line(o.link.when) : '') : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
-      + (c0.door ? '<span class="hm-pc-door">' + setupDoor({ section: c0.door.section, item: c0.door.item, flow: c0.door.flow }, { id: 'hm-keep-in-step', label: c0.door.label }) + '</span>' : ''), [{ 'data-hm-act': 'backup' }, 'Backup'], ' data-pc-connection="' + esc(c0.state) + '"') : '';
+    ? linkNode('sync', 'Your backup', (o.link ? line(o.link.where) + (o.live && o.live.words ? line(o.live.words) : o.link.when ? line(o.link.when) : '') : '') + line(c0.state === 'stopped' ? HOME_U3.nodeStopped : c0.node, c0.state !== 'off' && c0.state !== 'stopped')
+      + (c0.door ? '<span class="hm-pc-door">' + setupDoor({ section: c0.door.section, item: c0.door.item, flow: c0.door.flow }, { id: 'hm-keep-in-step', label: c0.door.label }) + '</span>' : ''), [{ 'data-hm-act': 'backup' }, 'Backup'], ' data-pc-connection="' + esc(c0.state) + '"', !!(o.live && o.live.going)) : '';
   const route = (linkHtml, nodes, key) => '<div class="hm-pc-route"' + (key ? ' data-pc-route="' + esc(key) + '"' : '') + '>' + linkHtml + '<div class="hm-pc-others">' + nodes + '</div></div>';
   let at = 0;
   const routes = (computers ? route(link, computers + morePcs) : '') + m.teamRoutes.map((t) => route(

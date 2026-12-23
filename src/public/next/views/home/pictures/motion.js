@@ -8,7 +8,7 @@
 //     your backup → each other computer; static, dashed; the wire a token is
 //     on goes solid while it travels.
 //   · travel: a token "T-006" leaves the sender's task line, follows the wire
-//     (`offset-path`, a Web Animation), lands on the receiver's line in 1.1 s (--ease-in-out,
+//     (`offset-path`, a Web Animation), lands on the receiver's line in 1.5 s (--ease-in-out,
 //     the approved strip 01c);
 //     the receiver's line waits quietly and lands with a soft wash.
 //   · reduced motion: NO token is ever made and no offset-path is set; the
@@ -21,7 +21,7 @@ import { markerShape } from '../../../shared/status.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 /** The travel's length (TRAVEL_MS), and the landing wash's. */
-export const TRAVEL_MS = 1100;
+export const TRAVEL_MS = 1500;   // v4.24.0: the Backup page's runner's own journey (live-steps.css kl-x)
 export const LAND_MS = 600;
 
 let running = false;
@@ -204,7 +204,7 @@ async function playStep(map, step, reduced) {
   // The path is this moment's geometry, so the travel is a Web Animation on it,
   // not an inline style: the kit gate (test-kit-adoption) refuses inline styles
   // in a new file, and a per-event path cannot be a kit class — the coordinator
-  // accepted this (v4.18.0). 1.1 s on the system's --ease-in-out, fading at the ends.
+  // accepted this (v4.18.0). 1.5 s on the system's --ease-in-out, fading at the ends.
   const path = "path('" + d + "')";
   let anim = null;
   try {

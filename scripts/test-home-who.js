@@ -244,7 +244,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   made.length = 0;
   await MO.playMotion(fakeMap(), [step]);
   const tokNormal = made.filter((x) => x.className === 'hm-pc-token');
-  ok(tokNormal.length === 1 && Array.isArray(tokNormal[0].kf) && /^path\('M/.test(tokNormal[0].kf[0].offsetPath || '') && tokNormal[0].opts.duration === 1100, 'normal motion: one token, travelling an offset-path built from the real boxes for 1.1 s (the approved strip) (the cross-check that the fake can make one)', tokNormal.map((x) => x.kf));
+  ok(tokNormal.length === 1 && Array.isArray(tokNormal[0].kf) && /^path\('M/.test(tokNormal[0].kf[0].offsetPath || '') && tokNormal[0].opts.duration === 1500, 'normal motion: one token, travelling an offset-path built from the real boxes for 1.5 s (v4.24.0: the Backup page’s runner’s journey) (the cross-check that the fake can make one)', tokNormal.map((x) => x.kf));
   globalThis.matchMedia = (q) => ({ matches: /prefers-reduced-motion: reduce/.test(q) });
   made.length = 0;
   const landedMap = fakeMap();

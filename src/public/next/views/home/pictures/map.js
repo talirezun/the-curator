@@ -59,7 +59,7 @@ export function mapHtml(m) {
   const edges = esc(JSON.stringify(m.edges.map((e) => ({ id: e.id, from: e.from, to: e.to, state: e.state, both: !!e.both, at: e.at }))));
   return '<section class="hm-map-sec" aria-labelledby="hm-map-h"><div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-map-h">How your knowledge moves</h2></div>'
     + '<div class="hm-map" data-map-edges="' + edges + '">'
-    + '<svg class="hm-map-wires" aria-hidden="true" focusable="false"></svg>'
+    + '<svg class="hm-map-wires" aria-hidden="true" focusable="false"></svg><div class="hm-run-host" data-morph-owned aria-hidden="true"></div>'
     + '<div class="hm-map-grid">'
     + place('hm-map-p1', 'computer', m.places.here, m.thisName) + place('hm-map-p2', 'git', m.places.github) + place('hm-map-p3', 'phone', m.places.elsewhere)
     + COLUMNS.map((c) => (c.length === 1 ? slot(c[0]) : '<div class="hm-map-col">' + c.map(slot).join('') + '</div>')).join('') + '</div></div>'

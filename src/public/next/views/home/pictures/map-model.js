@@ -95,7 +95,7 @@ function anyLive(p) {
 /**
  * The map. o = { domains: count, projects: count, harnesses: [{id,label}], live: bool,
  *   backup: { configured, waiting }, computers: [name], shared: [{id, name, sending, people}],
- *   cloud: { setUp }, thisName, folder }
+ *   cloud: { setUp }, thisName, folder, live: live.js liveView() while a backup goes }
  */
 export function mapModel(o = {}) {
   const nodes = [];
@@ -136,11 +136,11 @@ export function mapModel(o = {}) {
 
   // ── Your GitHub ──
   add(backupOn
-    ? { id: 'backup', slot: 'b', icon: 'sync', title: 'Backup', sub: 'on your GitHub', mark: o.backup.waiting === true ? mark('waiting', 'Waiting') : mark('ready', 'Connected'),
+    ? { id: 'backup', slot: 'b', icon: 'sync', title: 'Backup', sub: 'on your GitHub', mark: o.live && o.live.going ? mark('working', 'Backing up…') : o.backup.needs === true ? mark('needs-you', 'Needs you') : o.backup.waiting === true ? mark('waiting', 'Waiting') : mark('ready', 'Connected'),
       door: { act: 'backup' }, goes: MAP_GOES.backup, cap: 'Backup: your whole folder goes to your private GitHub copy when you back up.' }
     : { id: 'backup', slot: 'b', icon: 'sync', off: true, title: 'Back up', sub: 'a private copy on GitHub', mark: OFF,
       door: { setup: MAP_SETUP.backup }, goes: MAP_GOES.backupSetup, cap: 'Back up: a private copy of your folder on your GitHub. Your other computers and your phone read from it.' });
-  edges.push({ id: 'folder-backup', from: 'folder', to: 'backup', state: !backupOn ? 'off' : o.backup.waiting === true ? 'wait' : 'on', at: 0.25 });
+  edges.push({ id: 'folder-backup', from: 'folder', to: 'backup', state: !backupOn ? 'off' : o.backup.needs === true ? 'need' : o.backup.waiting === true ? 'wait' : 'on', at: 0.25 });
 
   const shared = Array.isArray(o.shared) ? o.shared.filter((s) => s && str(s.id)) : [];
   const shown = shared.slice(0, MAP_CAPS.sharedBrains);
@@ -187,7 +187,7 @@ export function mapModel(o = {}) {
   }
   const cloud = o.cloud && o.cloud.setUp === true;
   add({ id: 'cloud', slot: 'k', icon: 'phone', off: !cloud, title: 'Claude & ChatGPT', sub: 'phone and web',
-    mark: cloud ? mark('ready', 'Connected') : OFF,
+    mark: cloud ? (o.live && o.live.phone ? mark('working', 'Being refreshed…') : mark('ready', 'Connected')) : OFF,
     // Without Backup the flow says so itself and leads there.
     door: { setup: MAP_SETUP.phone }, goes: MAP_GOES.phone,
     cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator Cloud MCP (your own server on Cloudflare), from the Backup copy, never this computer. They read only.'
@@ -232,7 +232,8 @@ export function homeMap(data = {}, o = {}) {
     projects: Number.isInteger(data.projectCount) ? data.projectCount : (Array.isArray(data.projects) ? data.projects.length : 0),
     harnesses: connectedHarnesses({ harnessItems: o.harnessItems, presence: p }),
     live: anyLive(p),
-    backup: { configured: !!(s && s.configured === true), waiting: pending > 0 },
+    backup: { configured: !!(s && s.configured === true), waiting: pending > 0, needs: !!s && (Number.isInteger(s.needsCount) ? s.needsCount : Array.isArray(s.needs) ? s.needs.length : 0) > 0 },
+    live: o.live || null,
     computers: p && Array.isArray(p.others) ? p.others.map((c) => c && c.name) : [],
     shared: conns.map((c) => ({ id: str(c && c.id), name: str(c && c.label), sending: sendState(c).kind === 'needs-you', people: peopleOf(str(c && c.id)) })),
     cloud: p && p.cloud && typeof p.cloud === 'object' ? p.cloud : { setUp: false },
@@ -242,5 +243,7 @@ export function homeMap(data = {}, o = {}) {
 
 /** The real events the map plays (once each): a backup that just ran. PURE. */
 export function mapEvents(events) {
-  return (Array.isArray(events) ? events : []).filter((e) => e && e.kind === 'backed-up').map((e) => ({ key: e.key || ('backed-up|' + e.at), edge: 'folder-backup' }));
+  return (Array.isArray(events) ? events : []).filter((e) => e && e.kind === 'backed-up').map((e) => ({ key: e.key || ('backed-up|' + e.at), at: e.at, edge: RUN_EDGE }));
 }
+/** The wire a backup travels on. */
+export const RUN_EDGE = 'folder-backup';
