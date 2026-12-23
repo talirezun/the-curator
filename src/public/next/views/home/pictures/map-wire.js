@@ -31,10 +31,12 @@ export function drawMapWires(map) {
   const svg = map.querySelector(':scope > .hm-map-wires');
   if (!svg) return;
   let out = '';
+  const col = map.querySelector('.hm-map-col');
+  const stacked = !!col && getComputedStyle(col).display === 'contents';   // pictures.css: narrow
   for (const e of edgesOf(map)) {
     const a = nodeEl(map, e.from), b = nodeEl(map, e.to);
     if (!shown(a) || !shown(b)) continue;
-    out += '<path class="hm-map-wire" data-edge="' + e.id + '" data-from="' + e.from + '" data-to="' + e.to + '" data-state="' + e.state + '" d="' + edge(box(a, map), box(b, map)) + '"/>';
+    out += '<path class="hm-map-wire" data-edge="' + e.id + '" data-from="' + e.from + '" data-to="' + e.to + '" data-state="' + e.state + '" d="' + edge(box(a, map), box(b, map), stacked) + '"/>';
   }
   // A paint empties the layer (home.js patches it back to its drawn form): what was drawn is what stands in it, never a note of it.
   if (svg.__d !== out || (out && !svg.firstElementChild)) { svg.innerHTML = out; svg.__d = out; }

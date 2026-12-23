@@ -8,8 +8,7 @@ import { monogram } from '../../projects/model.js';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const RANGES = Object.freeze([{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }]);
-/** Headlines and projects shown before "Show all". */
-export const LIST_FIRST = 7;
+/** Projects shown before "Show all". */
 export const ROWS_FIRST = 12;
 /** in-use.js IN_USE_NOW_MS: "in use now" is a call in the last ten minutes, judged again at every paint. */
 export const IN_USE_MS = 10 * 60 * 1000;
@@ -80,22 +79,22 @@ export function projectRow(r, d, now = Date.now()) {
   };
 }
 
-/** One headline of the chosen day. A save of the plan is called Plan, as on the project's page. */
-export function saveLine(s, i) {
-  const who = s.agent || 'An agent harness';
-  const title = s.plan !== null && s.plan !== undefined
-    ? 'Plan' + (s.plan ? ' ' + s.plan : '') + String(s.headline || '').replace(/^Spec v\d+/, '')
-    : s.headline || 'Saved without a headline';
-  return { i, time: timeWords(s.at), who, mono: monogram(s.agentId, who), other: !!s.other, title, full: !!s.full,
-    where: s.here ? '' : s.computer, project: s.project };
-}
-
 /**
- * The handoff's own text without the lines the store writes above it (its title, the headline, and the machine, the
- * scope and the raw time): the panel's head already says them in words. A text with another beginning stays whole.
+ * The chosen day, ONE line per project (v4.24.0, owner 2026-12-23: a compact version that leads to Agents' brain): its
+ * newest save of that day and how many there were. Every headline is under that project's Every save. The number is the
+ * day's box, so a project is here even when the server's list of headlines was cut before it.
  */
-export function handoffText(text) {
-  return String(text || '').replace(/^# [^\n]*\n+(?:> [^\n]*\n+)?_[^\n]*\bSaved: [^\n]*_[ \t]*(?:\n+|$)/, '');
+export function dayLines(d) {
+  const at = d.range === 'day' ? -1 : d.days.indexOf(d.day);
+  return arr(d.rows).map((r) => {
+    const n = at < 0 ? r.saves : r.boxes[at].n;
+    const s = d.list.saves.find((x) => x.domain === r.domain && x.project === r.project) || null;
+    const who = (s && s.agent) || 'An agent harness';
+    return { n, domain: r.domain, project: r.project, two: d.rows.some((x) => x !== r && x.project === r.project), at: s ? s.at : '', time: s ? timeWords(s.at) : '', who, mono: monogram(s ? s.agentId : null, who),
+      computer: s ? s.computer : '', other: !!(s && s.other),
+      // A save of the plan is called Plan, as on the project's page.
+      title: !s ? 'The last handoff' : s.plan !== null && s.plan !== undefined ? 'Plan' + (s.plan ? ' ' + s.plan : '') + String(s.headline || '').replace(/^Spec v\d+/, '') : s.headline || 'Saved without a headline' };
+  }).filter((x) => x.n > 0).sort((a, b) => (b.at > a.at ? 1 : b.at < a.at ? -1 : 0));
 }
 
 /** What this page cannot know, said: [{ tone, title, line }]. */

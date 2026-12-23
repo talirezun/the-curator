@@ -7,9 +7,9 @@
 // or project, no time, no repository, no person — "Who is working where" says
 // those. A node carries its name, a count, and ONE kit mark.
 //
-// Scale (the map's height is fixed: numbers grow, cards don't):
+// Scale (v4.24.0: the map is as high as its fullest column needs):
 //   · agent harnesses are ONE node ("N connected", up to 6 badges, then "+N")
-//   · other computers: a card each up to 2; from 3, ONE card, one line each
+//   · other computers: a card each up to 5 (v4.24.0; 2 before); from 6, ONE card, one line each
 //   · one card per Shared Brain, at most 2, then "+N more Shared Brains";
 //     its people are ONE "Your team · N" card beside it, never one by one
 // Growth: a quiet "Not set up" node stands where a thing will be, named by
@@ -27,7 +27,7 @@ const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
 
 /** The scale caps (one place, the tests read them). */
-export const MAP_CAPS = Object.freeze({ badges: 6, computerCards: 2, sharedBrains: 2 });
+export const MAP_CAPS = Object.freeze({ badges: 6, computerCards: 5, sharedBrains: 2 });
 
 /** The three places, left to right. */
 export const MAP_PLACES = Object.freeze({ here: 'This computer', github: 'Your GitHub', elsewhere: 'Elsewhere' });

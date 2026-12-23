@@ -37,7 +37,8 @@ function nodeHtml(n) {
     + list + '</div>';
 }
 
-const SLOTS = ['h', 'm', 'f', 'b', 's', 'c', 't', 'k'];
+/** What stands under each other in one column when wide; a narrow map places every slot by itself. */
+const COLUMNS = [['h'], ['m'], ['f'], ['b', 's'], ['c', 'k', 't']];
 
 /** The whole section. m = mapModel(); '' without one. */
 export function mapHtml(m) {
@@ -61,7 +62,7 @@ export function mapHtml(m) {
     + '<svg class="hm-map-wires" aria-hidden="true" focusable="false"></svg>'
     + '<div class="hm-map-grid">'
     + place('hm-map-p1', 'computer', m.places.here, m.thisName) + place('hm-map-p2', 'git', m.places.github) + place('hm-map-p3', 'phone', m.places.elsewhere)
-    + SLOTS.map(slot).join('') + '</div></div>'
+    + COLUMNS.map((c) => (c.length === 1 ? slot(c[0]) : '<div class="hm-map-col">' + c.map(slot).join('') + '</div>')).join('') + '</div></div>'
     + '<p class="hm-map-cap" data-map-cap="1"><span class="hm-map-legend"><span><i class="hm-map-l-on"></i>travels now</span><span><i class="hm-map-l-off"></i>not set up</span><span>Point at a place to see what travels there; press it to go there</span></span></p>'
     + '</section>';
 }

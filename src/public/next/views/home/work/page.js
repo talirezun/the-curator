@@ -10,7 +10,6 @@
 // GET /api/work, read when the page opens, on a press here, and once when the person comes back or something changed.
 // (or a new day began, seen at one of Home's repaints). No timer, no polling; nothing is read while the window is hidden.
 
-import { openReader, currentMountToken } from '../../../app.js';
 import { button, iconButton, infoTip } from '../../../shared/button.js';
 import { objectPage } from '../../../shared/object-page.js';
 import { segmented, wireSegmented, tabs, tabPanelAttrs, wireTabs } from '../../../shared/tabs.js';
@@ -23,8 +22,6 @@ import { IN_USE_NOW } from '../../../shared/status.js';
 import { fmtCount } from '../../../shared/format.js';
 import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { patchInPlace } from '../../../shared/morph.js';
-import { drawerContent, drawerNote } from '../../../shared/drawer.js';
-import { renderMarkdown } from '../../../shared/markdown.js';
 import { writeClipboard } from '../../../shared/copy.js';
 import { showToast } from '../../../shared/toast.js';
 import { CHANGED } from '../../../shared/changed.js';
@@ -69,28 +66,23 @@ export function gridHtml(d, { allRows = false, now = Date.now() } = {}) {
       + '<span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + markHtml({ shade: 1, other: 'all' }) + '</span>another agent or computer</span></p>'
     : '<p class="wk-empty">' + (d.projectsHere ? 'No agent saved a handoff here in this time.' : 'Each project gets a line here after an agent’s first save.') + '</p>';
   return '<section class="wk-card wk-grid" data-range="' + d.range + '"' + (shown.some((r) => r.using.length > 2) ? ' data-using="many"' : '') + ' aria-label="Saves by project">' + (d.rows.length ? head : '') + body
-    + (others ? '<p class="wk-others">' + esc(others) + '</p>' : '') + '</section>';
+    + (others ? '<p class="wk-others">' + esc(others) + '</p>' : '') + (d.rows.length ? dayHtml(d) : '') + '</section>';
 }
 
-function saveHtml(s) {
-  const read = s.full
-    ? button({ kind: 'quiet', size: 'sm', label: 'Read it', id: 'wk-read-' + s.i, attrs: { 'data-wk-act': 'read', 'data-wk-i': s.i, 'aria-label': 'Read it: ' + s.title } })
-    : '<span class="wk-only">headline only</span>';
-  return '<li class="wk-save' + (s.other ? ' is-other' : '') + '"><time>' + s.time + '</time><span class="wk-who" title="' + esc(s.who) + '">' + monoTile(s.mono) + '<span class="visually-hidden">' + esc(s.who) + '</span></span>'
-    + row({ title: s.title, meta: s.project + (s.where ? ' · ' + s.where : ''), wrap: true, wrapMeta: true, control: read }) + '</li>';
+function dayLineHtml(x, i) {
+  return '<li class="wk-line' + (x.other ? ' is-other' : '') + '"><strong title="' + esc(x.project) + '">' + esc(x.project) + (x.two ? ' <span>domain ' + esc(x.domain) + '</span>' : '') + '</strong>'
+    + '<span class="wk-who" title="' + esc(x.who + (x.computer ? ' on ' + x.computer : '')) + '">' + (x.at ? monoTile(x.mono) + '<span>' + esc(x.who + (x.computer ? ' · ' + x.computer : '')) + '</span>' : '') + '</span><time>' + x.time + '</time>'
+    + row({ title: x.title, opens: true, targetId: 'wk-last-' + i, openAttrs: { 'data-wk-act': 'last', 'data-wk-i': i, 'aria-label': 'Project ' + x.project + ', the last handoff: ' + x.title },
+      control: button({ kind: 'quiet', size: 'sm', label: WM.saves(x.n) + ' ›', id: 'wk-saves-' + i, attrs: { 'data-wk-act': 'saves', 'data-wk-i': i, 'aria-label': WM.saves(x.n) + ' on this day: Every save of project ' + x.project } }) }) + '</li>';
 }
-/** The headlines of the chosen day, newest first. */
-export function dayHtml(d, { all = false } = {}) {
-  const list = d.list.saves.map(WM.saveLine);
-  const shown = all ? list : list.slice(0, WM.LIST_FIRST);
+/** The chosen day under the boxes, in their card: one line per project that saved, the newest first. */
+export function dayHtml(d) {
+  const lines = WM.dayLines(d);
   const step = (by, face, name, off) => button({ kind: 'quiet', size: 'sm', label: face, id: 'wk-step' + (by < 0 ? '-back' : '-on'), disabled: off, attrs: { 'data-wk-act': 'step', 'data-wk-by': by, 'aria-label': name } });
   const first = d.range === 'day' ? d.firstDay : d.days[0];
-  const n = d.list.total;
-  return '<section class="wk-card wk-list" id="wk-day-panel"' + (d.range === 'day' ? ' aria-labelledby="wk-day-h"' : tabPanelAttrs('wk-day', d.day).replace(/ id="[^"]*"/, '')) + '>'
-    + '<header class="wk-list-head"><h2 id="wk-day-h" tabindex="-1">' + esc(WM.dayWords(d.day)) + '</h2>' + step(-1, '‹', 'The day before', d.day <= first) + step(1, '›', 'The day after', d.day >= d.today)
-    + '<span class="wk-n">' + (!n ? '' : shown.length < n ? fmtCount(shown.length) + ' of ' + WM.saves(n) : WM.saves(n)) + '</span></header>'
-    + (n ? '<ul class="wk-saves">' + shown.map(saveHtml).join('') + '</ul>' : '<p class="wk-empty">No saves on this day.</p>')
-    + (shown.length < list.length ? '<p class="wk-more">' + button({ kind: 'quiet', size: 'sm', label: 'Show ' + (list.length < n ? 'the newest ' : 'all ') + WM.saves(list.length), id: 'wk-all', attrs: { 'data-wk-act': 'all' } }) + '</p>' : '') + '</section>';
+  return '<div class="wk-day" id="wk-day-panel"' + (d.range === 'day' ? ' role="group" aria-labelledby="wk-day-h"' : tabPanelAttrs('wk-day', d.day).replace(/ id="[^"]*"/, '')) + '>'
+    + '<header class="wk-list-head"><h2 id="wk-day-h" tabindex="-1">' + esc((d.day === d.today ? 'Today, ' : '') + WM.dayWords(d.day)) + '</h2>' + step(-1, '‹', 'The day before', d.day <= first) + step(1, '›', 'The day after', d.day >= d.today) + '</header>'
+    + (lines.length ? '<ul class="wk-lines">' + lines.map(dayLineHtml).join('') + '</ul>' : '<p class="wk-empty">No saves on this day.</p>') + '</div>';
 }
 
 const pickCfg = (kind, d) => ({
@@ -103,19 +95,19 @@ const pickHtml = (kind, d) => (d && d[kind + 's'].length > 1 ? '<span class="wk-
 /** The page's first line: whose work this is (owner, 2026-12-23: "the home screen, which project does it show?"). */
 export const ALL_PROJECTS = 'All your projects, on all your computers.';
 
-/** The whole page. m = { data|null, error, range, all, allRows, needsHtml, home, harnessItems, now } */
+/** The whole page. m = { data|null, error, range, allRows, needsHtml, home, harnessItems, now } */
 export function workPageHtml(m) {
   const d = m.data;
   const bar = '<div class="wk-bar">' + segmented({ id: 'wk-range', label: 'Time shown', items: WM.RANGES, active: m.range }) + '<span class="wk-picks">' + pickHtml('agent', d) + pickHtml('computer', d) + '</span></div>';
   const failed = m.error ? notice({ tone: 'error', title: 'The save history could not be read', line: d ? 'What you see is from the last reading.' : m.error, actions: [{ label: CHECK_AGAIN, attrs: { 'data-wk-act': 'again' } }] }) : '';
   const pic = 'home' in m ? picturesHtml(m.home, m) : { who: '', map: '' };
   const said = '<div class="wk-saves-head"><h2 class="hm-sec-head">Saves</h2><p class="wk-said">' + esc((d ? WM.sentence(d) : 'What your agents saved') + '.') + '</p></div>';
-  const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m) + dayHtml(d, m)
+  const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m)
     : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the save history…</span></section>');
   return objectPage({
     title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS,
     primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
-    body: '<div class="wk-cols">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
+    body: '<div class="wk-cols' + ('home' in m && !m.home ? ' is-reading' : '') + '">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
   });
 }
 
@@ -123,7 +115,7 @@ export function workPageHtml(m) {
 
 /** Coming back and "something changed" arrive together: they are one reading. */
 export const SETTLE_MS = 150;
-const view = { range: 'week', agent: '', computer: '', day: '', all: false, allRows: false };   // this visit's choices
+const view = { range: 'week', agent: '', computer: '', day: '', allRows: false };   // this visit's choices
 let data = null;
 let error = '';
 let ctx = null;
@@ -164,7 +156,7 @@ function mountPick(kind) {
     if (had) el.querySelector('button').focus({ preventScroll: true });
   }
   el.__wkKey = key;
-  mountListbox({ ...cfg, onChange: (v) => { view[kind] = v; view.all = false; load(); } });
+  mountListbox({ ...cfg, onChange: (v) => { view[kind] = v; load(); } });
 }
 
 /** One reading; the newest asked for wins. What is on screen stays until the answer is here. */
@@ -190,24 +182,6 @@ function lookAgain() {
   settle = setTimeout(() => { settle = null; if (due && host && !isHidden()) load(); }, SETTLE_MS);
 }
 
-async function readSave(btn, s) {
-  const token = currentMountToken();
-  let j = null;
-  try {
-    j = await (await fetch('/api/memory/' + encodeURIComponent(s.domain) + '/' + encodeURIComponent(s.project) + '/handoff?' + new URLSearchParams({ stream: s.stream, computer: s.machine, at: s.at }))).json();
-  } catch { j = null; }
-  if (!host || token !== currentMountToken()) return;
-  const line = WM.saveLine(s, 0);
-  const text = j && j.ok === true && typeof j.text === 'string' ? j.text : '';
-  // A newer save may have replaced the text since the list was read.
-  if (!text) { showToast({ key: 'wk-read', tone: 'attention', title: 'The full text is no longer kept', lines: ['The agent has saved again since. The project’s page has its latest handoff.'] }); lookAgain(); return; }
-  openReader(drawerContent({
-    brain: 'agents', kicker: 'Handoff', title: line.title, line: line.who + ' on ' + s.computer + ' · project ' + s.project + ' · ' + WM.momentWords(s.at),
-    body: (j.previous ? drawerNote('A newer handoff has replaced this one.') : '') + (j.truncated ? drawerNote('This handoff is longer than The Curator shows. Its end is missing here.') : '') + '<div class="kit-drawer-prose">' + renderMarkdown(WM.handoffText(text)) + '</div>',
-    returnFocusTo: btn.id,
-  }), token);
-}
-
 function press(e) {
   const box = e.target.closest('[data-wk-day]');
   // A press on a box is the pointer's short way to its day; the keyboard has the days above.
@@ -225,16 +199,16 @@ function press(e) {
         : { key: 'wk-copy', tone: 'attention', title: 'Couldn’t copy', lines: ['Open project ' + r.project + ' and copy the prompt there.'] }));
       return;
     }
-    case 'read': { const s = data.list.saves[i]; if (s) readSave(btn, s); return; }
+    // Both open the project in Agents' brain: at its last handoff, or at Every save, on this day.
+    case 'last': case 'saves': { const x = WM.dayLines(data)[i]; if (x) ctx.go(btn.getAttribute('data-wk-act'), { domain: x.domain, project: x.project, day: data.day }); return; }
     case 'step': pickDay(WM.dayPlus(data.day, Number(btn.getAttribute('data-wk-by')))); return;
-    case 'all': view.all = true; paint(); return;
     case 'all-rows': { view.allRows = true; paint(); focusOn(host.querySelector('#wk-open-' + WM.ROWS_FIRST)); return; }
     case 'again': load(); return;
     default:
   }
 }
 function focusOn(el) { if (!el) return; if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); }
-function pickDay(day) { view.day = day; view.all = false; load(); }
+function pickDay(day) { view.day = day; load(); }
 
 export function renderWork(el, c) {
   ctx = c;
@@ -248,10 +222,10 @@ export function renderWork(el, c) {
   disposeWork();
   ctx = c;
   host = el;
-  view.day = ''; view.all = false; view.allRows = false;   // every visit starts at the newest day
+  view.day = ''; view.allRows = false;   // every visit starts at the newest day
   const on = (t, name, fn) => { t.addEventListener(name, fn); off.push(() => t.removeEventListener(name, fn)); };
   on(host, 'click', press);
-  off.push(wireSegmented(host, (id, b, group) => { if (group.getAttribute('data-kit-segmented') === 'wk-range') { view.range = id; view.all = false; load(); } }));
+  off.push(wireSegmented(host, (id, b, group) => { if (group.getAttribute('data-kit-segmented') === 'wk-range') { view.range = id; load(); } }));
   off.push(wireTabs(host, (id, b, group) => { if (group.getAttribute('data-kit-tabs') === 'wk-day') pickDay(id); }));
   on(window, 'focus', lookAgain);
   on(document, CHANGED, lookAgain);

@@ -897,7 +897,7 @@ const E = {
     points: [
       { icon: 'agent', text: 'Without colour: not the one that saves this project most.' },
       { icon: 'computer', text: 'Another computer\u2019s saves arrive with its backup.' },
-      { icon: 'file', text: 'Only the newest two handoffs of each agent keep their full text.' },
+      { icon: 'file', text: 'The line of a day opens that project\u2019s last handoff; its number opens Every save.' },
     ],
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },
