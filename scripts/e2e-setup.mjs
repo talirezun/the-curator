@@ -739,8 +739,8 @@ try {
     // Token details.
     const g0 = await seen();
     step('GitHub access: ONE closed fold "Token details"; no end date, account or kind on the page', g0.folds.filter((f) => /^Token details/.test(f)).length === 1 && !/Fine-grained|no end date|\baccount [a-z]/.test(g0.text), JSON.stringify(g0.folds));
-    // The toast of the saved name lies over the page's last line for its few seconds, as over anything there.
-    await until('the toast to leave', () => ![...document.querySelectorAll('.cur-toast')].some((t) => t.getClientRects().length), null, 20000).catch(() => null);
+    // The toast of the saved name lies over the page's last line for its 30 seconds, as over anything there: closed as a person does.
+    await pressAt('.cur-toast .cur-toast-close'); await until('the toast closed', () => ![...document.querySelectorAll('.cur-toast')].some((t) => t.getClientRects().length), null, 5000).catch(() => null);
     await page.evaluate(() => { const s = [...document.querySelectorAll('#setup-dock details summary')].find((x) => /^Token details/.test(x.textContent.trim())); s.id = 'e2e-token-fold'; });
     if (await tryPress('its fold opens with one press', '#e2e-token-fold')) {
       await delay(300);
