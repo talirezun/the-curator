@@ -366,7 +366,6 @@ function syncAskBar(force) {
     const at = document.activeElement && bar.contains(document.activeElement) ? document.activeElement.id : '';
     askShown = html; askPrice = a.button.paid || null;
     bar.innerHTML = html;
-    bindActs(bar, myToken);
     if (at) { const el = document.getElementById(at); if (el) el.focus({ preventScroll: true }); }
   }
   mountListbox(pickerCfg(HM.yourDomains(homeCache.domains), a.slug));
@@ -448,7 +447,7 @@ function paint(token) {
     if (!workPage) loadWork(token);
     else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: needsHtml(m), go: goFromWork }); }
   }
-  bind(token);
+  bind();
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 
@@ -507,17 +506,17 @@ async function waitNeeds(token) {
   await again(token);
 }
 
-function bind(token) {
+/** Every press of Home, by ONE listener on the shell's stable #view-root: a row that is drawn again (also by
+ *  Pro's page, which holds these needs at its side) needs no wiring of its own. */
+function bind() {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
   if (!showsWork()) syncAskBar(false);
-  bindActs(root, token);
-}
-function bindActs(root, token) {
-  root.querySelectorAll('[data-hm-act]').forEach((el) => {
-    if (el.__hmBound) return;
-    el.__hmBound = true;
-    el.addEventListener('click', () => onAct(token, el));
+  if (root.__hmPresses) return;
+  root.__hmPresses = true;
+  root.addEventListener('click', (e) => {
+    const el = e.target && e.target.closest ? e.target.closest('[data-hm-act]') : null;
+    if (el && isCurrentMount(myToken)) onAct(myToken, el);
   });
 }
 
