@@ -17,7 +17,7 @@ import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { setupDoor, needSaid } from '../projects/doors.js';
-import { BRAIN_NAMES, needsCount, homeClearLine, NOT_NOW, LEVEL_TITLES, askerOf } from './model.js';
+import { BRAIN_NAMES, needsCount, homeClearLine, NOT_NOW, LEVEL_TITLES, askerOf, unreadLine } from './model.js';
 import { CITES_MAX } from './carry.js';
 
 function esc(s) {
@@ -133,12 +133,12 @@ function nowHtml(m) {
   const lv = m.levels || {};
   const any = ['red', 'amber', 'grey'].some((k) => Array.isArray(lv[k]) && lv[k].length);
   // Reaudit N1: never a ✓ over sources the app has not read.
-  const cl = any ? null : homeClearLine(m.unchecked);
+  const cl = any ? null : homeClearLine(m.unchecked, m.missing);
   const kind = cl && (cl.kind === 'none' ? 'off' : cl.kind);
   return (cl ? '<p class="hm-clear" data-hm-clear="' + cl.kind + '"><span class="kit-mk kit-mk-' + kind + '" data-state="' + kind + '">' + markerShape(kind) + '<span class="kit-mk-word">' + esc(cl.word) + '</span></span></p>'
     : levelsHtml(lv, ['red', 'amber'], { presence: m.presence }))
     + (Array.isArray(m.missing) && m.missing.length
-      ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">' + esc(CHECK_AGAIN) + '</button></p>'
+      ? '<p class="hm-quiet" data-hm-unread data-never-pro>' + esc(unreadLine(m.missing, m.known)) + ' <button type="button" class="kit-link" data-hm-act="retry">' + esc(CHECK_AGAIN) + '</button></p>'
       : '')
     + ((lv.grey || []).length ? '' : snoozedLineHtml(m.snoozed));
 }
@@ -146,8 +146,15 @@ function laterHtml(m) {
   const html = m.loading ? '' : levelsHtml(m.levels, ['grey']);
   return html ? html + snoozedLineHtml(m.snoozed) : '';
 }
-/** Everything that needs you, in one string: what Pro's Home shows at its side (the same rows, the same presses). */
+/** Everything that needs you, in one string (the same rows, the same presses on both Homes). */
 export function needsHtml(m) { return nowHtml(m) + laterHtml(m); }
+/** The last line: where the brain lies and, when there is one, footNote()'s word about the backup. */
+function footHtml(m) {
+  const note = m.note ? '<span data-hm-note="' + m.note.kind + '" data-never-pro>' + esc(m.note.words) + '</span> <button type="button" class="kit-link" id="hm-note" data-hm-act="backup">' + esc(m.note.press) + '</button>' : '';
+  return quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown', noteHtml: note });
+}
+/** What Pro's Home shows at its side: the needs, and the last line when it says something about the backup. */
+export function sideHtml(m) { return needsHtml(m) + (m.note ? footHtml(m) : ''); }
 
 // ── Ask, Carry on, the first steps ─────────────────────────────────────────
 
@@ -211,16 +218,15 @@ function helloHtml() {
 }
 
 /**
- * Default Home. m: { loading, levels, unchecked, snoozed, missing, presence, sentence, ask, carry, hello, folder, note }
+ * Default Home. m: { loading, levels, unchecked, snoozed, missing, known, presence, sentence, ask, carry, hello, folder, note }
  *   ask    { draft, slot, name, picker?, button } or null (no key or no domain: Setup's rows say so)
  *   note   footNote(): the foot's word about the backup, or null
  */
 export function homePageHtml(m) {
-  const note = m.note ? '<span data-hm-note="' + m.note.kind + '" data-never-pro>' + esc(m.note.words) + '</span> <button type="button" class="kit-link" id="hm-note" data-hm-act="backup">' + esc(m.note.press) + '</button>' : '';
   return '<div class="hm-page">' + objectPage({
     title: 'Home', statusSentence: m.sentence || '',
     body: '<div class="hm-body">' + nowHtml(m) + askHtml(m.ask) + carryHtml(m.carry) + (m.hello ? helloHtml() : '') + laterHtml(m) + '</div>',
-    after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown', noteHtml: note }),
+    after: footHtml(m),
   }) + '</div>';
 }
 

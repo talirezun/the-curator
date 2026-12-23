@@ -1362,7 +1362,7 @@ function renderConfigured(s) {
   });
   // The alerts' own primary (Try again after a failed status read) comes first: the line's and the needs' step down.
   const asks = SP.primaryCount(alertsHtml) > 0;
-  let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, oneWay: !!state.outcome && state.outcome.ok === false && state.outcome.kind !== 'sync', askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
+  let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, oneWay: !!state.outcome && state.outcome.ok === false, askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
   if (asks) pictureHtml = pictureHtml.replace(/btn-primary/g, 'btn-secondary');
   const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || p.header === 'primary' || SP.primaryCount(pictureHtml) > 0);
   const place = p.header;

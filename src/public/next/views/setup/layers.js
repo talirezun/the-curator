@@ -168,7 +168,9 @@ export function connectHtml(m) {
   const known = AGENT_ORDER.filter((id) => id !== 'cursor' && !listed.has(id));
   const row = (id, title, flow, args) => ({ kind: 'off', title, act: asks(actOf('su-new-' + id, 'Connect', target('connect', flow, args))) });
   return linesOf(known.map((id) => row(id, rowName(id), 'harness', { harness: id })).concat([row('custom', listed.has('cursor') ? 'Any other agent harness' : 'Cursor or any other', 'custom', {})])) +
-    ((m.hiddenAgents || []).length ? headHtml('Hidden on this computer') + hiddenHtml(m) : '');
+    ((m.hiddenAgents || []).length ? headHtml('Hidden on this computer') + hiddenHtml(m) : '') +
+    ((m.ownAgents || []).length ? headHtml('Named by you') + linesOf(m.ownAgents.map((n) => ({ kind: 'off', title: n, sub: 'The Curator checks it in your projects on this computer',
+      act: { id: 'su-own-' + idOf(n), label: 'Remove', kind: 'secondary', attrs: { 'data-su-act': 'agent-own-remove', 'data-su-value': n } } }))) : '');
 }
 
 export function noProjectsHtml() {

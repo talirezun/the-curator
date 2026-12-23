@@ -284,6 +284,7 @@ export function refreshModel(read, o = {}) {
   if (!m.groups.length) return null;
   return {
     sources: m.groups.map((g) => ({ id: g.id, title: g.kindWord + ' ' + g.label, meta: g.meta.join(' · ') })),
+    folder: m.groups.some((g) => g.kind !== 'github'),
     changed: docsOf(read).filter((d) => d.freshness === 'stale').length,
   };
 }

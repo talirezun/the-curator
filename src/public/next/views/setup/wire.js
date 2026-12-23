@@ -951,6 +951,15 @@ function backupOn() {
   return !!(it && it.state !== 'off');
 }
 
+/** A fold's name across two paints: its id, else its label and which one of that label it is. */
+function foldKey(el, summary, seen) {
+  if (el.id) return '#' + el.id;
+  if (!summary) return null;
+  const label = summary.textContent.replace(/\s+/g, ' ').trim();
+  const n = seen.get(label) || 0;
+  seen.set(label, n + 1);
+  return 'summary:' + label + ':' + n;
+}
 /**
  * v4.17.0 review M6: what the person TYPED survives a paint — every text
  * field's value (by id; a token included: it stays in the DOM only, never in
@@ -964,9 +973,10 @@ function keepTyped(d) {
     if (t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'file') return;
     if (el.value) out.fields.set(el.id, { value: el.value, drawn: String(el.getAttribute('value') || '') });
   });
+  const seen = new Map();
   d.querySelectorAll('details').forEach((el) => {
     const s = el.querySelector('summary');
-    const k = el.id ? '#' + el.id : s ? 'summary:' + s.textContent.replace(/\s+/g, ' ').trim() : null;
+    const k = foldKey(el, s, seen);
     if (k) out.folds.set(k, el.open);
   });
   return out;
@@ -978,9 +988,10 @@ function restoreTyped(d, typed) {
     // Filled by the paint itself: the paint's value wins only when it is a new one; the same one again never takes back what was typed.
     if (el && d.contains(el) && el.value !== v.value && (!el.value || String(el.getAttribute('value') || '') === v.drawn)) el.value = v.value;
   }
+  const seen = new Map();
   d.querySelectorAll('details').forEach((el) => {
     const s = el.querySelector('summary');
-    const k = el.id ? '#' + el.id : s ? 'summary:' + s.textContent.replace(/\s+/g, ' ').trim() : null;
+    const k = foldKey(el, s, seen);
     if (k && typed.folds.has(k) && typed.folds.get(k) === true && !el.open) el.open = true;
   });
 }
@@ -1133,6 +1144,21 @@ async function setHidden(harness, hidden, btn) {
   if (!S.open || (S.page && S.page.kind === 'item' ? S.page.key : null) !== at) return;   // the person is somewhere else by now
   await openLine(hidden ? 'connect' : 'harness:' + harness);
   if (hidden) focusId('su-show-' + harness);
+}
+
+/** An agent harness the person once named here themself: off this computer's list (PUT /api/setup/tools). It stops a check and deletes nothing. */
+async function removeOwn(name, btn) {
+  if (S.hiding) return;
+  S.hiding = true;
+  const id = btn && btn.id;
+  const at = S.page && S.page.kind === 'item' ? S.page.key : null;
+  const j = await sendJson('PUT', '/api/setup/tools', { removeCustom: name }).catch(() => null);
+  S.hiding = false;
+  const ok = !!j && j.ok === true;
+  S.done.unshift({ id: 'd' + (++doneSeq), text: ok ? name + ' is off this computer’s list. Nothing was uninstalled.' : (j && j.error) || 'The Curator did not answer. Nothing was changed.', kind: ok ? 'ready' : 'error', runIds: [], at });
+  if (ok) await refreshSetup({ plan: true }).catch(() => {});
+  render();
+  focusId(ok ? 'su-new-custom' : id);
 }
 
 /** A press on a row: wide, its page shows on the right at once and the focus stays in the tree; narrow, its page opens (Back returns to the row). */
@@ -1683,6 +1709,7 @@ function onPress(e) {
     case 'need-open': openNeed(); return;
     case 'agent-hide': askThen(() => setHidden(val, true, el), 'This step holds text you typed that is not saved. Hiding this agent loses it.'); return;
     case 'agent-show': setHidden(val, false, el); return;
+    case 'agent-own-remove': removeOwn(val, el); return;
     case 'level-back': goBack(); return;
     case 'fixall': {
       S.backTo = 'su-fixall';

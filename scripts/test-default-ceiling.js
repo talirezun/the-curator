@@ -102,7 +102,7 @@ const PAGES = [
   { page: 'Home', words: 70, controls: 9,
     calm: () => home({ data: { presence }, carry: ownerCarry }),
     bad: () => home({ data: { presence, taskNeeds: [question], team }, left: badLeft, sync: badSync, carry: ownerCarry }), needs: 9 },
-  { page: 'Home, a writer without agents', words: 70, controls: 9,
+  { page: 'Home, a writer without agents', words: 60, controls: 9,
     calm: () => home({ sync: { configured: false } }),
     bad: () => home({ sync: badSync }), needs: 2 },
   { page: 'Home, the first launch', words: 25, controls: 0,

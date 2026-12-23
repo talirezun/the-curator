@@ -267,486 +267,25 @@ const NEXT = join(ROOT, 'src/public/next');
 
 let passed = 0;
 let failed = 0;
-// ── PHASE 2 (Projects, 2026-11-27): THE RETIRED PINS ─────────────────────
-// The five-step Context page was replaced by the Projects page
-// (CONTRACT-projects-v2). The assertions below that pinned ITS MARKUP — the
-// numbered steps, the overview strip, the work-stream table, the folds, the
-// step ⓘ panels, the session-start step and the setup step — have no subject
-// any more. They are retired BY NAME (section + label) in
-// scripts/test-helpers/memory-view-retired.json, with the reason, rather than
-// deleted line by line out of a 14,000-line file: a retired pin that FAILS is
-// printed as "⊘ retired" and not counted; one that PASSES counts as a pass;
-// every other failure still fails. The new page's behaviour is pinned in
-// scripts/test-projects-page.js and scripts/e2e-projects.mjs. The census
-// (§17) and every assertion over still-shipping code (the routes, the brief
-// editor, the documents, the loaders, the clocks) are NOT retired.
-const RETIRED = new Set(JSON.parse(readFileSync(new URL('./test-helpers/memory-view-retired.json', import.meta.url), 'utf8')).pins);
-// Re-audit 2 item 5: assertions that sit after a gone call but read no gone
-// value, by name, each with its reason (memory-view-retired.json `independent`).
-const RETIRED_JSON = JSON.parse(readFileSync(new URL('./test-helpers/memory-view-retired.json', import.meta.url), 'utf8'));
-const INDEPENDENT = new Map(Object.entries(RETIRED_JSON.independent || {}));
-// ── v4.13.0 (What they read → read-wire.js): THE SECOND RETIREMENT, BY NAME ─────
-// Commit 1a1fbb7d deleted the old What they read tab's code from this view (the
-// foundations editor and table, step ③'s wiki rows and picker, step ④'s meter,
-// pickers and planner, the brief editor); P4's mounted tab replaces it and is
-// pinned in test-what-they-read.js and test-md-editor.js. Its functions are on
-// GONE_OK; the pins below are the ones that now FAIL, or pass only on a gone
-// stand-in, in §17/§21/§25 — retired here BY NAME (Retired v4.13.0 (What they
-// read → read-wire.js)), so every other failure still fails. Blocks that
-// exercised only deleted code and would CRASH were removed outright (their
-// "Retired v4.13.0" comments say where); the json pins and `independent`
-// exemptions that sat in those removed blocks no longer run, so they leave the
-// two lists by name too (the "no stale retirement" rule below still holds).
-const RETIRED_V4130 = Object.freeze([
-  "§21 — TIER 0: the foundations block, driven :: a manifest that will not parse outranks every other reading — every figure on the block is derived from it",
-  "§21 — TIER 0: the foundations block, driven :: a stale copy outranks an unreachable one: one is a measured mismatch, the other is a measurement that could not be taken",
-  "§21 — TIER 0: the foundations block, driven :: ...and an unreachable source is said in words rather than left blank",
-  "§21 — TIER 0: the foundations block, driven :: a curator-owned project with everything written reads `written`, not an ownership word — ownership is a separate clause now",
-  "§21 — TIER 0: the foundations block, driven :: all fresh is the quiet case",
-  "§21 — TIER 0: the foundations block, driven :: none at all",
-  "§21 — TIER 0: the foundations block, driven :: the word `Curator-authored` is gone from the ladder entirely",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: the populated arm really renders both",
-  "§21 — TIER 0: the foundations block, driven :: the section's controls PRECEDE its rows, which is what puts them in a head row under the heading rather than under the table",
-  "§21 — TIER 0: the foundations block, driven :: ...and on the empty arm too, so the two states do not disagree about where a control lives",
-  "§21 — TIER 0: the foundations block, driven :: the GitHub door reaches a CURATOR-kept block ENABLED — no \"one source\" any more",
-  "§21 — TIER 0: the foundations block, driven :: ...and so does the local door",
-  "§21 — TIER 0: the foundations block, driven :: the GitHub door reaches a mirror's block, enabled",
-  "§21 — TIER 0: the foundations block, driven :: neither the old project-level Refresh nor \"Mirror from GitHub instead\" survives as a head control",
-  "§21 — TIER 0: the foundations block, driven :: a mirror gets the SOURCES STRIP under the head row, one line per group, with its own Refresh",
-  "§21 — TIER 0: the foundations block, driven :: ...and a project of KEPT documents has NO strip — copies and written documents never refresh",
-  "§21 — TIER 0: the foundations block, driven :: \"Refresh all\" appears only with two or more sources",
-  "§21 — TIER 0: the foundations block, driven :: a folder source with a remote recorded offers \"Read from GitHub instead\" on ITS line",
-  "§21 — TIER 0: the foundations block, driven :: ...and one with no remote does not",
-  "§21 — TIER 0: the foundations block, driven :: the local panel shows BOTH options, always",
-  "§21 — TIER 0: the foundations block, driven :: ...Copy once is chosen before any folder is listed",
-  "§21 — TIER 0: the foundations block, driven :: ...and the lead note states the chosen outcome in one sentence",
-  "§21 — TIER 0: the foundations block, driven :: inside a git checkout Keep in sync is the chosen default, and the note says why",
-  "§21 — TIER 0: the foundations block, driven :: ...and the primary reads \"Mirror N documents\"",
-  "§21 — TIER 0: the foundations block, driven :: ...while Copy once reads \"Copy N documents\"",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: and a mirror with nothing in it still says so",
-  "§21 — TIER 0: the foundations block, driven :: the GitHub panel renders the REMOTE fields, not the folder one",
-  "§21 — TIER 0: the foundations block, driven :: ...under its own eyebrow",
-  "§21 — TIER 0: the foundations block, driven :: ...and says a new repository becomes a NEW source — never that it switches one",
-  "§21 — TIER 0: the foundations block, driven :: ...before a list its primary is NOT RENDERED — the reason line says why",
-  "§21 — TIER 0: the foundations block, driven :: ...after one, it counts what it will mirror",
-  "§21 — TIER 0: the foundations block, driven :: ...the row the SERVER marks alreadyAdded is ticked and disabled, never tickable",
-  "§21 — TIER 0: the foundations block, driven :: ...a same-NAMED file the server does NOT mark stays tickable — never keyed by slug",
-  "§21 — TIER 0: the foundations block, driven :: ...and it carries its \"lands as\" badge, before the commit",
-  "§21 — TIER 0: the foundations block, driven :: ...while a file landing under its own name carries none",
-  "§21 — TIER 0: the foundations block, driven :: the panel is ONE box, never a card nested in a row nested in a stack",
-  "§21 — TIER 0: the foundations block, driven :: ...and it sits ABOVE the table, which stays on screen behind it",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: the table really drew bars",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: the table slice exists and starts AFTER the monitor",
-  "§21 — TIER 0: the foundations block, driven :: the SIZE column is each document's SHARE of the project's stored total",
-  "§21 — TIER 0: the foundations block, driven :: ...and NEVER the 120 KB reading budget, which applies only to the read-first subset",
-  "§21 — TIER 0: the foundations block, driven :: ...and with no project budget on the wire at all the bar is unchanged — it never read it",
-  "§21 — TIER 0: the foundations block, driven :: a document larger than the old 200 KB figure is NOT danger-toned — a size is not an alarm",
-  "§21 — TIER 0: the foundations block, driven :: every SIZE cell names its denominator in a sentence a screen reader gets",
-  "§21 — TIER 0: the foundations block, driven :: ...and no \"project budget\" is named anywhere in the table or its row",
-  "§21 — TIER 0: the foundations block, driven :: ...nor an unfolded over-budget sentence for the stored total when nothing is read first",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: the knowledge monitor really drew bars",
-  "§21 — TIER 0: the foundations block, driven :: the entities count measures against that domain's OWN pageCount",
-  "§21 — TIER 0: the foundations block, driven :: the concepts count measures against that domain's OWN pageCount",
-  "§21 — TIER 0: the foundations block, driven :: the summaries count measures against that domain's OWN pageCount",
-  "§21 — TIER 0: the foundations block, driven :: the three bars sum to at most the full track, because the producer's invariant makes the denominator exact",
-  "§21 — TIER 0: the foundations block, driven :: `pages` carries NO bar — it IS the denominator, and a bar at 100% on every row would read as a reading rather than as a definition",
-  "§21 — TIER 0: the foundations block, driven :: `last ingest` carries none either — that is a TIME, and the dot owns time",
-  "§21 — TIER 0: the foundations block, driven :: ...and NOTHING in this view tones a knowledge bar — these are categories within one domain, so nothing here is an over-run",
-  "§21 — TIER 0: the foundations block, driven :: a mirror reads count, size, ownership and state, in that order",
-  "§21 — TIER 0: the foundations block, driven :: ...and a curator-owned project says `kept here` in the same slot",
-  "§21 — TIER 0: the foundations block, driven :: a skeleton in the state clause does not take the ownership clause with it",
-  "§21 — TIER 0: the foundations block, driven :: no manifest at all",
-  "§21 — TIER 0: the foundations block, driven :: a mirror with nothing copied",
-  "§21 — TIER 0: the foundations block, driven :: a project kept here with nothing written",
-  "§21 — TIER 0: the foundations block, driven :: ...and the three are genuinely different strings",
-  "§21 — TIER 0: the foundations block, driven :: a manifest that will not parse says so and quotes no figure",
-  "§21 — TIER 0: the foundations block, driven :: a stored total over the old 200 KB figure reads as a plain size — never \"over budget\"",
-  "§21 — TIER 0: the foundations block, driven :: ...and under it, the same",
-  "§21 — TIER 0: the foundations block, driven :: an absent mode is null, never a word",
-  "§21 — TIER 0: the foundations block, driven :: a populated, reachable mirror has its source line with a Refresh",
-  "§21 — TIER 0: the foundations block, driven :: ...AND both doors, at the same time",
-  "§21 — TIER 0: the foundations block, driven :: a mirror with NOTHING copied still shows its declared source",
-  "§21 — TIER 0: the foundations block, driven :: ...and both doors",
-  "§21 — TIER 0: the foundations block, driven :: a project of kept documents is offered \"Write a document\"",
-  "§21 — TIER 0: the foundations block, driven :: ...and never a Refresh — there is no upstream to refresh from",
-  "§21 — TIER 0: the foundations block, driven :: a MIRROR is offered \"Write a document\" too — a new document may be written anywhere",
-  "§21 — TIER 0: the foundations block, driven :: a folder source that is not here says so on ITS line",
-  "§21 — TIER 0: the foundations block, driven :: ...and keeps its Refresh (the store reads GitHub when the folder is not here)",
-  "§21 — TIER 0: the foundations block, driven :: ...and both doors stay enabled",
-  "§21 — TIER 0: the foundations block, driven :: a read-only Shared Brain mirror gets no strip and no Write",
-  "§21 — TIER 0: the foundations block, driven :: ...its doors are aria-disabled with the reason",
-  "§21 — TIER 0: the foundations block, driven :: ...and it carries the mirror reason",
-  "§21 — TIER 0: the foundations block, driven :: two sources get \"Refresh all\"",
-  "§21 — TIER 0: the foundations block, driven :: a refresh of ONE source says \"Refreshing…\" on THAT line only",
-  "§21 — TIER 0: the foundations block, driven :: ...and every refresh control is disabled while one runs",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: with nothing remembered and no editor, the fold paints CLOSED",
-  "§21 — TIER 0: the foundations block, driven :: the remembered preference opens it",
-  "§21 — TIER 0: the foundations block, driven :: the transient opens it, which is what makes an Edit press visible",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: an editor with the transient still set paints the fold OPEN",
-  "§21 — TIER 0: the foundations block, driven :: an EXPLICIT CLOSE wins while the editor is still open — the reopening loop",
-  "§21 — TIER 0: the foundations block, driven :: ...and the same holds for the \"Add from folder\" arm",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: FOLD_KEYS was really found",
-  "§21 — TIER 0: the foundations block, driven :: `fndForceOpen` is not a FOLD_KEYS name, so it can never be serialised",
-  "§21 — TIER 0: the foundations block, driven :: and no handler writes `openFolds.foundations` any more — only a real toggle writes that map",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL -- the delegated fold listener was really found in bindFoldToggles()",
-  "§21 — TIER 0: the foundations block, driven :: ...and wire() hands it the whole document",
-  "§21 — TIER 0: the foundations block, driven :: a toggle that did not change the fold writes NO preference",
-  "§21 — TIER 0: the foundations block, driven :: ...and persists nothing",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL -- a press that really closes it IS recorded",
-  "§21 — TIER 0: the foundations block, driven :: ...and persisted",
-  "§21 — TIER 0: the foundations block, driven :: the fold is emitted with this view's own hook",
-  "§21 — TIER 0: the foundations block, driven :: ...and CLOSED on first paint — this page answers \"where does the project stand\", and a table of reference documents is not that answer",
-  "§21 — TIER 0: the foundations block, driven :: the summary carries the decision to open it: how many, how big, WHO OWNS THEM, and the word (v3.61.0, P1-11)",
-  "§21 — TIER 0: the foundations block, driven :: the summary is focusable by a stable id, so a render cannot drop a keyboard user",
-  "§21 — TIER 0: the foundations block, driven :: both documents are rows",
-  "§21 — TIER 0: the foundations block, driven :: FOLD_KEYS was found in live source (the scan is not vacuous)",
-  "§21 — TIER 0: the foundations block, driven :: ...and it carries `foundations`, so the fold survives leaving the view",
-  "§21 — TIER 0: the foundations block, driven :: ...and it still carries the other two, so this was an addition",
-  "§21 — TIER 0: the foundations block, driven :: FOCUSABLE_IDS was found in live source",
-  "§21 — TIER 0: the foundations block, driven :: ...and knows the fold's summary, so a render cannot drop a keyboard user who has just toggled it",
-  "§21 — TIER 0: the foundations block, driven :: ...and the Refresh control, which survives two renders per press",
-  "§21 — TIER 0: the foundations block, driven :: ...and NOT the rows, which is the difference between this table and the work-stream one above it",
-  "§21 — TIER 0: the foundations block, driven :: every row carries a stable id derived from its slug",
-  "§21 — TIER 0: the foundations block, driven :: the source column names the file AND the commit it came from",
-  "§21 — TIER 0: the foundations block, driven :: a fresh copy takes the app-wide scale's hot tier, with the WORD beside it",
-  "§21 — TIER 0: the foundations block, driven :: a stale copy takes the cold tier and says \"stale\" — never the attention amber, which in this app means \"a human must act\"",
-  "§21 — TIER 0: the foundations block, driven :: a fold the user opened comes back open",
-  "§21 — TIER 0: the foundations block, driven :: the manifest error is a WARNING, and it is in the NOTICE slot rather than in the body",
-  "§21 — TIER 0: the foundations block, driven :: ...and so is the orphan-file note, which is the only thing that says a save was interrupted",
-  "§21 — TIER 0: the foundations block, driven :: ...and neither folds",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: the body really is there, so the split is not vacuous",
-  "§21 — TIER 0: the foundations block, driven :: ...and the flat card says why, rather than leaving a blank",
-  "§21 — TIER 0: the foundations block, driven :: a project that has never answered gets BOTH doors, side by side in the head row",
-  "§21 — TIER 0: the foundations block, driven :: ...both ENABLED at the empty state",
-  "§21 — TIER 0: the foundations block, driven :: ...and no ownership chooser at all",
-  "§21 — TIER 0: the foundations block, driven :: ...and NO \"decide later\" — this screen IS the later",
-  "§21 — TIER 0: the foundations block, driven :: ...and NO pointer away from the one control that answers the question this screen asked",
-  "§21 — TIER 0: the foundations block, driven :: a read-only mirror is offered NO ownership choice",
-  "§21 — TIER 0: the foundations block, driven :: ...and is told why, unfolded",
-  "§21 — TIER 0: the foundations block, driven :: ...and is NOT pointed at the create form either — it cannot create one here",
-  "§21 — TIER 0: the foundations block, driven :: a populated read-only mirror still shows its documents",
-  "§21 — TIER 0: the foundations block, driven :: ...and offers neither Refresh nor Add nor the drafting ask",
-  "§21 — TIER 0: the foundations block, driven :: ...and no row carries an Edit control",
-  "§21 — TIER 0: the foundations block, driven :: ...and NO primary until a door is opened — nothing is decided by a glance",
-  "§21 — TIER 0: the foundations block, driven :: ...and emits no table at all",
-  "§21 — TIER 0: the foundations block, driven :: with a list on screen and nothing ticked, the commit is DISABLED",
-  "§21 — TIER 0: the foundations block, driven :: ...and the reason is visible, not hidden",
-  "§21 — TIER 0: the foundations block, driven :: ...carrying the `.fnd-init-why` class whose `[hidden]` counter-rule `.tx-note`’s `display: flex` would otherwise defeat (design-system §9)",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: one tick arms the commit again, counted",
-  "§21 — TIER 0: the foundations block, driven :: ...and hides the reason",
-  "§21 — TIER 0: the foundations block, driven :: the panel sits between the head row and the empty-state body",
-  "§21 — TIER 0: the foundations block, driven :: a repo-owned project with nothing mirrored gets BOTH doors, enabled",
-  "§21 — TIER 0: the foundations block, driven :: ...and NOT a choice it is no longer allowed to make",
-  "§21 — TIER 0: the foundations block, driven :: ...and says nothing is mirrored yet",
-  "§21 — TIER 0: the foundations block, driven :: a curator-owned project with no documents still offers \"Add document\"",
-  "§21 — TIER 0: the foundations block, driven :: ...and names BOTH ways in",
-  "§21 — TIER 0: the foundations block, driven :: ...and does not presume an agent exists",
-  "§21 — TIER 0: the foundations block, driven :: ...and offers the drafting request, which is the other way in (P2-8)",
-  "§21 — TIER 0: the foundations block, driven :: a copied row says \"copied from <folder>\", never \"written by you\"",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: a written row keeps \"written by you\"",
-  "§21 — TIER 0: the foundations block, driven :: all copied: the fold / overview word is \"copied\"",
-  "§21 — TIER 0: the foundations block, driven :: mixed: \"written and copied\"",
-  "§21 — TIER 0: the foundations block, driven :: an OLDER manifest (no copiedFrom) still reads \"written\"",
-  "§21 — TIER 0: the foundations block, driven :: the fold meta says \"kept here · copied\", not \"written\"",
-  "§21 — TIER 0: the foundations block, driven :: the folder name is escaped",
-  "§21 — TIER 0: the foundations block, driven :: four unfilled skeletons are the reading, not \"Curator-authored\"",
-  "§21 — TIER 0: the foundations block, driven :: ...singular when there is one",
-  "§21 — TIER 0: the foundations block, driven :: a stale copy still outranks a skeleton — one is a measured mismatch",
-  "§21 — TIER 0: the foundations block, driven :: ...and so does a source that is not on this computer",
-  "§21 — TIER 0: the foundations block, driven :: a project whose skeletons have all been filled reads `written` — the ownership word left this ladder in v3.61.0 and is its own clause now",
-  "§21 — TIER 0: the foundations block, driven :: a manifest that will not parse still outranks everything",
-  "§21 — TIER 0: the foundations block, driven :: a skeleton row reads \"skeleton · to fill\"",
-  "§21 — TIER 0: the foundations block, driven :: the flag alone is enough — no banner text is needed",
-  "§21 — TIER 0: the foundations block, driven :: ...and the banner’s own words in a title do NOT make a written document read as a skeleton",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: a mirrored row in the same renderer DOES carry one",
-  "§21 — TIER 0: the foundations block, driven :: a MIRRORED skeleton row reads the word from the flag",
-  "§21 — TIER 0: the foundations block, driven :: ...and takes no dot there either",
-  "§21 — TIER 0: the foundations block, driven :: ...while a WRITTEN document whose title quotes the banner is not a skeleton — the flag decides, never the prose",
-  "§21 — TIER 0: the foundations block, driven :: a curator-owned row carries an Edit control",
-  "§21 — TIER 0: the foundations block, driven :: ...labelled by the document it edits, with no hover-only title=",
-  "§21 — TIER 0: the foundations block, driven :: a MIRRORED row carries none — the route refuses a PUT to one, and a control whose only outcome is a refusal is worse than no control",
-  "§21 — TIER 0: the foundations block, driven :: a curator-owned row has a State cell",
-  "§21 — TIER 0: the foundations block, driven :: ...and NO Source cell repeating \"Curator-authored\" on every row",
-  "§21 — TIER 0: the foundations block, driven :: ...and the state says who wrote it",
-  "§21 — TIER 0: the foundations block, driven :: ...or that an agent did",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: a MIRRORED row still has Source and no State cell",
-  "§21 — TIER 0: the foundations block, driven :: a curator-owned row is six cells plus the actions cell",
-  "§21 — TIER 0: the foundations block, driven :: ...and a mirrored row is six: document, size, start, source, freshness, actions",
-  "§21 — TIER 0: the foundations block, driven :: ...its role above the title and its age under the freshness word",
-  "§21 — TIER 0: the foundations block, driven :: ...whose control is the TRASH ICON — quiet at rest, never the pencil, which would promise an edit the route refuses",
-  "§21 — TIER 0: the foundations block, driven :: ...carrying the slug on its own element and an aria-label naming the document — and no title= (the tooltip budget does not grow)",
-  "§21 — TIER 0: the foundations block, driven :: a KEPT row carries BOTH: the pencil, and the trash icon beside it",
-  "§21 — TIER 0: the foundations block, driven :: a read-only row gets NO actions cell on either arm — nothing there may be written",
-  "§21 — TIER 0: the foundations block, driven :: the strip names the document and says the original in the folder is not touched",
-  "§21 — TIER 0: the foundations block, driven :: ...and that a refresh will NOT bring it back",
-  "§21 — TIER 0: the foundations block, driven :: ...and does NOT say it cannot be undone, which would be false on a mirror",
-  "§21 — TIER 0: the foundations block, driven :: ...its primary is \"Delete copy\"",
-  "§21 — TIER 0: the foundations block, driven :: ...with the filled danger face on the confirm and a ghost beside it",
-  "§21 — TIER 0: the foundations block, driven :: ...in flow, never a dialog that would cover the row under discussion",
-  "§21 — TIER 0: the foundations block, driven :: a press in flight disables both controls and says what is happening",
-  "§21 — TIER 0: the foundations block, driven :: a refusal keeps the strip OPEN with the reason in it — a closed question would leave the row as it was with nothing said",
-  "§21 — TIER 0: the foundations block, driven :: a strip for a slug the table no longer holds is not painted at all",
-  "§21 — TIER 0: the foundations block, driven :: ...and a strip stamped for another project is not painted under this one",
-  "§21 — TIER 0: the foundations block, driven :: the curator-owned table head says State",
-  "§21 — TIER 0: the foundations block, driven :: ...and names neither Source nor Freshness",
-  "§21 — TIER 0: the foundations block, driven :: ...and its actions column is named for a screen reader rather than left blank",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: the mirrored table has Source AND Freshness (v3.69.0 names the column for what it says)",
-  "§21 — TIER 0: the foundations block, driven :: ...and an actions column on BOTH arms, because every row has the trash icon; it is withheld only where nothing may be written",
-  "§21 — TIER 0: the foundations block, driven :: the fold summary quotes the skeleton reading",
-  "§21 — TIER 0: the foundations block, driven :: a missing folder paints NO permanent \"not on this computer\" note under the table",
-  "§21 — TIER 0: the foundations block, driven :: ...its SOURCE line says so, as that group's state",
-  "§21 — TIER 0: the foundations block, driven :: ...its STATE stays on every row, as the persistent indicator",
-  "§21 — TIER 0: the foundations block, driven :: ...and each row word is a button that answers \"why?\"",
-  "§21 — TIER 0: the foundations block, driven :: v3.69.0: NO control is disabled for it — both doors stay open, and the group keeps its Refresh",
-  "§21 — TIER 0: the foundations block, driven :: a GitHub mirror NEVER says \"not on this computer\" — no folder was its source",
-  "§21 — TIER 0: the foundations block, driven :: ...its rows say what is true: GitHub, not checked",
-  "§21 — TIER 0: the foundations block, driven :: ...its source line is GitHub, named, \"not checked\", with its own Refresh",
-  "§21 — TIER 0: the foundations block, driven :: ...and NOT \"Read from GitHub instead\", which would offer the source it already has",
-  "§21 — TIER 0: the foundations block, driven :: ...and the summary/overview word agrees with the rows",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: a missing folder keeps \"source unreachable\"",
-  "§21 — TIER 0: the foundations block, driven :: a missing folder WITH a recorded remote reads \"GitHub · not checked\" on its rows",
-  "§21 — TIER 0: the foundations block, driven :: ...its line says it is not here and reads from GitHub on refresh, and offers the switch",
-  "§21 — TIER 0: the foundations block, driven :: the control is painted when it can work",
-  "§21 — TIER 0: the foundations block, driven :: ...and carries no `title=` — this view's ratchet stands",
-  "§21 — TIER 0: the foundations block, driven :: Refresh is WITHHELD on a project of kept documents — there is no source line at all",
-  "§21 — TIER 0: the foundations block, driven :: ...and the control that DOES work is offered",
-  "§21 — TIER 0: the foundations block, driven :: ...so no reason is manufactured for a control nobody is missing",
-  "§21 — TIER 0: the foundations block, driven :: while a copy runs the control is DISABLED rather than removed",
-  "§21 — TIER 0: the foundations block, driven :: a failure is painted, unfolded, and says nothing was copied",
-  "§21 — TIER 0: the foundations block, driven :: a result names what happened to every class of document",
-  "§21 — TIER 0: the foundations block, driven :: a source that failed is named, unchanged, with the reason — beside what did refresh",
-  "§21 — TIER 0: the foundations block, driven :: ...and what the store refused is listed too, unfolded",
-  "§21 — TIER 0: the foundations block, driven :: an outcome stamped with a DIFFERENT project is withheld entirely",
-  "§21 — TIER 0: the foundations block, driven :: while the figures are in flight the row RESERVES its height rather than collapsing",
-  "§21 — TIER 0: the foundations block, driven :: ...and both doors are offered even then, carrying THEIR OWN domain",
-  "§21 — TIER 0: the foundations block, driven :: a failure says so, unfolded, and STILL offers both doors — a domain's wiki does not stop existing because a stats read did",
-  "§21 — TIER 0: the foundations block, driven :: a domain that no longer exists is a ROW THAT SAYS SO, never a silent drop",
-  "§21 — TIER 0: the foundations block, driven :: ...and it says what to do about it rather than only that it is wrong",
-  "§21 — TIER 0: the foundations block, driven :: two chosen wikis paint TWO rows",
-  "§21 — TIER 0: the foundations block, driven :: ...and TWO pairs of doors, each naming its own domain",
-  "§21 — TIER 0: the foundations block, driven :: ...by DATA ATTRIBUTE rather than by id — an id must be unique and there are N of them now",
-  "§21 — TIER 0: the foundations block, driven :: each row is keyed by its own domain, so opening one does not open the other",
-  "§21 — TIER 0: the foundations block, driven :: ...and both ship CLOSED",
-  "§21 — TIER 0: the foundations block, driven :: ...and each opens from its OWN key",
-  "§21 — TIER 0: the foundations block, driven :: the five figures are MONITOR lines, in the OVERVIEW vocabulary, and there is no sixth — the third of the three report treatments this screen carried, now the one instrument",
-  "§21 — TIER 0: the foundations block, driven :: ...with the counts they were given",
-  "§21 — TIER 0: the foundations block, driven :: the verb comes from the log, never from the view's name",
-  "§21 — TIER 0: the foundations block, driven :: ...and a kind the log did not carry renders the NEUTRAL verb rather than a guessed one",
-  "§21 — TIER 0: the foundations block, driven :: ...and no date at all says so rather than showing a zero",
-  "§21 — TIER 0: the foundations block, driven :: and neither door is the primary — neither completes a step",
-  "§21 — TIER 0: the foundations block, driven :: the picker offers the domains NOT already chosen",
-  "§21 — TIER 0: the foundations block, driven :: ...and every chosen wiki has its own Remove",
-  "§21 — TIER 0: the foundations block, driven :: with every domain chosen the picker is not offered at all, and says why rather than presenting an empty menu",
-  "§21 — TIER 0: the foundations block, driven :: a list that could not be READ says so — never an empty menu, which would read as \"there are no other domains\"",
-  "§21 — TIER 0: the foundations block, driven :: ...and a list still in flight says something different again",
-  "§21 — TIER 0: the foundations block, driven :: with nothing chosen the one row is the containing domain, and the ROW says that is a DEFAULT rather than a choice",
-  "§21 — TIER 0: the foundations block, driven :: ...and it is INSIDE the row's summary, beside the name it qualifies — never a sentence under the section",
-  "§21 — TIER 0: the foundations block, driven :: ...and NO prose survives in the body — the step is a head row and rows",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: a project that HAS chosen carries no such chip",
-  "§21 — TIER 0: the foundations block, driven :: a project.json the store could not read is disclosed, UNFOLDED — the rows below are the default rather than the choice, and saying nothing would present one as the other",
-  "§21 — TIER 0: the foundations block, driven :: ONE row that is the default: Remove is WITHHELD",
-  "§21 — TIER 0: the foundations block, driven :: ...and its reason stands where the control would have been",
-  "§21 — TIER 0: the foundations block, driven :: TWO chosen rows: Remove on EVERY row, including the domain the project lives in",
-  "§21 — TIER 0: the foundations block, driven :: ...with no default chip and no reason sentence",
-  "§21 — TIER 0: the foundations block, driven :: ONE chosen row that is not home: Remove stays live",
-  "§21 — TIER 0: the foundations block, driven :: ...and says, unfolded beside it, what pressing it does",
-  "§21 — TIER 0: the foundations block, driven :: ONE chosen row that IS home: Remove stays live and says the default remains",
-  "§21 — TIER 0: the foundations block, driven :: the row really carries that id, so the return is not a guess",
-  "§21 — TIER 0: the foundations block, driven :: NO `domain` travels with it — that field switches on the reader's raw-source bar, which asks about a wiki page and could only answer \"no\" here",
-  "§21 — TIER 0: the foundations block, driven :: GitHub [empty]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: GitHub [named, refused for a token]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: GitHub [named]: exactly ONE node carries id=\"fadd-why\"",
-  "§21 — TIER 0: the foundations block, driven :: ...its words are the FIRST unmet step: the repository, and nothing once it is named",
-  "§21 — TIER 0: the foundations block, driven :: each of the three fields is ONE wrapper holding its label then its input",
-  "§21 — TIER 0: the foundations block, driven :: there is NO token field — a token is never typed or sent here",
-  "§21 — TIER 0: the foundations block, driven :: a document ALREADY in the project is listed ticked AND disabled, badged",
-  "§21 — TIER 0: the foundations block, driven :: ...while a new one has its checkbox, UNticked by default",
-  "§21 — TIER 0: the foundations block, driven :: a file over the per-document limit is shown, disabled, WITH its numbers",
-  "§21 — TIER 0: the foundations block, driven :: with nothing ticked the ONE primary is disabled and the ONE reason says why",
-  "§21 — TIER 0: the foundations block, driven :: one ticked: \"Copy 1 document\", live, and no reason",
-  "§21 — TIER 0: the foundations block, driven :: the count line is the PROJECT's total, said neutrally (v3.70.0: no project budget)",
-  "§21 — TIER 0: the foundations block, driven :: ...and past the old 200 KB figure there is NO alarm — the slot stays hidden and empty",
-  "§21 — TIER 0: the foundations block, driven :: select-all counts only the rows that can be ticked",
-  "§21 — TIER 0: the foundations block, driven :: a refusal from the server is persistent and in flow, never behind a chevron",
-  "§21 — TIER 0: the foundations block, driven :: ...and a partial add lists each refused file with its reason",
-  "§21 — TIER 0: the foundations block, driven :: a bare folder never arms the add: before the list the reason is the list step",
-  "§21 — TIER 0: the foundations block, driven :: the hostile fixture produced markup",
-  "§21 — TIER 0: the foundations block, driven :: no raw <img> survives",
-  "§21 — TIER 0: the foundations block, driven :: no live event handler appears inside any emitted TAG",
-  "§21 — TIER 0: the foundations block, driven :: every attribute value is balanced",
-  "§21 — TIER 0: the foundations block, driven :: the row id is reduced to a safe fragment",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ① carries \"Suggest a reading plan\" in its head row, collapsed",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...never on a read-only mirror, where a proposal could not be applied",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...nor on a project with no documents to plan",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: the panel opens INSIDE the documents row, which is held open while it is there",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...on Quick maintenance's anatomy, the one this page already uses",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...its two lines say what each arm reads, against the Standard 64 KB budget",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...the two buttons, named per the contract",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and the RUN LINE directly under them, from the kit, unfolded",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: NO KEY: the AI button is DISABLED — never hidden — and described by the no-key line",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...the line and its door to Providers & keys",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and the FREE arm still works",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: before the estimate lands the AI arm waits — a run is never offered without its cost",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: §1.4: a priced run under a cent needs no confirm",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...a run whose upper estimate is a cent or more DOES",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...an UNPRICED run does (it runs, and says the price is not published — but through the confirm)",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...a FREE run does not",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: the panel quotes the owner's budget NOW (32 KB), not the one the estimate was read against",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: a suggestion made before the budget changed says it is OUTDATED, unfolded, in words",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: ...and its Apply is disabled — its totals describe an earlier project",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: CONTROL — with nothing changed there is no outdated note and Apply is live",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: a document ADDED also moves the inputs (the budget alone is not the whole signature)",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: CONTROL — an estimate of the inputs on screen is not re-asked",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: after the budget changes, the next paint re-asks the estimate…",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: …and drops the old one meanwhile, so no stale cost is shown as current",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: F6: CONTROL — while that read is in flight it is not asked twice",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: a proposal adds the transient SUGGESTED column",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: the head row swaps the Suggest control for Apply suggestion · Dismiss",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: the proposal's one-line summary, as the picture words it",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and, with no budget set, the tick that sets the one it was planned against — ticked",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: after an AI run, the AFTER line — what ran and what it cost",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: Apply would make two writes: the budget and the one ticked row",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...in which case Apply is disabled — it would write nothing",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: Apply writes the BUDGET FIRST, then the ticked row — and nothing unticked or unchanged",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...each with its one field",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...then the proposal is gone and the project is re-read from the store",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and the answer's budget is folded in from the ROUTE",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: an unticked budget line is not written",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: a refusal STOPS the run and says exactly what landed and what did not",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and keeps the proposal on screen, re-reading what the store now holds",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: with nothing ticked, Apply sends nothing",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: a proposal made on another project is dropped — it belongs to the project it was made on",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: a planner draft made on another project is dropped, with its preview",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: the v3.67 window key is READ exactly once in the view",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...by readContextWindow, called ONLY by the one-time carry-over",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...inside loadContextSettings",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and NOTHING writes it any more",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: a harness choice is ONE PUT to the settings route with ONE field",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...the confirmation is a TOAST (\"set for this computer\"), the editor closes",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and the measurement is asked for again, so the route's own window/harness agree",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: a REFUSAL stays on the page in the route's own words — never a toast, nothing re-measured",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: moving through the list previews the row the owner STOPPED on, once — POST preview {budgetBytes}",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...drawn as a preview stamped with the measurement it was made against, the meter alone repainted",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: closing the list without choosing ENDS the preview",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and coming back to a row already measured asks nothing (cached per measurement)",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...the budget already SET is never previewed — it is the measurement",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: an answer that lands after the owner switched project is dropped",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: selectProject records the project it opened, for this tab",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: loadIndex returns to it — after an explicit request, before recency",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and it is module state, not storage — a reload keeps the documented recency rule",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: CONTROL: the block really renders both a picker and rows",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: step ③'s control PRECEDES its rows — the same head-row rule step ① follows",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...and the picker row holds ONE control, not one per chosen domain",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: the acme row carries its OWN Remove, inside the row",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...inside the doors group, so it sits beside the controls it belongs with",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: the row's Remove is pushed away from the two doors beside it",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...labelled just \"Remove\" — the ROW says which domain, so the button need not repeat it",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: the research row carries its OWN Remove, inside the row",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: the first Knowledge row carries an identity dot",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...and so does the second",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...and the two are DIFFERENT slots, because they are different domains — one colour on every row identifies nothing",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...the domain's RECORDED slot (v3.76.0), so the colour matches the rails — not its position",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...before the NAME, while the freshness dot stays before the READING — two channels, never the same glyph position",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...and NO dot at all when the domain list has not answered, because identity has no states and a placeholder would be another domain's",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: step ③ is one row PER WIKI, keyed by its own domain",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...shipping CLOSED",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...titled by the DOMAIN it is about",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...and its summary carries the page count and the age — the two facts that decide whether to open it",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...with the other four figures and both doors behind the chevron",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: a reading still in flight is NOT a row — a chevron over a ghost opens a ghost",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...and a FAILURE is not one either (v3.16.1)",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...but both still offer the two doors, because a domain's wiki does not stop existing because a stats read did",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the Documents row body OPENS with a monitor, above the table",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: \"stored\" reads the total NEUTRALLY — the size and the count, no project budget, no bar",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: \"read first\" reads the flagged set against the per-session READING budget, in words",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the read-first bar is 140 of 120 — full",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: an over-run of the READING budget takes the danger tone, on the bar AND the line's rule",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: a stored total over the old 200 KB figure is NOT danger",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: every bar names its denominator in a hidden sentence",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the danger is ALSO said in words, OUTSIDE the chevron (v3.16.1) — the existing budget sentence, unfolded, after </details>",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: ...and it is ONE sentence — the monitor carries no loud entry of its own, which inside a <details> would be a warning behind a chevron",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: with nothing flagged there is NO read-first line — \"0 read first\" would report the absence of a decision as a decision",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: ...and the stored total is STILL no alarm: what an unplanned project hands over is step ④'s cost line, in tokens",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: a small project reads the same way: nothing danger, no bar on the stored line",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the \"of N per session\" figure is the payload's readFirstBudgetBytes (64 KB here), never the 120 KB view constant",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: ...and the bar is drawn against it (48 of 64 = 75%)",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: F1: the read-first line says Index only in words, with no bar and no danger",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: no documents, no monitor (nothing to measure is not a zero bar)",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the summary line stays bar-free — a depth bar never sits in a <summary>",
-]);
-const RETIRED_DROPPED_V4130 = Object.freeze([
-  "§16 — Projects inside a domain (v3.48.0) :: the next paint really emits the fold OPEN, with the editor inside it",
-  "§21 — TIER 0: the foundations block, driven :: ...because the fact is in step ①'s ⓘ, where the rest of the source explanation already is (v3.69.0: said per document)",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and step ④ says so, unfolded — PERSISTENT, never a toast",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...and step ④ shows it, persistent (not a toast)",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: a changed row is tinted AND says what is saved, in words",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...the meter is stamped \"Preview, not saved\" with the preview's replies, and says where to apply it",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: \"What an agent receives\" gains an \"if applied\" line for the planner's draft, measured, with its replies",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: the planner fold comes FIRST of step ④'s folds, before \"What an agent receives\"",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: \"every budget sends the same\" stands down while the planner previews a document read first (it describes the saved plan)",
-]);
-const INDEPENDENT_DROPPED_V4130 = Object.freeze([
-  "§16 — Projects inside a domain (v3.48.0) :: ...and the decision is PERSISTED, under the same key the reader reads",
-  "§21 — TIER 0: the foundations block, driven :: ...and the flat card says why, rather than leaving a blank",
-]);
-for (const k of RETIRED_DROPPED_V4130) RETIRED.delete(k);
-for (const k of INDEPENDENT_DROPPED_V4130) INDEPENDENT.delete(k);
-for (const k of RETIRED_V4130) RETIRED.add(k);
-const independentHit = new Set();
-let retired = 0;
-const retiredHit = new Set();
-const retiredPassed = new Set();
+// ── NO FORGIVEN ASSERTION (v4.23.0, audit F5 no. 7) ──────────────────────
+// Until v4.23.0 this suite carried a list of 898 assertions of the old page,
+// by name, whose failure was not counted. Measured on the one-page project:
+// none of the 898 was still in this file, and all 448 that are pass for real.
+// A name on that list would only have hidden the next failure of that name, so
+// the list is gone: every assertion here counts.
 const failedKeys = [];
 let currentSection = '';
-// ── A PASS COMPUTED ON A GONE STAND-IN IS NOT A PASS (audit M4) ─────────
-// A lift of a GONE_OK name returns '' and counts the call. An assertion that
-// passes right after such a call was decided on '' — it is counted as a
-// FAILURE ("vacuous") unless it is retired by name. The audit counted 46;
-// they are retired in memory-view-retired.json (`vacuous`), and the
-// behaviours that still exist are pinned on the new page in
-// scripts/test-projects-page.js §16.
-// v4.3.0 final fix round (re-audit 2 item 5): the taint LASTS. Before, only
-// the FIRST assertion after a gone call was flagged (`goneSeen` caught up at
-// once), so `const s = both(...)` from a gone renderer let every later pin on
-// `s` pass on ''. Now a gone call taints EVERY assertion after it until the
-// next call of a LIVE lifted function (each lifted function stamps a shared
-// sequence when it runs), the next top-level block (`blockStart()`) or the
-// next section(). What that newly flagged is decided BY NAME in
-// memory-view-retired.json: `vacuousLasting` (decided on the stand-in:
-// retired, so it no longer counts as a pass) or `independent` (it reads no
-// gone value — a stylesheet, live source, a real store or a value computed by
-// live code — each entry with its reason; it counts as a pass).
-let goneSeen = 0;
-let sectionSeq = 0;
-let vacuous = 0;
 function ok(label, cond, detail) {
-  const key = currentSection + ' :: ' + label;
-  const g = globalThis.__memViewGoneCalls || 0;
-  // Decided on the LAST computation: a gone call taints, and a later call of
-  // a LIVE lifted function (extractFunction counts those too) clears it.
-  const lastGone = globalThis.__memViewLastGone || 0;
-  const lastLive = globalThis.__memViewLastLive || 0;
-  const onGone = g > goneSeen || (lastGone > sectionSeq && lastGone > lastLive);
-  goneSeen = g;
-  if (cond && onGone && !INDEPENDENT.has(key)) {
-    if (RETIRED.has(key)) { retired++; retiredHit.add(key); console.log('  ⊘ retired (decided on a gone renderer\'s \'\'): ' + label); return; }
-    vacuous++; failed++; failedKeys.push(key); if (process.env.MEMORY_VIEW_VACUOUS_LINES) { const ls = (new Error().stack.match(/test-next-memory-view\.js:(\d+)/g) || []).map((x) => +x.split(':')[1]).filter((n) => n > 450); console.log('@L' + ls[0]); } console.log('  ✗ VACUOUS — passed on a gone renderer\'s \'\' stand-in: ' + label); return;
-  }
-  if (cond && onGone) independentHit.add(key);
-  if (cond) { passed++; if (RETIRED.has(key)) retiredPassed.add(key); console.log('  ✓ ' + label); }
-  else if (RETIRED.has(key)) { retired++; retiredHit.add(key); console.log('  ⊘ retired (its page is gone): ' + label); }
-  else { failed++; failedKeys.push(key); console.log('  ✗ ' + label + (detail ? ' — ' + detail : '')); }
+  if (cond) { passed++; console.log('  ✓ ' + label); }
+  else { failed++; failedKeys.push(currentSection + ' :: ' + label); console.log('  ✗ ' + label + (detail ? ' — ' + detail : '')); }
 }
 function eq(label, actual, expected) {
   ok(label, Object.is(actual, expected), 'got ' + JSON.stringify(actual) + ', expected ' + JSON.stringify(expected));
 }
-// A top-level block (each `try {`) starts clean too: its assertions are about
-// what IT computes.
-function blockStart() { sectionSeq = globalThis.__memViewSeq || 0; }
-function section(t) { currentSection = t; sectionSeq = globalThis.__memViewSeq || 0; console.log('\n' + t); }
+function section(t) { currentSection = t; console.log('\n' + t); }
 // PHASE 2 (Projects, 2026-11-27): every top-level block runs inside
 // try/catch, so a block whose subject is gone cannot abort the blocks after
-// it; a crash is a FAILURE (never silent) unless the block is retired below.
+// it; a crash is a FAILURE (never silent).
 function blockCrashed(e) {
   const msg = String((e && e.message) || e).split('\n')[0];
   ok('a block ran to the end (it threw: ' + msg.slice(0, 160) + ')', false, e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : '');
@@ -845,7 +384,7 @@ await ws.saveWorkingState('alpha', {
 // it, so "the mirror appears in the index like any other project" was true of
 // a domain with nothing in it. A mirror's state arrives over SYNC, not through
 // a local save, so writing the files is also the honest fixture.
-try { blockStart();
+try {
   const mdir = join(DOMAINS, 'shared-cohort', 'state', 'main', 'cohort-machine-aa11');
   mkdirSync(mdir, { recursive: true });
   writeFileSync(join(mdir, 'current.md'),
@@ -864,7 +403,7 @@ try { blockStart();
 // when it has neither a brief nor a save, so `blank` is no longer a row at all
 // and cannot carry an assertion about what a row says.
 makeDomain('briefed');
-try { blockStart();
+try {
   const r = await ws.saveProjectBriefText('briefed', 'briefed',
     '## Standing brief\n\nWritten before the first session.', { authoredBy: { kind: 'human' } });
   if (!r.ok) throw new Error('fixture: brief-only project could not be created: ' + r.message);
@@ -874,7 +413,7 @@ try { blockStart();
 // across 2 pairs, so `scopeCount` and the pair count are numerically equal
 // and NO assertion could tell them apart — the pairs-vs-work-streams
 // regression would pass silently. With it, alpha is 2 scopes / 3 pairs.
-try { blockStart();
+try {
   const src = join(DOMAINS, 'alpha', 'state', 'feature-x');
   const machine = readdirSync(src, { withFileTypes: true }).filter((e) => e.isDirectory())[0].name;
   const dst = join(src, 'second-machine');
@@ -908,7 +447,7 @@ try { blockStart();
 //                    number of seconds, and on a copied store git gives every
 //                    file the same mtime, so a whole project can tie at once.
 makeDomain('clocks');
-try { blockStart();
+try {
   const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
   const DAY = 86400000;
   const plant = (project, scope, machine, savedAtIso, mtimeSecondsAgo) => {
@@ -1308,7 +847,7 @@ section('§3b — `?open=newest`: the index and the first handoff in ONE answer'
 // present and ABSENT. `open` may not appear, and nothing else may move. Age
 // figures are normalised because the server recomputes them per read against
 // its own `now`; the STAMPS they derive from are left in.
-try { blockStart();
+try {
   const norm = (o) => JSON.stringify(o, (k, v) => (
     (k === 'ageSeconds' || k === 'writtenAgeSeconds' || k === 'arrivedAgeSeconds') ? 0 : v));
   const plain = await call('/:domain/:project',
@@ -1335,7 +874,7 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 
 // ── 2 · THE PICK IS ON THE AGENT'S CLOCK ────────────────────────────────
-try { blockStart();
+try {
   const skewIdx = await call('/:domain/:project', { params: { domain: 'clocks', project: 'skew' } });
   eq('PRECONDITION: the skew fixture has three pairs across two work-streams',
     (skewIdx.body.scopes || []).length, 3);
@@ -1418,7 +957,7 @@ try { blockStart();
 // fields (`unlistedEntries`, `requestedMachine`, `machineIsThisHost`,
 // `installIdAvailable`, `machinesTruncated`) are exactly the class this repo
 // keeps losing by enumerating. A deep comparison cannot drop one silently.
-try { blockStart();
+try {
   const norm = (o) => JSON.stringify(o, (k, v) => (
     (k === 'ageSeconds' || k === 'writtenAgeSeconds' || k === 'arrivedAgeSeconds') ? 0 : v));
   const opened = await call('/:domain/:project',
@@ -1467,7 +1006,7 @@ try { blockStart();
 // driven directly rather than left as branches with a comment claiming they
 // work — which is the shape this repo names "a test that proves a line exists
 // proves nothing".
-try { blockStart();
+try {
   const { tableFirstPair } = routerMod;
   ok('the pick is exported so its unreachable rules can be driven at all',
     typeof tableFirstPair === 'function');
@@ -1515,106 +1054,12 @@ section('§5 — View helpers, lifted from live source and EXECUTED');
 /** Brace-matched extraction of a real function from live source. Throws
  *  loudly on a desync rather than producing a confusing SyntaxError later.
  *  (Same helper as scripts/test-next-loading-gate.js.) */
-const GONE = new Set();
-// ── THE GONE-LIST IS EXPLICIT (audit M4, v4.3.0 fix round) ──────────────
-// The five-step page's renderers were deleted with it. A lift of one of
-// THESE names still returns a stand-in, so the blocks that name them keep
-// running and their pins are RETIRED by name (memory-view-retired.json) —
-// but the stand-in now counts every call (`GONE_CALLS`), and §17 fails if an
-// assertion that is NOT retired passed in a block that called one (a pass
-// computed on '' is no pass). Any OTHER missing name is a FAILURE: a renamed
-// or deleted function can no longer turn its pins vacuous in silence.
-const GONE_OK = Object.freeze({
-  renderSaveStatus: 'the five-step page\'s save monitor; the Now tab says the same verdicts as kit notices (model.js nowNotices, test-save-kind §6)',
-  wsMoreHtml: 'the work-stream table\'s "Show N more"; History is a kit table with no paging',
-  wsRowHtml: 'a work-stream table row; History and Earlier notes are kit rows/tables (test-projects-page)',
-  renderWorkStreams: 'the work-stream table; History (test-projects-page §8)',
-  workStreamCounts: 'the work-stream table\'s counts; the tab count is read.scopes.length',
-  renderJournal: 'the journal fold; Pro Now draws the journal as a kit table (prjNowModel)',
-  renderBrief: 'the brief fold; the Brief row + reader (test-projects-page §10)',
-  briefClocksHtml: 'the brief fold\'s two clocks line; briefClocks itself is still EXECUTED',
-  renderEmptyProject: 'the empty-project page; the connect checklist (test-projects-page §7)',
-  memStep: 'the numbered step wrapper; there are no numbered steps',
-  renderLayerStrip: 'the six-tile overview strip; Pro\'s tiles are projectTiles (test-next-overview-kit)',
-  projectHeadline: 'the old page header; the object page\'s status sentence (test-projects-page §2)',
-  renderWorkStreamsFold: 'the Handoffs fold; Earlier notes + History',
-  captureFacts: 'the capture row\'s facts',
-  renderCaptureMeter: 'the capture meter; History\'s figure row',
-  renderStaleNotice: 'the stale notice; nowNotices staleWrite (test-projects-page §16)',
-  renderUnlistedNote: 'the unlisted note; nowNotices unlisted (test-projects-page §3)',
-  renderBriefOnlyNotice: 'the brief-only notice; the checklist covers a project with no save',
-  ssTokens: 'step ④\'s token cell; fmtTokens (test-format)',
-  renderSessionStart: 'step ④; Starting kit + Budget (test-projects-page §5b, §15, §16)',
-  renderSetupStep: 'step 5; the Agents tab (test-projects-page §1, §9, §13)',
-  renderProject: 'the five-step page itself; renderProjectsPage (test-projects-page §4)',
-  renderProjectSkeleton: 'the five-step skeleton; loadingPanel (test-projects-page §10)',
-  showMoreWorkStreams: 'the work-stream table\'s paging',
-  // Retired v4.13.0 (What they read → read-wire.js): deleted with the old What they read tab (commit 1a1fbb7d); a lift returns the counted stand-in.
-  renderBriefEditor: "v4.13.0 — the brief editor; P4's Markdown editor drawer (test-md-editor, test-what-they-read §6)",
-  saveBrief: "v4.13.0 — the brief editor; P4's Markdown editor drawer (test-md-editor, test-what-they-read §6)",
-  renderKnowledge: "v4.13.0 — step ③'s wiki list and picker; P4's Your brain and Team's brain row + Add a brain… (test-what-they-read §2, §4)",
-  renderKnowledgeRow: "v4.13.0 — step ③'s wiki list and picker; P4's Your brain and Team's brain row + Add a brain… (test-what-they-read §2, §4)",
-  renderKnowledgePicker: "v4.13.0 — step ③'s wiki list and picker; P4's Your brain and Team's brain row + Add a brain… (test-what-they-read §2, §4)",
-  knowledgeDotHtml: "v4.13.0 — step ③'s wiki list and picker; P4's Your brain and Team's brain row + Add a brain… (test-what-they-read §2, §4)",
-  ctxEditHtml: "v4.13.0 — step ④'s window/budget/share pickers; P4's Change window or budget… drawer (test-what-they-read §8, test-next-listbox)",
-  windowPickerCfg: "v4.13.0 — step ④'s window/budget/share pickers; P4's Change window or budget… drawer (test-what-they-read §8, test-next-listbox)",
-  budgetPickerCfg: "v4.13.0 — step ④'s window/budget/share pickers; P4's Change window or budget… drawer (test-what-they-read §8, test-next-listbox)",
-  harnessPickerCfg: "v4.13.0 — step ④'s window/budget/share pickers; P4's Change window or budget… drawer (test-what-they-read §8, test-next-listbox)",
-  renderFoundations: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  renderFoundationEditor: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  renderFoundationsEmpty: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  renderFoundationStop: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  fndRowHtml: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsNotices: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsMonitor: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsSummaryMeta: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsOwnershipWord: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsWord: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsDraftAsk: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  fndStartCfg: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  fndSuggestCellHtml: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  plannerFoldHtml: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  renderPlanPanel: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  runPlan: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  applyPlan: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  applyPlanner: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  discardPlanner: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  setPlannerState: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  previewPlanner: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  loadPlanEstimate: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  loadPlanPreview: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  planAiNeedsConfirm: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  pressPlanAi: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  planRowFor: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  planHeadHtml: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  planInputSig: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  planChangeCount: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  plannerCountsWord: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  refreshPlanEstimateIfStale: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
-  setStartState: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  writeStartState: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  setReadingBudget: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  writeReadingBudget: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  applyBudgetAnswer: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  previewBudget: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  budgetPreviewFor: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  budgetWord: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  setContextSetting: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  sessionMeterHtml: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  sessionNoticesHtml: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  meterModel: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-  meterSource: "v4.13.0 — step ④'s meter, notices and setting writers; P4's picture and budget drawer (test-what-they-read §1, §3, §8)",
-});
-let GONE_CALLS = 0;
+// A name that is not in the live source is a FAILURE: no stand-in is ever returned for a deleted function.
 function extractFunction(src, name, where) {
   const marker = new RegExp(`(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`);
   const m = marker.exec(src);
   if (!m) {
-    if (!Object.prototype.hasOwnProperty.call(GONE_OK, name)) {
-      throw new Error(`extractFunction: "${name}" not found in ${where}, and it is not on the GONE_OK list — a missing function is a failure, never a silent '' stand-in`);
-    }
-    GONE.add(name);
-    return `function ${name}() { globalThis.__memViewGoneCalls = (globalThis.__memViewGoneCalls || 0) + 1; globalThis.__memViewLastGone = globalThis.__memViewSeq = (globalThis.__memViewSeq || 0) + 1; return ''; }`;
+    throw new Error(`extractFunction: "${name}" not found in ${where}: a missing function is a failure, never a silent '' stand-in`);
   }
   const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
   let p = src.indexOf('(', start), parenDepth = 0;
@@ -1623,7 +1068,6 @@ function extractFunction(src, name, where) {
     else if (src[p] === ')') { parenDepth--; if (parenDepth === 0) { p++; break; } }
   }
   let i = src.indexOf('{', p), depth = 0;
-  const bodyAt = i;
   for (; i < src.length; i++) {
     if (src[i] === '{') depth++;
     else if (src[i] === '}') { depth--; if (depth === 0) { i++; break; } }
@@ -1631,12 +1075,7 @@ function extractFunction(src, name, where) {
   const raw = src.slice(start, i);
   const out = raw.replace(/^export\s+/, '');
   if (!/\n\}$/.test(out)) throw new Error(`extractFunction: "${name}" desynced in ${where}`);
-  // A LIVE lifted function stamps the same sequence when it runs, so ok()
-  // knows whether the last thing computed came from a gone stand-in. The
-  // stamp is one statement after the body's `{`, on the same line, so line
-  // structure is unchanged.
-  const at = bodyAt - start - (raw.length - out.length);
-  return out.slice(0, at + 1) + ' globalThis.__memViewLastLive = globalThis.__memViewSeq = (globalThis.__memViewSeq || 0) + 1;' + out.slice(at + 1);
+  return out;
 }
 
 const viewSrc = readFileSync(join(NEXT, 'views/memory.js'), 'utf8');
@@ -1719,7 +1158,7 @@ eq('meta: a scope count with an UNKNOWN age omits the age rather than inventing 
 eq('meta: a null project is the empty string, not a crash', projectMetaLine(null), '');
 
 // splitHandoffPreamble — must never eat a body line, must never empty a doc.
-try { blockStart();
+try {
   const doc = '# Working state — x\n\n> The headline\n\n_Machine: m · Saved: t_\n\n## Where things stand\n\nBody text.\n';
   const r = splitHandoffPreamble(doc);
   eq('preamble split recovers the headline', r.headline, 'The headline');
@@ -1728,20 +1167,20 @@ try { blockStart();
   ok('preamble split keeps the first section heading', r.body.startsWith('## Where things stand'));
   ok('preamble split keeps the body', r.body.includes('Body text.'));
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // A document with no sections at all: strip NOTHING rather than empty it.
   const doc = '# Just a title\n\n> just a headline\n';
   const r = splitHandoffPreamble(doc);
   eq('a document that is ALL preamble is returned unchanged (fail safe)', r.body, doc);
   eq('...and no headline is claimed from it', r.headline, null);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   const doc = '## Where things stand\n\nStraight into a section.\n';
   const r = splitHandoffPreamble(doc);
   eq('a `## ` section is never mistaken for a doc title', r.body, doc);
   eq('...and no headline is invented', r.headline, null);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   const doc = '# T\n\n> H\n\n## S\n\nFirst.\n\n> A quote in the BODY\n';
   const r = splitHandoffPreamble(doc);
   ok('a quote later in the body survives', r.body.includes('> A quote in the BODY'));
@@ -1749,7 +1188,7 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 eq('splitHandoffPreamble(null) does not throw', splitHandoffPreamble(null).body, '');
 eq('splitHandoffPreamble("") does not throw', splitHandoffPreamble('').body, '');
-try { blockStart();
+try {
   const plain = 'Just some prose with no markdown at all.';
   eq('plain prose is returned untouched', splitHandoffPreamble(plain).body, plain);
 } catch (e) { blockCrashed(e); }
@@ -1944,7 +1383,7 @@ ok('every other fetch is single-argument — structurally a GET, whatever a meth
   JSON.stringify(fetchArgLists.map((a) => topLevelArgs(a).length)));
 // The writes of what agents read (documents, brief, brains, budget) are views/projects/read-wire.js's; test-next-memory-ingest-text.js §6
 // holds that file's exact list. The four left here are named by URL and body.
-try { blockStart();
+try {
   const inits = withInit.map((a) => ({ url: topLevelArgs(a)[0], init: topLevelArgs(a)[1] }));
   const one = (m, re) => { const l = inits.filter((x) => new RegExp("\\bmethod\\s*:\\s*'" + m + "'").test(x.init) && re.test(x.url)); return l.length === 1 ? l[0] : null; };
   const reveal = one('POST', /^'\/api\/setup\/reveal'$/);
@@ -1993,7 +1432,7 @@ ok('self-test: the argument-count scan does NOT fire on a plain read',
 // key in real code is the brief write's (comments stripped, so the docblock
 // explaining the rule cannot satisfy or violate it), and no alternative
 // transport exists at all.
-try { blockStart();
+try {
   const methods = [...viewNoComments.matchAll(/\bmethod\s*:\s*([^,}\s]+)/g)].map((m) => m[1]).sort();
   ok('exactly FOUR `method:` property keys appear in the view\'s real code, and every one of them '
     + 'is a LITERAL — so the `\'PO\' + \'ST\'` evasion is refused by construction',
@@ -2406,7 +1845,7 @@ function thirdScopeWritten(writeAtMs) {
 
 // ── §11a — nextPollDelay: the adaptive interval, arithmetic and bounds ────
 
-try { blockStart();
+try {
   const probe = (ms) => { const s = liveState({ lastRefreshMs: ms }); return makeRevalidator(s, () => {}).nextPollDelay(); };
   eq('nextPollDelay: nothing measured yet -> the floor', probe(0), 20000);
   eq('nextPollDelay: a fast refresh stays at the floor', probe(500), 20000);
@@ -2436,7 +1875,7 @@ try { blockStart();
 // a save that adds a MACHINE under an existing scope leaves scopeCount,
 // headline and age untouched, so nothing but the picker has moved.
 
-try { blockStart();
+try {
   const base = liveState();
   const sigOf = (s) => makeRevalidator(s, () => {}).screenSignature();
 
@@ -2481,7 +1920,7 @@ try { blockStart();
 
 // ── §11c — the headline: refreshIndex heals the PICKER, not just the row ──
 
-try { blockStart();
+try {
   const s = liveState();
   const detailBefore = s.detail;
   const r = makeRevalidator(s, thirdScopeWritten(1_005_000));
@@ -2525,7 +1964,7 @@ function unchangedIndex(ageSeconds) {
     : { ok: true, json: async () => ({ ok: true, scopes: [] }) };
 }
 
-try { blockStart();
+try {
   const s = liveState();
   // Newest write is OLDER than both marks: nothing has happened.
   const r = makeRevalidator(s, unchangedIndex(30));
@@ -2536,7 +1975,7 @@ try { blockStart();
   eq('an unchanged poll raises no stale offer', s.staleWrite, false);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // THE SIGNATURE IS OVER RENDERED TEXT, NOT RAW FIELDS — the doc block's own
   // claim, pinned. An age that moved but still READS the same must not
   // re-render (it would close a <select> the user has open); one that crossed
@@ -2559,7 +1998,7 @@ try { blockStart();
 // Gating the scope re-read on that mark instead of its own would re-fetch on
 // EVERY poll for as long as the notice is up. Two marks, one request.
 
-try { blockStart();
+try {
   const s = liveState();
   const r = makeRevalidator(s, thirdScopeWritten(1_005_000));
   await r.refreshIndex(1);
@@ -2573,7 +2012,7 @@ try { blockStart();
 
 // ── §11f — cases where the fresh list is deliberately NOT adopted ────────
 
-try { blockStart();
+try {
   // The selected scope is gone: adopting would leave the <select> unable to
   // show state.scope, so the browser would paint another scope's name over
   // this scope's handoff.
@@ -2590,7 +2029,7 @@ try { blockStart();
   ok('...while the Reload offer is raised, which is the correct way out', s.staleWrite === true);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // v4.22.0 (C1 F2): an EMPTY project receiving its first save. Nothing is on screen to swap, so the poll puts the
   // first handoff there, list and document together, and no Reload offer is raised for it.
   const s = liveState({ scope: null, detail: null, projectRead: { scopes: [] } });
@@ -2609,7 +2048,7 @@ try { blockStart();
   ok('...it is painted', r.calls.render >= 1);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // A failed re-read must change nothing — same rule refreshIndex already
   // follows for the index itself.
   const s = liveState();
@@ -2624,7 +2063,7 @@ try { blockStart();
   eq('...and never surfaces as a detail error', s.detailError, null);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // A throwing fetch is the same story.
   const s = liveState();
   const r = makeRevalidator(s, (url) => {
@@ -2640,7 +2079,7 @@ try { blockStart();
   eq('...and refreshIndex still completes', s.refreshing, false);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // A remount mid-flight must abandon the result: this view is re-entered
   // constantly from the rail, and a late write would land in another mount.
   const s = liveState();
@@ -2652,7 +2091,7 @@ try { blockStart();
   eq('...and the sidebar too', s.projects[0].scopeCount, 2);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // Re-entrancy: the wake handler and the poll can both fire. The second must
   // bail rather than double-fetch.
   const s = liveState({ refreshing: true });
@@ -2664,7 +2103,7 @@ try { blockStart();
 
 // ── §11g — the poll: a CHAIN, hidden-tab skip, and real teardown ─────────
 
-try { blockStart();
+try {
   const s = liveState();
   const r = makeRevalidator(s, thirdScopeWritten(1_005_000));
   ok('no timer is armed before schedulePoll', !r.armed());
@@ -2691,7 +2130,7 @@ try { blockStart();
   eq('TEARDOWN: ten minutes unmounted costs ZERO further requests', r.calls.index, at);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // A hidden tab reschedules WITHOUT fetching — nobody is looking, and the
   // wake handler covers the moment they are.
   const s = liveState();
@@ -2704,7 +2143,7 @@ try { blockStart();
   r.stopPoll();
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // An unmounted-but-still-armed timer must not fetch either: isCurrentMount
   // is checked inside the callback, not only at arm time.
   const s = liveState();
@@ -2742,7 +2181,7 @@ ok('refreshScopeList never moves the selection',
 // So this is the case where `state.staleWrite` is load-bearing all by
 // itself. Removing it from screenSignature leaves every other §11 assertion
 // green while the notice is computed and never painted.
-try { blockStart();
+try {
   const t0 = 1_000_000;
   const s = liveState({
     scope: 'memory-view', machine: null,                 // nothing chosen
@@ -2866,6 +2305,8 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     'const onProChange = (cb) => { __proLog.subscribed++; return () => { __proLog.unsubscribed++; }; };\n' +
     'const patchSessionStart = () => {}; const patchSetup = () => {};\n' +
     // v4.13.0: teardown destroys the mounted What they read (read-wire.js) — counted, and asserted below.
+    // v4.23.0: who waits for the person is asked on arrival, on coming back and after a change here.
+    'let prjWaitsDue, changedHandler = null; const CHANGED = \'curator:changed\'; const askWaits = (t) => { (__proLog.waits ||= []).push(t); };\n' +
     'const prjUnmountWhatTheyRead = () => { __proLog.readUnmounted = (__proLog.readUnmounted || 0) + 1; };\n' +
     'const __view = {' + liftOnEnter() + '};\n' +
     'return { onEnter: __view.onEnter, wake: () => wakeHandler, token: () => myMountToken,' +
@@ -2915,13 +2356,22 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     setMounted: (v) => { mounted = v; }, setHidden: (v) => { doc.hidden = v; } };
 }
 
-try { blockStart();
+try {
   const m = mountView();
   const teardown = m.onEnter(7);
   if (typeof teardown === 'function') {
     const probe = mountView();
     probe.onEnter(8)();
     eq('teardown: the mounted What they read is destroyed (prjUnmountWhatTheyRead, v4.13.0)', probe.log.pro.readUnmounted, 1);
+  }
+
+  {
+    // v4.23.0 (audit F5 no. 3): who waits for the person is asked again on coming back and after a change here.
+    const w = mountView(); const leave = w.onEnter(9);
+    for (const l of [...w.listeners.document.filter((x) => x.type === 'curator:changed'), ...w.listeners.window.filter((x) => x.type === 'focus')]) l.fn();
+    eq('a change here and a focus each ask who waits, with the mount token', JSON.stringify(w.log.pro.waits), '[9,9]');
+    leave();
+    ok('teardown: no listener for a change is left', !w.listeners.document.some((x) => x.type === 'curator:changed'));
   }
 
   // ── The mount half ──
@@ -2977,7 +2427,7 @@ try { blockStart();
   eq('teardown: the document `visibilitychange` listener is REMOVED', m.listeners.document.length, 0);
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // Two mounts and two teardowns must leave nothing behind — the leak this
   // catches grows one listener pair per rail click.
   const m = mountView();
@@ -2992,7 +2442,7 @@ try { blockStart();
 // Scoped source checks for the two things execution cannot see: that the
 // schedule call is in the MOUNT half and the stop call is in the TEARDOWN
 // half. Stated as source scans, because they are.
-try { blockStart();
+try {
   const onEnterSrc = functionSource(viewNoComments, 'onEnter');
   const tIdx = onEnterSrc.indexOf('return () =>');
   ok('onEnter contains a returned teardown closure', tIdx > 0);
@@ -3055,7 +2505,7 @@ ok('FOCUSABLE_IDS was lifted from real source and is non-trivial',
 ok('FOCUS_FALLBACK was lifted from real source',
   !!FOCUS_FALLBACK_SRC && typeof FOCUS_FALLBACK_SRC === 'object');
 
-try { blockStart();
+try {
   // render() paints BOTH panes, wires them, and records the signature.
   const r = makeFocusRig();
   r.render(1);
@@ -3064,7 +2514,7 @@ try { blockStart();
   eq('render() re-wires the result', r.painted.wire, 1);
   eq('render() records the signature it just painted', r.sig(), 'SIG');
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // A stale mount paints nothing at all.
   const body =
     'let pendingFocusId = null;\nlet renderedSignature = null;\nlet prjDrawerOpen = null;\n' +
@@ -3089,7 +2539,7 @@ try { blockStart();
   eq('a render for a STALE mount paints nothing', painted, 0);
   eq('...and does not touch the signature either', api.sig(), null);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // Capture + restore, the real thing.
   const r = makeFocusRig({ activeId: 'mem-ws-del-input', presentIds: ['mem-ws-del-input'] });
   r.captureFocus();
@@ -3104,7 +2554,7 @@ try { blockStart();
     JSON.stringify(r.focused.length ? r.focused[0].opts : null));
   eq('...and the pending target is cleared once it lands', r.pending(), null);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // The case that matters: "Show more" REMOVES itself, so a by-id-only
   // restore would drop focus every time it worked.
   // v4.3.0 fix round (audit minor): the journal fold went with the five-step
@@ -3115,7 +2565,7 @@ try { blockStart();
   eq('a control that removed itself falls back to the nearest stable thing',
     r.focused.length ? r.focused[0].id : null, 'prj-now-h');
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // Reload dismisses the notice it lives in — same shape, its own fallback.
   const r = makeFocusRig({ activeId: 'mem-ws-del-go', presentIds: ['mem-ws-del-dismiss'] });
   r.captureFocus();
@@ -3123,7 +2573,7 @@ try { blockStart();
   eq('a finished Delete lands on Dismiss of its outcome',
     r.focused.length ? r.focused[0].id : null, 'mem-ws-del-dismiss');
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // Never reach out of our own view.
   const r = makeFocusRig({ activeId: 'rail-btn-domains', presentIds: ['rail-btn-domains'] });
   r.captureFocus();
@@ -3131,7 +2581,7 @@ try { blockStart();
   r.restoreFocus();
   eq('...and restoreFocus therefore focuses nothing', r.focused.length, 0);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // A miss is held while another render is still coming, dropped afterwards.
   //
   // `mem-ws-active` is the v3.55.0 stand-in for the retired `mem-machine-select`
@@ -3227,7 +2677,7 @@ function makeReloader(stateObj, responder) {
 // `state.detail` is never null and no render happens before the answer. The
 // browser measurement (scrollTop unchanged, scrollHeight never dipping) is
 // this claim's other half and is taken in the browser pass.
-try { blockStart();
+try {
   const before = { scope: 'main', machine: 'boxa', machines: [],
     current: { present: true, text: 'x' },
     journal: { returned: 10, total: 40, totalUnknown: false, entries: [] } };
@@ -3290,7 +2740,7 @@ try { blockStart();
     + 'the ONE case that is not a switch', without.seen[0] === 'BLANK');
 } catch (e) { blockCrashed(e); }
 
-try { blockStart();
+try {
   // Three scopes; the user is on the MIDDLE one, having DELIBERATELY picked a
   // machine from the picker. `state.machine` non-null is what "deliberately"
   // means — it is written by exactly one place, the machine picker's handler.
@@ -3322,7 +2772,7 @@ try { blockStart();
   ok('the marks moved forward', s.detailFetchedAt > 1_000_000);
   eq('loading finished', s.detailLoading, false);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // ── THE REPORTED BUG. An AUTO-RESOLVED machine is not a CHOICE. ─────────
   //
   // Reported: the Agent-memory view sat open showing state from four hours
@@ -3373,7 +2823,7 @@ try { blockStart();
   eq('...and nothing was pinned as a side effect, so the next Reload is free too', s.machine, null);
   eq('the stale offer is withdrawn — and this time it was honestly satisfied', s.staleWrite, false);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // The scope genuinely disappeared: fall back to the freshest, which is what
   // selectProject would have chosen anyway. Documented behaviour.
   //
@@ -3400,7 +2850,7 @@ try { blockStart();
   eq('...while recording NO choice, so the next Reload re-resolves to the newest '
     + 'copy rather than pinning one nobody picked (v3.34.0)', s.machine, null);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // A project whose state vanished entirely: say so, do not paint a scope
   // label over a document that was never read.
   const s = liveState();
@@ -3411,7 +2861,7 @@ try { blockStart();
   eq('...and the machine', s.machine, null);
   eq('...and stops loading', s.detailLoading, false);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // A remount mid-flight abandons the result.
   const s = liveState();
   const before = s.detail;
@@ -3436,7 +2886,7 @@ ok('reloadActive is reachable from the page: Reload on the stale notice', /if \(
 // needs a real DOM, so this checks the expression rather than executing it.
 // It is scoped to the two functions by name, so a copy under a third name is
 // invisible to it — stated rather than implied away.
-try { blockStart();
+try {
   const reloadSrc = extractFunction(viewSrc, 'reloadActive', 'memory.js');
   ok('RELOAD honours only a DELIBERATE choice: it reads state.machine…',
     /const\s+wantMachine\s*=\s*state\.machine\s*;/.test(reloadSrc), reloadSrc.slice(0, 200));
@@ -3454,7 +2904,7 @@ section('§16 — Projects inside a domain (v3.48.0)');
 // lifted from live source and RUN; nothing here reads a source string.
 
 // ── 16a. Identity is the PAIR, never the project name alone ──────────────
-try { blockStart();
+try {
   const idApi = new Function('state',
     extractFunction(viewSrc, 'keyOf', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'activeKey', 'memory.js') + '\n' +
@@ -3470,7 +2920,7 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 
 // ── 16b. Which project opens on arrival ──────────────────────────────────
-try { blockStart();
+try {
   const pick = new Function(extractFunction(viewSrc, 'initialPick', 'memory.js') +
     '\nreturn initialPick;')();
 
@@ -3497,7 +2947,7 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 
 // ── 16c. localStorage is a convenience that must never break the screen ──
-try { blockStart();
+try {
   // The storage key is READ OFF LIVE SOURCE, not retyped: a copy here would
   // be a second name for one thing, and the pair would keep passing while the
   // shipped view wrote to a key nothing read back.
@@ -3553,7 +3003,7 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 
 // ── 16d. The rail groups Active / Idle (v3.74.0; by domain before) ─────────
-try { blockStart();
+try {
   const SBK = await import('../src/public/next/shared/sidebar.js');
   const AGE16 = await import('../src/public/next/shared/age.js');
   const { linkButton } = await import('../src/public/next/shared/button.js');
@@ -3633,7 +3083,7 @@ try { blockStart();
 // a mount that has ended is dropped, and a refusal leaves the field null
 // rather than empty (empty would mean "this install has no domains", which
 // the picker would then render as a truthful-looking lie).
-try { blockStart();
+try {
   // `lastIndex` (v4.5.1, the kept index): no longer `typeof`-guarded in the
   // view, so the harness gives it — null, nothing kept (audit M3).
   const mk = (stateObj, fetchImpl, mounted = true) => new Function(
@@ -3709,7 +3159,7 @@ section('§18 — THE AGE CLOCK, and the things it must never do');
 //     churns focus. So the tick is executed here against a render SPY.
 
 // ── 18a · TIMER DISCIPLINE, over two full mount/teardown cycles ──────────
-try { blockStart();
+try {
   const m = mountView();
   const teardown = m.onEnter(11);
   eq('mount: the age clock is armed exactly once', m.log.intervalsArmed.length, 1);
@@ -3728,7 +3178,7 @@ try { blockStart();
   eq('teardown twice clears once — the handle is nulled, so a double teardown is not a double clear',
     m.log.intervalsCleared.length, 1);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // THE BALANCE, which is the property that actually matters: two mounts and
   // two teardowns must leave nothing running. This is the assertion that reds
   // when somebody removes the clearInterval, and the one that reds when
@@ -3741,7 +3191,7 @@ try { blockStart();
   eq('...leaving nothing running', new Set(m.log.intervalsArmed.map((x) => x.id)).size
     - new Set(m.log.intervalsCleared).size, 0);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // AN ENGINE WITH NO setInterval. The guard in onEnter is `typeof setInterval
   // === 'function'`, and an unguarded arm would be a TypeError that kills the
   // whole mount — no list, no error card, a blank screen.
@@ -3754,7 +3204,7 @@ try { blockStart();
 } catch (e) { blockCrashed(e); }
 
 // ── 18b · THE TICK WRITES TEXT AND NEVER RENDERS ────────────────────
-try { blockStart();
+try {
   const renders = [];
   const mkNode = (at, text) => ({
     _at: at,
@@ -3814,7 +3264,7 @@ try { blockStart();
 // and the table's clock silently freezes at whatever the last render painted —
 // which is the exact defect (a figure that has quietly stopped being true)
 // that tickAges exists for. Measured: it was green before this was written.
-try { blockStart();
+try {
   const NOW = Date.parse('2026-09-17T12:00:00.000Z');
   const mk = (at, words) => {
     const inner = { textContent: words, writes: 0 };
@@ -3871,7 +3321,7 @@ try { blockStart();
     + 'fallback would delete the visually-hidden stamp beside the words',
     bare.writes, 0);
 } catch (e) { blockCrashed(e); }
-try { blockStart();
+try {
   // NO DOM AT ALL. The tick is armed by onEnter and can outlive a document in
   // a headless engine; it must return rather than throw.
   const box = new Function('document', 'formatAge',
@@ -3907,7 +3357,7 @@ try { blockStart();
 // `bindWorkStreamRows` binds, and the poll through `refreshIndex`. The route's
 // own `scope=latest` is NOT touched by any of this and is asserted elsewhere;
 // this is the view choosing from a list it already holds.
-try { blockStart();
+try {
   const nowMs = Date.now();
   const isoAt = (secs) => new Date(nowMs - secs * 1000).toISOString();
   const AGES = [14 * 86400, 7 * 86400, 3 * 86400, 2 * 86400, 86400, 3 * 3600, 1800, 300];
@@ -4002,7 +3452,7 @@ try { blockStart();
 // ═════════════════════════════════════════════════════════════════════════
 section('§31 — v3.76.0 truth fixes: ages from stamps, a clock that reaches every age, the brief\'s own time, tools from the journal, one tool name');
 // ═════════════════════════════════════════════════════════════════════════
-try { blockStart();
+try {
   const AGE = await import('../src/public/next/shared/age.js');
   const TICKER = await import('../src/public/next/shared/age-ticker.js');
   // The pure pieces, lifted off LIVE SOURCE with the REAL age scale injected.
@@ -4061,8 +3511,7 @@ try { blockStart();
 
 cleanup();
 console.log('\n' + '─'.repeat(60));
-console.log('Passed: ' + passed + '   Failed: ' + failed + '   Retired (their page is gone): ' + retired);
-if (process.env.MEMORY_VIEW_DUMP_RETIRED) writeFileSync(process.env.MEMORY_VIEW_DUMP_RETIRED, JSON.stringify({ hit: [...retiredHit], passed: [...retiredPassed], independentHit: [...independentHit] }, null, 1));
+console.log('Passed: ' + passed + '   Failed: ' + failed);
 if (process.env.MEMORY_VIEW_DUMP_FAILED) writeFileSync(process.env.MEMORY_VIEW_DUMP_FAILED, JSON.stringify(failedKeys, null, 1));
 if (failed === 0) console.log('✅ All Agent-memory route + view assertions green');
 else console.log('❌ ' + failed + ' Agent-memory assertion(s) failed');

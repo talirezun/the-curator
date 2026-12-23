@@ -24,9 +24,10 @@ import { teamTasks } from '../fixtures/team-v419/tasks.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** name → { view, open(steps) }. `tasks`: is the project shared, with one task in progress? */
+/** name → { view, open(steps) }. `pro`: with Pro on. `live`: the world must have an agent in use now, or the figure is of a calmer page. `tasks`: is the project shared, with one task in progress? */
 export const PAGES = Object.freeze({
-  home: { view: 'home', ready: '.hm-page:not(:has([aria-busy])) .kit-band-quiet', what: 'Home' },
+  home: { view: 'home', live: true, ready: '.hm-page:not(:has([aria-busy])) .kit-band-quiet', what: 'Home, an agent in use now' },
+  work: { view: 'home', pro: true, live: true, ready: '.wk-page .wk-using', what: 'Pro’s Home, an agent in use now' },
   projects: { view: 'memory', ready: '#sidebar .cur-sb-row', what: 'the list of projects' },
   tasks: { view: 'memory', tasks: true, project: true, ready: '[data-task], [id^="prj-task-"]', what: 'Tasks, one in progress' },
   project: { view: 'memory', project: true, ready: '.prj-page .rd-tile', what: 'a project where nobody works' },
@@ -89,12 +90,14 @@ export async function openIdlePages({ headless = true, dpr = 2 } = {}) {
         script = (await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const real = window.fetch; const a = ${JSON.stringify(JSON.stringify(answer))}; window.fetch = (u, o) => (/\\/api\\/memory\\/[^/]+\\/[^/]+\\/tasks$/.test(String(u && u.url ? u.url : u)) ? Promise.resolve(new Response(a, { status: 200, headers: { 'Content-Type': 'application/json' } })) : real(u, o)); })();` })).identifier;
       }
       await page.navigate(origin + '/api/version');
+      await page.evaluate((v) => fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v }) }).then((r) => r.status), p.pro ? 'pro' : 'simple');
       await page.evaluate((v) => { localStorage.clear(); localStorage.setItem('curator-next-theme', 'dark'); localStorage.setItem('curator-next-view', v); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); }, p.view);
       await page.navigate(origin);
       await delay(1500);
       if (p.project) { await press('#sidebar .cur-sb-row', PROJECT); await until('the project', '.prj-page .rd-tile'); }
       for (const s of p.press || []) { await press(s); await delay(1200); }
       await until(p.what, p.ready);
+      if (p.live && !await page.evaluate(() => fetch('/api/presence').then((r) => r.json()).then((j) => (j.here || []).some((h) => h.inUseNow === true)))) throw new Error('no agent is in use now: ' + p.what + ' would be measured on a calmer page');
       await delay(p.settle || 4000);
     };
     const info = async () => {

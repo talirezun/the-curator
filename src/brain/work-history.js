@@ -14,7 +14,8 @@
  * saves are released after 15 minutes unused (idle-caches.js).
  *
  * WHAT IT CANNOT KNOW, and says: a journal longer than the store reads (`cut`), a project that cannot be read
- * (`unread`), a save dated after today (`ahead`), and other computers' saves, which arrive with their backups.
+ * (`unread`), agents' folders beyond what the store lists (`partial`), a save dated
+ * later than now (`ahead`), and other computers' saves, which arrive with their backups.
  */
 import path from 'node:path';
 import { readdir, stat } from 'node:fs/promises';
@@ -43,6 +44,9 @@ export const LIST_MAX = 300;
 export const TAIL_BYTES = 2 * 1024 * 1024;
 /** A file last written this long before the first day shown holds no save of those days (clocks of two computers differ a little). */
 const QUIET_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
+
+/** Two computers' clocks differ a little: only a save dated later than this from now is dated in the future. */
+export const CLOCK_MARGIN_MS = 5 * 60 * 1000;
 
 /** Local midnight, `back` days before the day of `now`. */
 export function dayStart(now, back = 0) {
@@ -87,7 +91,7 @@ async function lookAt(domain, prefix, scopes) {
 
 async function readProject(domain, project, from, long) {
   const r = await listProjectSaves(domain, { project, tailBytes: TAIL_BYTES });
-  if (!r || !r.ok) return { unread: true, saves: [], cutFrom: null };
+  if (!r || !r.ok) return { unread: true, saves: [], cutFrom: null, partial: false };
   const pairs = new Map(r.pairs.map((p) => [`${p.scope}/${p.machine}`, p]));
   const oldest = new Map();
   const saves = [];
@@ -104,7 +108,7 @@ async function readProject(domain, project, from, long) {
   // Only the end of a very long journal is read: the days before its first line read here are not known.
   let cutFrom = null;
   for (const k of long) { const o = oldest.get(k); if (o > from && !(cutFrom >= o)) cutFrom = o; }
-  return { unread: false, saves, cutFrom };
+  return { unread: false, saves, cutFrom, partial: r.foldersLeftOut === true };
 }
 
 /** Every save since `from` of every project on this computer: [{ domain, project, saves, unread, cutFrom }]. Never throws. */
@@ -201,7 +205,7 @@ export function workFacts(now = Date.now()) {
     return {
       now, working,
       projects: read.map((p) => ({
-        domain: p.domain, project: p.project, unread: p.unread, cutFrom: p.cutFrom,
+        domain: p.domain, project: p.project, unread: p.unread, cutFrom: p.cutFrom, partial: p.partial === true,
         saves: p.saves.map((s) => ({ ...s, agent: agentOf(s), computer: computerOf(s.on) })).sort((a, b) => a.at - b.at),
       })),
     };
@@ -263,9 +267,10 @@ export function workView(facts, o = {}) {
   for (let i = KEEP_DAYS - 1; i >= 0; i--) kept.push(localDateStamp(new Date(dayStart(now, i))));
   const first = dayStart(now, KEEP_DAYS - 1);
   const end = dayStart(now, -1);
+  const soon = now + CLOCK_MARGIN_MS;
   let ahead = 0;
   const all = facts.projects.map((p) => {
-    const inDays = p.saves.filter((s) => { if (s.at >= end) { ahead++; return false; } return s.at >= first; });
+    const inDays = p.saves.filter((s) => { if (s.at >= end || s.at > soon) { ahead++; return false; } return s.at >= first; });
     const main = mainHand(inDays);
     return { ...p, main, saves: inDays.map((s) => ({ ...s, date: localDateStamp(new Date(s.at)), other: otherHand(main, s) })) };
   });
@@ -329,6 +334,7 @@ export function workView(facts, o = {}) {
     others, ahead,
     unread: all.filter((p) => p.unread).map((p) => ({ domain: p.domain, project: p.project })),
     cut: all.filter((p) => p.cutFrom).map((p) => ({ domain: p.domain, project: p.project, from: iso(p.cutFrom) })),
+    partial: all.filter((p) => p.partial).map((p) => ({ domain: p.domain, project: p.project })),
     // Nothing at all in the days kept is told apart from "no project here".
     projectsHere: all.length,
   };

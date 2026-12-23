@@ -2385,7 +2385,7 @@ function planningRowHtml(k) {
     control = '<span data-stg-planning-pick>' + renderListboxHtml(cfg) + '</span>';
   }
   const err = state.planningPickError ? '<div class="settings-inline-error" role="alert">' + escapeHtml(state.planningPickError) + '</div>' : '';
-  return '<div class="stg-card" data-stg-planning>' + kitRow({ title: 'Pages chosen by ' + f.label, meta, wrapMeta: true, control }) + err + '</div>';
+  return '<div class="stg-card" data-stg-planning data-never-pro>' + kitRow({ title: 'Pages chosen by ' + f.label, meta, wrapMeta: true, control }) + err + '</div>';
 }
 /**
  * The LIGHT-TIER note (owner decision 2026-12-08): while the model answers run
@@ -2509,14 +2509,20 @@ function renderAiTab() {
     .map((id) => '<div class="settings-inline-error">' + escapeHtml('Could not check ' + (providerLabel(id) || id) + '’s model list: ' + state.modelCheckError[id]) + '</div>'
       + errorDetailHtml(state.modelCheckError[id])).join('');
   const open = state.moreOpen === true;
+  // The page-choosing step is part of every answer's price. It is said on the page when it is not the app's own choice:
+  // the person's pick, a pick that moved to its successor (a notice), or an error of a pick that was not saved.
+  const planning = typeof planningFacts === 'function' ? planningFacts(k) : null;
+  const planningOutside = !!state.planningPickError || !!planning && (planning.source === 'moved' || planning.source === 'picked');
+  const planningHtml = open || planningOutside ? planningRowHtml(k) : '';
   const more = !open ? '' : renderBuildMore(k, crossBusy)
-    + (typeof planningRowHtml === 'function' ? planningRowHtml(k) : '')
+    + (planningOutside ? '' : planningHtml)
     + anchor('stg-limits', renderHealthLimits())
     + renderAllModelsBlock(k, crossBusy);
   return banners + listErrs
     + anchor('stg-model', renderBuildBlock(k, crossBusy))
     + (open ? '' : renderQualifyOutside(k))
     + chatBlock
+    + (planningOutside ? planningHtml : '')
     + anchor('stg-keys', renderSimpleConnectBlock(k, crossBusy) + renderVerifyBlock())
     + (open ? '' : limitsOutsideHtml())
     + renderFoldRows(renderFoldRow({ key: 'stg-more', label: 'All models and spending limits', open, bodyHtml: '<div class="stg-more">' + more + '</div>' }));

@@ -1693,6 +1693,9 @@ function renderSharedTab() {
       m.state = 'ready';
       for (const c of lens.contributing) m.blocks.push(sbBlock(c, 'contributing'));
       for (const c of lens.mirrors) m.blocks.push(sbBlock(c, 'mirror'));
+      // One Shared Brain: the foot's door opens it. Several: their list.
+      const ids = [...new Set(lens.contributing.concat(lens.mirrors).map((c) => c.id))];
+      m.openId = ids.length === 1 ? ids[0] : '';
       if (flowErr) m.outcomeHtml = (m.outcomeHtml || '') + flowErr;
     }
   }
@@ -1754,7 +1757,7 @@ function onTabAct(token, connId, act, el) {
     case 'start': openSharedBrainFlow('create'); return;
     case 'retry-all': loadAll(token).catch(reportAsyncActionFailure); return;
     case 'retry-list': refreshConnections(token).catch(reportAsyncActionFailure); return;
-    case 'open-page': navigate('shared'); return;
+    case 'open-page': goToTeamBrain(el && el.getAttribute('data-sb-open') || ''); return;
     case 'invite-helper': {
       if (!card) return;
       const from = el && typeof el.getAttribute === 'function' ? el.getAttribute('data-sb-key') : null;

@@ -27,7 +27,7 @@ import {
 } from '../app.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import * as HM from './home/model.js';
-import { homePageHtml, needsHtml, askBarHtml, workHostHtml } from './home/page.js';
+import { homePageHtml, sideHtml, askBarHtml, workHostHtml } from './home/page.js';
 import { carryCards, lastProject, newestAdded } from './home/carry.js';
 import { ASK_KEYS, askButton, askDomain, keyedProviders } from './home/ask-box.js';
 import { goToTeamBrain } from './shared.js';
@@ -41,7 +41,7 @@ import { snoozedDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { renderListboxHtml, mountListbox, isListboxOpen, closeAllListboxes } from '../shared/listbox.js';
-import { onSetupOverview, setupOverview, setupLeftNow, setupTold, SETUP_CHANGED } from './setup/wire.js';
+import { onSetupOverview, setupOverview, setupLeftNow, setupTold, refreshSetup, SETUP_CHANGED } from './setup/wire.js';
 import { CHANGED } from '../shared/changed.js';
 import { retirementChecked } from '../shared/model-retirement.js';
 import { visibleTimeout } from '../shared/while-visible.js';
@@ -192,7 +192,7 @@ function setupReading(ms) {
 }
 
 /** Read everything Home shows, in parallel. Never throws: a part that could
- *  not be read is named in `missing` and adds nothing. */
+ *  not be read is named in `missing`, and what the last reading knew of it stands (HM.keepKnown). */
 export async function readHome({ changed = false, carry = !showsWork() } = {}) {
   const missing = [];
   const statsRead = getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; });
@@ -208,7 +208,7 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
       .catch(() => { missing.push('team'); return null; }),
     memoryRead,
     // v4.12.1 (F1): the ONE status reading (it repaints the rail too).
-    readSyncStatus({ origin: 'home' }).then((r) => (r && r.ok && r.data ? r.data : null)).catch(() => null),
+    readSyncStatus({ origin: 'home' }).then((r) => { const s = r && r.ok && r.data && typeof r.data.configured === 'boolean' ? r.data : null; if (!s || s.needsUnknown === true) missing.push('backup'); return s; }).catch(() => { missing.push('backup'); return null; }),
     getJson('/api/config').catch(() => null),
     getJson('/api/presence').catch(() => null),
     getJson('/api/health/background').catch(() => null),
@@ -216,7 +216,7 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     // M5: the server's background setup check per project (optional: a server without it → null).
     getJson('/api/memory/projects/needs-summary').catch(() => null),
     // v4.18.0 (contract §6, A1): the ONE needs route — orchestrated projects' ◆ task rows.
-    getJson('/api/needs').catch(() => null),
+    getJson('/api/needs').then((j) => (j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : Promise.reject(new Error('no rows')))).catch(() => { missing.push('tasks'); return []; }),
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
     setupReading(SETUP_WAIT_MS),
@@ -231,11 +231,14 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
   const projects = await Promise.all(shown.map(async (p) => {
     let reading = null;
     let keptAt = null;
+    // The needs check of all projects, or this one's own reading, did not answer (a refusal of the name is an answer).
+    let unread = !needsSummary || needsSummary.ok === false;
     try {
       const last = await getJson('/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/last');
       reading = last && last.ok && last.reading ? last.reading : null;
       keptAt = reading && typeof last.keptAt === 'string' ? last.keptAt : null;
-    } catch { reading = null; }
+    } catch (err) { reading = null; if (!err || !(err.status < 500)) unread = true; }
+    if (unread && !missing.includes('agents')) missing.push('agents');
     let needs = null;
     let needRows = null;
     let resumes = false;
@@ -251,13 +254,13 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     const inUse = reading && reading.projectUse && typeof reading.projectUse.inUse === 'boolean' ? reading.projectUse.inUse : undefined;
     // v4.17.0 (contract §3.3): a project never saved anywhere is "waiting for its first handoff", never a ◆ (the sidebar's rule too).
     const savedAnywhere = typeof p.scopeCount === 'number' ? p.scopeCount > 0 : undefined;
-    return HM.mergeNeedsSummary({ domain: p.domain, project: p.project, writtenAt: p.writtenAt || null, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt, inUse, savedAnywhere },
-      summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)));
+    return { ...HM.mergeNeedsSummary({ domain: p.domain, project: p.project, writtenAt: p.writtenAt || null, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt, inUse, savedAnywhere },
+      summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project))), unread };
   }));
-  return {
+  return HM.keepKnown({
     // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
     // v4.19.0: and the rows a Team project adds, as the server words them (the model draws each kind).
-    taskNeeds: needRowsOf(taskNeeds),
+    taskNeeds,
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -266,8 +269,8 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     computers: computers && computers.ok === true ? computers : null,
     needsComputing: !!(needsSummary && needsSummary.computing === true),
     own: defaultRead ? await defaultRead : (homeCache && homeCache.own) || null,
-    team, projects, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
-  };
+    team, projects: memory ? projects : null, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
+  }, homeCache);
 }
 
 /** How many pages the conversation's last answer quotes: Ask's own numbering. null = not known. */
@@ -305,18 +308,16 @@ async function readDefaultPart(statsRead, memoryRead) {
   return { keys, conversations, cites, tasks, added };
 }
 
-/** GET /api/needs → its `rows` (`{ok, rows}`); none when it cannot be read. */
-function needRowsOf(j) {
-  return j && j.ok === true && Array.isArray(j.rows) ? j.rows.filter(Boolean) : [];
-}
-
-/** What both pages show of the needs: the levels, what was not checked, what is snoozed. */
+/** What both pages show: the needs, what was not checked or not read, what is snoozed, and the backup's word. */
 function needsOf(data) {
   const split = splitNeeds(data);
   let left = null;
   try { left = setupLeftNow(); } catch { left = null; }
+  // Setup's first reading: under way, or told and empty (it could not be read).
+  const noSetup = !left || !left.known;
   return { loading: false, levels: HM.homeLevels(split.active, left), snoozed: HM.snoozedLine(split),
-    unchecked: HM.uncheckedSources({ ...data, left }), missing: data.missing, presence: HM.presenceModel(data.presence) };
+    unchecked: { ...HM.uncheckedSources({ ...data, left }), setup: noSetup }, missing: noSetup && setupTold() ? data.missing.concat('setup') : data.missing, known: noSetup ? data.known.filter((part) => part !== 'setup') : data.known,
+    presence: HM.presenceModel(data.presence), note: HM.footNote(data.sync, HM.yourDomains(data.domains).length > 0), folder: data.folder };
 }
 
 function modelOf(data) {
@@ -325,8 +326,7 @@ function modelOf(data) {
   const o = data.own || {};
   return { ...m, sentence: HM.homeLine(m.levels, m.presence), ask: askModel(data, brain),
     carry: carryCards({ ...o, projects: data.projects, domains: data.domains, presence: m.presence }),
-    hello: !data.missing.includes('you') && !brain.some((d) => d.pageCount > 0),
-    note: HM.footNote(data.sync, brain.length > 0), folder: data.folder };
+    hello: !data.missing.includes('you') && !brain.some((d) => d.pageCount > 0) };
 }
 
 // ── The ask box ───────────────────────────────────────────────────────────
@@ -445,7 +445,7 @@ function paint(token) {
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
   if (work) {
     if (!workPage) loadWork(token);
-    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: needsHtml(m), go: goFromWork }); }
+    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork }); }
   }
   bind();
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
@@ -463,7 +463,12 @@ function lookAgain(token, ms, fn) {
  *  store holds it. Home's copy is the store's whenever the store has one. */
 function withNewestSync(data) {
   const ls = lastSyncStatus();
-  return ls && ls.ok && ls.data && typeof ls.data.configured === 'boolean' ? { ...data, sync: ls.data } : data;
+  return ls && ls.ok && ls.data && typeof ls.data.configured === 'boolean' ? withSync(data, ls.data) : data;
+}
+/** A status reading that landed is Backup's part read (or, without its needs, still not). */
+function withSync(data, sync) {
+  const missing = data.missing.filter((part) => part !== 'backup').concat(sync.needsUnknown === true ? ['backup'] : []);
+  return HM.keepKnown({ ...data, sync, missing }, data);
 }
 
 function refresh(token, o) {
@@ -547,7 +552,7 @@ function onAct(token, el) {
     // Carry on: the conversation itself, and the domain's Add tab with what was added.
     case 'conversation': requestChatScope(el.getAttribute('data-hm-target') || '', { conversation: el.getAttribute('data-hm-id') || '' }); navigate('chat'); return;
     case 'added': requestDomain(el.getAttribute('data-hm-target') || ''); requestDomainFold(ADD_SOURCES_FOLD); navigate('domains'); return;
-    case 'retry': refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
+    case 'retry': if (!setupLeftNow().known) refreshSetup().catch(() => {}); refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
     default: return;
   }
 }
@@ -581,7 +586,7 @@ registerView('home', {
 function onHomeSyncStatus(r) {
   if (!r || r.origin === 'home' || !homeCache || !painted || !isCurrentMount(myToken)) return;
   if (!(r.ok && r.data)) return;
-  homeCache = { ...homeCache, sync: r.data };
+  homeCache = withSync(homeCache, r.data);
   // paint() sets the rail's count from the SAME split (snoozed needs left out).
   paint(myToken);
 }

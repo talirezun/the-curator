@@ -6,10 +6,10 @@
 //
 // Home owns the needs: `needsHtml` is its own drawing, set at the side as given; Home binds its presses. The rest is
 // GET /api/work, read when the page opens, on a press here, and once when the person comes back or something changed.
-// No timer, no polling; nothing is read while the window is hidden.
+// (or a new day began, seen at one of Home's repaints). No timer, no polling; nothing is read while the window is hidden.
 
 import { openReader, currentMountToken } from '../../../app.js';
-import { button, iconButton, linkButton, infoTip } from '../../../shared/button.js';
+import { button, iconButton, infoTip } from '../../../shared/button.js';
 import { objectPage } from '../../../shared/object-page.js';
 import { segmented, wireSegmented, tabs, tabPanelAttrs, wireTabs } from '../../../shared/tabs.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes } from '../../../shared/listbox.js';
@@ -70,7 +70,7 @@ export function gridHtml(d, { allRows = false, now = Date.now() } = {}) {
 
 function saveHtml(s) {
   const read = s.full
-    ? linkButton({ label: 'Read it', id: 'wk-read-' + s.i, attrs: { 'data-wk-act': 'read', 'data-wk-i': s.i, 'aria-label': 'Read it: ' + s.title } })
+    ? button({ kind: 'quiet', size: 'sm', label: 'Read it', id: 'wk-read-' + s.i, attrs: { 'data-wk-act': 'read', 'data-wk-i': s.i, 'aria-label': 'Read it: ' + s.title } })
     : '<span class="wk-only">headline only</span>';
   return '<li class="wk-save' + (s.other ? ' is-other' : '') + '"><time>' + s.time + '</time><span class="wk-who" title="' + esc(s.who) + '">' + monoTile(s.mono) + '<span class="visually-hidden">' + esc(s.who) + '</span></span>'
     + row({ title: s.title, meta: s.project + (s.where ? ' · ' + s.where : ''), wrap: true, wrapMeta: true, control: read }) + '</li>';
@@ -123,6 +123,7 @@ let off = [];
 let seq = 0;
 let due = false;
 let settle = null;
+let dayAsked = '';   // the new day already read for
 
 function paint() {
   if (!host) return;
@@ -223,7 +224,13 @@ function pickDay(day) { view.day = day; view.all = false; load(); }
 
 export function renderWork(el, c) {
   ctx = c;
-  if (host === el) { paint(); return; }
+  if (host === el) {
+    paint();
+    // Home repaints once a minute while it is on screen: a new day since the reading is read once.
+    const today = WM.dayOf(Date.now());
+    if (data && data.today !== today && dayAsked !== today) { dayAsked = today; lookAgain(); }
+    return;
+  }
   disposeWork();
   ctx = c;
   host = el;

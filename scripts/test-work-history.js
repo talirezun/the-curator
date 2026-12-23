@@ -159,9 +159,15 @@ section('§4 what is not known is said');
   const facts = await W.workFacts(NOW);
   const p = facts.projects.find((x) => x.project === 'exhibit-site');
   const ahead = W.workView({ ...facts, projects: [{ ...p, saves: [...p.saves, { ...p.saves[0], at: NOW + 40 * HOUR }] }, { domain: 'projects', project: 'locked', unread: true, cutFrom: null, saves: [] }] }, { range: 'week' });
-  ok(ahead.ahead === 1 && ahead.unread.length === 1 && ahead.totals.saves === 8, 'a save dated after today is counted apart, a project that cannot be read is named', [ahead.ahead, ahead.unread]);
+  ok(ahead.ahead === 1 && ahead.unread.length === 1 && ahead.totals.saves === 8, 'a save dated later than now is counted apart, a project that cannot be read is named', [ahead.ahead, ahead.unread]);
+  // F5 no. 10: 40 minutes ahead is an hour that has not come; a minute is two clocks that differ a little.
+  const soon = (ms) => W.workView({ ...facts, projects: [{ ...p, saves: [...p.saves, { ...p.saves[0], at: NOW + ms }] }] }, { range: 'day' });
+  ok(soon(40 * 60e3).ahead === 1 && soon(60e3).ahead === 0 && soon(60e3).totals.saves === soon(40 * 60e3).totals.saves + 1, '★ a save dated later today is not drawn in an hour that has not come', [soon(40 * 60e3).ahead, soon(60e3).ahead]);
+  // F5 no. 9: more agents' folders than the store lists.
+  const short = W.workView({ ...facts, projects: [{ ...p, partial: true }] }, { range: 'week' });
+  ok(short.partial.length === 1 && WM.limits(short).some((x) => /Not every save is counted/.test(x.title) && /exhibit-site/.test(x.line)) && !WM.limits(W.workView({ ...facts, projects: [p] }, {})).length, '★ a count that is short says so');
   const html = WP.workPageHtml({ data: ahead, range: 'week', needsHtml: '' });
-  ok(/dated after today/.test(html) && /could not be read/.test(html) && !/<details/.test(html), '★ both stand on the page, behind nothing');
+  ok(/dated later than now/.test(html) && /could not be read/.test(html) && !/<details/.test(html), '★ both stand on the page, behind nothing');
 }
 {
   const empty = W.workView({ now: NOW, working: [], projects: [] }, { range: 'week' });

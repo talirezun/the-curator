@@ -6945,7 +6945,7 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
 
   // ── The ring card (B-4) ──
   const nothing = free.length === 0 && choices.length === 0;
-  const checks = checksLine(free.concat(choices));
+  const checks = checksLine(free.concat(choices), report);
   const checked = revalidating ? 'checking…' : (lookedAt ? 'checked ' + ageSpan : '');
   const html = [ringCard({
     tally, legend: ringLegend(tally), revalidating,
