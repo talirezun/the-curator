@@ -167,13 +167,13 @@ These are status messages during the adding itself (not part of the report banne
 
 Every tab has the same shape: a short heading for each part, and one card of rows under it. A row is a name, one line of detail, and one control at its right: a switch, a choice of a few options, a list, or a button. The **ⓘ** beside **Settings** says what the open tab is for, and an **ⓘ** beside a heading or a row explains that part. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
 
-**Simple and Pro show the same rows.** Pro adds a figure or a picker inside a row, never a second layout. Three tasks need Pro: testing a model on your own pages, the full list of models, and changing the spending limits. Warnings, costs and results are always in both.
+**Settings is one version, the same for everyone** (the Pro switch changes Home only). The rarer things are in closed folds: **All models and spending limits** (AI model & keys) and **Every check** (General). Warnings, costs and results are always in sight.
 
 ### General — updates, appearance, Pro and the system check
 
 | Row | What it does |
 |---|---|
-| **This app › Software update** | Which version runs and whether a newer one exists, with **Check for updates**. While an update waits, the row shows only its install button. Its **ⓘ** is **Going back to an earlier version**. Pro adds this install's facts to the same line |
+| **This app › Software update** | Which version runs and whether a newer one exists, with **Check for updates**. While an update waits, the row shows only its install button. Its **ⓘ** is **Going back to an earlier version**. The end of its ⓘ says this install's facts (kind, version on disk and running, where updates come from) |
 | **Appearance** | **Text size**, **Map beside Ask** (**Auto · Full · Light · Off**, [§9](#how-much-the-map-draws-on-this-computer); its **ⓘ** says what each costs the computer) and **Menu bar icon** (**Tray icon** on Windows) |
 | **Agents › Default domain for agents** | [Below](#default-domain-for-writes) |
 | **Checks › System check** | **Run system check**, with its result under the row |
@@ -183,7 +183,7 @@ Every tab has the same shape: a short heading for each part, and one card of row
 - **Text size**: four steps, for the whole app. Icons and buttons keep their size.
 - **Menu bar icon** *(Mac app)* or **Tray icon** *(Windows app)*: a switch, off by default. While it is on, a second switch under it hides the Dock icon. What it shows, and why a new icon sometimes does not appear, is in [§6b](#6b-the-menu-bar-icon-mac-app); a short form of that warning stands under the card while it is on. A browser install has none, and the row says so.
 
-The light and dark theme and **Pro** are on the rail.
+The light and dark theme and **Pro** are on the rail. **Rename this computer** on **Backup** or in **Setup › GitHub and your computers**.
 
 > **If your system asks for reduced motion**, The Curator follows it. Only the progress ring of a running add keeps turning: it is the sign that a paid job is still working.
 
@@ -191,7 +191,7 @@ The light and dark theme and **Pro** are on the rail.
 
 It answers *is the app itself set up correctly?*, and when something fails, whether the cause is your setup or your AI provider.
 
-- **Run system check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. Simple shows a summary and every check that failed or needs you; Pro shows all of them in a table.
+- **Run system check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. The row shows a summary and every check that failed or needs you; the fold **Every check** lists all of them.
 - **Verify AI connection** is on **AI model & keys**, under your keys: it makes one tiny paid call to your provider and asks first, with the price. It then says which model answered and how fast, or the exact error. That tells a wrong key from a provider that is down.
 
 > **Mac app:** the **Git** row says *Not required by this build* and does not warn when `git` is missing, but **Backup needs it**. If Backup fails on a computer that never had developer tools, look there first ([§18](#18-troubleshooting)).
@@ -200,7 +200,7 @@ It answers *is the app itself set up correctly?*, and when something fails, whet
 
 #### Version and updates
 
-**Settings › General › Check for updates** asks GitHub for the newest release and offers what to do. How an update works depends on your install; Pro's **This install** line names yours. Your wiki, settings and keys are never part of an update.
+**Settings › General › Check for updates** asks GitHub for the newest release and offers what to do. How an update works depends on your install; the end of **Software update**'s ⓘ names yours. Your wiki, settings and keys are never part of an update.
 
 ##### The browser install — updates are applied in place
 
@@ -282,13 +282,14 @@ version](mac-app.md#going-back-to-an-earlier-version).
 
 Warnings come first, in both layouts: another model answering in place of yours, a model that is no longer offered, a key that fails, and a note while something is being written (keys and the model cannot change then).
 
-| | Simple | Pro adds |
-|---|---|---|
-| **Your AI model** | The model, what a typical article costs on it, where the choice came from | The model's id, and one line: its price per million tokens and what we measured; **Change…** and **Used by** |
-| **Ask** | *Answers on Haiku 4.5*, what an answer costs, and *Pages chosen by ‹model›* | A picker for the model that chooses the pages |
-| **All models** | – | Every model of every provider |
-| **Providers** | One row for each: **Ready** or **Not connected**, the last four characters of the key, and **Add key** or **Replace key**; under them, **Verify AI connection** | – |
-| **Spending limits** | Both limits in a sentence | The two fields |
+| On the tab | What it holds |
+|---|---|
+| **Your AI model** | The model, what a typical article costs on it, where the choice came from, and a live-price warning when the price went up. **Use it** takes the recommended one while the fold below is closed |
+| **Ask** | *Answers on Haiku 4.5* and what an answer costs |
+| **Providers** | One row for each: **Ready** or **Not connected**, the last four characters of the key, and **Add key** or **Replace key**; under them, **Verify AI connection** |
+| **All models and spending limits** (a fold; one press opens all of it) | The model's figures; **Change…** and the models that can build; **Used by**; the model that chooses pages; the two spending limits; and the list of every model of every provider |
+
+A changed spending limit is said in words above the fold.
 
 <a id="1--connect-a-provider"></a>
 
@@ -312,7 +313,7 @@ You can connect **Gemini**, **Anthropic** and **OpenRouter**. [§16b](#openroute
 Adding sources, Health and **Save to wiki** all run on **this one model**.
 
 - The picker lists every model measured for this job, from every provider you have connected. **Picking a model of another provider moves the bill to that provider.**
-- The price is a range for a typical article, the same estimate that a domain's **Add** tab shows. Pro adds the exact rates and when they were checked.
+- The price is a range for a typical article, the same estimate that a domain's **Add** tab shows. The fold **All models and spending limits** adds the exact rates and when they were checked.
 - **Where the choice came from**:
 
 | The page says | It means |
@@ -328,13 +329,13 @@ Adding sources, Health and **Save to wiki** all run on **this one model**.
 
 #### Ask — what an answer costs
 
-Ask can use **any** model you have connected, because a bad answer costs only that answer. You choose it in the question box, with Pro on ([§9](#the-composer--length-and-model-selectors)); Ask remembers it on this computer. This row says which model answers next and what an answer costs. If it is a light model, a note names a stronger one.
+Ask can use **any** model you have connected, because a bad answer costs only that answer. You choose it in Ask's **Options** ([§9](user-guide.md#the-composer--length-and-model-selectors)); Ask remembers it on this computer. This row says which model answers next and what an answer costs. If it is a light model, a note names a stronger one.
 
 <a id="4--all-models"></a>
 
 #### All models (Pro)
 
-Open **Every model, all providers** for one table: name, price in and out, context window, and whether it can build a wiki.
+*The heading keeps its old name because the app links to it: the list is for everyone.* Open the fold **All models and spending limits**; the last part is one table: name, price in and out, context window, and whether it can build a wiki.
 
 - **Filters** (All, Can build, Measured, Free, and price bands) and a search by name.
 - **The arrow beside a name** opens what was measured.
@@ -358,7 +359,7 @@ If a check of the provider's list finds that your model is gone, three places sa
 
 #### Spending limits (Pro)
 
-They limit one thing: the paid comparison of pages in [Health](#17-wiki-health). The free check has no limit.
+*The heading keeps its old name because the app links to it.* The two fields are in **All models and spending limits**. They limit one thing: the paid comparison of pages in [Health](#17-wiki-health). The free check has no limit.
 
 | Setting | Default | Change it when |
 |---|---|---|
@@ -435,7 +436,7 @@ Every call an agent makes to The Curator is noted on this computer: the tool's n
 
 ### Trash
 
-Deleting a domain, a project or an agent's handoffs moves them to The Curator's trash. The tab shows how many things are in it, newest first: what each is, when it was deleted, what it held and how big it is. Pro adds the folder it came from.
+Deleting a domain, a project or an agent's handoffs moves them to The Curator's trash. The tab shows how many things are in it, newest first: what each is, when it was deleted, what it held and how big it is. The end of the tab's ⓘ (**Folder paths**) says the trash folder and each item's origin.
 
 Nothing empties the trash by itself. **Not everything you delete comes here:**
 
@@ -462,7 +463,7 @@ While something is being written to that domain, wait. **The trash is on this co
 
 **Delete forever**, the bin on a row, is the one thing in The Curator that erases data for good. It says how much goes, and you type the name to confirm. There is no button that empties the whole trash.
 
-**Restoring by hand.** The trash is a hidden folder, `.curator-trash`, in your Curator data folder; Pro shows its path at the foot of the tab. (In Finder, **⇧⌘.** shows hidden folders.)
+**Restoring by hand.** The trash is a hidden folder, `.curator-trash`, in your Curator data folder; **Folder paths** (the end of the tab's ⓘ) shows its path. (In Finder, **⇧⌘.** shows hidden folders.)
 
 | Entry | Move it into | Rename it to |
 |---|---|---|
@@ -476,7 +477,7 @@ A small `<entry>.origin.json` beside it says where it came from; you can delete 
 
 You need not choose anything: the app starts on a low-cost model of the provider whose key you saved. This chapter is for when you want something better, cheaper or different.
 
-On screen everything here is in **Settings › AI model & keys**. Simple has the picker and **Use it**; the prices per million tokens, **All models**, **Model lists** and **Test on my knowledge** are in Pro ([§16](#ai-model--keys--your-keys-your-model-what-it-costs)).
+On screen everything here is in **Settings › AI model & keys**. The model and **Use it** are on the tab; the prices per million tokens, **All models**, **Model lists** and **Test on my knowledge** are in **All models and spending limits** ([§16](#ai-model--keys--your-keys-your-model-what-it-costs)).
 
 > **The defaults** are `gemini-3.5-flash-lite` (Gemini), `claude-haiku-4-5` (Anthropic) and `upstage/solar-pro4` (OpenRouter). With an Anthropic key the app **recommends Haiku 5.5** for adding sources; it is never chosen for you.
 >
@@ -497,12 +498,12 @@ flowchart TD
 | | **Building** | **Asking** |
 |---|---|---|
 | **Covers** | Adding sources, Health, Save to wiki, Shared Brain | Your questions in Ask |
-| **You choose** | In **Settings**, once | In the question box, with Pro on, as often as you like |
+| **You choose** | In **Settings**, once | In Ask's **Options**, as often as you like |
 | **Allowed** | Models measured for this work | Everything your key reaches |
 | **Kept** | On this computer | In this browser, for every conversation |
 
 - **What you pick in Ask never changes what your next add costs.** Ask's choice wins for Ask, the Settings choice for everything else.
-- **There is one building model, not one per feature**, because Health must judge your pages the way they were written. Pro's **Used by** lists the jobs that run on it.
+- **There is one building model, not one per feature**, because Health must judge your pages the way they were written. **Used by** (in the fold) lists the jobs that run on it.
 - **Every paid action says its price first**, on its button or in a line under it (*Runs on Flash Lite 3.5 · ≈6k tokens · ≈$0.002*), and afterwards what it really cost. Without an API key these actions stay visible but cannot be pressed.
 
 <a id="why-a-sticky-ask-choice-is-safe--every-answer-names-the-model-that-produced-it"></a><a id="what-that-small-dollar-figure-next-to-the-model-name-means"></a>
@@ -608,7 +609,7 @@ This is why Haiku 5.5 is recommended for adding sources. It is one wiki and six 
 
 #### Test a model on your own wiki
 
-If a model can be used in Ask but not for building, you can measure it yourself: **Settings › AI model & keys › All models › Test on my knowledge** *(Pro)*.
+If a model can be used in Ask but not for building, you can measure it yourself: **Settings › AI model & keys › All models and spending limits › Test on my knowledge**.
 
 1. **A free estimate.** The app builds the real instructions from your own wiki. If a domain is too small for a fair test, it refuses.
 2. **You confirm the time and the cost.** Nine runs take from six minutes to an hour, usually for less than a dollar.
@@ -634,7 +635,7 @@ Passing these checks means that nothing speaks against a model. It does not mean
 
 #### Refreshing the model list
 
-OpenRouter's list is fetched by itself when the app starts and the last one is more than 24 hours old. To do it now: **All models › Model lists**, then the refresh button *(Pro; only with an OpenRouter key saved in Settings)*. **Why models were left out** says how many each check removed. On 2 September 2026, 218 of 421 were left.
+OpenRouter's list is fetched by itself when the app starts and the last one is more than 24 hours old. To do it now: **All models › Model lists**, then the refresh button *(in **All models and spending limits**; only with an OpenRouter key saved in Settings)*. **Why models were left out** says how many each check removed. On 2 September 2026, 218 of 421 were left.
 
 A refresh that fails leaves your list as it was. While something is being written to your wiki it has to wait. Fetched models are for Ask only, until somebody measures them.
 
@@ -725,7 +726,7 @@ At the top, **a ring counts your pages**: how many are fine, how many a free rep
 | **Recent changes** | Every repair of the last 30 days on this computer, each with **Undo** |
 | **Left as is** | What you decided to leave, each with **Bring back** |
 
-A row's **›** opens its list on the right, where each item has its own action. Pro shows the same list as a table with **Affects** and **Last repair here**.
+A row's **›** opens its list on the right, where each item has its own action. The eight checks are one line, for example *8 checks, 7 clear* (the ⓘ names the clear ones); when something was repaired is in **Recent changes**.
 
 **Add publication dates** is a quiet row that appears when summaries state when their source was published. Recording that lets Ask answer *"my latest five articles"* by the real date. It is free. The drawer shows each date with the line it came from, and leaves out anything unclear; **Add N dates** writes one line into each summary and nothing else. **Undo** is in Recent changes.
 

@@ -1,6 +1,8 @@
 # User guide: what is new, step by step
 
-Chapters 5c and 5d of the [user guide](user-guide.md), moved here unchanged.
+Chapters 5c, 5d, 5e and 5f of the [user guide](user-guide.md). The newest is **5f** ([what changed in v4.23.0](#5f-step-by-step-what-is-new-in-v4230)).
+
+**The older chapters describe the screens as they were in their version.** Since v4.23.0, where they name a tab of a project (**Handoffs**, **Tasks**, **Agent harnesses**, **What they read**), a Pro control, or Home's map and cards, look in [Where did it go?](#where-did-it-go).
 
 ---
 
@@ -535,3 +537,51 @@ Links above that point outside this page land here.
 - <a id="13e-connecting-an-agent-harness-in-the-app"></a>[13e. Connecting an agent harness in the app](user-guide.md#13e-connecting-an-agent-harness-in-the-app)
 - <a id="buttons--what-the-look-tells-you"></a>[Buttons — what the look tells you](user-guide.md#buttons--what-the-look-tells-you)
 - <a id="16-settings"></a>[16. Settings](user-guide-reference.md#16-settings)
+
+---
+
+## 5f. Step by step: what is new in v4.23.0
+
+**In one sentence:** The Curator has two levels now. **Pro off** shows your knowledge and the next thing to do. **Pro on** shows the work of all your agents over time, on one page: Home. Every other page is one version, complete for everyone.
+
+Read the walk-through for what you use:
+
+| What changed | Walk-through |
+|---|---|
+| **Home**: what needs you, an ask box, **Carry on** | [Home](user-guide.md#7d-home-and-teams-brain) |
+| **Pro's Home**: one line per project, one box per day | [Pro](user-guide.md#7c-simple-and-pro) |
+| **A project is one page** (no tabs) | [The project page](user-guide.md#project-context--what-the-screen-shows) |
+| **Ask** has **Options** for the model, length and project | [Ask, step by step](user-guide.md#ask-step-by-step) |
+| **Pages** as **Rows** or **Table** | [Pages](user-guide.md#rows-or-table) |
+| **Backup**: one page, a changes panel | [The changes panel](user-guide.md#the-changes-panel) |
+| **Refresh** of a document linked to GitHub or a folder is back | [Refresh a linked document](user-guide.md#refresh-a-linked-document) |
+| **Rename** this computer | **Backup** (under this computer in the picture) or **Setup › GitHub and your computers** |
+
+<a id="where-did-it-go"></a>
+
+### Where did it go?
+
+| Before | Now |
+|---|---|
+| Home: **Who is working where** | Pro's Home (the work of all agents); Setup › **Agents**; the menu bar icon |
+| Home: **How your knowledge moves** (the map) | Gone. Team's brain, Backup and Setup show each way |
+| Home: the three brain cards | **Carry on** and the rail |
+| Home: this computer's name, **Rename** | **Backup** or **Setup › GitHub and your computers** |
+| Home: "changes since your last backup" line | **Backup**; the number on the rail |
+| Home: activity of the last 24 hours (Pro) | Pro's Home |
+| Project tabs **Handoffs**, **Agent harnesses**, **What they read** | One page; panels at its foot |
+| The time line of handoffs, **How it travels** | **Every save ›**; Pro's Home. A broken way is still said on the page |
+| The page **Agent harnesses, this computer** | **Setup › Agents** |
+| Ask: model, length and project (Pro) | **Options** under the box, for everyone |
+| Ask: the cited pages' table (type, links) | Numbered chips; press one to open the page |
+| Ask: model, time, tokens and rates (Pro) | **What it read ›** |
+| Ask's head: **Show the map** | **Show on the map** under each answer |
+| Pages table, **Columns**, **Wiki · Foundations · All** (Pro) | Choose **Table** on the Pages tab |
+| **Domain files** (Pro) | A filter on the Pages tab, for everyone |
+| Health: the table of checks with **Last repair** (Pro) | *8 checks, 7 clear*; repairs in **Recent changes** |
+| Backup's tabs **Changes** and **Connection** | **N to send ›** and the **Connection** row |
+| Settings' rates, **All models**, spending limits (Pro) | The fold **All models and spending limits** |
+| Settings: the full table of system checks (Pro) | The fold **Every check** |
+| Team's brain: facts and tables (Pro) | The person's or connection's panel |
+| **More in Pro** lines and **Turn on Pro** buttons | Gone |
+

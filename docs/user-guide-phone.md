@@ -255,7 +255,7 @@ Open **Setup › Claude & ChatGPT** again (the last row of the **Agents** block)
 - **Sign out every app**: every app that signed in is signed out at once. Use it when you lose a phone or no longer trust a device.
 - **Remove…** (below).
 
-**Pro** adds one quiet line of facts: the server's name on Cloudflare, its version, when it was sent, and the domains it reads.
+The fold **Technical details** has one line of facts: the server's name on Cloudflare, its version, when it was sent, and the domains it reads.
 
 In the Setup list the row says **Connected** with *as of backup 10:42* under it.
 
