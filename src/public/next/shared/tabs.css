@@ -51,7 +51,7 @@
   border-radius: var(--radius-lg);
   text-align: left;
 }
-.kit-tabs-live .kit-tab { min-height: 64px; padding: 10px var(--space-8); align-content: center; }
+.kit-tabs-live .kit-tab { min-height: 64px; padding: 11px var(--space-8); align-content: start; }   /* the names stand on one line, also where a state takes two */
 .kit-tabs-bar .kit-tab[aria-selected="true"]::before {
   content: "";
   position: absolute;
@@ -121,7 +121,7 @@
 
 /* ── Narrow: the state and the sign go, the name and the need stay. A long
    name takes two lines; nothing is cut off and nothing scrolls away. ──── */
-@media (max-width: 900px) { .kit-tabs-live .kit-tab { padding: 10px var(--space-6); } }
+@media (max-width: 900px) { .kit-tabs-live .kit-tab { padding: 11px var(--space-6); } }
 @media (max-width: 600px) {
   .kit-tabs-bar { display: grid; }
   .kit-tabs-bar .kit-tab {
