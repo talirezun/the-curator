@@ -29,6 +29,8 @@ import teamRouter, { settleAfterCheck } from './routes/team.js';
 import glanceRouter from './routes/glance.js';
 import workRouter from './routes/work.js';
 import allProjectsRouter from './routes/all-projects.js';
+import continueRouter from './routes/continue.js';
+import agentProofRouter from './routes/agent-proof.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -167,6 +169,10 @@ app.use((_req, res, next) => {
 // ETag is what refreshes a browser tab after an update.
 app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
 
+// v4.24.0: no web page may show The Curator inside itself. A page that lays an invisible frame over its own button would
+// borrow the person's press, and that press carries this app's own Origin, so no guard below could tell it apart.
+app.use((_req, res, next) => { res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('Content-Security-Policy', "frame-ancestors 'none'"); next(); });
+
 // Raised from the 100kb default so a large Health batch plan (the broken-link /
 // orphan apply endpoints POST the full plan as JSON — 1000+ entries on a mature
 // domain) doesn't get rejected with HTTP 413. This is a localhost app, so a
@@ -297,6 +303,10 @@ app.use('/api/team', teamRouter);
 app.use('/api/glance', glanceRouter);
 app.use('/api/work', workRouter);
 app.use('/api/all-projects', allProjectsRouter);
+// v4.24.0: "Continue…". Its one POST opens another program, so it asks for the app's own Origin AND a ticket only the app's page can read.
+app.use('/api/continue', continueRouter);
+// v4.24.0: did the agent that was just connected read the brain? Read from the usage log; writes nothing.
+app.use('/api/agent-proof', agentProofRouter);
 // Get updates can bring what a Team project needs: when one ends, the app's one
 // travel tick looks at once instead of at its next turn.
 app.use('/api/sharedbrain', (req, res, next) => {
