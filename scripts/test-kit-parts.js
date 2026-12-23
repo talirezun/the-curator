@@ -477,9 +477,10 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   const others = walk('.').filter((r) => !KIT_CSS.includes(path.basename(r)) || !r.startsWith('shared'));
   // Pro's Home lines the kit's day tabs up with its boxes, column by column (v4.23.0): its sheet alone may place
   // kit parts, and only inside its own page (every such selector starts at a wk- class).
-  const WORK = path.join('views', 'home', 'work', 'work.css');
+  // v4.24.0: so does the sheet of All projects, inside its own page.
+  const PLACES = new Map([[path.join('views', 'home', 'work', 'work.css'), /^\.wk-/], [path.join('views', 'projects', 'all', 'all.css'), /^\.ap-/]]);
   const kitSel = (r) => [...stripCss(read(r)).matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => x.trim()).filter((x) => /\.kit-[a-z]/.test(x));
-  const leak = others.filter((r) => (r === WORK ? kitSel(r).some((x) => !/^\.wk-/.test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
+  const leak = others.filter((r) => (PLACES.has(r) ? kitSel(r).some((x) => !PLACES.get(r).test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
   ok(leak.length === 0, 'no other stylesheet defines a `kit-` rule (Pro’s Home places them inside its own page only)', leak.join(','));
   const index = read('index.html');
   ok(KIT_CSS.every((f) => index.includes('<link rel="stylesheet" href="/next/shared/' + f + '">')), 'index.html links every kit sheet');
