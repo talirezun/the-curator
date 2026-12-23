@@ -28,6 +28,7 @@ import needsRouter from './routes/needs.js';
 import teamRouter, { settleAfterCheck } from './routes/team.js';
 import glanceRouter from './routes/glance.js';
 import workRouter from './routes/work.js';
+import allProjectsRouter from './routes/all-projects.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -295,6 +296,7 @@ app.use('/api/needs', needsRouter);
 app.use('/api/team', teamRouter);
 app.use('/api/glance', glanceRouter);
 app.use('/api/work', workRouter);
+app.use('/api/all-projects', allProjectsRouter);
 // Get updates can bring what a Team project needs: when one ends, the app's one
 // travel tick looks at once instead of at its next turn.
 app.use('/api/sharedbrain', (req, res, next) => {
