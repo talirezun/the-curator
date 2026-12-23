@@ -6204,6 +6204,10 @@ function undispatchableProviderMessage(provider) {
   ]);
 }
 
+let _callGuard = null;
+/** Scripts only: { open({provider, model, promptChars, maxTokens}) → { close(usage|null) } }, or null. open() throws to refuse the call. */
+export function __setCallGuard(guard) { _callGuard = guard || null; }
+
 /**
  * Invoke a specific provider+model. No retry/fallback here — pure dispatch.
  * Called by `callLLM` which handles fallback, and by the retry loop in `generateText`.
@@ -6220,6 +6224,16 @@ function undispatchableProviderMessage(provider) {
  *                      with no API change).
  */
 async function callProvider(provider, model, systemPrompt, userPrompt, maxTokens, responseFormat, opts = {}) {
+  // v4.24.0: the test round's money guard (scripts/model-round/guard.mjs). It may refuse BEFORE anything
+  // is sent, and it is told what every call used. Never set in the app.
+  if (_callGuard && opts.guarded !== true) {
+    const ticket = _callGuard.open({ provider, model, promptChars: String(systemPrompt || '').length + String(userPrompt || '').length, maxTokens });
+    let used = null;
+    try {
+      return await callProvider(provider, model, systemPrompt, userPrompt, maxTokens, responseFormat, { ...opts, guarded: true,
+        onUsage: (u) => { used = u; if (typeof opts.onUsage === 'function') opts.onUsage(u); } });
+    } finally { ticket.close(used); }
+  }
   // v3.3.x: null unless the caller threaded one through generateText.
   const signal = opts.signal || null;
   // Null unless the caller asked to stream. Built once here rather than per

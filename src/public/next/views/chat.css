@@ -219,74 +219,7 @@
      is positioned, so this introduces no new stacking behaviour. */
   position: relative;
 }
-/* .chat-msg-eyebrow went with the answer's eyebrow (v4.5.0): the cost,
-   Copy and Ask again are the foot line (views/chat/page.js answerFootHtml). */
 
-/* ── COPY THIS MESSAGE ────────────────────────────────────────────────────
-   ONE ICON, NO WORD — the maintainer's call, and the same icon-only shape the
-   Agent-memory Edit control takes, from the same shared `icon()` table, so the
-   two views read as one app.
-
-   OUT OF FLOW, pinned to the top-right of the message block. That is what puts
-   it on the meta line beside "THE CURATOR · Sonnet 5 · $0.10" without
-   restructuring that line into a flex row — assistantEyebrowHtml can emit a
-   divergence notice underneath it, which a flex row would drag up alongside
-   the button. Being out of flow is also what makes the glyph swap on success
-   cost ZERO layout: the button never participates in the message's height.
-
-   VISIBLE AT REST, at the eyebrow's own ink. `--text-3` on `--canvas`
-   measured 7.55:1 (dark) / 7.02:1 (light) — comfortably over the 4.5 floor
-   that applies to a control a user has to find — and it brightens to `--text`
-   on hover and focus. It is deliberately quieter than `.chat-reask-btn`
-   beneath it, which spends money where this does not.
-
-   The 24x24 box is grown to `--hit-min` by a transparent ::before, the same
-   technique and the same reason as `.chat-conv-delete` above: the drawn
-   affordance stays small while the target clears the platform minimum. */
-.chat-copy-btn {
-  position: absolute;
-  top: -5px;
-  right: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-3);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: background var(--t-state), color var(--t-state), transform var(--t-press);
-}
-.chat-copy-btn::before {
-  content: '';
-  position: absolute;
-  inset: calc((var(--hit-min) - 24px) / -2);
-}
-.chat-copy-btn:hover { background: var(--surface-hover); color: var(--text); }
-.chat-copy-btn:active { background: var(--surface-active); transform: scale(var(--press-scale-icon)); }
-/* No `outline: none` and no box-shadow: base.css's global :focus-visible ring
-   is the whole focus treatment here (v3.24.2 — a local shadow fights it). */
-
-/* The two outcomes, told apart by MARK first and colour second: the glyph is
-   already a tick or an alert by the time these apply, so neither state relies
-   on colour alone. Both are existing semantic tokens — nothing new is minted
-   to say "it worked". */
-.chat-copy-btn.is-copied { color: var(--accent-text); }
-.chat-copy-btn.is-failed { color: var(--danger-text); }
-/* The glyph box is fixed at the icon's own size so swapping copy -> check ->
-   alert cannot change the button's interior. */
-.chat-copy-glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 13px;
-  height: 13px;
-}
 /* What THIS answer cost, appended to the eyebrow beside the model that
    produced it. It is a fact about the message, not a callout, and the
    composer already carries the one qualitative spend hint this column
@@ -1349,190 +1282,6 @@
    spends money when pressed. No accent fill, no icon colour, no animation —
    it appears where a footnote would. */
 .chat-reask-row { margin-top: 8px; }
-.chat-reask-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-2);
-  font-family: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: border-color var(--t-state), background var(--t-state), color var(--t-state), transform var(--t-press);
-}
-.chat-reask-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); color: var(--text); }
-/* Re-ask spends money on another turn — same reasoning as .chat-compile-btn,
-   at pill scale. */
-.chat-reask-btn:active { background: var(--surface-active); transform: translateY(var(--press-shift)) scale(var(--press-scale)); }
-.chat-reask-btn:focus-visible { outline: none; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
-
-/* ── THE BROWSE DIALOG ────────────────────────────────────────────────────
-   A <body> child, like every other fixed surface in /next (confirm, onboarding,
-   both wizards, the listbox menu). The reason is recorded in shared/listbox.js
-   and in shell.css: `#view-root` carried a transform during the view-enter
-   animation until v4.5.1 (opacity only since), and a transformed ancestor becomes the containing block for its
-   fixed descendants — v3.10.0 measured a fixed probe moving 340px through it. */
-.chat-browse-root { position: fixed; inset: 0; z-index: 70; }
-/* Now `--modal-scrim`, a REAL definition in shell.css shared by all five
-   overlays. The old comment here explained that the shell's scrim name was
-   undefined and baselined at exactly one site, so this file inlined the rgba
-   pair instead — that guard is retired, because it was what forced five
-   files to each keep their own copy. This surface's values happened to be
-   the correct ones (0.68 / 0.42), so nothing changes visually here; three
-   other surfaces move to match it. The name deliberately does not contain
-   the old one, so test-next-chat-compile.js's literal grep still holds. */
-.chat-browse-scrim {
-  position: absolute;
-  inset: 0;
-  background: var(--modal-scrim);
-  /* ADDED — see views/shared.css .cfd-scrim. The system scopes backdrop
-     blur to the modal scrim and the sticky header; this dialog and the
-     confirm were the two that omitted it. */
-  backdrop-filter: blur(6px);
-}
-.chat-browse {
-  position: absolute;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  width: min(680px, calc(100vw - 32px));
-  /* Capped so the LIST scrolls and the search field never does. A dialog whose
-     own search box scrolls out of view is a dialog you cannot re-search from. */
-  max-height: min(720px, calc(100vh - 64px));
-  /* "Modals 14px" — see views/shared.css's .cfd-card note. --shadow-pop is
-     KEPT: the readme blesses both ("modals, toasts (--shadow-pop,
-     --shadow-lg)") and the elevation guideline card labels its floating
-     swatch "Menu / modal — --shadow-pop". */
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--border);
-  background: var(--surface-overlay);
-  box-shadow: var(--shadow-pop);
-  overflow: hidden;
-}
-.chat-browse-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px 16px 12px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.chat-browse-title { margin: 0; font: var(--type-h3); color: var(--text); }
-.chat-browse-title:focus-visible { outline: none; }
-.chat-browse-sub {
-  margin-top: 4px;
-  font-size: var(--text-sm);
-  line-height: var(--leading-snug);
-  color: var(--text-2);
-  text-wrap: pretty;
-}
-.chat-browse-close {
-  flex: none;
-  margin-left: auto;
-  width: 28px; height: 28px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: background var(--t-state), color var(--t-state), transform var(--t-press);
-}
-.chat-browse-close:hover { background: var(--surface-hover); color: var(--text); }
-.chat-browse-close:active { background: var(--surface-active); transform: scale(var(--press-scale-icon)); }
-.chat-browse-close:focus-visible { outline: none; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
-
-.chat-browse-tools { padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); }
-.chat-browse-q {
-  width: 100%;
-  height: var(--control-md);
-  padding: 0 11px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--text-md);
-}
-.chat-browse-q::placeholder { color: var(--text-3); }
-.chat-browse-q:focus { outline: none; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
-
-.chat-browse-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.chat-browse-sep { width: 1px; height: 16px; background: var(--border); margin: 0 3px; }
-.chat-browse-chip {
-  padding: 3px 10px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-2);
-  font-family: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: border-color var(--t-state), background var(--t-state), color var(--t-state), transform var(--t-press);
-}
-.chat-browse-chip:hover { border-color: var(--border-strong); color: var(--text); }
-/* Filter chips. The press is declared BEFORE `.is-on` below, which is 0,2,0
-   and paints the accent state — so a chip that is already on keeps its accent
-   while pressed to turn it off, rather than flashing neutral. Only the
-   transform is unconditional. */
-.chat-browse-chip:active { background: var(--surface-active); transform: scale(var(--press-scale)); }
-.chat-browse-chip:focus-visible { outline: none; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
-.chat-browse-chip.is-on {
-  border-color: var(--accent-border);
-  background: var(--accent-tint);
-  color: var(--accent-text);
-}
-
-.chat-browse-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 10px 12px; }
-.chat-browse-count { padding: 4px 6px 8px; font-size: var(--text-2xs); color: var(--text-2); font-variant-numeric: var(--numeric-tabular); }
-.chat-browse-ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-
-/* One row = the pick button + the star button, SIBLINGS. See
-   renderModelMenuHtml for why the star is not nested inside the option. */
-.chat-browse-row { display: flex; align-items: flex-start; gap: 4px; }
-.chat-browse-pick { flex: 1 1 auto; min-width: 0; cursor: pointer; user-select: none; -webkit-user-select: none; }
-.chat-browse-pick:focus-visible { outline: none; box-shadow: var(--ring-focus); }
-.chat-browse-pick[aria-current="true"] { background: var(--accent-tint); }
-
-
-.chat-browse-empty {
-  padding: 28px 12px;
-  text-align: center;
-  color: var(--text-2);
-  font-size: var(--text-md);
-  line-height: var(--leading-snug);
-}
-.chat-browse-clear {
-  margin-top: 12px;
-  padding: 5px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: background var(--t-state), border-color var(--t-state), transform var(--t-press);
-}
-.chat-browse-clear:hover { background: var(--surface-hover); border-color: var(--border-strong); }
-.chat-browse-clear:active { background: var(--surface-active); transform: translateY(var(--press-shift)) scale(var(--press-scale)); }
-.chat-browse-clear:focus-visible { outline: none; border-color: var(--border-focus); box-shadow: var(--ring-focus); }
-
-
-@media (prefers-reduced-motion: reduce) {
-  .chat-reask-btn, .chat-browse-chip { transition: none; }
-}
 
 /* ── DIGITS THAT MOVE ─────────────────────────────────────────────────────
    A count that ticks (3 selected -> 4 selected) reflows the words beside it
@@ -1560,21 +1309,7 @@
    to any tied rule declared after it. */
 @media (prefers-reduced-motion: reduce) {
   .chat-send-btn:active,
-  /* `.chat-scope-pill`, `.chat-conv-row`, `.chat-conv-delete` and
-     `.chat-cite-chip` were here and went in v3.72.0 with the controls: the
-     rows are `.cur-sb-row` and the trash `.row-act` (each kit cancels its own
-     press under reduce), and the Sources chip is shared/page-chip.css's. */
-  /* `.chat-compile-btn` and `.chat-bulk-delete` were here and are GONE. All
-     three of their replacements are `.btn` variants, and shell.css's own
-     reduced-motion block already lists `.btn:active` — so the escape follows
-     the control instead of having to be re-listed here. Verified by reading
-     that block rather than assumed: it is the last rule in shell.css. */
-  .chat-reask-btn:active,
-  .chat-browse-chip:active,
-  .chat-browse-clear:active,
-  .chat-browse-close:active,
-  .chat-copy-btn:active,
-  .chat-filter-ask:active { transform: none; }
+.chat-filter-ask:active{ transform: none; }
   /* `.chat-conv-row::before { transition: none; }` WAS HERE and went with the
      edge itself (v3.65.0, R10). Nothing replaces it: the active row's
      remaining marks are a background and a font weight, and the background
@@ -1582,37 +1317,6 @@
      `--dur-fast` resolves to 0ms under reduce. */
 }
 
-/* ── v4.5.0 (CONTRACT-chat-v4): THE ANSWER'S FOOT LINE ─────────────────────
-   Copy and Ask again are words on the answer's foot line (views/chat/page.js
-   answerFootHtml), in the accent ink, beside the cost. The question's copy
-   stays a glyph, now under its bubble (there is no eyebrow line to sit on). */
-.chat-copy-btn.chat-copy-word {
-  position: static;
-  width: auto;
-  height: auto;
-  gap: 4px;
-  padding: 2px 4px;
-  margin: 0 -4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  font: inherit;
-  cursor: pointer;
-}
-/* The accent ink at rest only: hover and press keep the base rules' own. */
-.chat-copy-btn.chat-copy-word:not(:hover):not(:active):not(.is-copied):not(.is-failed) { color: var(--accent-text); }
-.chat-copy-btn.chat-copy-word .chat-copy-glyph { width: 12px; height: 12px; }
-/* Hover and press are the base .chat-copy-btn / .chat-reask-btn rules (a
-   higher-weight hover here would outrank their :active — test-next-press-motion). */
-.chat-msg-user .chat-copy-btn { position: static; order: 2; margin-top: 4px; }
-/* v4.5.0 fix round (audit B1): the base `.chat-copy-btn::before` grows the hit
-   target with `position:absolute` and a negative inset. A STATIC button is no
-   containing block, so that pseudo-element sized itself to the whole
-   `.chat-msg` and swallowed every mouse press in the answer (chips, citations,
-   the cost, Ask again, drag-select). Both static copy buttons are the
-   pseudo-element's containing block again; they stay in the flow (no offsets).
-   Pinned by scripts/test-chat-hit-target.js and e2e-chat's real-pointer test. */
-.chat-copy-btn.chat-copy-word,
-.chat-msg-user .chat-copy-btn { position: relative; top: auto; right: auto; }
 .chat-list-from { font-size: var(--text-xs); color: var(--text-3); }
 
 /* ══ Amendment 6 — the Ask column (G): the view's own message and composer
@@ -1624,15 +1328,6 @@
 /* the composer's picker never wraps a name */
 .chat-composer-pickers { min-width: 0; }
 #chat-composer-pickers .lb-btn { white-space: nowrap; }
-
-/* Ask again: each row's per-answer price, before anything is spent (§3) */
-.chat-browse-answer-price {
-  display: block;
-  margin-top: var(--space-1);
-  font: var(--weight-medium) var(--text-xs)/var(--leading-snug) var(--font-mono);
-  color: var(--text-2);
-}
-
 
 @container ask (max-width: 639px) {
   .chat-composer-controls { flex-wrap: wrap; row-gap: var(--space-3); }
