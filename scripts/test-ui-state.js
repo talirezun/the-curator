@@ -191,6 +191,8 @@ const MOVED = new Set(Object.keys(client.UI_STATE_KEYS));
 // that is in NEITHER list fails this section, so a key added later cannot
 // quietly inherit "per-device" by default.
 const STAYS = {
+  'curator-all-projects-seen-v1':
+    'v4.24.0 (DECISIONS 26): where each task\'s sign stood when THIS person last looked at All projects on this computer, so the next opening glides from there. A place on a line per task and a time, no text; another computer has its own last look. Validated on read; a full or closed store means no glide',
   'curator-spec': 'not a storage key: the first line of SPEC.md, read by team-sent.js to say in plain words what a Team project sent',
   'curator-task-handoff': 'not a storage key: the first line of a short handoff’s file, read by team-sent.js to say in plain words what was sent',
   'curator-setup-team-settled-v1':

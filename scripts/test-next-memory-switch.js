@@ -705,6 +705,15 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
     JSON.stringify(api.takePendingProject()),
     JSON.stringify({ domain: 'acme', project: 'lumina' }));
 
+  // v4.24.0 (DECISIONS 25): ALL PROJECTS is what Pro opens on, and only when no project was asked for by name.
+  {
+    const arrive = (pro, ask) => new Function('isPro', 'const keyOf = () => \'\';\nlet pendingProject = null; let allWanted = false;\n' + lift('takePendingProject') + '\n'
+      + 'return { go(ask) { pendingProject = ask; takePendingProject(); return allWanted; } };')(() => pro).go(ask);
+    ok('Pro, nothing asked for: All projects', arrive(true, null) === true);
+    ok('Pro, a project asked for: that project', arrive(true, { domain: 'acme', project: 'lumina' }) === false);
+    ok('Simple never opens All projects', arrive(false, null) === false && arrive(false, { domain: 'acme', project: 'lumina' }) === false);
+  }
+
   // ── AND THE ARRIVAL DECISION HONOURS IT, but VERIFIES it first ─────────
   // The request is checked against the index rather than trusted: if the
   // create succeeded and the index read raced it, opening a project that is
