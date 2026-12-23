@@ -1,6 +1,6 @@
 # The Curator: project context (working state and foundations)
 
-This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.20.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
+This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.23.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
 
 ## What is project context?
 
@@ -78,11 +78,11 @@ A project can hold documents from several places at once: written here, copied o
 
 Freshness is computed at the moment you read, never stored: `fresh`, `stale` or `unreachable`. Each document is capped at 512 KB (refused above it); a project's foundations at 200 KB in total, where an over-budget save is accepted and disclosed rather than refused.
 
-In the app, documents are the **Foundations** row of the **What they read** tab (Pro: a table with each document's source, start state, tokens and age); pressing one opens it in the side panel.
+In the app, documents are the **documents** tile under **What they know at the start** on the project's page; pressing one opens a panel with each document's source, start state, words and age. A document mirrored from GitHub or a folder has **Refresh** in that panel.
 
 ## Where do a project's foundations come from?
 
-A new project asks only for its domain and its name (the steps are in the user guide file); the documents can wait. Add them on the project's **What they read** tab, row **Foundations**, with **Add a document…**:
+A new project asks only for its domain and its name (the steps are in the user guide file); the documents can wait. Add them with the **Add** tile under **What they know at the start**, **A document**:
 
 - **From this computer**: pick a folder, tick the files.
 - **From GitHub**: name a repository, tick the files.
@@ -111,7 +111,7 @@ Reads never write. The agent records what it read on its next save; a session th
 
 ## How do I choose which documents an agent gets automatically?
 
-Each document has one of three **start states**, set from its **At start** picker (What they read → **Foundations**):
+Each document has one of three **start states**, set from its **At start** picker (the documents panel):
 
 - **Always read**: its text arrives every session, within the reading budget.
 - **When needed**: listed at the start; the agent opens it by name when the task needs it.
@@ -137,7 +137,7 @@ Seven presets, set only by you, no MCP tool, CLI flag or hook sets one:
 
 An older 120 KB or 200 KB value is kept as **Custom · …**. **The reading budget caps only the foundations set to Always read**; the guide, brief, latest handoff and recent saves are read whatever it is.
 
-The tab's picture, **What they read at the start**, draws that start to scale against your context window, then in named parts, with your agent harness's own share beside it if you enter one (an estimate, never measured, never added to what The Curator sends). It is measured again after every change. **Change window or budget…** holds Window, Reading budget and Your agent harness's share; Window and share are per computer, and the menu bar reads the same. Figures are token estimates (bytes ÷ 4, shown with "≈"); a start larger than the window says "The start does not fit this window." **A start larger than about 80 KB (≈20k tokens) arrives in more than one MCP reply**, because Claude Code shows at most ≈25,000 tokens of a reply and saves the rest to a file outside the model's window.
+**How much they read ›**, at the foot of the page, draws that start to scale against your context window, then in named parts, with your agent harness's own share beside it if you enter one (an estimate, never measured, never added to what The Curator sends). It is measured again after every change. **Change window or budget…** holds Window, Reading budget and Your agent harness's share; Window and share are per computer, and the menu bar reads the same. Figures are token estimates (bytes ÷ 4, shown with "≈"); a start larger than the window says "The start does not fit this window." **A start larger than about 80 KB (≈20k tokens) arrives in more than one MCP reply**, because Claude Code shows at most ≈25,000 tokens of a reply and saves the rest to a file outside the model's window.
 
 ## Can The Curator suggest which documents to mark?
 
@@ -179,7 +179,7 @@ A work-stream (a **scope** in the tools) is a piece of work inside a project: `m
 
 Two conventions, both legitimate: **one name per agent harness** (the default and what the agent instructions say; one rolling handoff each, two tools never share a file), or **one scope per session** (`session-YYYY-MM-DD-topic`; each session's handoff stays readable, `latest` opens the newest).
 
-**How the app shows them.** A project's **Handoffs** tab: a **save** is one dot on the timeline **Handoffs · last 7 days** (Pro: 30 days or All, one lane per harness × computer); every dot opens that save. The latest handoff of each harness on each computer is kept in full, and so is the one before it; an older one keeps only headline, who, where and when. **Earlier work (N)** lists the latest handoff of earlier work, grouped by harness (display only; nothing is renamed). **Every save** is a table of every save; Pro adds the scope. Delete with **Delete this handoff and its Save history…** in a kept handoff's drawer (typed confirm, restorable from the trash); there is no bulk delete.
+**How the app shows them.** A project's page shows **The last handoff** as text; **Read it all ›** opens it whole, **Every save ›** lists every save (7 days, 30 days or all) with **Earlier work (N)**, the latest handoff of earlier work, as its first row. The latest handoff of each harness on each computer is kept in full, and so is the one before it; an older one keeps only headline, who, where and when. Delete with **Delete this handoff and its Save history…** in a kept handoff's panel (typed confirm, restorable from the trash); there is no bulk delete. Pro's Home shows the saves of all projects by day.
 
 ## How should I set up scopes for the way I work?
 
@@ -385,13 +385,13 @@ The one measurement (Claude Code, 20 September 2026, headless, four runs per arm
 
 ## How do I know whether my agents are actually saving?
 
-Look at the project's **Handoffs** tab: every save is a dot on the timeline, and **Who can continue on this computer** says per harness whether it can continue. Home says which agent harness is open, in use, or when it was used. `my-curator doctor` prints what is wired on this computer.
+Open the project's page: **The last handoff** and **Every save ›** show the saves, and **Which agent can continue here ›** says per harness whether it can. `my-curator doctor` prints what is wired on this computer.
 
 What the app counts comes from the MCP server's usage log, which is content-free and on this computer only. A save made with `my-curator save`, or by an agent that never connected, leaves no line there. One connection is one MCP server process (Claude Code starts one per session, while the Claude app keeps one open across many conversations), so connections are not conversations. Nothing here stops or delays an agent.
 
 ## Can I ask Ask about a project, instead of an agent?
 
-Yes. With Pro on, Ask's composer has a **Project** picker beside the domain. The answer then also draws on the project's brief, latest handoff, a part of its save history and its Always read foundations (at most 40,000 characters of documents, less with a smaller reading budget). Ask writes nothing to the project. If something did not fit, the answer says so.
+Yes. Ask's **Options** has a **Project** picker. The answer then also draws on the project's brief, latest handoff, a part of its save history and its Always read foundations (at most 40,000 characters of documents, less with a smaller reading budget). Ask writes nothing to the project. If something did not fit, the answer says so.
 
 ## Can another agent harness read and write this format?
 
@@ -409,7 +409,7 @@ A project can hold folder and GitHub sources side by side; **From GitHub** on a 
 
 ## What is "Copy agent instructions", and what does it give me?
 
-A button in a domain's **··· › Projects…** (beside **Copy marker line**); on a project's **Agent harnesses** tab it is **Copy the instructions**. It copies a short section with your domain and project filled in, and a notice says where to paste it: at the very top of the file your agent reads every session, `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex and others, `GEMINI.md` for Gemini CLI, a rule file in `.cursor/rules` for Cursor. The top matters because Codex silently truncates `AGENTS.md` at 32,768 bytes. Setup can write it for you.
+A button in a domain's **··· › Projects…** (beside **Copy marker line**); in a project's **Which agent can continue here** panel it is **Copy the instructions**. It copies a short section with your domain and project filled in, and a notice says where to paste it: at the very top of the file your agent reads every session, `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex and others, `GEMINI.md` for Gemini CLI, a rule file in `.cursor/rules` for Cursor. The top matters because Codex silently truncates `AGENTS.md` at 32,768 bytes. Setup can write it for you.
 
 It is six lines that stay the same from version to version. `<domain>` and `<project>` stand for your names.
 
@@ -496,7 +496,7 @@ The presses are in the user guide file ("How do I orchestrate several agents on 
 
 - **save_spec** (the 25th MCP tool) is the orchestrator's only way to change it: the WHOLE Spec with `base_version` set to the version it last read. `spec-moved` means it changed since (read it again and merge); any other agent is refused `not-orchestrator`.
 - **tasks** on `save_working_state` is how a worker reports: up to 20 `{id, state, pr?, note?}`, state `in-progress`, `in-review` (with `pr`), `blocked` (a one-line question in `note`, up to 200 characters), `released` or `done` (finished; since 4.22.0. With a pull request or a review asked it waits for those, otherwise it shows Done). A report moves a task only when the Spec assigns it to that agent; otherwise it stays in the handoff and is named in the reply's `task_report`. The agent the Spec names as a task's reviewer reports the result the same way (v4.20.0): `{id, review: "approved"|"changes-requested", of, commit?, note?}`, where `of` is the written time of the builder's handoff it read (in a Team project, the task's `of` in `your_tasks`). It counts only from that agent, never from the one who has the task, and reads as outdated when that one reported after the handoff it read (without `of`: after the review was saved). A merged or given-back task never shows its review as outdated. In a Team project the result (task, agent, result, commit, time; never the note: what others need goes in `handoff`) reaches the others; it counts only from the person the Tasks name as reviewer, with the agent that person accepted the review with, and another person's result arrives labelled with `from`.
-- **Reading the plan in the app** (v4.21.1): **What they read › Plan**, or on Tasks the goal, then **Read the whole plan** (Pro: press **SPEC.md · version N**). Read only: to change it, tell the agent that plans. The picture counts it as **Plan**. In a Team project where another person plans, only their goal, decisions and tasks are there, named as theirs.
+- **Reading the plan in the app** (v4.21.1): the **Plan** tile on the project's page, or its goal, then **Read the whole plan**. Read only: to change it, tell the agent that plans. The picture counts it as **Plan**. In a Team project where another person plans, only their goal, decisions and tasks are there, named as theirs.
 - **The check-in rule.** Nothing wakes a running agent, so after every finished step a worker calls `get_project_context` with its project, its own `scope`, `include: "index"` and the `seen_hashes` it holds. An unchanged Spec answers `spec: {version, sha256, unchanged: true}` and the task states only, so a check-in is cheap.
 
 The task states are To do, In progress, In review, Merged, Blocked, Canceled and Done (reported by the agent); Merged and Canceled come only from the Spec, except that the app also shows a task In review as Merged once GitHub says its pull request was merged (it asks read-only, when the project's page opens or its window comes back; the plan file stays as it is, and the agent gets it as `orchestration.merged_on_github`), and Blocked shows as Needs you at once. With orchestration on, the task is the unit of continuity: `get_project_context` with your own scope returns `orchestration` (your role, the Spec, `your_tasks`), each open task with the newest handoff tagged with it by its assignee, the orchestrator, or an earlier assignee. The orchestrator assigns each review to an agent from a different lab and merges ordinary pull requests after it; anything touching money, security or your data (`merge: you`) waits for you. The Spec is delegated work: the brief and the owner outrank it. The Tasks tab and Home show the result: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
@@ -527,19 +527,24 @@ Backup covers the last two: connecting measures what a checkout would overwrite 
 
 ## Where do I see this inside the app?
 
-In **Agents' brain → Projects**. One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* A project's page has a header (name, one line of state, and **Setup for this project**) and three tabs, the same in both layouts. A **save** is one write; a **handoff** is what it leaves for the next agent.
+In **Agents' brain**. One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* A project is one page, the same for everyone. A **save** is one write; a **handoff** is what it leaves for the next agent.
 
-| Tab | Content |
+| On the page, top to bottom | Content |
 |---|---|
-| **Handoffs** | **Needs you**: one row per problem (for example "Codex · Instructions old"), one door, **Fix in Setup**, a › to its steps. **Latest handoff** as a card (harness, computer, age, headline, counts) opening its drawer (every part, **Delete this handoff and its Save history…**, **Copy “continue” prompt**). **Who can continue on this computer**: per harness, Can continue, Ready to start, or a reason word. The timeline **Handoffs · last 7 days** (a dot per save, a lane per computer, the latest ringed). **Earlier work (N)** and **Every save**. With orchestration on, this tab is called **Tasks**. Pro adds 7 days · 30 days · All, lanes per harness × computer, saves per day. Before the first save: three steps (connect a harness, give it this project's instructions, let it save once), each a door into Setup |
-| **Agent harnesses** | One grid, agent harness × computer: this computer first, another "as of its last backup"; a cell is one mark and one word (Can continue, a ◆ reason, Set up later) with "in use now", "open now" or "used …". A harness's name opens its drawer (four checks). Pro adds **Check again** and the table (Connected · Last read or save · each other computer · Can continue here). **Instructions and skills** (both layouts, v4.21.0): one list of the instruction files and the skills folders on this computer, each once, with who reads it and one state ("Up to date", "Instructions old", "Not checked here"); a state Setup can fix opens Setup |
-| **What they read** | **What they read at the start** (the picture, **Change window or budget…**), then rows opening the side drawer: **Brief** (Markdown editor: Write · Preview · Side by side), **Plan** (only while one agent plans: the whole `SPEC.md`, read only), **Foundations** (**Add a document…**, **Fit them to the budget**), **Your brain and Team's brain** (**Add a brain…**). Pro says tokens instead of words |
+| Header | Name, one line of state, **Copy “continue”**, **Setup for this project**, **···** |
+| **Needs you** | One row per problem, one press (for example **Fix in Setup**); an agent's question in its own words |
+| **Who builds what** | Only while one agent plans: the goal, a box per agent, **Earlier ›** |
+| **The last handoff** | The agent's words; **Read it all ›**, **Every save ›** |
+| **What they know at the start** | Brief, Plan, documents, domains, **Add** |
+| Two lines at the foot | **Which agent can continue here: n of m ›** (grid of harnesses and computers, **Check again**, instruction files and skills) and **How much they read ›** (**Change window or budget…**) |
+
+Before the first save the page shows three steps (connect a harness, give it this project's instructions, let it save once).
 
 Reason words, a closed list: Not connected · Lost its connection · No skills · 1 of 2 skills · No instructions · Instructions old · Saves under another name · No save yet. A word with a fix is itself the press, drawn as the amber action chip ("◆ Connect ›", "◆ Set folder ›"; 4.21.0), and opens Setup at that step for that one harness; no separate Fix in Setup button stands beside it. When the fix is a skills folder or an instruction file, the chip is on that row of Instructions and skills only, and the harness says why with a plain ◆ word. A project whose folder is not set is a quiet grey line with its one door, not a need and not counted. When nothing needs you, Copy “continue” prompt is the page's one primary button.
 
 The app cannot see another computer's setup, only what it saved. The meaning of each state is in the user guide file. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows
 
-Notices above the latest handoff, never folded (a healthy save shows none):
+Notices on the project's page, never folded (a healthy save shows none):
 
 | Notice | Means |
 |---|---|
@@ -551,7 +556,7 @@ Notices above the latest handoff, never folded (a healthy save shows none):
 | ‹computer› saved after this computer. | Back up now before you continue |
 | An agent saved here since you opened this page. | Press Reload |
 
-The page is read-only apart from the brief and foundations: a browser write into a handoff would make the app a second writer. (Pro) A domain's **Pages** tab has a **Wiki · Foundations · All** lens listing each project's brief, latest handoffs and foundations, opened in the same reader as a wiki page.
+The page is read-only apart from the brief and foundations: a browser write into a handoff would make the app a second writer. A domain's **Pages** tab, as **Table**, has a **Wiki · Foundations · All** lens listing each project's brief, latest handoffs and foundations, opened in the same reader as a wiki page.
 
 ## Does carrying state actually change the answers?
 
@@ -591,7 +596,7 @@ The index cap limits listing, not reach: a work-stream beyond the newest 60 stil
 
 - **One computer shows up as two.** A git checkout and the installed app run on one computer, or a client still runs an old copy. Restart the client. Both folders stay readable by name; nothing is merged or deleted.
 - **A work-stream I know exists is not in the list.** Its folder name is not safe (a space, an accented character, a leading underscore). The reply names the fix: rename it.
-- **I want the other computer's copy.** Pass its folder name as the computer argument, or open that save on the Handoffs tab.
+- **I want the other computer's copy.** Pass its folder name as the computer argument, or open that save in **Every save ›**.
 - **A backup removed something.** The commit may still be on disk after a reset; a git client can find it (reflog).
 
 Full technical account: https://github.com/talirezun/the-curator/blob/main/docs/working-state.md

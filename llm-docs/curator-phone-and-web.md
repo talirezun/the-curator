@@ -151,7 +151,7 @@ Open Setup → **Claude & ChatGPT** (the last row of the **Agents** block) again
 - One line: "Your server answers · as of backup 18:49 · last asked 2 min ago". Your server keeps which app signed in and when, and when it was last asked, never the question.
 - One list: **Address** with **Copy**; **Apps** ("Claude signed in · ChatGPT not added") with **Add an app**; **Reads** (the domains) with **Change**.
 - One row of buttons: **Show a code**, **Sign out every app**, **Remove…**. Sign out signs every app out at once; use it if a phone is lost.
-- Pro adds one line: the server's name on Cloudflare, its version, when it was sent, the domains it reads.
+- The fold **Technical details** has one line: the server's name on Cloudflare, its version, when it was sent, the domains it reads.
 
 ## How do I change which domains my phone reads?
 
@@ -183,7 +183,7 @@ If it says "Some parts could not be removed yet", press **Remove again** with a 
 
 ## Does it work on my other computers too?
 
-Its settings travel with Backup (from 4.22.0 a change in Setup is sent at once). Every computer with The Curator 4.21.0 or later sends a fresh index after its own backups, and Home's map shows Claude & ChatGPT there too. Pairing codes and sign-out work on the computer that set it up (or the one that last pressed **Update**). A computer on an older Curator cannot update the index.
+Its settings travel with Backup (from 4.22.0 a change in Setup is sent at once). Every computer with The Curator 4.21.0 or later sends a fresh index after its own backups, and Setup shows Claude & ChatGPT there too. Pairing codes and sign-out work on the computer that set it up (or the one that last pressed **Update**). A computer on an older Curator cannot update the index.
 
 ## What does it not do yet?
 
