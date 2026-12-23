@@ -1335,11 +1335,11 @@ function panelAdminStep1() {
       repoWhy.panel +
       '<a href="https://github.com/new" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn">' + icon('plus', 14) + ' Open GitHub → create a new private repo</a>' +
       '<div class="sbw-field">' +
-        '<label class="sbw-label" for="sbw-admin-repo">Repository <span class="sbw-label-note">(owner/name)</span></label>' +
+        '<label class="sbw-label" for="sbw-admin-repo">Repository <span class="sbw-label-note">(paste its GitHub link)</span></label>' +
         '<input type="text" id="sbw-admin-repo" class="sbw-input mono" placeholder="your-org/cohort-brain" autocomplete="off" spellcheck="false">' +
       '</div>' +
       '<div class="sbw-field">' +
-        '<label class="sbw-label" for="sbw-admin-name">Brain name <span class="sbw-label-note">(a friendly label, not a URL)</span></label>' +
+        '<label class="sbw-label" for="sbw-admin-name">Name <span class="sbw-label-note">(what everyone will call it)</span></label>' +
         '<input type="text" id="sbw-admin-name" class="sbw-input" placeholder="Spring 2026 ML Group">' +
         // THE ONE LIVE LINE (D1): what the name becomes on every member's
         // computer, from mirrorSlugForName() — the function the save calls.
@@ -1361,15 +1361,15 @@ function panelAdminStep1() {
         '</div>' +
       '</div>' +
       '<div class="sbw-field">' +
-        '<label class="sbw-label">Data handling terms <span class="sbw-label-note">(can’t be changed after invites go out)</span></label>' +
+        '<label class="sbw-label">Who owns the pages <span class="sbw-label-note">(can’t be changed after invites go out)</span></label>' +
         '<div class="sbw-dht-options">' +
           '<label class="sbw-dht-card">' +
             '<input type="radio" name="sbw-admin-dht" value="contributor_retains" checked>' +
-            '<div class="sbw-dht-text"><strong>Contributor retains copyright</strong><span>For classes and research groups. Contributors keep copyright in their original wiki pages; the organisation owns the combined output.</span></div>' +
+            '<div class="sbw-dht-text"><strong>Each person keeps their own</strong><span>For classes and research groups. Everyone keeps the copyright in the pages they wrote; the organisation owns the combined wiki.</span></div>' +
           '</label>' +
           '<label class="sbw-dht-card">' +
             '<input type="radio" name="sbw-admin-dht" value="organisational">' +
-            '<div class="sbw-dht-text"><strong>Organisational (IP transfer)</strong><span>For enterprise deployments where employee contracts cover IP. Contributors assign copyright in contributed pages to the organisation at contribution time.</span></div>' +
+            '<div class="sbw-dht-text"><strong>The organisation</strong><span>For companies whose work contracts already say so. Whoever sends a page gives its copyright to the organisation at that moment.</span></div>' +
           '</label>' +
         '</div>' +
       '</div>' +
