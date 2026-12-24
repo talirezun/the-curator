@@ -9,7 +9,7 @@
  * The Mac glyph carries ONE bit:
  *
  *   idle    ○   an EMPTY ring — The Curator is running
- *   needs   ◉   the ring with a filled centre — something needs you
+ *   needs   ◉   the ring with a filled centre — something waits for you
  *
  * The v3.66.0 parity rule: no widget fact may exist on one platform and not
  * the other, and it must READ the same. So Windows draws the very same alpha

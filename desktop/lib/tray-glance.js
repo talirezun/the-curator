@@ -45,6 +45,21 @@ export function shorten(text, max) {
   return head ? head[0] : oneLine(s, max);
 }
 
+/** Windows cuts a tooltip here; the Mac would show more. */
+export const MAX_TIP_CHARS = 127;
+
+/**
+ * The icon: the ring alone, or with its dot, and the tooltip that says what lights it. The rule is the
+ * reading's (`waits`, src/public/next/shared/waits-for-you.js); the menu lists every need, quiet ones too.
+ */
+export function dotOf(reading, words) {
+  const waits = list(reading && reading.needs).filter((x) => x.waits === true);
+  if (!waits.length) return { state: 'idle', tip: 'The Curator' };
+  const tip = words.WIDGET_STATES.tipWaits, first = waits[0], more = waits.length - 1;
+  const what = [first.title, first.detail].filter(Boolean).join(': ');
+  return { state: 'needs', tip: tip(oneLine(what, MAX_TIP_CHARS - tip('', more).length), more) };
+}
+
 const list = (x) => (Array.isArray(x) ? x.filter((r) => r && typeof r === 'object') : []);
 const ms = (x) => { const t = Date.parse(x || ''); return Number.isFinite(t) ? t : -Infinity; };
 const newestFirst = (key) => (a, b) => ms(b[key]) - ms(a[key]);
@@ -53,7 +68,7 @@ const newestFirst = (key) => (a, b) => ms(b[key]) - ms(a[key]);
  * @param {object|null} reading  glance()'s answer; null or ok:false = not read
  * @param {{words: object, age: (iso: string) => (string|null), stale?: boolean, reading?: boolean}} o
  *   `stale` says when the reading was taken; `reading` a first one is on its way
- * @returns {{rows: object[], needsYou: boolean}}
+ * @returns {{rows: object[]}}
  */
 export function glanceRows(reading, o) {
   const { words, age } = o;
@@ -64,15 +79,15 @@ export function glanceRows(reading, o) {
   const row = (id, mark, label, detail, target) => rows.push({ kind: 'row', id: id + ':' + n++, mark, ...text(label, detail), target: target || HOME });
   const header = (label) => rows.push({ kind: 'header', label });
   const statement = (label, mark = null) => rows.push({ kind: 'statement', mark, ...text(label) });
-  const end = (needsYou) => {
+  const end = () => {
     if (o.stale && reading && reading.readAt) statement(S.readAgo(age(reading.keptFrom || reading.readAt)));
     else if (reading && reading.keptFrom) statement(S.partReadAgo(age(reading.keptFrom)));
     rows.push({ kind: 'separator' }, { kind: 'row', id: 'open', mark: null, label: W.open, detail: null, target: null }, { kind: 'quit', id: 'quit', label: W.quit });
-    return { rows, needsYou };
+    return { rows };
   };
   if (!reading || reading.ok !== true) {
     statement(o.reading ? S.reading : S.notRead);
-    return end(false);
+    return end();
   }
   const missing = list((reading.missing || []).map((name) => ({ name }))).map((x) => x.name);
 
@@ -113,7 +128,7 @@ export function glanceRows(reading, o) {
 
   // ── 3. Last heard from ───────────────────────────────────────────────────
   if (reading.alone !== true) heardRows({ reading, working, words, age, header, row });
-  return end(needs.length > 0);
+  return end();
 }
 
 /** One line for the connection, one for the people; nothing with one computer and no team. */

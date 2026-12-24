@@ -80,7 +80,7 @@ import {
   MIN_WIDTH, MIN_HEIGHT,
   sanitizeWindowState, serializeWindowState, readWindowState, writeWindowState,
 } from './lib/window-state.js';
-import { glanceRows } from './lib/tray-glance.js';
+import { dotOf, glanceRows } from './lib/tray-glance.js';
 import { createGlanceReader, createMenuOpener, tickBroughtNews } from './lib/tray-reader.js';
 import { placeScript } from './lib/tray-place.js';
 import { widgetMenuTemplate } from './lib/tray-menu.js';
@@ -1054,19 +1054,17 @@ function widgetRows(reading, { stale = false, reading: onItsWay = false } = {}) 
   return glanceRows(reading, { words: widgetSource.words, age: widgetSource.age, stale, reading: onItsWay }).rows;
 }
 
-/** The icon: the ring, with a dot while something needs you. Set again only when it changed. */
+/** The icon: the ring, with a dot while something waits for you (tray-glance.js dotOf). Set again only when it changed. */
 function paintTrayIcon() {
   if (!tray || tray.isDestroyed()) return;
-  const reading = glanceReader && glanceReader.last();
-  const needsYou = !!(reading && reading.needs && reading.needs.length);
+  const { state, tip } = dotOf(glanceReader && glanceReader.last(), widgetSource && widgetSource.words);
   const darkTaskbar = taskbarIsDark();
-  const state = needsYou ? 'needs' : 'idle';
   const key = trayIconKey(process.platform, state, darkTaskbar);
   if (key !== trayGlyph) {
     trayGlyph = key;
     tray.setImage(trayImage(state, darkTaskbar));
   }
-  tray.setToolTip(needsYou ? widgetSource.words.WIDGET_STATES.tipNeeds : 'The Curator');
+  tray.setToolTip(tip);
 }
 
 /** After every reading: the dot, and an open popover in place. */

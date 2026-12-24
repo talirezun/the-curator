@@ -76,7 +76,6 @@ section('§2 the cuts, and what is not known');
   const keptRows = say(rowsOf(reading({ keptFrom: ago(25), missing: ['tasks'] })));
   ok(keptRows.includes('|Some of this was read 25 min ago|') && keptRows[1].startsWith('need|'), '★ a need known earlier is still shown when its part could not be read, with the time', keptRows);
   ok(say(rowsOf({ ...one, readAt: ago(2), keptFrom: ago(25) }, { stale: true })).filter((x) => /read|Read /.test(x)).join() === '|Read 25 min ago|', 'one time line, the older one');
-  ok(G.glanceRows(one, { words, age }).needsYou === true && G.glanceRows(quiet, { words, age }).needsYou === false, 'the dot: something needs you, or not');
   ok(rowsOf(reading({ working: [work({ task: null })] }))[3].label === 'Claude Code · project ticket-search', 'no task: the project, introduced');
 }
 

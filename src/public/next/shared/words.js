@@ -851,7 +851,8 @@ export const WIDGET_STATES = Object.freeze({
   readAgo: (age) => 'Read ' + (age || 'earlier'),
   partReadAgo: (age) => 'Some of this was read ' + (age || 'earlier'),
   thisComputer: 'this computer',
-  tipNeeds: 'The Curator · something needs you',
+  /** What lights the dot, and how many more. */
+  tipWaits: (what, more) => 'The Curator · ' + what + (more > 0 ? ' · ' + more + ' more' : ''),
 });
 
 // ── Package K (v4.19.0, F24): what Curator skills an agent has here — ONE set of words for every screen ──

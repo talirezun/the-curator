@@ -27,6 +27,7 @@ import { leftModel } from '../public/next/views/setup/left.js';
 import * as SNOOZE from '../public/next/shared/needs-snooze-rule.js';
 import { arrivals } from '../public/next/shared/arrivals.js';
 import { fmtAge } from '../public/next/shared/format.js';
+import { waitsForYou } from '../public/next/shared/waits-for-you.js';
 
 export const WORKING_MS = 24 * 60 * 60 * 1000;
 export const NOW_MS = 10 * 60 * 1000;
@@ -107,9 +108,9 @@ function levelsOf(f) {
   for (const r of f.rows) if (r.kind !== 'tasks' && !active.some((x) => x.key === r.key)) active.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
   return HM.homeLevels(active, leftModel(f.overview, { plan: f.plan, settled: f.settled }));
 }
-/** Home's red and amber rows over the facts. Pure. */
+/** Home's red and amber rows over the facts; `waits`: does it light the icon's dot (shared/waits-for-you.js). Pure. */
 export function needsOf(f, levels = levelsOf(f)) {
-  return [...levels.red, ...levels.amber].map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.detail || '', ...(it.from ? { from: it.from } : {}), target: targetOf(it) }));
+  return [...levels.red, ...levels.amber].map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.detail || '', ...(it.from ? { from: it.from } : {}), waits: waitsForYou(it), target: targetOf(it) }));
 }
 
 /** Who works where: agents of this computer, the other computers, other people. Newest first. Pure. */

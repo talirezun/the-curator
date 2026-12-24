@@ -34,7 +34,7 @@
  * ── THE ONE BIT THE GLYPH CARRIES (v4.19.0) ────────────────────────────────
  *
  *   idle    ○   The Curator is running
- *   needs   ◉   something needs you
+ *   needs   ◉   something waits for you
  *
  * No number and no animation. The dot has no work of its own: it is set from
  * readings taken for another reason (lib/tray-reader.js).
@@ -157,7 +157,7 @@ export function glyphMatrix(size, state) {
   const c = size / 2;
   const outer = size * 0.42;          // ring outer radius
   const inner = size * 0.42 - size * 0.115;  // ring inner radius (thickness ~11.5%)
-  const dot = size * 0.19;            // filled centre, only when something needs you
+  const dot = size * 0.19;            // filled centre, only when something waits for you
   const filled = state === 'needs';
 
   const test = (x, y) => {
