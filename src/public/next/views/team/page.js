@@ -329,7 +329,7 @@ function peopleHtml(p, pro) {
     const body = rows.map((r) => '<tr class="tb-tr">' +
       '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
       '<td class="tb-td tb-num" data-label="Pages sent">' + fmtCount(r.pages) + '</td>' +
-      '<td class="tb-td" data-label="Share of pages sent">' + shareBar(r.share) + '</td>' +
+      '<td class="tb-td" data-label="Share of pages sent">' + shareBar(r.share) + (r.share === null ? '' : ' ' + r.share + '%') + '</td>' +
       '<td class="tb-td tb-num" data-label="Sends">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
       '<td class="tb-td" data-label="Last sent">' + esc(r.lastText) + '</td>' +
       '<td class="tb-td" data-label="First sent">' + esc(r.firstText) + '</td>' +
