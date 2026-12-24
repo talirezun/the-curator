@@ -58,7 +58,9 @@ export function lineOf(t, p, o) {
 
   if (t.state === 'merged') return at(3, 'done', (t.merge === 'you' && !p.team ? 'By you, ' : 'Merged ') + (age(t.since, now) || 'earlier') + '.');
   if (t.state === 'done') return at(3, 'done', 'Finished ' + (age(t.since, now) || 'earlier') + '.');
-  if (t.needsYou === 'blocked') return at(1, 'need', str(t.note) ? '“' + str(t.note) + '”' : 'It waits for your answer.', { act: { label: 'Answer', kind: 'task' } });
+  // Who asks is the server's answer (brain/task-asker.js), the same on Home and on the project's page.
+  const asker = t.asked ? (t.asked.by === 'planner' ? planner : agentAt(t.asked.name, t.asked.agent)) : null;
+  if (t.needsYou === 'blocked') return at(1, 'need', str(t.note) ? (asker && asker.name ? asker.name + ' asks: ' : '') + '“' + str(t.note) + '”' : 'It waits for your answer.', { act: { label: 'Answer', kind: 'task' } });
   if (t.needsYou === 'accept') {
     const check = t.state === 'in-review' || !!t.offeredReview;
     return at(check ? 2 : 0, 'need', check ? 'You are asked to check it.' : 'You are asked to build it.', { act: { label: 'Read and answer', kind: 'project' } });

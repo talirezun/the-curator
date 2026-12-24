@@ -1,4 +1,4 @@
-/* views/projects/all/all.css — ALL PROJECTS (v4.24.0; the owner's yes to control-room/, 2026-12-23). Owns `ap-`.
+/* views/projects/all/all.css — ALL PROJECTS (v4.24.0). Owns `ap-`.
    Movement is live-steps.css's own: its curve, its 0.8 s journey, its breath; transform and opacity only. An agent in use
    has a still ring that takes four breaths at each reading (wire.js breathe): no loop, so a page where nothing happens draws nothing. Widths follow the page's own box: Setup may stand beside it. */
 .ap-page { container-type: inline-size; min-width: 0; --ap-cols: minmax(0, 230px) minmax(0, 1fr) minmax(0, 236px); }

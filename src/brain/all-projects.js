@@ -78,7 +78,7 @@ export function planOf(domain, project, a) {
     agents: o.agents.map((x) => ({ agent: x.agent, name: x.name, harness: x.harness, computer: x.computer, here: x.here, lastSaved: x.lastSaved, ...(x.names ? { names: x.names } : {}) })),
     tasks: a.tasks.map((t) => ({
       id: t.id, title: t.title, state: t.state, needsYou: t.needsYou, by: t.by, byAgent: t.byAgent, review: t.review, reviewAgent: t.reviewAgent,
-      merge: t.merge, pr: t.pr, after: t.after, note: t.reportNote || t.note, since: t.since, source: t.source, done: t.done === true,
+      merge: t.merge, pr: t.pr, after: t.after, note: (t.asked && t.asked.text) || t.reportNote || t.note, ...(t.asked ? { asked: { by: t.asked.by, agent: t.asked.agent, name: t.asked.name } } : {}), since: t.since, source: t.source, done: t.done === true,
       reviewed: t.reviewed ? { result: t.reviewed.result, outdated: t.reviewed.outdated } : null, github: t.github ? { state: t.github.state } : null,
       ...(a.team ? { person: t.person, offeredTo: t.offeredTo, offeredReview: t.offeredReview, reviewPerson: t.reviewPerson, declinedBy: t.declinedBy, waitsFor: t.waitsFor } : {}),
     })),

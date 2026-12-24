@@ -423,7 +423,7 @@ export function taskNeedRows(rows) {
       key: 'tasks:' + domain + '/' + project, brain: 'agents', cls: 'tasks', level: 'amber',
       title: HOME_WORDS.needsProject(project), short: project, detail, ...(asks.length ? { question: true } : {}),
       // v4.23.0: the same question in its parts, for a row that shows it large; `also` = what else waits there.
-      ...(asks.length && str(asks[0].question) ? { ask: { id: asks[0].id, q: cutQuestion(asks[0].question), also: words.slice(1, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : '') } } : {}),
+      ...(asks.length && str(asks[0].question) ? { ask: { id: asks[0].id, q: cutQuestion(asks[0].question), also: words.slice(1, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : ''), ...(asks[0].asker && str(asks[0].asker.label) ? { asker: asks[0].asker } : {}) } } : {}),
       fix: { kind: 'tasks', label: REVIEW, target: { domain, project, task } },
     });
   }
@@ -835,7 +835,7 @@ export function taskLineOf(t) {
     // A reviewer's line reads "reviewing ‹title›" only when the server says it reviews it.
     verb: t.as === 'review' && t.state === 'in-review' ? 'reviewing' : '',
     // v4.19.0: in a Team project somebody else plans (`from` = whose words the task is), so its question is theirs.
-    word: t.state === 'blocked' && !t.from ? word + ' · ' + ASKS_YOU : word, project: str(t.project) };
+    word: t.state === 'blocked' && !t.from && t.asks !== 'planner' ? word + ' · ' + ASKS_YOU : word, project: str(t.project) };
 }
 
 const numberWord = (n) => (n >= 0 && n <= 10 ? NUMBER_WORDS[n] : fmtCount(n));
@@ -887,6 +887,9 @@ export function agentsOnProject(m, project) {
 export function askerOf(row, m) {
   const t = row && row.fix && row.fix.target ? row.fix.target : {};
   const on = (r, where) => (r.task && r.task.id === row.ask.id && r.task.project === t.project ? { label: r.label, mono: r.mono, title: r.task.title, where } : null);
+  // The server knows whose report or plan asks; presence only says who is on the task (the last resort).
+  const a = row && row.ask && row.ask.asker;
+  if (a) return { label: a.label, mono: monogram(a.id, a.label), title: str(a.title), where: str(a.where) };
   if (!m || !row || !row.ask) return null;
   for (const r of m.chips) { const x = on(r, ''); if (x) return x; }
   for (const c of m.others.concat(m.people)) for (const r of c.saves) { const x = on(r, c.name); if (x) return x; }

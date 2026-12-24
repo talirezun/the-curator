@@ -30,7 +30,7 @@ export const AGENT_LINKS = Object.freeze({
 /**
  * THE SWITCH. Off: nobody has yet seen with their own eyes that Claude and Codex only TYPE the words (decision 11: Copy
  * where a link is unproven), so every agent is offered Copy and nothing here opens a program. The check by hand is in
- * the handoff (continue/REPORT.md, "BY HAND"); after it, true is the whole change. test-continue.js holds both positions.
+ * the handoff; after it, true is the whole change. test-continue.js holds both positions.
  */
 export const OPEN_WITH_WORDS = false;
 const own = (id) => (typeof id === 'string' && Object.hasOwn(AGENT_LINKS, id) ? AGENT_LINKS[id] : null);

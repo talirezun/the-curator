@@ -107,7 +107,7 @@ try {
   ok(!L['T-007'] && m.plans[0].total === 7, 'a canceled task has no line and is not counted');
   const amber = m.plans[0].all.filter((l) => l.tok === 'need').map((l) => l.id).join();
   ok(amber === d.plans[0].tasks.filter((t) => t.needsYou).map((t) => t.id).join() && m.needs.n === 2, 'amber is exactly what the server says needs you', amber);
-  ok(L['T-001'].say === '“May I test on Thursday?”' && L['T-003'].say === 'After T-001.', 'the question in the agent’s words; what a task comes after', [L['T-001'].say, L['T-003'].say]);
+  ok(/^Claude( app| Code)? asks: “May I test on Thursday\?”$/.test(L['T-001'].say) && L['T-003'].say === 'After T-001.', 'the question in the agent’s words; what a task comes after', [L['T-001'].say, L['T-003'].say]);
   ok(L['T-008'].copy && L['T-008'].say === 'Type “continue” in Antigravity on Travel MacBook.' && L['T-004'].copy && /#41 waits to be checked\. Type “continue” in Claude.* on Studio Mac\./.test(L['T-004'].say), 'who waits for whom, and what to do about it', [L['T-008'].say, L['T-004'].say]);
   ok(/^Claude/.test(L['T-002'].stops[1].name) && L['T-002'].stops[1].place === 'Studio Mac', 'a task under an old save name stands with its real agent', L['T-002'].stops[1]);
   ok(L['T-002'].say === 'Last heard of Claude 1 day ago.', 'and is heard of by that agent’s newest save, under whatever name', L['T-002'].say);
