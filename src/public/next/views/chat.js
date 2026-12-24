@@ -1249,7 +1249,7 @@ registerView('chat', {
     // repaint it may ask for is the list's own light one, when the LOCAL DAY
     // changes, so a conversation from before midnight leaves "Today".
     // Pro shows model, length and project in the box, the model and the time under every answer.
-    stopPro = onProChange(() => { if (isCurrentMount(mountToken)) { renderComposerPickers(); renderThreadOnly(mountToken); } });
+    stopPro = onProChange(() => { if (isCurrentMount(mountToken)) { renderComposerPickers(); renderThreadOnly(mountToken); renderSidebarConversationsOnly(mountToken); } });
     stopAgeTicker = subscribeAgeTicker({
       onDayChange: () => { if (isCurrentMount(mountToken)) renderSidebarConversationsOnly(mountToken); },
     });
@@ -3823,6 +3823,7 @@ function listCtx() {
     emptyExtraHtml: filterAskRowHtml(),
     now: Date.now(),
     tools: listToolsShown(),
+    pro: typeof isPro === 'function' && isPro(),
   };
 }
 
@@ -8283,7 +8284,7 @@ function renderThreadOnly(token, opts) {
     // read, the limits, the model, the time and the tokens are in that drawer.
     const meta = answerMetaHtml(m, eyebrowCtx, i);
     const mapOpts = typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null;
-    const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {});
+    const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {}, { kinds: typeof isPro === 'function' && isPro() });
     const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
     delete map.readList;
     const mapAvail = typeof state.mapAvailable === 'function' && state.mapAvailable();

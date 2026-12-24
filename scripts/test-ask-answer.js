@@ -128,6 +128,9 @@ section('§2 the cited pages: chips; stands alone; the panel\'s list; no path');
   const off = body({ layout: false });
   ok(!/stands alone/.test(off), 'map Off (no layout): nothing is claimed to stand alone (Q3)');
   ok(!/data-ans-map/.test(off), 'map Off: no "Show on the map"');
+  // v4.24.0 (row 15): Pro shows what each cited page is by the app's colour of its kind, with the word for a pointer and a screen reader.
+  const kinds = A.sourcesHtml(R.sources, [], { map: { kinds: true } });
+  ok((kinds.match(/kit-tag-dot-(entity|concept|summary)" title="\1"/g) || []).length === R.sources.filter((x) => /^(entity|concept|summary)$/.test(x.type)).length && /kit-tag-dot/.test(kinds) && !/kit-tag-dot/.test(A.sourcesHtml(R.sources, [], { map: {} })), '★ Pro: the colour of its kind on each cited page; Default without');
   const pin = A.sourcesHtml(R.sources, [], { map: { head: '18 selected · 8 quoted' } });
   ok(/answer-sources-head"><span class="answer-sources-words"><strong class="answer-sources-name">18 selected<\/strong> · 8 quoted/.test(pin), 'an answer from a selection keeps its line over the chips');
   const panel = A.sourcesHtml(R.sources, [], { map: { panel: true, unlinked: LAYOUT_UNLINKED, info: '<span class="kit-tip">i</span>', readRow: AP.readRowHtml(AM.readRowModel(M, READ, 8), { index: 1 }), headEnd: '<button type="button" class="btn" data-kit-btn="quiet">Hide list</button>', foot: '<span>Cost <span data-never-pro>$0.0048</span></span>' } });

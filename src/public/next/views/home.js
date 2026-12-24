@@ -24,7 +24,7 @@
 
 import {
   registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
-  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestChatScope, requestSettingsSection, setHomeNeedsCount, reportAsyncMountFailure,
+  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, HEALTH_FOLD, requestChatScope, requestSettingsSection, setHomeNeedsCount, reportAsyncMountFailure,
 } from '../app.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import * as HM from './home/model.js';
@@ -412,9 +412,13 @@ let presenceTimer = null;
 async function rereadPresence(token) {
   if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
   const p = await getJson('/api/presence').catch(() => null);
+  // v4.24.0: a save (made here or come in) may hold an agent's question: then what waits for the person is read again too, or
+  // Home stayed silent while All projects and the project said "waits for your answer". Nothing saved: not asked.
+  const rows = p && p.ok === true && homeCache && HM.savesMark(p) !== HM.savesMark(homeCache.presence)
+    ? await getJson('/api/needs').then((j) => (Array.isArray(j.rows) ? j.rows.filter(Boolean) : null)).catch(() => null) : null;
   if (!homeCache || !isCurrentMount(token)) return;
-  const missing = homeCache.missing.filter((part) => part !== 'presence').concat(HM.presenceRead(p) ? [] : ['presence']);
-  homeCache = HM.keepKnown({ ...homeCache, presence: p && p.ok === true ? p : null, missing }, homeCache);
+  const missing = homeCache.missing.filter((part) => part !== 'presence' && !(rows && part === 'tasks')).concat(HM.presenceRead(p) ? [] : ['presence']);
+  homeCache = HM.keepKnown({ ...homeCache, presence: p && p.ok === true ? p : null, ...(rows ? { taskNeeds: rows } : {}), missing }, homeCache);
   paintBadge(homeCache);
   paint(token);
 }
@@ -564,7 +568,7 @@ function onAct(token, el) {
   const act = el.getAttribute('data-hm-act');
   switch (act) {
     case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
-    case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
+    case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); requestDomainFold(HEALTH_FOLD); navigate('domains'); return;
     case 'open': openProject({ domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project'), task: el.getAttribute('data-hm-task') }); return;
     // v4.18.0 (contract §6): Review… opens the project's Tasks tab (id `now`), its Needs you in view, at the task.
     case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',

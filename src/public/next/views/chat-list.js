@@ -193,7 +193,8 @@ export function conversationRowHtml(c, ctx) {
     markHtml: answering
       ? '<span class="chat-conv-answering" role="status"><span class="chat-conv-answering-dot" aria-hidden="true"></span>answering</span>'
       : '',
-    event: matched,
+    // Pro (v4.24.0, back from v4.22.0): one quiet line, the domain in words and the age, because "Earlier" covers months.
+    event: x.pro === true ? [domainName(x.domains, domain), ageText, matched].filter(Boolean).join(' · ') : matched,
     badgesHtml: '<span class="visually-hidden">' + escapeHtml(said) + (t.iso ? ' (' + (t.lastUse ? 'last message ' : 'started ') + exactStamp(t.iso) + ')' : '') + '</span>',
     active,
     ariaCurrent: active,

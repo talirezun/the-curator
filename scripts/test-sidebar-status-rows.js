@@ -693,7 +693,7 @@ section('§8  The Domains KNOWLEDGE row, rendered');
   // view no longer produces.
   // `domainDotClass` LEFT THIS LIST in v3.65.1 — views/domains.js no longer
   // defines it; the kit's `identityDotClass` is injected below instead.
-  const NEED = ['renderSidebar', 'knowledgeFolderBtn', 'domainHealthBadgeHtml'];
+  const NEED = ['renderSidebar', 'domainLastWritten', 'knowledgeFolderBtn', 'domainHealthBadgeHtml'];
   const bodies = {};
   let fatal = false;
   for (const n of NEED) {
@@ -709,6 +709,8 @@ section('§8  The Domains KNOWLEDGE row, rendered');
   const PREAMBLE = `
 let captured = '';
 let state = null;
+let pro = false;
+function isPro() { return pro; }
 function setSidebar(html) { captured = html; }
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -734,7 +736,7 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
   const make = new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph',
     'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge', 'sidebarFigure', 'markerShape',
     PREAMBLE + NEED.map((n) => bodies[n]).join('\n\n') +
-    '\nreturn { run: (s) => { state = s; renderSidebar(2); return captured; } };');
+    '\nreturn { run: (s, p) => { state = s; pro = p === true; renderSidebar(2); return captured; } };');
   const api = make(formatDayAge, freshnessDotHtml, clockGlyph,
     renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure, markerShape);
 
@@ -750,7 +752,7 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
       '-' + String(d.getDate()).padStart(2, '0');
   };
 
-  const html = api.run({
+  const world = {
     loaded: true, loadError: null, activeSlug: 'articles',
     readonlySet: new Set(), healthSummary: { articles: 4 },
     domains: [
@@ -761,7 +763,8 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
       { slug: 'fresh', displayName: 'Brand New', pageCount: 0, lastIngestDate: null,
         lastIngestKind: null, lastIngestTitle: null, identitySlot: 3 },
     ],
-  });
+  };
+  const html = api.run(world);
   ok(html.length > 0, 'CONTROL — renderSidebar produced markup');
 
   const rowOf = (slug) => {
@@ -782,7 +785,11 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
       `…and the relative age "${formatDayAge(date, Date.now())}" in visible text`);
   }
   ok(rowOf('articles').includes('3,421 pages'), 'the key figure is unchanged and still locale-grouped');
-  ok(!/cur-sb-event|dm-row-event/.test(html) && !/fresh<\/b>|Pricing thread/.test(html), '★ v4.23.0: no last-event line on a row (Add › Added recently says it)');
+  ok(!/cur-sb-event|dm-row-event/.test(html) && !/fresh<\/b>|Pricing thread/.test(html), '★ v4.23.0: no last-event line on a row (Default; Add › Added recently says it)');
+  // v4.24.0 (what v4.23.0 lost, row 10): Pro says what was written last in each domain, its title alone, as text.
+  const inPro = api.run(world, true);
+  ok((inPro.match(/cur-sb-event/g) || []).length === 2 && /A &lt;b&gt;fresh&lt;\/b&gt; source/.test(inPro) && /Pricing thread/.test(inPro) && !/Last write|Added ·|Saved to wiki/.test(inPro),
+    '★ Pro: what was written last, one quiet line per domain; none where nothing was', inPro.slice(0, 900));
   ok(rowOf('fresh').includes('nothing written yet'),
     'a brand-new domain reads "nothing written yet"');
   ok(rowOf('articles').includes('(' + today + ')') && rowOf('articles').includes('visually-hidden'),

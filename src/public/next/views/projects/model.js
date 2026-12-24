@@ -2659,6 +2659,9 @@ export function harnessGrid(data, o = {}) {
     } else {
       here = { kind: st.kind, text: st.word || kindWord(st.kind, true), quiet, live, tip: st.tip || null };
     }
+    // v4.24.0, for Pro's table (v4.22.0's words): whether it reaches The Curator here, and what a set-up agent can do, in use or not.
+    here.connected = harnessRow(t, data, o).connected === true;
+    here.fact = st.kind === 'ready' || st.start === true ? { kind: st.kind, text: st.word } : null;
     here.door = fixLivesOnThing(t, data) ? null : harnessDoor(t, data, st);
     const cells = { here };
     const oc = otherComputersOf(t, data);

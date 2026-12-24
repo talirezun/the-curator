@@ -136,12 +136,30 @@ const pageOf = (m, x) => PG.projectPage({ title: 'p', domain: 'work', project: '
   const need = { id: 'x', tool: 'antigravity', icon: 'harness', reason: 'Antigravity has no skills', fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{"a":1}' } } };
   const over = { id: 'kit:over', icon: 'clock', reason: 'The start does not fit', fix: { label: 'Change window or budget', attrs: { 'data-prj-act': 'budget-open' } } };
   ok(/Antigravity has no skills/.test(pageOf({ needs: [need] }, input({ agents: { state: 'loading' } }))), '★ an agent’s need is said in words until the table that shows it is there');
+  { const g = structuredClone(input().agents); const r0 = g.grid.rows[0]; r0.cells.here = { ...r0.cells.here, kind: 'needs-you', text: 'No skills', fact: null }; const mine = { ...need, tool: r0.id };
+    const h = pageOf({ tasks, panel: { resp: r, now: NOW }, needs: [mine] }, input({ agents: g })); const tabNeeds = PJ.tabItems({ tasks, needs: [mine], red: [] }, input({ agents: g })).map((t) => t.need);
+    ok(/Antigravity has no skills/.test(h) && tabNeeds[1] >= 1 && tabNeeds[0] === tasks.needs.length, '★ with a plan: an agent’s need stands on the first tab in words and is counted once, on the tab Agents', tabNeeds); }
+  ok(/work\/state\/p\/ · plain markdown/.test(pageOf({}, input({ tab: 'read' }))) && /<code>work\/state\/ · plain/.test(pageOf({ project: 'work' }, input())), '★ at the foot of each tab: the folder of the files');
   const red = { id: 'red', reason: 'Codex can’t work', fix: { label: 'Fix in Setup', attrs: { 'data-setup-door': '{"b":1}' } } };
   ok(['now', 'agents', 'read'].every((tab) => /Codex can’t work/.test(pageOf({ red: [red] }, input({ tab })))), '★ an agent that can’t work is said over the tabs, on each of them');
   ok(/The start does not fit/.test(pageOf({ needs: [over] }, input({ tab: 'read' }))) && /kit-count-need|◆|is-need|kit-tab-need/.test(pageOf({ needs: [over] }, input())), 'a need of another tab: its number stands on that tab');
   ok(/Three steps/.test(pageOf({ last: null, rail: { steps: [], actions: [] } }, input({ time: null }))), 'before the first save: the three steps');
   const def = PG.projectPage({ title: 'p', domain: 'work', project: 'p', sentence: 's', menuHtml: '', red: [], needs: [], last, foot: { canContinue: 'c', howMuch: 'h' } });
   ok(!/role="tab"|pp-/.test(def) && /prj-last-title">Offline queue merged</.test(def), '★ Default keeps its one page, now with the handoff’s headline');
+}
+
+section('§5b an agent that is connected and only has to start');
+{
+  // Seen on the real data: Codex, connected and used on another project, stood as "Not connected", "say continue in it" and "Set up later" in one row.
+  const AT = await import(V + 'pictures/agents-tab.js');
+  const idle = structuredClone(data); const t = idle.tools.find((x) => M.harnessState(x, idle, {}).kind === 'ready'); t.use = { ...t.use, inUse: false, inUseNow: false };
+  const draw = (x, change) => { const g = M.harnessGrid(x, { machineWord: 'Mac', pro: true }); const r = g.rows.find((y) => y.id === t.id); if (change) change(r.cells.here); const h = AT.agentsTabHtml({ grid: g, files: [], skills: [] }); const at = h.indexOf('data-harness="' + t.id); return { r, row: h.slice(at, h.indexOf('</tr>', at)), can: AT.agentsState({ grid: g }).can.some((y) => y.id === t.id) }; };
+  const a = draw(idle);
+  ok(/>Connected</.test(a.row) && /Can continue/.test(a.row) && !/Set up later|Not connected/.test(a.row) && a.can, '★ connected and proven here, not in use on this project: it can continue, and is counted', words(a.row));
+  const b = draw(idle, (h) => { h.fact = { kind: 'off', text: 'Ready to start' }; });
+  ok(/Ready to start/.test(b.row) && !b.can, 'one that only has to start says so, and is not counted', words(b.row));
+  const c = draw(idle, (h) => { h.connected = false; h.fact = null; });
+  ok(/>Not connected</.test(c.row) && /Set up later/.test(c.row), 'one that is not connected still says so', words(c.row));
 }
 
 section('§6 hostile');
@@ -159,6 +177,8 @@ section('§6 hostile');
   ok(opens.size >= 5 && opens.has('older') && !deaf.length, '★ every press that opens a panel has one that answers', { opens: [...opens], deaf });
   const one = pageOf({}, input({})).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   ok(/\b1 agent needs you/.test(one) && !/\b1 \w+s need you/.test(one), 'one need is said in the singular', one.slice(0, 400));
+  const { count } = await import('../src/public/next/shared/labels.js');
+  ok(/ needs you</.test(count(1, { need: true })) && / need you</.test(count(2, { need: true })), 'so does the number beside a heading');
 }
 
 section('§6 what is new comes in softly, once');

@@ -310,6 +310,9 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   ok(/Updated 1 day ago/.test(A.sw), '"Updated 1 day ago", never "In sync"');
   // v4.11.2 (gate F3, owner): "Pages sent" and "Share of pages sent", the same words in both modes.
   ok(/Who wrote it/.test(A.sw) && /River/.test(A.sw) && /48 pages sent · 40%/.test(A.sw) && /Pages sent · Share of pages sent/.test(A.sw), '"Who wrote it": people who sent, each with their pages sent and share of pages sent (Simple)');
+  // v4.24.0 (what v4.23.0 lost, row 25): Pro has the people as a table, so that they can be compared; each row still opens its person.
+  { const heads = [...A.pro.matchAll(/<th scope="col"[^>]*>(?:<span class="visually-hidden">)?([^<]+)/g)].map((m) => m[1].trim()); const rows = (A.pro.match(/data-tb-act="person"/g) || []).length;
+    ok(['Pages sent', 'Share of pages sent', 'Sends', 'Last sent', 'First sent'].every((x) => heads.includes(x)) && rows > 1 && rows === (A.simple.match(/data-tb-act="person"/g) || []).length && !/tb-people-table/.test(A.simple), '★ Pro: people as a table with Sends and First sent; Default keeps the list', { heads, rows }); }
   ok(/As of/.test(A.sw), 'the cached people are dated ("As of …")');
   ok(/As of [^.]*Check again/.test(A.sw) && !/Read again|Refresh/.test(A.sw + A.pw), 'V-8 (a): the re-read beside "As of" is "Check again" (shared/verbs.js), never "Read again" or "Refresh", both modes');
   ok(/This connection/.test(A.sw) && !/Leave/.test(A.sw), 'This connection is a row; Leave is not on the page (it is in the drawer)');

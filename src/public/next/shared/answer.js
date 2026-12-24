@@ -268,6 +268,7 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 //     unlinked   a Set of paths: "◌ stands alone" (a layout only; with the map
 //                Off there is none and nothing is claimed)
 //     outside    a Map path → words (CN-24.11), on the page
+//     kinds      true (Pro, v4.24.0): the colour of what each page is (person or thing, idea, source) before its title
 //     numClass   the domain's identity class for each number
 //     foldAfter  CN-20: pages after this many go in ONE "and N more" fold
 //     fold       the caller's kit fold renderer (keeps its open state)
@@ -330,6 +331,7 @@ export function sourcesHtml(sources, mentions, opts) {
     const note = notes[k];
     return { n, html: '<span class="answer-src-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
       '<span class="visually-hidden">Source ' + n + ': </span>' +
+      (map.kinds === true && type !== 'other' ? '<span class="kit-tag-dot kit-tag-dot-' + type + '" title="' + TYPE_WORD[type] + '" aria-hidden="true"></span>' : '') +
       '<span class="answer-src-title">' + escHtml(s.title) + '</span>' +
       '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page' +
         note.map((x) => ', ' + escHtml(x.text)).join('') + '</span>' +

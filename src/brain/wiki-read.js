@@ -344,6 +344,9 @@ export function parseFrontmatter(content) {
   return { frontmatter: fm, body };
 }
 
+/** A heading as a title: a link in it is shown by its words ("[[data|Data]] Integrity" read as markup in the list of pages). */
+const plainTitle = (t) => t.replace(/\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g, '$1').trim();
+
 /**
  * Derive a page's display title: an explicit frontmatter `title` (not part
  * of the Curator's normal write path, but harmless to honour if present),
@@ -356,7 +359,7 @@ export function deriveTitle(frontmatter, body, slug) {
     return frontmatter.title.trim();
   }
   const m = body.match(/^#\s+(.+?)\s*$/m);
-  if (m) return m[1].trim();
+  if (m) return plainTitle(m[1]);
   return slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
@@ -949,7 +952,7 @@ function titleFromHead(head, truncated) {
     return frontmatter.title.trim();
   }
   const m = body.match(/^#\s+(.+?)\s*$/m);
-  if (m) return m[1].trim();
+  if (m) return plainTitle(m[1]);
   return truncated ? null : '';
 }
 

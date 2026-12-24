@@ -283,6 +283,10 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   const doors = (h) => [...h.matchAll(/<button[^>]*data-setup-door="([^"]*)"/g)].map((x) => JSON.parse(x[1].replace(/&quot;/g, '"')));
   const nodeOf = (h, name) => nodes(h).find((n) => n.includes('>' + name + '</strong>')) || '';
 
+  // v4.24.0: used here before is "used earlier"; "Set up later" stays for one never used (the map called the same agent connected).
+  { const m = HM.whoModel({ ...base, lane: OFF, hereIdle: [{ id: 'opencode', label: 'OpenCode', state: 'set-up-later', lastUsedAt: ago(30000) }, { id: 'cursor', label: 'Cursor', state: 'set-up-later', lastUsedAt: null }] }, { now: N });
+    ok(/^\+1 more, used earlier · OpenCode$/.test(m.moreLine) && /Set up later here: Cursor$/.test(m.idleLine), '★ an agent used here before is not "Set up later"', [m.moreLine, m.idleLine]); }
+
   // The one door: Backup connected, another computer known, the lane off.
   const h0 = draw({ ...base, lane: OFF });
   ok(doors(h0).length === 1 && JSON.stringify(doors(h0)[0]) === JSON.stringify({ section: 'backup', item: 'backup', flow: 'lane' }) && text(h0).includes('handoffs travel only when you back up ' + W.HOME_WORDS.door), '★ off: the node says why, and holds the one door to the lane’s card in Setup', text(h0));

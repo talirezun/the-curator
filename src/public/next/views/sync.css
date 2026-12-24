@@ -343,21 +343,24 @@
 .syn-out.is-dim::before { border-top-style: dotted; border-color: var(--st-off); }
 
 @container (min-width: 720px) {
-  .syn-map { grid-template-columns: minmax(180px, 1fr) minmax(170px, 1.1fr) 150px minmax(334px, 1.9fr); }
+  .syn-map { grid-template-columns: minmax(140px, 1fr) minmax(120px, 1.1fr) minmax(110px, 150px) minmax(320px, 1.9fr); }
   .syn-map.is-two { grid-template-columns: 240px minmax(200px, 1fr) 240px; }
   .syn-map .kl-place { min-height: 150px; }
   .syn-num { left: 6px; right: 6px; top: auto; text-align: center; transform: none; }
   .syn-num.is-up { right: 6px; bottom: calc(50% + 20px); text-align: center; }
   .syn-num.is-down { left: 6px; top: calc(50% + 20px); }
   .syn-outs { padding: 0 0 0 84px; align-content: center; }
-  .syn-out { grid-template-columns: 26px minmax(0, 1fr) auto; }
-  .syn-out-state { grid-column: 3; max-width: 140px; text-align: right; }
   .syn-out::before { width: 42px; }
   .syn-out::after { left: -43px; top: -5px; height: calc(100% + 10px); }
   .syn-out:first-child::after { top: 50%; height: calc(50% + 5px); }
   .syn-out:not(:first-child):last-child::after { height: calc(50% + 5px); }
   .syn-out:only-child::after { display: none; }
   .syn-map:not(.is-two) > .kl-place:last-of-type::after { content: ""; position: absolute; left: 100%; top: 50%; width: 43px; border-top: 2px solid var(--border-strong); }
+}
+/* Its state beside its name only where both have room; before that, under it (a name broke letter by letter at 900 px). */
+@container (min-width: 860px) {
+  .syn-out { grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .syn-out-state { grid-column: 3; max-width: 140px; text-align: right; }
 }
 .syn-head #syn-live { margin-bottom: 0; }
 /* Under the line's words: the support line, the counted seconds, the button. */

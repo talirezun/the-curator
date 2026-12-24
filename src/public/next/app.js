@@ -3646,6 +3646,8 @@ let _pendingDomainFoldRequest = null;
  * silently does nothing else.
  */
 export const ADD_SOURCES_FOLD = 'add-sources';
+/** A domain's Health: where Home's "3 choices wait in Health · Review…" lands (v4.24.0; it stopped at the pages before). */
+export const HEALTH_FOLD = 'health';
 
 /**
  * Ask the Domains view to OPEN one of its folds on its next mount.

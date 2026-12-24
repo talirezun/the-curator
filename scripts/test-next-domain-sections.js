@@ -1755,6 +1755,13 @@ function stage(sourcesOpen, sharedOpen, ids) {
     callOrFail('mountHostedSections with no consumer', () => {
       mountBox.mountHostedSections(1); return true;
     }) === true);
+  // v4.24.0: Home's "3 choices wait in Health · Review…" lands on Health, not on the pages.
+  mountBox.__setShell('HEALTH_FOLD', 'health');
+  mountBox.__setShell('consumeDomainFoldRequest', () => 'health');
+  stage(false, false);
+  mountBox.__reset();
+  mountBox.mountHostedSections(1);
+  eq('a request for Health lands on the Health tab', JSON.stringify(mountBox.__calls().landed), JSON.stringify([['tab', 'health']]));
   // AN UNKNOWN FOLD ID IS A SILENT NO-OP, not a guess at which fold was meant.
   mountBox.__setShell('consumeDomainFoldRequest', () => 'some-other-fold');
   stage(false, false);

@@ -51,6 +51,13 @@ const listed = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + '
 /** GET /api/presence answered, the fast lane's state with it: "Keep your computers in step" (laneNeedRows) comes from there. PURE. */
 export const presenceRead = (p) => !!p && p.ok === true && !(p.lane && p.lane.unread === true);
 
+/** When each agent here and on the other computers last saved, and its task's state: changed = something was saved or came in. PURE. */
+export function savesMark(p) {
+  const arr = (x) => (Array.isArray(x) ? x.filter(Boolean) : []);
+  const one = (x) => [x.at || x.lastSavedAt || '', x.agent || x.id || x.harnessId || '', x.task && x.task.id, x.task && x.task.state];
+  return p ? JSON.stringify([arr(p.here).concat(arr(p.hereIdle)).map(one), arr(p.others).map((c) => arr(c.saves).map(one))]) : '';
+}
+
 /**
  * A part that could not be read must not hide what an earlier reading knew (the widget's rule, desktop/lib/tray-reader.js
  * keepKnown): what it said stands, and unreadLine() says so. `next.missing` names the parts; a project whose own reading

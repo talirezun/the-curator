@@ -219,6 +219,7 @@ import { identitySlotClass } from '../shared/sidebar.js';
 // the model and writes the page's markup into the host element.
 import * as SBM from './shared-brain/model.js';
 import * as SBP from './shared-brain/page.js';
+import { isPro, onProChange } from '../shared/pro.js';
 import { notice } from '../shared/notice.js';
 import { statusChip } from '../shared/status.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
@@ -4660,7 +4661,7 @@ function teamBrainModel(conn) {
     flow: TM.flowModel(conn, { nameOf: teamName, otherNames: others, pages, empty: got.empty }),
     sendRow: sendRow && sendRow.need ? sendRow : null,
     rows,
-    people: peopleM,
+    people: peopleM, pro: typeof isPro === 'function' && isPro(),
     revokeHtml,
     connection: { stateHtml: tokenState, facts },
     noticesHtml: notices.join(''),
@@ -5086,6 +5087,10 @@ function teamRestoreFocus() {
   try { el.focus({ preventScroll: true }); } catch { try { el.focus(); } catch { /* not focusable */ } }
   // Kept (until the next press or its expiry): an action's later paints —
   // Sending… then its outcome — can replace the control focus went to.
+}
+
+if (typeof onProChange === 'function') {
+  onProChange(() => { if (!inSection() && viewMounted && isCurrentMount(myMountToken)) render(myMountToken); });
 }
 
 // v4.19.0: a Team project joined in Setup (the panel beside this page) while its

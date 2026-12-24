@@ -102,6 +102,9 @@ section('§1 — the row: the ONE sidebar component, a domain dot, the project m
 {
   const c = { id: 'u1', domain: 'projects', title: 'What did we decide?', messageCount: 8,
     createdAt: at(0, 13, 0), updatedAt: at(0, 14, 48), lastProject: 'curator' };
+  // v4.24.0 (what v4.23.0 lost, row 21): Pro says the domain and the age in one quiet line; Default keeps the title alone.
+  { const line = (o) => (/cur-sb-event"?[^>]*>([^<]*)/.exec(LIST.conversationRowHtml(c, ctx(o))) || [])[1] || '';
+    ok(/ago|now|yesterday|today/.test(line({ pro: true })) && / · /.test(line({ pro: true })) && !/message/.test(line({ pro: true })) && line({}) === '', '★ Pro: "Projects · 2 weeks ago" under each conversation', [line({ pro: true }), line({})]); }
   const html = LIST.conversationRowHtml(c, ctx());
   ok(html.startsWith('<div class="chat-conv-item"'), 'the item wraps the row and its action (a <button> cannot hold one)');
   ok(html.includes('<button type="button" class="cur-sb-row'), '★ the row IS renderSidebarRow\'s button');

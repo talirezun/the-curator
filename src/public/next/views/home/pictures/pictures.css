@@ -32,7 +32,7 @@
 .hm-map-slot:empty { display: none; }
 .hm-map-folder { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-inset); min-width: 0; cursor: pointer; }
 .hm-map-path { display: flex; gap: var(--space-2); align-items: center; color: var(--text-3); font: var(--text-xs)/1.2 var(--font-mono); min-width: 0; }
-.hm-map-path span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map-path span { min-width: 0; overflow-wrap: anywhere; }
 .hm-map-node { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); min-width: 0; transition: opacity var(--dur-mid) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
 .hm-map-node[role="link"] { cursor: pointer; }
 .hm-map-node[role="link"]:hover { border-color: var(--border-strong); }
@@ -49,7 +49,7 @@
 .hm-map-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .hm-map-title { color: var(--text); font-weight: var(--weight-semibold); line-height: 1.25; overflow-wrap: normal; word-break: normal; }
 .hm-map-node[data-off] .hm-map-title { color: var(--text-2); }
-.hm-map-sub { color: var(--text-3); font: var(--type-body-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-map-sub { color: var(--text-3); font: var(--type-body-sm); }
 .hm-map-mk { display: block; margin-top: 2px; }   /* the map's own place for a state (no kit- rule outside the kit) */
 .hm-map-go { flex: none; align-self: center; color: var(--text-3); opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .hm-map-node[role="link"]:hover .hm-map-go, .hm-map-node[role="link"]:focus-visible .hm-map-go, .hm-map-node.is-lit .hm-map-go { opacity: 1; }
@@ -84,7 +84,6 @@
 @container (max-width: 480px) {
   .hm-map-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "p1" "h" "m" "f" "p2" "b" "s" "p3" "c" "t" "k"; gap: var(--space-6); }
   .hm-map-folder { flex-direction: column; } .hm-map-folder .hm-map-node { flex: none; }
-  .hm-map-sub { white-space: normal; }
   .hm-map-place, .hm-map-node[data-off] { background: var(--surface); }
 }
 

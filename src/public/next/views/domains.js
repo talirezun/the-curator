@@ -291,6 +291,7 @@ import { wireRows, row as kitRow } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
 import { whileVisible } from '../shared/while-visible.js';
+import { isPro, onProChange } from '../shared/pro.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 
 // The icon set this view needs (activity, sparkles, chevron-right,
@@ -320,6 +321,12 @@ import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } fro
 // resolves no background; scripts/test-next-domain-dots.js reads the slots by
 // running identitySlotClass and the rules out of shared/sidebar.css, and
 // asserts the alias paints nothing.
+
+/** What was written last in a domain, one quiet line under its name in the list (Pro; v4.22.0's, back in v4.24.0 without
+ *  the verb, so that more of the title fits). '' when nothing was, or the log named nothing. */
+function domainLastWritten(d) {
+  return d && d.lastIngestDate && typeof d.lastIngestTitle === 'string' ? d.lastIngestTitle.trim() : '';
+}
 
 /**
  * ① Ingest's head reading and the OVERVIEW's SOURCES tile, from ONE place
@@ -1349,7 +1356,7 @@ function mountHostedSections(token) {
     if (asked && asked === (shell.ADD_SOURCES_FOLD || 'add-sources')) {
       // Phase 3: the Add TAB is selected and takes focus.
       switchDomainTab('add');
-    }
+    } else if (asked && asked === shell.HEALTH_FOLD) switchDomainTab('health');
   }
 
   // ── INGEST ────────────────────────────────────────────────────────────
@@ -3882,6 +3889,7 @@ function renderSidebar(token) {
       // scripts/test-next-title-affordances.js is ONE (the Flip button), and
       // this must not raise it.
       ageExact: d.lastIngestDate || '',
+      event: typeof isPro === 'function' && isPro() ? domainLastWritten(d) : '',
       active,
       data: { 'domain-slug': d.slug },
       // ── TWO BADGES WHOSE MEANING WAS HOVER-ONLY ───────────────────
@@ -10423,7 +10431,9 @@ registerView('domains', {
     // still catches ANY spot that pattern was missed). Everything else
     // (expandedGroups, dismissedRecords, the health report itself) is left
     // exactly as it was, matching this file's persist-across-mounts design.
+    const offPro = (typeof onProChange === 'function' ? onProChange : () => () => {})(() => { if (isCurrentMount(mountToken)) render(mountToken); });
     return () => {
+      offPro();
       if (typeof unsubscribeWriteGate === 'function') unsubscribeWriteGate();
       closeAllListboxes();
       if (renderDeferred) { clearTimeout(renderDeferred); renderDeferred = null; }
