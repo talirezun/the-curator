@@ -492,7 +492,7 @@ An add makes twenty calls or more. Changing the model in the middle would plan a
 | | How many | What that means |
 |---|---|---|
 | **Measured by us** | 14 in v4.19.0: 5 Gemini, 6 Claude, 3 through OpenRouter. The live list is in Settings | Nine runs each with the app's real instructions |
-| **Reachable through OpenRouter** | About 200, changing daily | Price and limits come from OpenRouter. Nobody has tested how well they do this job |
+| **Reachable through OpenRouter** | About 200, changing daily | Price and limits come from OpenRouter. Except for those in the table below, nobody has tested how well they do this job |
 | **Measured by you** | Any OpenRouter model | Your own evidence, marked as yours |
 
 **Not measured means not measured, not bad.** There is no "best" sort, on purpose: price, size, age and maker all pointed the wrong way in our tests. One model passed every formal check, was fast, and returned nothing usable in nine of nine runs. You can sort by cheapest, dearest, newest and largest context window, because those are facts.
