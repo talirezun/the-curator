@@ -18,6 +18,8 @@ Chapters 5c, 5d, 5e and 5f of the [user guide](user-guide.md). The newest is **5
 4. While changes wait, **Back up now** stands in the box **Your backup**, and you watch the backup run there.
 5. **Since you last looked** lists at most five lines of what changed. It is kept in this browser only.
 
+Home also lists what needs you: an agent's question (also one asked on another computer, a few seconds after it arrives) and a model that is gone or gets dearer (**Choose a model** / **Look at it**).
+
 Things move only while something really happens, and they stand still with "reduce motion". Details: [Pro](user-guide.md#7c-simple-and-pro).
 
 ### All projects
@@ -26,7 +28,7 @@ With Pro on, **Agents' brain** opens on **All projects**, the first entry. Each 
 
 ### A project in Pro: three tabs
 
-A project's page in Pro has three tabs, each saying its state under its name: **Handoffs** (with a plan, **Tasks and handoffs**), **Agents**, **What they read**. With Pro off it stays one page.
+A project's page in Pro has three tabs (the folder of its files stands at the foot), each saying its state under its name: **Handoffs** (with a plan, **Tasks and handoffs**), **Agents**, **What they read**. With Pro off it stays one page.
 
 ### Continue… instead of Copy "continue"
 
@@ -44,6 +46,12 @@ The Curator never sends anything and never starts an agent. Details: [continue](
 ### The first ten minutes, and a proof after connecting
 
 While your brain is new, **Home** walks you through your key, one article (with its price), its pages and your first question. After you connect an agent, **See that it works** gives you a sentence to paste and shows what The Curator saw: waiting, connected but nothing read yet, or just read your domain.
+
+### Also in Pro
+
+- **Your brain:** under each domain in the list, the source written last.
+- **Ask:** the colour of its kind on each cited page; the domain and age under each conversation (*Projects · 2 weeks ago*).
+- **Team's brain:** **Who wrote it** is a table with **Sends** and **First sent**.
 
 ### Settings and Setup
 

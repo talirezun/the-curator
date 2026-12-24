@@ -178,6 +178,8 @@ The words tell the agent which project, whose handoff and how old; that the last
 
 "‹agent› is at work here now" is allowed, but two agents writing in one folder can overwrite each other.
 
+*The Curator has no fresh answer from GitHub, so it does not know whether another computer saved a newer handoff.* Nothing is wrong with the text you copy. If you worked on another computer, press **Back up now** first.
+
 ### When a plan reaches its limit
 
 **Before it happens** (the agent still answers), say:

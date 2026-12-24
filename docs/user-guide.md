@@ -2043,7 +2043,7 @@ your knowledge folder · plain markdown, yours
 
 **Walk through it, step by step.**
 
-1. **Needs you comes first.** **An agent can't work** (red), then **Needs you** (amber). One row, one press. An agent's question stands there in its own words, with its project, its task and who asks; **Review…** opens the project at that task. **Not now · back in 3 days** puts an optional row aside.
+1. **Needs you comes first.** **An agent can't work** (red), then **Needs you** (amber). One row, one press. An agent's question stands there in its own words, with its project, its task and who asks; **Review…** opens the project at that task. It comes with the other computer's backup (or within a minute or so with **Keep your computers in step**), and Home shows it without a reload. A model in use that is gone or gets dearer is a row too: **Choose a model** or **Look at it** opens **Settings › AI model & keys**. **Not now · back in 3 days** puts an optional row aside.
 2. **Ask.** Choose the domain under the box, type your question, and press **Ask** (or **Cmd/Ctrl + Enter**). The price on the button is the price Ask shows. It starts a new conversation on [Ask](#9-ask-your-brain) in that domain and asks at once. If something came in between (the price moved, another answer is still coming, the domain is gone), your question waits in Ask's box and a line says why: press **Ask** there.
 3. **Add a source** opens the **Add** tab of the domain in the box. What you typed stays while you visit another page.
 4. **Carry on** takes you back where you were: the last **Conversation** (with the numbered pages its last answer quotes), the last **Project** (how much of its plan is done, and how many agents are at work; without a plan, when it was saved) and the last source **Added** (its pages by kind). Without projects you see your last two conversations.
@@ -2059,7 +2059,7 @@ Below the needs, the rules:
 | List | What is in it |
 |---|---|
 | **An agent can't work** (red) | Connecting an agent failed |
-| **Needs you** (amber) | What only you can do: a step in Setup, changes not sent yet, a task somebody asks you to accept, your merge, pages to send, a backup that failed or waits for 3 days, a save under another name |
+| **Needs you** (amber) | What only you can do: a step in Setup, changes not sent yet, a task somebody asks you to accept, an agent's question (also from another computer), your merge, pages to send, a backup that failed or waits for 3 days, a save under another name, a model in use that is gone or gets dearer |
 | **When you have time** (grey) | Updates that are available, choices in Health |
 
 - The number on **Home** in the rail counts the red and amber rows.
@@ -2119,7 +2119,9 @@ The Curator has **one switch, Pro**, on the rail above the sun and moon. It show
 |---|---|---|
 | **Home** | What needs you, a box to ask, Carry on ([§7d](#7d-home-and-teams-brain)) | All your agents: who is working where, the saves, how your knowledge moves |
 | **Agents' brain** | One page per project | [**All projects**](#all-projects-every-project-at-once) first, and each project in [three tabs](#a-project-in-pro-three-tabs) |
-| **Ask** | Model, length and project behind **Options** | Model, length and project in the question box; model and time under each answer; the running thoughts while you wait |
+| **Ask** | Model, length and project behind **Options** | Model, length and project in the question box; model and time under each answer; the running thoughts while you wait; the colour of its kind on each cited page; the domain and age under each conversation |
+| **Your brain** | The list of domains: name and age | A quiet line under each domain names the source written last |
+| **Team's brain** | **Who wrote it** is one row per person | **Who wrote it** is a table with **Sends** and **First sent** too |
 
 Nothing is locked behind Pro: a warning, a cost, a refusal, a question and the result of a press are there with it on and off. It is free and saved on this computer only.
 
@@ -2667,6 +2669,8 @@ The line under the box is there only when something is in the way: **Add an API 
 
 The list on the left shows titles; the dot is the domain's colour. **···** beside the search field filters the list to one domain, or lets you select several. An empty Ask offers an example: **Try: …** puts it into the box and sends nothing.
 
+With Pro on, each cited page's chip carries the colour of its kind (person or thing, idea, source), and each conversation in the list has a line such as *Projects · 2 weeks ago*.
+
 A question typed on **Home** starts a new conversation here and is asked at once, at the price Home showed. When something came in between, it waits in the box and the line under the box says why; press **Ask** to send it. A question from Home carries no project.
 
 ### Save to wiki
@@ -2814,7 +2818,7 @@ The sidebar with your conversations, the head with **Save ▾**, the conversatio
 
 #### One conversation list, across every domain
 
-Every conversation of every domain is in one list, newest first, under **Today**, **Yesterday**, **Previous 7 days** and **Earlier**. A row has the title, the domain's colour and name, and the age. A small hollow square with a name says which project the last answer used. Press a row to open it in its own domain.
+Every conversation of every domain is in one list, newest first, under **Today**, **Yesterday**, **Previous 7 days** and **Earlier**. A row has the title and the domain's colour; with Pro on a line under it names the domain and the age (*Projects · 2 weeks ago*). A small hollow square with a name says which project the last answer used. Press a row to open it in its own domain.
 
 <a id="the-one-row-action-rule"></a>
 > **Deleting a row** works the same in every list of the app: a plain grey bin that is always visible, then a question. Red appears only on the confirming button.

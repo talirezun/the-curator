@@ -360,7 +360,7 @@ credits, whatever the estimate. **Combine is free** (v4.22.0): it asks no AI.
 
 **Another group.** **Join a Shared Brain…** and **Start a new Shared Brain…** are reached from **Team's brain**.
 
-**The same page for everyone.** The Pro switch changes nothing here. Figures such as *Sends* and *First sent* stand in each person's panel. On a domain's **Shared Brain** tab, one line, *Who wrote it, the admin code and this connection are on the Shared Brain page. Open it ›*, leads to the page.
+**The same page for everyone, with one difference.** With **Pro** on, **Who wrote it** is a table that also shows **Sends** and **First sent**, so you can compare people; with Pro off those figures stand in each person's panel. On a domain's **Shared Brain** tab, one line, *Who wrote it, the admin code and this connection are on the Shared Brain page. Open it ›*, leads to the page.
 
 ### For members
 

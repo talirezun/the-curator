@@ -271,7 +271,7 @@ It worked: "‹project›’s folder is … The other copy stays where it is; yo
 3. **With whom?** An agent on this computer.
 4. **Copy for ‹agent›**, paste it into a new chat in the project's folder, and press Enter yourself. The Curator sends nothing and never starts an agent.
 
-The words say which project, whose handoff and how old; that the last agent may have stopped without warning; after another computer, to get the newest files first; and to save after each step. "‹computer› saved something newer. Back up now" means fetch first. "‹agent› is at work here now" is allowed, but two agents writing in one folder can overwrite each other.
+The words say which project, whose handoff and how old; that the last agent may have stopped without warning; after another computer, to get the newest files first; and to save after each step. "‹computer› saved something newer. Back up now" means fetch first. "The Curator has no fresh answer from GitHub…" means it cannot say whether another computer saved a newer handoff; the copied text is fine. "‹agent› is at work here now" is allowed, but two agents writing in one folder can overwrite each other.
 
 ## What is All projects?
 
@@ -354,7 +354,7 @@ Several projects at once: Setup → **What is left** has one request for all of 
 
 **"Another copy of ‹project› is on this computer"**: see "What does Another copy of my project mean?".
 
-**Home** lists everything that needs you, one row each. An optional row offers **Not now · back in 3 days**. **Settings → General → Run the check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
+**Home** lists everything that needs you, one row each, including an agent's question from another computer and a model that is gone or gets dearer (**Choose a model** / **Look at it**). An optional row offers **Not now · back in 3 days**. **Settings → General → Run the check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
 
 ## What do the states of an agent harness on a project mean?
 
@@ -433,7 +433,7 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 
 ## What is Pro mode? I can't find a control the guide describes
 
-**Pro** is one switch at the bottom of the rail. It shows how everything is connected and what is happening, in pictures you can press. Off (the default) the pages are calm. On: **Home** shows all your agents (next answers), **Agents' brain** opens on **All projects**, a project has three tabs, and in **Ask** the model, length and project stand in the question box, with the model and time under each answer and the running thoughts while you wait. A warning, a cost, a refusal and a result are there with Pro on and off. Free, saved on this computer. Rarer things are in closed folds or behind **›**. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
+**Pro** is one switch at the bottom of the rail. It shows how everything is connected and what is happening, in pictures you can press. Off (the default) the pages are calm. On: **Home** shows all your agents (next answers), **Agents' brain** opens on **All projects**, a project has three tabs, and in **Ask** the model, length and project stand in the question box, with the model and time under each answer and the running thoughts while you wait; the kind colour on each cited page and the domain and age under each conversation; in **Your brain** the source written last under each domain; in **Team's brain** **Who wrote it** is a table with **Sends** and **First sent**. A warning, a cost, a refusal and a result are there with Pro on and off. Free, saved on this computer. Rarer things are in closed folds or behind **›**. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
 
 ## What is on Home?
 
