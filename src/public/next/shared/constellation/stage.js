@@ -1188,7 +1188,9 @@ export async function mountStage(el, o) {
     const wide = galaxyPos(true);
     if (!d || !d.nodes || !(d.rw > 0)) return { pos: wide, target: new THREE.Vector3(0, 0, 0) };
     const target = new THREE.Vector3().fromArray(d.cw);
-    return { pos: target.clone().add(wide.clone().setLength(d.rw * 2.6)), target };
+    // seen from outside the brain, a little from above: the other domains stand behind it, never in front of it
+    const from = target.length() > d.rw * 0.2 ? target.clone().normalize().add(new THREE.Vector3(0, 0.35, 0)) : wide.clone();
+    return { pos: target.clone().add(from.setLength(d.rw * 2.6)), target };
   }
 
   // ── camera ─────────────────────────────────────────────────────────────
