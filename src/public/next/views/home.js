@@ -405,9 +405,13 @@ let presenceTimer = null;
 async function rereadPresence(token) {
   if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
   const p = await getJson('/api/presence').catch(() => null);
+  // v4.24.0: a save (made here or come in) may hold an agent's question: then what waits for the person is read again too, or
+  // Home stayed silent while All projects and the project said "waits for your answer". Nothing saved: not asked.
+  const rows = p && p.ok === true && homeCache && HM.savesMark(p) !== HM.savesMark(homeCache.presence)
+    ? await getJson('/api/needs').then((j) => (Array.isArray(j.rows) ? j.rows.filter(Boolean) : null)).catch(() => null) : null;
   if (!homeCache || !isCurrentMount(token)) return;
-  const missing = homeCache.missing.filter((part) => part !== 'presence').concat(HM.presenceRead(p) ? [] : ['presence']);
-  homeCache = HM.keepKnown({ ...homeCache, presence: p && p.ok === true ? p : null, missing }, homeCache);
+  const missing = homeCache.missing.filter((part) => part !== 'presence' && !(rows && part === 'tasks')).concat(HM.presenceRead(p) ? [] : ['presence']);
+  homeCache = HM.keepKnown({ ...homeCache, presence: p && p.ok === true ? p : null, ...(rows ? { taskNeeds: rows } : {}), missing }, homeCache);
   paintBadge(homeCache);
   paint(token);
 }
