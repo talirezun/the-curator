@@ -705,7 +705,7 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
     JSON.stringify(api.takePendingProject()),
     JSON.stringify({ domain: 'acme', project: 'lumina' }));
 
-  // v4.24.0 (DECISIONS 25): ALL PROJECTS is what Pro opens on, and only when no project was asked for by name.
+  // v4.24.0 (owner): ALL PROJECTS is what Pro opens on, and only when no project was asked for by name.
   {
     const arrive = (pro, ask) => new Function('isPro', 'const keyOf = () => \'\';\nlet pendingProject = null; let allWanted = false;\n' + lift('takePendingProject') + '\n'
       + 'return { go(ask) { pendingProject = ask; takePendingProject(); return allWanted; } };')(() => pro).go(ask);

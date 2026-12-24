@@ -192,11 +192,11 @@ const MOVED = new Set(Object.keys(client.UI_STATE_KEYS));
 // quietly inherit "per-device" by default.
 const STAYS = {
   'curator-home-looked-v1':
-    'v4.24.0 (DECISIONS 13): when THIS person last looked at Pro\'s Home on this computer, for "Since you last looked". A time, no text; another computer has its own last look',
+    'v4.24.0 (owner): when THIS person last looked at Pro\'s Home on this computer, for "Since you last looked". A time, no text; another computer has its own last look',
   'curator-next-first-ten-v1':
-    'v4.24.0 (DECISIONS 19): how far the first ten minutes came on THIS computer: finished or put away, or the title, domain and page names of the one article chosen there. A guide of this screen only: the article and its pages are in the brain, and another computer whose brain already holds pages never shows it',
+    'v4.24.0 (owner): how far the first ten minutes came on THIS computer: finished or put away, or the title, domain and page names of the one article chosen there. A guide of this screen only: the article and its pages are in the brain, and another computer whose brain already holds pages never shows it',
   'curator-all-projects-seen-v1':
-    'v4.24.0 (DECISIONS 26): where each task\'s sign stood when THIS person last looked at All projects on this computer, so the next opening glides from there. A place on a line per task and a time, no text; another computer has its own last look. Validated on read; a full or closed store means no glide',
+    'v4.24.0 (owner): where each task\'s sign stood when THIS person last looked at All projects on this computer, so the next opening glides from there. A place on a line per task and a time, no text; another computer has its own last look. Validated on read; a full or closed store means no glide',
   'curator-spec': 'not a storage key: the first line of SPEC.md, read by team-sent.js to say in plain words what a Team project sent',
   'curator-task-handoff': 'not a storage key: the first line of a short handoff’s file, read by team-sent.js to say in plain words what was sent',
   'curator-setup-team-settled-v1':

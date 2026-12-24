@@ -375,7 +375,7 @@ section('§7 the reasoning stays shut until it is asked for');
     ['reasoningTailText', 'streamSlotHtml', 'streamShapeKey'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn streamSlotHtml(4000);')(esc, (ms) => Math.round(ms / 1000) + 's', () => '<ring>');
   const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: '', reasoningView: 'hidden' };
-  ok(/reasoningView: isPro\(\) \? 'tail' : 'hidden',/.test(stripJs(extract(CHAT, 'sendCurrentMessage'))), 'SOURCE: a turn starts with the reasoning shut; in Pro it runs in sight (v4.24.0, lost/LIST.md)');
+  ok(/reasoningView: isPro\(\) \? 'tail' : 'hidden',/.test(stripJs(extract(CHAT, 'sendCurrentMessage'))), 'SOURCE: a turn starts with the reasoning shut; in Pro it runs in sight (v4.24.0, owner)');
   const shut = slot(rec);
   ok(!/First I look/.test(shut) && /Thinking…/.test(shut) && /chat-think-elapsed/.test(shut) && /data-stream-view="tail"[^>]*aria-expanded="false"[^>]*>Show reasoning</.test(shut), '★ shut: the title, the clock and "Show reasoning"');
   ok(/First I look/.test(slot({ ...rec, reasoningView: 'tail' })) && />Show all</.test(slot({ ...rec, reasoningView: 'tail' })), 'one press: the last lines, and "Show all"');

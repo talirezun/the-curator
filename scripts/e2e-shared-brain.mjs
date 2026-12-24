@@ -377,7 +377,7 @@ try {
   const plainLab = await labWords();
   step('the last outcome (the pull) is still said, in plain words', /Got the group’s updates\./.test(plainLab) && /Got \d+ new pages?/.test(plainLab));
   await proSwitch(true);
-  // v4.24.0 (owner's yes, lost/LIST.md 25): Pro draws the people as a table; the page is otherwise the same.
+  // v4.24.0 (owner's yes): Pro draws the people as a table; the page is otherwise the same.
   const people = (w) => { const i = w.indexOf('Who wrote it'); const j = w.indexOf('As of', i); return i < 0 || j < 0 ? null : [w.slice(0, i) + w.slice(j), w.slice(i, j)]; };
   const was = people(plainLab); const is = people(await labWords());
   step('Pro on: the people are a table with Sends and First sent, and every other word is the same', !!was && !!is && was[0] === is[0] && /First sent/.test(is[1]) && /Sends/.test(is[1]) && !/First sent/.test(was[1]), JSON.stringify([was, is]).slice(0, 900));

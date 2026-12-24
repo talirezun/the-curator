@@ -235,7 +235,7 @@ try {
   await esc();
   await open(P);
 
-  // ── Pro: All projects first, and a project with its three tabs (v4.24.0, DECISIONS 25 and 27) ──
+  // ── Pro: All projects first, and a project with its three tabs (v4.24.0, owner) ──
   const setPro = (v) => page.evaluate(async (x) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: x }) }); }, v);
   await setPro('pro');
   await page.navigate(origin); await until('Pro: All projects', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('.ap-page'), null, 40000); await delay(1500);

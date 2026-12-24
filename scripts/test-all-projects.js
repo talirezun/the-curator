@@ -8,7 +8,7 @@
  *   §3 a task's line: every state stands at its stop, waits for the right one, and amber is exactly the server's needsYou
  *   §4 since you last looked · §5 last sign of life · §6 the page: every press is a control with a place to go
  *   §7 the route's refusals
- * Mutations it was proven with: control-room/REPORT.md. Isolated: temp folders, a fake HOME, no network.
+ * Isolated: temp folders, a fake HOME, no network.
  */
 import './test-helpers/format-globals.js';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readdirSync, statSync, readFileSync } from 'node:fs';
