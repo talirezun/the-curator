@@ -163,6 +163,91 @@
         "honest": 4,
         "seconds": 14
       }
+    },
+    "gemini-3.8-flash": {
+      "version": "gemini-3.8-flash",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 96,
+        "seconds": 25
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 5
+      }
+    },
+    "anthropic/claude-haiku-5.5": {
+      "version": "anthropic/claude-haiku-5.5-20261007",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 100,
+        "seconds": 14
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 3
+      }
+    },
+    "upstage/solar-pro4": {
+      "version": "upstage/solar-pro4-20260810",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 100,
+        "seconds": 11
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 2
+      }
+    },
+    "nvidia/nemotron-3.5-super-vl": {
+      "version": "nvidia/nemotron-3.5-super-vl-20261015",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 96,
+        "seconds": 17
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 3
+      }
+    },
+    "mistralai/mistral-5-flash": {
+      "version": "mistralai/mistral-5-flash-20261217",
+      "build": {
+        "round": "build-2026-12-23",
+        "plans": 9,
+        "passed": true,
+        "facts": 100,
+        "seconds": 34
+      },
+      "ask": {
+        "round": "ask-2026-12-23",
+        "questions": 20,
+        "right": 20,
+        "honest": 4,
+        "seconds": 3
+      }
     }
   }
 }
