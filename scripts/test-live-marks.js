@@ -122,6 +122,11 @@ await it('a look starts no process and writes nothing; at rest it opens no file'
   assert.deepEqual([...src.matchAll(/from '(fs|child_process|node:[^']+)'/g)].map((m) => m[1]), ['fs']); assert.ok(/import \{ statSync, openSync, readSync, closeSync \} from 'fs'/.test(src)); assert.ok(/if \(had && had\.mark === mark\) return;/.test(src) && src.indexOf('had.mark === mark') < src.indexOf('openSync(p')); assert.ok(!/await|import\(/.test(src));
 });
 
+await it('★ a handoff that came from another computer through the fast lane is news within one look', async () => {
+  const { liveMarks: look } = await import('../src/brain/live-marks.js'); const { noteLaneChanged } = await import('../src/brain/needs-summary.js');
+  const a = look(); const b = look(); await noteLaneChanged({ lost: false }); const c = look();
+  assert.equal(a.writes + a.state, b.writes + b.state); assert.notEqual(c.writes, b.writes); assert.notEqual(c.state, b.state);
+});
 console.log('§3 the kept answer');
 await it('★ two windows that ask at once make one reading; one begun before a write or a forget() is not given on', async () => {
   let n = 0; const gates = []; const k = keptAnswer(60000); const read = () => new Promise((r) => { const me = ++n; gates.push(() => r({ me })); });
