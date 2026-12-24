@@ -470,4 +470,39 @@ export function buildNotice(article) {
   return l && l.notice && ['price', 'untested', 'failed'].includes(l.notice.kind) ? l.notice : null;
 }
 
+/**
+ * What Home says about the models in use (owner, decision 29): one is gone, one waits for a yes to a raised
+ * price, or a price rises within 14 days. ONE row per model, also when it does both jobs. Nothing of that kind:
+ * [] at once, and `price` (it reads the knowledge folder) is never asked.
+ * → [{ key, kind: 'gone'|'price'|'rise', job, title, detail }]
+ */
+export async function modelNeeds({ ask = null, price, nowMs = Date.now() } = {}) {
+  const offers = connectedRows();
+  const near = (id) => { const c = id ? llm.priceChangeOf(id, nowMs) : null; return !!c && Math.abs(Date.parse(c.onIso + 'T00:00:00Z') - nowMs) <= RISE_LINE_DAYS * DAY; };
+  const says = (job) => {
+    const c = currentOf(job, ask);
+    if (!c || c.env) return false;
+    if (!offers.some((r) => r.provider === c.provider && r.entry.id === c.id)) return true;
+    if (c.provider === 'openrouter' && (llm.catalogueAbsence(c.provider, c.id) === 'missing' || llm.openRouterPriceHold(c.id))) return true;
+    const plan = job === 'ask' ? planEntry(c.provider) : null;
+    return near(c.id) || near(plan && plan.id);
+  };
+  if (!['build', 'ask'].some(says)) return [];
+  const p = await price();
+  const all = modelChoices({ ask, domain: p.domain, planned: p.planned, article: p.article, nowMs });
+  const out = [];
+  for (const job of ['build', 'ask']) {
+    const l = all[job].line;
+    if (!l || l.env) continue;
+    const n = l.notice;
+    const both = !!all.ask.line && all.ask.line.id === l.id && all.ask.line.provider === l.provider;
+    if (out.some((x) => x.id === l.id)) continue;
+    const row = n && n.kind === 'gone' ? { kind: 'gone', title: n.title.replace(/, nothing was spent\.$/, ''), detail: `Nothing was spent. ${n.text.replace(/: press Change\.$/, '.')}` }
+      : n && n.kind === 'price' ? { kind: 'price', title: n.title, detail: n.text.replace(/ Agree, or press Change for another model\.$/, '') }
+      : l.rise ? { kind: 'rise', on: l.rise.onIso, title: `${job === 'ask' && !near(l.id) ? 'An answer with ' + l.label : l.label} ${l.rise.done ? 'costs more now' : 'will cost more'}`, detail: `${l.rise.text} ${job === 'build' ? 'an article' : 'an answer'}${l.rise.done ? '' : `, now ${l.price}`}` } : null;
+    if (row) out.push({ key: ['models', row.kind, l.id, row.on || ''].join(':'), id: l.id, job, both: job === 'build' && both, ...row });
+  }
+  return out;
+}
+
 export const __testing = { GOOD, goodChoices, riseOf, twinOf, currentOf, RULE_WORDS };

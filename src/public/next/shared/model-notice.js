@@ -11,7 +11,7 @@ const TOLD = 'curator-model-told';
 function told() { try { const l = JSON.parse(globalThis.localStorage.getItem(TOLD)); return Array.isArray(l) ? l : []; } catch { return []; } }
 /** Was this very thing (model, version, untested or failed) already said and kept? */
 export function isTold(n) { return !!n && typeof n.key === 'string' && told().includes(n.key); }
-function keep(key) { try { globalThis.localStorage.setItem(TOLD, JSON.stringify([...told().filter((k) => k !== key), key].slice(-40))); } catch { /* a private window asks again */ } }
+export function keep(key) { try { globalThis.localStorage.setItem(TOLD, JSON.stringify([...told().filter((k) => k !== key), key].slice(-40))); } catch { /* a private window asks again */ } }
 
 export function modelNoticeHtml(n) {
   if (!n || isTold(n)) return '';

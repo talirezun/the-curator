@@ -26,6 +26,7 @@ console.log('\n§1 Home, when a part cannot be read');
     '/api/config': { domainsPathShort: '~/Curator' }, '/api/presence': { ok: true, here: [], lane: { on: true, trouble: 'paused' } }, '/api/health/background': { ok: true },
     '/api/memory/projects/needs-summary': { ok: true, projects: [] },
     '/api/needs': { ok: true, rows: [{ kind: 'tasks', domain: 'd', project: 'p', tasks: [{ id: 'T-001', why: 'blocked', question: 'May I?' }] }] },
+    '/api/models/needs': { ok: true, rows: [{ key: 'models:gone:x', kind: 'gone', job: 'build', title: 'X is gone' }] },
     '/api/setup/projects/d/p/last': { ok: true, keptAt: now, reading: { tools: [] } },
     status: { configured: true, needs: [{ id: 'secret-in-repo' }] }, '/api/config/api-keys': {}, '/api/chat?limit=2': { conversations: [{ id: 'c1', domain: 'd' }] }, '/api/chat/d/c1': {}, '/api/memory/d/p/tasks': {}, '/api/ingest/recent?domain=d': { recent: [] },
     computers: 1, snooze: 1, 'snooze rule': 1, setup: 1, 'model banner': 1,
@@ -37,7 +38,7 @@ console.log('\n§1 Home, when a part cannot be read');
     let world = {};
     const note = (u) => { asked.add(u); return u in world && world[u] !== 500; };
     const env = {
-      withDatedPrices: (d) => d, HM, holds: new Function('return ' + /const holds = (.*);\n/.exec(src)[1])(), homeCache: null, HOME_PROJECT_CAP: 60, SETUP_WAIT_MS: 1, showsWork: () => false,
+      withDatedPrices: (d) => d, HM, holds: new Function('return ' + /const holds = (.*);\n/.exec(src)[1])(), homeCache: null, HOME_PROJECT_CAP: 60, SETUP_WAIT_MS: 1, askQuery: () => '', showsWork: () => false,
       getJson: (u) => (note(u) ? Promise.resolve(structuredClone(world[u])) : Promise.reject(Object.assign(new Error('HTTP'), { status: 500 }))),
       readSyncStatus: async () => (!note('status') ? { ok: false, data: null } : { ok: true, data: structuredClone(world.status) }),
       loadComputers: async () => (note('computers') ? { ok: true, thisComputer: { name: 'Mac' } } : null), readNeedsSnooze: async () => (note('snooze') ? [] : null), loadSnoozeRule: async () => (note('snooze rule') ? {} : null), setupReading: async () => note('setup'), retirementChecked: async () => note('model banner'),
@@ -48,9 +49,9 @@ console.log('\n§1 Home, when a part cannot be read');
     return (bad = []) => { world = { ...GOOD, ...(Array.isArray(bad) ? Object.fromEntries(bad.map((b) => [b, 500])) : bad) }; return api(); };
   }
   const keys = (d) => HM.homeNeeds({ ...d, setup: null }).map((n) => n.key).sort();
-  const PARTS = { '/api/domains/stats': 'you', '/api/sharedbrain/list': 'team', '/api/memory': 'agents', '/api/memory/projects/needs-summary': 'agents', '/api/setup/projects/d/p/last': 'agents', '/api/needs': 'tasks', '/api/presence': 'presence', status: 'backup' };
+  const PARTS = { '/api/domains/stats': 'you', '/api/sharedbrain/list': 'team', '/api/memory': 'agents', '/api/memory/projects/needs-summary': 'agents', '/api/setup/projects/d/p/last': 'agents', '/api/needs': 'tasks', '/api/models/needs': 'models', '/api/presence': 'presence', status: 'backup' };
   const good = await rig()();
-  ok(!good.missing.length && ['agents:', 'backup:lane', 'backup:secret', 'tasks:', 'you:'].every((k) => keys(good).some((x) => x.startsWith(k))), 'everything read: nothing is missing, and there is a need of each kind (anti-vacuity)', { m: good.missing, k: keys(good) });
+  ok(!good.missing.length && ['agents:', 'backup:lane', 'backup:secret', 'tasks:', 'models:', 'you:'].every((k) => keys(good).some((x) => x.startsWith(k))), 'everything read: nothing is missing, and there is a need of each kind (anti-vacuity)', { m: good.missing, k: keys(good) });
   for (const [url, part] of Object.entries(PARTS)) {
     const go = rig();
     const first = await go([url]);
@@ -74,7 +75,7 @@ console.log('\n§1 Home, when a part cannot be read');
     const d = await rig()([u]);
     ok(!d.missing.length && JSON.stringify(keys(d)) === JSON.stringify(keys(good)), `${u} fails: every need still stands (${NO_NEED[u]})`, { m: d.missing, k: keys(d) });
   }
-  for (const [u, answer, part] of [['/api/domains/stats', {}, 'you'], ['/api/memory', {}, 'agents'], ['/api/sharedbrain/list', {}, 'team'], ['/api/memory/projects/needs-summary', { ok: true }, 'agents'], ['/api/presence', { ok: false }, 'presence'], ['/api/presence', { ok: true, here: [], lane: { on: false, unread: true } }, 'presence']]) {
+  for (const [u, answer, part] of [['/api/domains/stats', {}, 'you'], ['/api/memory', {}, 'agents'], ['/api/sharedbrain/list', {}, 'team'], ['/api/memory/projects/needs-summary', { ok: true }, 'agents'], ['/api/models/needs', { ok: true }, 'models'], ['/api/presence', { ok: false }, 'presence'], ['/api/presence', { ok: true, here: [], lane: { on: false, unread: true } }, 'presence']]) {
     const go = rig(); await go(); const d = await go({ [u]: answer });
     ok(d.missing.join() === part && JSON.stringify(keys(d)) === JSON.stringify(keys(good)), `★ ${u} answers ${JSON.stringify(answer)}: not read, and what was known stands`, { m: d.missing, k: keys(d) });
   }

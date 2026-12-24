@@ -24,7 +24,7 @@
 
 import {
   registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
-  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestChatScope, setHomeNeedsCount, reportAsyncMountFailure,
+  requestDomain, requestDomainFold, ADD_SOURCES_FOLD, requestChatScope, requestSettingsSection, setHomeNeedsCount, reportAsyncMountFailure,
 } from '../app.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import * as HM from './home/model.js';
@@ -49,6 +49,8 @@ import { onSetupOverview, setupOverview, setupLeftNow, setupTold, refreshSetup, 
 import { harnessItems } from './setup/left.js';
 import { CHANGED } from '../shared/changed.js';
 import { retirementChecked } from '../shared/model-retirement.js';
+import { readAskModel } from '../shared/ask-model.js';
+import { isTold, keep } from '../shared/model-notice.js';
 import { withDatedPrices } from '../shared/answer-price.js';
 import { visibleTimeout } from '../shared/while-visible.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
@@ -87,7 +89,7 @@ export function needsSnoozeItems() { return snoozeItems; }
 function splitNeeds(data) {
   // v4.17.0 (s05b): the Setup overview's not-ready required sections are Home rows too (one source: wire.js).
   const hereName = data && data.computers && data.computers.thisComputer ? data.computers.thisComputer.name : '';
-  return HM.applySnooze(HM.homeNeeds({ ...data, setup: setupOverview(), hereName }), { rule: snoozeRule, items: snoozeItems, now: Date.now() });
+  return HM.applySnooze(HM.homeNeeds({ ...data, modelNeeds: (data.modelNeeds || []).filter((r) => r.kind !== 'rise' || !isTold(r)), setup: setupOverview(), hereName }), { rule: snoozeRule, items: snoozeItems, now: Date.now() });
 }
 
 /** v4.17.1 (A31): Home's three levels — one answer with Setup's head and the rail. */
@@ -200,6 +202,7 @@ function setupReading(ms) {
   });
 }
 
+const askQuery = () => { const m = readAskModel(); return m ? '?ask=' + encodeURIComponent(m.provider + '|' + m.id) : ''; };
 /** Read everything Home shows, in parallel. Never throws: a part that could
  *  not be read is named in `missing`, and what the last reading knew of it stands (HM.keepKnown). */
 export async function readHome({ changed = false, carry = !showsWork() } = {}) {
@@ -211,7 +214,7 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
   // v4.12.0: who is at work (GET /api/presence), the computers' names
   // (GET /api/computers) and the background Health scan (C-7) — each local,
   // each optional: a server without them draws Home as before.
-  const [stats, team, memory, sync, config, presence, background, computers, needsSummary, taskNeeds] = await Promise.all([
+  const [stats, team, memory, sync, config, presence, background, computers, needsSummary, taskNeeds, modelNeeds] = await Promise.all([
     statsRead,
     getJson('/api/sharedbrain/list').then((d) => (d.enabled === false ? d : holds('connections')(d))).then((d) => ({ enabled: d.enabled !== false, connections: Array.isArray(d.connections) ? d.connections : [] }))
       .catch(() => { missing.push('team'); return null; }),
@@ -226,6 +229,8 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     getJson('/api/memory/projects/needs-summary').then(holds('projects')).catch(() => null),
     // v4.18.0 (contract §6, A1): the ONE needs route — orchestrated projects' ◆ task rows.
     getJson('/api/needs').then(holds('rows')).then((j) => j.rows.filter(Boolean)).catch(() => { missing.push('tasks'); return []; }),
+    // v4.24.0: a model in use that is gone or gets dearer. Ask's own pick lives in this browser.
+    getJson('/api/models/needs' + askQuery()).then(holds('rows')).then((j) => j.rows.filter(Boolean)).catch(() => { missing.push('models'); return []; }),
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
     setupReading(SETUP_WAIT_MS),
@@ -270,6 +275,7 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
     // v4.19.0: and the rows a Team project adds, as the server words them (the model draws each kind).
     taskNeeds,
+    modelNeeds,
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
@@ -565,6 +571,8 @@ function onAct(token, el) {
       plan: el.hasAttribute('data-hm-plan'), held: el.getAttribute('data-hm-held') || '' }); navigate('memory'); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'backup': navigate('sync'); return;
+    // A model in use: its line in Settings has the notice and its press. A price that rises is said once.
+    case 'models': if (el.hasAttribute('data-hm-once')) keep(el.getAttribute('data-hm-once')); requestSettingsSection('model'); navigate('settings'); return;
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.
     case 'snooze': snoozeRow(token, el.getAttribute('data-hm-key') || '').catch(() => {}); return;
     case 'snoozed-show': openSnoozedDrawer(token); return;

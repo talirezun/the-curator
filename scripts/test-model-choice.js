@@ -351,6 +351,35 @@ console.log('§7b a test that everybody passes ranks nobody');
   MR.__setModelResults(SHIPPED);
 }
 
+console.log('§9 Home says it once');
+{
+  const HM = await import('../src/public/next/views/home/model.js');
+  let priced = 0; const price = async () => { priced++; return { domain: D, planned: true, article }; };
+  const at = (day) => Date.parse(day + 'T12:00:00Z');
+  const on = (day, ask = null) => MC.modelNeeds({ ask, price, nowMs: at(day) });
+  setCfg({ ...KEYS, activeProvider: 'gemini', selectedModels: { gemini: 'gemini-3.5-flash-lite' } });
+  ok((await on('2026-12-20', { provider: 'openrouter', id: GLM })).length === 0 && priced === 0, '★ nothing to say: no row, and no price is worked out');
+  setCfg({ ...KEYS, activeProvider: 'gemini', selectedModels: { gemini: 'gemini-3.6-flash' } });
+  let r = await on('2026-12-20', { provider: 'gemini', id: 'gemini-3.5-flash-lite' });
+  ok(r.length === 2 && r[0].job === 'build' && r[1].title === 'An answer with Flash Lite 3.5 will cost more', 'a model whose own price stays, but the one that chooses the pages gets dearer: said of the answer, not of the model', J(r));
+  r = await on('2026-12-20');
+  ok(r.length === 1 && r[0].both && r[0].kind === 'rise' && /will cost more$/.test(r[0].title) && /doubles its price on 1 January: up to .+ an article, now up to .+¢$/.test(r[0].detail), '★ from 14 days before: one row, also when the model does both jobs', J(r));
+  ok((await on('2026-12-10')).length === 0 && /costs more now$/.test((await on('2027-01-02'))[0].title) && (await on('2027-02-20')).length === 0, 'not earlier, on the day in the present, and not for ever', J(await on('2027-01-02')));
+  const seen = HM.homeLevels(HM.homeNeeds({ modelNeeds: r }), null);
+  ok(seen.grey.length === 1 && !seen.badge && seen.grey[0].fix.once === r[0].key, '★ on Home it stands under “When you have time” and is no ◆', J(seen));
+  r = await on('2026-12-20', { provider: 'openrouter', id: 'moonshotai/gone-model' });
+  const gone = r.find((x) => x.kind === 'gone');
+  ok(gone && gone.job === 'ask' && /is gone\. Ask has stopped$/.test(gone.title) && /^Nothing was spent\. OpenRouter no longer has it\./.test(gone.detail) && !/press Change/.test(gone.detail), '★ gone: said for the job that stopped, without a press that is not on Home', J(r));
+  const amber = HM.homeLevels(HM.homeNeeds({ modelNeeds: r }), null);
+  ok(amber.amber.length === 1 && amber.badge === 1 && amber.amber[0].fix.label === 'Choose a model' && !amber.amber[0].fix.once, '★ and it needs you until it is answered', J(amber));
+  net.prices = {}; await llm.syncOpenRouterCatalogue();
+  setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: SOLAR } });
+  await call(SOLAR); net.prices = { solar: ['0.00009', '0.00036'] }; await llm.syncOpenRouterCatalogue(); await call(SOLAR);
+  const j = await models('/needs');
+  ok(j.ok && j.rows.length === 1 && j.rows[0].kind === 'price' && /Nothing goes on until you agree$/.test(j.rows[0].title) && /it was/.test(j.rows[0].detail) && !/press Change/.test(j.rows[0].detail), '★ the route: a raised price that waits for the yes, one row for both jobs', J(j));
+  net.prices = {}; await llm.syncOpenRouterCatalogue();
+}
+
 console.log('§8 a version nobody tested is said, and never replaced by itself');
 {
   net.prices = {}; await llm.syncOpenRouterCatalogue();
