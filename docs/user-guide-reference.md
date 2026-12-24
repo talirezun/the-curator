@@ -505,9 +505,22 @@ Each was run against the app's real instructions with real text. Measured were t
 
 One price, up to so many cents for an article or an answer, and at most one line of words such as *keeps the most facts*. Words stand only where models were compared on the same articles or questions, and only for the version that was tested. With Pro on, the exact technical name stands under each model.
 
-<!-- TESTED MODELS: the list of tested models and their words is not final. Fill in this one place from src/brain/model-results.json before the release. -->
+**The models we tested.** Our short test of 23 December 2026: the plan of one article nine times, three invented articles with 49 facts, and twenty questions, four of them without an answer in the notes.
 
-*The list of models we tested, with what each did well, is added here before the release.*
+| Model | Plans the app could use | Facts kept, of 49 | Answers right, of 20 | Builds |
+|---|---|---|---|---|
+| Gemini 3.8 Flash | 9 of 9 | 47 | 20 | yes |
+| Flash Lite 3.5 | 9 of 9 | 37 | 20 | yes |
+| Haiku 5.5 (tested through OpenRouter) | 9 of 9 | 49 | 20 | yes |
+| Solar Pro 4 | 9 of 9 | 49 | 20 | yes |
+| Solar Mini 4.5 | 9 of 9 | 49 | 20 | yes |
+| Qwen4 35B A3B | 9 of 9 | 49 | 20 | yes |
+| GLM 5.3 Flash | 9 of 9 | 49 | 20 | yes |
+| Mistral 5 Flash | 9 of 9 | 49 | 20 | yes |
+| Nemotron 3.5 Super VL | 9 of 9 | 47 | 20 | yes |
+| Hy4 Flash | 6 of 9 | not run | 20 | no, only Ask |
+
+**This is a pass, not a ranking.** The articles were short and each was read once, so a full score does not mean that a model keeps everything of a long source. The words and the bar in the list ("Keeps the most facts", "39 of 100 facts") come from a harder test of 7 November 2026: six articles, two runs each, into 3,407 pages. There Haiku 5.5 kept 88 of 100 facts and Flash Lite 3.5 kept 39.
 
 <a id="why-some-models-are-flagged"></a>
 <a id="free-models--real-useful-and-not-unlimited"></a>

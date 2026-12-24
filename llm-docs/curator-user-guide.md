@@ -392,7 +392,7 @@ Your pages are plain Markdown files, so you can open them in any editor with or 
 
 The same list opens in Ask (**Options › Model**) and on Add (**Change**). Left out: free models, hosts that keep your text, models ending soon, older than a year, too small or failed; typing the name says why. A price above what you agreed to waits for your press. A gone model: cheaper or equal successor is taken and said; dearer asks first. Somebody with only an Anthropic key starts with Haiku 5.5. **Let The Curator choose** undoes your choice. **Spending** limits the paid duplicate search.
 
-<!-- TESTED MODELS: the list is not final; add it here, one place, before the release. -->
+**Models we tested** (short test of 23 December 2026: nine plans, three articles with 49 facts, twenty questions). They may build: Gemini 3.8 Flash (47 of 49 facts), Flash Lite 3.5 (37), Haiku 5.5 (49, tested through OpenRouter), Solar Pro 4 (49), Solar Mini 4.5 (49), Qwen4 35B A3B (49), GLM 5.3 Flash (49), Mistral 5 Flash (49), Nemotron 3.5 Super VL (47). Hy4 Flash may only answer in Ask: three of its nine plans could not be used. All ten answered all twenty questions right. It is a pass, not a ranking. In the harder test of 7 November 2026 (six articles, 3,407 pages) Haiku 5.5 kept 88 of 100 facts and Flash Lite 3.5 kept 39.
 
 ## How is Claude Haiku 5.5 priced, and which Anthropic models are offered?
 
