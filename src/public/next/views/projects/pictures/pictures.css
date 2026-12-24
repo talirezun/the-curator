@@ -79,7 +79,7 @@
 .pp-ways > .prj-sub { margin: var(--space-5) 0 0; }
 
 /* ── Agents ────────────────────────────────────────────────────────────── */
-.pp-agents { overflow-x: auto; }
+.pp-agents { overflow-x: auto; container-type: inline-size; }
 .pp-agents table { width: 100%; border-collapse: collapse; font: var(--type-body); color: var(--text-2); }
 .pp-agents th, .pp-agents td { padding: var(--space-5) var(--space-6); text-align: left; vertical-align: middle; }
 .pp-agents th:first-child { padding-left: var(--space-10); }
