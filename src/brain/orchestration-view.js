@@ -20,6 +20,8 @@ import { saveNames } from './save-names.js';
 import { normaliseHarness } from './harness-names.js';
 import { agentName } from '../public/next/shared/agent-name.js';
 import { agentRows } from '../public/next/shared/agent-rows.js';
+import { askedOf } from './task-asker.js';
+import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName, getProjectRepo } from './config.js';
 import { prOf, splitFrontMatter, SPEC_MAX_BYTES } from './spec.js';
@@ -110,6 +112,28 @@ export async function projectGitHub(domain, project) {
   return { repo: own ? own.repo : repo, tokenSource: own && own.tokenSource === 'sync' ? 'sync' : 'config' };
 }
 
+/** Adds to `names` the agents of `ids` that have not saved here yet: harness and computer in words, never the save's id. */
+async function nameUnseen(names, ids) {
+  const unseen = [...new Set(ids)].filter((a) => typeof a === 'string' && a && !/^u\d/.test(a) && !names.has(a));
+  for (const [a, n] of unseen.length ? await namesFor(unseen.map((agent) => ({ agent }))) : []) {
+    names.set(a, n.computer.startsWith(UNNAMED_COMPUTER) ? { ...n, computer: null, name: `${n.harnessLabel} · not seen yet` } : n);
+  }
+}
+/** For GET /api/needs: agent → { label, where, id } for those who ask. `where` is '' on this computer. Never throws. */
+export async function askerNames(p, ids) {
+  const out = new Map();
+  try {
+    const names = await namesFor((p.agents || []).filter((a) => ids.includes(a.agent)));
+    await nameUnseen(names, ids);
+    if (p.team) for (const [ref, n] of refNames(p.team)) if (!names.has(ref)) names.set(ref, n);
+    for (const id of ids) {
+      const n = names.get(id);
+      if (n) out.set(id, { label: n.harnessLabel || n.name, where: n.here || !n.harnessLabel ? '' : n.computer || '', id: n.harness || null });
+    }
+  } catch { /* unnamed: the row says the task's number */ }
+  return out;
+}
+
 /**
  * GET /api/memory/:domain/:project/tasks — CONTRACT-v4180 §6, exact shape.
  * On:  { ok, on: true, orchestration, spec, tasks, counts, needsYou }
@@ -122,6 +146,9 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const tb = withPulls(await ws.readTaskBoard(domain, project), domain, project);
   const { orch } = tb;
   const names = await namesFor(tb.agents);
+  // An agent the plan names and that has not saved here yet: its harness and its computer in words, never the save's id.
+  const said = [orch.orchestrator, ...(tb.board ? tb.board.tasks : []).flatMap((t) => [t.by, t.review, t.givenBackBy, t.reviewed && t.reviewed.agent, ...(t.otherReports || []).map((r) => r.agent)])];
+  await nameUnseen(names, said);
   // v4.19.0: in a Team project another person's agent is `u200:codex@1a2b3c4d`, a
   // person alone `u200`. Both are named by the person, never by those numbers.
   if (tb.team) for (const [ref, n] of refNames(tb.team)) if (!names.has(ref)) names.set(ref, n);
@@ -170,6 +197,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
       : { route: 'curator', via: r.via === 'lane' ? 'lane' : 'backup', from: n.computer || null, at: iso(r.at) };
     return { saved: iso(r.at), headline: r.headline, agent: r.agent, name: nameOf(r.agent), route };
   };
+  // Who asks in a blocked task, decided once (task-asker.js).
+  const askedWords = (t) => { const q = askedOf(t, tb.reports, orch.orchestrator); return q ? { asked: { by: q.by, agent: q.agent, name: nameOf(q.agent), text: q.text } } : {}; };
   const tasks = (tb.board ? tb.board.tasks : []).map((t) => ({
     id: t.id, title: t.title, state: t.state, needsYou: t.needsYou,
     by: t.by ? nameOf(t.by) : null, byAgent: t.by,
@@ -182,6 +211,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     ...(t.reviewed ? { reviewed: { ...t.reviewed, at: iso(t.reviewed.at), by: nameOf(t.reviewed.agent), ...(t.reviewed.from ? { from: fromWire(t.reviewed.from) } : {}) } } : {}),
     ...(t.givenBackBy ? { givenBackBy: nameOf(t.givenBackBy) } : {}),
     ...(t.reportNote ? { reportNote: t.reportNote } : {}),
+    ...askedWords(t),
     // v4.20.0 (F58): what GitHub said about its pull request: { state, seenAt, mergedAt?, closedAt? }.
     ...(t.github ? { github: t.github } : {}),
     // Pro: reports from agents that are not the assignee never move a task (§2.4 rule 4).
@@ -658,7 +688,7 @@ export async function presenceOrchestration(now = Date.now()) {
       // v4.22.0: a finished task is shown when nothing is in hand: the person sees that it finished.
       const t = mine.find((x) => x.state !== 'todo' && x.state !== 'done') || reviewing[0] || mine[0] || null;
       const as = !t ? null : t.by === a.agent ? 'build' : 'review';
-      const fact = { role, project: p.project, domain: p.domain, task: t ? { project: p.project, id: t.id, title: t.title, state: t.state, as } : null };
+      const fact = { role, project: p.project, domain: p.domain, task: t ? { project: p.project, id: t.id, title: t.title, state: t.state, as, ...((askedOf(t, p.reports, p.orch.orchestrator) || {}).by === 'planner' ? { asks: 'planner' } : {}) } : null };
       const prev = agents.get(a.agent);
       // One agent in several orchestrated projects: the role wins, then a task.
       if (!prev || (!prev.role && role) || (!prev.task && fact.task)) agents.set(a.agent, fact);

@@ -292,11 +292,12 @@ try {
   step('not connected: one sentence', /^Not connected\./.test(await sentence()), await sentence());
   // B-25 (2026-12-02): the place reads Backup on screen — the rail caption and
   // the page's kicker and title; the view id stays sync.
-  step('Backup on screen: rail caption, kicker and title "Backup and your computers"', await page.evaluate(() => {
+  // v4.24.0 (the look): the title says it once, no kicker over it.
+  step('Backup on screen: the rail caption, and the title "Backup and your computers" without a second "Backup" over it', await page.evaluate(() => {
     const cap = document.querySelector('#rail [data-view="sync"] .rail-cap');
     const k = document.querySelector('.syn-page .kit-op-kicker');
     const t = document.querySelector('.syn-page .kit-op-title');
-    return !!cap && cap.textContent.trim() === 'Backup' && !!k && k.textContent.trim() === 'Backup' && !!t && t.textContent.trim() === 'Backup and your computers';
+    return !!cap && cap.textContent.trim() === 'Backup' && !k && !!t && t.textContent.trim() === 'Backup and your computers';
   }));
   step('a COLD load of Sync: focus parked on #main, never body (audit 12)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'main'), JSON.stringify(await active()));
   step('not connected: ONE connect control on the page — the door, no form, no second Connect', await page.evaluate(() =>

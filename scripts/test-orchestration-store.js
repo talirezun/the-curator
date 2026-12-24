@@ -287,6 +287,30 @@ section('§8 F54: the question of a blocked agent reaches the owner, from its sa
   ok(JSON.stringify(d).includes(Q) && !/PLANNER-NOTE/.test(JSON.stringify(d)), 'the task\'s drawer too', d.line);
   const own = m.needs.find((n) => n.id === 'T-002');
   ok(own && /^Claude asks: Which format first\?$/.test(own.detail), 'a task the planner itself blocked asks in the planner\'s name', own && own.detail);
+  {
+    // v4.24.0 (one fact, one answer): Home said "Antigravity asks you" and the project "Claude asks you" of one task.
+    const HM = await import(W.mod('src/public/next/views/home/model.js')); const AM = await import(W.mod('src/public/next/views/projects/all/model.js'));
+    const { readNeedsRows } = await import(W.mod('src/brain/needs-summary.js')); const { allProjects } = await import(W.mod('src/brain/all-projects.js'));
+    const everywhere = async () => {
+      const tp = await tasksPayload(D, P8); const rows = (await readNeedsRows()).filter((r) => r.project === P8);
+      const home = (id) => { const one = rows.map((r) => ({ ...r, tasks: r.tasks.filter((t) => t.id === id) })); const row = HM.taskNeedRows(one)[0]; const a = HM.askerOf(row, null); return a && [a.label, row.ask.q]; };
+      const page = (id) => { const n = T.tasksModel(tp, { domain: D, project: P8 }).needs.find((x) => x.id === id); return /^(.+?) asks: (.+)$/.exec(n.detail).slice(1); };
+      const plan = AM.pageModel(await allProjects({}, Date.now()), null).plans.find((x) => x.project === P8);
+      const all = (id) => { const l = plan.all.find((x) => x.id === id); return [/^(.+?) asks: “(.+)”$/.exec(l.say)].map((x) => (x ? [x[1], x[2]] : l.say))[0]; };
+      return (id) => [home(id), page(id), all(id)];
+    };
+    const same = (l, who, q) => l.every((x) => JSON.stringify(x) === JSON.stringify([who, q]));
+    let at = await everywhere();
+    ok(same(at('T-001'), 'Codex', Q), '★ Home, the project and All projects name the agent whose report blocked the task, with its words', at('T-001'));
+    ok(same(at('T-002'), 'Claude', 'Which format first?'), '★ and the planning agent only for a question of its own', at('T-002'));
+    const cur = await WS.readOrchestration(D, P8);
+    await WS.saveSpec(D, P8, { scope: 'claude-code', baseVersion: cur.spec.version, text: `## Tasks\n- [ ] T-001 Filter chips | status: blocked | by: ${A} | note: ${Q}\n- [ ] T-002 Export | status: blocked | by: ${A} | note: Which format first?\n` });
+    at = await everywhere();
+    ok(same(at('T-001'), 'Codex', Q) && same(at('T-002'), 'Claude', 'Which format first?'), '★ also after the planning agent wrote the block into the plan', [at('T-001'), at('T-002')]);
+    const ov = await (await import(W.mod('src/routes/setup-overview.js'))).buildOverview({ peek: true });
+    ok(!/asks you|asks:/.test(JSON.stringify(ov)), 'Setup names nobody: a question is no step of setting up');
+    const pr = HM.taskLineOf({ id: 'T-002', title: 'x', state: 'blocked', asks: 'planner' }); ok(pr.word === 'Blocked' && / · asks you$/.test(HM.taskLineOf({ id: 'T-001', title: 'x', state: 'blocked' }).word), 'the map: an agent whose task the planner blocked is not the one that asks', pr);
+  }
   await new Promise((x) => setTimeout(x, 15));
   await WS.saveWorkingState(D, { project: P8, scope: 'codex', headline: 'stuck again', nowState: 'x', harness: 'codex', tasks: [{ id: 'T-001', state: 'blocked' }] });
   const bare = T.tasksModel(await tasksPayload(D, P8), {}).needs.find((n) => n.id === 'T-001');

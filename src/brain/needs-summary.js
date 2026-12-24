@@ -18,6 +18,7 @@
 //     one project at once (after a folder is set, an apply, an instructions
 //     or exclude apply). Each kept entry carries `inUse: true|false`.
 
+import { askedOf } from './task-asker.js';
 import { noteFolderChange } from './git-limit.js';
 import { isStaleIncoming } from '../public/next/shared/project-mark.js';
 import { TEAM_SEAT, TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, projectRow } from '../public/next/shared/words.js';
@@ -362,8 +363,9 @@ export function taskNeedsRows(projects) {
       // reviewed by an agent, never by the owner, so it is never a row.)
       // v4.22.0 (C1 F8): a Blocked task carries what it asks: the worker's own note, or the planner's when the planner set it.
       tasks: ny.map((t) => {
-        const q = t.needsYou === 'blocked' ? oneLine(t.source === 'report' ? t.reportNote : t.note) : '';
-        return { id: t.id, why: t.needsYou === 'merge' ? 'merge' : 'blocked', ...(q ? { question: q } : {}) };
+        const a = t.needsYou === 'blocked' ? askedOf({ ...t, state: 'blocked' }, p.reports, p.orch && p.orch.orchestrator) : null;
+        const q = a ? oneLine(a.text) : '';
+        return { id: t.id, why: t.needsYou === 'merge' ? 'merge' : 'blocked', ...(q ? { question: q } : {}), ...(a && a.agent ? { asker: { agent: a.agent, title: t.title || '' } } : {}) };
       }),
       fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task: (ny.find((t) => t.needsYou === 'blocked') || ny[0]).id, domain: p.domain, project: p.project } },
     });
@@ -435,7 +437,16 @@ export function teamNeedsRows(teams, now = Date.now()) {
 
 /** GET /api/needs' rows, the one list for Home's route and the widget. */
 export async function readNeedsRows(now = Date.now()) {
-  const { orchestrationOverview, teamsOf } = await import('./orchestration-view.js');
+  const { orchestrationOverview, teamsOf, askerNames } = await import('./orchestration-view.js');
   const projects = await orchestrationOverview({ withBoards: true, onlyOn: true });
-  return [...taskNeedsRows(projects), ...teamNeedsRows(await teamsOf(projects), now)];
+  const rows = taskNeedsRows(projects);
+  // Who asks, in words: the same names as on the project's page.
+  for (const r of rows) {
+    const p = projects.find((x) => x.domain === r.domain && x.project === r.project);
+    const asks = r.tasks.filter((t) => t.asker);
+    if (!asks.length) continue;
+    const names = await askerNames(p, asks.map((t) => t.asker.agent));
+    for (const t of asks) { const n = names.get(t.asker.agent); if (n) t.asker = { label: n.label, where: n.where, id: n.id, title: t.asker.title }; else delete t.asker; }
+  }
+  return [...rows, ...teamNeedsRows(await teamsOf(projects), now)];
 }

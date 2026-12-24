@@ -3169,7 +3169,7 @@ against the live token values rather than trusted from a comment.
 
 `shared/monitor.js` exports `renderDepthCell()`, the depth-bar cell decoration for a monitor line
 or a table cell; hosts drawing a bar **outside** a monitor (Ask's project footer, the Add batch
-panel, Settings › Knowledge folder's Domains-in-this-folder rows) import `renderDepthCell` /
+panel, Setup › Start) import `renderDepthCell` /
 `depthIdentityClass` directly from `shared/depth-bar.js`, with its rules in `shared/depth-bar.css`.
 Every bar's length is a **named** denominator the server sends — never a client-side guess — see
 [the visual-channels table](user-guide.md#reading-the-screen) for the full, current list of where

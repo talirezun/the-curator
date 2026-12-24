@@ -7,6 +7,7 @@ import { icon } from '../../../shared/icons.js';
 import { marker, markerShape, stateDoor } from '../../../shared/status.js';
 import { share } from '../../../shared/live-steps.js';
 import { notice } from '../../../shared/notice.js';
+import { row as kitRow } from '../../../shared/row.js';
 import { skeletonRows, skeletonBlock } from '../../../shared/skeleton.js';
 import { STOPS, ROWS_SHOWN } from './model.js';
 import { continueButton } from '../continue/page.js';
@@ -66,9 +67,17 @@ function lifeHtml(life) {
 
 const head = (id, title, note, end = '') => '<div class="ap-sec"><h2 id="' + id + '">' + title + '</h2><p>' + note + '</p>' + (end ? '<div class="ap-sec-end">' + end + '</div>' : '') + '</div>';
 
+/** "Orchestrate a project…": which one? Every project without a plan, each with the door to its own Orchestrate in Setup. */
+export function orchestrateBody(m) {
+  const list = m.rows;
+  if (!list.length) return '<p class="kit-drawer-lede">' + (m.plans.length ? 'Every project with a save has a plan already. Open one to change who plans and who builds.' : 'No project has a save yet. A project begins with the first save of an agent, or with New project.') + '</p>';
+  return '<p class="kit-drawer-lede">One agent plans, the others build, each with its own task.</p>' + list.map((r) => kitRow({ title: r.project, meta: [r.domain, r.age ? 'last save ' + r.age : ''].filter(Boolean).join(' · '),
+    action: { label: 'Orchestrate…', attrs: { 'aria-label': 'Orchestrate ' + r.project, 'data-setup-door': JSON.stringify({ section: 'orchestrate', item: 'orchestrate:' + r.domain + '/' + r.project, flow: 'orchestrate', args: { domain: r.domain, project: r.project } }) } } })).join('');
+}
+
 /** m = pageModel() or null while it is read. o = { all: every row open, error, waits, gone: the replay is over } */
 export function allProjectsHtml(m, o = {}) {
-  const door = button({ kind: 'secondary', label: 'Orchestrate a project…', id: 'ap-orchestrate', attrs: { 'data-setup-door': JSON.stringify({ section: 'orchestrate' }) } });
+  const door = button({ kind: 'secondary', label: 'Orchestrate a project…', id: 'ap-orchestrate', attrs: { 'data-ap-act': 'orchestrate' } });
   const page = (status, body, more = '') => '<div class="ap-page">' + objectPage({ title: 'All projects', brain: 'agents', statusSentence: status, primaryAction: more + door, body }) + '</div>';
   const bad = o.error ? notice({ tone: 'error', title: 'Your projects could not be read just now.', line: m ? 'What you see is from the last reading.' : String(o.error), actions: [{ label: 'Try again', attrs: { 'data-ap-act': 'again' } }] }) : '';
   if (!m) return page('', bad || skeletonBlock(skeletonRows(4), 'Reading your projects…'));

@@ -107,7 +107,7 @@ try {
   ok(!L['T-007'] && m.plans[0].total === 7, 'a canceled task has no line and is not counted');
   const amber = m.plans[0].all.filter((l) => l.tok === 'need').map((l) => l.id).join();
   ok(amber === d.plans[0].tasks.filter((t) => t.needsYou).map((t) => t.id).join() && m.needs.n === 2, 'amber is exactly what the server says needs you', amber);
-  ok(L['T-001'].say === '“May I test on Thursday?”' && L['T-003'].say === 'After T-001.', 'the question in the agent’s words; what a task comes after', [L['T-001'].say, L['T-003'].say]);
+  ok(/^Claude( app| Code)? asks: “May I test on Thursday\?”$/.test(L['T-001'].say) && L['T-003'].say === 'After T-001.', 'the question in the agent’s words; what a task comes after', [L['T-001'].say, L['T-003'].say]);
   ok(L['T-008'].copy && L['T-008'].say === 'Type “continue” in Antigravity on Travel MacBook.' && L['T-004'].copy && /#41 waits to be checked\. Type “continue” in Claude.* on Studio Mac\./.test(L['T-004'].say), 'who waits for whom, and what to do about it', [L['T-008'].say, L['T-004'].say]);
   ok(/^Claude/.test(L['T-002'].stops[1].name) && L['T-002'].stops[1].place === 'Studio Mac', 'a task under an old save name stands with its real agent', L['T-002'].stops[1]);
   ok(L['T-002'].say === 'Last heard of Claude 1 day ago.', 'and is heard of by that agent’s newest save, under whatever name', L['T-002'].say);
@@ -145,7 +145,7 @@ try {
   console.log('§6 the page');
   m = model(d, old); const html = P.allProjectsHtml(m, {});
   const btns = [...html.matchAll(/<button[^>]*>/g)].map((x) => x[0]);
-  ok(btns.length > 15 && btns.every((b) => /data-ap-act="(task|project|pr|find|replay|all|team)"|data-setup-door=|data-continue="[^"/]+\/[^"/]+"/.test(b)), 'every press has a place to go', btns.filter((b) => !/data-ap-act|data-setup-door/.test(b)));
+  ok(btns.length > 15 && btns.every((b) => /data-ap-act="(task|project|pr|find|replay|all|team|orchestrate)"|data-setup-door=|data-continue="[^"/]+\/[^"/]+"/.test(b)), 'every press has a place to go', btns.filter((b) => !/data-ap-act|data-setup-door/.test(b)));
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
   ok(new Set(ids).size === ids.length, 'no id twice', ids.filter((x, i) => ids.indexOf(x) !== i));
   ok(words(html).includes('All 6') && !words(html).includes('spring-fair') && words(P.allProjectsHtml(m, { all: true })).includes('spring-fair'), 'the newest four, then all');
@@ -164,6 +164,27 @@ try {
   const late = await A.allProjects({}, now + 15 * 24 * H);
   ok(!late.plans.some((p) => p.project === 'old-plan') && late.rows.some((r) => r.project === 'old-plan'), 'after 14 days it is a row like the others');
 
+  {
+    // Following the guide, 24 December: the press opened Setup's first page, and no project was offered.
+    const TG = await import('../src/public/next/views/setup/target.js');
+    ok(/id="ap-orchestrate"[^>]*data-ap-act="orchestrate"|data-ap-act="orchestrate"[^>]*id="ap-orchestrate"/.test(html), 'Orchestrate a project… asks which one');
+    const doors = [...P.orchestrateBody(m).matchAll(/data-setup-door="([^"]+)"/g)].map((x) => JSON.parse(x[1].replace(/&quot;/g, '"')));
+    ok(doors.length === 6 && new Set(doors.map((x) => x.args.project)).size === 6 && !doors.some((x) => x.args.project === 'exhibit-site'), '★ every project without a plan is offered, also those behind All', doors);
+    ok(doors.every((x) => { const t = TG.setupTarget(x); return t && t.flow === 'orchestrate' && t.args.domain === D && t.args.project === x.args.project; }), '★ and each leads to its own Orchestrate', doors[0]);
+    ok(/has a plan already/.test(P.orchestrateBody({ ...m, rows: [] })) && /No project has a save yet/.test(P.orchestrateBody({ ...m, rows: [], plans: [] })), 'nothing to choose: said');
+  }
+  {
+    // The same walk: an agent the plan names and that never saved here stood as "antigravity/travel-macbook-cc22dd".
+    const OV = await import('../src/brain/orchestration-view.js');
+    // Written by a plan on another computer, whose agents have not saved here yet: so the file is changed by hand.
+    await plan('reading-room', [`- [ ] T-001 One | status: todo | by: ${CA}`, `- [ ] T-002 Two | status: todo | by: ${CA}`, `- [ ] T-003 Three | status: todo | by: ${CA}`]);
+    const f = path.join(DOM, D, 'state', 'reading-room', 'claude-code', ME, 'spec.md'); let text = readFileSync(f, 'utf8');
+    text = text.replace(`T-001 One | status: todo | by: ${CA}`, `T-001 One | status: todo | by: opencode/${WW.THERE}`).replace(`T-002 Two | status: todo | by: ${CA}`, 'T-002 Two | status: todo | by: codex/some-machine-99aa88').replace(`T-003 Three | status: todo | by: ${CA}`, `T-003 Three | status: todo | by: ${CA} | review: antigravity/${WW.THERE}`);
+    writeFileSync(f, text);
+    const t = (await OV.tasksPayload(D, 'reading-room')).tasks;
+    ok(t[0].by === 'OpenCode · Travel MacBook' && t[2].review === 'Antigravity · Travel MacBook', '★ an agent that never saved: its name and its computer’s name', t.map((x) => [x.by, x.review]));
+    ok(t[1].by === 'Codex · not seen yet', '★ and where the computer is not known either: not seen yet, never the id', t[1].by);
+  }
   console.log('§7 the route');
   const express = (await import('express')).default; const app = express();
   app.use('/api/all-projects', (await import('../src/routes/all-projects.js')).default);

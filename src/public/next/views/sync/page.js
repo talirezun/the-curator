@@ -15,7 +15,7 @@
 // table or fold is refused by scripts/test-sync-page.js (the kit guard).
 //
 // ── THE COLUMN ──────────────────────────────────────────────────────────────
-//   header      kicker Backup, the title, ONE sentence, Back up now, ⓘ.
+//   header      the title, ONE sentence, Back up now, ⓘ.
 //   alerts      EVERY warning, question, error, form and outcome — the
 //               deletion question, an error in full with its support line,
 //               the Disconnect confirm, the split install, the wait on

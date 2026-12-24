@@ -69,11 +69,11 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 |---|---|---|
 | files-not-allowed | This computer refused access to a file: the folder is read-only, or macOS privacy settings block The Curator. | Allow The Curator in System Settings › Privacy & Security › Files and Folders, or make the folder writable. |
 | files-disk-full | The disk is full. | Free some space, then try again. |
-| files-missing | A file or folder is not where The Curator expects it: moved, renamed, deleted, or not yet downloaded from iCloud or Dropbox. | Check it is there. If you moved the knowledge folder, choose its new place in Settings › Knowledge folder. |
+| files-missing | A file or folder is not where The Curator expects it: moved, renamed, deleted, or not yet downloaded from iCloud or Dropbox. | Check it is there. If you moved the knowledge folder, choose its new place in Setup › Start. |
 | files-exists | Something with that name is already there. | Choose another name, or move the existing one first. |
 | files-busy | A file is in use or still downloading from cloud storage. | Wait a moment, then try again. |
 | files-name-too-long | A file name is longer than this computer allows. | Use a shorter name. |
-| files-read-only-disk | The disk is read-only. | Choose a knowledge folder on a writable disk in Settings › Knowledge folder. |
+| files-read-only-disk | The disk is read-only. | Choose a knowledge folder on a writable disk in Setup › Start. |
 | files-wrong-kind | A folder was expected and a file found, or the other way round, usually after a rename outside The Curator. | Check the name in the message, then try again. |
 
 ## What do the Windows folder error codes mean?

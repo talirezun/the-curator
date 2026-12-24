@@ -16,7 +16,7 @@ import { renderMarkdown } from '../../../shared/markdown.js';
 import { tasksModel, taskDrawerParts } from '../tasks.js';
 import { openTaskPr, reducedMotion, tasksPath, pullCheckPath, readTasksAnswer } from '../tasks-wire.js';
 import { pageModel, lookOf } from './model.js';
-import { allProjectsHtml, idOf } from './page.js';
+import { allProjectsHtml, orchestrateBody, idOf } from './page.js';
 
 export const SEEN_KEY = 'curator-all-projects-seen-v1';
 /** The host may call look() as often as it likes: a reading younger than this is kept (Home's minute, less one poll). */
@@ -39,10 +39,13 @@ function breathe(el) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const local = () => { try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; } };
 
+/** The last reading of this page load: coming back paints it at once, and the new reading (with its glide) follows. */
+let lastRead = null;
+
 export function mountAllProjects({ token, open }) {
   const seen = readSeen(local());       // what the person saw LAST time: it stays the measure for the whole visit
   const since = seen ? '?since=' + encodeURIComponent(new Date(seen.at).toISOString()) : '';
-  let model = null; let error = ''; let all = false; let readAt = 0; let reading = null; let stopped = false; let drawn = false; let asked = false; let play = 0;
+  let model = null; let error = ''; let first = true; let all = false; let readAt = 0; let reading = null; let stopped = false; let drawn = false; let asked = false; let play = 0;
   const alive = () => !stopped && isCurrentMount(token);
   const root = () => document.querySelector('#view-root .ap-page');
 
@@ -58,12 +61,11 @@ export function mountAllProjects({ token, open }) {
     try { const r = await fetch('/api/all-projects' + since, { headers: { Accept: 'application/json' } }); d = await r.json(); if (!r.ok || !d || d.ok !== true) throw new Error((d && d.error) || ''); } catch (e) { d = null; error = (e && e.message) || 'The Curator did not answer.'; }
     readAt = Date.now();
     if (!alive()) return;
-    const first = !model;
-    if (d) { model = pageModel(d, seen); error = ''; }
+    if (d) { model = pageModel(d, seen); lastRead = d; error = ''; }
     paint();
     if (d && !isHidden()) keepSeen(local(), model);
     if (d) { const page = root(); if (page) page.querySelectorAll('.is-live').forEach(breathe); }
-    if (d && first) await glide();
+    if (d && first) { first = false; await glide(); }
     if (d) askGitHub().catch(() => {});
   }
   function look(force = false) {
@@ -125,12 +127,20 @@ export function mountAllProjects({ token, open }) {
     }));
   }
 
+  /** Which project? Setup's Orchestrate belongs to one, so it is chosen here first. */
+  async function choose(back) {
+    if (!model) await look(true);
+    if (!alive() || !model) return;
+    openReader(drawerContent({ brain: 'agents', kicker: 'Agents’ brain', title: 'Orchestrate a project', body: orchestrateBody(model), returnFocusTo: back }), token);
+  }
+
   function press(b) {
     const act = b.getAttribute('data-ap-act'); const d = b.getAttribute('data-domain'); const p = b.getAttribute('data-project'); const id = b.getAttribute('data-ap-task');
     if (act === 'project') open(d, p, id ? { needs: true, task: id } : undefined);
     else if (act === 'task') openTask(d, p, id, b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'pr') openTaskPr(b.getAttribute('data-href') || '');
     else if (act === 'replay') glide().catch(() => {});
+    else if (act === 'orchestrate') choose(b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'again') look(true);
     else if (act === 'team') { const t = model && model.plans.find((x) => x.team); if (t) open(t.domain, t.project); }
     else if (act === 'all') { all = !all; paint(); } else if (act === 'find') {
@@ -158,6 +168,7 @@ export function mountAllProjects({ token, open }) {
     page.addEventListener('focusin', (e) => light(e.target.matches(':focus-visible') ? lifeOf(e) : ''));
   }
 
+  if (lastRead) model = pageModel(lastRead, seen);
   paint();
   look(true);
   // An agent asked, saved or changed a task on this computer: read at once (shared/live-marks.js, as on Home and a project).

@@ -10,7 +10,7 @@ flowchart LR
 
 ## Give one agent one job
 
-1. **Connect the agent** once on this computer: **Setup**, under **Agents** press its line, then **Connect…**, read what changes, **Connect**. Restart the agent.
+1. **Connect the agent** once on this computer: **Setup**, under **Agents** press its line, or **Connect another…** and then **Connect…** beside it. Where it asks, choose what it is for and press **Continue**. Read what changes, press **Connect ‹agent›**, and restart the agent.
 2. **See that it works.** Setup shows a sentence to paste into the agent. The line under it says what The Curator saw: waiting, connected but nothing read yet, or just read your domain.
 3. **Make the project:** **Agents' brain** → **+ New project** → a name → **Create project**.
 4. **Prepare the folder:** **Setup for this project** → set the folder that holds the project's files, then **Prepare the folder** (read the preview, then press). It adds a small file `.curator-project` and a short section to `CLAUDE.md` or `AGENTS.md`. It never commits.

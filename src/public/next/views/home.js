@@ -476,7 +476,7 @@ function paint(token) {
     else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork, home: homeCache, harnessItems: setupsAgents(), look: () => rereadPresence(token) }); }
   }
   bind();
-  if (m.first) mountFirst({ domains: HM.yourDomains(homeCache.domains), askable: !!m.ask });
+  if (m.first) mountFirst({ domains: HM.yourDomains(homeCache.domains), askable: !!m.ask, keys: homeCache.own && homeCache.own.keys });
   if (homeCache && m.levels) setHomeNeedsCount(m.levels.badge, m.levels.tone);
 }
 

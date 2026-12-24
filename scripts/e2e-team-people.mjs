@@ -100,7 +100,7 @@ async function readAll(c) {
   const home = await page.evaluate((x) => {
     const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
     const rows = [...document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need')].map((n) => ({ key: n.getAttribute('data-need'), title: t(n.querySelector('.hm-need-title')) }));
-    return { rows, offer: rows.filter((r) => r.key === 'offer:build:' + x).map((r) => r.title).join(' '), line: t(document.querySelector('.hm-page .kit-op-status')) };
+    return { rows, first: !!document.querySelector('#hm-first .ft'), offer: rows.filter((r) => r.key === 'offer:build:' + x).map((r) => r.title).join(' '), line: t(document.querySelector('.hm-page .kit-op-status')) };
   }, at);
   const glance = await TC.glanceNow(c);
   const tasks = await TC.tasksNow(c);
@@ -121,6 +121,8 @@ const idsIn = (s) => [...new Set(String(s || '').match(/T-\d{3,6}/g) || [])];
 function verdicts(c, want, r) {
   const at = `${c.at.domain}/${c.at.project}`;
   const g = r.glance.needs || [];
+  // v4.24.0: while Home shows "Your first ten minutes", its steps are said there and not once more as needs (views/home/first/page.js).
+  const beside = r.home.first ? g.filter((x) => !/^left:start:(domain|api-key|source|first-source)$/.test(x.key)) : g;
   const gOffer = g.filter((x) => x.key === 'offer:build:' + at).map((x) => x.title).join(' ');
   const you = r.agent.you;
   const mine = (r.tasks.tasks || []).filter((t) => open(t) && t.byAgent === you && (t.answer === null || t.answer === undefined || t.answer === 'accepted')).map((t) => t.id);
@@ -133,7 +135,7 @@ function verdicts(c, want, r) {
       { want: want.asks, server: askedOf(r.tasks), page: r.list.needs, home: r.home.offer, widget: gOffer, agent: r.agent.waiting_for_your_person }],
     [`the agent works on exactly what its person took (${want.mine.join(', ') || 'nothing'})`,
       same((r.agent.your_tasks || []).map((t) => t.id), want.mine) && same(mine, want.mine), { want: want.mine, agent: (r.agent.your_tasks || []).map((t) => t.id), server: mine, you }],
-    ['Home and the widget say the same needs, word for word', same(r.home.rows.map((x) => x.title), g.map((x) => x.title)), { home: r.home.rows, widget: g.map((x) => x.key + ' ' + x.title) }],
+    ['Home and the widget say the same needs, word for word', same(r.home.rows.map((x) => x.title), beside.map((x) => x.title)), { home: r.home.rows, widget: g.map((x) => x.key + ' ' + x.title) }],
     [`the other people are the same in Setup, in the widget and for the agent (${want.people.join(', ') || 'nobody'})`,
       same(peopleOf(r.team.team), want.people) && want.people.every((n) => r.setup.includes(n))
         && same((r.agent.people || []).filter((p) => !p.here && (p.state === 'joined' || p.state === 'newer')).map((p) => p.name), want.people)

@@ -28,17 +28,18 @@ function draw() {
 }
 const json = async (url, body) => { const r = await fetch(url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && (j.error || j.message)) || 'That did not work just now.'); return j; };
 
-/** Home has drawn the place. `ctx`: { domains: [{slug}], askable }. */
-export async function mountFirst(ctx) {
+/** Home has drawn the place. `ctx`: { domains: [{slug}], askable, keys }: Home's own reading of the keys, made again after every change,
+ *  so a key saved or removed beside Home is on the step at once, and nothing is asked twice. */
+export function mountFirst(ctx) {
   if (!host()) return;
   bind();
   const rec = read() || {};
   if (!S) S = { hasKey: false, key: '', busy: '', error: '', file: null, price: null, progress: null, pages: [], article: rec.article || null, askable: false, domains: [] };
   S.askable = !!ctx.askable; S.domains = ctx.domains || [];
   if (!read()) keep({ article: null });
-  if (!S.known) {
-    try { const k = await json('/api/config/api-keys'); S.hasKey = !!(k.hasGeminiKey || k.hasAnthropicKey || k.hasOpenrouterKey); S.known = true; } catch { S.hasKey = false; }
-  }
+  const k = ctx.keys;
+  // The key saved right here a moment ago stands, also when a reading from before it lands.
+  if (k && S.busy !== 'key') S.hasKey = !!(k.hasGeminiKey || k.hasAnthropicKey || k.hasOpenrouterKey) || Date.now() - (S.savedAt || 0) < 3000;
   if (!host()) return;
   draw();
 }
@@ -50,7 +51,7 @@ async function saveKey() {
   try {
     if (p === 'openrouter') { const v = await json('/api/config/api-keys/validate', { provider: p, apiKey: S.key }); if (v && v.ok === false) throw new Error(v.error || v.message || 'OpenRouter does not know this key.'); }
     await json('/api/config/api-keys', { [KEY_FIELD[p]]: S.key.trim() });
-    S.key = ''; S.hasKey = true;
+    S.key = ''; S.hasKey = true; S.savedAt = Date.now();
   } catch (e) { S.error = e.message; }
   S.busy = ''; draw();
   if (S.hasKey) { const b = document.getElementById('ft-pick'); if (b) b.focus({ preventScroll: true }); }

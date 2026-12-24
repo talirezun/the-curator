@@ -157,6 +157,8 @@ export function mergedPrompt(t, o = {}) {
  */
 export function questionOf(t) {
   const x = t || {};
+  // The server's answer (brain/task-asker.js), one for every page; without it (an older server) the rule as it was.
+  if (x.asked) return { text: str(x.asked.text), by: x.asked.by === 'planner' ? 'planner' : 'agent' };
   return x.source === 'report' ? { text: str(x.reportNote), by: 'agent' } : { text: str(x.note), by: 'planner' };
 }
 
