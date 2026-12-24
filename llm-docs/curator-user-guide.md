@@ -380,7 +380,7 @@ Your pages are plain Markdown files, so you can open them in any editor with or 
 
 ## How do I replace, test or remove an API key?
 
-**Settings → AI model & keys**: each provider has one row with **Ready** or **Not connected** and the key's last four characters. **Replace key** opens the field; in it are **Save**, **Disconnect** (removes the key) and, for OpenRouter, **Test this key** (free). The browser install also reads a key from a `.env` file; a key saved in Settings wins. Local models (Ollama, LM Studio, llama.cpp) are not supported yet.
+**Settings → AI model & keys**: each provider has one row with **Ready** or **Not connected** and the key's last four characters. **Replace key** opens the field; in it are **Save**, **Disconnect** (removes the key) and, for OpenRouter, **Test this key** (free). The browser install also reads a key from a `.env` file; a key saved in Settings wins. A key that is set only in your terminal (or Windows user variables) is not used any more: the app asks you to add it once. Local models (Ollama, LM Studio, llama.cpp) are not supported yet.
 
 ## Which model builds my wiki, and how do I change it?
 
