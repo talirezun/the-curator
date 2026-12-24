@@ -16,7 +16,7 @@ Chapters 5c, 5d, 5e and 5f of the [user guide](user-guide.md). The newest is **5
 2. Read from the top: one sentence says who is working; **Who is working where** shows your computers and the agents on each, and your backup between them; then the saves (**Day · Week · Month**), one line per project; then **How your knowledge moves**, a map from your agents to your brain, GitHub, your other computers and your phone.
 3. Press an agent: its project opens. Press a computer: Backup's **Connection**. Press a place on the map: the thing itself. Point at a place first and a line says what travels there.
 4. While changes wait, **Back up now** stands in the box **Your backup**, and you watch the backup run there.
-5. **Since you last looked** lists at most five lines of what changed. It is kept in this browser only.
+5. **Since you last looked** lists at most five lines of what changed. It appears once something has changed since your last visit, and is kept in this browser only.
 
 Home also lists what needs you: an agent's question (also one asked on another computer, a few seconds after it arrives) and a model that is gone or gets dearer (**Choose a model** / **Look at it**).
 
@@ -64,6 +64,10 @@ While your brain is new, **Home** walks you through your key, one article (with 
 - **Setup › GitHub and your computers** shows one line for your computers once Backup is connected; the picture of them is on Backup and Pro's Home.
 - **Orchestrate** and **Which agent can continue** draw one row per real agent and computer, however many names it saved under.
 - **"Not sent yet"** is now the word for a project whose changes your other computers do not have.
+
+### Shorter lists
+
+**Settings › Trash** and Setup's **Recent changes** show the newest few, with equal ones as one line and their number. **All ‹n› ›** opens the whole list, with a search.
 
 ### Phone and web: one press to update
 
