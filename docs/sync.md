@@ -332,7 +332,7 @@ have removed them on its next pull. Now:
 
 | You do | What happens |
 |---|---|
-| Settings › Knowledge folder › **Choose folder**, a pasted path, or Your brain › **Use existing folder** | Refused before anything changes: *"Disconnect Backup before you change the folder"* |
+| Setup › Start › Knowledge folder › **Choose folder**, a pasted path, or Your brain › **Use existing folder** | Refused before anything changes: *"Disconnect Backup before you change the folder"* |
 | The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Back up now**, **Send only** and **Get only** stop before sending or receiving anything: *"Your knowledge folder is not the one Backup backs up on this computer…"*, naming the folder Backup backs up |
 | Then you choose that folder again in Settings (or paste its path) | Accepted while Backup is connected: it is the way back. Any other folder is still refused |
 
@@ -385,7 +385,7 @@ These are **not** needs, only states: changes waiting to come in from another co
 **The rows:**
 
 - **Original files** — *97 original files are only on this computer*, marked ○ **Not in the backup**, with **See which files ›** (see below). The full text kept from them does go to GitHub.
-- **Automatic backup** — *Every 15 min, this computer only*; its drawer has the switch (below).
+- **Automatic backup** — *Every 15 min, this computer only*, with its switch in the row (below).
 - **Connection** — the repository and the token's state (*GitHub token works*); it opens the connection drawer: the repository, the folder (*your knowledge folder*, with **Show in Finder** — or **Show in Explorer** on Windows; it can't change while connected; with the repository and the branch and the number of files on GitHub), the token with **Open GitHub access**, and **Disconnect…** (it asks first). The drawer also says *The Curator can't undo a backup*: every backup is a git commit, so a git client pointed at your knowledge folder can undo one.
 
 **The changes panel.** Press **N to send ›** in the picture (when nothing waits to be sent, **N to bring in**). It holds **Send only**, **Get only**, a **By domain** table and a **Files** table with a filter (first 50 files, **Show all** for the rest, stops at 200; the counts are always complete). The same page for everyone; there are no tabs.
@@ -418,7 +418,7 @@ A back up keeps running until it finishes when you leave the Backup page (since 
 
 ### Back up automatically (opt-in, v4.13.0)
 
-**Back up automatically while The Curator is open · every 15 min · sends only** is a switch in the drawer of the Backup page's **Automatic backup** row. It is **off** until you turn it on, it is a setting of this computer only, and it can be turned on only while your backup on GitHub is connected.
+**Back up automatically while The Curator is open · every 15 min · sends only** is a switch in the Backup page's **Automatic backup** row. It is **off** until you turn it on, it is a setting of this computer only, and it can be turned on only while your backup on GitHub is connected.
 
 What it does, and every limit of it:
 

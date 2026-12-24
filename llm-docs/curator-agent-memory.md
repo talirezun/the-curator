@@ -1,6 +1,6 @@
 # The Curator: project context (working state and foundations)
 
-This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.23.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
+This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.24.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
 
 ## What is project context?
 
@@ -320,7 +320,7 @@ Connect it, set the project's folder and add the agent instructions (user guide 
 Resume project "lumina" (domain "acme"), latest scope.
 ```
 
-The project page's **Copy “continue” prompt** gives you that line. The agent should answer with the project's state, and with the computer and time each part was written. Before you stop, say "save where we are".
+The project page's **Continue…** gives you a fuller line. The agent should answer with the project's state, and with the computer and time each part was written. Before you stop, say "save where we are".
 
 ## Why doesn't my agent save anything?
 
@@ -527,11 +527,11 @@ Backup covers the last two: connecting measures what a checkout would overwrite 
 
 ## Where do I see this inside the app?
 
-In **Agents' brain**. One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* A project is one page, the same for everyone. A **save** is one write; a **handoff** is what it leaves for the next agent.
+In **Agents' brain**. One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* With Pro off a project is one page; with Pro on it has three tabs (Handoffs, Agents, What they read). A **save** is one write; a **handoff** is what it leaves for the next agent.
 
 | On the page, top to bottom | Content |
 |---|---|
-| Header | Name, one line of state, **Copy “continue”**, **Setup for this project**, **···** |
+| Header | Name, one line of state, **Continue…**, **Setup for this project**, **···** |
 | **Needs you** | One row per problem, one press (for example **Fix in Setup**); an agent's question in its own words |
 | **Who builds what** | Only while one agent plans: the goal, a box per agent, **Earlier ›** |
 | **The last handoff** | The agent's words; **Read it all ›**, **Every save ›** |

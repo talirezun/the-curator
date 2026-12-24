@@ -63,7 +63,7 @@ flowchart LR
 
 [**Start here: The Curator in five minutes**](#start-here-the-curator-in-five-minutes). The chapters keep their numbers; they are grouped by path.
 
-Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5f) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
+Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5g) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
 
 **GET IT RUNNING — everyone**
 
@@ -76,6 +76,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
    5d. [**Step by step: what is new in v4.21.0**](#5d-step-by-step-what-is-new-in-v4210) (your brain on your phone, Claude Code in the terminal, Home's map, the Agent harnesses tab, the action chip, Settings)
 5e. [**Step by step: what is new in v4.22.0**](#5e-step-by-step-what-is-new-in-v4220) (exact figures and names, PDF tables, the full text of a source, the handoff before this one, Team's brain)
 5f. [**Step by step: what is new in v4.23.0**](#5f-step-by-step-what-is-new-in-v4230) (two levels, the new Home, one page per project, **Where did it go?**)
+5g. [**Step by step: what is new in v4.24.0**](#5g-step-by-step-what-is-new-in-v4240) (live pictures in Pro, All projects, Continue…, choosing a model, **where things are now**)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -327,7 +328,7 @@ Exactly four things genuinely differ — how it launches, how it updates, where 
 | **Windows** | The Windows app (recommended), or the one-line browser installer | [windows-app.md](windows-app.md) · [install-windows.md](install-windows.md) |
 | **Linux** | Manual install, or let your coding agent do it | [Manual setup](#manual-setup-alternative--linux-or-technical-users-on-mac-and-windows) · [§20](#20-install-with-a-coding-agent) |
 
-> There is no Linux *app*: on Linux The Curator is a local server you open in your browser. The Mac installer builds a `.app` Dock launcher; the Windows one-line installer makes two shortcuts, **The Curator** and **Stop The Curator**. The Curator's *core* (Express + Node) is fully cross-platform. The **Choose folder** picker in Settings › Knowledge folder opens on macOS, on Windows (Windows' own folder dialog, in the app and in the browser install) and on Linux (with `zenity`, `kdialog` or `yad`); wherever it cannot open, paste the folder's path instead, or set `DOMAINS_PATH`. **Setup › Connect your AI agent** connects an agent harness on macOS, Windows and Linux where the harness exists ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). Everything else — add, Ask, wiki, MCP, back up, Health — works identically on every platform.
+> There is no Linux *app*: on Linux The Curator is a local server you open in your browser. The Mac installer builds a `.app` Dock launcher; the Windows one-line installer makes two shortcuts, **The Curator** and **Stop The Curator**. The Curator's *core* (Express + Node) is fully cross-platform. The **Choose folder** picker in Setup › Start › Knowledge folder opens on macOS, on Windows (Windows' own folder dialog, in the app and in the browser install) and on Linux (with `zenity`, `kdialog` or `yad`); wherever it cannot open, paste the folder's path instead, or set `DOMAINS_PATH`. **Setup › Connect your AI agent** connects an agent harness on macOS, Windows and Linux where the harness exists ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)). Everything else — add, Ask, wiki, MCP, back up, Health — works identically on every platform.
 
 > **Prefer a coding agent?** A Claude-Code-style CLI agent can do the install on any platform for you — see [§20 Install with a coding agent](#20-install-with-a-coding-agent).
 
@@ -552,7 +553,7 @@ Open **http://localhost:3333** in your browser. The Setup panel will guide you t
 **Linux specifics**
 
 - Set `CURATOR_NO_OPEN=1` to stop the server trying to open a browser for you (it still binds to `localhost:3333`; just open it manually).
-- Set `DOMAINS_PATH=/path/to/your/knowledge` if you want your wiki folder somewhere other than `~/the-curator/domains`. The folder picker works on macOS and, since v3.87.1, on Windows (Windows' own folder dialog); on Linux (since v3.89.1) it uses `zenity`, `kdialog` or `yad` if one is installed, and if it cannot open you can paste the folder's full path into the field that appears, and the env var works on every OS. If you've also set a folder in **Settings › Knowledge folder**, that value takes priority over `DOMAINS_PATH`, and the My Curator MCP now resolves it the same way. (If you use the MCP, press **Install for me** again after changing the brain folder — Settings → MCP server → Agent harnesses — so Claude Desktop picks up the new location too; the old setup wizard was retired in v3.85.0. See [mcp-user-guide.md](mcp-user-guide.md).)
+- Set `DOMAINS_PATH=/path/to/your/knowledge` if you want your wiki folder somewhere other than `~/the-curator/domains`. The folder picker works on macOS and, since v3.87.1, on Windows (Windows' own folder dialog); on Linux (since v3.89.1) it uses `zenity`, `kdialog` or `yad` if one is installed, and if it cannot open you can paste the folder's full path into the field that appears, and the env var works on every OS. If you've also set a folder in **Setup › Start › Knowledge folder**, that value takes priority over `DOMAINS_PATH`, and the My Curator MCP now resolves it the same way. (If you use the MCP, press **Install for me** again after changing the brain folder — Settings → MCP server → Agent harnesses — so Claude Desktop picks up the new location too; the old setup wizard was retired in v3.85.0. See [mcp-user-guide.md](mcp-user-guide.md).)
 - Updating the app on Linux: stop the server, run `git pull && npm install` from the `the-curator` directory, then start it again. (On Windows with the one-line installer, press Update in Settings or run the one-line command again.) See [§16 → Version and updates](#version-and-updates) for how updating works on macOS, where it is a button in Settings.
 
 > For the Mac Dock app (double-click to launch, no Terminal needed), see **[docs/mac-app.md](mac-app.md)**.
@@ -623,7 +624,7 @@ Two things that follow from #3 and are worth knowing:
 ```mermaid
 flowchart TD
     A["Your wiki today<br/>domains/ — plain markdown"] --> B["Install the Mac app"]
-    B --> C["Settings › Knowledge folder<br/>point it at your existing domains/"]
+    B --> C["Setup › Start › Knowledge folder<br/>point it at your existing domains/"]
     C --> D["Settings › AI model & keys<br/>paste your key again"]
     D --> E["Setup › Agents<br/>set up your agents"]
     E --> F["Everything back:<br/>same pages, same graph, same history"]
@@ -637,7 +638,7 @@ the folder *is* the migration.
 **Where the button is.** Step one has two entrances and you will meet whichever you
 reach first. In **Your brain**, while there is no domain yet, the *"No domains here yet"* card
 carries **Use existing folder** (and **Get it from GitHub**, if Backup already holds your brain). In
-**Settings › Knowledge folder** the same thing is called **Choose folder**. They do the
+**Setup › Start › Knowledge folder** the same thing is called **Change…**. They do the
 same job.
 
 > ⚠️ **The one mistake worth naming in advance: pick the folder that CONTAINS your
@@ -763,6 +764,20 @@ On a computer with no domain yet, **Your brain** shows three choices. They are e
 
 If the folder on this computer already holds other files, Setup stops first and names them. **Merge — keep both** keeps them, and also sends them to GitHub; **Cancel** changes nothing. After that, this computer sends its changes only when you press **Back up now** (or switch on automatic backup).
 
+<a id="your-first-ten-minutes"></a>
+### Your first ten minutes
+
+While your brain is new, **Home** shows **Your first ten minutes** and ends them with something that works:
+
+![Your first ten minutes: your key, one article, your first question](images/curator-first-ten.png)
+
+1. **Your key.** Paste it and press **Use this key**; the app recognises the provider.
+2. **One article.** Choose a file; the price of reading it is on the button. With no domain yet it goes into a new one, **My notes**.
+   Its pages then appear: the summary first, then ideas, people and things.
+3. **Your first question.** A suggested one is filled in; press **Ask**.
+
+**Not now** ends it for good on this computer. People who already have a brain never see it.
+
 ### What Setup is
 
 **Setup** is one panel on the right side of the screen, headed **"Setup · N left"**, or **"Setup · nothing left"**. In the first seconds after the app starts it reads **"Setup · checking…"** with a quiet ring, until that first check has ended. It is about **this computer**. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
@@ -791,7 +806,7 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 **The head says what is true** (v4.19.0): *Your agents work.* (or *Your agent works.*) only when a connected agent harness has worked on this computer; *Your agent is connected, but none has worked here yet.*; or *No agent is connected on this computer yet.*
 
 <a id="setups-head-teams-brain-and-the-agent-harnesses-table-v4190-final"></a>
-**One word per state.** A row says **Needs you**, **Not yet**, **Checking…** or **Failed**; a project or an agent can also say **Update available**, **Waiting**, **Folder not set**, **Not committed yet**, **Not pushed yet** or **Not connected**; **GitHub and your computers** says **Stopped** and **Team** says **Not sending** when a GitHub token stopped. A mark and its word always agree: a red mark never stands beside *Needs you*. **Waiting** (a grey dot) means an agent is connected but has not asked The Curator anything yet: restart it and ask it *list my domains*, and it turns ✓ by itself. A project in Agents' brain's sidebar uses the same words. Since v4.19.0 a word that asks for something is its own press: **Update available**, **Needs you**, **Folder not set**, **Not committed yet** or **Not pushed yet** selects that project and opens Setup at the step that solves it; the rest of the row only selects the project, and ✓ stays a plain mark. A need only the project's page can solve (a save under another name, newer handoffs waiting) shows a plain **Needs you**: open the project; it stands at the top.
+**One word per state.** A row says **Needs you**, **Not yet**, **Checking…** or **Failed**; a project or an agent can also say **Update available**, **Waiting**, **Folder not set**, **Not committed yet**, **Not pushed yet** or **Not connected**; **GitHub and your computers** says **Stopped** and **Team** says **Not sending** when a GitHub token stopped. A mark and its word always agree: a red mark never stands beside *Needs you*. **Waiting** (a grey dot) means an agent is connected but has not asked The Curator anything yet: restart it and ask it *list my domains*, and it turns ✓ by itself. A project in Agents' brain's sidebar uses the same words. Since v4.19.0 a word that asks for something is its own press: **Update available**, **Needs you**, **Folder not set**, **Not sent yet** selects that project and opens Setup at the step that solves it; the rest of the row only selects the project, and ✓ stays a plain mark. A need only the project's page can solve (a save under another name, newer handoffs waiting) shows a plain **Needs you**: open the project; it stands at the top.
 
 #### The narrow panel and the wide one
 
@@ -810,12 +825,12 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 
 #### After a change: commit or push
 
-- **Changes to commit.** After instruction files change in a git repository, ONE row says *‹projects› have changes to commit*. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row. *(Since v4.21.0 the row is read from git each time: it goes by itself once the work is done, or the project is deleted; **They're committed** asks git again at once.)*
+- **Not sent yet.** After instruction files change in a git repository, ONE row says the projects your other computers do not have yet. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row. *(Since v4.21.0 the row is read from git each time: it goes by itself once the work is done, or the project is deleted; **They're committed** asks git again at once.)*
 - **Commit or push, project by project** *(v4.21.1)*. A project whose files wait shows a small amber button in the projects list: **Commit** (changed, not committed yet) or **Push** (committed, but not pushed, so your other computers can't get it). Press it and Setup opens on that project, with a request for that project's folder only. The project's own page says the same under **Needs you**. When several projects wait, **What is left** has one request for all of them, and they count as one thing.
   1. Press **Commit** or **Push** beside the project.
   2. Press **Copy the request for my agent** and paste it into an agent that can use git.
   3. The agent looks on GitHub first. If another of your computers already sent the same text, it only brings your folder up to date and commits nothing. If not, it commits only the files named and pushes only the branch you are on. Your other changes stay as they are, and it tells you they are there. It never pushes work of yours: if you have commits of your own that are not pushed, it commits the section, pushes nothing and tells you (the section goes along when you push). In any unusual state it stops and tells you why: GitHub went a different way, you have your own words in the same file, you staged another version of it, or a git hook of yours adds other files to the commit (it takes that commit back).
-  4. Press **They're committed** (or **They're pushed**), or just wait. If something still waits, Setup says which project and which file. Where the branch you are on has no branch of its own on GitHub, committed is enough.
+  4. Press **Check again**, or just wait. If something still waits, Setup says which project and which file. Where the branch you are on has no branch of its own on GitHub, committed is enough.
 
 #### Undo, Home and Agents' brain
 
@@ -835,6 +850,8 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 Setup is **one place to do, many places to see**. Home, Your brain, Team's brain, Agents' brain, Backup and Settings show state, read-only, with a small route mark where something travels. Where a need exists, one door, **Fix in Setup**, opens Setup docked beside the page at the block, item and step that fixes it, and focus returns to the door when Setup closes. While Setup shows a project's own page, choosing another project in the sidebar shows that project's setup instead (v4.19.0); if you have typed or chosen something there that is not applied yet, Setup stays where it is until you finish or press **Back**. **+ New project** opens Setup's New project. **New domain** and **Start or join** are still their pages' own controls. **Settings keeps preferences only** ([§16](#16-settings)).
 
 <a id="the-sections"></a>
+![Setup, open beside Home](images/curator-setup.png)
+
 ### The blocks, one by one
 
 **Start.** Three parts. **API key** says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key:** press **I only use agents**, and the key is not asked for (**I want to add sources too** takes that back). The second part is your **first domain** (then your **first source**), and the third is your **knowledge folder**.
@@ -902,11 +919,12 @@ The old token stays until GitHub has confirmed that the new one does its job. If
 |---|---|---|
 | **Setup** | A ring with the number that is left under it. A mark sits on the ring when something stops an agent from working. | Opens or closes the Setup panel |
 | **Backup** | Its icon, with a number when Backup has something waiting (99+ at most) | Opens Backup |
-| **Pro** | A switch | Changes Home only, on this computer; it is the only Pro switch in the app |
+| **Pro** | A switch | Shows live pictures on Home, All projects and each project, and more in Ask ([§7c](#7c-simple-and-pro)); on this computer only, the only Pro switch in the app |
 | **Light / Dark** | A sun and a moon | Switches the theme |
 | **Settings** | The cog | Opens Settings |
 
-### Connect your AI agent, in three steps
+<a id="connect-your-ai-agent-in-three-steps"></a>
+### Connect an agent, in three steps
 
 Setup walks it: **which harness and what for** (Knowledge · Build a project · Join a team), **preview what will change** and who does each part (**Connect it for me** or **Let my agent do it**), then **watch the checklist** until it turns green. The steps, the four automatic harnesses and Custom, the operating-system matrix, the instruction-file rule, skills, the Claude app and a second computer are in [§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do), and nowhere else.
 
@@ -918,7 +936,7 @@ Setup walks it: **which harness and what for** (Knowledge · Build a project · 
 
 ### The Mac app, the Windows app and developers
 
-Setup is the same in every install. The Mac app and the Windows app start with no domains if you already have a knowledge folder elsewhere, because they never go looking for one: point the app at your folder under **Settings › Knowledge folder**, and your domains appear. [Moving an existing wiki](#moving-an-existing-wiki-into-the-app) has the steps.
+Setup is the same in every install. The Mac app and the Windows app start with no domains if you already have a knowledge folder elsewhere, because they never go looking for one: point the app at your folder under **Setup › Start › Knowledge folder**, and your domains appear. [Moving an existing wiki](#moving-an-existing-wiki-into-the-app) has the steps.
 
 Developers on the browser install can also put `GEMINI_API_KEY=…` in a `.env` file. Keys saved in Settings take priority over `.env`; a key that lives only in `.env` also ticks off **Get started** (the app uses it). Setup opening by itself on a first run never reads `.env`.
 
@@ -1033,6 +1051,17 @@ The Claude app's chat reads its settings only when it starts, and rewrites that 
 If you press **Check again** and nothing changed, Setup says so. If Claude still runs, it says *Quit the Claude app first*. On a Mac, Setup can connect a Claude app that was never opened. The two skill downloads below are the last part, not the connection.
 
 The Claude app's **skills** are an upload, because the chat does not read skill folders and The Curator cannot see your Claude account. **Download my-curator.zip** and **Download curator-continuity.zip** save one file each, and both buttons stay: press again for a file that did not arrive. Upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin, depending on the app's version). This row never counts as a step left. On a Mac the Claude app keeps a read-only local copy of the skills you uploaded to your Claude account (delivered as plugins; an older synced folder is read too, and the newest copy of each skill counts); Setup judges the **Claude app's own skills** from that copy (by content, never by a version stamp the upload may lack), so an earlier release's skills read **Update available**, with the versions in Pro (for example *v4.17.1 in your account · v4.18.0 available*) and the hint: *To update, upload each skill folder's zip in the Claude app: Customize › Skills (once per Claude account).* Without a local copy the row says so in plain words: this computer holds no copy of your Claude account's skills, and an upload counts for every computer on the same Claude account. That is not a fault. On Windows the same copy is read from `%APPDATA%\Claude\rpm` (measured on one real Windows computer on 2026-12-15, Claude app 19.9903.1.0; the reader is **not tested** on other Windows computers); on Linux there is no such copy, and the row reads **Not checked here**.
+
+<a id="see-that-it-works"></a>
+### See that it works
+
+After you connect an agent, Setup shows **See that it works**:
+
+1. Copy the sentence it gives you and paste it into the agent.
+2. Watch the line under it: *waiting* · *connected, nothing read yet* · *just read the domain ‹name›* · *nothing came in 10 minutes*.
+3. If nothing came, quit the agent completely, open it and paste again.
+
+On a project, **Prepare the folder** (Setup, the project) adds the mark file `.curator-project` and The Curator's section to the instruction file, after a preview. There is a backup copy and **Undo** for 30 days; it never commits.
 
 ### Instruction files: which file does my harness read?
 
@@ -1346,6 +1375,12 @@ flowchart LR
 
 ---
 
+## 5g. Step by step: what is new in v4.24.0
+
+Live pictures in Pro (Home, **All projects**, each project's three tabs), **Continue…** instead of Copy "continue", one short list to choose a model, Settings with three tabs, and a one-press phone update. The walk-throughs and **where things are now** are in [what is new, step by step](user-guide-whats-new.md#5g-step-by-step-what-is-new-in-v4240).
+
+---
+
 ## 7. Finding your way around
 
 **In the Mac app and the Windows app**, the interface is simply the window: there is nothing to open.
@@ -1382,9 +1417,9 @@ The screen has three columns: a narrow **icon rail down the left edge**, a **sid
 | **Agents' brain** | Your projects: where the work stands, which agents can go on, and what they read first. See [below](#project-context--what-the-screen-shows) |
 | **Setup** | A panel on the right that connects and repairs things on this computer. The number under it is what is left. See [§5](#5-first-run--the-setup-panel) |
 | **Backup** | Your private copy on GitHub, and the way to your other computers. A number on it counts what waits. See [§15](#15-backup-across-computers) |
-| **Pro** | A switch for **Home** only: off shows your knowledge and the next thing to do; on shows the work of all your agents over time. Free. Every other page is the same for everyone. See [§7c](#7c-simple-and-pro) |
+| **Pro** | A switch for live pictures of your agents (Home, **All projects**, a project's three tabs) and for more in Ask. Free. Off keeps the calm pages. See [§7c](#7c-simple-and-pro) |
 | **Sun / moon** | The light or the dark theme. Also in **Settings › General**, beside the **text size** (four steps, for the whole app) |
-| **Settings** | Four tabs: **General**, **AI model & keys**, **Knowledge folder**, **Trash**. See [§16](#16-settings) |
+| **Settings** | Three tabs: **General**, **AI model & keys**, **Trash**. See [§16](#16-settings) |
 
 **Ask is a button, not a place on the rail.** Home has a box to ask in (**Ask**) and **Add a source**; a domain's page has **Ask ‹domain›**; Team's brain has **Ask a Shared Brain**. All open the same Ask, which answers from **one wiki at a time**: you pick which in the question box. Your earlier conversations are in Ask's own list. See [§9](#9-ask-your-brain).
 
@@ -1430,7 +1465,7 @@ The look says what kind of press it is, the same on every screen:
 
 | Look | What it means | Example |
 |---|---|---|
-| **Filled violet** | *The* step in front of you. At most one in a card, row or panel | **Choose files…**, **Connect**, **Copy "continue" prompt** |
+| **Filled violet** | *The* step in front of you. At most one in a card, row or panel | **Choose files…**, **Connect**, **Copy for Claude** |
 | **Outlined** | Every other real action | **Check for updates**, **Change who plans**, **Check again** |
 | **Plain text, no box** | Reversible or dismissive | **Cancel**, **Close** |
 | **Violet with a ✦ and a price** | This one makes a paid AI call, and the estimate is on the button | **Add 2 to the wiki**, **Save to wiki** |
@@ -1463,10 +1498,10 @@ An optional update is drawn as the action chip where you can press it, but it is
 > **A project is a notebook your agent harnesses share: they read it when they start, and write in
 > it when they stop.** An **agent harness** is the app an AI agent runs in: Claude Code, the Claude app, Codex, Antigravity, OpenCode and the like.
 
-A project is **one page**, the same for everyone. Open **Agents' brain** and pick a project in the sidebar. From top to bottom:
+With Pro off a project is **one page**. With Pro on it has [three tabs](#a-project-in-pro-three-tabs), and **Agents' brain** opens on [All projects](#all-projects-every-project-at-once). Open **Agents' brain** and pick a project in the sidebar. With Pro off, from top to bottom:
 
 ```text
-exhibit-site                          [Copy "continue"] [Setup for this project] ···
+exhibit-site                               [Continue…] [Setup for this project] ···
 Orchestrated: one agent plans, 2 build.
 
 NEEDS YOU ◆1
@@ -1496,7 +1531,7 @@ Which agent can continue here: 2 of 2 ›  ·  How much they read: 2.1% of their
 4. **Read The last handoff.** The last agent's own words: where the work stands and what comes next. *Only the beginning is shown.* means there is more: **Read it all ›** opens the whole handoff in the panel on the right, word for word, with **Copy** and **Delete**. **Every save ›** lists all saves.
 5. **Look at What they know at the start:** the **Brief**, the **Plan**, your **documents**, your **domains**, and **Add** for a document or a brain. Press a tile to read or change it.
 6. **Press a line at the foot.** **Which agent can continue here: n of m ›** opens the list of agent harnesses on this computer and on your other computers, with **Check again**, the instruction files and the skills. **How much they read: …% of their memory ›** opens the figures, with **Change window or budget…**.
-7. **At the top, Copy "continue"** puts one instruction on your clipboard; **Setup for this project** opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) at this project; **···** holds **Rename…**, **Delete…** and the other project actions.
+7. **At the top, Continue…** asks what should happen and with whom, and copies the words for your agent ([how](multi-harness-guide.md#continue-pick-up-where-an-agent-stopped)); **Setup for this project** opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) at this project; **···** holds **Rename…**, **Delete…** and the other project actions.
 
 **Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full, and so is the one before it (the app calls it *The handoff before the latest*); an older save keeps only its headline.
 
@@ -1524,7 +1559,7 @@ At the top of the page, one row per problem: what is wrong as the title (*"Antig
 | **Folder not set** | Not a need. This project's folder is not set on this computer; a quiet line offers the door to Setup |
 | **Update available** | Never a need: older skills or an older instruction section still work |
 
-**A word with a fix is its own press** *(v4.20.0)*: a word such as **Not connected**, **Lost its connection**, **1 of 2 skills**, **Instructions old**, **Update available**, **Folder not set**, **Not committed yet** or **Not pushed yet** has a border and opens Setup at the step that fixes it, for that one agent harness. A plain word (**Can continue**, **Ready to start**) is a fact and opens nothing.
+**A word with a fix is its own press** *(v4.20.0)*: a word such as **Not connected**, **Lost its connection**, **1 of 2 skills**, **Instructions old**, **Update available**, **Folder not set**, **Not sent yet** has a border and opens Setup at the step that fixes it, for that one agent harness. A plain word (**Can continue**, **Ready to start**) is a fact and opens nothing.
 
 **Another copy of ‹project› is on this computer** *(v4.20.0)* means a second checkout of the same repository was found. **Fix in Setup** asks one question: which of them is the project's folder. **Keep this folder** is an answer too. Once you choose, the copies that are there now are remembered on this computer and never asked about again; only a copy that appears later asks once more. Two spellings of one folder (for example `~/projects/app` and `~/Projects/app` on a Mac) are one folder, never "another copy". The need counts in Setup's **N left** until it is answered.
 
@@ -1532,7 +1567,7 @@ The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180).
 
 #### The sidebar
 
-**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Then your projects. Those that need you come first, with an amber mark or a press (**Set folder**, **Commit**, **Push**, **Update**). From 12 projects on there is a **Find a project** field, and the list is grouped, with counts: **Need you**, **Active**, **Idle**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). To **rename or delete** a project, use its small **···** menu at the right end of its row, or beside its name on its page ([§10](#projects-inside-a-domain)).
+**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Then your projects. Those that need you come first, with an amber mark or a press (**Set folder**, **Not sent yet**, **Update**). From 12 projects on there is a **Find a project** field, and the list is grouped, with counts: **Need you**, **Active**, **Idle**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). To **rename or delete** a project, use its small **···** menu at the right end of its row, or beside its name on its page ([§10](#projects-inside-a-domain)).
 
 <a id="status-markers"></a>
 
@@ -1544,7 +1579,7 @@ Details open in a panel on the right, the same one that opens a wiki page. It ha
 |---|---|
 | **Which agent can continue here ›** | Every agent harness on this computer (connected, when it last read or saved, **Can continue here**), what a save on each other computer proves, the **instruction files** and **skills** folders, **Check again** |
 | An agent harness's name there | **Connection**, **Skills**, **Instructions**, **Last read or save**, and **Fix in Setup** when something is missing; else **Open this project in ‹harness›** or **Show the file** |
-| **Read it all ›** | The whole handoff: **Copy "continue" prompt**, **Delete this handoff and its Save history…** |
+| **Read it all ›** | The whole handoff: **Continue…**, **Delete this handoff and its Save history…** |
 | **Every save ›** | **Earlier work (N)**, then every save (**7 days · 30 days · All**), where the files are |
 | A task, a part of the bar | The task: its pull request, its handoffs, its reply |
 | **Brief**, **Plan**, **documents**, **domains**, **Add** | See [What they know at the start](#what-they-read--what-every-agent-reads-first) |
@@ -1648,7 +1683,7 @@ The names on disk and in the MCP tools never change when a word on screen does. 
 
 It shows the newest handoff, also when that arrives from another computer while you look: who saved it, on which computer and when, and its text. **Read it all ›** opens all of it.
 
-**Copy "continue"** (at the top of the page) puts one instruction on your clipboard, filled in for this project:
+**Continue…** (at the top of the page), then **Copy for ‹agent›**, puts one instruction on your clipboard, filled in for this project:
 
 > *Load the project context for "my-app" in the "work" domain from The Curator
 > (get_project_context), read the latest handoff, and continue where the last agent left off.*
@@ -1933,7 +1968,7 @@ The Curator answers three different questions, and each has one place:
 |---|---|---|
 | *What do I know about…?* | **Ask**, the button on Home and on each domain and Shared Brain | [§9](#9-ask-your-brain) |
 | *What is in this subject, and is it healthy?* | **Your brain**, one page per domain | [§10](#10-manage-your-domains) |
-| *Where does this work stand, and what does an agent read first?* | **Agents' brain**, one page per project | [§7](#project-context--what-the-screen-shows) |
+| *Where does this work stand, and what does an agent read first?* | **Agents' brain**, per project | [§7](#project-context--what-the-screen-shows) |
 
 What you share with other people is a fourth: **Team's brain** ([§7d](#7d-home-and-teams-brain)).
 
@@ -1988,6 +2023,8 @@ To **Home**, with **Setup** open beside it. Its **What is left** card asks for t
 <a id="home--what-needs-me-anywhere"></a>
 ### Home — what needs me, and what next?
 
+![Home with Pro off: what needs you, a box to ask, and Carry on](images/curator-home.png)
+
 Home is your first page. It shows **your knowledge and the next thing to do**. What works stays quiet. (With [Pro](#7c-simple-and-pro) on, Home shows the work of all your agents instead.)
 
 ```text
@@ -2022,7 +2059,7 @@ Below the needs, the rules:
 | List | What is in it |
 |---|---|
 | **An agent can't work** (red) | Connecting an agent failed |
-| **Needs you** (amber) | What only you can do: a step in Setup, changes to commit or push, a task somebody asks you to accept, your merge, pages to send, a backup that failed or waits for 3 days, a save under another name |
+| **Needs you** (amber) | What only you can do: a step in Setup, changes not sent yet, a task somebody asks you to accept, your merge, pages to send, a backup that failed or waits for 3 days, a save under another name |
 | **When you have time** (grey) | Updates that are available, choices in Health |
 
 - The number on **Home** in the rail counts the red and amber rows.
@@ -2072,14 +2109,29 @@ GitHub answers for the repository as a whole: a GitHub token that may only read 
 **Invite** *(admin only)*: add the person on GitHub (**Open GitHub**), send them the invite code (**Copy the invite code**), and they join with it. The code is not a password and not your admin code.
 
 <a id="7c-simple-and-pro"></a>
-## 7c. Pro — all your agents over time
+## 7c. Pro — all your agents, in live pictures
 
-The Curator has **one switch, Pro**, on the rail above the sun and moon. It changes **one page: Home.**
+The Curator has **one switch, Pro**, on the rail above the sun and moon. It shows how everything is connected and what is happening, in pictures you can press.
 
-- **Off** (the default): Home shows your knowledge and the next thing to do ([§7d](#7d-home-and-teams-brain)).
-- **On:** Home shows the **work of all your agents over time**.
-- **Every other page is the same for everyone.** Nothing is locked behind Pro. A warning, a cost, a refusal, a question and the result of a press are on both Homes.
-- **It is free**, and saved on this computer only. Switched on from another page, a short message says *Pro is on. Home now shows the work of all your agents.*
+![Pro's Home: who is working where, the week of saves, and how your knowledge moves](images/curator-pro-home.png)
+
+| Page | With Pro off (the default) | With Pro on |
+|---|---|---|
+| **Home** | What needs you, a box to ask, Carry on ([§7d](#7d-home-and-teams-brain)) | All your agents: who is working where, the saves, how your knowledge moves |
+| **Agents' brain** | One page per project | [**All projects**](#all-projects-every-project-at-once) first, and each project in [three tabs](#a-project-in-pro-three-tabs) |
+| **Ask** | Model, length and project behind **Options** | Model, length and project in the question box; model and time under each answer; the running thoughts while you wait |
+
+Nothing is locked behind Pro: a warning, a cost, a refusal, a question and the result of a press are there with it on and off. It is free and saved on this computer only.
+
+### Pro's Home, from top to bottom
+
+1. **One sentence** says who is working.
+2. **Who is working where**: your computers side by side, the agents on each, and your backup between them. *In use now* means it asked The Curator here in the last ten minutes; *open now* means connected and not asking. For another computer you see its state as of its newest save. **Back up now** stands in the box **Your backup** while changes wait, and you see it run there.
+3. **Saves** (below), with what needs you beside them.
+4. **How your knowledge moves**: agents, The Curator's small program, your knowledge folder, GitHub, your other computers, the phone. A solid line travels now, a dashed one is not set up. Point at a place to read what goes there, press it to go there.
+5. **Since you last looked**: at most five lines of what changed. It is remembered in this browser only.
+
+Press an agent to open its project; press a computer to open Backup's **Connection**. A line moves only while something really travels on it; with "reduce motion" everything stands still.
 
 **Read Pro's Home, step by step.**
 
@@ -2089,10 +2141,58 @@ The Curator has **one switch, Pro**, on the rail above the sun and moon. It chan
 4. **Press a day** (its name, or any box). Its headlines stand below, newest first. **‹** and **›** go one day back and on, up to 30 days. **Show all …** shows the rest.
 5. **Read it** opens the full handoff in the panel on the right. The full text is kept only for the newest handoff of each agent on each computer and the one before it; older saves say *headline only*.
 6. **All agents** and **All computers** filter the page; they appear when there is more than one. While one is chosen, *changed hands* is not said.
-7. **At the end of a line:** who uses the project now (**in use now** means it asked The Curator here in the last ten minutes), a button that copies the *continue* prompt, and **›** opens the project.
-8. **What needs you** stands at the side, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask** and **Add a source** are at the top.
+7. **At the end of a line:** who uses the project now (**in use now**), **Continue…**, and **›** opens the project.
+8. **What needs you** stands beside the saves, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask** and **Add a source** are at the top.
 
 **What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
+
+
+<a id="all-projects-every-project-at-once"></a>
+### All projects: every project at once
+
+With Pro on, the first entry of **Agents' brain** is **All projects**.
+
+![All projects: each task on its line from Planned to Merged, then the projects without a plan](images/curator-all-projects.png)
+
+**Projects with a plan.** Each open task is one line with four stops, **Planned → Built → Checked → Merged**, and under each stop who does it and on which computer. One sign stands on the line:
+
+| The sign | It means |
+|---|---|
+| Filled violet | An agent has it |
+| Violet edge | It waits for an agent |
+| Amber ◆ | It waits for you |
+| Green | Merged |
+
+When you come back to the page, the signs start where you last saw them and glide to where they are now; **Show again** repeats it. A finished plan keeps its lines for 14 days.
+
+**Projects without a plan** are one row each: who had it last, the next step from the last handoff, and the last save.
+
+**Last sign of life** says when each agent last read or saved. What it does in between, the app cannot see.
+
+**Try it:**
+
+1. Read the amber button at the top (*1 waits for you*) and press **Answer** on that line: paste the reply into the agent that plans and add your answer.
+2. On a *To do* line, type "continue" in the named agent on the named computer, or press **Continue…**.
+3. Merge a change on GitHub and come back: the sign glides to **Merged**.
+
+<a id="a-project-in-pro-three-tabs"></a>
+### A project in Pro: three tabs
+
+![A project in Pro: the tabs Tasks and handoffs, Agents, What they read, each with its state](images/curator-project-tasks.png)
+
+Each tab says its state under its name.
+
+![The Agents tab: which agent can continue on which computer](images/curator-project-agents.png)
+
+![The What they read tab: what an agent gets at its start, with its size](images/curator-project-read.png)
+
+| Tab | What is there |
+|---|---|
+| **Handoffs** (with a plan, **Tasks and handoffs**) | Who builds what with the strip of tasks; handoffs over time, one row per agent and computer, a sign for each day with saves (press it for that day); **7 days · 30 days · All**; how it travels between your computers; the last handoff |
+| **Agents** | A table: each agent, whether it is connected, what it did on this computer and on your others, and what to do here (**Can continue**, **Connect**, **Set up later**). Under it, **What they follow**: the instruction files and skills |
+| **What they read** | What an agent gets at its start, part by part with its size in tokens, how much of its memory that is (200k, 400k, 1M), what it opens only when needed, and **Edit the brief**, **Add a document**, **Add a brain** |
+
+A project without a plan shows first **the last handoff and which agents can continue** as one picture.
 
 ---
 
@@ -2557,7 +2657,7 @@ Open Ask with the **Ask** button on Home, **Ask ‹domain›** on a domain's pag
 Ask is **the same for everyone**; the Pro switch changes nothing on it.
 
 1. **Choose the domain** under the box.
-2. **Press Options** to choose the **model**, the **answer length** (Short, Balanced, Long) and a **project**. What you changed stands on the button, for example *Options · Long · project my-app*, so nothing runs on a setting you cannot see. **Esc** shuts it. At the foot of Options one line says which model answers and how much of this conversation goes with the next question.
+2. **Press Options** to choose the **model**, the **answer length** (Short, Balanced, Long) and a **project**. What you changed stands on the button, for example *Options · Long*. With [Pro](#7c-simple-and-pro) on they stand in the question box, and the model and time stand under each answer. **Try once** asks two models the same question side by side; the second answer costs what its line says and is not saved.
 3. **Type and press Ask** (or **Cmd/Ctrl + Enter**). The price is on the button.
 4. **Read the answer.** Under it: the cited pages as small numbered chips (press one to open the page); a line when pages were left out for space; then **Copy**, **Ask again…**, **Show on the map**, **What it read ›** and the cost. The model's name stands under an answer only when another model answered than the one Ask is set to.
 
@@ -2585,7 +2685,7 @@ When a wiki is too big to read whole (more than 50 pages, or more than 60,000 ch
   step 1 fails ─────────────────► matching words, and the answer says so
 ```
 
-- **Which model chooses.** A **planning model**: Gemini 3.7 Flash or Claude Haiku 5.5, for whichever provider answers you. On OpenRouter your Ask model chooses them itself, unless you pick another. Your answer stays on the model you chose. If the model that chooses is no longer offered, your Ask model takes over, and the answer says so under **What it read ›**. **Settings › AI model & keys**, says *Pages chosen by ‹model›*: on the page when it is your own pick (or your pick moved on to its successor), and under **All models and spending limits** when the app chose. You can change it there.
+- **Which model chooses.** The app picks a planning model for the provider that answers you (on OpenRouter, your own Ask model chooses).
 - **Your newest writing, a month, a year.** For *"my latest five articles"* or *"what did I write in October?"* the app itself picks the sources by date and always reads them.
 - **While it runs** you see **Choosing pages…**, then *Reading 12 pages…*.
 - **The cost** is the total and its two parts: *Cost $0.0018 (choosing pages $0.0009 · answer $0.0009)*.
@@ -2594,7 +2694,7 @@ When a wiki is too big to read whole (more than 50 pages, or more than 60,000 ch
 
 ### Which model answers Ask
 
-The default is *Gemini 3.5 Flash Lite*, and the app never changes your model without asking. The **Model** picker (in **Options**) marks the ones that suit Ask with **Recommended for Ask**:
+The app never changes your model without asking. The **Model** list is the one in Settings ([§16b](#16b-choosing-your-ai-model)): a model we compared says what it is good at.
 
 | Model | Recommended | What to expect |
 |---|---|---|
@@ -2674,7 +2774,7 @@ The question box has the **domain**, **Options** and **Ask**.
 - **Domain.** A conversation stays in the domain it began in. Picking another one starts a new conversation there. An empty conversation can still change. The list's domain filter only filters the list, with one exception: **New conversation** starts in the domain the filter shows.
 - **Project** (in Options): see above.
 - **Short · Balanced · Long** (in Options): see [below](#answer-length--short--balanced--long).
-- **Model** (in Options): each row has its price per 1M tokens and one plain line. What the marks mean: [§16b](#16b-choosing-your-ai-model).
+- **Model** (in Options): one price per answer. [§16b](#16b-choosing-your-ai-model).
 
 `Cmd + Enter` (Mac) or `Ctrl + Enter` (Windows) sends. You cannot attach a file here; add it in the domain's **Add** tab.
 
@@ -2986,7 +3086,7 @@ checked yet"*, *"3 choices wait at the last check"*).
 The foot of the list holds **Use your brain in AI apps**: which apps on this computer are connected, and Claude & ChatGPT on your phone and the web. Each row opens its steps in Setup ([Connect an AI app](#connect-an-ai-app-your-brain)).
 
 Above the list is **New domain**. With no domain yet, the page itself shows the [three ways to begin](#your-brain-is-empty-three-ways-to-begin); to
-point the app at another `domains/` folder later, use **Settings › Knowledge folder**
+point the app at another `domains/` folder later, use **Setup › Start › Knowledge folder**
 ([§16](#pick-the-folder-that-contains-your-domains)). Click any row to open that domain.
 
 ### What a domain's page shows you
@@ -3673,7 +3773,7 @@ In an agent harness that has the project's instruction file, say:
 
 > `continue`
 
-Elsewhere, name the project (*"Resume Lumina."*) or paste **Copy "continue" prompt** from the project's page. What the agent does:
+Elsewhere, name the project (*"Resume Lumina."*) or press **Continue…** on the project's page and paste what it copies. What the agent does:
 
 1. If you named a project, it takes that one. Otherwise it looks for a **`.curator-project`** file in its folder or a folder above: one line, `domain/project`. Setup writes it; **Copy marker line**, in the project's **···** menu in **Agents' brain**, gives you the line for pasting.
 2. Without a name it lists your projects and asks. It does not guess.

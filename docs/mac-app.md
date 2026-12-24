@@ -432,7 +432,7 @@ costs. The reasoning behind each row is in
 The one thing that must work is that **your existing wiki appears**. There is no
 importer and no conversion: the wiki is plain markdown, and pointing the app at
 the folder *is* the migration. While **Your brain** has no domain, its card carries **Use existing
-folder** for exactly this; later it is **Settings › Knowledge folder › Choose folder**.
+folder** for exactly this; later it is **Setup › Start › Knowledge folder → Change…**.
 
 > ⚠️ **Pick the folder that CONTAINS your domains, not a domain itself.** If your
 > wiki is at `~/the-curator/domains/articles/`, the folder to pick is
@@ -479,7 +479,7 @@ key beats writing a one-shot importer for three secret files, is
 is damaged, so the app saves nothing over it and keeps a copy beside it named
 `<file>.unreadable-<12 characters>`. Fix the file by hand, or press **Start fresh** on the banner. Start
 fresh on the settings file forgets your API keys and where your knowledge folder is (the folder itself is
-untouched): set the keys again and choose the folder again in Settings › Knowledge folder. Full steps:
+untouched): set the keys again and choose the folder again in Setup › Start › Knowledge folder. Full steps:
 [user-guide.md § 18 → Everything else](user-guide.md#everything-else).
 
 **"Disconnect Backup before you change the folder"** *(v4.1.2)*
@@ -487,7 +487,7 @@ untouched): set the keys again and choose the folder again in Settings › Knowl
 Backup is connected and backs up the folder you have now, so the knowledge folder can't change. Open
 **Backup → Disconnect**, change the folder, then connect again. After **Start fresh** on the settings
 file, Backup says your folder is not the one it backs up and names that folder: choose it again in
-Settings › Knowledge folder (accepted while Backup is connected) and Backup works again.
+Setup › Start › Knowledge folder (accepted while Backup is connected) and Backup works again.
 
 **"The Curator could not start" dialog appears**
 
@@ -502,7 +502,7 @@ The most common causes:
 |-------------|-------|-----|
 | `nohup: node: No such file or directory` | Node.js path changed (e.g. after an upgrade or nvm switch) | Rebuild the app: `bash scripts/build-app.sh` |
 | `Error: No LLM API key found` | No API key configured | Open `http://localhost:3333` manually and paste a key into **Settings › AI model & keys**. The first-run panel points you there; it is dismissible and never blocks the app |
-| `EADDRINUSE: address already in use :::3333` | Another process is using port 3333 | Run `lsof -ti :3333 \| xargs kill -9` then try again |
+| `EADDRINUSE: address already in use :::3333` | Another process is using port 3333 | The launcher ends only its own server; another program is named and left alone. To free the port by hand, in the install folder: `bash scripts/free-port.sh 3333 "$PWD"` |
 
 **The Dock icon bounces but nothing happens**
 

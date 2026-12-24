@@ -150,33 +150,32 @@ These are status messages during the adding itself (not part of the report banne
 
 ## 16. Settings
 
-**Settings has four tabs: General · AI model & keys · Knowledge folder · Trash.** It holds preferences only. Nothing is connected here; [Setup](#5-first-run--the-setup-panel) does that.
+**Settings has three tabs: General · AI model & keys · Trash.** It holds preferences only. Nothing is connected here; [Setup](#5-first-run--the-setup-panel) does that, and the [knowledge folder](#knowledge-folder--where-your-domains-live) is in Setup too.
 
 <a id="every-section-is-the-same-shape"></a><a id="the-page-is-four-numbered-steps"></a>
 
 ### The page — one sentence and four tabs
 
-**Settings** is the gear at the bottom of the rail (**⌘,** in the Mac app). One sentence at the top says how this install stands: *"Up to date — v4.19.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 3 things in the trash."* It may also say that an update waits, that an API key is missing, or that another model answers in place of yours.
+**Settings** is the gear at the bottom of the rail (**⌘,** in the Mac app). Each tab says its state under its name. A line under the title appears only when something needs you: an update that is ready, a missing API key, a model that does not answer.
 
 | Tab | What you find there |
 |---|---|
-| **General** | Updates, text size, the menu bar icon, the map, the domain your agents write to by default, the system check |
-| **AI model & keys** | Your API keys, the model that builds your knowledge, what Ask costs, spending limits |
-| **Knowledge folder** | Where your domains live |
+| **General** | **This app** (update, system check), text size, the menu bar icon, the map, the default domain |
+| **AI model & keys** | Your keys, the model that builds your wiki and the one that answers, spending |
 | **Trash** | What you deleted, until you restore it or delete it forever |
 
-Every tab has the same shape: a short heading for each part, and one card of rows under it. A row is a name, one line of detail, and one control at its right: a switch, a choice of a few options, a list, or a button. The **ⓘ** beside **Settings** says what the open tab is for, and an **ⓘ** beside a heading or a row explains that part. The page opens on the tab you used last; a button elsewhere that sends you here opens the right one.
-
-**Settings is one version, the same for everyone** (the Pro switch changes Home only). The rarer things are in closed folds: **All models and spending limits** (AI model & keys) and **Every check** (General). Warnings, costs and results are always in sight.
+The ⓘ beside a heading or row explains that part. The page opens on the tab you used last.
 
 ### General — updates, appearance, Pro and the system check
 
 | Row | What it does |
 |---|---|
-| **This app › Software update** | Which version runs and whether a newer one exists, with **Check for updates**. While an update waits, the row shows only its install button. Its **ⓘ** is **Going back to an earlier version**. The end of its ⓘ says this install's facts (kind, version on disk and running, where updates come from) |
-| **Appearance** | **Text size**, **Map beside Ask** (**Auto · Full · Light · Off**, [§9](#how-much-the-map-draws-on-this-computer); its **ⓘ** says what each costs the computer) and **Menu bar icon** (**Tray icon** on Windows) |
-| **Agents › Default domain for agents** | [Below](#default-domain-for-writes) |
-| **Checks › System check** | **Run system check**, with its result under the row |
+| **This app › Software update** | *You have v4.24.0*, with **Check for updates**; a state appears only after a check. Its ⓘ is **Going back to an earlier version** |
+| **This app › System check** | **Run the check**, with its result under the row |
+| **Appearance** | **Text size**, **Map beside Ask** ([§9](#how-much-the-map-draws-on-this-computer)), **Menu bar icon** (**Tray icon** on Windows) and **Hide the Dock icon** |
+| **Default domain** | [Below](#default-domain-for-writes) |
+
+**Map beside Ask** choices: **Auto** (the full map, a simpler one while this computer is slow), **Full** (moves in 3D, uses the graphics card), **Light** (simpler, without glow), **Off** (no map).
 
 #### Appearance
 
@@ -191,7 +190,7 @@ The light and dark theme and **Pro** are on the rail. **Rename this computer** o
 
 It answers *is the app itself set up correctly?*, and when something fails, whether the cause is your setup or your AI provider.
 
-- **Run system check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. The row shows a summary and every check that failed or needs you; the fold **Every check** lists all of them.
+- **Run the check** is free, uses no network and never reads your wiki. It looks at the version, which install this is, your API key, the knowledge folder, your settings files, `git`, Backup and the log. The row shows a summary and every check that failed or needs you; the fold **Every check** lists all of them.
 - **Verify AI connection** is on **AI model & keys**, under your keys: it makes one tiny paid call to your provider and asks first, with the price. It then says which model answered and how fast, or the exact error. That tells a wrong key from a provider that is down.
 
 > **Mac app:** the **Git** row says *Not required by this build* and does not warn when `git` is missing, but **Backup needs it**. If Backup fails on a computer that never had developer tools, look there first ([§18](#18-troubleshooting)).
@@ -280,70 +279,34 @@ version](mac-app.md#going-back-to-an-earlier-version).
 
 ### AI model & keys — your keys, your model, what it costs
 
-Warnings come first, in both layouts: another model answering in place of yours, a model that is no longer offered, a key that fails, and a note while something is being written (keys and the model cannot change then).
+![Settings, AI model & keys: the two lines](images/curator-providers-keys.png)
 
-| On the tab | What it holds |
+| Part | What it does |
 |---|---|
-| **Your AI model** | The model, what a typical article costs on it, where the choice came from, and a live-price warning when the price went up. **Use it** takes the recommended one while the fold below is closed |
-| **Ask** | *Answers on Haiku 4.5* and what an answer costs |
-| **Providers** | One row for each: **Ready** or **Not connected**, the last four characters of the key, and **Add key** or **Replace key**; under them, **Verify AI connection** |
-| **All models and spending limits** (a fold; one press opens all of it) | The model's figures; **Change…** and the models that can build; **Used by**; the model that chooses pages; the two spending limits; and the list of every model of every provider |
-
-A changed spending limit is said in words above the fold.
+| **Building your wiki** | The model that reads your sources, with one price per article. **Change** opens the list |
+| **Answering in Ask** | The model that answers, with one price per answer. **Change** opens the same list |
+| **Your keys** | Gemini, Anthropic, OpenRouter. **Change** opens the key in place: **Replace key**, **Disconnect**. **Verify AI connection** makes one tiny paid call and asks first |
+| **Spending** | Where a search for duplicate pages stops |
 
 <a id="1--connect-a-provider"></a>
-
 #### Providers — your keys
 
-1. Press **Add key** (or **Replace key**).
-2. Paste the key and press **Save**.
-
-The row opens in place with the key field. **Disconnect**, in the same open row, removes a key completely. **Test this key** *(OpenRouter)* asks whether the key is valid; it costs nothing and says nothing about a single model.
-
-**The first key you save decides which provider builds your knowledge.** A second key changes nothing until you choose a model under **Your AI model**.
-
-You can connect **Gemini**, **Anthropic** and **OpenRouter**. [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) says what is different about OpenRouter. Models on your own computer (Ollama, LM Studio) and OpenAI directly are not supported.
-
-> Keys stay in `.curator-config.json` on this computer, readable only by you, and go only to the provider you call. They win over keys in `.env`. The Mac app and a browser install have separate files, so each needs the key once ([why](#moving-an-existing-wiki-into-the-app)).
+Paste a key and **Save**; a key saved here wins over one in `.env`. The row says **Ready** with the key's last four characters. A key that stands only in your terminal's environment is not used any more: add it here once (`CURATOR_USE_SHELL_KEYS=1` is the explicit way back).
 
 <a id="2--your-ai-model"></a>
-
 #### Your AI model
 
-Adding sources, Health and **Save to wiki** all run on **this one model**.
-
-- The picker lists every model measured for this job, from every provider you have connected. **Picking a model of another provider moves the bill to that provider.**
-- The price is a range for a typical article, the same estimate that a domain's **Add** tab shows. The fold **All models and spending limits** adds the exact rates and when they were checked.
-- **Where the choice came from**:
-
-| The page says | It means |
-|---|---|
-| *follows the app default* | You have not chosen; an update may move you to a newer model |
-| *You chose this one* | Updates leave it alone. **Follow the app default** undoes it |
-| *Set by `LLM_MODEL`* | A setting outside the app wins over what you click here |
-| *not the one running* | Your choice could not be used; pick again |
-
-- **Cheapest measured** and **Recommended for add** name a model with its reason, each with **Use it**.
+How to change it, what the price means and what happens when a price rises: [§16b](#16b-choosing-your-ai-model). **Let The Curator choose** (the last line of the list, shown only if you chose) takes you back to the app's own choice.
 
 <a id="3--chat"></a>
-
 #### Ask — what an answer costs
 
-Ask can use **any** model you have connected, because a bad answer costs only that answer. You choose it in Ask's **Options** ([§9](user-guide.md#the-composer--length-and-model-selectors)); Ask remembers it on this computer. This row says which model answers next and what an answer costs. If it is a light model, a note names a stronger one.
+The line says the price of one answer. Ask's own list changes it for your questions only, never what an add costs.
 
 <a id="4--all-models"></a>
-
 #### All models (Pro)
 
-*The heading keeps its old name because the app links to it: the list is for everyone.* Open the fold **All models and spending limits**; the last part is one table: name, price in and out, context window, and whether it can build a wiki.
-
-- **Filters** (All, Can build, Measured, Free, and price bands) and a search by name.
-- **The arrow beside a name** opens what was measured.
-- **Test on my knowledge** measures a model on your own pages: nine runs, with the price before you start. It writes nothing and you can stop it. → [How it works](#test-a-model-on-your-own-wiki)
-- **Worth testing for this job**: at most five models that could be worth a test.
-- **Model lists**: when each provider's list was last refreshed, with a button to refresh or check it.
-
-Prices are exact. If OpenRouter's current price is higher than the one we noted, every estimate uses the higher one.
+*The heading keeps its old name because the app links to it.* **More models** opens every model you can use, with a search.
 
 #### If a model gets retired underneath you
 
@@ -359,24 +322,17 @@ If a check of the provider's list finds that your model is gone, three places sa
 
 #### Spending limits (Pro)
 
-*The heading keeps its old name because the app links to it.* The two fields are in **All models and spending limits**. They limit one thing: the paid comparison of pages in [Health](#17-wiki-health). The free check has no limit.
-
-| Setting | Default | Change it when |
-|---|---|---|
-| **Cost ceiling per scan** | 200,000 tokens, about $0.03 on a low-cost Gemini model | A comparison refuses to start on a large wiki |
-| **Maximum candidate pairs per scan** | 500 | You want a wider look, or a cheaper first one |
-
-A comparison estimates its cost first. **Over the ceiling it does not start, and nothing is spent.** Health then offers **Open scan limits**, which leads here. A large domain needs several runs; each goes on with pairs not checked before. Limits that cannot be changed: [ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
+*The heading keeps its old name because the app links to it.* They are under **Spending**: the paid search for duplicate pages in [Health](#17-wiki-health) stops before it costs more than the amount you choose. A larger number of pairs that you set earlier still counts, is shown, and has **Back to normal**.
 
 <a id="knowledge-base-folder"></a>
 
 ### Knowledge folder — where your domains live
 
-One row with the path, **Copy** and **Choose folder**, and how many domains and pages are in it (**Your brain** lists them, so this tab does not). Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph.
+It is in **Setup › Start**, not in Settings. The row shows the path, with **Change…** (your computer's own folder picker opens at once), **Copy the path** and **Show in Finder** (**Show in Explorer** on Windows). Every domain is a folder of plain Markdown: open this folder in Obsidian with *Open folder as vault* and you see the graph. If no picker can open, Setup's **Knowledge folder** step takes a pasted path.
 
 **Choosing another folder only points The Curator at it.** Nothing is copied or moved; move the folder yourself in Finder or Explorer first. It works at once, without a restart.
 
-**You cannot change it** while something is being written to your wiki, or **while Backup is connected**: Backup keeps one folder. To change it, open **Backup**, press **Disconnect**, change the folder and connect again. If the folder changed in some other way, Backup stops before it sends anything and names the folder it belongs to.
+**You cannot change it** while something is being written to your wiki, or **while Backup is connected**: Backup keeps one folder. The row then says so and offers **Open Backup**: disconnect there, change the folder and connect again. If the folder changed in some other way, Backup stops before it sends anything and names the folder it belongs to.
 
 | | Where it starts |
 |---|---|
@@ -384,7 +340,7 @@ One row with the path, **Copy** and **Choose folder**, and how many domains and 
 | **The Windows app** | `%LOCALAPPDATA%\TheCurator\App\domains` |
 | **The browser install** | your install folder, e.g. `~/the-curator/domains` |
 
-- **If no folder window opens**, a field appears: paste the full path and press **Use this folder**.
+- **If no folder window opens**, paste the full path in Setup's **Knowledge folder** step.
 - **On Windows** the folder is checked against Windows' own rules (OneDrive, Controlled folder access, long paths, reserved names, network drives). A refusal says what is wrong; what to do is in [windows-app.md](windows-app.md#choosing-a-folder) and [errors.md](errors.md#choosing-a-folder-on-windows).
 - **Your brain** has the same action, **Use existing folder**, while it has no domain.
 
@@ -477,7 +433,15 @@ A small `<entry>.origin.json` beside it says where it came from; you can delete 
 
 You need not choose anything: the app starts on a low-cost model of the provider whose key you saved. This chapter is for when you want something better, cheaper or different.
 
-On screen everything here is in **Settings › AI model & keys**. The model and **Use it** are on the tab; the prices per million tokens, **All models**, **Model lists** and **Test on my knowledge** are in **All models and spending limits** ([§16](#ai-model--keys--your-keys-your-model-what-it-costs)).
+On screen everything here is in **Settings › AI model & keys**: two lines, **Building your wiki** and **Answering in Ask**. Each says the model, its maker and one price, such as *up to 5 ¢* for one article or one answer. The price is the high end of The Curator's own estimate for your largest domain, rounded up; it is an estimate, and a rare run can cost more.
+
+**Change a model, step by step:**
+
+1. Press **Change** on the line. A list opens on the right with two or three good choices; the one in use is marked.
+2. Press a model. That is all: the panel closes and the line shows it.
+3. For more, press **More models**: the rest, with a search. *Not tested* means The Curator has not compared its answers. In Ask you may use it anyway; for building it must pass a test first.
+
+The same list opens in **Ask** (**Options › Model**; with Pro on the model stands in the box) and on **Add** (**Change** beside the model).
 
 > **The defaults** are `gemini-3.5-flash-lite` (Gemini), `claude-haiku-4-5` (Anthropic) and `upstage/solar-pro4` (OpenRouter). With an Anthropic key the app **recommends Haiku 5.5** for adding sources; it is never chosen for you.
 >
@@ -498,12 +462,12 @@ flowchart TD
 | | **Building** | **Asking** |
 |---|---|---|
 | **Covers** | Adding sources, Health, Save to wiki, Shared Brain | Your questions in Ask |
-| **You choose** | In **Settings**, once | In Ask's **Options**, as often as you like |
+| **You choose** | In **Settings**, once | In Ask (**Options**, or in the box with Pro on) |
 | **Allowed** | Models measured for this work | Everything your key reaches |
 | **Kept** | On this computer | In this browser, for every conversation |
 
 - **What you pick in Ask never changes what your next add costs.** Ask's choice wins for Ask, the Settings choice for everything else.
-- **There is one building model, not one per feature**, because Health must judge your pages the way they were written. **Used by** (in the fold) lists the jobs that run on it.
+- **There is one building model, not one per feature**, because Health must judge your pages the way they were written. The line names the other jobs that run on it.
 - **Every paid action says its price first**, on its button or in a line under it (*Runs on Flash Lite 3.5 · ≈6k tokens · ≈$0.002*), and afterwards what it really cost. Without an API key these actions stay visible but cannot be pressed.
 
 <a id="why-a-sticky-ask-choice-is-safe--every-answer-names-the-model-that-produced-it"></a><a id="what-that-small-dollar-figure-next-to-the-model-name-means"></a>
@@ -539,28 +503,18 @@ Each was run against the app's real instructions with real text. Measured were t
 
 ### What a model row tells you
 
-| On a row | Meaning |
-|---|---|
-| **measured by The Curator** | We ran it nine times for this job |
-| **measured on your knowledge** | You ran it on your own pages and it came back clean |
-| **not measured** | Nobody has run it here |
-| **Building your knowledge** | The one model in use |
-| **cheapest** | The least expensive one available |
-| **out-performed** | Another model at the same price did better; the row names it |
-| **failed on your knowledge** | You tested it and it did not work; kept so that you need not test it again |
-| A price, or **free** | Per million tokens in and out, as billed today, with the date it was checked |
+One price, up to so many cents for an article or an answer, and at most one line of words such as *keeps the most facts*. Words stand only where models were compared on the same articles or questions, and only for the version that was tested. With Pro on, the exact technical name stands under each model.
 
-Below that is one plain line: first the reason for any warning, then how many pages it plans, then how fast it was. A warning is never hidden. Press the row for the full note.
+<!-- TESTED MODELS: the list of tested models and their words is not final. Fill in this one place from src/brain/model-results.json before the release. -->
 
-<a id="rows-are-short-by-default-now-and-the-note-is-one-click-away"></a>
-**Finding a model in a long list:** search by name or maker, sort, and filter by provider, price and whether it can build.
+*The list of models we tested, with what each did well, is added here before the release.*
 
-### Why some models are flagged
+<a id="why-some-models-are-flagged"></a>
+<a id="free-models--real-useful-and-not-unlimited"></a>
+<a id="free-models-and-privacy--an-open-question-honestly"></a>
+### Why some models are not in the list
 
-- **`gemini-3.5-flash-lite`** returned unreadable data in 2 of 9 runs in August 2026 and in none of 12 real adds in November. A rare failed add is possible.
-- **`claude-haiku-5-5`** costs five times more on any call over 100,000 tokens, and the first call of an add into a large wiki is that big. The row says so, and every estimate counts it.
-
-A model that is not fit for building cannot become your building model, whatever you click; you can still use it in Ask.
+Left out of the list: free models (their hosts may use your text), models whose hosts keep your text, models that end soon, are older than a year, are too small, or failed our test. Type a name in the search and the list says why. A model you already use stays.
 
 ### OpenRouter — one key, two lanes, and a model list you refresh
 
@@ -571,94 +525,51 @@ A model that is not fit for building cannot become your building model, whatever
 
 **Saving an OpenRouter key does not change what builds your knowledge.** Choose one of its models if you want that. If it is your only key, the whole app runs on it.
 
-#### The measured models, and which to pick
+<a id="the-measured-models-and-which-to-pick"></a>
+<a id="what-each-model-did-on-real-sources-7-nov-2026"></a>
+<a id="facts-captured-on-a-large-wiki-7-nov-2026"></a>
+#### Which to pick
 
-| Model | Good for | Measured |
-|---|---|---|
-| **Solar Pro 4** (`upstage/solar-pro4`) | The OpenRouter default, best all-round | 9 of 9 runs clean, about 23 pages planned per document. $0.15 / $0.60 per 1M tokens, as billed |
-| **GLM 5.3 Flash** (`z-ai/glm-5.3-flash`) | The cheapest, and the automatic backup | $0.03 / $0.24, but slow |
-
-Fewer planned pages means a less detailed wiki from the same document. Prices come from real bills: one model was listed at a third of what it cost.
-
-*Kimi K2 0905 is no longer offered by OpenRouter (December 2026). If you had picked it, The Curator moved you to Solar Pro 4 and told you once.*
-
-#### What each model did on real sources (7 Nov 2026)
-
-Three real sources on an empty domain, one run each. "Facts" are details picked by hand that a reader would want kept.
-
-| Model | Pages, long PDF | Facts kept: long PDF · short note · text file | Cost: the same three |
-|---|---|---|---|
-| **Gemini 3.1 Flash Lite** | 13 | 1/12 · 2/12 · 5/11 | $0.018 · $0.0025 · $0.012 |
-| **Claude Haiku 5.5** | 19 | 11/12 · 7/12 · 10/11 | $0.018 · $0.003 · $0.014 |
-| **Claude Sonnet 5.5** | not run | – · 11/12 · – | – · $0.061 · – |
-
-Runs of one model differ a lot, so read each figure as a hint.
-
-#### Facts captured on a large wiki (7 Nov 2026)
-
-Six real sources added to a copy of a 3,407-page wiki, two runs each. 95 facts were written down before any model ran; two models judged without knowing who wrote the text.
-
-| Model | Facts captured (judge A) | Strict judge B | Cost per source | Time per source |
-|---|---|---|---|---|
-| **Claude Haiku 5.5** | 88% | 78% | $0.020 | about 87 s |
-| **Gemini 3.5 Flash Lite** (the Gemini default) | 39% | 24% | $0.033 | about 13 s |
-| **Gemini 3.1 Flash Lite** | 28% | 16% | $0.026 | about 16 s |
-
-This is why Haiku 5.5 is recommended for adding sources. It is one wiki and six sources, and Haiku 5.5 was also one of the judges; the stricter judge and a plain text search gave the same order.
+Take one of the choices at the top of the list. They are the ones we compared, and the line says what each is good at.
 
 <a id="why-two-standards--and-why-it-is-not-fussiness"></a><a id="can-the-app-just-test-a-model-for-you-now-mostly-yes--on-your-own-wiki"></a>
 
 #### Test a model on your own wiki
 
-If a model can be used in Ask but not for building, you can measure it yourself: **Settings › AI model & keys › All models and spending limits › Test on my knowledge**.
+For building, a model you want that is not tested can be measured on your own wiki (**OpenRouter** only): **Test**, with its price on the button, on the model in **More models**.
 
-1. **A free estimate.** The app builds the real instructions from your own wiki. If a domain is too small for a fair test, it refuses.
-2. **You confirm the time and the cost.** Nine runs take from six minutes to an hour, usually for less than a dollar.
-3. **Nine runs.** Nothing is written to your wiki. The panel names the run that is going on, with a clock. **Stop** ends it; a stopped test is not kept.
-4. **The result**, in words: *Done — no defect found in 9 runs. This model can now build your knowledge*, with **Use for building**, or how many runs failed and why.
+1. It takes the plan of one of your sources **nine times**. Nothing is written to your wiki.
+2. It takes from a few minutes to an hour. It goes on when you close the panel; the app must stay open.
+3. It ends with the result and what it cost. A busy provider or a timeout is *not measured*, never *did not pass*.
 
-How to read it:
-
-- **"Repaired" is not a failure.** Some models wrap their answer in a way the app unpacks.
-- **Nine clean runs are a good sign, not a proof**: a model that fails one time in three can still pass.
-- **A run refused because the provider was busy counts as nothing**, neither good nor bad.
-- **Look at the speed.** An add is forty calls or more, so minutes per call matter.
-
-The model can then build **on this computer**; the result does not travel with Backup. It cannot overturn a bad result of ours. A failed test is kept too. If the model disappears from OpenRouter's list, the permission ends and the result stays.
+It checks that the model can plan an add without defects; it does not count facts. The result counts for this computer and for the version tested. A model you tested stays in use if its maker changes it, and the line says so.
 
 <a id="what-the-test-panel-tells-you-while-it-runs"></a><a id="whats-checked-automatically-and-what-a-human-measures"></a>
 
-#### What is refused automatically, before anyone measures anything
+<a id="what-is-refused-automatically-before-anyone-measures-anything"></a>
+<a id="refreshing-the-model-list"></a>
+#### Prices and models that change
 
-Some OpenRouter models never appear: those that cannot return structured data, whose price is known only after the call, whose name moves to a newer model by itself, that cannot write or hold enough (32,768 tokens for Ask, 131,072 for building), or that retire within 30 days. A model whose price rises with the size of a call is offered for Ask only.
+| What happens | What The Curator does |
+|---|---|
+| A price will rise | Says so in the list at once, and on the line from 14 days before until 14 days after |
+| A model in use costs more than you agreed to | Nothing is sent until you press: the line, Ask and every price line show the new price on the button |
+| A model is gone and the next one costs the same or less | Moves you and tells you |
+| A model is gone and the next one costs more | Building or asking stops, nothing is spent, and you choose |
+| A batch is running and the price rises | It pauses before the next file; **Resume** goes on at the new price |
+| A model in use was never tested in the version that answers now | Said once in Settings and on Add: use a tested model at its price, or **Keep it** |
 
-Passing these checks means that nothing speaks against a model. It does not mean that it works.
+**Home** says it once, with Pro on or off, when a model in use is gone or gets dearer.
 
-#### Refreshing the model list
+**OpenRouter:** every question carries the price you saw as a limit and goes only to hosts on OpenRouter's no-storage list that do not train on your text. If no host takes that price right now, nothing is sent and nothing spent. A host may still keep text against abuse unless your OpenRouter account says otherwise.
 
-OpenRouter's list is fetched by itself when the app starts and the last one is more than 24 hours old. To do it now: **All models › Model lists**, then the refresh button *(in **All models and spending limits**; only with an OpenRouter key saved in Settings)*. **Why models were left out** says how many each check removed. On 2 September 2026, 218 of 421 were left.
+**Try once** (Ask): two models answer the same question side by side. The second answer costs what its line says and is not saved; **Use … for Ask** changes your setting, **Keep …** does not.
 
-A refresh that fails leaves your list as it was. While something is being written to your wiki it has to wait. Fetched models are for Ask only, until somebody measures them.
-
-#### Free models — real, useful, and not unlimited
-
-- A free model is never chosen for you.
-- They share one pool, so a free model can be busy although yours is the first request today.
-- OpenRouter limits free requests per day; the app shows your account's own limit. One large add is 40 calls or more.
-- With a negative balance, even free models refuse.
-
-They show no price, and a spending cap does not apply to them.
-
-#### Free models and privacy — an open question, honestly
-
-Your questions contain parts of your notes, and OpenRouter passes them to another company. Your OpenRouter account has a setting for providers that may train on your data; the app changes nothing about it. We could not verify whether free models need that permission. **So this guide does not say that free models are private, nor that they are not.** For sensitive sources, read OpenRouter's current policy first. The app never lets OpenRouter swap the model or the provider.
-
-<a id="where-the-key-is-stored"></a><a id="one-thing-that-no-longer-applies-the-old-interface"></a>
-**The key** is kept like the others, in a file on this computer that only you can read. **Test this key** is free and says whether it works, whether the account is out of credit, or whether OpenRouter could not be asked.
+**Your keys** are under **Change**, with **Disconnect**. A free Google key: outside the EU, the UK and Switzerland Google may use your text. **Spending** sets where a search for duplicate pages stops.
 
 ### The two promotional prices
 
-`gemini-3.7-flash` and `gemini-3.6-flash` cost **$0.75 / $3.75 per 1M tokens until 31 December 2026**, then **$1.50 / $7.50**. The app switches by itself on that day and shows the rise beside the price. **A model you chose stays chosen**, so if the low price was your reason, note the date.
+`gemini-3.7-flash` and `gemini-3.6-flash` cost **$0.75 / $3.75 per 1M tokens until 31 December 2026**, then **$1.50 / $7.50**. The app reads prices by date. **A price that goes above what you agreed to waits for your press**, so nothing is sent at the new price without it.
 
 ### Cost, honestly
 
@@ -990,7 +901,7 @@ Download `v3.31.0` or later.
 
 That is the expected first-launch state, not a fault. The app never goes looking for a
 wiki you already have; it starts empty and waits for you to say where yours is. Go to
-**Settings › Knowledge folder** and point it at your existing `domains/` folder — everything
+**Setup › Start › Knowledge folder** and point it at your existing `domains/` folder — everything
 appears at once. [§3b](#moving-an-existing-wiki-into-the-app) has the three-step path.
 
 **"The Curator is already running" when I open it**
@@ -1056,7 +967,7 @@ A settings file is damaged: it is not valid JSON (often a hand edit with a missi
 
 | File | What it holds | Start fresh forgets |
 |---|---|---|
-| `.curator-config.json` (settings file) | Your API keys, where your knowledge folder is, your other choices | All of those: set your keys again, and point Settings › Knowledge folder at your folder again. The folder itself and its pages are not touched |
+| `.curator-config.json` (settings file) | Your API keys, where your knowledge folder is, your other choices | All of those: set your keys again, and point Setup › Start › Knowledge folder at your folder again. The folder itself and its pages are not touched |
 | `.sharedbrain-config.json` (Shared Brain connections file) | Your Shared Brain connections and their tokens | Every connection: join each Shared Brain again. Your wiki pages and read-only copy domains are not touched |
 
 Two ways out: **fix the file by hand** (open it in a text editor and correct the JSON; the banner clears when you come back to the window), or press **Start fresh** on the banner and confirm. Start fresh moves the damaged file aside (the kept copy stays) and the next save starts a new, empty one. If the banner says the app *can't open* the file, there is no Start fresh: check the file's permissions in The Curator's data folder, then quit The Curator and open it again. **System check** shows the same state in its settings-files row. In the browser install the data folder is the `the-curator` folder; for the apps see [mac-app.md](mac-app.md) and [windows-app.md](windows-app.md).

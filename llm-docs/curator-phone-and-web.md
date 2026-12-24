@@ -46,7 +46,7 @@ Likely problems: "That doesn't look like a whole GitHub token": copy the whole l
 
 ## Step 3: how do I make the Cloudflare token, and what happens with it?
 
-The Curator creates your server on your own Cloudflare account. The Cloudflare token is used for this one press and **not kept**.
+The Curator creates your server on your own Cloudflare account. Under the paste field is a tick, **Keep it on this computer**, on by default: the next server update is then one press. Whoever stole that file could change things in that Cloudflare account, so someone who runs other things there should use an account of its own for The Curator. Unticked, the token is used once and forgotten.
 
 No Cloudflare account? Press **Sign up free (email only)** in the step, sign up, confirm the email Cloudflare sends, then come back.
 
@@ -158,17 +158,17 @@ Open Setup → **Claude & ChatGPT** (the last row of the **Agents** block) again
 
 Setup → **Claude & ChatGPT**, press **Change** beside **Reads**. The list from step 1 appears with the current ticks (a Shared Brain's copy is never offered). Tick or untick, then **Save and send the index** (or **Back** to change nothing). The row says "Saved. Your phone now reads the domains ticked here." At least one domain must stay ticked. If a backup is running it says so; press again when it has finished.
 
-## The row says "Update available". What do I do?
+## My server has a newer version. What do I do?
 
-A newer Curator carries a newer server; nothing updates by itself. After updating to 4.22.0, update the server once. First update The Curator on every computer, or an older one can put the old server back. Press the amber **◆ Update ›**. Then the same Cloudflare steps as step 3 (**Create the Cloudflare token**, **Continue to summary**, **Create Token**, **Copy**, paste) and **Update my server**. Your server keeps its keys and sign-ins, and is then called **My Curator Cloud MCP**. It says "Your server is updated." Cloudflare can take a few minutes to switch over; the page waits up to 4 minutes and says nothing is wrong. After that, press **Check again** or open the page again later: no new token, nothing is sent again. If it says your server is newer than this copy of The Curator, update this computer first. An update is optional and is never counted in "Setup · N left".
+A card says **Your server has a newer version**; nothing updates by itself. First update The Curator on every computer, or an older one can put the old server back. With a kept token press **Update my server**: about half a minute, a picture shows the steps, then "Your server is up to date and answers". Nothing changes on the phone. Without a kept token, do the Cloudflare steps of step 3 once more with the tick; afterwards updates are one press, and the page says which older tokens you can delete at Cloudflare. Cloudflare can take a few minutes to switch over; the page waits up to 4 minutes, then **Check again** only asks. A row **Updates** shows the token is kept, with **Stop keeping it** (deletes it here and opens Cloudflare's page to delete the token). If your server is newer than this copy of The Curator, update this computer first.
 
 ## How do I remove it?
 
 1. Setup → **Claude & ChatGPT** → **Remove…**.
 2. Read: "Remove takes your server away. Claude and ChatGPT then read nothing." Then the list: your server on Cloudflare and its sign-in storage will be deleted, the hidden index branch on GitHub will be deleted, this computer forgets the server, its key and the Claude & ChatGPT GitHub token.
-3. Under the heading "A new Cloudflare token deletes the server": the token that created your server was used once and not kept, for your safety, so deleting it needs a new one from the same filled-in page. Make it with the same steps as step 3 and paste it.
+3. With a kept token nothing is pasted. Without one, under "A Cloudflare token deletes the server", make one as in step 3 and paste it (on Windows always).
 4. Press **Remove Claude & ChatGPT** (red), or **Back** to change nothing.
-5. Each line ticks when done. Then "Three things only you can do", each with its button: GitHub, delete the token "The Curator Claude and ChatGPT" (**Open GitHub tokens**); Claude, Settings → Connectors → My Curator Cloud MCP (or the name you gave it) → Remove (**Open claude.ai**); ChatGPT, Settings → Plugins → the same name → Remove (**Open chatgpt.com**).
+5. Each line ticks when done. Then "Four things only you can do": delete the Cloudflare tokens you made, and, each with its button: GitHub, delete the token "The Curator Claude and ChatGPT" (**Open GitHub tokens**); Claude, Settings → Connectors → My Curator Cloud MCP (or the name you gave it) → Remove (**Open claude.ai**); ChatGPT, Settings → Plugins → the same name → Remove (**Open chatgpt.com**).
 6. Press **Done**: "Claude & ChatGPT is removed."
 
 If it says "Some parts could not be removed yet", press **Remove again** with a token; what is gone is skipped. If a backup is running, wait until it finishes. If your server is already deleted and only the hidden index branch on GitHub is left, it says so (also later, on the Claude & ChatGPT row: "Needs you"), and **Remove the rest** finishes it without a Cloudflare token. Back up once afterwards, so your other computers learn that Claude & ChatGPT is off.
@@ -179,7 +179,7 @@ If it says "Some parts could not be removed yet", press **Remove again** with a 
 - The address is not a secret: without signing in with a pairing code it answers nothing. Codes are shown only on your computer, work once and end after 10 minutes; five wrong tries end that sign-in page.
 - It only reads: a read-only GitHub token for one repository, and no tool that writes. Text in your pages cannot make the AI change anything; answers mark page text as your notes, not instructions.
 - Besides your domains, GitHub holds a hidden branch "curator-cloud" with the search index of the domains you ticked. It never enters your knowledge folder or your other computers; Remove deletes it.
-- No question is logged; the server keeps the time of the last one and which app signed in. The Cloudflare token is never stored. The server's key stays in an owner-only file on your computer, never backed up.
+- No question is logged; the server keeps the time of the last one and which app signed in. The Cloudflare token is stored on the computer only with the tick on (owner-only file, never backed up, in no log); uninstalling keeps it, so press **Stop keeping it** first or delete it at Cloudflare. The server's key stays in an owner-only file on your computer, never backed up.
 - Lost a phone: **Sign out every app**. To stop everything at once: delete the Claude & ChatGPT token on GitHub.
 
 ## Does it work on my other computers too?
