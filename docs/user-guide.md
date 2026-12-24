@@ -772,9 +772,9 @@ While your brain is new, **Home** shows **Your first ten minutes** and ends them
 ![Your first ten minutes: your key, one article, your first question](images/curator-first-ten.png)
 
 1. **Your key.** Paste it and press **Use this key**; the app recognises the provider.
-2. **One article.** Choose a file; the price of reading it is on the button. With no domain yet it goes into a new one, **My notes**.
+2. **One article.** Press **Choose an article…**; the price of reading it is then on the button (**Read it**). With no domain yet it goes into a new one, **My notes**.
    Its pages then appear: the summary first, then ideas, people and things.
-3. **Your first question.** A suggested one is filled in; press **Ask**.
+3. **Your first question.** One is suggested: press **Put it in the box**, then **Ask**.
 
 **Not now** ends it for good on this computer. People who already have a brain never see it.
 

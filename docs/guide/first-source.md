@@ -18,9 +18,9 @@ While your brain is still new, **Home** shows **Your first ten minutes** and doe
 ![Your first ten minutes on Home](../images/curator-first-ten.png)
 
 1. **Your key.** Paste it and press **Use this key**. The app recognises Google, Anthropic or OpenRouter.
-2. **One article.** Choose a PDF, Markdown, text or CSV file. The price of reading it is on the button. Press it. With no domain yet, it goes into a new one, **My notes** (you can rename it later).
+2. **One article.** Press **Choose an article…** and pick a PDF, Markdown, text or CSV file. The price of reading it is then on the button (**Read it**). Press it. With no domain yet, it goes into a new one, **My notes** (you can rename it later).
    Its pages then appear: the summary first, then the ideas and the people or things. Press one to read it.
-3. **Your first question.** A suggested one is filled in. Press **Ask**.
+3. **Your first question.** One is suggested: press **Put it in the box**, then **Ask**.
 
 **Not now** ends the ten minutes for good on this computer. Setup still shows what is left.
 

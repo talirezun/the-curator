@@ -25,7 +25,7 @@ Skip what the person does not need: someone who only uses agents can skip step 3
 | 2. Setup | It opens by itself on the right on a new install. Closed it? **Setup** at the bottom of the left rail | "Setup · N left" and one card, the next thing to do, above six blocks | Press **Setup** in the rail |
 | 3. API key | On the card (or Setup's **Start** block) **Add an API key…**. In Settings: **Add key** on the provider's row, paste, **Save** | Setup updates at once; the row reads Ready | "Where do I get an API key?" below |
 | 4. First domain and source | **Your brain** → **New domain**: a name, template **Generic**, **Create domain**. Its **Add** tab: **Choose files…**, then **Add 1 to the wiki** (the price is on the button) | "Added …: 9 new pages"; then press **Ask** and ask a question | "Why does an add spin or fail?" below |
-| 5. Connect an agent | Setup, under **Agents**: the harness's line, **Connect…**, read what changes, **Connect** | A done line with **Undo**, and the line says **Connected**. The proof is step 3 of "How do I connect …": restart the harness and ask it something | "How do I connect …" below |
+| 5. Connect an agent | Setup, under **Agents**: the harness's line, or **Connect another…**, then **Connect…**, read what changes, **Connect** | A done line with **Undo**, and the line says **Connected**. The proof is step 3 of "How do I connect …": restart the harness and ask it something | "How do I connect …" below |
 | 6. A project for agents | **Agents' brain** → **+ New project**, a name, **Create project**. Then **Setup for this project**: **Set the folder**, then **Update…** for the agent instructions | The agent can start with "continue"; its first save shows under **The last handoff** | "My agent does not save or does not see the project" below |
 | 7. Backup | **Backup** in the rail → **Connect Backup…** | "Connected to your backup on GitHub." Then **Back up now** | "How do I back my wiki up to GitHub?" |
 | 8. Second computer | "How do I set up a second computer?" | | |
@@ -279,7 +279,7 @@ With Pro on, the first entry of **Agents' brain**. Projects with a plan: each op
 
 ## What are the first ten minutes, and "See that it works"?
 
-While the brain is new, **Home** shows **Your first ten minutes**: your key, one article with its price on the press (into a new domain "My notes" if there is none), its pages appear, the first question. **Not now** ends it for good on this computer. After you connect an agent, **See that it works** in Setup gives a sentence to paste; the line under it says waiting, connected with nothing read yet, just read a domain, or nothing came in 10 minutes. **Prepare the folder** (Setup, the project) adds the mark file and The Curator's section to the instruction file after a preview, with Undo for 30 days, never a commit.
+While the brain is new, **Home** shows **Your first ten minutes**: your key (**Use this key**), one article (**Choose an article…**, then **Read it** with its price; into a new domain "My notes" if there is none), its pages appear, the first question (**Put it in the box**, **Ask**). **Not now** ends it for good on this computer. After you connect an agent, **See that it works** in Setup gives a sentence to paste; the line under it says waiting, connected with nothing read yet, just read a domain, or nothing came in 10 minutes. **Prepare the folder** (Setup, the project) adds the mark file and The Curator's section to the instruction file after a preview, with Undo for 30 days, never a commit.
 
 ## How do I read a project's page?
 
