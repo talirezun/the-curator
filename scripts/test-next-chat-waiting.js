@@ -514,7 +514,7 @@ section('§6  Stop is still the way out of a long wait');
   // handler would turn "navigate away" into "destroy the paid answer".
   // (v4.24.0: the second one is dropTrial's, which stops the unsaved second answer of "Try once", never a turn.)
   const abortSites = (chatSrc.match(/\.abort\(/g) || []).length;
-  ok(abortSites === 2 && /function dropTrial\(\) \{ if \(trialAbort\) \{ trialAbort\.abort\(\);/.test(chatSrc) && (chatSrc.match(/sendAbort\.controller\.abort\(/g) || []).length === 1, `§6b source scan: exactly one call site aborts a turn (found ${abortSites} in all)`);
+  ok(abortSites === 2 && /function dropTrial\(\) \{\s*if \(trialAbort\) \{ trialAbort\.abort\(\);/.test(chatSrc) && (chatSrc.match(/sendAbort\.controller\.abort\(/g) || []).length === 1, `§6b source scan: exactly one call site aborts a turn (found ${abortSites} in all)`);
   ok(/function cancelCurrentSend[\s\S]{0,900}?\.abort\(/.test(chatSrc),
     '§6b source scan: that one call site is inside cancelCurrentSend, the Stop handler');
 }
