@@ -410,6 +410,11 @@
   .chp-head { padding: 14px 0 10px; }
   .chp-qline:not([hidden]) { display: block; }
 }
+/* a phone's column: the map's button keeps its sign; its word is for the screen
+   reader (the split's column is never this narrow: 420 px at least) */
+@container ask (max-width: 400px) {
+  #chat-map-btn > span:not([aria-hidden]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* a phone's column: ASK-11's stacked STICKY head on a solid background stays
    (m7: "Map ⤢" and "Save ▾" always in reach), made compact so a sticky head and
    a sticky composer together still leave the thread at least half of a 375×812

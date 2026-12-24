@@ -589,19 +589,11 @@ export function createMapController(deps) {
   }
   let settingRead = false;
   function buttonHtml() {
-    // v4.23.0: ONE door — each answer's own "Show on the map". The head has one
-    // only while the conversation has no answer yet.
-    if (available() && answerIndexes().length) return '';
+    // v4.24.1 (owner): the head has it in EVERY conversation; an answer's own
+    // "Show on the map" is about that answer, this button is about the map.
     if (available()) return mapButtonHtml({ open, isNew: showNewTag(seen(), Date.now()), phone: typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full' });
     // Off, once this computer's setting has been read: one quiet line instead
     return settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true }) : '';
-  }
-  /** Focus to the map's door: the head's, else the answer's that was on the map, else the composer. */
-  function focusDoor(at) {
-    const n = document.getElementById('chat-map-btn')
-      || (Number.isInteger(at) && document.querySelector('#chat-thread [data-ans-map="' + at + '"]'))
-      || document.getElementById('chat-input');
-    if (n) n.focus({ preventScroll: true });
   }
   function refreshButton() {
     state.mapButtonHtml = buttonHtml();
@@ -613,11 +605,6 @@ export function createMapController(deps) {
       return;
     }
     if (offLine) offLine.remove();
-    if (!state.mapButtonHtml) {
-      const gone = b && (b.closest('.chp-map-entry') || b);
-      if (gone) { const had = document.activeElement === b; gone.remove(); if (had) focusDoor(); }
-      return;
-    }
     if (!b) {
       const acts = document.querySelector('#chat-head .kit-op-acts');
       if (acts) acts.insertAdjacentHTML('afterbegin', state.mapButtonHtml);
@@ -716,8 +703,6 @@ export function createMapController(deps) {
     return null;
   }
   function close(o) {
-    const last = answerIndexes().slice(-1)[0];
-    const from = shownIndex() === null ? last : shownIndex();
     open = false;
     cleared = false;
     full = false;
@@ -741,7 +726,7 @@ export function createMapController(deps) {
     refreshButton();
     if (!(o && o.remember === false)) { setting.mapOpen = false; lsSet(SETTING_KEY, setting); postSetting({ mapOpen: false }); }
     if (d.repaintThread) d.repaintThread();
-    if (o && o.focus) focusDoor(from);
+    if (o && o.focus) { const b = document.getElementById('chat-map-btn'); if (b) b.focus({ preventScroll: true }); }
   }
   function setFull(on) {
     if (!open) return;

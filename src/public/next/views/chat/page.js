@@ -27,9 +27,9 @@ function escapeHtml(s) {
 }
 
 /**
- * The head: the conversation's title with Ask's ⓘ right after it, and Save ▾.
- * The domain is on the composer (its dot and name), the map's door on each
- * answer; while the conversation has no answer yet the map's door is here.
+ * The head: the conversation's title with Ask's ⓘ right after it, the map's
+ * button (Show the map / Hide the map, in every conversation) and Save ▾.
+ * The domain is on the composer (its dot and name).
  * The head follows its COLUMN's width (`stack: 'container'`). The "↑ Q2 ·
  * ‹question›" line under it is shown only in the narrow column
  * (views/chat/chat-page.css).
@@ -159,9 +159,11 @@ export function mapButtonHtml(o) {
   // ASK-18: the head's button opens and closes the whole map — "Show the map"
   // / pressed "Hide the map" (a phone opens it full screen: "Map ⤢"). A kit
   // secondary button with the map glyph; the "new" word sits beside it (CN-3).
+  // On a phone's column only the glyph is drawn (chat-page.css); the word stays
+  // the button's name for a screen reader, and the title says what it is.
   const label = x.phone ? MAP_WORDS.phone : x.open ? MAP_WORDS.hide : MAP_WORDS.show;
   return '<span class="chp-map-entry">' + button({
-    kind: 'secondary', size: 'md', icon: 'you', label, id: 'chat-map-btn',
+    kind: 'secondary', size: 'md', icon: 'you', label, id: 'chat-map-btn', title: MAP_WORDS.buttonTip,
     attrs: { 'aria-pressed': x.open ? 'true' : 'false', 'aria-controls': 'chat-map' },
   }) + (x.isNew ? '<span class="chp-map-new">' + escapeHtml(MAP_WORDS.newTag) + '</span>' : '') + '</span>';
 }

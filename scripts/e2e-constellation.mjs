@@ -333,7 +333,7 @@ try {
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
   // c1 shows the answer's end: Sources with their key and Show on the map (gate d)
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'end' }); });
-  step('★ an answer carries the map\'s door, so the head has none', await page.evaluate(() => !document.getElementById('chat-map-btn')));
+  step('★ v4.24.1: beside an answer the head has "Show the map" too', await page.evaluate(() => /Show the map/.test((document.getElementById('chat-map-btn') || {}).textContent || '')));
   await shot('c1-ask-map-closed');
   // CN-19 entry path: Map pressed on an answer that is already finished, at both sizes
   for (const [vw, vh] of [[1440, 900], [1280, 800]]) {
@@ -663,7 +663,7 @@ try {
   await press('#chat-map-close');
   await until('closed', () => !document.getElementById('chat-map'), null, 5000);
   step('closing brings the conversation list back', await page.evaluate(() => !document.documentElement.hasAttribute('data-chat-map') && getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
-  step('★ focus returns to the map\'s one door: the answer\'s "Show on the map"', await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-ans-map')));
+  step('★ focus returns to the head\'s "Show the map"', await page.evaluate(() => !!document.activeElement && document.activeElement.id === 'chat-map-btn'));
   p = await pairs();
   step('★ T2 map closed: Sources still list every page', p.rows.length > 0);
 

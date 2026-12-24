@@ -446,7 +446,11 @@ function badgesMatch(w, root) {
   // (no ring, so no ring words)". The layout is read whenever the map is
   // AVAILABLE, so the closed map's Sources still say "stands alone".
   ok(closed.length === 3 && closed.filter((x) => x.sub).length === 1, '★ map closed: Sources are all there, and the page that stands alone still says so', JSON.stringify(closed));
-  ok(!w.doc.getElementById('chat-map-btn') && w.doc.activeElement === w.doc.querySelector('#chat-thread [data-ans-map="1"]'), '★ v4.23.0: focus returns to the ONE door, the answer\'s own "Show on the map"');
+  ok(!!w.doc.getElementById('chat-map-btn') && w.doc.activeElement === w.doc.getElementById('chat-map-btn') && /Show the map/.test(w.doc.getElementById('chat-map-btn').textContent), '★ v4.24.1: the head keeps its button beside an answer, and closing the map puts focus on it');
+  w.doc.getElementById('chat-map-btn').click();
+  ok(w.ctl.isOpen && /Hide the map/.test(w.doc.getElementById('chat-map-btn').textContent), '★ v4.24.1: with an answer on screen the head opens the map');
+  w.doc.getElementById('chat-map-btn').click();
+  ok(!w.ctl.isOpen && w.doc.activeElement === w.doc.getElementById('chat-map-btn'), '★ v4.24.1: and hides it; focus stays on the button');
 
   // Off: one quiet line where the button was; Sources say the same head as with the map.
   serverSetting = { mode: 'off', mapOpen: false, tier: null };
@@ -526,7 +530,7 @@ function paintMain(state) {
   w.stage.opts.onTierChange('still', 'software');
   w.paint();
   const x = { thread: w.doc.getElementById('chat-thread').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML };
-  ok(!/id="chat-map-btn"/.test(paintMain(w.state)), '★ an answer carries the map\'s door: the REAL head draws none');
+  ok(/id="chat-map-btn"/.test(paintMain(w.state)) && /Hide the map/.test(paintMain(w.state)), '★ v4.24.1: with an answer on screen the REAL head draws the map button');
   const fresh = Object.assign({}, w.state, { thread: [], activeConversationId: null, mapButtonHtml: P.mapButtonHtml({ open: false }), mapRefreshButton: undefined });
   ok(/id="chat-map-btn"/.test(paintMain(fresh)), 'a conversation with no answer yet: the head has it');
   const sw = words(x.map + x.thread);

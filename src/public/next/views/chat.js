@@ -5008,10 +5008,10 @@ function chatHeadTitle() {
 
 /**
  * What the head draws (views/chat/page.js chatHeadHtml), from `state`: the
- * title, Ask's ⓘ, Save, and the map's door while no answer carries one.
+ * title, Ask's ⓘ, the map's button and Save.
  */
 function chatHeadModel() {
-  // the map's door follows the thread on screen (views/chat/map.js)
+  // the map's button as it stands now (views/chat/map.js)
   if (typeof state.mapRefreshButton === 'function') state.mapRefreshButton();
   const action = compileControlHtml();
   return {
@@ -5021,7 +5021,7 @@ function chatHeadModel() {
     // toggletip, kept inside the column (`data-tip-bound` on the head), with
     // "More about Ask ›" into the drawer.
     infoHtml: infoTip({ id: 'chat-page-info', key: 'chat.page', more: { label: 'More about Ask', attrs: { 'data-ask-more': '' } } }),
-    // Constellation: the map's door while no answer carries one, or the Off line (views/chat/map.js).
+    // Constellation: the map's button, or the Off line (views/chat/map.js).
     mapHtml: typeof state.mapButtonHtml === 'string' ? state.mapButtonHtml : '',
     qline: questionLineFor(state.qlineAnswer),
   };
@@ -5068,7 +5068,7 @@ function nextQuestionText() {
 
 
 /**
- * Re-state the header's live facts IN PLACE — the title, the map's door,
+ * Re-state the header's live facts IN PLACE — the title, the map's button,
  * Options' line and the Compile caption — never by repainting the header, which would close its
  * open ⓘ and drop focus from Compile. Called after a turn, and after a
  * compile refreshed the domain's page count (truth audit F1: the fresh number

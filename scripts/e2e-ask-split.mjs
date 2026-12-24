@@ -317,7 +317,7 @@ try {
   await press(DOOR, 'last');
   await until('the map', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('#chat-map .cst-space'), null, 20000);
   await delay(1500);
-  step('★ ONE door: with an answer on screen the head has no map button', await page.evaluate(() => !document.getElementById('chat-map-btn')));
+  step('★ v4.24.1: with an answer on screen the head\'s button says "Hide the map"', await page.evaluate(() => /Hide the map/.test((document.getElementById('chat-map-btn') || {}).textContent || '')));
   step('★ the answer\'s own button is pressed: "On the map ✓"', await page.evaluate(() => [...document.querySelectorAll('[data-ans-map]')].some((b) => b.getAttribute('aria-pressed') === 'true' && /On the map ✓/.test(b.textContent))));
   step('★ the default split column is 500 px', Math.round((await geo()).view.w) === 500, (await geo()).view.w);
   { const sp = await mapSpread(); step('★ D3 (m3): the settled fit fills the split stage — the 8 numbers span ≥ 45 % of its height or width', !!sp && sp.n >= 8 && Math.max(sp.h, sp.w) >= 45, JSON.stringify(sp)); }

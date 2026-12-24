@@ -358,9 +358,9 @@ try {
   step('the cited pages are chips by title', JSON.stringify(a.chips) === '["Analytical Engine","Punched Card","ENIAC"]', JSON.stringify(a.chips));
   step('the action row: Copy · Ask again…, What it read › and the cost in $ at its right', /Copy/.test(a.foot) && /Ask again…/.test(a.foot) && /What it read/.test(a.foot) && /Cost \$[\d.]+/.test(a.foot), a.foot);
   step('no tokens, no paths and no table on the answer', !/tokens|in \d|out \d/.test(a.foot) && !/\.md\b/.test(a.meta) && !a.table);
-  step('the head: the title and Save ▾ alone (the composer names the domain)', await page.evaluate(() =>
+  step('the head: the title, Show the map and Save ▾ (the composer names the domain)', await page.evaluate(() =>
     /How did the Analytical Engine/.test(document.querySelector('.kit-op-title').textContent)
-    && !document.querySelector('.kit-op-kicker') && !document.getElementById('chat-map-btn') && /Early Computing/.test(document.getElementById('chat-domain-lb').textContent) && /Save/.test(document.getElementById('chat-compile-btn').textContent) && !document.querySelector('.kit-op-status')));
+    && !document.querySelector('.kit-op-kicker') && /Show the map/.test((document.getElementById('chat-map-btn') || {}).textContent || '') && /Early Computing/.test(document.getElementById('chat-domain-lb').textContent) && /Save/.test(document.getElementById('chat-compile-btn').textContent) && !document.querySelector('.kit-op-status')));
   await toTop();
   await shot('answer-dark');
 
@@ -396,12 +396,12 @@ try {
   // ── 1c. ★ REAL-POINTER HIT TEST (audit B1) ───────────────────────
   await realPointerAnswer('the answer');
   await showOnMapPress('the answer');
-  // Close on the map takes it away (the rest of the run is the column alone); focus is on the answer's own door
+  // Close on the map takes it away (the rest of the run is the column alone); focus is on the head's button
   if (await page.evaluate(() => !!document.getElementById('chat-map-close'))) {
     await press('#chat-map-close');
     await until('the map closed', () => !document.getElementById('chat-map'), null, 8000).catch(() => {});
     await delay(400);
-    step('★ closing the map puts focus on the answer\'s "Show on the map"', await page.evaluate(() => !!document.activeElement && document.activeElement.hasAttribute('data-ans-map') && document.activeElement.getAttribute('aria-pressed') === 'false'), await activeId());
+    step('★ closing the map puts focus on the head\'s "Show the map"', await page.evaluate(() => !!document.activeElement && document.activeElement.id === 'chat-map-btn' && document.activeElement.getAttribute('aria-pressed') === 'false'), await activeId());
   }
   // the light model's note: its one press opens the picker, which stands in Options (shut until now)
   if (step('the note about a more accurate model is under the answer (precondition)', await page.evaluate(() => !!document.querySelector('[data-light-pick]')))) {

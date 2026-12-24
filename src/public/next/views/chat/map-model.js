@@ -36,6 +36,7 @@ export const MAP_WORDS = Object.freeze({
   show: 'Show the map',
   hide: 'Hide the map',
   phone: 'Map ⤢',
+  buttonTip: 'Your pages as dots, and the links between them',
   // ASK-13: the full-screen panel's quiet button, and the tab it leaves
   hideList: 'Hide list',
   newTag: W.NEW_TAG,
