@@ -53,6 +53,10 @@ While your brain is new, **Home** walks you through your key, one article (with 
 - **Ask:** the colour of its kind on each cited page; the domain and age under each conversation (*Projects · 2 weeks ago*).
 - **Team's brain:** **Who wrote it** is a table with **Sends** and **First sent**.
 
+### Choosing a model: one short list
+
+**Settings › AI model & keys** has two lines, **Building your wiki** and **Answering in Ask**, each with one price (per article, per answer). **Change** opens the same short list wherever you meet it (Settings, Ask, Add); **More models** has the rest with a search, and **Test** measures one on OpenRouter before it may build. The Curator asks before a dearer model takes over, and says when one is gone. Somebody new with only an Anthropic key starts with Haiku 5.5. [Step by step](user-guide-reference.md#16b-choosing-your-ai-model).
+
 ### Settings and Setup
 
 - **Settings** has three tabs: **General**, **AI model & keys**, **Trash**. Each tab says its state under its name.

@@ -291,7 +291,7 @@ version](mac-app.md#going-back-to-an-earlier-version).
 <a id="1--connect-a-provider"></a>
 #### Providers — your keys
 
-Paste a key and **Save**; a key saved here wins over one in `.env`. The row says **Ready** with the key's last four characters. A key that stands only in your terminal's environment is not used any more: add it here once (`CURATOR_USE_SHELL_KEYS=1` is the explicit way back).
+Paste a key and **Save**; a key saved here wins over one in `.env`. The row says **Connected** with the key's last four characters. A key that stands only in your terminal's environment is not used any more: add it here once (`CURATOR_USE_SHELL_KEYS=1` is the explicit way back).
 
 <a id="2--your-ai-model"></a>
 #### Your AI model

@@ -35,7 +35,7 @@ While your brain is still new, **Home** shows **Your first ten minutes** and doe
 
 | What you see | Do this |
 |---|---|
-| No price, or a message about a key | **Settings › AI model & keys**: the provider must say **Ready** |
+| No price, or a message about a key | **Settings › AI model & keys**: the provider must say **Connected** |
 | The add stops with an error | Read the sentence; [the error messages](../errors.md) say what each means |
 | A PDF gives very little text | It may be a scan (pictures of pages). The Curator reads text, not pictures |
 | Pages are "not written" | Press **Write them**; its price is on the button |

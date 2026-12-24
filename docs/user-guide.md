@@ -2131,7 +2131,7 @@ Nothing is locked behind Pro: a warning, a cost, a refusal, a question and the r
 2. **Who is working where**: your computers side by side, the agents on each, and your backup between them. *In use now* means it asked The Curator here in the last ten minutes; *open now* means connected and not asking. For another computer you see its state as of its newest save. **Back up now** stands in the box **Your backup** while changes wait, and you see it run there.
 3. **Saves** (below), with what needs you beside them.
 4. **How your knowledge moves**: agents, The Curator's small program, your knowledge folder, GitHub, your other computers, the phone. A solid line travels now, a dashed one is not set up. Point at a place to read what goes there, press it to go there.
-5. **Since you last looked**: at most five lines of what changed. It is remembered in this browser only.
+5. **Since you last looked**: at most five lines of what changed. It appears once something has changed since your last visit, and is remembered in this browser only.
 
 Press an agent to open its project; press a computer to open Backup's **Connection**. A line moves only while something really travels on it; with "reduce motion" everything stands still.
 
@@ -2173,8 +2173,8 @@ When you come back to the page, the signs start where you last saw them and glid
 
 **Try it:**
 
-1. Read the amber button at the top (*1 waits for you*) and press **Answer** on that line: paste the reply into the agent that plans and add your answer.
-2. On a *To do* line, type "continue" in the named agent on the named computer, or press **Continue…**.
+1. Read the amber button at the top (*1 waits for you*) and press **Answer** on that line. A panel opens with the question: press **Copy a reply for ‹agent›**, paste it into the agent that plans and add your answer.
+2. On a *To do* line, type "continue" in the named agent on the named computer, or open the project (its name) and press **Continue…** there.
 3. Merge a change on GitHub and come back: the sign glides to **Merged**.
 
 <a id="a-project-in-pro-three-tabs"></a>
