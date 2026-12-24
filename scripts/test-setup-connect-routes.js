@@ -605,7 +605,14 @@ fs.writeFileSync(f, JSON.stringify(d));
         && ov.body.sections.find((x) => x.id === 'your-brain').actions.map((a) => a.id).join() === 'new-domain', JSON.stringify(yb));
       ok('a section that is not shown is never marked needs-you', fr.body.sections.every((x) => x.shown || x.state !== 'needs-you') && ov.body.sections.every((x) => x.shown || x.state !== 'needs-you'));
     }
-    fixture('overview', ov.body);
+    // `places` (where each agent lives) is read on a Mac only, and only in the fake home's Applications: the same reading as
+    // each platform, whatever this computer is. The fixture holds the Mac's, also when the suite runs on Linux.
+    const as = async (platform) => { const d = Object.getOwnPropertyDescriptor(process, 'platform'); Object.defineProperty(process, 'platform', { ...d, value: platform }); try { return (await get('/overview')).body.places; } finally { Object.defineProperty(process, 'platform', d); } };
+    const macPlaces = await as('darwin');
+    eq('overview, places: a Mac with no app in its Applications says the terminal', macPlaces, { antigravity: 'terminal', cursor: 'terminal', codex: 'terminal' });
+    eq('overview, places: Linux claims nothing, the page\'s own list answers', await as('linux'), {});
+    eq('overview, places: the first answer is this platform\'s own', ov.body.places, process.platform === 'darwin' ? macPlaces : {});
+    fixture('overview', { ...ov.body, places: macPlaces });
     eq('an unknown overview query key → 400', (await get('/overview?path=/x')).status, 400);
 
     // harnesses
