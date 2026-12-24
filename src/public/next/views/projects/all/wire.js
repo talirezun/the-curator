@@ -16,7 +16,7 @@ import { renderMarkdown } from '../../../shared/markdown.js';
 import { tasksModel, taskDrawerParts } from '../tasks.js';
 import { openTaskPr, reducedMotion, tasksPath, pullCheckPath, readTasksAnswer } from '../tasks-wire.js';
 import { pageModel, lookOf } from './model.js';
-import { allProjectsHtml, idOf } from './page.js';
+import { allProjectsHtml, orchestrateBody, idOf } from './page.js';
 
 export const SEEN_KEY = 'curator-all-projects-seen-v1';
 /** The host may call look() as often as it likes: a reading younger than this is kept (Home's minute, less one poll). */
@@ -125,12 +125,20 @@ export function mountAllProjects({ token, open }) {
     }));
   }
 
+  /** Which project? Setup's Orchestrate belongs to one, so it is chosen here first. */
+  async function choose(back) {
+    if (!model) await look(true);
+    if (!alive() || !model) return;
+    openReader(drawerContent({ brain: 'agents', kicker: 'Agents’ brain', title: 'Orchestrate a project', body: orchestrateBody(model), returnFocusTo: back }), token);
+  }
+
   function press(b) {
     const act = b.getAttribute('data-ap-act'); const d = b.getAttribute('data-domain'); const p = b.getAttribute('data-project'); const id = b.getAttribute('data-ap-task');
     if (act === 'project') open(d, p, id ? { needs: true, task: id } : undefined);
     else if (act === 'task') openTask(d, p, id, b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'pr') openTaskPr(b.getAttribute('data-href') || '');
     else if (act === 'replay') glide().catch(() => {});
+    else if (act === 'orchestrate') choose(b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'again') look(true);
     else if (act === 'team') { const t = model && model.plans.find((x) => x.team); if (t) open(t.domain, t.project); }
     else if (act === 'all') { all = !all; paint(); } else if (act === 'find') {

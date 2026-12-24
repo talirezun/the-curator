@@ -20,6 +20,7 @@ import { saveNames } from './save-names.js';
 import { normaliseHarness } from './harness-names.js';
 import { agentName } from '../public/next/shared/agent-name.js';
 import { agentRows } from '../public/next/shared/agent-rows.js';
+import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { getDomainsDir, getComputerName, getProjectRepo } from './config.js';
 import { prOf, splitFrontMatter, SPEC_MAX_BYTES } from './spec.js';
@@ -122,6 +123,12 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const tb = withPulls(await ws.readTaskBoard(domain, project), domain, project);
   const { orch } = tb;
   const names = await namesFor(tb.agents);
+  // An agent the plan names and that has not saved here yet: its harness and its computer in words, never the save's id.
+  const said = [orch.orchestrator, ...(tb.board ? tb.board.tasks : []).flatMap((t) => [t.by, t.review, t.givenBackBy, t.reviewed && t.reviewed.agent, ...(t.otherReports || []).map((r) => r.agent)])];
+  const unseen = [...new Set(said)].filter((a) => typeof a === 'string' && !/^u\d/.test(a) && !names.has(a));
+  for (const [a, n] of unseen.length ? await namesFor(unseen.map((agent) => ({ agent }))) : []) {
+    names.set(a, n.computer.startsWith(UNNAMED_COMPUTER) ? { ...n, computer: null, name: `${n.harnessLabel} · not seen yet` } : n);
+  }
   // v4.19.0: in a Team project another person's agent is `u200:codex@1a2b3c4d`, a
   // person alone `u200`. Both are named by the person, never by those numbers.
   if (tb.team) for (const [ref, n] of refNames(tb.team)) if (!names.has(ref)) names.set(ref, n);
