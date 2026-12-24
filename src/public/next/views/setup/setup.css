@@ -532,7 +532,10 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-ph-progress { margin-top: var(--space-8); } .su-ph-progress small { display: block; margin-top: var(--space-2); font: inherit; }
 @media (max-width: 520px) { .su-ph-addr { grid-template-columns: minmax(0, 1fr) auto; } .su-ph-k { grid-column: 1 / -1; } .su-ph-code { font-size: var(--text-2xl); } }
 /* Two small actions of one part, and what a press answered, in the part itself. */
-.su-part-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); flex: none; }
+.su-part-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); flex: 0 1 auto; margin-inline-start: auto; }
+/* Several presses in one row: they go under the words before the words break letter by letter (the normal panel, a phone). */
+.su-part:has(> .su-part-acts) { flex-wrap: wrap; }
+.su-part:has(> .su-part-acts) > .su-li-text { flex: 1 1 12rem; }
 .su-path { overflow-wrap: anywhere; }
 .su-said { display: block; margin-top: var(--space-2); color: var(--text); }
 /* What a press answered comes in softly, once (a kept line does not play again: Setup patches in place). */
