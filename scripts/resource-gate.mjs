@@ -88,7 +88,10 @@ async function drawing() {
   report.drawing = {};
   for (const name of Object.keys(PAGES)) {
     await D.open(name);
-    const moving = await D.moving();
+    // Pro's Home lets the sign of an agent in use breathe four times when it opens (6 s, pictures/live.js breathe): that ends by
+    // itself. What still runs after 8 s has no end, or is started again and again: red.
+    let moving = await D.moving();
+    for (let i = 0; i < 8 && moving.length; i++) { await wait(1000); moving = await D.moving(); }
     const m = await D.measure(SECONDS * 1000);
     report.drawing[name] = { ...m, moving };
     check(PAGES[name].what, m.renderer + m.gpu, IDLE_DRAWING_PCT, '% of a core', (x) => x.toFixed(1));
