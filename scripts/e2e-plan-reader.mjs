@@ -85,7 +85,7 @@ try {
     let last = null;
     const at = () => page.evaluate((x) => { const el = document.querySelector(x); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const x0 = r.left + r.width / 2; const y0 = r.top + r.height / 2; const h = document.elementFromPoint(x0, y0); return { x: x0, y: y0, ok: !!h && (h === el || el.contains(h)) }; }, sel);
     for (let i = 0; i < 40; i++) { const p = await at(); if (p && last && p.ok && Math.abs(p.x - last.x) < 0.5 && Math.abs(p.y - last.y) < 0.5) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y }); await page.click(p.x, p.y); return; } last = p; await delay(80); }
-    throw new Error('press refused (covered, missing or moving): ' + sel);
+    throw new Error('press refused (covered, missing or moving): ' + sel + ' ' + JSON.stringify(await page.evaluate((x) => [...document.querySelectorAll(x)].map((el) => { const r = el.getBoundingClientRect(); const o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [Math.round(r.top), Math.round(r.height), o && (o.tagName + '#' + o.id + '.' + o.className)]; }), sel)));
   };
   const esc = async () => { for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await until('the drawer to close', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)')); await delay(150); };
   const reader = () => page.evaluate(() => { const r = document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'); const t = r && r.querySelector('[data-plan-text]'); return { n: document.querySelectorAll('#reader-root .reader-scrim:not(.reader-closing)').length, title: r ? r.querySelector('#kit-drawer-title').textContent : '', line: r ? (r.querySelector('.kit-drawer-line') || {}).textContent : '',
@@ -118,15 +118,16 @@ try {
     await esc();
     step(say + ': Escape gives the focus back', (await focus()) === 'prj-goal', await focus());
     if (pro) await press('[data-kit-tab="read"]');   // v4.24.0: What they read is a tab in Pro
-    await until('the Plan tile', () => !!document.querySelector('#rd-row-plan'));
-    step(say + ': the Plan tile stands beside Brief and says how many tasks', await page.evaluate(() => [...document.querySelectorAll('.rd-tile')].map((x) => x.dataset.rdTile).join() === 'brief,plan,documents,brains,add' && /3 tasks/.test(document.getElementById('rd-row-plan').textContent)), await page.evaluate(() => document.getElementById('rd-row-plan').textContent));
-    await press('#rd-row-plan');
+    const tile = pro ? 'prj-part-plan' : 'rd-row-plan';   // Pro: the plan's line among the parts an agent gets; Simple: the tile
+    await until('the Plan tile', (x) => !!document.getElementById(x), tile);
+    if (!pro) step(say + ': the Plan tile stands beside Brief and says how many tasks', await page.evaluate(() => [...document.querySelectorAll('.rd-tile')].map((x) => x.dataset.rdTile).join() === 'brief,plan,documents,brains,add' && /3 tasks/.test(document.getElementById('rd-row-plan').textContent)), await page.evaluate(() => document.getElementById('rd-row-plan').textContent));
+    await press('#' + tile);
     await until('the plan', () => !!document.querySelector('[data-plan-text]'));
     const k = await reader();
     step(say + ': the tile opens the same reader', whole(k) && k.title === r.title && k.text === r.text, JSON.stringify(k));
     await shot(file('what-they-read-reader'));
     await esc();
-    step(say + ': …and the focus comes back to it', (await focus()) === 'rd-row-plan', await focus());
+    step(say + ': …and the focus comes back to it', (await focus()) === tile, await focus());
   }
 
   await load(true, 1440);
@@ -135,7 +136,7 @@ try {
   step('Earlier: the plan of now is not offered there', await page.evaluate(() => /You are looking at/.test(document.querySelector('.pn-band').textContent) && !document.querySelector('#rd-row-plan') && !document.querySelector('#prj-goal')));
   await press('#prj-now');
   await press('[data-kit-tab="read"]');
-  await press('#rd-row-plan');
+  await press('#prj-part-plan');
   await until('the plan', () => !!document.querySelector('[data-plan-text]'));
   await WS.saveSpec(D, P, { scope: 'claude-code', harness: 'Claude Code', baseVersion: 2, text: PLAN(3) });
   await delay(2200);

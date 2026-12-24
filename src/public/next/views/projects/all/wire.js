@@ -39,10 +39,13 @@ function breathe(el) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const local = () => { try { return window.localStorage; } catch { return { getItem: () => null, setItem() {} }; } };
 
+/** The last reading of this page load: coming back paints it at once, and the new reading (with its glide) follows. */
+let lastRead = null;
+
 export function mountAllProjects({ token, open }) {
   const seen = readSeen(local());       // what the person saw LAST time: it stays the measure for the whole visit
   const since = seen ? '?since=' + encodeURIComponent(new Date(seen.at).toISOString()) : '';
-  let model = null; let error = ''; let all = false; let readAt = 0; let reading = null; let stopped = false; let drawn = false; let asked = false; let play = 0;
+  let model = null; let error = ''; let first = true; let all = false; let readAt = 0; let reading = null; let stopped = false; let drawn = false; let asked = false; let play = 0;
   const alive = () => !stopped && isCurrentMount(token);
   const root = () => document.querySelector('#view-root .ap-page');
 
@@ -58,12 +61,11 @@ export function mountAllProjects({ token, open }) {
     try { const r = await fetch('/api/all-projects' + since, { headers: { Accept: 'application/json' } }); d = await r.json(); if (!r.ok || !d || d.ok !== true) throw new Error((d && d.error) || ''); } catch (e) { d = null; error = (e && e.message) || 'The Curator did not answer.'; }
     readAt = Date.now();
     if (!alive()) return;
-    const first = !model;
-    if (d) { model = pageModel(d, seen); error = ''; }
+    if (d) { model = pageModel(d, seen); lastRead = d; error = ''; }
     paint();
     if (d && !isHidden()) keepSeen(local(), model);
     if (d) { const page = root(); if (page) page.querySelectorAll('.is-live').forEach(breathe); }
-    if (d && first) await glide();
+    if (d && first) { first = false; await glide(); }
     if (d) askGitHub().catch(() => {});
   }
   function look(force = false) {
@@ -166,6 +168,7 @@ export function mountAllProjects({ token, open }) {
     page.addEventListener('focusin', (e) => light(e.target.matches(':focus-visible') ? lifeOf(e) : ''));
   }
 
+  if (lastRead) model = pageModel(lastRead, seen);
   paint();
   look(true);
   // An agent asked, saved or changed a task on this computer: read at once (shared/live-marks.js, as on Home and a project).
