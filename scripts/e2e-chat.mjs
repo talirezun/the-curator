@@ -557,7 +557,7 @@ try {
   await toBottom();
   await shot('bottom-dark');
 
-  // v4.24.0 (owner, lost/LIST.md): Pro shows the model, the length and the project in the box; a draft in the box stays.
+  // v4.24.0 (owner): Pro shows the model, the length and the project in the box; a draft in the box stays.
   await press('#chat-input');
   await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; });
   await typeText('a half-written question');

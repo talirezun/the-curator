@@ -407,7 +407,7 @@ try {
   {
     const o = await serve(room('first'));
     await visit(o); await home(o);
-    // v4.24.0 (DECISIONS 19): the first launch is the first ten minutes; "Not now" leaves the calm Home of before, with its needs.
+    // v4.24.0 (owner): the first launch is the first ten minutes; "Not now" leaves the calm Home of before, with its needs.
     const f = await words('#hm-first');
     step('the first launch: the first ten minutes, the key first, one step open', /Your first ten minutes.*1 Your key.*2 One article 3 Your first question/.test(f) && await page.evaluate(() => document.querySelectorAll('.ft-step.is-now').length === 1 && !!document.getElementById('ft-key')) && !/Carry on/.test(await words('.hm-page')), f);
     step('…and what its own steps ask is not asked a second time beside them', !(await words('.hm-page')).replace(f, '').match(/API key|first domain/i), (await words('.hm-page')).slice(0, 400));

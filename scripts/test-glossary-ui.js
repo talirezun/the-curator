@@ -48,7 +48,7 @@ const section = (t) => console.log('\n' + t);
  * matches nothing fails §4, so the list can only shrink or be justified.
  */
 export const ALLOW = [
-  { word: 'your wiki', in: /your wiki/, file: /^(shared\/model-chooser|shared\/model-test|views\/chat\/try-once|views\/settings\/ai-tab|views\/settings\/models-card)\.js$/, why: 'the owner’s approved pictures 1 to 6 of the model choice (DECISIONS 5, 2026-12-23): "Building your wiki", "Prices for your wiki today"' },
+  { word: 'your wiki', in: /your wiki/, file: /^(shared\/model-chooser|shared\/model-test|views\/chat\/try-once|views\/settings\/ai-tab|views\/settings\/models-card)\.js$/, why: 'the owner’s approved pictures 1 to 6 of the model choice (2026-12-23): "Building your wiki", "Prices for your wiki today"' },
   { word: 'memory', in: /of their memory/, file: /^views\/memory\.js$/, why: 'an agent’s own context window in plain words, as on the owner’s approved picture 3 (v4.23.0): "How much they read: 2% of their memory"' },
   // — "token" ———————————————————————————————————————————————————————————
   { word: 'token', in: /(GitHub|fine-grained|Fine-grained|classic|Classic|GitHub read-only|read-only) token/, why: 'GitHub’s own credential, always named as GitHub’s (glossary D8)' },
@@ -66,7 +66,7 @@ export const ALLOW = [
   // — "chat" in another product's own words ("Chat app" itself is retired since v4.21.1: "AI app") ——
   { word: 'Chat', in: /Claude app’s Chat/, why: 'the Claude app’s own product feature, named as that product names it' },
   { word: 'chat', in: /its chat/, file: /^views\/home\/pictures\/who-model\.js$/, why: 'the Claude app’s OWN Chat tab (Anthropic’s product), where its chats call the MCP — not The Curator’s Ask (v4.22.0’s picture, back in v4.24.0)' },
-  { word: 'memory', in: /of their memory|An agent’s memory/, file: /^views\/projects\/pictures\/(project|read-tab)\.js$/, why: 'an agent’s own context window in plain words, as the entry above; the owner’s yes to version 2 of the project page (DECISIONS 27: "1.7% of their memory")' },
+  { word: 'memory', in: /of their memory|An agent’s memory/, file: /^views\/projects\/pictures\/(project|read-tab)\.js$/, why: 'an agent’s own context window in plain words, as the entry above; the owner’s yes to version 2 of the project page ("1.7% of their memory")' },
   { word: 'chat', in: /email or chat/, why: 'ordinary English: how a person might send a code to someone' },
   { word: 'token', in: /Cloudflare token/, why: 'Cloudflare’s own credential, always named as Cloudflare’s (Phone & web, v4.21.0; the same rule as “GitHub token”, glossary D8)' },
   { word: 'Token', in: /Token name:|Create (Custom )?Token/, file: /^views\/setup\/flows\/phone\.js$/, why: 'the labels on GitHub’s and Cloudflare’s own pages that the person is told to read or press (“Token name”, “Create Custom Token”, “Create Token”)' },

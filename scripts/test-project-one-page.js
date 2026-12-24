@@ -230,7 +230,7 @@ section('§9 what is gone');
   const asks = all.filter(([f, s]) => f !== 'memory.js' && /\bisPro\b|\bonProChange\b|shared\/pro\.js/.test(code(s))).map(([f]) => f);
   ok(asks.length === 0, 'the Pro switch is asked in memory.js only: a part of the page is told', asks.join(', '));
   for (const [what, re] of [['“More in Pro”', /More in Pro|Turn on Pro/], ['the tabs', /wireTabs|kit-tab|curator-projects-tab/], ['“How it travels”', /How it travels/], ['the time line', /panelTimeline|handoffsTimeline|\brelay\(/], ['the page of all agent harnesses', /agentsHere/]]) {
-    // Pro's page has tabs (DECISIONS 27): memory.js hands the page Pro's body; Default's page itself knows none (its markup below).
+    // Pro's page has tabs (owner): memory.js hands the page Pro's body; Default's page itself knows none (its markup below).
     const hit = all.filter(([f, s]) => re.test(code(s)) && !(what === 'the tabs' && f === 'memory.js')).map(([f]) => f);
     ok(hit.length === 0, what + ': nowhere in the project’s page', hit.join(', '));
   }
