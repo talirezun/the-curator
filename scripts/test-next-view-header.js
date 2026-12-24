@@ -930,7 +930,8 @@ section('§10  A WARNING IS NEVER BEHIND THE MARK');
   ok('settings.js keeps the fallback-model banner unfolded (it is a billing change)',
     /errorLine\(s\.keysActionError\) \+ fallbackHtml\(k\.fallback\) \+/.test(read('views/settings/ai-tab.js')));
   ok('settings.js keeps every cross-write banner unfolded',
-    (VIEWS['settings.js'].match(/renderCrossWriteBanner\(/g) || []).length >= 2);
+    // v4.24.0: the keys and models tab is a file of its own and is handed the banner; the knowledge folder moved to Setup.
+    /crossBanner: renderCrossWriteBanner,/.test(VIEWS['settings.js']) && /return h\.crossBanner\('wait for it to finish before changing keys/.test(read('views/settings/ai-tab.js')));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

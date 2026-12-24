@@ -565,12 +565,12 @@ section('5. DEFECT 1 — wiring (SOURCE GUARDS, stated as such)');
   ok(/onUsage: itemUsage\.onUsage/.test(inner),
      'and it is actually passed to the ingest call as opts.onUsage');
 
-  // All THREE non-return settle paths must charge. One fixed and two left is
+  // All FOUR non-return settle paths must charge (v4.24.0 added the pause at a raised price). One fixed and three left is
   // this repo's most-repeated failure shape (a guard applied to a route
   // rather than to a class).
   const chargeCalls = inner.match(/chargePartialSpend\(j, it, itemUsage\.totals\)/g) || [];
-  eq(chargeCalls.length, 3,
-     'all THREE non-return settle paths charge partial spend (cancelled, transient-pause, failed)');
+  eq(chargeCalls.length, 4,
+     'all FOUR non-return settle paths charge partial spend (cancelled, price-pause, transient-pause, failed)');
 
   // The cancelled and failed paths additionally stamp the measured partial on
   // the item so the wire stops reporting tokenUsage: null for a file that

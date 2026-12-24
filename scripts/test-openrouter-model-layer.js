@@ -73,6 +73,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { shippedBuildPass } from '../src/brain/model-results.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -979,7 +980,8 @@ section('4. isBuildLaneModel — a chat-only model may be chatted with, never pi
     price: { input: 0.5, output: 2 },
   }]);
   const ALL_OFFERS = ['gemini', 'anthropic', 'openrouter'].flatMap(p => listOfferableModels(p).map(m => ({ ...m, provider: m.provider || p })));
-  const CHAT_ONLY = ALL_OFFERS.filter(m => m.suitability === 'chat-only');
+  // v4.24.0: a model that passed our shipped test builds, whatever its hand-written verdict was (Gemini 3.8 Flash, 23 December 2026).
+  const CHAT_ONLY = ALL_OFFERS.filter(m => m.suitability === 'chat-only' && !shippedBuildPass(m.id));
   ok(CHAT_ONLY.length > 0,
     `fixture sanity: the catalogue carries at least one chat-only model (${CHAT_ONLY.length}) — without one this whole section would pass vacuously`);
   for (const m of CHAT_ONLY) {
@@ -989,6 +991,7 @@ section('4. isBuildLaneModel — a chat-only model may be chatted with, never pi
       `${m.id}: REFUSED for the build lane (ingest / Health / Compile)`);
   }
   // Control: a general-purpose model passes both.
+  eq(isBuildLaneModel('gemini', 'gemini-3.8-flash'), shippedBuildPass('gemini-3.8-flash'), 'gemini-3.8-flash builds exactly because our test says so');
   const GENERAL = Object.values(llm.OFFERABLE_MODELS).flat().filter(m => m.suitability !== 'chat-only');
   ok(GENERAL.length > 0, 'fixture sanity: the catalogue ships build-lane models too');
   for (const m of GENERAL) {

@@ -232,6 +232,8 @@ const STAYS = {
     'the pages list as rows or as a table (v4.23.0), a choice kept on this computer by design: a wide screen suits the table, a small one the rows. Losing it returns the rows, one press away.',
   'curator-ingest-activity-ack-v1':
     'REFUTED as a loss. src/brain/ingest-activity.js keeps its records in a module-level Map that dies with the process, and a migration is by definition a new process — so a carried-over ack list would have nothing to acknowledge. views/ingest.js\'s own header already argues this is per-VIEWER state; moving it would buy an observable nothing at the cost of a mutating endpoint.',
+  'curator-model-told':
+    'per-device by design (v4.24.0): which notice about a model was answered with "Keep it", or which price rise was looked at. Losing it says the notice once more, which is the safe direction.',
   'curator-next-ask-split-v1':
     'per-device layout by design (Amendment 6, ASK-11): the width of Ask beside the map depends on THIS screen; another computer with another window must not inherit it, and a lost value is the 500 px default.',
   'curator-next-chat-domain':

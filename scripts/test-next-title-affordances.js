@@ -382,7 +382,8 @@ section('§5  NO NEW HOVER-ONLY STRINGS, AND NO REGRESSION OF THE HOUSE RULES');
   const loud = keys.filter((k) => /\$|\birreversible\b|\boverwrit|\bwarning\b/i.test(panelText(k)));
   ok(`every explainer behind a settings.js ⓘ (${keys.length} keys) is neutral explanation, never a cost or a warning` +
      (loud.length ? ' — loud: ' + loud.join(', ') : ''),
-    keys.length >= 10 && loud.length === 0);
+    // v4.24.0: the models' and the folder's explainers are gone with their parts; five are left in this file.
+    keys.length >= 5 && loud.length === 0);
 
   // The panel must never be emitted without `hidden`: that restores the exact
   // always-visible paragraph the component exists to remove.

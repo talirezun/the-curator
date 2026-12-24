@@ -82,6 +82,7 @@
  *   M5  Raw key material leaked into the response   → RED (§5)
  */
 
+import { shippedBuildPass } from '../src/brain/model-results.js';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -677,7 +678,8 @@ section('§5b. POST /api-keys/model — a chat-only model cannot be pinned as th
   const all = llmModule.OFFERABLE_MODELS ?? {};
   const chatOnly = ['gemini', 'anthropic', 'openrouter'].flatMap(p =>
     llmModule.listOfferableModels(p).map(m => ({ ...m, provider: m.provider || p })))
-    .find(m => m && m.suitability === 'chat-only');
+    // v4.24.0: one that passed our shipped test builds (Gemini 3.8 Flash), so it is not the one refused here.
+    .find(m => m && m.suitability === 'chat-only' && !shippedBuildPass(m.id));
   const general  = Object.values(all).flat().find(m => m && m.suitability !== 'chat-only');
   ok(!!chatOnly, 'fixture sanity: the catalogue contains a chat-only model to refuse (without one this section would pass vacuously)');
   ok(!!general,  'fixture sanity: the shipped catalogue contains a build-lane model to accept');

@@ -60,8 +60,8 @@ export const USER_MESSAGES = Object.freeze({
   'ai-key-rejected': (c) =>
     `${cap(providerOf(c))} didn't accept the API key saved in The Curator, so the request was refused and not charged. ` +
     // The button reads "Add key" when no key is saved in Settings (a key
-    // from .env only), "Replace key" otherwise (views/settings.js).
-    `Open ${SETTINGS_KEYS} and use Replace key (or Add key) to paste a working key.`,
+    // from .env only), "Change" otherwise (views/settings.js).
+    `Open ${SETTINGS_KEYS} and use Change (or Add key) to paste a working key.`,
   'ai-no-credit': (c) =>
     `Your ${c && c.provider ? c.provider : 'AI provider'} account has run out of credit, so the request was refused and not charged. ` +
     `Add credit on ${c && c.provider ? `${c.provider}'s` : "your provider's"} website, or switch to another provider in ${SETTINGS_KEYS}.`,
