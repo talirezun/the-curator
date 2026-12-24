@@ -177,6 +177,8 @@ section('§6 hostile');
   ok(opens.size >= 5 && opens.has('older') && !deaf.length, '★ every press that opens a panel has one that answers', { opens: [...opens], deaf });
   const one = pageOf({}, input({})).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   ok(/\b1 agent needs you/.test(one) && !/\b1 \w+s need you/.test(one), 'one need is said in the singular', one.slice(0, 400));
+  const { count } = await import('../src/public/next/shared/labels.js');
+  ok(/ needs you</.test(count(1, { need: true })) && / need you</.test(count(2, { need: true })), 'so does the number beside a heading');
 }
 
 section('§6 what is new comes in softly, once');

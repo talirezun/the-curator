@@ -58,7 +58,7 @@ export function count(n, o) {
   if (!Number.isInteger(n) || n < 0) throw new Error('count: a whole number ≥ 0 is required (got ' + n + ')');
   const opts = o || {};
   const need = opts.need === true;
-  const label = str(opts.label) || (need ? 'need you' : '');
+  const label = str(opts.label) || (need ? (n === 1 ? 'needs you' : 'need you') : '');
   return '<span class="kit-count' + (need ? ' kit-count-need' : '') + '"' + (need ? ' data-state="needs-you"' : '') + '>' +
     (need ? '<span class="kit-count-mark" aria-hidden="true"></span>' : '') +
     fmtCount(n) +
