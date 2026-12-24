@@ -70,12 +70,12 @@ export function buildFailure(modelId, versionNow = null) {
 /**
  * May this model build on the strength of a SHIPPED test? Only a full pass counts,
  * and an OpenRouter model only on the exact version that was tested: an unknown
- * version is not that version. A result measured through OpenRouter (`through`) says
- * nothing about the same model on its maker's own service.
+ * version is not that version. A model measured through OpenRouter has its result under
+ * OpenRouter's name for it: it says nothing about the maker's own service.
  */
 export function shippedBuildPass(modelId, versionNow = null) {
   const r = resultRecord(modelId);
-  if (!r || r.nowServes || r.through || !r.build || r.build.passed !== true || r.build.failed) return false;
+  if (!r || r.nowServes || !r.build || r.build.passed !== true || r.build.failed) return false;
   if (typeof modelId === 'string' && modelId.includes('/')) return typeof r.version === 'string' && r.version === versionNow;
   return true;
 }

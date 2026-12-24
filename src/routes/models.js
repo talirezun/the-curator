@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { modelChoices, buildNotice, dayWords } from '../brain/model-choice.js';
+import { modelChoices, buildNotice, modelNeeds, dayWords } from '../brain/model-choice.js';
 import { typicalArticleCosts } from '../brain/ingest-queue.js';
 import { domainNeedsPlanning } from '../brain/chat-cards.js';
 import { listDomains, wikiPath } from '../brain/files.js';
@@ -69,6 +69,13 @@ router.get('/', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: `The models could not be read: ${scrubPaths(String((err && err.message) || err))}` });
   }
+});
+
+/** Home's rows about the models in use. Asks nobody: only what this computer already knows, and no price is worked out when there is nothing to say. */
+export const modelsHomeRows = (ask = null) => modelNeeds({ ask, price: () => pricing(null) });
+router.get('/needs', async (req, res) => {
+  try { res.json({ ok: true, rows: await modelsHomeRows(askPick(req.query.ask)) }); }
+  catch (err) { res.status(500).json({ error: `The models could not be read: ${scrubPaths(String((err && err.message) || err))}` }); }
 });
 
 /** Add's line says the same as Settings about the model that builds. Never throws: a price line is not lost for it. */
