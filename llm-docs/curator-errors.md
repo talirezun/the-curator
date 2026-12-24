@@ -52,7 +52,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 
 | Code | What it means | What to do |
 |---|---|---|
-| ai-key-rejected | The provider refused the API key: it is wrong, deleted or expired. The request was not charged. | Settings › AI model & keys › Replace key (the button reads Add key when no key is saved in Settings). Verify AI connection in Settings › General checks it. |
+| ai-key-rejected | The provider refused the API key: it is wrong, deleted or expired. The request was not charged. | Settings › AI model & keys › Change (the button reads Add key when no key is saved in Settings). Verify AI connection in Settings › General checks it. |
 | ai-no-credit | The provider account has no credit left. The request was not charged. | Add credit on the provider’s website, or switch provider in Settings › AI model & keys. |
 | ai-rate-limited | The provider is limiting how many requests the account may make (a free tier’s quota, for example). | Wait a minute and try again, or switch provider in Settings › AI model & keys. |
 | ai-overloaded | The provider is having problems on its side. | Wait a few minutes, then try again. |

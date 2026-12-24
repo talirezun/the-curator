@@ -285,7 +285,7 @@ version](mac-app.md#going-back-to-an-earlier-version).
 |---|---|
 | **Building your wiki** | The model that reads your sources, with one price per article. **Change** opens the list |
 | **Answering in Ask** | The model that answers, with one price per answer. **Change** opens the same list |
-| **Your keys** | Gemini, Anthropic, OpenRouter. **Change** opens the key in place: **Replace key**, **Disconnect**. **Verify AI connection** makes one tiny paid call and asks first |
+| **Your keys** | Gemini, Anthropic, OpenRouter. **Change** opens the key in place: paste a new one, or **Disconnect**. **Verify AI connection** makes one tiny paid call and asks first |
 | **Spending** | Where a search for duplicate pages stops |
 
 <a id="1--connect-a-provider"></a>
@@ -893,7 +893,7 @@ The messages people meet most often:
 |---|---|---|---|
 | *"GitHub did not accept the GitHub token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Replace it in [Setup › GitHub access](#github-access); **Fix in Setup** beside the message opens the row | [`sync-token-rejected`](errors.md#backup) |
 | *"GitHub didn't accept the GitHub token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Replace it in [Setup › GitHub access](#github-access); **Fix in Setup** beside the message opens the row. You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
-| *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › AI model & keys › Replace key** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
+| *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › AI model & keys › Change** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
 | *"Your [provider] account has run out of credit…"* | The account has no credit left. That request was not charged | Add credit on the provider's website, or switch provider in **Settings › AI model & keys** | [`ai-no-credit`](errors.md#ai-providers-and-keys) |
 | *"The Curator isn't responding…"* | The page cannot reach the app: it is restarting, was closed, or the computer slept | Wait a few seconds and try again; if it does not come back, quit The Curator and open it again | [`server-unreachable`](errors.md#the-curator-itself) |
 | *"The Curator was updated, but the previous version is still running…"* | The update is on disk, but the old version is still the one running | Quit The Curator and open it again | [`server-outdated`](errors.md#the-curator-itself) |

@@ -2696,7 +2696,8 @@ export const OFFERABLE_MODELS = Object.freeze({
         'the 2026-08-26 reference source. No hidden reasoning tokens.',
     }),
     // v4.24.0: Google sends gemini-3.7-flash to this model (its deprecations page, 2026-12-23), so this
-    // is the honest name. Not measured by this app: Ask only, until a test round passes it (model-results.json).
+    // is the honest name. It builds because the round of 2026-12-23 passed it (model-results.json, shippedBuildPass);
+    // 'chat-only' stays the hand-written verdict, so without that result it falls back to Ask only.
     defineOfferableModel('gemini', {
       id: 'gemini-3.8-flash',
       label: 'Flash 3.8',
@@ -2705,7 +2706,7 @@ export const OFFERABLE_MODELS = Object.freeze({
       suitability: 'chat-only',
       note:
         'Google\'s newest Flash. Google answers calls for Flash 3.7 with it. PROMOTIONAL PRICE: $0.75/$3.75 per 1M ' +
-        'tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01. Not yet tested by The Curator, so it answers in Ask and does not build.',
+        'tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01. In a short test of 23 December 2026 all 9 plans could be used and 47 of 49 facts arrived.',
     }),
     defineOfferableModel('gemini', {
       id: 'gemini-3.7-flash',

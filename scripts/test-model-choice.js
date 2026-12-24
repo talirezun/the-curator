@@ -372,6 +372,7 @@ console.log('§9 Home says it once');
   ok(gone && gone.job === 'ask' && /^gone-model is gone\. Ask has stopped$/.test(gone.title) && /^Nothing was spent\. OpenRouter no longer has it\./.test(gone.detail) && !/press Change/.test(gone.detail), '★ gone: said for the job that stopped, without a press that is not on Home', J(r));
   const amber = HM.homeLevels(HM.homeNeeds({ modelNeeds: r }), null);
   ok(amber.amber.length === 1 && amber.badge === 1 && amber.amber[0].fix.label === 'Choose a model' && !amber.amber[0].fix.once, '★ and it needs you until it is answered', J(amber));
+  ok((await on('2026-12-10', { provider: 'anthropic', id: 'claude-not-listed' })).length === 0, '★ a model of a list nobody has read is not said to be gone');
   net.prices = {}; await llm.syncOpenRouterCatalogue();
   setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: SOLAR } });
   await call(SOLAR); net.prices = { solar: ['0.00009', '0.00036'] }; await llm.syncOpenRouterCatalogue(); await call(SOLAR);
