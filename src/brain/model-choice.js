@@ -346,7 +346,7 @@ export function lineOf(job, rows, ctx, ask) {
   if (!row || absent) {
     const left = cur.provider === 'openrouter' && Object.hasOwn(llm.openRouterDropped(), cur.id) ? llm.openRouterDropped()[cur.id] : null;
     const known = Object.hasOwn(llm.RETIRED_MODELS, cur.id) ? llm.RETIRED_MODELS[cur.id] : null;
-    const n = nameOf(cur.provider, { id: cur.id, label: (known && known.label) || (row && row.entry.label) || (left && left.label) || cur.id });
+    const n = nameOf(cur.provider, { id: cur.id, label: (known && known.label) || (row && row.entry.label) || (left && left.label) || cur.id.split('/').pop() });
     const old = known && known.lastPrice ? known.lastPrice : (row ? llm.getModelPrice(cur.id) : null);
     const cheaper = !old ? null : ctx.picks[job].filter((r) => { const p = llm.getModelPrice(r.id); const t = llm.priceTierFor(r.id); const q = t ? t.above : p; return  q && q.input <= old.input && q.output <= old.output; }).length;
     return { ...cur, ...n, by: makerWords(n), word: '', price: '–', usd: null, rise: null, gone: true,
@@ -396,7 +396,7 @@ function untestedNotice(cur, wire, ctx) {
   const good = ctx.picks.build.filter((r) => r.id !== cur.id && r.usd !== null);
   const use = good.find((r) => r.provider === cur.provider) || good[0] || null;
   return { kind: failed || mine ? 'failed' : 'untested', key: ['build', cur.id, now ? now[1] : version || '', failed || mine ? 'failed' : 'untested'].join('|'),
-    title: failed || mine ? `${wire.label} builds your wiki, and it failed a test` : `${wire.label} builds your wiki, and it is not tested`,
+    title: failed || mine ? `${wire.label} builds your pages, and it failed a test` : `${wire.label} builds your pages, and it is not tested`,
     text: `${upper(cause)}. Broken pages would stay. It still builds until you change it.`,
     quiet: failed || mine ? 'failed a test for building' : 'not tested for building',
     ...(use ? { use: { provider: use.provider, id: use.id, label: use.label, price: `${use.price} an article` } } : {}) };
@@ -468,6 +468,41 @@ export function modelChoices(o) {
 export function buildNotice(article) {
   const l = modelChoices({ job: 'build', article }).build.line;
   return l && l.notice && ['price', 'untested', 'failed'].includes(l.notice.kind) ? l.notice : null;
+}
+
+/**
+ * What Home says about the models in use (owner, decision 29): one is gone, one waits for a yes to a raised
+ * price, or a price rises within 14 days. ONE row per model, also when it does both jobs. Nothing of that kind:
+ * [] at once, and `price` (it reads the knowledge folder) is never asked.
+ * → [{ key, kind: 'gone'|'price'|'rise', job, title, detail }]
+ */
+export async function modelNeeds({ ask = null, price, nowMs = Date.now() } = {}) {
+  const offers = connectedRows();
+  const near = (id) => { const c = id ? llm.priceChangeOf(id, nowMs) : null; return !!c && Math.abs(Date.parse(c.onIso + 'T00:00:00Z') - nowMs) <= RISE_LINE_DAYS * DAY; };
+  const says = (job) => {
+    const c = currentOf(job, ask);
+    if (!c || c.env) return false;
+    if (!offers.some((r) => r.provider === c.provider && r.entry.id === c.id)) return true;
+    if (c.provider === 'openrouter' && (llm.catalogueAbsence(c.provider, c.id) === 'missing' || llm.openRouterPriceHold(c.id))) return true;
+    const plan = job === 'ask' ? planEntry(c.provider) : null;
+    return near(c.id) || near(plan && plan.id);
+  };
+  if (!['build', 'ask'].some(says)) return [];
+  const p = await price();
+  const all = modelChoices({ ask, domain: p.domain, planned: p.planned, article: p.article, nowMs });
+  const out = [];
+  for (const job of ['build', 'ask']) {
+    const l = all[job].line;
+    if (!l || l.env) continue;
+    const n = l.notice;
+    const both = !!all.ask.line && all.ask.line.id === l.id && all.ask.line.provider === l.provider;
+    if (out.some((x) => x.id === l.id)) continue;
+    const row = n && n.kind === 'gone' ? { kind: 'gone', title: n.title.replace(/, nothing was spent\.$/, ''), detail: `Nothing was spent. ${n.text.replace(/: press Change\.$/, '.')}` }
+      : n && n.kind === 'price' ? { kind: 'price', title: n.title, detail: n.text.replace(/ Agree, or press Change for another model\.$/, '') }
+      : l.rise ? { kind: 'rise', on: l.rise.onIso, title: `${job === 'ask' && !near(l.id) ? 'An answer with ' + l.label : l.label} ${l.rise.done ? 'costs more now' : 'will cost more'}`, detail: `${l.rise.text} ${job === 'build' ? 'an article' : 'an answer'}${l.rise.done ? '' : `, now ${l.price}`}` } : null;
+    if (row) out.push({ key: ['models', row.kind, l.id, row.on || ''].join(':'), id: l.id, job, both: job === 'build' && both, ...row });
+  }
+  return out;
 }
 
 export const __testing = { GOOD, goodChoices, riseOf, twinOf, currentOf, RULE_WORDS };

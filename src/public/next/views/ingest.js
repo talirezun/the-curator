@@ -208,6 +208,7 @@ import { renderDepthCell } from '../shared/depth-bar.js';
 // single-file Ingest button, beside the batch estimate's readouts, and in the
 // single-file outcome. See shared/ai-run.js for its rules (human model label,
 // `formatUsdHonest` only, no tone colour, disabled-never-hidden with no key).
+import { modelNoticeHtml } from '../shared/model-notice.js';
 import { MODEL_PICKED, renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
 import { readDomainStats } from '../shared/domain-stats.js';
 // v3.99.2 plain-language errors: one sentence a person can act on, and the raw
@@ -5741,12 +5742,13 @@ function addModelLineHtml(runsOn) {
   if (!label) return '';
   const parts = [];
   if (runsOn.costNote === 'price-not-published' || runsOn.priceKnown === false) parts.push('price not published: your provider bills at its rate');
-  return '<p class="ing-add-model" id="ing-add-runline">' +
+  // A <div> (see addTypicalLineHtml): a <p> ends at the ⓘ, and Change fell out of the line, alone at the right edge.
+  return '<div class="ing-add-model" id="ing-add-runline">' +
     '<span>AI model: <span class="ing-add-model-name">' + escapeHtml(label) + (runsOn.free === true && !/\(free\)\s*$/i.test(String(label)) ? ' (free)' : '') + '</span></span>' +
     infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
     parts.map((t) => '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(t) + '</span>').join('') +
     ADD_CHANGE_MODEL +
-  '</p>';
+  '</div>';
 }
 
 /** The drop field: the one card's head. The whole field takes a drop or a press. */
@@ -5785,6 +5787,9 @@ function addStagedHtml(m) {
   const clearBtn = (state.submitting || state.queueSubmitting) ? '' : button({ kind: 'quiet', label: 'Clear', id: 'ing-queue-clear-btn' });
 
   const notes = [];
+  // What must be said about the model that builds, before the press that pays it (shared/model-notice.js).
+  const model = m.runsOn && m.runsOn.needsKey !== true ? modelNoticeHtml(m.runsOn.notice) : '';
+  if (model) notes.push(model);
   const refusedHere = Array.isArray(state.stageRefused) ? state.stageRefused : [];
   const refusedThere = m.rows.filter((r) => r.rejected);
   if (refusedHere.length || refusedThere.length) {
@@ -6090,6 +6095,7 @@ function addTypicalLineHtml() {
   if (r.needsKey === true) return '<div class="ing-add-typical">' + renderRunsOn(r, { id: 'ing-typical-runline' }) + '</div>';
   const label = r.modelLabel || r.model;
   if (!label) return '';
+  const said = modelNoticeHtml(r.notice);
   // A <div>, never a <p>: the ⓘ toggletip carries block content, and a <p>
   // is closed by the parser at it — the price after it fell OUT of the line
   // (integration fix, 2026-12-02: e2e-domain read "AI model: ‹name›" only).
@@ -6098,7 +6104,7 @@ function addTypicalLineHtml() {
     infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
     '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(typeof r.usdHigh === 'number' && r.free !== true ? 'up to ' + moneyWords(r.usdHigh) + ' an article' : typicalCostWords(r)) + '</span>' +
     ADD_CHANGE_MODEL +
-  '</div>';
+  '</div>' + (said ? '<div class="ing-add-typical">' + said + '</div>' : '');
 }
 
 // ── The report drawer ─────────────────────────────────────────────────────

@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createGuard, readLedger, ROUND_MAX_USD, RoundLimit } from './model-round/guard.mjs';
 import { ARTICLES, articleText, factsKept, answerRight, questions, wikiPages } from './model-round/world.mjs';
-import { testRound, writeResults } from './model-test-round.mjs';
+import { testRound, writeResults, ROUND_RANKS } from './model-test-round.mjs';
 
 let pass = 0, fail = 0;
 const ok = (c, name, detail) => { if (c) { pass++; return; } fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + String(detail).slice(0, 700) : ''}`); };
@@ -125,6 +125,18 @@ writeFileSync(path.join(TMP, 'r.json'), J({ version: 1, rounds: { old: { date: '
     ok(w2.models.m.build.failed, 'but a failure counts', J(w2.models.m));
     w2 = writeResults(f, [R('p', 10, 12), R('n', 98, 20)], '2026-12-24');
     ok(w2.rounds['ask-2026-12-24'].compares && w2.models.n.ask.word === 'Most right answers' && w2.models.p.build.failed === 'kept only 10 of 100 facts', 'a round that tells them apart gives the word; hardly any facts is no pass', J(w2.models));
+  }
+  {
+    const f = path.join(TMP, 'norank.json'); writeFileSync(f, J({ version: 1, rounds: { hard: { date: '2026-11-07' } }, models: { m: { version: 'm', build: { round: 'hard', facts: 39 } } } }));
+    const R = (id, facts, right) => ({ id, version: id, plan: { ok: 9, of: 9 }, articles: { facts, seconds: 9 }, ask: { questions: 20, right, honest: 4, seconds: 2 } });
+    const t3 = writeResults(f, [R('m', 76, 20), R('n', 96, 12)], '2026-12-23', { ranks: ROUND_RANKS });
+    ok(ROUND_RANKS === false && Object.keys(t3.rounds).filter((x) => /2026-12-23/.test(x)).every((x) => t3.rounds[x].compares === false) && t3.models.m.build.facts === 39 && t3.models.m.ask.word === undefined, '★ this round ranks nobody, also when its figures differ: no word, and the harder test stays', J(t3));
+  }
+  {
+    const f = path.join(TMP, 'through.json'); const mine = { version: 'claude-x', build: { round: 'hard', facts: 88 } };
+    writeFileSync(f, J({ version: 1, rounds: { hard: { date: '2026-11-07' } }, models: { 'claude-x': mine } }));
+    const t4 = writeResults(f, [{ id: 'claude-x', through: 'anthropic/claude-x', version: 'anthropic/claude-x-2026', plan: { ok: 9, of: 9 }, articles: { facts: 100, seconds: 9 }, ask: { questions: 20, right: 20, honest: 4, seconds: 2 } }], '2026-12-23');
+    ok(J(t4.models['claude-x']) === J(mine) && t4.models['anthropic/claude-x'].build.passed && t4.models['anthropic/claude-x'].version === 'anthropic/claude-x-2026', '★ measured through OpenRouter: a result of that name; the maker\'s own entry stays as it was', J(t4.models));
   }
   ok(g.earlier && g.earlier[0].build.facts === 5 && t.rounds.old, 'what was there before is kept');
   ok(b.build.failed === '9 of 9 test plans could not be used' && b.build.passed === undefined, '★ replies the app cannot use: failed, and no article is paid for', J(b));

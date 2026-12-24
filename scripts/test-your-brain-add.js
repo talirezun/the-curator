@@ -202,7 +202,7 @@ const stripped = viewSrc
 const mods = {};
 for (const m of ['ingest-queue-logic', 'hard-data', 'text', 'format-usd', 'format', 'explainer', 'progress-ring',
   'loading-gate', 'age', 'sidebar', 'depth-bar', 'ai-run', 'net', 'button', 'row', 'labels', 'status', 'notice',
-  'skeleton', 'drawer', 'section', 'source-types']) {
+  'skeleton', 'drawer', 'section', 'source-types', 'model-notice']) {
   mods[m] = await import('../src/public/next/shared/' + m + '.js');
 }
 const kitIcons = await import('../src/public/next/shared/icons.js');
@@ -334,6 +334,25 @@ section('§3b each staged file keeps its own price after a file that needs no ca
   ok(txt(T.name).includes(pT) && !txt(T.name).includes(pB), '§3b the first file shows its own price, ' + pT, txt(T.name));
   ok(!txt(N.name).includes(pT) && !txt(N.name).includes(pB), '§3b the file that needs no call shows neither of the others\' prices', txt(N.name));
   ok(txt(B.name).includes(pB) && !txt(B.name).includes(pT), '§3b the file AFTER it still shows its own price, ' + pB + ' (never shifted by one)', txt(B.name));
+}
+
+// v4.24.0, seen on the real data: the notice stood only in the old form, and the line's Change had fallen out of it.
+section('§3c the model that builds: its notice stands on Add, and Change stays in its line');
+{
+  const v = loadView();
+  const notice = { kind: 'untested', key: 'build|m|v|untested', title: 'Flash builds, and it is not tested', text: 'Nobody tested it.', use: { provider: 'gemini', id: 'tested', label: 'Tested', price: 'up to 4 ¢ an article' } };
+  v.setState({ typicalRunsOn: { ...RUNS_ON, usdHigh: 0.04, notice } });
+  const before = html(v);
+  ok(/data-mdl-tested="gemini\|tested"/.test(before) && /data-mdl-keep=/.test(before), '★ §3c before a file is chosen: both answers', before.slice(-600));
+  const est = estimateFor([T, B], [[0.02, 0.05], [0.01, 0.03]]);
+  v.setFetch(() => jsonRes({ ...est, runsOn: { ...est.runsOn, notice } }));
+  v.stageFiles(1, [T, B]);
+  await settle(); await settle(); await settle();
+  const h = html(v);
+  ok(h.split('data-mdl-tested=').length === 2 && h.indexOf('data-mdl-tested=') < h.indexOf('id="ing-add-btn"'), '★ §3c with files: once, above the press that pays');
+  ok(/<div class="ing-add-model" id="ing-add-runline">/.test(h), '★ §3c the line is no <p>: the ⓘ’s panel would end it, and Change would stand alone at the right edge');
+  v.setFetch(() => jsonRes(est)); v.setState({ typicalRunsOn: RUNS_ON });
+  ok(!/data-mdl-/.test(html(loadView())), '§3c nothing to say: nothing is drawn');
 }
 
 section('§4 ONE AI-paid button carries the total; nothing staged, no primary');

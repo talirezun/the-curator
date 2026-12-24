@@ -262,7 +262,7 @@ setup check, the agents' working state and the `my-curator` command line).
   is a plain message with **Fix in Setup**, not a Windows sign-in window.
 - It trusts the certificates Windows trusts, so a company network's own certificates work.
 - It handles file paths longer than Windows' old 260-character limit.
-- If the copy is damaged or removed, Backup and **Run system check** say so; running the latest
+- If the copy is damaged or removed, Backup and **Run the check** say so; running the latest
   installer again puts it back and keeps your notes and settings.
 - No console window flashes while Backup runs git (v4.1.2).
 - Line endings are never converted: a repository Backup creates from v4.1.2 on is set so that a page
@@ -278,7 +278,7 @@ setup check, the agents' working state and the `my-curator` command line).
 
 ## Choosing a folder
 
-The knowledge folder is set in **Settings › Knowledge folder → Choose folder** (Windows' own folder
+The knowledge folder is set in **Setup › Start › Knowledge folder → Change…** (Windows' own folder
 dialog), or by pasting a path. The app checks the folder before it uses it, and says in words what
 is wrong. Every message is in [the error catalogue → Choosing a folder on Windows](errors.md#choosing-a-folder-on-windows).
 
@@ -326,7 +326,7 @@ from each other.
 **To use the knowledge you already have in the app:**
 
 1. Double-click **Stop The Curator (browser)**, so the browser install is not running.
-2. Open the app. In **Settings › Knowledge folder → Choose folder**, pick `%USERPROFILE%\the-curator\domains`.
+2. Open the app. In **Setup › Start › Knowledge folder → Change…**, pick `%USERPROFILE%\the-curator\domains`.
    Nothing is copied or moved: the app now works on the same files.
 3. Paste your API key again in **Settings › AI model & keys** (keys are never copied between installs).
 4. If you used Backup: connect Backup in the app to the **same** repository, with a GitHub
@@ -382,7 +382,7 @@ and [build-extra](https://github.com/git-for-windows/build-extra).
 | A folder is refused | The message says why; see [§ Choosing a folder](#choosing-a-folder) |
 | *Disconnect Backup before you change the folder* | Backup is connected, and it backs up the folder you have now. Open **Backup → Disconnect**, change the folder, then connect again |
 | A red banner: *The Curator can't read its settings file* | The file in `%LOCALAPPDATA%\TheCurator\App` is damaged and nothing is saved over it. Fix it by hand, or press **Start fresh** ([User Guide § 18](user-guide.md#everything-else)) |
-| Anything else | **Settings › General → Run system check**, and the log at `%LOCALAPPDATA%\TheCurator\logs\curator.log` |
+| Anything else | **Settings › General → Run the check**, and the log at `%LOCALAPPDATA%\TheCurator\logs\curator.log` |
 
 How the app is built, and the decisions behind it, are in [desktop/README.md](../desktop/README.md)
 and [docs/dev/decisions-app.md](dev/decisions-app.md#app-lifecycle-install-and-update).

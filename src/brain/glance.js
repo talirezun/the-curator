@@ -54,7 +54,7 @@ export async function glanceFacts(now = Date.now()) {
   let summary = { projects: [], computing: false, known: false };
   try { summary = sharedNeedsSummary().peek(); } catch { missing.push('setup'); }
   const checkedMark = (summary.projects || []).map((e) => e.domain + '/' + e.slug + ':' + e.checkedAt).join();
-  const [presence, rows, snoozes, overview, plan, team, sync] = await Promise.all([
+  const [presence, rows, snoozes, overview, plan, team, sync, models] = await Promise.all([
     part('working', async () => (await import('../routes/computers.js')).presenceKept(now), null),
     part('tasks', () => readNeedsRows(now), []),
     part('snoozes', async () => (await import('../routes/needs.js')).readSnoozes(now), []),
@@ -62,10 +62,12 @@ export async function glanceFacts(now = Date.now()) {
     part('instructions', () => keep('plan', now, async () => (await import('../routes/setup-instructions-all.js')).planAll({})), null),
     part('team', () => keep('team', now, sharedBrains), { enabled: false, connections: [] }),
     part('backup', () => keep('sync', now, async () => (await import('./sync.js')).getStatus()), null),
+    // The model that builds. Ask's own pick lives in a browser: only Home there can say that one is gone.
+    part('models', async () => (await import('../routes/models.js')).modelsHomeRows(), []),
   ]);
   let settled = new Set();
   try { settled = new Set((await import('./team-choices.js')).readTeamLeft()); } catch { settled = new Set(); }
-  return { now, presence, rows, snoozes, overview, plan, team, sync, settled, summary, missing: [...new Set(missing)] };
+  return { now, presence, rows, snoozes, overview, plan, team, sync, settled, summary, models, missing: [...new Set(missing)] };
 }
 /** What GET /api/sharedbrain/list says of the pages waiting to be sent (Home's Team row). */
 async function sharedBrains() {
@@ -98,7 +100,7 @@ function levelsOf(f) {
   const projects = entries.map((e) => HM.mergeNeedsSummary({ domain: e.domain, project: e.slug, needs: null, needRows: null, resumes: null, keptAt: null, savedAnywhere: undefined }, e));
   const hereName = f.presence && f.presence.thisComputer ? f.presence.thisComputer.name : '';
   const list = HM.homeNeeds({
-    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks'),
+    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks'), modelNeeds: f.models,
   });
   const active = HM.applySnooze(list, { rule: SNOOZE, items: f.snoozes, now: f.now }).active;
   // A team's rows are final as the server wrote them (needs-summary.js teamNeedsRows); once Home draws them itself they are in `active` by their key.

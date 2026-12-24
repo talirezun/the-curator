@@ -23,9 +23,9 @@ It lives in **Settings › General › System check**. The row shows the summary
 
 ## The two checks
 
-### 1. Run system check (free, instant)
+### 1. Run the check (free, instant)
 
-Click **Run system check**. It runs a handful of local checks — no network call,
+Click **Run the check**. It runs a handful of local checks — no network call,
 no API cost — and shows a result for each:
 
 | Check | What it confirms |

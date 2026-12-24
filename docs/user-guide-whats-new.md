@@ -6,6 +6,73 @@ Chapters 5c, 5d, 5e and 5f of the [user guide](user-guide.md). The newest is **5
 
 ---
 
+## 5g. Step by step: what is new in v4.24.0
+
+**In one line:** with Pro on you get live pictures of all your agents, on Home, on a new **All projects** page and on each project; "continue" became a button that asks two questions; the model chooser is one short list; and updating your phone server is one press.
+
+### Pro's Home: see it move
+
+1. Turn **Pro** on (bottom of the rail).
+2. Read from the top: one sentence says who is working; **Who is working where** shows your computers and the agents on each, and your backup between them; then the saves (**Day · Week · Month**), one line per project; then **How your knowledge moves**, a map from your agents to your brain, GitHub, your other computers and your phone.
+3. Press an agent: its project opens. Press a computer: Backup's **Connection**. Press a place on the map: the thing itself. Point at a place first and a line says what travels there.
+4. While changes wait, **Back up now** stands in the box **Your backup**, and you watch the backup run there.
+5. **Since you last looked** lists at most five lines of what changed. It is kept in this browser only.
+
+Things move only while something really happens, and they stand still with "reduce motion". Details: [Pro](user-guide.md#7c-simple-and-pro).
+
+### All projects
+
+With Pro on, **Agents' brain** opens on **All projects**, the first entry. Each open task of a project with a plan is one line with four stops: **Planned · Built · Checked · Merged**. A project without a plan is one row: who had it last, the next step, the last save. [Read the whole page](user-guide.md#all-projects-every-project-at-once).
+
+### A project in Pro: three tabs
+
+A project's page in Pro has three tabs, each saying its state under its name: **Handoffs** (with a plan, **Tasks and handoffs**), **Agents**, **What they read**. With Pro off it stays one page.
+
+### Continue… instead of Copy "continue"
+
+1. On a project's page press **Continue…** (also on Pro's Home beside each project, and at the foot of a handoff).
+2. Choose **what should happen**: *Go on where ‹agent› stopped*, *Check the last work, change nothing*, or *Something else…*.
+3. Choose **with whom**, an agent on this computer.
+4. Press **Copy for ‹agent›** and paste it into a new chat in the project's folder. You press Enter.
+
+The Curator never sends anything and never starts an agent. Details: [continue](multi-harness-guide.md#continue-pick-up-where-an-agent-stopped).
+
+### Orchestrate starts with your situation
+
+**Orchestrate** first shows three pictures: several agents on **this computer**, on **several computers**, or in a **team**. Pick yours and you see only the steps it needs.
+
+### The first ten minutes, and a proof after connecting
+
+While your brain is new, **Home** walks you through your key, one article (with its price), its pages and your first question. After you connect an agent, **See that it works** gives you a sentence to paste and shows what The Curator saw: waiting, connected but nothing read yet, or just read your domain.
+
+### Settings and Setup
+
+- **Settings** has three tabs: **General**, **AI model & keys**, **Trash**. Each tab says its state under its name.
+- **The knowledge folder** is in **Setup › Start** only: its path, **Change…**, **Copy the path** and **Show in Finder** (or **Show in Explorer**).
+- **Setup › GitHub and your computers** shows one line for your computers once Backup is connected; the picture of them is on Backup and Pro's Home.
+- **Orchestrate** and **Which agent can continue** draw one row per real agent and computer, however many names it saved under.
+- **"Not sent yet"** is now the word for a project whose changes your other computers do not have.
+
+### Phone and web: one press to update
+
+Keep the Cloudflare token on this computer (ticked when you paste it) and the next server update is one press: **Update my server**. [Step 3](user-guide-phone.md#step-3-your-free-cloudflare-account).
+
+### Where things are now
+
+| Before | Now |
+|---|---|
+| Home's "Who is working where" and the map (gone in 4.23) | Pro's Home, live |
+| Time line of handoffs, "How it travels" | Pro, a project's **Handoffs** tab |
+| Which agent can continue, how much they read (panels) | Pro, the **Agents** and **What they read** tabs |
+| Copy "continue" | **Continue…** |
+| Settings › Knowledge folder | **Setup › Start** |
+| Settings › "All models and spending limits" | **Change › More models**, and **Spending** |
+| "Pages chosen by" | Gone: the app chooses |
+| "Not committed yet" · "Not pushed yet" | **Not sent yet** |
+| Run system check | **Settings › General** › **Run the check** |
+
+---
+
 ## 5c. Step by step: what is new in v4.20.0
 
 This chapter teaches each new thing of version 4.20.0 from the start. Every part has the same shape: **what it is** in one sentence, **when you need it**, the **steps** with the exact words on the buttons, **what you see when it worked**, and **what to do when it did not**. You can read one part alone.

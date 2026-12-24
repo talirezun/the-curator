@@ -33,7 +33,7 @@ Two agents, one project, one computer. You need The Curator ([install](install.m
 1. **Make a project.** Open **Agents' brain**, press **+ New project** and give it a name. A project lives in a **domain** (a subject with its own wiki). If you have none yet, make one first in **Your brain**.
 2. **Connect the first agent harness.** Open **Setup** (bottom left); in the **Agents** block press your agent harness. Press **Connect…**, read what will change, press **Connect**. The Claude app must be fully quit first. Every change has an **Undo**.
 3. **Choose the project's folder**, the one your agents work in. Setup adds a short text to the instruction file there, so that each agent knows about the project.
-4. **Restart the agent harness**, open it in the project's folder and say the word below. (The Claude app's chat has no folder: press **Copy "continue" prompt** on the project's page and paste that.)
+4. **Restart the agent harness**, open it in the project's folder and say the word below. (The Claude app's chat has no folder: press **Continue…** on the project's page and paste what it copies.)
    ```text
    continue
    ```
@@ -90,10 +90,10 @@ Start by taking turns. Turn planning on when you notice that you are the one who
 
 The agent that plans is called the **orchestrator**. It writes the tasks, gives each one to an agent and reviews the results. Planning is offered once two or more agents have saved on the project.
 
-1. On the project's page press **Setup for this project**, then **Orchestrate this project**.
+1. On the project's page press **Setup for this project**, then **Orchestrate this project**. You first see three pictures of your situation: several agents on **this computer**, on **several computers**, or in a **team**. Pick yours; only the steps it needs follow.
 2. **Who plans:** pick one agent. Press **Continue**.
 3. **Who builds:** all the others are ticked. Untick one to leave it out. Press **Orchestrate ‹project›**.
-4. Press **Copy "continue" prompt** and paste it into the agent that plans. Tell it what you want to reach. It writes the first tasks.
+4. Press **Continue…**, then **Copy for** the planning agent, and paste it there. Tell it what you want to reach. It writes the first tasks.
 5. Say `continue` in each of the others. Each one finds its own tasks.
 
 **Undo** on that screen takes it back. Later, the same line has **Change who plans** and **Turn it off**. Turning it off keeps every file.
@@ -102,7 +102,7 @@ The Curator cannot start or interrupt an agent. An agent looks at the tasks when
 
 ### What you see
 
-A project is one page. While one agent plans, it has a section **Who builds what**, under what **Needs you**: one picture of the goal and the agents.
+While one agent plans, the project has a section **Who builds what** (with Pro on it is the tab **Tasks and handoffs**), under what **Needs you**: one picture of the goal and the agents.
 
 - **You alone:** the goal box with one part of a bar per task (press a part to open it), and a box for each agent with the task it is on and what comes after.
 - **Several people, or more than 12 tasks:** one row per person (alone: per agent), one column per state, and four large numbers. Other people's rows say from when their facts are: *as of 14 min ago*.
@@ -123,7 +123,7 @@ Amber always means **you**. With the keyboard, Tab goes from row to row and the 
 
 **What Earlier can show.** The app keeps the state of every plan from the first plan saved with version 4.20 on. Before that there is no board, and the page says so. Another person's work is shown as the plan of that time said it. The goal is kept with every plan too (its first 600 characters). Where another person plans, your computer has no earlier boards.
 
-**Home** shows what needs you; with [Pro](user-guide.md#7c-simple-and-pro) on it shows the saves of all your projects.
+**Home** shows what needs you. With [Pro](user-guide.md#7c-simple-and-pro) on, [All projects](user-guide.md#all-projects-every-project-at-once) shows every task of every project on a line from Planned to Merged.
 
 | State | What it means |
 |---|---|
@@ -156,6 +156,27 @@ A **pull request** is a finished change that waits on GitHub. To **merge** it me
 | 11:00 | You look at **Home** | T-002 says **Needs you**: "Which currency on the ticket form?" You press **Copy a reply for Claude Code**, paste it into Claude Code and write your answer at the end |
 | 13:00 | In Antigravity: `continue` | It reviews what Codex built |
 | 15:00 | In Claude Code: `continue` | It reads the reports, merges T-001 and gives out T-003. That one handles payments, so when it is finished it will wait for **your** merge |
+
+<a id="continue-pick-up-where-an-agent-stopped"></a>
+### Continue: pick up where an agent stopped
+
+On a project's page press **Continue…** (also on Pro's Home beside each project, and at the foot of a handoff).
+
+![Continue: what should happen, and with whom](images/curator-continue.png)
+
+1. **What should happen?** *Go on where ‹agent› stopped*, *Check the last work, change nothing*, or *Something else…* (one sentence of yours).
+2. **With whom?** An agent on this computer.
+3. Press **Copy for ‹agent›**, paste it into a new chat in the project's folder and press Enter. The Curator never sends anything and never starts an agent.
+
+The words tell the agent which project, whose handoff and how old; that the last agent may have stopped without warning; after another computer, to get the newest files first; and to save after each finished step.
+
+| Three situations | What you do |
+|---|---|
+| A plan's limit is reached at 3 pm | **Go on where … stopped**, choose another agent |
+| You want another company's model to check the work | **Check the last work, change nothing** |
+| You carry on at the other computer | Back up there, then here **Back up now** first if it says *‹computer› saved something newer* |
+
+"‹agent› is at work here now" is allowed, but two agents writing in one folder can overwrite each other.
 
 ### When a plan reaches its limit
 
@@ -376,7 +397,7 @@ These work in every agent harness that has the connection and the instruction fi
 | When | Say |
 |---|---|
 | You start, or come back | `continue` |
-| In the Claude app's chat, which reads no instruction file | Press **Copy "continue" prompt** on the project's page and paste it |
+| In the Claude app's chat, which reads no instruction file | Press **Continue…** on the project's page and paste what it copies |
 | Before you stop, and before a limit | `Save the state of this project to The Curator: what is done, what is left, and what to watch for.` |
 | The last agent stopped suddenly | `continue. The last agent stopped without warning. Compare its handoff with the files and the last commits before you go on.` |
 | You want a brief | `Write the brief of this project in The Curator from what we have just agreed. Show it to me first.` |

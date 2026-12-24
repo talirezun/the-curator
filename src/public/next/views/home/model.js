@@ -45,7 +45,7 @@ const str = (v) => (typeof v === 'string' ? v : '');
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
 export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup', setup: 'Setup' });
 /** What Home reads its needs from, as it names one that could not be read. */
-const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'your agents’ questions and tasks', backup: BRAIN_NAMES.backup, presence: 'your computers’ connection', setup: BRAIN_NAMES.setup });
+const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'your agents’ questions and tasks', backup: BRAIN_NAMES.backup, presence: 'your computers’ connection', models: 'your AI models', setup: BRAIN_NAMES.setup });
 const listed = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
 
 /** GET /api/presence answered, the fast lane's state with it: "Keep your computers in step" (laneNeedRows) comes from there. PURE. */
@@ -72,6 +72,7 @@ export function keepKnown(next, last) {
     if (gone('you')) out.domains = last.domains;
     if (gone('team')) out.team = last.team;
     if (gone('tasks')) out.taskNeeds = last.taskNeeds;
+    if (gone('models')) out.modelNeeds = last.modelNeeds;
     if (gone('backup')) out.sync = next.sync ? { ...next.sync, needs: (last.sync && last.sync.needs) || [] } : last.sync;
     if (gone('presence')) out.presence = next.presence ? { ...next.presence, lane: (last.presence && last.presence.lane) || next.presence.lane } : last.presence;
   }
@@ -357,7 +358,7 @@ export function homeNeeds(o = {}) {
       fix: { kind: 'back-up-now', label: BACK_UP_NOW },
     });
   }
-  out.push(...laneNeedRows(o.presence, now));
+  out.push(...laneNeedRows(o.presence, now), ...modelNeedRows(o.modelNeeds));
   // v4.18.0 (contract §6 needs, §7): ONE row per orchestrated project with ◆ tasks;
   // v4.19.0: then what a Team project adds (GET /api/needs), drawn exactly as the server words it.
   out.push(...taskNeedRows(o.taskNeeds), ...teamNeedRows(o.taskNeeds));
@@ -371,6 +372,18 @@ export function homeNeeds(o = {}) {
   // E1: the first row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
+}
+
+/**
+ * v4.24.0 (owner, decision 29): the models in use, as GET /api/models/needs words them. A model that is gone and a
+ * raised price that waits for a yes stay until they are answered (work has stopped). A price that rises on a day is
+ * said once: its press opens Settings and remembers it (`once`, home.js), so it stands under "When you have time". PURE.
+ */
+export function modelNeedRows(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && str(r.key) && str(r.title)).map((r) => ({
+    key: r.key, brain: 'models', title: r.title, short: r.title, detail: str(r.detail), ...(r.kind === 'rise' ? { later: true } : {}),
+    fix: { kind: 'models', label: r.kind === 'gone' ? 'Choose a model' : 'Look at it', target: r.job, ...(r.kind === 'rise' ? { once: r.key } : {}) },
+  }));
 }
 
 /** Why a task waits on you → its words on the project's ONE row ("T-007 waits for your merge"). */
@@ -937,7 +950,8 @@ export function homeLevels(active, left) {
       out.grey.push({ ...it, level: 'grey', title: 'Your brain · ' + (it.name || it.short || ''), detail: fmtCount(it.choices || 0) + ((it.choices || 0) === 1 ? ' choice waits' : ' choices wait') + ' in Health', primary: false });
       continue;
     }
-    out.amber.push({ ...it, level: 'amber', primary: false });
+    const lv = it.later ? 'grey' : 'amber';
+    out[lv].push({ ...it, level: lv, primary: false });
   }
   if (L) for (const item of L.items) out[item.level].push(leftRow(item));
   // An agent's question first (v4.22.0); then Setup's items in Setup's own order; then the rest.

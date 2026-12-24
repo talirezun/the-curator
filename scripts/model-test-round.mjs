@@ -46,6 +46,8 @@ export const ROUND = Object.freeze([
   { id: 'z-ai/glm-5.3-flash' }, { id: 'upstage/solar-pro4' }, { id: 'qwen/qwen4-35b-a3b' }, { id: 'deepseek/deepseek-v4.1-flash-1214' },
   { id: 'mistralai/mistral-5-flash' }, { id: 'nvidia/nemotron-3.5-super-vl' }, { id: 'meta/muse-ember-1.1' }, { id: 'tencent/hy4-flash' }, { id: 'upstage/solar-mini-4-5' },
 ]);
+/** Three short articles, read once: a pass, never a ranking. No word such as "the most" comes from this round, whatever it shows. */
+export const ROUND_RANKS = false;
 /** Clean plans alone are not a wiki: fewer facts than this and a model does not build for everybody. */
 export const FACTS_TO_BUILD = 25;
 export const PARTS = Object.freeze({ plan: 9, articles: ARTICLES.length, ask: 20 });
@@ -134,7 +136,7 @@ export async function testRound(o) {
       const planner = llm.planningModelFor(m.provider);
       guard.begin(m.id, [m.call, ...(planner ? [planner.model] : []), ...(m.provider === 'gemini' ? [FOLLOWUP_RETRY_MODEL] : [])]);
       const facts = llm.openRouterFacts(m.call);
-      const res = { id: m.id, version: m.provider === 'openrouter' ? (facts && facts.version) || null : m.call, through: m.call !== m.id ? 'OpenRouter' : undefined };
+      const res = { id: m.id, version: m.provider === 'openrouter' ? (facts && facts.version) || null : m.call, through: m.call !== m.id ? m.call : undefined };
       say(`\n${m.id}`);
       const part = async (name, fn) => {
         const key = m.id + '|' + name + '|' + res.version;
@@ -198,7 +200,7 @@ export async function testRound(o) {
       }
       silentRow = 0;
       results.push(res);
-      writeResults(o.out, results, day);
+      writeResults(o.out, results, day, { ranks: ROUND_RANKS });
     }
     llm.__setCallGuard(null);
     const st = guard.state();
@@ -217,17 +219,20 @@ export async function testRound(o) {
 /** Did the round tell models apart? When every model gets (nearly) everything it is a pass, never a ranking: no word such as "the most". */
 const apart = (values, by) => values.length >= 2 && Math.max(...values) - Math.min(...values) >= by;
 /** Puts complete parts into the shipped file; what was there before moves to `earlier`, nothing is lost. */
-export function writeResults(out, results, day) {
+export function writeResults(out, results, day, { ranks = true } = {}) {
   const t = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : { version: 1, rounds: {}, models: {} };
   const bId = 'build-' + day; const aId = 'ask-' + day;
   t.rounds[bId] = { job: 'build', date: day, articles: ARTICLES.length, runs: 1, what: 'three invented articles into an invented wiki of 240 pages; facts counted by the program' };
   t.rounds[aId] = { job: 'ask', date: day, questions: PARTS.ask, what: '20 invented questions, four of them without an answer in the wiki' };
-  t.rounds[bId].compares = apart(results.filter((r) => r.articles).map((r) => r.articles.facts), 10);
-  t.rounds[aId].compares = apart(results.filter((r) => r.ask).map((r) => r.ask.right), 2);
+  t.rounds[bId].compares = ranks && apart(results.filter((r) => r.articles).map((r) => r.articles.facts), 10);
+  t.rounds[aId].compares = ranks && apart(results.filter((r) => r.ask).map((r) => r.ask.right), 2);
   for (const r of results) {
     if (!r.plan && !r.ask) continue; // nothing was finished for it
-    const old = t.models[r.id] || {};
-    const next = { ...old, version: r.version || old.version || null, ...(r.through ? { through: r.through } : {}) };
+    // Measured through OpenRouter (no key of its maker): that is a result of OpenRouter's name for it, on its version.
+    // The maker's own entry, with its own tests, is not touched.
+    const key = r.through || r.id;
+    const old = t.models[key] || {};
+    const next = { ...old, version: r.version || old.version || null };
     const move = (part) => { if (old[part] && old[part].round !== (part === 'build' ? bId : aId)) next.earlier = [...(old.earlier || []), { version: old.version, [part]: old[part] }]; };
     const failedPlan = r.plan && r.plan.ok < r.plan.of;
     // An easier test never takes the place of a harder one that did tell models apart (Haiku 5.5: 88 of 100, Flash Lite 3.5: 39).
@@ -240,7 +245,7 @@ export function writeResults(out, results, day) {
     } else if (old.build && old.version !== next.version) { move('build'); delete next.build; } // a result stays with the version it was measured on
     if (keepAsk) { /* stays */ } else if (r.ask) { move('ask'); next.ask = { round: aId, questions: r.ask.questions, right: r.ask.right, honest: r.ask.honest, seconds: r.ask.seconds }; }
     else if (old.ask && old.version !== next.version) { move('ask'); delete next.ask; }
-    t.models[r.id] = next;
+    t.models[key] = next;
   }
   // "Most right answers" is one model's word, and only when no other shares the first place.
   const asked = Object.entries(t.models).filter(([, m]) => m.ask && m.ask.round === aId);

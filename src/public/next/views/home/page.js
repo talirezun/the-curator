@@ -36,6 +36,7 @@ function fixButton(it) {
   if (f.kind === 'door') return setupDoor(f.door, { label: f.label, id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: needSaid(it.title) });
   // v4.19.0: a Team project's row (`page`) opens the project's Tasks tab like a tasks row: at the task, the role offer or the change it names.
   const attrs = { 'data-hm-act': f.kind === 'page' ? 'tasks' : f.kind, 'data-hm-key': it.key };
+  if (f.kind === 'models' && f.once) attrs['data-hm-once'] = f.once;
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);
   if (f.kind === 'open' || f.kind === 'fix-next' || f.kind === 'tasks' || f.kind === 'page') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
   // v4.18.0: Review… opens the project's Tasks tab at the task that waits.
@@ -69,6 +70,7 @@ export function snoozedLineHtml(line) {
 function needIcon(it) {
   const key = String(it.key || '');
   if (it.brain === 'backup' || (it.fix && it.fix.kind === 'back-up-now')) return key === 'backup:token-refused' ? 'key' : 'sync';
+  if (it.brain === 'models') return 'spark';
   if (it.brain === 'team') return 'team';
   if (it.brain === 'you') return 'you';
   if (/^left:github:/.test(key)) return 'key';
