@@ -396,7 +396,7 @@ function untestedNotice(cur, wire, ctx) {
   const good = ctx.picks.build.filter((r) => r.id !== cur.id && r.usd !== null);
   const use = good.find((r) => r.provider === cur.provider) || good[0] || null;
   return { kind: failed || mine ? 'failed' : 'untested', key: ['build', cur.id, now ? now[1] : version || '', failed || mine ? 'failed' : 'untested'].join('|'),
-    title: failed || mine ? `${wire.label} builds your wiki, and it failed a test` : `${wire.label} builds your wiki, and it is not tested`,
+    title: failed || mine ? `${wire.label} builds your pages, and it failed a test` : `${wire.label} builds your pages, and it is not tested`,
     text: `${upper(cause)}. Broken pages would stay. It still builds until you change it.`,
     quiet: failed || mine ? 'failed a test for building' : 'not tested for building',
     ...(use ? { use: { provider: use.provider, id: use.id, label: use.label, price: `${use.price} an article` } } : {}) };
