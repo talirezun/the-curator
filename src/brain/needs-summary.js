@@ -18,6 +18,7 @@
 //     one project at once (after a folder is set, an apply, an instructions
 //     or exclude apply). Each kept entry carries `inUse: true|false`.
 
+import { noteFolderChange } from './git-limit.js';
 import { isStaleIncoming } from '../public/next/shared/project-mark.js';
 import { TEAM_SEAT, TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, projectRow } from '../public/next/shared/words.js';
 import { fmtAge } from '../public/next/shared/format.js';
@@ -321,6 +322,9 @@ export function noteBackupSucceeded(at) {
 
 /** The fast lane's word to the ONE instance (lane.js); nothing to do before the first check. Never throws. */
 export function noteLaneChanged(o) {
+  // v4.24.0: what another computer sent is news to every picture on screen, like a save here: the kept answers are from before it.
+  // Its copies lie outside the knowledge folder, so nobody else tells (Home and All projects saw it up to a minute late).
+  noteFolderChange('state/');
   return _shared ? _shared.noteLane(o).catch(() => {}) : Promise.resolve();
 }
 
