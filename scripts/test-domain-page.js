@@ -258,7 +258,9 @@ function panelsFor(table) {
   const asks = ['domains.js', 'domains.css', 'ingest.js', 'ingest.css', 'health-review.js', 'health-compare.js', 'health-family.js']
     .concat(readdirSync(join(ROOT, 'src/public/next/views/domain')).map((f) => 'domain/' + f))
     .filter((f) => /\bisPro\b|onProChange|shared\/pro\.js|data-pro\b|data-detail=|uiDetail/.test(readFileSync(join(ROOT, 'src/public/next/views', f), 'utf8')));
-  ok(asks.length === 0, '★ one version: no file of a domain reads the switch', asks.join(', '));
+  // v4.24.0 (owner, lost/LIST.md 10): the list beside the domains says in Pro what was written last in each. That one line of domains.js asks, and paints again when the switch moves.
+  const list = (readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8').match(/\bisPro\(\)/g) || []).length;
+  ok(asks.join() === 'domains.js' && list === 1, '★ one version of a domain: only the list’s line of what was written last reads the switch', asks.join(', ') + ' · ' + list);
   // The column keeps its shape: every panel is always a child.
   const rm = fnBody('renderMain');
   ok(rm && /\+\n\s*pagesPanelHtml\(on\('pages'\)\) \+/.test(rm) && /projectsPanelHtml\(readonly, detail === 'projects'\)/.test(rm)
