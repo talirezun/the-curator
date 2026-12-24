@@ -86,6 +86,16 @@ console.log('\n§1 Home, when a part cannot be read');
     const off = await tick(); answer = { ok: true, here: [], lane: { on: false } }; const on = await tick();
     ok(off.missing.join() === 'presence' && keys(off).includes('backup:lane') && !on.missing.length && !keys(on).includes('backup:lane'), '★ the look every minute: named while it fails, the need stands; read again, it goes', { off: off.missing, on: on.missing });
   }
+  {
+    // v4.24.0: an agent on another computer is blocked and asks: its save comes in, and what waits for the person is read with it. A look that brings no save asks nothing more.
+    const asked = []; const save = (at, state) => ({ ok: true, here: [], lane: { on: false }, others: [{ name: 'Mac mini', saves: [{ harnessId: 'codex', at, task: { id: 'T-004', state } }] }] });
+    let p = save('2026-12-24T00:00:00Z', 'in-progress'); let rows = { ok: true, rows: [] };
+    const env = { HM, homeCache: { ...(await rig()()), presence: p, taskNeeds: [] }, isCurrentMount: () => true, document: { visibilityState: 'visible' }, getJson: async (u) => { asked.push(u); if (u === '/api/needs' && !rows) throw new Error('x'); return u === '/api/needs' ? rows : p; }, paintBadge: () => {}, paint: () => {} };
+    const tick = new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + functionSource(src, 'rereadPresence') + '\nreturn async () => { await rereadPresence(1); return homeCache; };')(env);
+    await tick(); const still = asked.join(); rows = { ok: true, rows: [{ kind: 'tasks', domain: 'd', project: 'p' }] }; p = save('2026-12-24T00:04:00Z', 'blocked');
+    const now = await tick(); rows = null; p = save('2026-12-24T00:05:00Z', 'blocked'); const failed = await tick();
+    ok(still === '/api/presence' && now.taskNeeds.length === 1 && failed.taskNeeds.length === 1, '★ a save that came in: what waits for you is read again; nothing saved, nothing more asked; not read, what was known stands', { still, now: now.taskNeeds, failed: failed.taskNeeds });
+  }
   const w = HM.unreadLine(['backup', 'you'], ['you']);
   ok(w === 'Your brain and Backup could not be read just now. What you see of Your brain may be from an earlier reading.', 'two parts in one sentence', w);
   ok(HM.unreadLine([], []) === '' && HM.homeClearLine({}, []).kind === 'ready', 'nothing missing: no such line, and the ✓ may stand');
