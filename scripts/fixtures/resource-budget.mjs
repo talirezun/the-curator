@@ -33,6 +33,9 @@ export const PER_IDLE_HOUR = Object.freeze({
   // grows 5, 10, 20 minutes, so a real hour has about 14; one process more in the window reads 41 and is red.
   // v4.22.0: CPU 30 → 22 s, written 512 → 150 KB; listings: at most one in a 5 minute window (10 min lifetime)
   home: Object.freeze({ cpuS: 22, git: 30, listings: 12, bytes: 150 * 1024, rss: RSS.home, growthMB: 0.5 }),
+  // v4.24.0, NEW, no idle state: Pro's Home, a project and All projects open side by side, an agent asking every 3 s.
+  // TO BE SET from the first measurement.
+  work: Object.freeze({ cpuS: 1, git: 1, listings: 1, bytes: 1, readMB: 1, seenS: 7, rss: RSS.home, growthMB: 0.5 }),
   // v4.21.1: 39 s · 524 · 0 · 86 MB: each minute's overview asked 7 repositories for their status, 2 processes each.
   // v4.22.0: a repository's reading lives 10 minutes (git-facts.js), so git 900 → 150 (about 84 + Home's 30).
   setup: Object.freeze({ cpuS: 45, git: 150, listings: 12, bytes: 0.5 * MB, rss: RSS.setup, growthMB: 0.5 }),

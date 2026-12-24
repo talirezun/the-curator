@@ -29,13 +29,17 @@ async function lastOf(domain, project, here) {
   return { name: known ? n.harnessLabel || h.label : null, lab: labOf({ harness: known ? h.id : null, model: p.model }), at: iso(at(p)), here: isHere, computer: isHere ? null : n.computer || null };
 }
 
-/** The other computers whose newer handoffs of THIS project GitHub holds and nobody brought in yet, by name. */
-async function waitingOf(domain, project, comp) {
-  const { readRemoteIncoming } = await import('./tray-summary.js');
+/** The other computers whose newer handoffs of THIS project GitHub holds and nobody brought in yet, by name.
+ *  null: not known (GitHub could not be asked, or its last answer is too old). An empty list is an answer. */
+async function waitingOf(domain, project, comp, now) {
+  const { readRemoteIncoming, REMOTE_OBSERVATION_MAX_AGE_MS } = await import('./tray-summary.js');
   const { incomingMachine } = await import('./setup-check.js');
-  const inc = readRemoteIncoming();
-  if (!inc || !inc.ok) return [];
+  if (comp.syncConfigured !== true || !(comp.others || []).length) return [];   // no other computer to wait for
+  const inc = readRemoteIncoming(now);
   const last = Date.parse((comp.thisComputer && comp.thisComputer.lastBackupAt) || '');
+  // A backup forgets the answer from before it: what GitHub had then is here.
+  if (!inc) return Number.isFinite(last) && now - last < REMOTE_OBSERVATION_MAX_AGE_MS ? [] : null;
+  if (!inc.ok) return null;
   if (Number.isFinite(last) && last > Date.parse(inc.checkedAt || '')) return [];   // read before the last backup: it is here by now
   const arrived = await (await import('./lane-arrived.js')).arrivedByLane(inc.files);
   const machines = [...new Set(inc.files.filter((f) => !arrived.has(f)).map((f) => incomingMachine(f, domain, project)).filter(Boolean))];
@@ -54,9 +58,9 @@ export async function continueFacts(domain, project, { now = Date.now(), presenc
   try { if (repo && statSync(repo).isDirectory()) folderPath = repo; } catch { folderPath = null; }
   const rows = ((p && p.here) || []).filter((r) => r && r.id && r.state !== 'chat');
   const opens = folderPath ? await openable(rows.map((r) => r.id)) : new Set();
-  const [last, waiting] = await Promise.all([lastOf(domain, project, here).catch(() => undefined), waitingOf(domain, project, comp || {}).catch(() => [])]);
+  const [last, waiting] = await Promise.all([lastOf(domain, project, here).catch(() => undefined), waitingOf(domain, project, comp || {}, now).catch(() => null)]);
   return {
-    ok: true, domain, project, last: last || null, ...(last === undefined ? { lastUnread: true } : {}), waiting,
+    ok: true, domain, project, last: last || null, ...(last === undefined ? { lastUnread: true } : {}), waiting: waiting || [], ...(waiting ? {} : { waitingUnknown: true }),
     folder: folderPath ? path.basename(folderPath) : null, folderSet: !!repo, git: !!folderPath && existsSync(path.join(folderPath, '.git')), folderPath,
     agents: rows.map((r) => ({
       id: r.id, name: r.label, lab: labOf({ harness: r.id }), live: r.inUseNow === true, usedAt: r.lastUsedAt || r.lastReadAt || r.lastSavedAt || null,

@@ -11,7 +11,7 @@
  * §3 GET /api/presence: an answer kept from before an agent asked is not given again.
  */
 import assert from 'assert';
-import { mkdtempSync, mkdirSync, appendFileSync, readFileSync } from 'fs';
+import { mkdtempSync, mkdirSync, appendFileSync, readFileSync, writeFileSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { createRequire } from 'module';
@@ -25,9 +25,9 @@ let passed = 0; let failed = 0;
 const it = async (name, fn) => { try { await fn(); passed++; console.log('  ✓ ' + name); } catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e.stack || e)); } };
 
 console.log('§1 the look');
-const { createLiveMarks, LOOK_MS, DUTY, SEEN_MS } = await import('../src/public/next/shared/live-marks.js');
+const { createLiveMarks, LOOK_MS, FULL_MS } = await import('../src/public/next/shared/live-marks.js');
 function rig() {
-  const r = { hidden: false, words: { ok: true, asks: 'a', writes: '1', job: '0' }, reads: 0, t: 0, timer: null, wait: null, errors: 0 };
+  const r = { hidden: false, words: { ok: true, asks: 'a', writes: '1', job: '0', who: 'w', state: 's' }, reads: 0, t: 0, timer: null, wait: null, errors: 0 };
   r.marks = createLiveMarks({ read: async () => { r.reads++; if (r.away) throw new Error('away'); return { ...r.words }; }, hidden: () => r.hidden, now: () => r.t, error: () => { r.errors++; },
     setTimeout: (f, ms) => { r.timer = f; r.wait = ms; return 1; }, clearTimeout: () => { r.timer = null; } });
   r.tick = async () => { const f = r.timer; r.timer = null; if (f) await f(); };
@@ -54,9 +54,31 @@ await it('the pages read by themselves: what changed until then is not told agai
 });
 await it('hidden between two looks without a word: the look asks nothing', async () => { const r = rig(); r.marks.follow(() => {}); await r.tick(); r.hidden = true; await r.tick(); assert.equal(r.reads, 1); assert.equal(r.timer, null); });
 await it('the last follower left: no timer', async () => { const r = rig(); const off = r.marks.follow(() => {}); await r.tick(); off(); assert.equal(r.timer, null); });
-await it('readings of 300 ms: the next look after 6 s; of 1.5 s: after 10 s and no later; of 3 s, a slow computer: after 60 s', async () => {
-  for (const [ms, wait] of [[300, 300 * DUTY], [1500, SEEN_MS], [3000, 60000]]) { const r = rig(); r.marks.follow(async () => { r.t += ms; }); await r.tick(); r.words.asks = 'b'; await r.tick(); assert.equal(r.wait, wait); }
-  assert.ok(SEEN_MS <= 10000);
+await it('★ an agent that asks at every look for ten minutes: the pages read at most every 30 s, and the last call is told too', async () => {
+  const r = rig(); const at = []; r.marks.follow((c) => { at.push([r.t, c.asks, c.writes]); }); await r.tick();
+  for (let i = 0; i < 120; i++) { r.t += r.wait; r.words.asks = 'n' + i; await r.tick(); }
+  assert.equal(at[0][0], LOOK_MS); for (let i = 1; i < at.length; i++) assert.ok(at[i][0] - at[i - 1][0] >= FULL_MS, JSON.stringify(at)); assert.ok(at.length >= 18 && at.length <= 21, String(at.length)); assert.ok(at.every((x) => !x[2]));
+  const n = at.length; for (let i = 0; i < 7; i++) { r.t += r.wait; await r.tick(); } assert.equal(at.length, n + (at[n - 1][0] === 600000 ? 0 : 1)); assert.ok(FULL_MS >= 30000);
+});
+await it('★ news in the middle of it is told at the next look: another agent, a handoff, a backup; and only what it concerns', async () => {
+  const r = rig(); const told = []; r.marks.follow((c) => { told.push([c.asks, c.writes, c.job]); }); await r.tick();
+  const step = async (o) => { told.length = 0; r.t += r.wait; Object.assign(r.words, { asks: r.words.asks + '.' }, o); await r.tick(); return told.slice(); };
+  assert.deepEqual(await step({}), [[true, false, false]]); assert.deepEqual(await step({}), []);
+  assert.deepEqual(await step({ who: 'w2' }), [[true, false, false]]);
+  assert.deepEqual(await step({ writes: '2', state: 's2' }), [[false, true, false]]);
+  assert.deepEqual(await step({ writes: '3', state: 's3' }), [[false, true, false]]);
+  assert.deepEqual(await step({ job: '1r' }), [[false, false, true]]);
+  assert.ok(r.wait <= 5000);
+});
+await it('★ pages that are being written (no handoff): at most every 30 s', async () => {
+  const r = rig(); let n = 0; r.marks.follow((c) => { if (c.writes) n++; }); await r.tick();
+  for (let i = 0; i < 24; i++) { r.t += r.wait; r.words.writes = String(i + 2); await r.tick(); } assert.ok(n >= 4 && n <= 5, String(n));
+});
+await it('★ readings that take long wait 20 times as long before they are made again for no news; news 5 times, at most 30 s', async () => {
+  for (const [ms, next, full] of [[300, 5000, 30000], [1900, 9500, 38000], [3000, 15000, 60000], [9000, 30000, 120000]]) {
+    const r = rig(); const at = []; r.marks.follow(async () => { at.push(r.t); r.t += ms; }); await r.tick(); r.words.asks = 'b'; await r.tick(); assert.equal(r.wait, next);
+    while (at.length < 2) { r.t += r.wait; r.words.asks += 'x'; await r.tick(); } assert.ok(at[1] - at[0] >= full && at[1] - at[0] <= full + ms + 2 * next, JSON.stringify([ms, at]));
+  }
 });
 await it('a follower that throws, and a server that is away, stop nothing', async () => {
   const r = rig(); r.marks.follow(() => { throw new Error('x'); }); await r.tick(); r.words.asks = 'b'; await r.tick(); assert.equal(r.errors, 1); assert.equal(r.wait, LOOK_MS);
@@ -65,7 +87,7 @@ await it('a follower that throws, and a server that is away, stop nothing', asyn
 
 console.log('§2 the words');
 const { liveMarks } = await import('../src/brain/live-marks.js');
-const { noteWrite } = await import('../src/brain/git-limit.js');
+const { noteWrite, noteFolderChange, keptAnswer } = await import('../src/brain/git-limit.js');
 const { runSyncJob } = await import('../src/brain/sync-job.js');
 const { getMcpUsageLogPath } = await import('../src/brain/paths.js');
 const log = getMcpUsageLogPath();
@@ -81,18 +103,41 @@ await it('a job is told when it starts, with its steps, and when it ends', async
   const z = liveMarks({ watched: () => true });
   assert.notEqual(mid.job, a[2]); assert.equal(mid.running.kind, 'sync'); assert.notEqual(z.job, mid.job); assert.notEqual(z.job, a[2]); assert.equal(z.running, null); assert.ok(Date.parse(z.sentAt) > 0); await runSyncJob('pull', async () => {}); assert.equal(liveMarks().sentAt, null, 'a backup that only fetched sent nothing');
 });
-await it('a look opens no file and starts no process', () => {
+const news = (now) => { const m = liveMarks({ watched: () => true, now }); return [m.who, m.state]; };
+const line = (o) => appendFileSync(log, JSON.stringify({ ts: new Date().toISOString(), tool: 'search_wiki', domain: 'd', ok: true, refused: false, ms: 1, sid: 'aaaaaaaaaaaa', ...o }) + '\n');
+await it('★ who: another agent, or another project, is news; the same one asking on is not; quiet for ten minutes is', () => {
+  line({}); const a = news(); line({}); line({}); assert.deepEqual(news(), a); line({ project: 'p' }); const b = news(); assert.notEqual(b[0], a[0]); line({ sid: 'bbbbbbbbbbbb' }); const c = news(); assert.notEqual(c[0], b[0]); assert.equal(c[1], a[1]);
+  line({ sid: 'cccccccccccc', via: 'self-test' }); assert.deepEqual(news(), c); assert.notEqual(news(Date.now() + 11 * 60000)[0], c[0]);
+});
+await it('★ state: a save, or a change in state/, is news; a page is not', () => {
+  const a = news(); line({ tool: 'save_working_state' }); const b = news(); assert.notEqual(b[1], a[1]); noteFolderChange('d/wiki/concepts/x.md'); assert.equal(news()[1], b[1]); noteFolderChange(path.join('d', 'state', 'p', 'handoff.md')); assert.notEqual(news()[1], b[1]);
+});
+await it('a line written in two halves is read once it is whole; a rotated log from its start; no name leaves', () => {
+  const a = news(); const l = JSON.stringify({ ts: new Date().toISOString(), tool: 'x', sid: 'dddddddddddd', domain: 'secret-name' }) + '\n';
+  appendFileSync(log, l.slice(0, 30)); assert.deepEqual(news(), a); appendFileSync(log, l.slice(30)); const b = news(); assert.notEqual(b[0], a[0]); assert.ok(!JSON.stringify(liveMarks({ watched: () => true })).includes('secret-name'));
+  writeFileSync(log, ''); line({ sid: 'eeeeeeeeeeee' }); assert.notEqual(news()[0], b[0]);
+});
+await it('a look starts no process and writes nothing; at rest it opens no file', () => {
   const src = readFileSync(new URL('../src/brain/live-marks.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
-  assert.deepEqual([...src.matchAll(/from '(fs|child_process|node:[^']+)'/g)].map((m) => m[1]), ['fs']); assert.ok(/import \{ statSync \} from 'fs'/.test(src)); assert.ok(!/await|import\(/.test(src));
+  assert.deepEqual([...src.matchAll(/from '(fs|child_process|node:[^']+)'/g)].map((m) => m[1]), ['fs']); assert.ok(/import \{ statSync, openSync, readSync, closeSync \} from 'fs'/.test(src)); assert.ok(/if \(had && had\.mark === mark\) return;/.test(src) && src.indexOf('had.mark === mark') < src.indexOf('openSync(p')); assert.ok(!/await|import\(/.test(src));
 });
 
 console.log('§3 the kept answer');
-await it('an answer from before an agent asked is not given again', async () => {
-  const C = await import('../src/routes/computers.js');
-  await C.presenceKept(); C.__setPresenceCacheForTest({ ok: true, planted: true });
-  assert.equal((await C.presenceKept()).planted, true, 'kept while nobody asked');
-  call();
-  assert.notEqual((await C.presenceKept()).planted, true);
+await it('★ two windows that ask at once make one reading; one begun before a write or a forget() is not given on', async () => {
+  let n = 0; const gates = []; const k = keptAnswer(60000); const read = () => new Promise((r) => { const me = ++n; gates.push(() => r({ me })); });
+  const a = k.get(read, 1000); const b = k.get(read, 1000); gates[0](); assert.equal((await a).me, 1); assert.equal((await b).me, 1); assert.equal(n, 1); assert.equal(k.age(4000), 3000);
+  k.forget(); assert.equal(k.age(4000), null); const c = k.get(read, 4000); k.forget(); const d = k.get(read, 4000); gates[2](); gates[1](); assert.equal((await c).me, 2); assert.equal((await d).me, 3); assert.equal((await k.get(read, 4001)).me, 3);
+  noteWrite(); const e = k.get(read, 5000); gates[3](); assert.equal((await e).me, 4);
+  await assert.rejects(keptAnswer(1).get(async () => { throw new Error('x'); }, 0));
+});
+await it('★ while the same agent goes on asking an answer is given for 10 s; another agent, or a save, is never answered from before', async () => {
+  const C = await import('../src/routes/computers.js'); const plant = () => C.__setPresenceCacheForTest({ ok: true, planted: true });
+  const kept = async (now) => (await C.presenceKept(now)).planted === true;
+  call(); await C.presenceKept(); plant();
+  assert.equal(await kept(), true, 'kept while nobody asked');
+  call(); assert.equal(await kept(), true, 'and for a moment while the same one asks'); assert.equal(await kept(Date.now() + C.ASKS_KEPT_MS + 1000), false, 'but not for long'); assert.ok(C.ASKS_KEPT_MS <= 10000);
+  plant(); line({ sid: 'ffffffffffff' }); assert.equal(await kept(), false, 'another agent');
+  plant(); line({ sid: 'ffffffffffff', tool: 'save_working_state' }); assert.equal(await kept(), false, 'a save');
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

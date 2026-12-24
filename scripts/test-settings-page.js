@@ -227,6 +227,15 @@ section('§6 P5-D10: the prices are the ones Domain › Add and Ask say');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7 words that must be true');
+{
+  // v4.24.0, the last audit's I3: what to do when the icon is not there is one press away, on both systems.
+  const { EXPLAINERS } = await import('../src/public/next/shared/explainers.js');
+  const src = readFileSync(new URL('../src/public/next/views/settings.js', import.meta.url), 'utf8');
+  const points = (k) => EXPLAINERS[k].points.map((x) => x.text).join(' ');
+  ok(/explainerMark\('stg-tray-info', 'settings\.tray'\) : explainerMark\('stg-menu-bar-info', 'settings\.menu-bar'\)/.test(src), 'the row of the icon carries the ⓘ, the Windows one on Windows');
+  ok(/does not appear/.test(EXPLAINERS['settings.menu-bar'].label) && /notch/.test(points('settings.menu-bar')) && /Privacy & Security/.test(points('settings.menu-bar')), 'Mac: behind the notch, or hidden by macOS');
+  ok(/does not appear/.test(EXPLAINERS['settings.tray'].label) && /beside the clock/.test(points('settings.tray')) && /taskbar/.test(points('settings.tray')), 'Windows: the arrow beside the clock, and how to keep it in view');
+}
 // ═══════════════════════════════════════════════════════════════════════════
 {
   ok(M.checkChipKind('ok') === 'ready' && M.checkChipKind('warn') === 'needs-you' && M.checkChipKind('fail') === 'error' && M.checkChipKind('info') === null && M.checkChipKind('odd') === 'unknown', 'System check statuses in the closed chip vocabulary (D9); a reading (info) gets no chip (audit minor 4)');

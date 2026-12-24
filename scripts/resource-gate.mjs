@@ -2,7 +2,7 @@
 /**
  * resource-gate.mjs — THE RESOURCE GATE (v4.19.0). What does The Curator cost while nobody uses it?
  *
- *   node scripts/resource-gate.mjs [--minutes 5] [--state none|lane|home|setup|all] [--slow] [--json <file>] [--where]
+ *   node scripts/resource-gate.mjs [--minutes 5] [--state none|lane|home|setup|work|all] [--slow] [--json <file>] [--where]
  *   node scripts/resource-gate.mjs --state drawing [--seconds 20]     only the pages' own drawing (about 4 minutes)
  *   node scripts/resource-gate.mjs --state long [--minutes 30] [--mcp-idle-minutes 11]
  *        v4.20.0 (F67): does memory come back on a long day? Server and MCP, heap after a forced garbage
@@ -19,6 +19,8 @@
  *   none    no window: the server alone
  *   lane    no window, this computer's fast lane ON (v4.22.0); the first tick's send is waited out
  *   home    Home open and visible: the page's load, then its timers, at their real intervals; and Pro's Home's one reading
+ *   work    Pro's Home, a project and All projects open beside an agent that asks every 3 s (v4.24.0); a second agent begins
+ *           in the middle, and how long the pages took to read it is measured too. Not an idle state: its own budget.
  *   setup   Setup open over Home: the same, and the overview read every minute
  * Measured: CPU seconds of the server process, bytes its code wrote (by call site), git processes
  * started, readings of the process list (a PowerShell start on Windows; the test world answers with a
@@ -54,7 +56,7 @@ const MCP_IDLE_MINUTES = Number(opt('mcp-idle-minutes', '11'));
 const SLOW = argv.includes('--slow');
 const WHERE = argv.includes('--where');
 const SECONDS = Number(opt('seconds', '20'));
-const STATES = STATE === 'all' ? ['none', 'lane', 'home', 'setup'] : STATE === 'drawing' || LONG ? [] : [STATE];
+const STATES = STATE === 'all' ? ['none', 'lane', 'home', 'setup', 'work'] : STATE === 'drawing' || LONG ? [] : [STATE];
 const DRAWING = (STATE === 'all' || STATE === 'drawing') && !SLOW;
 if (!(MINUTES > 0) || !(SECONDS > 0) || !(MCP_IDLE_MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|lane|home|setup|drawing|long|all] [--seconds N] [--mcp-idle-minutes N] [--slow] [--json file] [--where]'); process.exit(2); }
 if (SLOW && !I.slowPrefix()) { console.error('--slow: this system has no command that slows one process down.'); process.exit(2); }
@@ -106,10 +108,10 @@ try {
   for (const state of STATES) {
     I.setLane(world, state === 'lane');
     s = await I.startMeasured(world, { background: true, slow: SLOW });
-    console.log(`\n${state === 'none' ? 'No window' : state === 'lane' ? 'No window, fast lane on' : state === 'home' ? 'Home open' : 'Setup open'} (started in ${s.startMs} ms)`);
+    console.log(`\n${state === 'none' ? 'No window' : state === 'lane' ? 'No window, fast lane on' : state === 'home' ? 'Home open' : state === 'work' ? 'Pro’s three live pages beside an agent that asks every 3 s' : 'Setup open'} (started in ${s.startMs} ms)`);
     const first = await s.sample();
     const out = report.states[state] = { startMs: s.startMs };
-    const windowed = state === 'home' || state === 'setup';
+    const windowed = state === 'home' || state === 'setup' || state === 'work';
     if (windowed) {
       const t = Date.now();
       await I.openHome(s);
@@ -125,9 +127,13 @@ try {
     const sizeBefore = I.folderSize(world.userData);
     const a = await s.sample();
     // The 10-minute check of GitHub is measured once and counted six times an hour: a short window would miss it or count it twenty times.
-    const polls = !windowed ? [] : (state === 'home' ? I.HOME_POLLS : I.SETUP_POLLS).filter(([every]) => every < 600_000);
+    const polls = !windowed ? [] : (state === 'setup' ? I.SETUP_POLLS : I.HOME_POLLS).filter(([every]) => every < 600_000 && !(state === 'work' && every < 10_000));   // the look itself is made by openWorkBeside
+    const beside = state === 'work' ? await I.openWorkBeside(s, world) : null;
+    let seenMs = null;
+    if (beside) setTimeout(() => { if (s) beside.newAgent().then((ms) => { seenMs = ms; }, () => {}); }, MINUTES * 30_000).unref();
     await idle(s, polls, MINUTES * 60_000 + 5000);   // + 5 s: the last round of a whole-minute timer lands inside
     const b = await s.sample();
+    if (beside) beside.stop();
     const d = I.delta(a, b);
     const sizeAfter = I.folderSize(world.userData);
     let remote = { cpuMs: 0, git: 0, bytes: 0 };
@@ -156,6 +162,14 @@ try {
     check('git processes', out.git, B.git, '', (x) => x.toFixed(0));
     // A lane state whose lane never ran would be green for the wrong reason.
     if (state === 'lane' && !(out.git >= 12)) { fails++; console.log('  ✗ CONTROL: the fast lane did not run; this state measured nothing'); }
+    if (beside) {
+      Object.assign(out, { read: per((x) => x.read), told: beside.told, seenMs });
+      check('read', out.read / MB, B.readMB, 'MB', (x) => x.toFixed(0));
+      console.log(`  told ${beside.told.asks} times that an agent asked, ${beside.told.writes} times that something was written`);
+      if (seenMs === null) { fails++; console.log('  ✗ the second agent was never seen'); }
+      else check('a second agent began: read after', seenMs / 1000, SLOW ? B.seenS * SLOW_CPU_FACTOR : B.seenS, 's');
+      if (!(beside.told.asks >= 2)) { fails++; console.log('  ✗ CONTROL: nobody was told that the agent asked; this state measured nothing'); }
+    } else console.log(`  read: ${(per((x) => x.read) / MB).toFixed(0)} MB (not judged)`);
     check('process list readings (a PowerShell start on Windows)', out.listings, B.listings, '', (x) => x.toFixed(0));
     check('written', out.bytes / 1024, B.bytes / 1024, 'KB');
     check('growth of the app\'s data folder', out.growthMB, B.growthMB, 'MB', (x) => x.toFixed(2));

@@ -100,3 +100,9 @@ export function waitingWords(f) {
   const w = (f && f.waiting) || [];
   return !w.length ? '' : w.length === 1 ? (plainName(w[0]) || 'Another computer') + ' saved something newer.' : w.length + ' other computers saved something newer.';
 }
+
+/** Did the newer handoff come? PURE. A whole backup (or a get) that ended well brought in what GitHub had; after any other run GitHub must have said that nothing waits. */
+export function arrived(facts, outcome) {
+  if (!facts || facts.waiting.length || !outcome || outcome.ok !== true) return false;
+  return outcome.kind === 'sync' || outcome.kind === 'pull' || facts.waitingUnknown !== true;
+}

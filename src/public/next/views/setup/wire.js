@@ -1579,7 +1579,7 @@ function pageNow(m, place) {
   if (pg.kind === 'item' && pg.key === 'commit') {
     const it = m.items.find((i) => i.key === 'commit');
     return page(TREE_WORDS.commit, it ? cardHtml({ key: 'commit', items: [it], first: it, title: it.title, level: it.level, word: it.word, markKind: it.markKind, verb: 'Copy' }, { id: 'su-card-2', here: hereName() })
-      : liveLine('su-card-s', 'Everything is sent.', 'status', ' data-never-pro'));
+      : liveLine('su-card-s', 'Nothing waits here.', 'status', ' data-never-pro'));
   }
   if (pg.kind === 'item') {
     const ans = line && S.dm && S.dm.key === line.key ? S.dm.ans : null;

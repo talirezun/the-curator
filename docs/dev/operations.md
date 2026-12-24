@@ -64,6 +64,7 @@ node scripts/build-cloud.mjs --check    # fails when the committed bundle is sta
 
 # THE RESOURCE GATE (before a release; no browser, $0; about 3 x the minutes):
 node scripts/resource-gate.mjs --minutes 5         # an idle hour of the app's server: no window, Home, Setup
+node scripts/resource-gate.mjs --state work        # v4.24.0: Pro's three live pages beside an agent that asks every 3 s (part of the first line too)
 node scripts/resource-gate.mjs --minutes 5 --slow  # the same on a slowed-down computer (macOS, Linux)
                     # --state none|home|setup  --json <file>  --where (who wrote, who started git)
                     # Budgets: scripts/fixtures/resource-budget.mjs. It does NOT see the Electron processes.

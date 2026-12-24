@@ -63,6 +63,7 @@ export function continueBody(s, now = Date.now()) {
   return '<div class="ct">'
     + (waits && !s.older ? notice({ tone: 'attention', title: waits, line: s.busy === 'backup' ? 'It is on its way. This takes a moment.' : 'Bring it in first, so that nobody goes on from an old note.',
       actions: s.busy === 'backup' ? [] : [{ label: 'Back up now', primary: true, attrs: { 'data-ct-backup': '1' } }] }) : '')
+    + (!waits && f.waitingUnknown === true && !(s.said && s.said.kind === 'ready') ? '<p class="ct-foot" data-ct-unknown>The Curator has no fresh answer from GitHub, so it does not know whether another computer saved a newer handoff.</p>' : '')
     + '<fieldset class="ct-what"><legend>What should happen?</legend>' + whatChoices(f).map((c) => '<label class="ct-pick"><input type="radio" name="ct-what" id="ct-what-' + c.id + '" value="' + c.id + '"' + (s.what === c.id ? ' checked' : '') + '><span>' + esc(c.label) + '</span></label>').join('')
     + (s.what === 'own' ? '<textarea id="ct-own" class="ct-own" rows="3" maxlength="' + OWN_MAX + '" aria-label="What should happen, in your words" placeholder="For example: write the opening hours page">' + esc(s.own) + '</textarea>' : '') + '</fieldset>'
     + '<h3 class="ct-h">With whom?</h3>' + whoHtml(s, now)

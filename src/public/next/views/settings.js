@@ -2010,11 +2010,8 @@ function landDoor() {
 // and produced 73px between blocks. `renderProviders` concatenates bare for
 // exactly this reason; this now matches it.
 //
-// WHAT DID NOT MOVE BEHIND A FOLD. The menu bar's failure-mode paragraph
-// ("If the icon does not appear…") stays visible whenever the icon is on, and
-// so does the per-mode consequence line. v3.16.1's rule: a warning behind a
-// click is not a warning, and this one exists precisely because macOS gives
-// an app no way to tell the user WHICH of three things ate its icon.
+// "If the icon does not appear" is help, behind the row's ⓘ (the owner's yes to the picture, v4.24.0): the app cannot
+// know that its icon is missing. A failed save is said in sight.
 
 function renderGeneral() {
   // Re-checking mid-install would race the very process being replaced.

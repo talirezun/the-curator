@@ -138,7 +138,7 @@ try {
     const r = await runLiveApiCheck();
     ok(r.ok === false, 'a rejected key is a failed check');
     ok(r.code === 'ai-key-rejected', 'code ai-key-rejected', r.code);
-    ok(/didn't accept the API key/.test(r.error) && /Replace key/.test(r.error) && !RAW_RE.test(r.error), 'error is the plain key sentence naming Replace key', r.error);
+    ok(/didn't accept the API key/.test(r.error) && /use Change/.test(r.error) && !RAW_RE.test(r.error), 'error is the plain key sentence naming use Change', r.error);
     ok(/authentication_error/.test(r.detail || ''), 'the raw text is the detail', r.detail);
     ok(r.provider && r.model, 'provider and model are still reported');
 

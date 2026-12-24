@@ -7792,21 +7792,9 @@ function renderDomainPickerHtml() {
 // Every run is a real API call the user pays for, so every run is a decision the
 // user made; the model's price is on the row they pick it from.
 
-// ── THE PROMPT WINDOW, AND WHY THE CAVEAT IS NOT UNCONDITIONAL ───────────
-//
-// `sendMessage` (src/brain/chat.js) builds every prompt from
-// `conversation.messages.slice(-20)`. The re-ask control is offered on EVERY
-// assistant message, including ones far enough back to fall outside that
-// slice — so a dialog that said "the new model can see the answer above"
-// unconditionally was stating something false, on the surface where the user
-// is deciding to spend money.
-//
-// THE NUMBER IS A COUPLING, NOT A LOCAL CHOICE. This is a frontend copy of a
-// backend constant, which is the two-hand-maintained-copies shape this repo
-// keeps paying for. It cannot be imported (this file runs in a browser and
-// src/brain does not), so scripts/test-next-chat-reask.js pins BOTH — the
-// literal here and the `slice(-20)` there — and goes red the moment they
-// disagree, rather than letting the sentence quietly become wrong again.
+// `sendMessage` (src/brain/chat.js) builds every prompt from `conversation.messages.slice(-20)`. This copy of the
+// number (a browser cannot import src/brain) says how much of the conversation goes with the next question, and so
+// what it costs. "Ask again" says that the new model MAY see the answer above: far back in a long thread it does not.
 const PROMPT_HISTORY_MESSAGES = 20;
 
 

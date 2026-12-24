@@ -3178,7 +3178,7 @@ async function preflightQualify(body) {
   // back: this repo has a recorded log-forgery finding from doing exactly that.
   if (!llmModule.isOfferableModel(provider, modelId)) {
     return {
-      error: `That model is not in your current OpenRouter model list. Refresh the list in Settings, then try again.`,
+      error: 'That model is not in OpenRouter’s list as The Curator last read it. Choose another one in Settings › AI model & keys.',
       status: 400,
     };
   }
@@ -3198,7 +3198,7 @@ async function preflightQualify(body) {
       && llmModule.catalogueAbsence(provider, modelId) === 'missing') {
     return {
       error: `OpenRouter no longer lists "${modelId}", so there is nothing to measure. ` +
-             'Refresh the model list in Settings — if it is still absent, the model has been withdrawn.',
+             'Choose another one in Settings › AI model & keys.',
       code: 'MODEL_GONE',
       status: 400,
     };

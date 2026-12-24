@@ -10,11 +10,12 @@
 //        src/public/next (app.js boot, views/home.js readHome, views/setup/wire.js readOverviewOnce).
 //        There is no browser: what the page itself costs is not in any figure here.
 //   delta(a, b) → what happened between two samples.
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as RW from './real-world.mjs';
+import { createLiveMarks } from '../../src/public/next/shared/live-marks.js';
 
 const FX = path.join(RW.REPO, 'scripts', 'fixtures');
 
@@ -91,7 +92,7 @@ export async function startMeasured(world, { background = false, slow = false, e
 }
 
 const HOME_READS = ['/api/domains/stats', '/api/sharedbrain/list', '/api/memory', '/api/sync/status', '/api/config', '/api/presence',
-  '/api/health/background', '/api/computers', '/api/memory/projects/needs-summary', '/api/needs', '/api/needs/snooze'];
+  '/api/health/background', '/api/computers', '/api/memory/projects/needs-summary', '/api/needs', '/api/needs/snooze', '/api/models/needs'];
 const BOOT_READS = ['/api/config/ui-detail', '/api/config/ui-state', '/api/config/setup-dock', '/api/ingest-queue/active', '/api/sync/status', '/api/sync/remote-status',
   '/api/config/instances', '/api/config/model-retirement', '/api/config/settings-files', '/api/setup/instructions-all/team-left'];
 
@@ -139,6 +140,37 @@ export const HOME_POLLS = [
 ];
 export const SETUP_POLLS = [...HOME_POLLS, [60_000, readOverview]];   // setup/model.js OVERVIEW_POLL_SLOW_MS: nothing changes while idle
 
+/** v4.24.0: PRO'S THREE LIVE PAGES SIDE BY SIDE, BESIDE AN AGENT THAT ASKS EVERY 3 s. The page's own look (shared/live-marks.js)
+ *  decides when they read; each follower asks what its page asks: Home (views/home.js rereadPresence), a project (views/memory.js
+ *  prjLookAgain), All projects (views/projects/all/wire.js). → { stop(), told, newAgent() → ms until the pages had read it } */
+export async function openWorkBeside(s, world, { everyMs = 3000 } = {}) {
+  const list = ((await s.get('/api/memory')) || {}).projects || [];
+  const p = list[0]; const q = list[1] || p;
+  if (!p) throw new Error('no project in the test world');
+  const log = path.join(world.userData, '.mcp-usage.jsonl');
+  const line = (o) => appendFileSync(log, JSON.stringify({ ts: new Date().toISOString(), ...o }) + '\n');
+  const call = (sid, x) => line({ tool: 'search_wiki', domain: x.domain, ok: true, refused: false, ms: 12, sid, project: x.project });
+  line({ ev: 'session', sid: 'a1a1a1a1a1a1', client: 'claude-code' });
+  const told = { asks: 0, writes: 0 }; const waits = [];
+  const e = encodeURIComponent;
+  const marks = createLiveMarks({ read: () => s.get('/api/presence/marks'), hidden: () => false, now: () => Date.now(), error: () => {}, setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) });
+  const off = marks.follow(async (c) => {
+    if (c.asks) told.asks++; if (c.writes) told.writes++;
+    const jobs = [];
+    if (c.asks || c.writes) jobs.push(s.get('/api/presence'), s.get('/api/all-projects'));
+    if (c.writes) jobs.push(s.get('/api/memory'), s.get('/api/memory/' + e(p.domain) + '/' + e(p.project) + '/tasks'));
+    if (c.asks) jobs.push(s.get('/api/setup/projects/' + e(p.domain) + '/' + e(p.project)));
+    await Promise.all(jobs);
+    if (c.asks) waits.splice(0).forEach((f) => f());
+  });
+  const t = setInterval(() => call('a1a1a1a1a1a1', p), everyMs);
+  return {
+    told,
+    newAgent: () => new Promise((resolve) => { const t0 = Date.now(); line({ ev: 'session', sid: 'b2b2b2b2b2b2', client: 'codex-mcp-client' }); call('b2b2b2b2b2b2', q); waits.push(() => resolve(Date.now() - t0)); }),
+    stop() { clearInterval(t); off(); },
+  };
+}
+
 /** This computer's fast lane switch, as Settings would set it (read at every tick). */
 export function setLane(world, on) {
   const file = path.join(world.userData, '.curator-config.json');
@@ -173,7 +205,7 @@ export function delta(a, b) {
   const children = diff(a.children, b.children);
   return {
     ms: b.at - a.at, listings: (b.listings || 0) - (a.listings || 0), cpuMs: b.cpuMs - a.cpuMs, rss: b.rss, rssGrowth: b.rss - a.rss,
-    bytes: sum(writes, (r) => r.bytes), writes,
+    read: (b.read || 0) - (a.read || 0), bytes: sum(writes, (r) => r.bytes), writes,
     git: sum(children.filter(([k]) => k.startsWith('git')), ([, n]) => n), otherChildren: children.filter(([k]) => !k.startsWith('git')),
     children, where: diff(a.where, b.where),
   };

@@ -318,7 +318,7 @@ export const ENTRIES = {
   // ── AI providers and keys ──
   'ai-key-rejected': { section: 'ai',
     means: 'The provider refused the API key: it is wrong, deleted or expired. The request was not charged.',
-    todo: 'Settings › AI model & keys › Replace key (the button reads Add key when no key is saved in Settings). Verify AI connection in Settings › General checks it.' },
+    todo: 'Settings › AI model & keys › Change (the button reads Add key when no key is saved in Settings). Verify AI connection, on the same page, checks it.' },
   'ai-no-credit': { section: 'ai',
     means: 'The provider account has no credit left. The request was not charged.',
     todo: 'Add credit on the provider’s website, or switch provider in Settings › AI model & keys.' },

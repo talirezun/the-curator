@@ -8666,7 +8666,7 @@ All reads refuse a declared cross-site request (`sameSiteOnly`); no answer holds
 | Route | What |
 |---|---|
 | `GET /api/all-projects?since=<ISO>` | All projects (Pro): projects, tasks, who has them, last sign of life; `missing` names what could not be read. Only `since` is accepted |
-| `GET /api/presence/marks` | `{ ok, asks, writes, job, running, sentAt }`: words to compare, never to read |
+| `GET /api/presence/marks` | `{ ok, asks, writes, job, who, state, running, sentAt }`: words to compare, never to read |
 | `GET /api/work` | gains `since=<ISO>` and answers `since: { from, rows (at most 5, one per project), more }` |
 | `GET /api/models?domain=&ask=<provider>\|<id>` | The one list of models for Settings, Ask and Add. Reads only |
 | `POST /api/models/agree-price` | `{ id, input, output }` (dollars per million); 409 when the price moved again. `POST /api/config/api-keys/planning-model` is gone |

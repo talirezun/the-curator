@@ -11,7 +11,7 @@ import { clearStaleLock, isFileLocked } from './write-registry.js';
 import { runSyncJob, SyncBusyError, getSyncJob, noteStep } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
 import { planGit } from './subprocess-env.js';
-import { runLimited, subcommandOf, callSite, memo, noteWrite } from './git-limit.js';
+import { runLimited, subcommandOf, callSite, memo, noteWrite, noteFolderChange } from './git-limit.js';
 import { scrubSecrets } from './logger.js';
 import { scrubPaths } from './scrub-paths.js';
 import { clearLaneCache } from './lane-read.js';
@@ -497,7 +497,7 @@ function ensureFolderWatch() {
   // and Windows only; elsewhere the short lifetime does the job.
   if (process.platform !== 'darwin' && process.platform !== 'win32') return false;
   try {
-    const w = fsWatch(dir, { recursive: true, persistent: false }, () => { noteWrite(); });
+    const w = fsWatch(dir, { recursive: true, persistent: false }, (event, file) => { noteFolderChange(file); });
     w.on('error', () => { try { w.close(); } catch { /* */ } if (_watch.watcher === w) _watch.ok = false; noteWrite(); });
     if (typeof w.unref === 'function') w.unref();
     _watch = { dir, watcher: w, ok: true };

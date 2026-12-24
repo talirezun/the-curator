@@ -165,6 +165,11 @@ let _epoch = 0;
 /** Something may have changed on disk (a mutating request, a sync job, a watched change). */
 export function noteWrite() { _epoch++; }
 export function writeEpoch() { return _epoch; }
+/** v4.24.0: how often the watcher saw a change in a domain's `state/` (handoffs, tasks, briefs), apart from every other
+ *  file: a page of an article being added is no news to a picture of who works on what. A watcher that names no file counts. */
+let _stateEpoch = 0;
+export function noteFolderChange(file) { _epoch++; if (typeof file !== 'string' || /(^|[\\/])state([\\/]|$)/.test(file)) _stateEpoch++; }
+export function stateEpoch() { return _stateEpoch; }
 
 /**
  * v4.22.0: ONE kept answer, and the one rule for it: it lives `ttlMs`, and never across a write (the epoch).
@@ -173,6 +178,7 @@ export function writeEpoch() { return _epoch; }
  */
 export function keptAnswer(ttlMs) {
   let k = null;   // { at, epoch, value }
+  let going = null;   // the reading that runs: { epoch, promise }
   const api = {
     peek: (now = Date.now()) => (k && k.epoch === _epoch && now - k.at < ttlMs ? k.value : null),
     put: (value, { now = Date.now(), epoch = _epoch } = {}) => { k = { at: now, epoch, value }; return value; },
@@ -180,10 +186,15 @@ export function keptAnswer(ttlMs) {
     async get(read, now) {
       const had = api.peek(now);
       if (had) return had;
+      // Two windows that ask at once wait for one reading, never for one begun before a write or a forget().
+      if (going && going.epoch === _epoch) return going.promise;
       const epoch = _epoch;
-      return api.put(await read(), { now, epoch });
+      const mine = going = { epoch, promise: (async () => { const value = await read(); return going === mine ? api.put(value, { now, epoch }) : value; })() };
+      try { return await mine.promise; } finally { if (going === mine) going = null; }
     },
-    forget() { k = null; },
+    /** How old the kept answer is in ms, or null when there is none that still counts. */
+    age(now = Date.now()) { return api.peek(now) ? now - k.at : null; },
+    forget() { k = null; going = null; },
   };
   return api;
 }

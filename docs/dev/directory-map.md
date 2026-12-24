@@ -653,7 +653,7 @@ docs/multi-harness-architecture.md — the public technical model (channels, one
 
 ```
 src/brain/all-projects.js + src/routes/all-projects.js : All projects (Pro), from readings that exist; nothing written
-src/brain/live-marks.js + public/next/shared/live-marks.js : three words asked every 5-10 s while a live picture is visible
+src/brain/live-marks.js + public/next/shared/live-marks.js : words asked every 5 s while a live picture is visible
 src/brain/model-choice.js, model-results.js(.json), openrouter-hosts.js, agreed-prices.js + src/routes/models.js : the one list of models, its test results, no-storage hosts, agreed prices
 public/next/shared/model-chooser.js, views/settings/{ai-tab,models-card}.js : the list drawn; Settings' AI tab
 public/next/shared/{agent-rows,agent-place,short-list}.js : one row per agent and computer; where an agent lives; short lists

@@ -60,6 +60,22 @@ try {
   ok(!/is at work here now/.test(P.continueBody(s({ facts: { ...facts, agents: [{ ...agents[0], live: true, onThis: false }] } }), now)), '…only when it works in THIS project');
   ok(/Write your sentence first/.test(P.continueBody(s({ what: 'own' }), now)), 'own: nothing is sent without a sentence');
   ok(!/<img/.test(P.continueBody(s({ what: 'own', own: '</textarea><img>' }), now)), 'own words are escaped');
+  // §3b: GitHub could not be asked (audit of 24 December, I1)
+  {
+    const T = await import('../src/brain/tray-summary.js'); const C = await import('../src/brain/continue-agent.js'); const { arrived } = await import('../src/public/next/views/projects/continue/model.js');
+    const at = (min) => new Date(now - min * 60e3).toISOString();
+    const comp = { syncConfigured: true, thisComputer: { machineIds: [], installIds: [], lastBackupAt: at(300) }, others: [{ name: 'Studio Mac', machineIds: [], installIds: [] }] };
+    const read = async (status, c = comp) => { T.__resetRemoteObservation(); if (status) T.noteRemoteStatus({ configured: true, files: [], checkedAt: at(1), ...status }, now); const f = await C.continueFacts('museum', 'exhibit-site', { now, presence: { here: [] }, computers: c }); return [f.waiting.length, f.waitingUnknown === true]; };
+    const is = async (x, y) => JSON.stringify(await x) === JSON.stringify(y);
+    ok(await is(read({ remoteChecked: false }), [0, true]) && await is(read(null), [0, true]), '★ GitHub could not be asked, or was not asked lately: not known, never "nothing waits"');
+    ok(await is(read({}), [0, false]) && await is(read(null, { ...comp, thisComputer: { ...comp.thisComputer, lastBackupAt: at(1) } }), [0, false]), 'an empty answer, or a backup a minute ago, is an answer');
+    ok(await is(read(null, { ...comp, others: [] }), [0, false]) && await is(read(null, { ...comp, syncConfigured: false }), [0, false]), 'one computer, or no Backup: there is nothing to know');
+    T.__resetRemoteObservation();
+    const none = { ...facts, waiting: [] }; const unknown = { ...none, waitingUnknown: true };
+    ok(!arrived(unknown, { kind: 'sync', ok: false }) && !arrived(none, { kind: 'sync', ok: false }) && !arrived(none, null) && !arrived(none, { kind: 'sync', ok: null }) && !arrived(unknown, { kind: 'push', ok: true }), '★ after a backup that failed, or whose end nobody knows, nothing is said to have arrived');
+    ok(arrived(unknown, { kind: 'sync', ok: true }) && arrived(none, { kind: 'push', ok: true }) && !arrived({ ...none, waiting: ['Studio Mac'] }, { kind: 'sync', ok: true }), 'after one that ended well it is here, unless something still waits');
+    ok(/no fresh answer from GitHub/.test(P.continueBody(s({ facts: unknown }), now)) && !/no fresh answer/.test(P.continueBody(s({ facts: none }), now)), '★ the panel says that it does not know');
+  }
   // §4
   const ran = []; const inst = { value: '101' };
   L.__setAgentLinksForTest({ on: true, platform: 'darwin', run: async (file, args) => { ran.push([file, args]); return { ok: true, out: inst.value + '\n' }; } });

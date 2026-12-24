@@ -202,7 +202,7 @@ try {
   await page.evaluate(() => { const t = document.getElementById('dmt-tab-add'); if (t) t.click(); });
   await until('the typical model line', () => !!document.getElementById('ing-typical-runline'), null, 15000);
   step('Add: the model and a typical article\'s price are said before a file is chosen',
-    await page.evaluate(() => /AI model:/.test(document.getElementById('ing-typical-runline').textContent) && /typical article/.test(document.getElementById('ing-typical-runline').textContent)),
+    await page.evaluate(() => /AI model:/.test(document.getElementById('ing-typical-runline').textContent) && /up to .+ an article|typical article/.test(document.getElementById('ing-typical-runline').textContent)),
     await page.evaluate(() => document.getElementById('ing-typical-runline').textContent));
   step('Add: the domain picker is not drawn on the domain\'s own page', await page.evaluate(() => !document.getElementById('ing-domain')));
   step('Add: with nothing staged there is NO primary in the Add panel',

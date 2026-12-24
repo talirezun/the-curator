@@ -589,7 +589,7 @@ try {
     const CONTROLS = [
       // v4.6.0 (P5-D1): Settings' tabs — the names model.js gives them.
       [/Settings › AI model & keys/, "'AI model & keys'"],
-      [/Replace key/, "'Replace key'"],
+      [/use Change \(or Add key\)/, "'Change'"],
       [/Setup › Start/, "start: 'Start'"],
       [/Run the check/, "'Run the check'"],
       [/Settings › General/, "'General'"],
@@ -810,8 +810,8 @@ try {
       res.json({ error: long });
       ok('the middleware on /api/chat words ai-too-long for chat', sent && /New conversation/.test(sent.error), sent && sent.error);
     }
-    // Replace key / Add key: both labels of the one button.
-    ok('ai-key-rejected names both labels of the key button', /Replace key \(or Add key\)/.test(USER_MESSAGES['ai-key-rejected']()));
+    // Change / Add key: both labels of the one button.
+    ok('ai-key-rejected names both labels of the key button', /use Change \(or Add key\)/.test(USER_MESSAGES['ai-key-rejected']()));
     // Not the provider's health: no "Try again in a few minutes".
     const NOT = [
       'LLM call failed: [GoogleGenerativeAI Error]: Candidate was blocked due to SAFETY',

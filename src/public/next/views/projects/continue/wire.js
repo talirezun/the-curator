@@ -6,9 +6,9 @@
 import { currentMountToken, isCurrentReader, openReader } from '../../../app.js';
 import { drawerContent } from '../../../shared/drawer.js';
 import { copyPress } from '../../../shared/copy.js';
-import { currentSyncRun, onSyncRunChange, startSyncRun } from '../../../shared/sync-run.js';
+import { currentSyncRun, onSyncRunChange, startSyncRun, lastSyncOutcome } from '../../../shared/sync-run.js';
 import { fmtAge } from '../../../shared/format.js';
-import { continueWords } from './model.js';
+import { continueWords, arrived } from './model.js';
 import { continueBody } from './page.js';
 
 const url = (d, p) => '/api/continue/' + encodeURIComponent(d) + '/' + encodeURIComponent(p);
@@ -78,7 +78,8 @@ async function backup(s) {
     if (currentSyncRun()) await new Promise((res) => { const off = onSyncRunChange(() => { if (!currentSyncRun()) { if (typeof off === 'function') off(); res(); } }); });
     else await startSyncRun('sync');
     await read(s);
-    ok = !!(s.facts && !s.facts.waiting.length);
+    // Here only when this backup ended well AND nothing waits: a GitHub that could not be asked is no arrival.
+    ok = arrived(s.facts, lastSyncOutcome());
   } catch { ok = false; }
   s.busy = null;
   if (ok) s.said = { kind: 'ready', text: 'The newer handoff is here.' };

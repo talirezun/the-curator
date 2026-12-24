@@ -566,10 +566,19 @@ async function cloudState() {
 }
 
 let presenceAsks = '';   // the usage log's mark the kept answer was read at
-/** An agent asked since (one stat, live-marks.js): the kept answer is from before it. */
-function forgetIfAsked() { const m = asksMark(); if (m !== presenceAsks) { presenceAsks = m; presenceAnswer.forget(); } }
+/** An agent asked since (one stat, live-marks.js): the kept answer is from before it. While the same agents go on asking,
+ *  an answer up to ASKS_KEPT_MS old is given again; another agent, or one on another project, is never answered from before. */
+export const ASKS_KEPT_MS = 10_000;
+let presenceWho = '';
+function forgetIfAsked(now = Date.now()) {
+  const m = asksMark();
+  if (m === presenceAsks) return;
+  const news = liveMarks({ now }); const who = news.who + news.state; const age = presenceAnswer.age(now);
+  if (who === presenceWho && age !== null && age < ASKS_KEPT_MS) return;
+  presenceAsks = m; presenceWho = who; presenceAnswer.forget();
+}
 /** The presence answer, kept for 60 s: Home's route and the widget (brain/glance.js) read the same one. */
-export function presenceKept(now = Date.now()) { forgetIfAsked(); return presenceAnswer.get(() => presencePayload(now), now); }
+export function presenceKept(now = Date.now()) { forgetIfAsked(now); return presenceAnswer.get(() => presencePayload(now), now); }
 
 // v4.24.0: did anything change since the last look? Stats and counters only (live-marks.js), every 5 s from a picture on screen.
 presenceRouter.get('/marks', (req, res) => { res.json({ ok: true, ...liveMarks() }); });
@@ -579,7 +588,7 @@ presenceRouter.get('/', async (req, res) => {
     const now = Date.now();
     // v4.18.0: an event fires ONCE — a cached answer is served without the
     // events it already carried (never replayed).
-    forgetIfAsked();
+    forgetIfAsked(now);
     const had = presenceAnswer.peek(now);
     if (had) return res.json({ ...had, events: [] });
     res.json(await presenceKept(now));

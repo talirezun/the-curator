@@ -9,6 +9,7 @@
 // also preloaded into the MCP server there). `external` and `resources` (active
 // handles and requests, timers left out) come with every sample.
 import cp from 'node:child_process';
+import fs from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import { syncBuiltinESMExports } from 'node:module';
@@ -36,6 +37,14 @@ const note = (file, args) => {
 const proto = cp.ChildProcess.prototype;
 const origSpawn = proto.spawn;
 proto.spawn = function (o) { if (o) note(o.file, (o.args || []).slice(1)); return origSpawn.apply(this, arguments); };
+// v4.24.0: bytes read, by the calls the app makes (whole files, and pieces through a descriptor). A copy or a stream is not seen.
+let read = 0;
+const sized = (v) => { read += v ? (typeof v === 'string' ? Buffer.byteLength(v) : v.length || 0) : 0; return v; };
+for (const [o, name] of [[fs, 'readFileSync'], [fs, 'readSync'], [fs.promises, 'readFile']]) {
+  const orig = o[name];
+  o[name] = name === 'readSync' ? function () { const n = orig.apply(this, arguments); read += n; return n; }
+    : name === 'readFile' ? function () { return orig.apply(this, arguments).then(sized); } : function () { return sized(orig.apply(this, arguments)); };
+}
 for (const name of ['spawnSync', 'execFileSync']) {
   const orig = cp[name];
   cp[name] = function (file, args) { note(file, args); return orig.apply(this, arguments); };
@@ -58,7 +67,7 @@ if (process.send) {
     process.send({
       sample: m.sample, at: Date.now(), cpuMs: (cpu.user + cpu.system) / 1000, rss: mem.rss, heapUsed: mem.heapUsed, external: mem.external,
       resources: process.getActiveResourcesInfo().filter((r) => r !== 'Timeout' && r !== 'Immediate').length,
-      writes: W ? W.rows() : null, children: [...children], where: [...where],
+      read, writes: W ? W.rows() : null, children: [...children], where: [...where],
       // v4.22.0: readings of the computer's process list (on Windows each one is a PowerShell start).
       // Counted by mcp-bridge-status.js itself, so a test world's stand-in listing counts too.
       listings: globalThis.__curatorProcessListings || 0,
