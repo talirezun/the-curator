@@ -112,7 +112,7 @@ flowchart LR
 
 ## What it does not do
 
-- **It cannot make an agent save its work.** If one forgets, the previous handoff stays: old, never damaged.
+- **It cannot make an agent save its work.** If one forgets, the previous handoff stays: old, never damaged. In our test Claude Code saved in **0 of 4** headless runs with the skill alone, and 3 of 4 with the short section **Copy agent instructions** gives (Setup also writes it) ([the measurement](docs/working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
 - **It cannot start an agent in another app.** You open it and say what to do.
 - **It finds words and figures, not every meaning.** Check a number that matters: its source is one press away.
 - **Team projects** are not yet tested by two real people working together.

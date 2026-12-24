@@ -509,6 +509,9 @@ One price, up to so many cents for an article or an answer, and at most one line
 
 *The list of models we tested, with what each did well, is added here before the release.*
 
+<a id="why-some-models-are-flagged"></a>
+<a id="free-models--real-useful-and-not-unlimited"></a>
+<a id="free-models-and-privacy--an-open-question-honestly"></a>
 ### Why some models are not in the list
 
 Left out of the list: free models (their hosts may use your text), models whose hosts keep your text, models that end soon, are older than a year, are too small, or failed our test. Type a name in the search and the list says why. A model you already use stays.
@@ -522,6 +525,9 @@ Left out of the list: free models (their hosts may use your text), models whose 
 
 **Saving an OpenRouter key does not change what builds your knowledge.** Choose one of its models if you want that. If it is your only key, the whole app runs on it.
 
+<a id="the-measured-models-and-which-to-pick"></a>
+<a id="what-each-model-did-on-real-sources-7-nov-2026"></a>
+<a id="facts-captured-on-a-large-wiki-7-nov-2026"></a>
 #### Which to pick
 
 Take one of the choices at the top of the list. They are the ones we compared, and the line says what each is good at.
@@ -540,6 +546,8 @@ It checks that the model can plan an add without defects; it does not count fact
 
 <a id="what-the-test-panel-tells-you-while-it-runs"></a><a id="whats-checked-automatically-and-what-a-human-measures"></a>
 
+<a id="what-is-refused-automatically-before-anyone-measures-anything"></a>
+<a id="refreshing-the-model-list"></a>
 #### Prices and models that change
 
 | What happens | What The Curator does |

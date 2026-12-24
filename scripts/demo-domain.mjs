@@ -303,7 +303,7 @@ function assistant(content, titles, at, inputTokens, outputTokens) {
   const costUsd = Math.round(((inputTokens * 0.10 + outputTokens * 0.40) / 1e6) * 1e6) / 1e6;
   const msg = {
     role: 'assistant', content, citations,
-    provider: 'gemini', model: 'gemini-2.5-flash-lite',
+    provider: 'gemini', model: 'gemini-3.5-flash-lite',
     usage: { inputTokens, outputTokens, cachedReadTokens: 0, cacheWriteTokens: 0 },
   };
   if (titles) msg.citationTitles = titles;

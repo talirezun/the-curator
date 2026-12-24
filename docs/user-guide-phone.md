@@ -98,7 +98,7 @@ Your server needs to read your Backup repository on GitHub, so it needs a GitHub
 
 ### Step 3: Your free Cloudflare account
 
-![Step 3: the Cloudflare token, filled in for you](images/curator-phone-3-cloudflare.png)
+![The paste step with the tick Keep it on this computer (shown here while updating; setting up, the button says Create my server)](images/curator-phone-3-cloudflare.png)
 
 The Curator creates your server on your own Cloudflare account. For that it needs a Cloudflare token. Under the field where you paste it stands a tick, **Keep it on this computer**, already ticked: then your next server update is one press. Whoever got hold of that file could change your server and the other Workers in that Cloudflare account, so if you run other things there, make a Cloudflare account of its own for The Curator. Untick it and the token is used once and forgotten.
 
@@ -240,7 +240,7 @@ These read tools have the same names, words and answers as on your computer, so 
 
 ### Once it is set up: the row in Setup
 
-![Claude & ChatGPT, connected](images/curator-phone-connected.png)
+![Claude & ChatGPT, connected, with the card for a newer server and the row Updates](images/curator-phone-connected.png)
 
 Open **Setup › Claude & ChatGPT** again (the last row of the **Agents** block). Opening it asks your server how it is, and only then: there is no timer. It shows one line, then one list, then one row of buttons.
 
