@@ -171,9 +171,11 @@ try {
   writePageFile('titles', 'concepts/heading-at-boundary.md',
     '---\ntags: [type/concept]\n---\n' + pad + '# A Heading That Straddles The Head Boundary Completely\nbody\n');
   writePageFile('titles', 'concepts/no-title-at-all.md', 'just a body with no heading\n');
+  writePageFile('titles', 'concepts/data-integrity.md', '# [[data|Data]] Integrity and [[security]]\nbody\n');
 
   const r2 = await listWikiInventory('titles');
   const t = (slug) => { const e = r2.entries.find(x => x.slug === slug); return e && e.title; };
+  assert(t('data-integrity') === 'Data Integrity and security', `a link in a heading is shown by its words, never as [[markup]] (got ${t('data-integrity')})`);
   assert(t('eniac') === 'ENIAC', `#1: the page's own # heading is listed ('ENIAC', not 'Eniac') (got ${t('eniac')})`);
   assert(t('first-draft-report-on-the-edvac') === 'First Draft of a Report on the EDVAC',
     `#2: a summary lists its own heading, not its humanised file name (got ${t('first-draft-report-on-the-edvac')})`);
