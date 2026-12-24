@@ -176,7 +176,11 @@ try {
   {
     // The same walk: an agent the plan names and that never saved here stood as "antigravity/travel-macbook-cc22dd".
     const OV = await import('../src/brain/orchestration-view.js');
-    await plan('reading-room', [`- [ ] T-001 One | status: todo | by: opencode/${WW.THERE}`, '- [ ] T-002 Two | status: todo | by: codex/some-machine-99aa88', `- [ ] T-003 Three | status: todo | by: ${CA} | review: antigravity/${WW.THERE}`]);
+    // Written by a plan on another computer, whose agents have not saved here yet: so the file is changed by hand.
+    await plan('reading-room', [`- [ ] T-001 One | status: todo | by: ${CA}`, `- [ ] T-002 Two | status: todo | by: ${CA}`, `- [ ] T-003 Three | status: todo | by: ${CA}`]);
+    const f = path.join(DOM, D, 'state', 'reading-room', 'spec.md'); let text = readFileSync(f, 'utf8');
+    text = text.replace(`T-001 One | status: todo | by: ${CA}`, `T-001 One | status: todo | by: opencode/${WW.THERE}`).replace(`T-002 Two | status: todo | by: ${CA}`, 'T-002 Two | status: todo | by: codex/some-machine-99aa88').replace(`T-003 Three | status: todo | by: ${CA}`, `T-003 Three | status: todo | by: ${CA} | review: antigravity/${WW.THERE}`);
+    writeFileSync(f, text);
     const t = (await OV.tasksPayload(D, 'reading-room')).tasks;
     ok(t[0].by === 'OpenCode · Travel MacBook' && t[2].review === 'Antigravity · Travel MacBook', '★ an agent that never saved: its name and its computer’s name', t.map((x) => [x.by, x.review]));
     ok(t[1].by === 'Codex · not seen yet', '★ and where the computer is not known either: not seen yet, never the id', t[1].by);

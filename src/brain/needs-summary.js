@@ -363,7 +363,7 @@ export function taskNeedsRows(projects) {
       // reviewed by an agent, never by the owner, so it is never a row.)
       // v4.22.0 (C1 F8): a Blocked task carries what it asks: the worker's own note, or the planner's when the planner set it.
       tasks: ny.map((t) => {
-        const a = t.needsYou === 'blocked' ? askedOf(t, p.reports, p.orch && p.orch.orchestrator) : null;
+        const a = t.needsYou === 'blocked' ? askedOf({ ...t, state: 'blocked' }, p.reports, p.orch && p.orch.orchestrator) : null;
         const q = a ? oneLine(a.text) : '';
         return { id: t.id, why: t.needsYou === 'merge' ? 'merge' : 'blocked', ...(q ? { question: q } : {}), ...(a && a.agent ? { asker: { agent: a.agent, title: t.title || '' } } : {}) };
       }),
