@@ -43,7 +43,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { setTimeout as delay } from 'timers/promises';
 
-import { writeWeek, HERE, THERE } from './test-helpers/work-world.mjs';
+import { writeWeek, writePair, HERE, THERE } from './test-helpers/work-world.mjs';
 import { findBrowser, launchBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 
@@ -61,7 +61,7 @@ const FAKE = (p) => p + '-SCREENSHOT-FAKE-KEY-not-a-credential';   // assembled,
 // ── in-page helpers (serialised into the page) ─────────────────────────────
 
 const inPage = {
-  clickRail: (view) => { document.querySelector(`#rail .rail-btn[data-view="${view}"]`).click(); return true; },
+  clickRail: (view) => { const b = document.querySelector(`#rail .rail-btn[data-view="${view}"]`); if (b) b.click(); return true; },
   settings: (section) => { const b = document.querySelector(`.settings-nav-row[data-section="${section}"]`); if (!b) return false; b.click(); return true; },
   openFold: (startsWith) => {
     const s = [...document.querySelectorAll('summary')].find(x => x.innerText.trim().startsWith(startsWith));
@@ -118,7 +118,7 @@ const SHOTS = [
   { name: 'ask', file: 'curator-ask', themes: BOTH, h: 900, w: 1440, view: 'chat',
     async go(page) {
       await waitText(page, 'What linked the Analytical Engine');
-      await page.evaluate(() => [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim().startsWith('What linked the Analytical Engine')).click());
+      await page.evaluate(() => { const all = [...document.querySelectorAll('button, li, [role=button], [data-conversation-id]')].filter((e) => e.textContent.includes('What linked the Analytical Engine')); if (all.length) all[all.length - 1].click(); });
       await waitText(page, "Babbage's half");
       await delay(800);
       await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /show (on )?the map/i.test(x.textContent)); if (b) b.click(); });
@@ -147,13 +147,13 @@ const SHOTS = [
   { name: 'ingest', file: 'curator-ingest', themes: ['light'], h: 900, w: 1280, view: 'domains',
     async go(page, ws) {
       await delay(2000); await click(page, '[data-kit-tab="add"]');
-      await waitText(page, 'Drop a source here');
+      await waitSel(page, 'input[type=file]');
       await setFiles(page, 'input[type=file]', ws.ingestFiles);
       await delay(2500);
     } },
   { name: 'sync', file: 'curator-sync', themes: ['light'], h: 760, w: 1280, view: 'sync',
     async go(page) { await delay(4000); } },
-  { name: 'first-ten', file: 'curator-first-ten', themes: ['light'], h: 900, w: 1280, view: 'home', session: 'nokeys', first: true,
+  { name: 'first-ten', file: 'curator-first-ten', themes: ['light'], h: 900, w: 1280, view: 'home', session: 'new', first: true,
     async go(page) { await waitText(page, 'first ten minutes'); await delay(1500); } },
 ];
 
@@ -183,7 +183,7 @@ function freePort() {
 }
 
 function writeConfig(ws, keys) {
-  const cfg = { activeProvider: 'gemini', domainsPath: ws.domains, sharedBrainEnabled: true };
+  const cfg = { activeProvider: 'gemini', domainsPath: ws.domains, sharedBrainEnabled: true, computerName: 'Studio Mac' };
   if (keys) { cfg.geminiApiKey = FAKE('AIza'); cfg.anthropicApiKey = FAKE('sk-ant'); }
   writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify(cfg, null, 2), { mode: 0o600 });
 }
@@ -234,6 +234,14 @@ function forbiddenStrings() {
   return [...out];
 }
 
+/** A brain with nothing in it, for the first ten minutes. */
+function makeNewWorkspace() {
+  const base = mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'curator-demo-'));
+  const ws = { base, domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
+  for (const d of [ws.domains, ws.userData, ws.home]) mkdirSync(d);
+  return ws;
+}
+
 function makeWorkspace() {
   // /tmp rather than os.tmpdir(): the path is printed on two screens (MCP
   // bridge, Trash), and /tmp/curator-demo-… reads as what it is.
@@ -257,7 +265,8 @@ function makeWorkspace() {
   const P = 'exhibit-site';
   const stateDir = path.join(ws.domains, 'projects', 'state', P);
   const planAt = NOW - 3 * 3600e3;
-  writeFileSync(path.join(stateDir, 'claude-code', HERE, 'SPEC.md'), `---\ncurator-spec: 1\nproject: ${P}\nversion: 1\norchestrator: claude-code/${HERE}\nagents: claude-code/${HERE}\nsaved: ${new Date(planAt).toISOString()}\n---\n# Spec: Exhibit site\n\n## Goal\n\nThe exhibit site runs on the kiosk without the internet for the opening week.\n\n## Tasks\n\n- [ ] T-001 Offline test on the kiosk | status: blocked | by: antigravity/${HERE} | note: May I test on the real kiosk on Thursday?\n- [ ] T-002 Captions for the eleven machines | status: in-progress | by: claude-code/${THERE}\n- [ ] T-003 Large type for the wall panel | status: todo | by: antigravity/${HERE} | needs: T-001\n- [x] T-004 Picture licences | status: merged | by: opencode/${THERE}\n`);
+  writeFileSync(path.join(stateDir, 'claude-code', HERE, 'SPEC.md'), `---\ncurator-spec: 1\nproject: ${P}\nversion: 1\norchestrator: claude-code/${HERE}\nagents: claude-code/${HERE}\nsaved: ${new Date(planAt).toISOString()}\n---\n# Spec: Exhibit site\n\n## Goal\n\nThe exhibit site runs on the kiosk without the internet for the opening week.\n\n## Tasks\n\n- [ ] T-001 Offline test on the kiosk | status: blocked | by: antigravity/${HERE} | note: May I test on the real kiosk on Thursday?\n- [ ] T-002 Captions for the eleven machines | status: in-progress | by: opencode/${THERE}\n- [ ] T-003 Large type for the wall panel | status: todo | by: antigravity/${HERE} | needs: T-001\n- [x] T-004 Picture licences | status: merged | by: opencode/${THERE}\n`);
+  writePair(ws.domains, { domain: 'projects', project: P, scope: 'opencode', machine: THERE, saves: [{ at: NOW - 26 * 3600e3, headline: 'Picture licences are checked' }] });
   writeFileSync(path.join(stateDir, 'project.json'), JSON.stringify({ version: 1, knowledgeDomains: ['early-computing'], orchestration: { v: 1, on: true, orchestrator: { scope: 'claude-code', machine: HERE }, excluded: [], since: new Date(planAt).toISOString(), by: HERE, version: 1 } }));
   writeFileSync(path.join(ws.userData, '.mcp-usage.jsonl'), [{ ev: 'session', client: 'claude-code', app: 'claude-code' }, { tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 9, project: P }]
     .map((o) => JSON.stringify({ ts: new Date(NOW - 60e3).toISOString(), ...o, sid: '5e5520000001' })).join('\n') + '\n');
@@ -300,6 +309,8 @@ async function capture(conn, server, ws, shot, theme, forbidden) {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (shot.w || 1280) - 1, y: shot.h - 1 });
     await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
     await delay(900);
+    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast').forEach((e) => { e.style.display = 'none'; }));
+    await delay(300);
 
     const text = await page.evaluate(() => document.body.innerText);
     const leak = forbidden.find(s => text.includes(s));
@@ -329,12 +340,12 @@ async function main() {
   try {
     browser = await launchBrowser();
     conn = await CdpConnection.connect(browser.wsUrl);
-    for (const session of ['keys', 'nokeys']) {
+    for (const session of ['keys', 'nokeys', 'new']) {
       const group = shots.filter(s => (s.session || 'keys') === session);
       if (!group.length) continue;
       // A FRESH workspace per session, seeded right now: every age on screen
       // ("8 min ago") is measured from this moment.
-      const ws = makeWorkspace();
+      const ws = session === 'new' ? makeNewWorkspace() : makeWorkspace();
       writeConfig(ws, session === 'keys');
       const server = await startServer(ws);
       try {

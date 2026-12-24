@@ -9,7 +9,7 @@ The Curator is an app for your computer that turns what you read into a wiki tha
 
 **[Install](#install)** · [First five minutes](#your-first-five-minutes) · [Find your way](#find-your-way) · [Website](https://mycurator.xyz) · [Video, 2 minutes](https://youtu.be/1QUIppY80x8)
 
-<p align="center"><img src="docs/images/curator-ask.png" alt="Ask: an answer with numbered sources, the pages it used, and the Map beside it" width="860"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-ask-dark.png"><img src="docs/images/curator-ask.png" alt="Ask: an answer with numbered sources, the pages it used, and the Map beside it" width="860"></picture></p>
 
 ## Which one are you?
 
@@ -52,7 +52,7 @@ Later updates arrive inside the app, without these warnings.
 
 Turn on **Pro** and the same app draws it: who is working where, what got saved this week, and how your knowledge moves.
 
-<p align="center"><img src="docs/images/curator-pro-home.png" alt="Pro's Home: the computers and agents at work, the week of saves, and how your knowledge moves" width="860"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-pro-home-dark.png"><img src="docs/images/curator-pro-home.png" alt="Pro's Home: the computers and agents at work, the week of saves, and how your knowledge moves" width="860"></picture></p>
 
 ## How it fits together
 

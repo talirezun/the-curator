@@ -769,10 +769,12 @@ If the folder on this computer already holds other files, Setup stops first and 
 
 While your brain is new, **Home** shows **Your first ten minutes** and ends them with something that works:
 
-1. **Your key.** Paste it; the app recognises the provider.
+![Your first ten minutes: your key, one article, your first question](images/curator-first-ten.png)
+
+1. **Your key.** Paste it and press **Use this key**; the app recognises the provider.
 2. **One article.** Choose a file; the price of reading it is on the button. With no domain yet it goes into a new one, **My notes**.
-3. **Its pages appear.** The summary first, then ideas, people and things.
-4. **Your first question.** A suggested one is filled in; press **Ask**.
+   Its pages then appear: the summary first, then ideas, people and things.
+3. **Your first question.** A suggested one is filled in; press **Ask**.
 
 **Not now** ends it for good on this computer. People who already have a brain never see it.
 
@@ -848,6 +850,8 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 Setup is **one place to do, many places to see**. Home, Your brain, Team's brain, Agents' brain, Backup and Settings show state, read-only, with a small route mark where something travels. Where a need exists, one door, **Fix in Setup**, opens Setup docked beside the page at the block, item and step that fixes it, and focus returns to the door when Setup closes. While Setup shows a project's own page, choosing another project in the sidebar shows that project's setup instead (v4.19.0); if you have typed or chosen something there that is not applied yet, Setup stays where it is until you finish or press **Back**. **+ New project** opens Setup's New project. **New domain** and **Start or join** are still their pages' own controls. **Settings keeps preferences only** ([§16](#16-settings)).
 
 <a id="the-sections"></a>
+![Setup, open beside Home](images/curator-setup.png)
+
 ### The blocks, one by one
 
 **Start.** Three parts. **API key** says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key:** press **I only use agents**, and the key is not asked for (**I want to add sources too** takes that back). The second part is your **first domain** (then your **first source**), and the third is your **knowledge folder**.
@@ -2019,6 +2023,8 @@ To **Home**, with **Setup** open beside it. Its **What is left** card asks for t
 <a id="home--what-needs-me-anywhere"></a>
 ### Home — what needs me, and what next?
 
+![Home with Pro off: what needs you, a box to ask, and Carry on](images/curator-home.png)
+
 Home is your first page. It shows **your knowledge and the next thing to do**. What works stays quiet. (With [Pro](#7c-simple-and-pro) on, Home shows the work of all your agents instead.)
 
 ```text
@@ -2176,11 +2182,15 @@ When you come back to the page, the signs start where you last saw them and glid
 
 Each tab says its state under its name.
 
+![The Agents tab: which agent can continue on which computer](images/curator-project-agents.png)
+
+![The What they read tab: what an agent gets at its start, with its size](images/curator-project-read.png)
+
 | Tab | What is there |
 |---|---|
 | **Handoffs** (with a plan, **Tasks and handoffs**) | Who builds what with the strip of tasks; handoffs over time, one row per agent and computer, a sign for each day with saves (press it for that day); **7 days · 30 days · All**; how it travels between your computers; the last handoff |
-| **Agents** | Which agent can continue on which computer, agents down and computers across, and the instruction files |
-| **What they read** | A coloured bar of what an agent reads at the start, with tokens per part, and the brief, plan, documents and domains as tiles |
+| **Agents** | A table: each agent, whether it is connected, what it did on this computer and on your others, and what to do here (**Can continue**, **Connect**, **Set up later**). Under it, **What they follow**: the instruction files and skills |
+| **What they read** | What an agent gets at its start, part by part with its size in tokens, how much of its memory that is (200k, 400k, 1M), what it opens only when needed, and **Edit the brief**, **Add a document**, **Add a brain** |
 
 A project without a plan shows first **the last handoff and which agents can continue** as one picture.
 

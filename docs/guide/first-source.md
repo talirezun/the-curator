@@ -4,7 +4,7 @@ You give The Curator one article. It writes a summary and a page for each person
 
 ```mermaid
 flowchart LR
-    K["1 · Add an AI key"] --> A["2 · Add one file"] --> P["3 · Its pages appear"] --> Q["4 · Ask"]
+    K["1 · Add an AI key"] --> A["2 · Add one article<br/>its pages appear"] --> Q["3 · Ask"]
 ```
 
 ## Before you start
@@ -15,10 +15,12 @@ The app is installed ([how](../install.md)). You need one AI key: Google Gemini 
 
 While your brain is still new, **Home** shows **Your first ten minutes** and does the steps in one place:
 
-1. **Your key.** Paste it. The app recognises Google, Anthropic or OpenRouter from its first letters.
+![Your first ten minutes on Home](../images/curator-first-ten.png)
+
+1. **Your key.** Paste it and press **Use this key**. The app recognises Google, Anthropic or OpenRouter.
 2. **One article.** Choose a PDF, Markdown, text or CSV file. The price of reading it is on the button. Press it. With no domain yet, it goes into a new one, **My notes** (you can rename it later).
-3. **Its pages appear.** The summary first, then the ideas and the people or things. Press one to read it.
-4. **Your first question.** A suggested one is filled in. Press **Ask**.
+   Its pages then appear: the summary first, then the ideas and the people or things. Press one to read it.
+3. **Your first question.** A suggested one is filled in. Press **Ask**.
 
 **Not now** ends the ten minutes for good on this computer. Setup still shows what is left.
 
