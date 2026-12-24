@@ -73,17 +73,9 @@ section('§1 A2 / B3 limited thinking only where it is accepted');
     '★ Sonnet 5.5 and Opus 5.5: no `thinking` field (the API lists `disabled` as unsupported)');
   ok(J(llm.thinkingParamsFor('anthropic', 'claude-haiku-5-5', 'limited')) === J({ thinking: { type: 'disabled' } }), '★ CONTROL: Haiku 5.5 still gets `disabled`');
   ok(J(llm.thinkingParamsFor('gemini', 'gemini-3.7-flash', 'limited')) === J({ thinkingConfig: { thinkingLevel: 'low' } }), 'CONTROL: Gemini unchanged');
-  // end to end: Sonnet 5.5 picked as the planning model
-  config.setPlanningModelPick('anthropic', 'claude-sonnet-5-5');
+  // v4.24.0: no planner can be picked any more, so the end-to-end half with Sonnet 5.5 as the planner went; the table above holds the rule.
   H.answer = (call) => (isPlan(call) ? goodPlan(call) : 'Answer [source: summaries/oct-1.md].');
-  H.fail = null; H.calls.length = 0;
-  const s = await H.sse(D, { message: 'What do my kiln notes say about wash?' });
-  const plans = H.calls.filter(isPlan);
-  ok(s.status === 200 && plans.length === 1 && plans[0].body.model === 'claude-sonnet-5-5' && !('thinking' in plans[0].body),
-    '★ a Sonnet 5.5 planner is asked ONCE, with no `thinking` field (it would be refused)', J(plans.map((c) => [c.body.model, c.body.thinking])));
-  const pl = planOfSse(s);
-  ok(pl && pl.planner === 'planning' && !pl.thinking, '★ B3: the record does not say "limited" when no parameter was sent', J(pl && { planner: pl.planner, thinking: pl.thinking }));
-  config.setPlanningModelPick('anthropic', null);
+  H.fail = null;
   H.calls.length = 0;
   const s2 = await H.sse(D, { message: 'What do my kiln notes say about wash?' });
   const p2 = H.calls.filter(isPlan);
@@ -129,8 +121,8 @@ section('§2 A4 money and behaviour');
   ok(llm.listOfferableModels('anthropic').find((m) => m.id === 'claude-haiku-5-5').thinks === true, 'PRECONDITION: Haiku 5.5 is a thinking model');
 
   // a planning default that is not offerable here is never returned
-  ok(llm.planningModelFor('gemini', null, { gemini: 'gemini-not-offerable-here' }) === null, '★ a planning default not offerable here → none (the answer model plans)');
-  ok(J(llm.planningModelFor('gemini', null, { gemini: 'gemini-3.7-flash' })) === J({ provider: 'gemini', model: 'gemini-3.7-flash', source: 'default' }), 'CONTROL: an offerable default is returned');
+  ok(llm.planningModelFor('gemini', { gemini: 'gemini-not-offerable-here' }) === null, '★ a planning default not offerable here → none (the answer model plans)');
+  ok(J(llm.planningModelFor('gemini', { gemini: 'gemini-3.7-flash' })) === J({ provider: 'gemini', model: 'gemini-3.7-flash', source: 'default' }), 'CONTROL: an offerable default is returned');
 }
 
 // ── §3 ───────────────────────────────────────────────────────────────────

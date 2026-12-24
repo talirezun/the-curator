@@ -21,6 +21,7 @@
  *
  * Every guard here is proven by mutation (CONTRACT-chat-v4's build report).
  */
+import './test-helpers/ask-model-globals.js';
 import { loadAnswerModules } from './test-helpers/answer-modules.js';
 import './test-helpers/net-globals.js';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -123,10 +124,10 @@ section('§1 the page\'s words (views/chat/model.js)');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const base = { modelLabel: 'Flash Lite 3.5', modelPicked: false, style: 'balanced', project: null };
-  ok(M.optionsWords(base).length === 0, 'every option at its default: Options says nothing more');
+  ok(M.optionsWords(base).join() === 'Flash Lite 3.5', '★ v4.24.0: Options always says which model answers');
   ok(M.optionsWords({ ...base, modelPicked: true }).join() === 'Flash Lite 3.5', '★ a picked model is said on Options');
-  ok(M.optionsWords({ ...base, style: 'comprehensive' }).join() === 'Long' && M.optionsWords({ ...base, style: 'concise' }).join() === 'Short', '★ a length other than Balanced is said');
-  ok(M.optionsWords({ ...base, project: 'my-app' }).join() === 'project my-app', '★ a project is said');
+  ok(M.optionsWords({ ...base, style: 'comprehensive' }).join() === 'Flash Lite 3.5,Long' && M.optionsWords({ ...base, style: 'concise' }).join() === 'Flash Lite 3.5,Short', '★ a length other than Balanced is said');
+  ok(M.optionsWords({ ...base, project: 'my-app' }).join() === 'Flash Lite 3.5,project my-app', '★ a project is said');
   ok(M.optionsWords({ modelLabel: 'Flash 3.7', modelPicked: true, style: 'concise', project: 'my-app' }).join(' · ') === 'Flash 3.7 · Short · project my-app', 'all three together, in Options\' order');
   ok(M.askLineText({ modelLabel: 'Flash Lite 3.5' }) === '', 'nothing in the way: no line under the composer');
   ok(M.askLineText({ noModel: true }) === 'Add an API key to ask', 'with no key, the line says what to do');
@@ -290,9 +291,9 @@ function composer(over = {}) {
   ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerOptionsWords().join() === 'Flash 3.7' &&
     /data-kit-cost="≈ \$0\.0019–\$0\.02"/.test(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' })),
     '★ a picked model is said on Options, with ITS price on the Ask button');
-  ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerOptionsWords().join(' · ') === 'Long · project my-app',
+  ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerOptionsWords().join(' · ') === 'Flash Lite 3.5 · Long · project my-app',
     '★ a length and a project that are set are said on Options');
-  ok(composer().composerOptionsWords().length === 0, 'nothing set: Options alone');
+  ok(composer().composerOptionsWords().join() === 'Flash Lite 3.5', 'nothing set: Options still names the model that answers (v4.24.0)');
   ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText() === 'Flash Lite 3.5 is not available · Flash 3.7 answers',
     '★ a build model serving as the FALLBACK is said, both names');
   ok(composer({ availableProviders: [] }).composerQuietText() === 'Add an API key to ask', 'no key: the line says what to do');
@@ -324,8 +325,9 @@ function composer(over = {}) {
   ok(JSON.stringify(shut.called) === '["domain","line"]' && shut.panel.hidden === true && shut.panel.innerHTML === '', '★ shut: the domain and Options, and an empty panel', JSON.stringify(shut.called));
   ok(/id="chat-options-btn"[^>]*aria-expanded="false"[^>]*aria-controls="chat-options"[^>]*><span>Options</.test(shut.row), 'Options is a kit button that says it is shut');
   ok(/><span>Options · Flash 3\.7 · Long</.test(pickers(false, ['Flash 3.7', 'Long']).row), '★ what is not at its default is on the button while the panel is shut');
-  const open = pickers(true);
-  ok(['model', 'length:balanced', 'project'].every((x) => open.called.includes(x)) && open.panel.hidden === false && /aria-expanded="true"/.test(open.row), '★ open: the model, the length and the project', JSON.stringify(open.called));
+  const was = globalThis.modelButtonHtml; globalThis.modelButtonHtml = () => '<b>MODEL-BUTTON</b>';
+  const open = pickers(true); globalThis.modelButtonHtml = was;
+  ok(/MODEL-BUTTON/.test(open.panel.innerHTML) && ['length:balanced', 'project'].every((x) => open.called.includes(x)) && open.panel.hidden === false && /aria-expanded="true"/.test(open.row), '★ open: the model, the length and the project', JSON.stringify(open.called));
   ok(/role="radiogroup"[^>]*>.*>Short<.*>Balanced<.*>Long</.test(open.panel.innerHTML) && /id="chat-next-line">Runs on Flash Lite 3\.5</.test(open.panel.innerHTML), 'the length is a kit segmented, and the line at the foot says what goes with the question');
 }
 
@@ -373,7 +375,7 @@ section('§7 the reasoning stays shut until it is asked for');
     ['reasoningTailText', 'streamSlotHtml', 'streamShapeKey'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn streamSlotHtml(4000);')(esc, (ms) => Math.round(ms / 1000) + 's', () => '<ring>');
   const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: '', reasoningView: 'hidden' };
-  ok(/reasoningView: 'hidden',/.test(stripJs(extract(CHAT, 'sendCurrentMessage'))), 'SOURCE: a turn starts with the reasoning shut');
+  ok(/reasoningView: isPro\(\) \? 'tail' : 'hidden',/.test(stripJs(extract(CHAT, 'sendCurrentMessage'))), 'SOURCE: a turn starts with the reasoning shut; in Pro it runs in sight (v4.24.0, lost/LIST.md)');
   const shut = slot(rec);
   ok(!/First I look/.test(shut) && /Thinking…/.test(shut) && /chat-think-elapsed/.test(shut) && /data-stream-view="tail"[^>]*aria-expanded="false"[^>]*>Show reasoning</.test(shut), '★ shut: the title, the clock and "Show reasoning"');
   ok(/First I look/.test(slot({ ...rec, reasoningView: 'tail' })) && />Show all</.test(slot({ ...rec, reasoningView: 'tail' })), 'one press: the last lines, and "Show all"');
@@ -389,7 +391,8 @@ section('§8 one version: nothing in Ask asks which mode is on; every task has i
   const dir = join(ROOT, 'src/public/next/views');
   const mine = ['chat.js', 'chat-list.js', 'chat.css', 'chat-list.css', ...readdirSync(join(dir, 'chat')).map((f) => 'chat/' + f)];
   const asks = mine.filter((f) => /\bisPro\b|onProChange|shared\/pro\.js|data-pro\b|data-detail|uiDetail/.test(readFileSync(join(dir, f), 'utf8')));
-  ok(asks.length === 0, '★ no file of Ask reads the switch (' + mine.length + ' files)', asks.join(', '));
+  // v4.24.0 (owner): Pro shows model, length and project in the box, model and time under an answer, and the running thoughts.
+  ok(asks.every((f) => ['chat.js', 'chat/answer-parts.js'].includes(f)), '★ only these two files of Ask read the switch (' + mine.length + ' files)', asks.join(', '));
   const sidebar = extract(CHAT, 'renderSidebar');
   ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New conversation and search');
   ok(/data-src-row=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a cited page opens its page (data-src-row)');
@@ -611,16 +614,6 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
   // the kit button's one addition: a title (and the same words as aria-description)
   ok(/title="T &amp; more" aria-description="T &amp; more"/.test(BTN.button({ kind: 'primary', label: 'Ask', paid: { usd: 0.01 }, title: 'T & more' })) &&
     !/title=|aria-description/.test(BTN.button({ kind: 'primary', label: 'Ask', paid: { usd: 0.01 } })), 'shared/button.js: `title` is escaped and doubled as aria-description; without it the markup is byte-identical');
-  // Ask again's per-model rows say the same two-step range
-  {
-    const D = DEPS;
-    const state = { offerable: OFFERABLE, availableProviders: ['gemini'], domains: [{ slug: 'articles', planned: true }], activeDomain: 'articles' };
-    const rowText = (st) => new Function('typicalAnswerRange', 'messageCostUsd', 'state', 'costText', extract(CHAT, 'reaskRowPriceText') + '\nreturn reaskRowPriceText;')(
-      M.typicalAnswerRange, D.lifted.messageCostUsd, Object.assign({}, state, st), BTN.costText)('gemini', LITE);
-    ok(rowText({}) === BTN.costText({ low: two.low, high: two.high, exact: true }) + ' an answer', '★ Ask again, planned domain: the row says the two-step range "' + rowText({}) + '"');
-    ok(rowText({ domains: [{ slug: 'articles', planned: false }] }) === BTN.costText({ low: one.low, high: one.high, exact: true }) + ' an answer', 'Ask again, small brain: the one-call range');
-  }
-
   // the thread: total + two parts; fallback sentence; a failure after step 1 was billed
   const PL = { how: 'planner', by: 'date', chosen: [{ path: 'concepts/punched-card.md', why: 'named in the question' }], cardsShown: { sources: 40, other: 60 }, cardsTotal: 3457, failed: null,
     model: 'gemini-3.5-flash-lite', usage: { inputTokens: 9000, outputTokens: 300, cachedReadTokens: 0, cacheWriteTokens: 0 }, priced: { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0036, at: '2026-12-08T10:00:00.000Z' } };
@@ -637,6 +630,11 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
   }
   const plain = textOf(parseHtml(paintThread([FIXTURE[0], FIXTURE[1]])), { skipPro: true }).replace(/\s+/g, ' ');
   ok(!/choosing pages|already billed/.test(plain), 'CONTROL: an ordinary one-call answer says nothing of choosing pages');
+  // v4.24.0: in Pro the model and the time stand under every answer; Default keeps them in "What it read"
+  globalThis.isPro = () => true;
+  const inPro = textOf(parseHtml(paintThread([FIXTURE[0], Object.assign({}, FIXTURE[1], { elapsedMs: 2700 })])), { skipPro: true }).replace(/\s+/g, ' ');
+  globalThis.isPro = () => false;
+  ok(/Cost \$\S+ · \S[^·]* · 3 s/.test(inPro) && !/ · 3 s/.test(plain), '★ Pro: which model answered and how long it took, in sight', inPro.slice(-200));
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-chat-page: ' + pass + ' passed, ' + fail + ' failed');

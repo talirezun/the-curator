@@ -304,14 +304,11 @@ try {
   }
   section('§W11 — Settings › Providers: "0600" is not said on Windows');
   {
-    const SRC = readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'src/public/next/views/settings.js'), 'utf8');
-    const start = SRC.indexOf("((typeof browserPlatform === 'function' && browserPlatform() === 'win32')\n        ? '<span>Keys live in");
-    const end = SRC.indexOf("never sent anywhere except the provider you call.</span>'", start);
-    const expr = start > 0 && end > start ? SRC.slice(start, SRC.indexOf(') +', SRC.indexOf("at 0600 on this computer", start)) + 1) : null;
-    const words = (p) => expr && new Function(...(p === undefined ? [] : ['browserPlatform']), 'return ' + expr + ';')(...(p === undefined ? [] : [() => p]));
-    ok('the note is found in settings.js', !!expr);
-    ok('win32: no "0600" (chmod protects nothing there), names the user folder', expr && !/0600/.test(words('win32')) && /user folder on this computer/.test(words('win32')), String(words('win32')));
-    ok('CONTROL darwin and no platform: the 0600 sentence, unchanged', expr && /at 0600 on this computer/.test(words('darwin')) && words(undefined) === words('darwin'));
+    const SRC = readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'src/public/next/views/settings/ai-tab.js'), 'utf8');
+    const m = /const lock = (h\.windows\(\) \? '([^']+)'\s*: '([^']+)');/.exec(SRC);
+    ok('the note is found in views/settings/ai-tab.js', !!m);
+    ok('win32: no "0600" and no "only you can read" (chmod protects nothing there), names the user folder', !!m && !/0600|only you can read/.test(m[2]) && /user folder on this computer/.test(m[2]), m && m[2]);
+    ok('CONTROL elsewhere: a file only you can read', !!m && /only you can read on this computer/.test(m[3]) && /only to the provider you call/.test(m[3]));
   }
 } finally {
   server.close();

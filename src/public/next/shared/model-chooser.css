@@ -1,0 +1,100 @@
+/* shared/model-chooser.css — the one list of models (v4.24.0), its two lines in Settings, the
+   test and "Try once" side by side. Classes mdl-*. Timings and curves from tokens/motion.css. */
+.mdl { display: grid; gap: var(--space-6); container-type: inline-size; }
+.mdl-view { display: grid; gap: var(--space-6); animation: mdl-in var(--t-enter); }
+@keyframes mdl-in { from { opacity: 0; transform: translateY(4px); } }
+.mdl-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); overflow: hidden; }
+.mdl-item { position: relative; display: flex; align-items: center; gap: var(--space-5); padding-right: var(--space-7); transition: background var(--t-state); }
+.mdl-item + .mdl-item { border-top: 1px solid var(--border-subtle); }
+.mdl-item.is-on { background: var(--accent-tint); }
+.mdl-item:not(.is-on):has(button.mdl-pick:hover) { background: var(--surface-hover); }
+.mdl-pick { flex: 1; min-width: 0; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0 var(--space-6); align-items: start; margin: 0; padding: var(--space-6) 0 var(--space-6) var(--space-7); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.mdl-pick { cursor: pointer; transition: transform var(--t-press); }
+button.mdl-pick:active { transform: translateY(var(--press-shift)); }
+button.mdl-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-lg); }
+.mdl-dot { width: 17px; height: 17px; margin-top: 2px; border: 1.5px solid var(--text-3); border-radius: 50%; transition: border var(--t-state); }
+.is-on .mdl-dot { border: 5.5px solid var(--accent); }
+.is-still .mdl-dot { visibility: hidden; }
+.mdl-text { display: grid; gap: 2px; min-width: 0; }
+.mdl-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font: var(--weight-semibold) var(--text-md)/1.35 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.mdl-word { padding: 3px 7px; border-radius: var(--radius-sm); background: var(--accent-tint); color: var(--accent-text); font: var(--weight-semibold) var(--text-2xs)/1.1 var(--font-sans); white-space: nowrap; }
+.is-on .mdl-word { background: var(--surface-raised); }
+.mdl-word.is-quiet { background: var(--surface-active); color: var(--text-2); }
+.mdl-meta { margin: 0; font: var(--weight-regular) var(--text-xs)/1.45 var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
+.mdl-id { font: var(--weight-regular) var(--text-2xs)/1.45 var(--font-mono); color: var(--text-2); overflow-wrap: anywhere; user-select: text; }
+.mdl-rise { font: var(--weight-semibold) var(--text-xs)/1.45 var(--font-sans); color: var(--attention-text); }
+[data-theme="light"] .mdl-rise { color: var(--summary-700); } /* small words: the light amber is under 4.5 to 1 */
+.mdl-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-3); font: var(--weight-regular) var(--text-xs)/1.45 var(--font-sans); color: var(--text-2); }
+.mdl-facts b { color: var(--text); font-weight: var(--weight-medium); }
+.mdl-bar { appearance: none; flex: none; width: min(170px, 30cqw); height: 6px; border: 0; border-radius: 6px; background: var(--surface-active); overflow: hidden; }
+.mdl-bar::-webkit-progress-bar { background: var(--surface-active); }
+.mdl-bar::-webkit-progress-value { border-radius: 6px; background: var(--accent); }
+.mdl-bar::-moz-progress-bar { border-radius: 6px; background: var(--accent); }
+.mdl-price { justify-self: end; text-align: right; white-space: nowrap; font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--text); }
+.mdl-price small { display: block; font: var(--weight-regular) var(--text-xs)/1.3 var(--font-sans); color: var(--text-2); }
+.mdl-act { flex: none; width: 84px; text-align: right; }
+.mdl-act:has([data-mdl-test]) { width: auto; }
+.mdl-foot, .mdl-lead, .mdl-empty { margin: 0; font: var(--weight-regular) var(--text-xs)/1.5 var(--font-sans); color: var(--text-2); }
+.mdl-empty { padding: var(--space-8) 0; }
+.mdl-notice { display: flex; gap: var(--space-5); padding: var(--space-6) var(--space-7); border-radius: var(--radius-lg); background: var(--attention-tint); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); color: var(--text); }
+.mdl-notice > span { flex: 1; min-width: 0; }
+.mdl-notice b { display: block; font-weight: var(--weight-semibold); }
+.mdl-back { margin: 0 0 0 calc(-1 * var(--space-4)); }
+.mdl-tools { display: flex; gap: var(--space-4); }
+.mdl-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mdl-q { flex: 1; min-width: 0; height: 36px; padding: 0 var(--space-6); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--text); font: var(--weight-regular) var(--text-sm)/1 var(--font-sans); }
+[data-mdl-more-list] { display: grid; }
+[data-mdl-more-list] > .mdl-foot { margin-top: var(--space-6); }
+
+/* Waiting: a soft shimmer on the very rows that are awaited, with the word for it. */
+.mdl-wait { display: grid; gap: var(--space-5); }
+.mdl-wait-line { height: 52px; border-radius: var(--radius-lg); background: linear-gradient(100deg, var(--surface-raised) 30%, var(--surface-active) 50%, var(--surface-raised) 70%) 0 0 / 240% 100%; animation: mdl-shimmer 1.6s var(--ease-in-out) infinite var(--loop); }
+.mdl-wait-word { font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }
+@keyframes mdl-shimmer { from { background-position: 120% 0; } to { background-position: -40% 0; } }
+
+.mdl-test { display: grid; gap: var(--space-6); font: var(--weight-regular) var(--text-md)/1.5 var(--font-sans); color: var(--text); }
+.mdl-test p { margin: 0; }
+.mdl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.mdl-runs { display: flex; gap: 4px; }
+.mdl-runs i { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-active); transition: background var(--t-layout); }
+.mdl-runs .is-good { background: var(--st-done); }
+.mdl-runs .is-bad { background: var(--st-need); }
+.mdl-runs .is-now { background: var(--accent-tint); animation: mdl-breathe 1.8s var(--ease-in-out) infinite alternate var(--loop); }
+@keyframes mdl-breathe { to { background: var(--accent); } }
+
+/* In a card a notice is a band of it, edge to edge. */
+.mdl-line-notice > * { border-radius: 0; border-width: 1px 0 0; }
+
+/* Settings: two jobs, two lines. */
+.mdl-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); overflow: hidden; }
+.mdl-line { display: flex; align-items: center; gap: var(--space-7); padding: var(--space-6) var(--space-8); }
+.mdl-card > * + * { border-top: 1px solid var(--border-subtle); }
+.mdl-line-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.mdl-line-job { font: var(--weight-medium) var(--text-md)/1.35 var(--font-sans); color: var(--text); }
+.mdl-line-text b { color: var(--text); font-weight: var(--weight-semibold); }
+.mdl-suggest { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); padding: var(--space-5) var(--space-8); background: var(--accent-tint); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); color: var(--text); }
+
+/* Try once: both answers side by side. */
+.mdl-try { display: grid; gap: var(--space-6); max-width: 780px; margin: var(--space-8) auto; padding: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); container-type: inline-size; animation: mdl-in var(--t-enter); }
+.mdl-try-q { margin: 0; font: var(--weight-semibold) var(--text-md)/1.4 var(--font-sans); color: var(--text); }
+.mdl-try-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); align-items: start; }
+@container (max-width: 560px) { .mdl-try-two { grid-template-columns: 1fr; } }
+.mdl-try-one { min-width: 0; padding: var(--space-7); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); font-size: var(--text-md); overflow-wrap: anywhere; }
+/* Long answers scroll in their own half, so both and the two presses stay in sight. */
+.mdl-try-body { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+.mdl-try-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-md); }
+.mdl-try-one.is-tried { border-color: var(--accent-border); }
+.mdl-try-one header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-5); font: var(--weight-semibold) var(--text-md)/1.35 var(--font-sans); }
+.mdl-try-one header .mdl-meta { margin-left: auto; font-variant-numeric: tabular-nums; }
+.mdl-try-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5); }
+@media (prefers-reduced-motion: reduce) { .mdl-view, .mdl-try, .mdl-wait-line, .mdl-runs .is-now { animation: none; } button.mdl-pick:active { transform: none; } }
+@container (max-width: 420px) { .mdl-item { flex-wrap: wrap; padding-bottom: var(--space-1); } .mdl-item > .mdl-act { width: 100%; padding: 0 0 var(--space-5) 44px; text-align: left; } }
+
+/* Settings › AI model & keys: one group, one card, one edge. */
+.stg-ai-group.stg-anchor { display: grid; gap: var(--space-5); margin-top: var(--space-10); }
+.stg-ai-group:focus { outline: none; }
+.stg-ai-h { margin: 0; font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); color: var(--text); }
+.mdl-lock { display: flex; align-items: center; gap: var(--space-3); }
+.stg-key-open { display: grid; gap: var(--space-4); padding: var(--space-6) var(--space-8); }
+.stg-key-field { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+.stg-key-field .mdl-q { flex: 1 1 240px; }

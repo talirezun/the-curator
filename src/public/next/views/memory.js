@@ -5566,6 +5566,11 @@ function wireProjects(token) {
       if (pendingNeedsFocus !== want || !isCurrentMount(token)) return;
       // v4.23.0: an address of a tab that is a panel, or a part of the page, now.
       if (want.panel) {
+        // v4.24.0: on a big brain the saves (and the card) are read after this paint: the address waits for them, or
+        // Home's "15 saves ›" ended at the top of the page. A later paint asks again; after ten seconds it is dropped.
+        want.since = want.since || Date.now();
+        const there = want.panel === 'saves' ? !!prjDrawerContent({ kind: 'history' }) : want.panel === 'last' ? !!document.getElementById('prj-now-h') : true;
+        if (!there && Date.now() - want.since < 10000) return;
         pendingNeedsFocus = null;
         if (prjPro() && (want.panel === 'agents' || want.panel === 'kit')) { prjTab(); state.prjTab.id = want.panel === 'agents' ? 'agents' : 'read'; render(token); }
         else if (want.panel === 'agents') showPrjDrawer({ kind: 'agents', back: 'prj-open-agents' }, token);

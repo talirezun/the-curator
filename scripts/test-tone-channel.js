@@ -157,6 +157,7 @@ section('§2 — THE CENSUS: text coloured by tone may only SHRINK, per file');
    never raise one. */
 const BASELINE = {
   'shell.css':            { okwarn: 1, danger: 2 },
+  'shared/model-chooser.css': { okwarn: 1, danger: 0 }, // a price that rises, amber in words: the owner's approved pictures 1, 2 and 6 (DECISIONS 5, 2026-12-23)
   'views/chat.css':       { okwarn: 0, danger: 4 },   // v3.66.0 D: the four success/attention TEXT rules converted
   'views/health-review.css': { okwarn: 0, danger: 1 }, // "Goes away", once, in words: the one word on the desk that must not be missed (DESIGN §4, rule 5)
   'views/domains.css':    { okwarn: 0, danger: 3 },   // v3.66.0 E: all five success/attention TEXT rules converted
@@ -168,7 +169,7 @@ const BASELINE = {
   // FIGURE only (--text-2xl, 600 — AA large text), each beside its word.
   // Measured on the light surface #FFFFFF: teal-600 4.05, summary-600 3.58
   // (≥ 3:1); dark #0C0C14: 10.37 / 11.03.
-  'views/settings.css':   { okwarn: 2, danger: 5 },
+  'views/settings.css':   { okwarn: 2, danger: 2 },
   'views/shared.css':     { okwarn: 6, danger: 10 },
 };
 const files = walk(NEXT);

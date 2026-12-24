@@ -63,11 +63,10 @@ const ask = async () => { net.calls.length = 0; const r = await H.post(`/chat/${
 console.log('§1 the vanished model is nowhere');
 setCfg({});
 ok(!llm.isOfferableModel('openrouter', KIMI) && llm.getModelPrice(KIMI) === null, 'Kimi K2 0905 is not offered and carries no price');
-ok(!Object.values(llm.PLANNING_DEFAULTS).includes(KIMI) && !Object.values(llm.RECOMMENDED_ASK_MODELS).includes(KIMI), '★ it chooses no pages and is not recommended');
+ok(!Object.values(llm.PLANNING_DEFAULTS).includes(KIMI), '★ it chooses no pages');
 ok(llm.planningModelFor('openrouter') === null, '★ no model was measured choosing pages on OpenRouter: none by default, the Ask model chooses');
-ok(llm.recommendedAskModelFor('openrouter') === null, '★ and none is "Recommended for Ask" on OpenRouter');
 const keys = await H.get('/config/api-keys');
-ok(keys.json.recommendedAsk.openrouter === null && !keys.json.offerable.openrouter.some((m) => m.id === KIMI), 'GET api-keys says the same');
+ok(!keys.json.offerable.openrouter.some((m) => m.id === KIMI), 'GET api-keys says the same');
 ok(keys.json.planning.openrouter && keys.json.planning.openrouter.model === null && keys.json.planning.openrouter.source === 'answer', '★ GET api-keys: the Ask model chooses (Settings keeps its row)', J(keys.json.planning));
 {
   net.gone = { [KIMI]: 'retired' };
@@ -85,60 +84,29 @@ const notes = llm.migrateRetiredModelSelections(new Date('2026-12-23T12:00:00Z')
 ok(notes.length === 2 && cfg().selectedModels.openrouter === SOLAR && !cfg().planningModels, '★ both picks are rewritten', J([notes, cfg()]));
 const b = notes.find((n) => n.lane === 'build'), pl = notes.find((n) => n.lane === 'planning');
 ok(b && b.to === SOLAR && b.text.includes('$0.15 in and $0.60 out') && /no longer serves/.test(b.text), 'the build note says why and the new price', b && b.text);
-ok(pl && /Ask model/.test(pl.text) && /price on the Ask button/.test(pl.text) && /no longer offers/.test(pl.text), '★ the page-choosing note says who chooses now and where the new price is', pl && pl.text);
+ok(pl && /Ask model/.test(pl.text) && /price on the Ask button/.test(pl.text) && /chooses by itself/.test(pl.text), '★ the page-choosing note says who chooses now and where the new price is', pl && pl.text);
 const served = await H.get('/config/model-retirement');
 ok(served.json.notes.length === 2 && served.json.retired[KIMI].successor === SOLAR && served.json.retired[KIMI].chatNote.includes('$0.15 in and $0.60 out'), 'the app is given both notes, and the Ask pick\'s note with the price');
 ok(llm.migrateRetiredModelSelections().length === 0, 'told once');
 setCfg({ planningModels: { anthropic: 'claude-sonnet-4-6', openrouter: GLM } });
-ok(llm.migrateRetiredModelSelections().length === 0 && llm.planningModelFor('openrouter').model === GLM && llm.planningModelFor('anthropic').source === 'moved', 'CONTROL: another pick stays, and one with a successor still moves on read');
+ok(llm.migrateRetiredModelSelections().length === 2 && !cfg().planningModels && llm.planningModelFor('openrouter') === null && llm.planningModelFor('anthropic').model === 'claude-haiku-5-5', '★ v4.24.0: the app chooses alone; every old pick is taken away, once, and said');
 
 console.log('§3 a page-choosing model the provider does not know');
-for (const how of ['invalid', 'retired', 'unknown']) {
-  setCfg({ planningModels: { openrouter: GLM } });
-  net.gone = { [GLM]: how };
-  const a = await ask();
-  ok(a.r.status === 200 && J(a.calls) === J(['plan ' + GLM, 'plan ' + SOLAR, 'answer ' + SOLAR]), `★ ${how}: the Ask model chooses and the answer comes`, J(a));
-  ok(a.plan && a.plan.planner === 'answer' && a.plan.firstTry && a.plan.firstTry.asked === GLM && a.plan.firstTry.failed === (how === 'unknown' ? 'provider' : 'gone') && !a.plan.firstTry.priced, `${how}: the record says which model was asked first and why it was not used`, J(a.plan));
-  const s = AM.chooserSentence(AM.planOf({ role: 'assistant', content: 'x', read: a.r.json.read }), (id) => id);
-  ok(s.includes(GLM) && (how === 'unknown' ? /the AI call failed/ : /its provider no longer offers it/).test(s), `★ ${how}: the drawer says so`, s);
+for (const how of ['gone', 'down']) {
+  setCfg({ anthropicApiKey: 'fixture-anthropic-key', openrouterApiKey: undefined, activeProvider: 'anthropic', selectedModels: { anthropic: 'claude-sonnet-5-5' } });
+  H.calls.length = 0;
+  H.answer = (c) => (c.system === P.PLANNER_SYSTEM ? '{"open":[{"id":1,"why":"x"}],"by":"relevance"}' : 'Answer [source: concepts/c-1.md].');
+  H.fail = (c) => (c.body.model !== 'claude-haiku-5-5' ? null : how === 'gone' ? Object.assign(new Error('404 not_found_error: model: claude-haiku-5-5'), { status: 404 }) : Object.assign(new Error('400 invalid'), { status: 400 }));
+  const r = await H.post(`/chat/${D}`, { message: 'What do my notes say about kilns?' });
+  const plan = r.json && r.json.read && r.json.read.plan;
+  ok(r.status === 200 && J(H.calls.map((c) => c.body.model)) === J(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5']), `★ ${how}: the Ask model chooses and the answer comes`, J([r.json, H.calls.map((c) => c.body.model)]));
+  ok(plan && plan.planner === 'answer' && plan.firstTry && plan.firstTry.asked === 'claude-haiku-5-5' && plan.firstTry.failed === (how === 'gone' ? 'gone' : 'provider') && !plan.firstTry.priced, `${how}: the record says which model was asked first and why it was not used`, J(plan));
+  const s = AM.chooserSentence(AM.planOf({ role: 'assistant', content: 'x', read: r.json.read }), (id) => id);
+  ok(s.includes('claude-haiku-5-5') && (how === 'down' ? /the AI call failed/ : /its provider no longer offers it/).test(s), `★ ${how}: the drawer says so`, s);
+  ok(llm.getFallbackStatus() === null, 'and no fallback model is left behind', J(llm.getFallbackStatus()));
 }
-{
-  // the fallback rung (GLM) must not choose the pages behind the person's back
-  setCfg({ planningModels: { openrouter: SOLAR }, selectedModels: { openrouter: GLM } });
-  net.gone = { [SOLAR]: 'retired' };
-  const a = await ask();
-  ok(J(a.calls) === J(['plan ' + SOLAR, 'plan ' + GLM, 'answer ' + GLM]) && a.plan.planner === 'answer', '★ a retired planner never walks the fallback chain: the person\'s Ask model is asked', J(a));
-  ok(llm.getFallbackStatus() === null, 'and no "using a fallback model" banner is left behind', J(llm.getFallbackStatus()));
-}
-{
-  // OpenRouter's own list already says it is gone: not even asked, and the button is priced on the Ask model
-  setCfg({ planningModels: { openrouter: GLM } });
-  net.gone = {};
-  llm.recordLiveModelListing('openrouter', [SOLAR], { source: 'network' });
-  ok(llm.planningModelFor('openrouter') === null, '★ a pick missing from OpenRouter\'s list is not used');
-  const a = await ask();
-  ok(J(a.calls) === J(['plan ' + SOLAR, 'answer ' + SOLAR]), 'and is not asked', J(a.calls));
-  llm.recordLiveModelListing('openrouter', [SOLAR, GLM], { source: 'network' });
-  ok(llm.planningModelFor('openrouter').model === GLM, 'CONTROL: listed again, it is used again');
-  llm.recordLiveModelListing('gemini', ['gemini-3.5-flash-lite'], { source: 'network' });
-  ok((llm.planningModelFor('gemini') || {}).model === 'gemini-3.7-flash', 'CONTROL: Google routes a delisted id to its successor, so its list decides nothing here');
-}
-console.log('§4 Settings: the row stays, and a pick has a way back');
-{
-  const src = readFileSync(new URL('../src/public/next/views/settings.js', import.meta.url), 'utf8');
-  const fn = (n) => { const i = src.indexOf('function ' + n + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
-  const boxes = [];
-  const row = new Function('chatStartFacts', 'buildModelDisplayName', 'providerLabel', 'state', 'formatModelPrice', 'escapeHtml', 'pendingListboxes', 'renderListboxHtml', 'kitRow', 'onPickPlanningModel',
-    fn('planningFacts') + fn('planningRowHtml') + 'return planningRowHtml;')(
-    (k) => ({ provider: k.p }), (k, m) => m.model, () => 'OpenRouter', {}, () => '$1', (x) => String(x), boxes, () => '', (o) => o.title + '|' + o.meta, () => {});
-  const list = [{ id: GLM }, { id: SOLAR }];
-  const own = row({ p: 'openrouter', planning: { openrouter: { model: null, source: 'answer', picked: null } }, offerable: { openrouter: list } });
-  ok(own.includes('Pages chosen by your Ask model|no other model is chosen for OpenRouter') && boxes[0].value === '' && boxes[0].options.map((o) => o.value).join() === ['', GLM, SOLAR].join(), '★ no model of the app\'s: the row says the Ask model chooses, and offers the others', J([own, boxes[0]]));
-  row({ p: 'openrouter', planning: { openrouter: { model: GLM, source: 'picked', picked: GLM } }, offerable: { openrouter: list } });
-  ok(boxes[1].value === GLM && boxes[1].options[0].value === '' && !/if \(!model\) return/.test(fn('onPickPlanningModel')), 'after a pick, "Your Ask model" is the way back');
-  row({ p: 'gemini', planning: { gemini: { model: 'a', source: 'default', picked: null } }, offerable: { gemini: [{ id: 'a' }, { id: 'b' }] } });
-  ok(boxes[2].options.map((o) => o.value).join() === 'a,b', 'CONTROL: Gemini\'s list is unchanged');
-}
+llm.recordLiveModelListing('gemini', ['gemini-3.5-flash-lite'], { source: 'network' });
+ok((llm.planningModelFor('gemini') || {}).model === llm.PLANNING_DEFAULTS.gemini, 'CONTROL: Google answers a delisted id with its successor, so its list decides nothing here');
 await H.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

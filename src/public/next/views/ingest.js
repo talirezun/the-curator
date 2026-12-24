@@ -156,7 +156,7 @@ import {
 // The honest USD renderer. NOT one of the byte-pinned 13 above — it is a
 // separate module precisely because those are frozen to app.js and this
 // fixes a defect in how money is displayed. See ../shared/format-usd.js.
-import { formatUsdHonest } from '../shared/format-usd.js';
+import { moneyWords, formatUsdHonest } from '../shared/format-usd.js';
 // v4.4.0: the hosted Add tab's typical run line says its cost in plain words
 import { fmtSize, fmtSizeDelta, fmtTokens, fmtTokenFigure } from '../shared/format.js';
 // THE ADD TAB (2026-12-02, "Your brain" B-9): kit v2 parts only — see the
@@ -208,7 +208,7 @@ import { renderDepthCell } from '../shared/depth-bar.js';
 // single-file Ingest button, beside the batch estimate's readouts, and in the
 // single-file outcome. See shared/ai-run.js for its rules (human model label,
 // `formatUsdHonest` only, no tone colour, disabled-never-hidden with no key).
-import { renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
+import { MODEL_PICKED, renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
 import { readDomainStats } from '../shared/domain-stats.js';
 // v3.99.2 plain-language errors: one sentence a person can act on, and the raw
 // text below it as "Technical detail (for support):", always visible.
@@ -4965,6 +4965,7 @@ function renderQueueOutcomeBanner(job, facts) {
 function queuePausedCopy(job) {
   const copy = pausedReasonCopy(job && job.pausedReason);
   const limit = job && job.consecutiveFailureLimit;
+  if (job && job.pausedReason === 'price') return { title: 'Paused: the price changed', body: 'Files that are done stay done.' }; // the message carries both prices
   if (job && job.pausedReason === 'consecutive_failures' && typeof limit === 'number' && Number.isInteger(limit) && limit > 0) {
     return { title: 'Paused — ' + limit + ' files failed in a row', body: copy.body };
   }
@@ -6095,7 +6096,7 @@ function addTypicalLineHtml() {
   return '<div class="ing-add-typical ing-add-model" id="ing-typical-runline">' +
     '<span>AI model: <span class="ing-add-model-name">' + escapeHtml(label) + '</span></span>' +
     infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
-    '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(typicalCostWords(r)) + '</span>' +
+    '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(typeof r.usdHigh === 'number' && r.free !== true ? 'up to ' + moneyWords(r.usdHigh) + ' an article' : typicalCostWords(r)) + '</span>' +
     ADD_CHANGE_MODEL +
   '</div>';
 }
@@ -6265,7 +6266,10 @@ function installAddTabListeners(el) {
   };
   el.addEventListener('click', click);
   el.addEventListener('toggle', toggle, true);
-  removeAddTabListeners = () => { el.removeEventListener('click', click); el.removeEventListener('toggle', toggle, true); };
+  // v4.24.0: another model was chosen in the list this page opened: its prices are worked out again.
+  const picked = () => { state.typicalRunsOnKey = null; if ((state.selectedFiles || []).length) startQueueSelection(myMountToken); refreshTypicalEstimate(myMountToken); };
+  document.addEventListener(MODEL_PICKED, picked);
+  removeAddTabListeners = () => { document.removeEventListener(MODEL_PICKED, picked); el.removeEventListener('click', click); el.removeEventListener('toggle', toggle, true); };
 }
 
 // ═════════════════════════════════════════════════════════════════════════

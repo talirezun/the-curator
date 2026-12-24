@@ -564,8 +564,9 @@ const movingPresses = ACTIVE_RULES.filter(r => {
 // views/settings.css `.settings-nav-row:active` — the old Settings sidebar's
 // press, removed with the sidebar; the kit's `.cur-sb-row:active` still moves
 // every sidebar row in the app.
-ok(movingPresses.length >= 28,
-  `${movingPresses.length} press rules actually move their element (floor 28) — the tree had TWO, both sub-pixel`);
+// v4.24.0: 28 → 24. The rules of the old model lists left with their controls; the new list's row has its own.
+ok(movingPresses.length >= 24,
+  `${movingPresses.length} press rules actually move their element (floor 24) — the tree had TWO, both sub-pixel`);
 
 /**
  * The listbox trigger is the ONE deliberate exception to "a press moves":

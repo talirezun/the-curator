@@ -383,17 +383,9 @@ section('§6  Container opacity over a disabled control (the compound)');
  * This is pinned BY NAME. The general shape is NOT enforced — see the header.
  */
 const providerRow = RULES.filter(r => /\.provider-row-unavailable\b/.test(r.selector));
-ok(providerRow.length > 0, 'the .provider-row-unavailable rules are still found by the scan');
+// v4.24.0: the row of a provider that could not be used left with the old list. If one comes back, it may not wash its button again.
 const rowOpacity = providerRow.filter(r => valueOf(r.body, 'opacity') !== null);
-ok(rowOpacity.length === 0,
-   '.provider-row-unavailable declares NO opacity' +
-   (rowOpacity.length
-     ? ` — found ${rowOpacity.map(r => `${r.file} → ${valueOf(r.body, 'opacity')}`).join('; ')}` : '') +
-   ' — it CONTAINS a disabled .btn, and a container opacity over a control opacity multiplies. ' +
-   'A container de-emphasises with a colour token, which composites once.');
-ok(providerRow.some(r => /var\(--text-3\)/.test(r.body)),
-   'and it de-emphasises with --text-3 instead, which since v3.25.0 clears the 4.5 AA floor ' +
-   'in both themes — so the row is dimmer AND more legible than the wash it replaces');
+ok(rowOpacity.length === 0, '.provider-row-unavailable, if it ever returns, declares NO opacity: it contains a disabled .btn, and the two multiply');
 
 // ─────────────────────────────────────────────────────────────────────────
 section('§7  Positive controls — every detector is run against a planted failure');

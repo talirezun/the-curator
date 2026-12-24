@@ -384,12 +384,8 @@ const fnBody = (src, name) => {
   return src.slice(i, j + 2);
 };
 const allExplainerText = Object.keys(EXPLAINERS).map((k) => explainerHtml(k)).join('\n');
-// Health: the refusal.
-ok(/const SCAN_LIMIT_REFUSAL = '[^']*does not start when the estimate is over the ceiling/.test(settingsCode),
-  'Health: the refusal sentence exists…');
-ok(/'<p class="settings-block-footnote">' \+ escapeHtml\(SCAN_LIMIT_REFUSAL\) \+ '<\/p>'/.test(fnBody(settingsCode, 'renderHealthLimits')),
-  '…and renderHealthLimits prints it in the block body');
-ok(!/over the ceiling/.test(allExplainerText), '…and no explainer carries it');
+// The spending limit: what it does stands on its one line (v4.24.0).
+ok(/title: 'Search for duplicate pages', meta: 'Stops before it costs more than this'/.test(readFileSync(new URL('../src/public/next/views/settings/ai-tab.js', import.meta.url), 'utf8')), 'the spending limit says that it stops before it costs more, in sight');
 // Default domain: the consequence.
 // Shared Brain token: expiry.
 ok(/const TOKEN_EXPIRY_NOTE = 'When the GitHub token ends, Send and Get updates stop\. Setup › GitHub access shows how long it still works\.'/.test(sharedCode) &&

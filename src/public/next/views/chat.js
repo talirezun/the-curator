@@ -25,7 +25,7 @@
 // icon() below — there is no view-local icon table.
 
 import {
-  registerView, setSidebar, setMain, emptyCard, escapeHtml, icon, openReader, navigate, isCurrentMount,
+  registerView, setSidebar, setMain, emptyCard, escapeHtml, icon, openReader, closeReader, navigate, isCurrentMount,
   reportAsyncMountFailure, isCurrentReader, reportAsyncActionFailure,
   consumeChatScopeRequest, requestSettingsSection, onKeptDataDrop,
 } from '../app.js';
@@ -43,7 +43,7 @@ import { renderViewHeader, renderReadoutGroup } from '../shared/text.js';
 // here" on second-brain) every other top ⓘ in the app now opens with.
 import { explainerHtml } from '../shared/explainer.js';
 import { renderMarkdown } from '../shared/markdown.js';
-import { writeClipboard } from '../shared/copy.js';
+
 import { waitForQuestion } from '../shared/empty-ask.js';
 // v3.72.0 (P2 + P3): the answer renderer — numbered inline citation markers
 // and ONE Sources list under the answer, in the page-type channel. Replaces
@@ -69,10 +69,17 @@ import {
   lengthSegmentedHtml, emptyStateHtml, emptyLedeText, qlineHtml,
 } from './chat/page.js';
 import { migrateStoredChatModel } from '../shared/model-retirement.js';
-import { formatModelSummary, formatDurationMs } from '../shared/model-summary.js';
+import { openModelChooser } from '../shared/model-chooser.js';
+import { readAskModel, takeTryOnce } from '../shared/ask-model.js';
+import { trialHtml, tryNextHtml, askOnce, lastAnswered, secondsWords } from './chat/try-once.js';
+import { isPro, onProChange } from '../shared/pro.js';
+import { showToast } from '../shared/toast.js';
+import { writeClipboard } from '../shared/copy.js';
+import { notice as kitNotice } from '../shared/notice.js';
+import { formatDurationMs } from '../shared/model-summary.js';
 // v3.72.0 (P4): the ONE model-row body, shared by the Model menu and the
 // browse dialog — see the model-row region below.
-import { modelRowBodyHtml, modelMenuFootHtml, providerWord } from '../shared/model-row.js';
+
 import { confirmThen, closeConfirmIfOpen } from '../shared/confirm.js';
 // THE RUN LINE (v3.67.0). One line, the same on every AI action in the app:
 // which model runs it, roughly what it costs, and one door to Providers & keys.
@@ -257,16 +264,6 @@ const LS_PROVIDER = 'curator-chat-model-provider';
 // different value FORMATS must never share one key — that is how a stale value
 // from the other writer gets applied as if it were ours.
 const LS_MODEL = 'curator-next-chat-model';
-// ── THE WORKING SET'S TWO CLIENT-SIDE LISTS ──────────────────────────────
-// Both are JSON arrays of model-id strings, /next-namespaced, and both follow
-// the precedent already set by LS_MODEL / LS_STYLE / theme: per-browser
-// convenience state, never anything the server needs. A corrupt, absent or
-// hand-edited value degrades to an EMPTY list (see `parseIdList`), which
-// degrades the working set to its measured tier — never to an exception and
-// never to a smaller catalogue, because "every model stays reachable" must not
-// depend on localStorage being intact.
-const LS_MODEL_RECENTS = 'curator-next-chat-model-recents';
-const LS_MODEL_STARRED = 'curator-next-chat-model-starred';
 // ── THE PINNED PROJECT, PER DEVICE AND PER DOMAIN (v3.64.0) ──────────────
 //
 // PER DEVICE, NOT PER CONVERSATION, and that is the decision rather than the
@@ -536,8 +533,9 @@ const state = {
   // CONVENIENCE state, exactly like the theme and the sticky model pick: a
   // browser that loses them shows the measured tier and every model is still
   // one click away, so nothing a user can reach depends on them surviving.
-  modelRecents: [],
-  modelStarred: [],
+  askGone: null,   // { id, label, provider, text }: the picked Ask model was taken away, Ask waits for a choice
+  tryNext: null,   // a model that answers the next question beside the person's own ("Try once")
+  trial: null,     // two answers to one question, side by side (views/chat/try-once.js)
   activeProvider: null,   // global active provider (fallback label when modelProvider is null)
   loadError: null,
   convToken: 0,           // guards against out-of-order conversation-list fetches (SAME mount, e.g. two quick conversation clicks)
@@ -819,12 +817,13 @@ function onAskViewClick(e) {
   }
   // fix round R4: the light-tier note's one press opens the model picker (the person chooses; nothing changes by itself)
   if (t.closest('[data-light-pick]')) {
-    // the picker stands in Options: open it first
-    if (!state.optionsOpen) setOptionsOpen(true);
-    const trig = document.querySelector('[data-lb-trigger="chat-model-lb"]');
-    if (trig) { trig.focus({ preventScroll: true }); trig.click(); }
+    openAskChooser({ returnFocusTo: '' });
     return;
   }
+  if (t.closest('[data-try-keep]')) { dropTrial(); renderThreadOnly(myMountToken); return; }
+  if (t.closest('[data-try-use]')) { useTried(); return; }
+  if (t.closest('[data-try-next-off]')) { state.tryNext = null; patchComposerNotice(); patchSendPrice(); return; }
+  if (t.closest('[data-ask-gone]')) { openAskChooser({ returnFocusTo: 'chat-input' }); return; }
   if (t.closest('[data-ask-more]')) {
     const tipBtn = document.getElementById('chat-page-info-btn');
     if (tipBtn && tipBtn.getAttribute('aria-expanded') === 'true') tipBtn.click();
@@ -842,6 +841,7 @@ function onAskViewClick(e) {
 }
 // The age ticker's unsubscribe, held for the teardown (v3.72.0).
 let stopAgeTicker = null;
+let stopPro = null;
 
 /**
  * renderShell, keeping what the person has in hand: the draft in the
@@ -1051,6 +1051,7 @@ registerView('chat', {
     // nothing left to hand off).
     const scopeReq = consumeChatScopeRequest();
     state.askHeld = '';
+    state.tryNext = takeTryOnce(); // "Try once" pressed in Settings: it waits for the next question
     // v4.23.0 (Home): a question handed over starts a new conversation, so the
     // first paint does not show the one that was open.
     if (scopeReq && scopeReq.ask) { state.handedAsk = scopeReq.ask; state.activeConversationId = null; state.thread = []; }
@@ -1236,7 +1237,6 @@ registerView('chat', {
       if (e.key !== 'Escape') return;
       // Save ▾'s menu is a panel: Esc closes it first, focus back on Save.
       if (saveMenu && saveMenu.onKey(e)) return;
-      if (isBrowseDialogOpen()) { e.preventDefault(); closeBrowseDialog(); return; }
       // Options: Esc from inside it closes it, focus back on its button.
       const inOptions = e.target && e.target.closest ? e.target.closest('#chat-options, #chat-options-btn') : null;
       if (state.optionsOpen && inOptions) { e.preventDefault(); setOptionsOpen(false); }
@@ -1248,12 +1248,15 @@ registerView('chat', {
     // `[data-age-at]` once a second and never renders this view. The one
     // repaint it may ask for is the list's own light one, when the LOCAL DAY
     // changes, so a conversation from before midnight leaves "Today".
+    // Pro shows model, length and project in the box, the model and the time under every answer.
+    stopPro = onProChange(() => { if (isCurrentMount(mountToken)) { renderComposerPickers(); renderThreadOnly(mountToken); renderSidebarConversationsOnly(mountToken); } });
     stopAgeTicker = subscribeAgeTicker({
       onDayChange: () => { if (isCurrentMount(mountToken)) renderSidebarConversationsOnly(mountToken); },
     });
 
     return () => {
       if (stopAgeTicker) { stopAgeTicker(); stopAgeTicker = null; }
+      if (typeof stopPro === 'function') { stopPro(); stopPro = null; }
       // Timer hygiene (load-bearing): an armed delay timer that survives
       // this teardown would paint a loader into whatever view comes next.
       if (bootGate) { bootGate.cancel(); bootGate = null; }
@@ -1288,7 +1291,8 @@ registerView('chat', {
       // even for a frame is the detached-orphan shape this repo keeps paying
       // for. Closed explicitly, here, unconditionally.
       closeAllListboxes();
-      closeBrowseDialog();
+      dropTrial();
+      state.tryNext = null;
       state.optionsOpen = false; // Options opens on a press, never on arrival
 
       // Same rule, one level up: the delete confirm is a real overlay on
@@ -1601,9 +1605,8 @@ function applyApiKeys(data) {
   state.offerable = normalizeOfferable(data.offerable, providers);
   // Fix round R3: the planning model per provider (Ask's step 1) and the light answer tier.
   state.planning = data && data.planning && typeof data.planning === 'object' ? data.planning : null;
+  state.goneModels = data && data.goneModels && typeof data.goneModels === 'object' ? data.goneModels : {};
   state.lightModels = data && Array.isArray(data.lightModels) ? data.lightModels.filter((x) => typeof x === 'string') : [];
-  // Fix round R4 (owner decision 2026-12-08): the model RECOMMENDED for Ask per keyed provider — a tag and a note, never a default
-  state.recommendedAsk = data && data.recommendedAsk && typeof data.recommendedAsk === 'object' ? data.recommendedAsk : null;
   {
     const orc = data && data.openrouterCatalogue && typeof data.openrouterCatalogue === 'object'
       ? data.openrouterCatalogue : null;
@@ -1617,11 +1620,6 @@ function applyApiKeys(data) {
   // matches nothing in `buildWorkingSet`'s membership test and contributes no
   // row, and PRUNING it here would silently forget a star the moment a key was
   // temporarily removed — the list survives, the row does not.
-  let rawRecents = null, rawStarred = null;
-  try { rawRecents = localStorage.getItem(LS_MODEL_RECENTS); } catch { /* ignore */ }
-  try { rawStarred = localStorage.getItem(LS_MODEL_STARRED); } catch { /* ignore */ }
-  state.modelRecents = parseIdList(rawRecents, MAX_RECENTS);
-  state.modelStarred = parseIdList(rawStarred, MAX_STARRED);
 
   // While the picker is gated off the model stays pinned null, so nothing
   // downstream (the label, the request body) can name a model the backend
@@ -1635,6 +1633,9 @@ function applyApiKeys(data) {
   savedModel = migrateStoredChatModel(savedModel, data && data.retiredModels);
   const restored = resolveChatModel(savedModel, state.offerable, providers);
   state.chatModel = restored ? restored.entry.id : null;
+  // v4.24.0 (owner, decision 8): the picked model was taken away and nothing the same price or cheaper
+  // follows it. Ask waits for a choice; it never answers with a dearer model by itself.
+  state.askGone = !restored && savedModel ? goneAsk(savedModel, data, providers) : null;
   // A restored model implies its provider — otherwise a saved Anthropic model
   // would be sent alongside a Gemini provider and the two would disagree.
   if (restored) state.modelProvider = restored.provider;
@@ -2133,6 +2134,8 @@ async function sendCurrentMessage() {
   const text = ta.value.trim();
   if (!state.activeDomain) return;
   if (!text) { waitForQuestion(ta); return; }
+  if (goneNow()) { openAskChooser({ returnFocusTo: 'chat-send-btn' }); return; } // the question stays in the box
+  dropTrial();
   // CN-24 (amendment 5): with pages selected on the map the ask reads exactly
   // them — and is sent only from the ONE priced button's state: while the plan
   // for this selection and this instruction is pending, over 200 pages, or
@@ -2193,7 +2196,7 @@ async function sendCurrentMessage() {
   // slot so this turn can only ever clear ITS OWN record (same discipline, and
   // the same reason, as `sendAbort` above), and so an abandoned turn keeps
   // writing into a detached object that nothing paints from.
-  const streamRec = { sse: false, seen: false, reasoning: '', content: '', reasoningView: 'hidden',
+  const streamRec = { sse: false, seen: false, reasoning: '', content: '', reasoningView: isPro() ? 'tail' : 'hidden', // Pro: the thoughts run in sight while one waits
     // plan, then read: true from the `planning` frame to the `plan` frame (step 1 is running)
     planning: false, planned: null,
     // Constellation (CN-7): the map's frame handler for THIS turn — the `read`
@@ -2219,6 +2222,7 @@ async function sendCurrentMessage() {
   // `finally` has cleared it, or if some future code path replaced it, this
   // falls back to the captured local and behaves exactly as it did before.
   const here = () => (sendAbort && sendAbort.controller === controller) ? sendAbort.mountToken : mountToken;
+  let tryAfterAnswer = null; // set only when the answer came
 
   // THE SIDEBAR'S "answering" MARK. Kept in `state` and not read off
   // `sendAbort`, deliberately: `conversationRowHtml` is lifted and executed by
@@ -2430,6 +2434,8 @@ async function sendCurrentMessage() {
     // next answer, not only on a domain switch. Quiet: the picker is patched
     // in place and an open menu is left open.
     refreshProjectsQuietly(domainAtSend, here()).catch(() => {});
+    tryAfterAnswer = state.tryNext;
+    state.tryNext = null;
 
     if (wasNew) {
       // Live-verified bug (found while testing an unrelated fix in this
@@ -2587,6 +2593,7 @@ async function sendCurrentMessage() {
       // is still the user's place (the composer, Send/Stop, or <body>) — an
       // answer landing never takes focus from an open menu or another field.
       returnFocusAtTurnEnd();
+      if (tryAfterAnswer) { patchComposerNotice(); startTrial(tryAfterAnswer); }
     }
   }
 }
@@ -3816,6 +3823,7 @@ function listCtx() {
     emptyExtraHtml: filterAskRowHtml(),
     now: Date.now(),
     tools: listToolsShown(),
+    pro: typeof isPro === 'function' && isPro(),
   };
 }
 
@@ -4959,7 +4967,6 @@ function renderMain(token) {
   // v4.6.0: it lands ON Your AI model (AI model & keys, #stg-model), never
   // the tab Settings last showed — the same door Domain › Add's model-gone
   // notice opens (views/ingest.js).
-  document.getElementById('chat-model-gone-settings')?.addEventListener('click', openModelGoneSettings);
 
   // ONE delegated listener for every citation marker and Sources chip, bound
   // to the thread element this paint just created (renderThreadOnly only
@@ -5148,24 +5155,6 @@ function renderCompileButtonHtml() {
   return saveTriggerHtml({ busy: !!state.compileBusy, pct: state.compilePct || 0, open: !!(saveMenu && saveMenu.isOpen) });
 }
 
-/**
- * How many messages this compile would take as its INPUT.
- *
- * Counted off `state.thread`, which is what is on screen, so the number in the
- * caption is one the reader can verify by counting bubbles. `role: 'compile'`
- * entries are synthetic outcome cards pushed by runCompile (see
- * renderThreadOnly's own branch for them) and are not messages — including them
- * would make a second compile of the same thread claim one more message than
- * the first, with nothing said in between.
- *
- * NOT the sidebar row's server-supplied `messageCount`: that is the same
- * quantity, but it is patched locally by bumpMessageCountForTurn and is
- * therefore a second, drifting copy of a number the thread already holds
- * exactly.
- */
-function compileMessageCount() {
-  return state.thread.filter((m) => m && (m.role === 'user' || m.role === 'assistant')).length;
-}
 
 /**
  * The same input, SPLIT into the two things a reader can actually point at on
@@ -5357,7 +5346,9 @@ function composerPrimaryButtonHtml(busy) {
       attrs: { 'data-send-stop': '', 'aria-keyshortcuts': 'Escape', ...(choosing ? { 'data-planning': '' } : {}) },
       ...(choosing ? { title: PLAN_WORDS.choosing } : {}) });
   }
-  const range = nextAnswerPriceRange();
+  let range = goneNow() ? null : nextAnswerPriceRange(); // gone: the press opens the list, it buys nothing
+  // "Try once" waits for this question: the second model's price is on the same button.
+  if (state.tryNext && Number.isFinite(state.tryNext.usd)) range = { low: range && range.low || 0, high: (range && range.high || 0) + state.tryNext.usd, note: 'Two models answer: your own and ' + state.tryNext.label };
   const paid = range === 'free' ? { usd: 0 }
     : (range && typeof range === 'object' && Number.isFinite(range.low) && Number.isFinite(range.high) ? { low: range.low, high: range.high, exact: true } : null);
   const known = Array.isArray(state.availableProviders) && state.availableProviders.length > 0 && !!nextAnswerModel().id;
@@ -5368,7 +5359,7 @@ function composerPrimaryButtonHtml(busy) {
   try {
     if (paid) return button({ kind: 'primary', size: 'md', label: 'Ask', paid, id: 'chat-send-btn', attrs, ...(twoCalls ? { title: range.note } : {}) });
   } catch { /* an unreadable price is said in words below */ }
-  return button({ kind: 'primary', size: 'md', label: known ? 'Ask · price not published' : 'Ask', id: 'chat-send-btn', attrs });
+  return button({ kind: 'primary', size: 'md', label: known && !goneNow() ? 'Ask · price not published' : 'Ask', id: 'chat-send-btn', attrs });
 }
 
 /** While step 1 runs (frames `planning` → `plan`) the Stop button carries the state in place. */
@@ -5420,48 +5411,9 @@ function renderComposerHtml(active) {
   const placeholder = !active ? 'Ask this domain…'
     : (state.activeConversationId ? 'Ask a follow-up in ' + domName + '…' : 'Ask ' + domName + '…');
 
-  // ── WOULD THE NEXT SEND ASK FOR A MODEL THAT IS NOT THERE? ─────────────
-  // Two arms, and they are the two ways a turn resolves a model:
-  //   · NOTHING PICKED — the request names no model, the backend resolves the
-  //     active provider's default, and that default IS the build model, so the
-  //     verdict applies.
-  //   · A MODEL PICKED — it applies only if the pick IS that model. The wire
-  //     carries a verdict about ONE id and no others; claiming anything about a
-  //     different pick would assert a check that never ran.
-  //
-  // `=== true` is the gate, so UNKNOWN (null) and NOT-MISSING (false) both
-  // render nothing. The asymmetry is deliberate: a missed notice costs a
-  // fallback the user can already see in the answer's own model label, and a
-  // false one sends them off to change a model that is fine.
-  const chatDefaultGone = state.buildLiveMissing === true
-    && typeof state.buildModelId === 'string' && state.buildModelId !== ''
-    && (!state.chatModel || state.chatModel === state.buildModelId);
-
-  // ONE LINE, above the field, never a dialog and never a fold. It is a fact
-  // about what the next Send will do, so it belongs where Send is — and the
-  // route out is one click, because "go and find it in Settings" is how a
-  // notice becomes something people learn to ignore.
-  const noticeHtml = chatDefaultGone
-    ? '<div class="chat-composer-notice" role="status">' +
-        icon('alertTriangle', 13) +
-        // `<code>` WITHOUT the `mono` utility class, and the code face comes
-        // from `.chat-composer-notice code` in chat.css instead. Not an evasion
-        // of scripts/test-next-views-kit.js's budget — that guard's subject is
-        // PROSE in the monospace face, and a model id is the opposite of prose
-        // — but the budget is an exact allow-list BY CLASS NAME in a file this
-        // change does not own, so the face is taken from the component rule the
-        // way `.provider-fallback-headline code` already takes it in
-        // settings.css. Same rendering, one owner.
-        '<span><code>' + escapeHtml(state.buildModelId) + '</code> is no longer offered by its ' +
-        'provider. Ask falls back rather than failing, and every answer names the model that ' +
-        'actually ran.</span>' +
-        button({ kind: 'secondary', size: 'sm', label: 'Open Settings', id: 'chat-model-gone-settings' }) +
-      '</div>'
-    : '';
-
   return (
     '<div class="chat-composer-wrap">' +
-      noticeHtml +
+      '<div id="chat-composer-notice">' + composerNoticeHtml() + '</div>' +
       '<div class="chat-composer" id="chat-composer">' +
         // `state.sending` is read here, not passed in, because a full repaint
         // can happen MID-TURN (selectConversation, switchDomain and
@@ -6596,190 +6548,6 @@ function resolveChatModel(modelId, offerable, availableProviders, preferProvider
   return null;
 }
 
-// ── THE WORKING SET ───────────────────────────────────────────────────────
-//
-// ── THE PROBLEM, MEASURED ────────────────────────────────────────────────
-// A synced OpenRouter catalogue puts ~194 rows in this menu beside the 19 the
-// project hand-measured. The two built-in provider groups are 7 rows each and
-// sit above a scroll of two hundred — so the models we actually know something
-// about are the hardest ones in the list to reach.
-//
-// ── WHAT THIS IS NOT ─────────────────────────────────────────────────────
-// It is NOT a shortlist of "good" models, and there is deliberately no
-// capability ranking, no fast/smart/cheap character label, and no "recommended"
-// tier anywhere in this file. v3.16.0 measured why: `z-ai/glm-4.7` passes every
-// structural filter, is FAST, and returned 0 usable outlines in 9 runs;
-// `minimax/minimax-m3` failed 9/9 while its own FREE sibling passed 8/9. Price,
-// size, recency and vendor all pointed the wrong way. We hold capability data
-// for 19 of 213 ids. A ranking built from anything else would be a confident
-// lie on a spending surface.
-//
-// ── WHAT IT IS ───────────────────────────────────────────────────────────
-// A set assembled from four facts, none of which is a judgement about a model:
-//
-//   1. THE CURRENT SELECTION. Always present, even if it is in no other tier —
-//      a picker that cannot show you what is selected is broken.
-//   2. STARRED. The user said so.
-//   3. RECENT. The user did so.
-//   4. MEASURED (`measuredBy` — 'curator' or 'user'). A fact about OUR testing,
-//      not about the model: 'curator' means this project ran it against the real
-//      ingest prompt, 'user' means this installation probed it on its own pages.
-//      `null` means UNMEASURED, never BAD — and an unmeasured model is one click
-//      away, never removed.
-//
-// ── AND IT ONLY EXISTS WHEN IT SAVES ANYTHING ────────────────────────────
-// Below `WORKING_SET_COLLAPSE_ABOVE` the whole catalogue is shown, so a user
-// with only the built-in providers (7, 14 or 19 rows) sees every model at once
-// and never meets a "browse all" affordance that leads to the list they are
-// already looking at. The collapse is a consequence of a 200-row catalogue,
-// not a permanent gate on the product.
-const WORKING_SET_COLLAPSE_ABOVE = 24;
-// Recents are capped; the measured tier deliberately is NOT. The measured tier
-// is small, fixed and stable, and truncating it would mean hiding one of the
-// few models we can say anything grounded about. Recents are a rolling window
-// by nature — an eighth one displaces the first.
-const MAX_RECENTS = 6;
-// A generous cap on an explicit user list, present only so a corrupted or
-// adversarially-large stored value cannot make this menu unbounded.
-const MAX_STARRED = 40;
-
-/**
- * A stored id list, defensively. Returns a plain array of unique, non-empty
- * strings, capped — or `[]` for anything else at all.
- *
- * EVERY failure mode lands on `[]`: absent key, localStorage throwing (private
- * mode, blocked site data), invalid JSON, an object where an array was stored,
- * an array of numbers, a hand-edited file. `[]` degrades the working set to its
- * measured tier, which is the safe direction — the alternative is a picker that
- * throws while rendering the composer.
- *
- * NOTHING HERE INDEXES AN OBJECT BY A STORED STRING, which is what keeps
- * `__proto__` and `constructor` inert: ids only ever reach `Array.includes`,
- * `Set.has` and `resolveChatModel`'s `===` walk over catalogue entries. A stored
- * `"__proto__"` is simply an id no catalogue entry has, so it resolves to
- * nothing and is dropped by `buildWorkingSet`'s own membership test.
- */
-function parseIdList(raw, cap) {
-  let parsed = null;
-  try { parsed = JSON.parse(String(raw == null ? '' : raw)); } catch { return []; }
-  if (!Array.isArray(parsed)) return [];
-  const out = [];
-  const seen = new Set();
-  for (const v of parsed) {
-    if (typeof v !== 'string' || !v) continue;
-    if (seen.has(v)) continue;
-    seen.add(v);
-    out.push(v);
-    if (out.length >= cap) break;
-  }
-  return out;
-}
-
-/** Move `id` to the front of a recents list, capped. Pure — returns a new array. */
-function pushRecent(list, id, cap) {
-  if (typeof id !== 'string' || !id) return Array.isArray(list) ? list.slice(0, cap) : [];
-  const rest = (Array.isArray(list) ? list : []).filter(v => typeof v === 'string' && v && v !== id);
-  return [id, ...rest].slice(0, cap);
-}
-
-/** Add or remove `id`. Pure — returns a new array. */
-function toggleStar(list, id, cap) {
-  const cur = Array.isArray(list) ? list.filter(v => typeof v === 'string' && v) : [];
-  if (typeof id !== 'string' || !id) return cur.slice(0, cap);
-  if (cur.includes(id)) return cur.filter(v => v !== id);
-  return [id, ...cur].slice(0, cap);
-}
-
-/**
- * The working set, in CATALOGUE ORDER.
- *
- * ORDER IS THE CATALOGUE'S, NOT THE RECENCY LIST'S, and that is deliberate: a
- * menu whose rows move every time you use it is a menu you have to re-read every
- * time you open it. Membership changes with use; position does not. Each row
- * carries `reasons` so the row can say WHY it is here without the list
- * re-sorting itself around that.
- *
- * @returns {{rows: Array, collapsed: boolean, total: number}}
- *   `collapsed: false` means the caller should render every entry — either the
- *   catalogue is small enough to show whole, or the working set would not
- *   actually be smaller (a fresh install where every model is measured), in
- *   which case offering "browse all" would lead to the list already on screen.
- */
-function buildWorkingSet(all, opts) {
-  const entries = Array.isArray(all) ? all : [];
-  const o = opts || {};
-  const recents = new Set(Array.isArray(o.recents) ? o.recents : []);
-  const starred = new Set(Array.isArray(o.starred) ? o.starred : []);
-  const selectedId = typeof o.selectedId === 'string' && o.selectedId ? o.selectedId : null;
-  const total = entries.length;
-
-  const rows = [];
-  for (const row of entries) {
-    const id = row && row.entry ? row.entry.id : null;
-    if (!id) continue;
-    const reasons = [];
-    if (selectedId && id === selectedId) reasons.push('selected');
-    if (starred.has(id)) reasons.push('starred');
-    if (recents.has(id)) reasons.push('recent');
-    const by = row.entry.measuredBy;
-    if (by === 'curator' || by === 'user') reasons.push('measured');
-    if (reasons.length) rows.push({ ...row, reasons });
-  }
-
-  // Two independent reasons NOT to collapse, and each has to hold on its own:
-  //   • the catalogue is small enough to read whole; or
-  //   • the working set is not actually smaller than it, so the fold would buy
-  //     the user nothing and cost them a click.
-  //
-  // ── THE EMPTY WORKING SET USED TO LAND HERE, AND THAT WAS INVERTED ──────
-  // A third clause read `|| rows.length === 0`, on the reasoning that with no
-  // fact to select on, showing everything is the only honest answer. It is the
-  // honest answer at 7 models. At 211 it puts the WHOLE CATALOGUE into a
-  // composer dropdown — the one case the collapse exists for — and it is
-  // reachable without anything being broken: a backend too old to send
-  // `measuredBy`, on a fresh browser profile with no stars and no recents,
-  // before the first message is sent. The fail-safe direction is the other
-  // one: an empty working set with a large catalogue collapses to nothing but
-  // the "Browse all N models…" row, which leads somewhere that can actually
-  // handle 211 rows (search, filters, a scroll container that is not a menu).
-  // Nothing is hidden — the browse dialog holds every model — and the size
-  // gate above still shows a small catalogue whole.
-  if (total <= WORKING_SET_COLLAPSE_ABOVE || rows.length >= total) {
-    return { rows: entries.map(r => ({ ...r, reasons: [] })), collapsed: false, total };
-  }
-  return { rows, collapsed: true, total };
-}
-
-/**
- * Filter the whole catalogue for the browse dialog.
- *
- * THREE PREDICATES, AND ALL THREE ARE FACTS THE PROVIDER TOLD US: a substring
- * of the id or label, the provider that serves it, and whether it bills nothing
- * (`entry.free === true` — llm.js's own flag, never a ":free" id substring,
- * which its docblock records is not a safe membership test).
- *
- * THERE IS DELIBERATELY NO CAPABILITY OR SPEED FILTER. We hold latency for 6 of
- * 213 ids and quality data for none of the fetched ones, so such a filter would
- * either hide almost everything or sort on a proxy this project has measured to
- * be wrong. Price is displayed on every row and is never a filter for the same
- * reason v3.16.0 refused to make it a gate: it is the USER'S trade-off to make.
- */
-function filterCatalogue(all, opts) {
-  const entries = Array.isArray(all) ? all : [];
-  const o = opts || {};
-  const q = typeof o.q === 'string' ? o.q.trim().toLowerCase() : '';
-  const provider = typeof o.provider === 'string' && o.provider ? o.provider : null;
-  const freeOnly = o.freeOnly === true;
-  return entries.filter(row => {
-    if (!row || !row.entry) return false;
-    if (provider && row.provider !== provider) return false;
-    if (freeOnly && row.entry.free !== true) return false;
-    if (!q) return true;
-    const id = String(row.entry.id || '').toLowerCase();
-    const label = String(row.entry.label || '').toLowerCase();
-    return id.includes(q) || label.includes(q);
-  });
-}
 
 /**
  * The friendly display name for a model id, resolved against the live
@@ -7516,127 +7284,6 @@ function answerMetaHtml(m, ctx, index) {
 // Chat F4). They stay in Settings, where the decision is an ingest one. The
 // browse dialog keeps the reason, labelled "For building the wiki:".
 
-/**
- * Whether `provider`/`entry` is the model a question uses when nothing is
- * picked: the BUILD model (a model-less chat turn is answered by it — see
- * chatModelOnScreen). Matched on provider AND id, because two providers may
- * list one id and "default" must name exactly one row.
- */
-function isChatDefaultRow(provider, entry) {
-  if (!entry || typeof state.buildModelId !== 'string' || !state.buildModelId) return false;
-  if (entry.id !== state.buildModelId) return false;
-  const bp = typeof state.buildProvider === 'string' && state.buildProvider ? state.buildProvider : null;
-  return bp ? provider === bp : true;
-}
-
-/** Fix round R4: is this row the provider's model recommended for Ask (GET api-keys `recommendedAsk`)? */
-function isRecommendedAskRow(provider, entry) {
-  const r = state.recommendedAsk;
-  return !!(entry && r && typeof r === 'object' && typeof r[provider] === 'string' && r[provider] === entry.id);
-}
-/** The label of the model recommended for Ask on `provider` (the answer's own provider), from the offer list; '' when none. */
-function recommendedAskLabel(provider, model) {
-  const r = state.recommendedAsk;
-  // the answer's own provider; an answer that does not record it: the provider whose offer holds its model
-  const holds = (q) => state.offerable && Array.isArray(state.offerable[q]) && state.offerable[q].some((x) => x && x.id === model);
-  const p = typeof provider === 'string' && provider ? provider
-    : (['gemini', 'anthropic', 'openrouter'].find((q) => typeof model === 'string' && holds(q)) || null);
-  const id = r && p && typeof r[p] === 'string' ? r[p] : '';
-  if (!id) return '';
-  const list = state.offerable && Array.isArray(state.offerable[p]) ? state.offerable[p] : [];
-  const e = list.find((x) => x && x.id === id);
-  return e ? (e.label || e.id) : '';
-}
-
-/** The menu row's body — model-row.js, told which row is the default and which is recommended for Ask. */
-function renderModelRowBodyHtml(provider, entry, opts) {
-  const o = opts || {};
-  return modelRowBodyHtml(provider, entry, {
-    surface: o.surface === 'browse' ? 'browse' : 'menu',
-    isDefault: isChatDefaultRow(provider, entry),
-    isRecommended: isRecommendedAskRow(provider, entry),
-    summary: o.surface === 'browse' ? formatModelSummary(entry, { compact: true }) : '',
-  });
-}
-
-/**
- * The BROWSE DIALOG's wrapper around the same body: a plain `<button>` (the
- * dialog is a search-results list, not a listbox — each row also carries a
- * star, and a listbox option containing a second control is the
- * v3.0.1-beta.18 hazard). `aria-current`, valid outside a listbox, names the
- * model in use.
- */
-function renderModelOptionHtml(provider, entry, selectedId, opts) {
-  const isActive = entry.id === selectedId;
-  return (
-    '<button type="button" class="mr-pick chat-browse-pick' + (isActive ? ' is-active' : '') +
-      '"' + (isActive ? ' aria-current="true"' : '') +
-      ' data-model-id="' + escapeHtml(entry.id) + '" data-model-provider="' + escapeHtml(provider) + '">' +
-      renderModelRowBodyHtml(provider, entry, Object.assign({}, opts || {}, { surface: 'browse' })) +
-      // Amendment 6 (§3, the money gap): in Ask again a press SENDS, so each
-      // row says what one answer on that model costs BEFORE anything is
-      // spent — the same per-answer estimate the Ask button carries.
-      (opts && typeof opts.perAnswer === 'function'
-        ? '<span class="chat-browse-answer-price" data-reask-price data-never-pro>' + escapeHtml(opts.perAnswer(provider, entry)) + '</span>'
-        : '') +
-    '</button>'
-  );
-}
-
-/**
- * Ask again's per-answer price for one model row: "≈ $0.001–$0.009 an
- * answer" — typicalAnswerRange over the app's tier-aware pricer
- * (messageCostUsd), the estimate the composer's Ask button carries; "free";
- * or "price not published", never "$0".
- */
-function reaskRowPriceText(provider, entry) {
-  const range = typicalAnswerRange(entry, (usage) => messageCostUsd({ model: entry.id, usage },
-    { offerable: state.offerable, availableProviders: state.availableProviders }),
-  { planned: (state.domains || []).some((x) => x && x.slug === state.activeDomain && x.planned === true), provider, ...(typeof planPricingFor === 'function' ? planPricingFor(provider) : {}) });
-  if (range === 'free') return 'free';
-  if (!range || typeof range !== 'object') return 'price not published';
-  try { return costText({ low: range.low, high: range.high, exact: true }) + ' an answer'; } catch { return 'price not published'; }
-}
-
-/**
- * The BROWSE DIALOG's list: one group per KEYED provider, each cheapest-first
- * as the server ordered it. Takes the already-filtered flat row list, so the
- * headings and the rows cannot disagree about what is on screen. '' when
- * nothing is pickable, so the caller can say "no model matches".
- */
-function renderModelMenuHtml(rowList, selectedId, opts) {
-  const list = Array.isArray(rowList) ? rowList : [];
-  const o = opts || {};
-  const starred = o.starred instanceof Set ? o.starred : new Set(Array.isArray(o.starred) ? o.starred : []);
-  let html = '';
-  let rows = 0;
-  let lastProvider = null;
-  for (const row of list) {
-    if (!row || !row.entry) continue;
-    if (row.provider !== lastProvider) {
-      // An `<li role="presentation">`: valid inside the `<ul>`, and a heading
-      // to a screen reader rather than one more model in the count.
-      html += '<li class="mr-group" role="presentation">' + escapeHtml(providerWord(row.provider)) + '</li>';
-      lastProvider = row.provider;
-    }
-    const isStarred = starred.has(row.entry.id);
-    html += '<li class="chat-browse-row">' +
-      renderModelOptionHtml(row.provider, row.entry, selectedId, o.perAnswer ? { perAnswer: o.perAnswer } : undefined) +
-      // THE STAR IS A SIBLING, NOT A CHILD (the v3.13.0 pattern): no control
-      // inside a control, so there is no propagation to suppress and none to
-      // forget. `aria-pressed` makes it a toggle; the label names the model.
-      '<button type="button" class="mr-star' + (isStarred ? ' is-on' : '') + '"' +
-        ' data-star-id="' + escapeHtml(row.entry.id) + '"' +
-        ' aria-pressed="' + (isStarred ? 'true' : 'false') + '"' +
-        ' title="' + (isStarred ? 'Starred — listed first in the Model menu' : 'Star: list this first in the Model menu') + '"' +
-        ' aria-label="' + (isStarred ? 'Unstar ' : 'Star ') + escapeHtml(row.entry.label || row.entry.id) + '">' +
-        icon('star', 13) +
-      '</button>' +
-    '</li>';
-    rows++;
-  }
-  return rows ? '<ul class="chat-browse-ul">' + html + '</ul>' : '';
-}
 
 // ── THE COMPOSER'S TWO PICKERS, ON THE SHARED LISTBOX ─────────────────────
 //
@@ -7659,185 +7306,6 @@ function renderModelMenuHtml(rowList, selectedId, opts) {
 // (behaviour), so the two cannot describe different controls. Cleared before
 // every render, so a branch that emits no picker leaves nothing to mount.
 const pendingListboxes = [];
-
-// The value of the one ACTION row (see `action` in shared/listbox.js). Chosen
-// to be un-typeable as a model id, and never sent anywhere: `commit()` refuses
-// to make an action row the control's value, and `resolveChatModel` would
-// refuse it anyway since no catalogue entry carries it.
-const BROWSE_MODEL_VALUE = ' browse-all';
-
-// ── AN OPTION VALUE NAMES A ROW, NOT A MODEL ID ───────────────────────────
-// `offerable` is keyed by provider, so the same model id can legitimately
-// appear under two of them. The listbox resolves a commit BY VALUE, so a bare
-// id would make two rows share one value: click the second, get the first —
-// a row badged one vendor selecting another vendor's model, and printing the
-// wrong price on the surface whose entire job is naming what will answer.
-//
-// `<provider>|<id>` is unambiguous because it is split at the FIRST separator
-// and the left half is then re-validated against the live provider list, so
-// even an id that itself contained a `|` could not forge a provider. Kept
-// human-readable rather than a control character: it lands in a DOM attribute
-// that a person may well be reading in devtools.
-//
-// The SENTINEL carries no separator and is checked first, so it can never be
-// mistaken for a qualified value — and no provider name can produce it.
-const MODEL_VALUE_SEP = '|';
-
-function modelOptionValue(provider, id) {
-  return String(provider) + MODEL_VALUE_SEP + String(id);
-}
-
-/**
- * Split a qualified option value. Returns `{ provider, id }`, or null for
- * anything that is not one — the sentinel, an empty string, a bare id left over
- * from a stale render. Null is the caller's cue to do nothing, never to guess.
- */
-function parseModelOptionValue(value) {
-  if (typeof value !== 'string') return null;
-  const at = value.indexOf(MODEL_VALUE_SEP);
-  if (at <= 0 || at === value.length - 1) return null;
-  return { provider: value.slice(0, at), id: value.slice(at + 1) };
-}
-
-/**
- * ONE cfg builder for the model picker - the ingest.js `domainListboxCfg`
- * precedent. Called by the render half and the mount half with its output used
- * for both, so an inline second literal cannot drift from it.
- */
-function modelListboxCfg() {
-  const all = offerableEntries(state.offerable, state.availableProviders);
-  const ws = buildWorkingSet(all, {
-    recents: state.modelRecents,
-    starred: state.modelStarred,
-    selectedId: state.chatModel,
-  });
-  const starred = new Set(Array.isArray(state.modelStarred) ? state.modelStarred : []);
-  const recent = new Set(Array.isArray(state.modelRecents) ? state.modelRecents : []);
-
-  // ── GROUPS: STARRED, RECENT, THEN BY PROVIDER (DESIGN.md §6) ────────────
-  // Read from the stored lists directly, not from `row.reasons`: below the
-  // collapse threshold `buildWorkingSet` returns every row with NO reasons,
-  // and a star must still lead the menu there. Each row lands in exactly ONE
-  // group (starred beats recent beats provider), because the listbox resolves
-  // a commit by value and one value may appear once. Within a group the
-  // catalogue's own order (cheapest first) is kept — a stable sort on the
-  // group rank only.
-  const ranked = ws.rows.map((row, i) => ({
-    row,
-    i,
-    g: starred.has(row.entry.id) ? { rank: 0, name: 'Starred' }
-      : recent.has(row.entry.id) ? { rank: 1, name: 'Recent' }
-        : { rank: 2, name: providerWord(row.provider) },
-  })).sort((a, b) => (a.g.rank - b.g.rank) || (a.i - b.i));
-
-  const options = ranked.map(({ row, g }) => ({
-    // PROVIDER-QUALIFIED — see modelOptionValue. Two rows can never share one
-    // value, so the listbox's resolve-by-value cannot cross providers.
-    value: modelOptionValue(row.provider, row.entry.id),
-    label: row.entry.label || row.entry.id,
-    group: g.name,
-    // Type-ahead reaches the ID as well as the label, so "deepseek" and "opus"
-    // both land somewhere. The listbox tries a prefix match first and falls back
-    // to a substring, so the label still wins for a leading match.
-    typeahead: (row.entry.label || '') + ' ' + row.entry.id,
-    html: renderModelRowBodyHtml(row.provider, row.entry),
-  }));
-
-  // ── THE ESCAPE HATCH IS ALWAYS PRESENT, AND THAT REVERSES A REFUSAL ──────
-  // It used to be gated on `ws.collapsed`, on the reasoning that a user looking
-  // at every model they have should not be offered a button that opens the list
-  // already in front of them. That reasoning assumed the dialog is the same
-  // list, and it is not: the dialog carries a SEARCH field, a provider filter,
-  // a free-only filter and the STAR control, none of which exist in this menu
-  // and all of which are the reason someone opens it. Starring in particular is
-  // reachable nowhere else, so on a 7-model install the working set could never
-  // be built at all — the affordance was missing from exactly the configuration
-  // that needed it to get started.
-  //
-  // It also removes a conditional the collapse rule could get wrong: with the
-  // empty-working-set clause fixed above, a large catalogue with nothing to
-  // select on now collapses to rows: [] — and an action row that was gated on
-  // anything at all could have left that menu completely empty, which reads as
-  // "you have no models". The row is unconditional, so that state is
-  // inexpressible.
-  options.push({
-    value: BROWSE_MODEL_VALUE,
-    label: 'Browse all ' + ws.total + ' models',
-    action: true,
-    html: '<span class="mr-browse">' + icon('search', 13) +
-      '<span>Browse all ' + ws.total + ' models…</span>' +
-      '<span class="mr-browse-sub">search, filter, star</span></span>',
-  });
-
-  // ── NO `|| 'gemini'` TERMINAL FALLBACK ───────────────────────────────────
-  // This chain used to end in the literal 'gemini', so with NOTHING resolved -
-  // no selection, no active provider, no keyed provider at all - the composer
-  // confidently rendered "Gemini default" to a user who may have no Gemini key.
-  // Naming a specific vendor as a stand-in for "we do not know" is a small lie
-  // on a surface whose entire job is saying which model answers.
-  const shownProvider = state.modelProvider || state.activeProvider || state.availableProviders[0] || null;
-  const shownLabel = (shownProvider && providerWord(shownProvider)) || null;
-
-  return {
-    id: 'chat-model-lb',
-    options,
-    // The SELECTED value must be qualified the same way the rows are, or the
-    // check mark and the open-on-selection scroll both land on nothing.
-    // `state.chatModel` and `state.modelProvider` are written together by
-    // selectChatModel and by the boot restore, so they cannot disagree.
-    value: state.chatModel ? modelOptionValue(state.modelProvider, state.chatModel) : null,
-    // The ONLY value in this control that `action: true` is honoured on — see
-    // normaliseOptions in shared/listbox.js. Marking a MODEL row as an action
-    // is inert, which is what stops "selecting a model" silently becoming
-    // "running a handler and keeping the old model".
-    actionValues: [BROWSE_MODEL_VALUE],
-    // Reached only when `value` names no option - i.e. no model is pinned, or
-    // the pinned one is outside the working set (impossible: `buildWorkingSet`
-    // always includes the selection). "<Provider> default" only where the
-    // provider can be named; a bare "Default" claims only what is known.
-    placeholder: shownLabel ? shownLabel + ' default' : 'Default',
-    // The choice is remembered PER BROWSER (localStorage), across chats, and
-    // applies to the next question; the model that actually answered is on
-    // each answer (DESIGN.md M-d). "for this chat" claimed a per-conversation
-    // memory that does not exist.
-    ariaLabel: 'Model for your next question',
-    // ── THE FULL NAME, RECOVERABLE ON HOVER ──────────────────────────────
-    // The trigger sits in a composer row beside Send and truncates, and an
-    // OpenRouter label routinely runs past it (`Mistral Medium 3.1` under a
-    // vendor prefix, `moonshotai/kimi-k2-0905`). Without this the only way to
-    // read what is about to answer is to open the menu. It names BOTH halves —
-    // the label a person recognises and the id the bill is written against —
-    // because the truncated half is not always the same one.
-    title: (() => {
-      const cur = ws.rows.find((r) => r.entry && r.entry.id === state.chatModel);
-      if (!cur) return shownLabel ? shownLabel + ' default' : 'Default';
-      const nm = cur.entry.label || cur.entry.id;
-      return nm === cur.entry.id ? nm : nm + ' — ' + cur.entry.id;
-    })(),
-    triggerClass: 'lb-sm chat-lb',
-    // Names the pill's ROOT so the composer row can let the model name give
-    // way (ellipsis, full name in `title`) before the row wraps — chat.css.
-    rootClass: 'chat-model-lb-root',
-    menuClass: 'lb-rich mr-menu',
-    prefer: 'up',
-    minWidth: 360,
-    // ── ONE FOOT LINE: THE UNIT, WHERE THE CHOICE LIVES, THE SYNC DAY ─────
-    // The unit is said once here so no row repeats it. The sync day is the
-    // OpenRouter catalogue's OWN stamp from /api/config/api-keys, shown only
-    // when OpenRouter is keyed and the server sent one — Gemini and Anthropic
-    // prices ship with the app and carry no date on the wire, so none is
-    // claimed for them.
-    footHtml: modelMenuFootHtml({
-      syncedAt: state.availableProviders.includes('openrouter') ? state.orCatalogueSyncedAt : null,
-    }),
-    onChange: (value) => {
-      if (value === BROWSE_MODEL_VALUE) { openBrowseDialog({ mode: 'pick' }); return; }
-      const parsed = parseModelOptionValue(value);
-      if (!parsed) return;   // not a row this control emitted — do nothing
-      selectChatModel(parsed.id, parsed.provider);
-    },
-  };
-}
 
 
 function wireComposer() {
@@ -7876,12 +7344,120 @@ function wireComposerPrimaryButton() {
   });
 }
 
-function renderModelDropdownHtml() {
-  const cfg = modelListboxCfg();
-  pendingListboxes.push(cfg);
-  return renderListboxHtml(cfg);
+
+/** The model's button in Options (Pro: in the box): the name of the model that answers. */
+function modelButtonHtml() {
+  const n = nextAnswerModel();
+  return button({ kind: 'secondary', size: 'sm', label: (goneNow() ? 'Choose a model' : n.label || 'Choose a model'), id: 'chat-model-btn', attrs: { 'aria-haspopup': 'dialog', 'aria-label': 'Model for Ask: ' + (n.label || 'none') + '. Change' } });
 }
 
+/** THE list of models, the same one as in Settings and on Add (shared/model-chooser.js). */
+function openAskChooser(o) {
+  const x = o || {};
+  const next = nextAnswerModel();
+  openModelChooser({ app: { openReader, closeReader, isCurrentReader, navigate }, job: 'ask', token: myMountToken, domain: state.activeDomain || undefined, returnFocusTo: x.returnFocusTo || 'chat-input', again: x.again === true,
+    ask: state.askGone ? { provider: state.askGone.provider, id: state.askGone.id } : (state.chatModel ? { provider: state.modelProvider, id: state.chatModel } : null),
+    onPick: async (row) => {
+      if (row.auto) { // back to the model that builds: nothing of its own is kept
+        state.chatModel = null; state.modelProvider = null; state.askGone = null;
+        renderComposerPickers(); patchComposerNotice();
+        return;
+      }
+      // The server may offer a model this page has not heard of yet (its list was read again meanwhile).
+      if (!resolveChatModel(row.id, state.offerable, state.availableProviders, row.provider)) {
+        const data = await fetch('/api/config/api-keys').then((r) => r.json()).catch(() => null);
+        if (data && data.offerable) applyApiKeys(withDatedPrices(data));
+      }
+      if (x.again) {
+        const once = snapshotChatModel();
+        if (selectChatModel(row.id, row.provider)) reaskMessage(x.messageIndex, x.question, () => restoreChatModel(once));
+        return;
+      }
+      if (selectChatModel(row.id, row.provider)) { patchComposerNotice(); showToast({ key: 'ask-model', tone: 'success', title: row.label + ' answers in Ask', lines: [row.price + ' an answer' + (next.label && next.label !== row.label ? ' · before: ' + next.label : '')] }); }
+    },
+    onTry: tryOnce });
+}
+
+/** The Ask model that is gone, or null: the person's own pick, else the model that builds. */
+function goneNow() {
+  if (state.askGone) return state.askGone;
+  return !state.chatModel && state.buildLiveMissing === true && state.buildModelId ? { id: state.buildModelId, provider: state.buildProvider, label: (state.goneModels && state.goneModels[state.buildModelId] && state.goneModels[state.buildModelId].label) || modelDisplayLabel(state.buildModelId, state.offerable, state.availableProviders) } : null;
+}
+/** A kept pick nothing here offers any more. Unknown (its list was not read yet, no key) is not gone. */
+function goneAsk(id, data, providers) {
+  const pick = readAskModel();
+  const provider = pick && pick.id === id ? pick.provider : null;
+  if (!provider || !providers.includes(provider)) return null;
+  const known = data && data.goneModels && Object.hasOwn(data.goneModels, id) ? data.goneModels[id] : null;
+  if (!known && !(provider === 'openrouter' && data.openrouterCatalogue && data.openrouterCatalogue.loaded === true)) return null;
+  return { id, provider, label: known ? known.label : id.split('/').pop() };
+}
+function composerNoticeHtml() {
+  const g = goneNow();
+  if (g) {
+    return kitNotice({ tone: 'attention', title: g.label + ' is gone. Ask has stopped, nothing was spent.', line: 'It is not offered any more. Choose another one; your question stays here.',
+      actions: [{ label: 'Choose a model', attrs: { 'data-ask-gone': '1' } }] });
+  }
+  return tryNextHtml(state.tryNext, nextAnswerModel().label);
+}
+function patchComposerNotice() {
+  const el = document.getElementById('chat-composer-notice');
+  if (el) { const h = composerNoticeHtml(); if (el.innerHTML !== h) el.innerHTML = h; }
+}
+
+// ── Try once (views/chat/try-once.js) ────────────────────────────────────────
+let trialAbort = null;
+function dropTrial() {
+  if (trialAbort) { trialAbort.abort(); trialAbort = null; }
+  state.trial = null;
+}
+function renderTriedAnswer(m) {
+  const at = state.trial && state.trial.reply === m ? -2 : -1; // not a turn of the thread: a number below zero, for its citations only
+  const r = renderAnswer(m.content || '', { titles: m.citationTitles || null, citations: Array.isArray(m.citations) ? m.citations : [],
+    pages: Array.isArray(m.citedPages) ? m.citedPages : undefined, read: Array.isArray(m.readPaths) ? m.readPaths : undefined, via: m.citedVia || undefined });
+  answerSources.set(at, r.sources);
+  const d = (state.domains || []).find((x) => x && x.slug === state.activeDomain);
+  return '<div class="chat-msg-assistant mdl-try-body" data-msg-index="' + at + '" tabindex="0" role="group" aria-label="The answer"><div class="chat-answer">' + withCiteClass(r.html, d ? identitySlotClass(d.identitySlot) : '') + '</div></div>';
+}
+/** "Try once": the last question again beside its answer, or the next one when there is none yet. */
+function tryOnce(row) {
+  if (!row || state.sending) return;
+  const typed = (document.getElementById('chat-input')?.value || '').trim();
+  if (!typed && lastAnswered(state.thread)) { startTrial(row); return; }
+  state.tryNext = row;
+  patchComposerNotice();
+  patchSendPrice();
+  document.getElementById('chat-input')?.focus();
+}
+async function startTrial(row) {
+  const at = lastAnswered(state.thread);
+  if (!at) return;
+  dropTrial();
+  const mineMsg = state.thread[at.index];
+  const mine = { label: modelDisplayLabel(mineMsg.model, state.offerable, state.availableProviders) || nextAnswerModel().label, message: mineMsg };
+  const t = { question: at.question, mine, setting: nextAnswerModel().label, row, phase: 'waiting', conv: state.activeConversationId };
+  const ac = new AbortController();
+  trialAbort = ac;
+  state.trial = t;
+  renderThreadOnly(myMountToken, { stick: true });
+  try {
+    t.reply = await askOnce({ domain: state.activeDomain, conversationId: state.activeConversationId, question: at.question, row, style: state.responseStyle, project: state.activeProject, scope: state.activeProjectScope, pinned: at.pinned, signal: ac.signal });
+    t.phase = 'done';
+  } catch (err) {
+    if (ac.signal.aborted) return;
+    t.phase = 'error'; t.error = userMessageFrom(err).error;
+  }
+  if (trialAbort === ac) trialAbort = null;
+  if (state.trial === t && isCurrentMount(myMountToken)) renderThreadOnly(myMountToken);
+}
+function useTried() {
+  const t = state.trial;
+  if (!t || !selectChatModel(t.row.id, t.row.provider)) return;
+  dropTrial();
+  renderThreadOnly(myMountToken);
+  patchComposerNotice();
+  showToast({ key: 'ask-model', tone: 'success', title: t.row.label + ' answers in Ask', lines: [t.row.price + ' an answer · before: ' + (t.setting || t.mine.label)] });
+}
 
 /**
  * Commit a model choice from anywhere - the composer menu, the browse dialog,
@@ -7900,10 +7476,9 @@ function selectChatModel(id, preferProvider) {
   if (!picked) return false;
   state.chatModel = picked.entry.id;
   state.modelProvider = picked.provider;
-  state.modelRecents = pushRecent(state.modelRecents, picked.entry.id, MAX_RECENTS);
+  state.askGone = null;
   try { localStorage.setItem(LS_MODEL, picked.entry.id); } catch { /* ignore */ }
   try { localStorage.setItem(LS_PROVIDER, picked.provider); } catch { /* ignore */ }
-  try { localStorage.setItem(LS_MODEL_RECENTS, JSON.stringify(state.modelRecents)); } catch { /* ignore */ }
   renderComposerPickers();
   return true;
 }
@@ -7918,26 +7493,19 @@ function snapshotChatModel() {
   const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   return {
     chatModel: state.chatModel, modelProvider: state.modelProvider,
-    modelRecents: Array.isArray(state.modelRecents) ? state.modelRecents.slice() : state.modelRecents,
-    ls: { [LS_MODEL]: read(LS_MODEL), [LS_PROVIDER]: read(LS_PROVIDER), [LS_MODEL_RECENTS]: read(LS_MODEL_RECENTS) },
+    ls: { [LS_MODEL]: read(LS_MODEL), [LS_PROVIDER]: read(LS_PROVIDER) },
   };
 }
 function restoreChatModel(snap) {
   if (!snap) return;
   state.chatModel = snap.chatModel;
   state.modelProvider = snap.modelProvider;
-  state.modelRecents = snap.modelRecents;
   for (const [k, v] of Object.entries(snap.ls)) {
     try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ignore */ }
   }
   renderComposerPickers();
 }
 
-/** Star/unstar, persisted. Pure logic in `toggleStar`; this is the state half. */
-function toggleChatModelStar(id) {
-  state.modelStarred = toggleStar(state.modelStarred, id, MAX_STARRED);
-  try { localStorage.setItem(LS_MODEL_STARRED, JSON.stringify(state.modelStarred)); } catch { /* ignore */ }
-}
 
 /**
  * Repaint BOTH pickers and re-hydrate them.
@@ -7968,18 +7536,21 @@ function renderComposerPickers() {
   // Two controls: the domain (which wiki — fixed once the conversation exists)
   // and Options. Options' panel is drawn only while it is open; what is set
   // there and is not the default is on the button (patchOptionsButton).
-  host.innerHTML = renderDomainPickerHtml() + optionsButtonHtml({ open: state.optionsOpen === true, words: composerOptionsWords() });
+  // Pro: model, length and project stand openly in the box (v4.22.0); the others open them with Options.
+  const openly = isPro();
+  host.innerHTML = renderDomainPickerHtml() + (openly ? '' : optionsButtonHtml({ open: state.optionsOpen === true, words: composerOptionsWords() }));
   document.getElementById('chat-options-btn')?.addEventListener('click', () => setOptionsOpen(state.optionsOpen !== true));
   const panel = document.getElementById('chat-options');
   if (panel) {
-    const open = state.optionsOpen === true;
+    const open = openly || state.optionsOpen === true;
     panel.innerHTML = open ? optionsPanelHtml({
-      modelHtml: showModelPicker ? renderModelDropdownHtml() : '',
+      modelHtml: showModelPicker ? modelButtonHtml() : '',
       lengthHtml: lengthSegmentedHtml(state.responseStyle),
       projectHtml: optionsProjectHtml(projectPickerHtml()),
       line: nextQuestionText(),
     }) : '';
     panel.hidden = !open;
+    document.getElementById('chat-model-btn')?.addEventListener('click', () => openAskChooser({ returnFocusTo: 'chat-model-btn' }));
     if (!panel.__segWired) {
       panel.__segWired = true;
       wireSegmented(panel, (value) => {
@@ -8016,7 +7587,7 @@ function setOptionsOpen(open) {
 /** What the Options button says besides its name: every option not at its default. */
 function composerOptionsWords() {
   const next = nextAnswerModel();
-  return optionsWords({ modelLabel: next.label, modelPicked: next.picked, style: state.responseStyle, project: state.activeProject || null });
+  return optionsWords({ modelLabel: goneNow() ? 'choose a model' : next.label, modelPicked: next.picked, style: state.responseStyle, project: state.activeProject || null });
 }
 function patchOptionsButton() {
   const btn = document.getElementById('chat-options-btn');
@@ -8181,394 +7752,6 @@ function renderDomainPickerHtml() {
   return renderListboxHtml(cfg);
 }
 
-// ── THE BROWSE DIALOG ─────────────────────────────────────────────────────
-//
-// ── WHY THIS IS NOT INSIDE THE LISTBOX MENU ──────────────────────────────
-// A search FIELD inside a `role="listbox"` popup is a second interactive
-// control inside a control — the v3.0.1-beta.18 hazard — and it breaks the
-// select-only combobox contract shared/listbox.js is built on, where focus
-// never leaves the trigger and a blur closes the menu. Six other controls
-// depend on that contract. So browsing 213 models is its own surface: a
-// dialog, with a real text input, real filter buttons, and rows that are plain
-// buttons with native focus and a native tab order.
-//
-// ── AND IT IS ONE SURFACE, TWO MODES ─────────────────────────────────────
-// `pick` changes the composer's model. `reask` re-asks one question with the
-// model picked and then puts the composer's model back (v4.5.0 fix round). The alternative was mounting a listbox per
-// assistant message, which on a long thread is dozens of live rAF loops and
-// dozens of <body> menus for a control almost none of which will be used.
-//
-// State lives in a module-level object, not in `state`: this is a document-level
-// overlay like the confirm dialog, it must survive `state` being rebuilt, and it
-// must be closable from teardown.
-let browseUi = null;
-
-function isBrowseDialogOpen() {
-  return browseUi !== null;
-}
-
-function closeBrowseDialog() {
-  if (!browseUi) return;
-  // Cancel any pending search repaint BEFORE dropping the reference: a timer
-  // that fired afterwards would find `browseUi` null and do nothing, but it
-  // would also keep this closure — and the dialog's whole DOM — alive until it
-  // did. Cheaper and clearer to cancel it.
-  if (browseRefreshTimer !== null) { clearTimeout(browseRefreshTimer); browseRefreshTimer = null; }
-  const { root, restoreFocusTo } = browseUi;
-  browseUi = null;
-  if (root && root.parentNode) root.parentNode.removeChild(root);
-  // Focus BY ID, never by holding the node: the element that opened this may
-  // have been replaced by a repaint while the dialog was up (a composer pick
-  // re-renders the trigger; a send re-renders the whole thread). The v3.8.0
-  // pattern that views/onboarding.js established.
-  // v4.5.0 fix round (audit minor 1): the id may name a control that is not
-  // drawn (Options is shut), so its button, then the composer, is the
-  // fallback — focus never stays on <body>.
-  for (const id of [restoreFocusTo, 'chat-options-btn', 'chat-input']) {
-    const el = id ? document.getElementById(id) : null;
-    if (el && !el.disabled && typeof el.focus === 'function') {
-      try { el.focus(); } catch { /* detached */ }
-      if (document.activeElement === el) break;
-    }
-  }
-}
-
-/**
- * Everything the dialog can currently show, as a FLAT row list in catalogue
- * order. Read fresh on every repaint so a Settings change that lands while the
- * dialog is open cannot leave a Disconnected provider's models pickable.
- */
-function browseAllRows() {
-  return offerableEntries(state.offerable, state.availableProviders);
-}
-
-function renderBrowseBodyHtml() {
-  const all = browseAllRows();
-  const rows = filterCatalogue(all, {
-    q: browseUi.q,
-    provider: browseUi.provider,
-    freeOnly: browseUi.freeOnly,
-  });
-  const starred = new Set(Array.isArray(state.modelStarred) ? state.modelStarred : []);
-  const list = renderModelMenuHtml(rows, state.chatModel, { starred, perAnswer: browseUi.mode === 'reask' ? reaskRowPriceText : null });
-
-  // ── AN EMPTY RESULT SAYS SO, AND OFFERS THE WAY BACK ────────────────────
-  // "no results" with no exit is how a search box becomes a trap. The button
-  // clears every filter at once, because a user who typed one thing and toggled
-  // two others cannot be expected to reverse-engineer which of the three
-  // emptied the list.
-  const body = list || (
-    '<div class="chat-browse-empty">' +
-      '<div>No model matches ' +
-        (browseUi.q ? '&ldquo;' + escapeHtml(browseUi.q) + '&rdquo;' : 'these filters') +
-      '.</div>' +
-      '<button type="button" class="chat-browse-clear" data-browse-clear>' +
-        'Show all ' + all.length + ' models' +
-      '</button>' +
-    '</div>'
-  );
-
-  // A COUNT, ALWAYS, and it is the honest kind: how many of how many. It is the
-  // only thing on screen that says a filter is hiding something.
-  const count = rows.length === all.length
-    ? all.length + ' models'
-    : rows.length + ' of ' + all.length + ' models';
-
-  return '<div class="chat-browse-count" role="status">' + escapeHtml(count) + '</div>' + body;
-}
-
-function renderBrowseFiltersHtml() {
-  // Providers come from state.availableProviders, which this file builds from
-  // its own frozen PROVIDER_KEY_FLAGS list — never payload text. Escaped anyway:
-  // "safe because of where it came from" is a property a reader has to go and
-  // verify, and it stops being true the day someone sources this from the wire.
-  const chips = [{ id: null, label: 'All providers' }].concat(
-    state.availableProviders.map(p => ({
-      id: p,
-      // The picker's ONE provider vocabulary (shared/model-row.js), so a
-      // chip and the rows it filters name the provider the same way.
-      label: providerWord(p),
-    })),
-  );
-  const provHtml = chips.map(c => (
-    '<button type="button" class="chat-browse-chip' + (browseUi.provider === c.id ? ' is-on' : '') + '"' +
-      ' data-browse-provider="' + escapeHtml(c.id === null ? '' : c.id) + '"' +
-      ' aria-pressed="' + (browseUi.provider === c.id ? 'true' : 'false') + '">' +
-      escapeHtml(c.label) +
-    '</button>'
-  )).join('');
-
-  // ── ONLY FACTS ARE FILTERABLE ────────────────────────────────────────────
-  // Provider and free-vs-paid are things the provider TOLD us. There is
-  // deliberately no capability, quality or speed filter: we hold latency for 6
-  // of 213 ids and quality data for none of the fetched ones, and v3.16.0
-  // measured that every available proxy for capability points the wrong way.
-  // Price is on every row and is never a gate — that is the user's trade-off.
-  return (
-    '<div class="chat-browse-filters" role="group" aria-label="Filter models">' +
-      provHtml +
-      '<span class="chat-browse-sep" aria-hidden="true"></span>' +
-      '<button type="button" class="chat-browse-chip' + (browseUi.freeOnly ? ' is-on' : '') + '"' +
-        ' data-browse-free aria-pressed="' + (browseUi.freeOnly ? 'true' : 'false') + '">' +
-        'Free only' +
-      '</button>' +
-    '</div>'
-  );
-}
-
-// ── THE SEARCH DEBOUNCE ───────────────────────────────────────────────────
-// Module-level beside `browseUi` for the same reason that is: the dialog is a
-// document-level overlay that must survive `state` being rebuilt, and a timer
-// held on `browseUi` would be lost the moment the object is replaced while
-// still leaving a scheduled callback pointing at a dead dialog.
-//
-// 90 ms — under the ~100 ms "immediate" threshold, so a person never perceives
-// the deferral, while a 60 wpm typist's burst collapses to one rebuild.
-const BROWSE_SEARCH_DEBOUNCE_MS = 90;
-let browseRefreshTimer = null;
-
-function scheduleBrowseRefresh() {
-  if (browseRefreshTimer !== null) clearTimeout(browseRefreshTimer);
-  browseRefreshTimer = setTimeout(() => {
-    browseRefreshTimer = null;
-    // Re-checked INSIDE the callback: the dialog can close between the last
-    // keystroke and the timer firing (Escape, the scrim, a teardown), and
-    // `refreshBrowseDialog` would then be querying a detached tree.
-    if (browseUi) refreshBrowseDialog();
-  }, BROWSE_SEARCH_DEBOUNCE_MS);
-}
-
-/** Paint now if a repaint is pending. Called wherever the RENDERED list is read. */
-function flushBrowseRefresh() {
-  if (browseRefreshTimer === null) return;
-  clearTimeout(browseRefreshTimer);
-  browseRefreshTimer = null;
-  if (browseUi) refreshBrowseDialog();
-}
-
-/** Repaint the list + filters in place, keeping the search field and its caret. */
-function refreshBrowseDialog() {
-  if (!browseUi) return;
-  const filters = browseUi.root.querySelector('[data-browse-filters]');
-  const body = browseUi.root.querySelector('[data-browse-body]');
-  if (filters) filters.innerHTML = renderBrowseFiltersHtml();
-  if (body) body.innerHTML = renderBrowseBodyHtml();
-}
-
-/**
- * @param {{mode: 'pick'|'reask', messageIndex?: number, question?: string,
- *          restoreFocusTo?: string}} opts
- */
-function openBrowseDialog(opts) {
-  const o = opts || {};
-  closeBrowseDialog();
-
-  const root = document.createElement('div');
-  root.className = 'chat-browse-root';
-  const total = browseAllRows().length;
-  const reask = o.mode === 'reask';
-  const titleId = 'chat-browse-title';
-
-  root.innerHTML =
-    '<div class="chat-browse-scrim" data-browse-scrim></div>' +
-    '<div class="chat-browse" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
-      '<div class="chat-browse-head">' +
-        '<div>' +
-          '<h2 class="chat-browse-title" id="' + titleId + '" tabindex="-1">' +
-            (reask ? 'Ask again' : 'Choose a model') +
-          '</h2>' +
-          '<div class="chat-browse-sub">' +
-            (reask
-              // ── THE CAVEAT, STATED BEFORE THE SPEND, NOT AFTER ──────────
-              // The re-ask goes into the SAME conversation, and src/brain/chat.js
-              // builds every prompt from the last 20 messages — so the second
-              // model usually reads the first model's answer. That is a
-              // materially different question from the one the first model got,
-              // and calling it a clean comparison would be a claim the mechanism
-              // does not support. Said here, where the decision is being made.
-              //
-              // AND IT IS CONDITIONAL, because the control is offered on every
-              // assistant message and an old enough one falls OUTSIDE that
-              // slice. The unconditional sentence was simply false there. The
-              // branch is gated on being able to PROVE the answer is in scope
-              // (answerIsInPromptWindow fails safe to false), so the hedged
-              // sentence is the default — and it is written to be true whether
-              // the answer turns out to be in the window or not, since "will not
-              // see it" would just be the same over-claim pointing the other
-              // way. Both halves keep the point: this is never an independent
-              // run, because the turns since are in the prompt either way.
-              ? (answerIsInPromptWindow(o.messageIndex)
-                ? 'Re-asks your question in this conversation. The new model can see the answer above, so this is a second opinion rather than an independent run.'
-                : 'Re-asks your question in this conversation. The new model is only shown the most recent part of the conversation and the answer above may fall outside it — but it does see the turns since, so this is still not an independent run.')
-              // v3.72.0 (P4, DESIGN.md M-d): the pick is remembered PER
-              // BROWSER across chats, not per conversation — say so.
-              : 'Every model you have a key for. Picking one sets the model for your next question, remembered on this computer across conversations.') +
-          '</div>' +
-        '</div>' +
-        '<button type="button" class="chat-browse-close" data-browse-close aria-label="Close">' +
-          icon('x', 16) +
-        '</button>' +
-      '</div>' +
-      '<div class="chat-browse-tools">' +
-        '<input type="search" class="chat-browse-q" id="chat-browse-q" autocomplete="off" spellcheck="false"' +
-          ' placeholder="Search ' + total + ' models by name or id"' +
-          ' aria-label="Search models by name or id">' +
-        '<div data-browse-filters></div>' +
-      '</div>' +
-      '<div class="chat-browse-body" data-browse-body></div>' +
-    '</div>';
-
-  document.body.appendChild(root);
-  browseUi = {
-    root,
-    q: '',
-    provider: null,
-    freeOnly: false,
-    mode: reask ? 'reask' : 'pick',
-    messageIndex: Number.isInteger(o.messageIndex) ? o.messageIndex : null,
-    question: typeof o.question === 'string' ? o.question : '',
-    restoreFocusTo: typeof o.restoreFocusTo === 'string' ? o.restoreFocusTo : 'chat-model-lb',
-  };
-  refreshBrowseDialog();
-
-  const input = root.querySelector('#chat-browse-q');
-  if (input) {
-    // ── DEBOUNCED, BECAUSE EVERY KEYSTROKE REBUILDS 211 ROWS ─────────────
-    // `refreshBrowseDialog` replaces the whole list with innerHTML, and
-    // `renderModelMenuHtml` composes a rich body per row — badges, price,
-    // summary, two buttons — so a fast typist was paying for the full catalogue
-    // once per character. 90 ms is under the ~100 ms threshold at which a
-    // response stops feeling immediate, so nothing about typing gets slower to
-    // a person; what changes is that a burst of keystrokes costs ONE rebuild
-    // instead of one each.
-    //
-    // THE STATE IS WRITTEN IMMEDIATELY AND ONLY THE PAINT IS DEFERRED, which
-    // matters because Enter and ArrowDown (below) read the RENDERED list: the
-    // pending timer is flushed there rather than being allowed to race, so a
-    // type-then-Enter lands on the results for what was typed and never on the
-    // previous frame's first row.
-    input.addEventListener('input', () => {
-      if (!browseUi) return;
-      browseUi.q = input.value;
-      scheduleBrowseRefresh();
-    });
-    // ARROW KEYS FROM THE FIELD, so a search and a choice are one gesture. Tab
-    // reaches every row too (they are real buttons); this is the fast path, not
-    // the only path.
-    input.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
-      // Flush first: this reads the RENDERED list, and a pending debounce would
-      // otherwise focus the first row of the PREVIOUS query's results — which
-      // on a picker is not a cosmetic lag, it is landing on the wrong model.
-      flushBrowseRefresh();
-      const first = root.querySelector('.chat-browse-pick');
-      if (!first) return;
-      e.preventDefault();
-      first.focus();
-    });
-    try { input.focus(); } catch { /* detached */ }
-  }
-
-  // ── THE FOCUS TRAP, WHICH `aria-modal="true"` IS A PROMISE OF ───────────
-  // Declaring `aria-modal` tells a screen reader that everything outside this
-  // dialog is inert. Without a trap that is a false statement: Tab walks
-  // straight out into the composer behind the scrim, where the user is
-  // operating controls their reader has been told do not exist. The wizards and
-  // the confirm dialog in this tree already trap; this one owes the same debt.
-  //
-  // Computed on each Tab rather than cached, because the row list is replaced
-  // wholesale on every keystroke in the search field — a cached list would hold
-  // detached nodes within one keypress of opening.
-  root.addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab' || !browseUi) return;
-    const focusables = [...root.querySelectorAll(
-      'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )].filter(el => el.offsetParent !== null);
-    if (!focusables.length) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    // `document.activeElement` may be the dialog itself or something the browser
-    // put focus on that is no longer in this list; wrapping from either end is
-    // the behaviour that matters and both directions are handled.
-    if (e.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  });
-
-  // ONE delegated handler for the whole dialog. Every control inside is
-  // identified by a data attribute, so a repaint (which replaces the filter and
-  // body markup wholesale) never needs re-wiring and can never leave a stale
-  // listener on a node that has gone.
-  root.addEventListener('click', (e) => {
-    if (!browseUi) return;
-    const t = e.target;
-    if (t.closest('[data-browse-scrim]') || t.closest('[data-browse-close]')) {
-      closeBrowseDialog();
-      return;
-    }
-    const star = t.closest('[data-star-id]');
-    if (star) {
-      toggleChatModelStar(star.getAttribute('data-star-id'));
-      refreshBrowseDialog();
-      // The composer's working set just changed membership; repaint it so the
-      // two lists cannot disagree about what is starred.
-      renderComposerPickers();
-      return;
-    }
-    if (t.closest('[data-browse-clear]')) {
-      browseUi.q = '';
-      browseUi.provider = null;
-      browseUi.freeOnly = false;
-      const q = root.querySelector('#chat-browse-q');
-      if (q) q.value = '';
-      refreshBrowseDialog();
-      return;
-    }
-    const provBtn = t.closest('[data-browse-provider]');
-    if (provBtn) {
-      const v = provBtn.getAttribute('data-browse-provider');
-      // Re-validated against the live list at click time — the same gate the
-      // model pick applies via resolveChatModel, for the same reason.
-      browseUi.provider = v && state.availableProviders.includes(v) ? v : null;
-      refreshBrowseDialog();
-      return;
-    }
-    if (t.closest('[data-browse-free]')) {
-      browseUi.freeOnly = !browseUi.freeOnly;
-      refreshBrowseDialog();
-      return;
-    }
-    const pick = t.closest('[data-model-id]');
-    if (pick) {
-      const id = pick.getAttribute('data-model-id');
-      // `data-model-provider` was rendered on every row from the start and READ
-      // BY NOBODY — this repo's named dead-data shape. It is the only thing that
-      // says WHICH row was clicked when two providers carry one model id, so
-      // the pick resolves within it rather than taking whichever provider comes
-      // first in the catalogue.
-      const provider = pick.getAttribute('data-model-provider') || undefined;
-      const mode = browseUi.mode;
-      const messageIndex = browseUi.messageIndex;
-      const question = browseUi.question;
-      // v4.5.0 fix round (audit minor 4): Ask again asks THIS question on the
-      // model picked and leaves the composer's model as it was. In Simple there
-      // is no Model picker to undo a remembered pick with, and one rule in both
-      // modes keeps the task code free of a mode branch (test-chat-page §8).
-      const once = mode === 'reask' ? snapshotChatModel() : null;
-      if (!selectChatModel(id, provider)) return;   // refused: unkeyed provider, stale id
-      closeBrowseDialog();
-      // the pick is put back once the re-ask has read it — at once, or after
-      // the selection's plan arrived (fix round A, F1)
-      if (mode === 'reask') reaskMessage(messageIndex, question, once ? () => restoreChatModel(once) : null);
-      else if (once) restoreChatModel(once);
-    }
-  });
-}
-
 
 // ── ASK AGAIN WITH ANOTHER MODEL ──────────────────────────────────────────
 //
@@ -8627,42 +7810,6 @@ function openBrowseDialog(opts) {
 // disagree, rather than letting the sentence quietly become wrong again.
 const PROMPT_HISTORY_MESSAGES = 20;
 
-/**
- * Is the answer at `index` still inside the window the next prompt will carry?
- *
- * ── FAIL-SAFE DIRECTION: FALSE ──────────────────────────────────────────
- * `true` licenses a CLAIM about what the second model will see. Anything this
- * cannot account for therefore returns false, and the caller then says "may
- * not" instead of "can" — an under-claim is a hedge, an over-claim is a
- * falsehood.
- *
- * ── WHY THIS COUNTS THE CLIENT'S THREAD AND IS STILL SOUND ──────────────
- * The window is over the SERVER's `conversation.messages`; this walks
- * `state.thread`, which is not the same array. It holds everything the server
- * has, plus entries the server does not: an errored assistant turn (the send
- * threw, so nothing was appended) and compile cards.
- *
- * Only compile cards are skipped, because they are provably never persisted —
- * they are pushed client-side by `renderCompileOutcome` and are gone from
- * `state.thread` after the next load, which reads `data.messages` wholesale.
- * Everything else is COUNTED even where it may not exist server-side, which
- * over-estimates the distance from the end and can only push the answer out of
- * the window, never into it. That is the safe error.
- */
-function answerIsInPromptWindow(index) {
-  if (!Number.isInteger(index) || index < 0) return false;
-  const thread = Array.isArray(state.thread) ? state.thread : null;
-  if (!thread || index >= thread.length) return false;
-  let after = 0;
-  for (let i = index + 1; i < thread.length; i++) {
-    const m = thread[i];
-    if (!m || typeof m !== 'object') return false;   // unaccountable → no claim
-    if (m.role === 'compile') continue;              // client-only, never persisted
-    after++;
-  }
-  // `after` messages sit behind it, so it is the (after + 1)-th from the end.
-  return after + 1 <= PROMPT_HISTORY_MESSAGES;
-}
 
 /**
  * One extra sentence under a failed turn when — and only when — the model it was
@@ -8710,6 +7857,26 @@ function questionForAnswerIndex(index) {
     }
   }
   return null;
+}
+
+
+/**
+ * How many messages this compile would take as its INPUT.
+ *
+ * Counted off `state.thread`, which is what is on screen, so the number in the
+ * caption is one the reader can verify by counting bubbles. `role: 'compile'`
+ * entries are synthetic outcome cards pushed by runCompile (see
+ * renderThreadOnly's own branch for them) and are not messages — including them
+ * would make a second compile of the same thread claim one more message than
+ * the first, with nothing said in between.
+ *
+ * NOT the sidebar row's server-supplied `messageCount`: that is the same
+ * quantity, but it is patched locally by bumpMessageCountForTurn and is
+ * therefore a second, drifting copy of a number the thread already holds
+ * exactly.
+ */
+function compileMessageCount() {
+  return state.thread.filter((m) => m && (m.role === 'user' || m.role === 'assistant')).length;
 }
 
 // ── COPY A MESSAGE ────────────────────────────────────────────────────────
@@ -9129,7 +8296,7 @@ function renderThreadOnly(token, opts) {
     // read, the limits, the model, the time and the tokens are in that drawer.
     const meta = answerMetaHtml(m, eyebrowCtx, i);
     const mapOpts = typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null;
-    const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {});
+    const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {}, { kinds: typeof isPro === 'function' && isPro() });
     const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
     delete map.readList;
     const mapAvail = typeof state.mapAvailable === 'function' && state.mapAvailable();
@@ -9143,6 +8310,7 @@ function renderThreadOnly(token, opts) {
       costHtml: meta.costText ? escapeHtml(meta.costText) : '',
       costParts: meta.costParts,
       answeredBy: meta.answeredBy,
+      proLine: isPro() ? [meta.modelLabel, typeof m.elapsedMs === 'number' ? secondsWords(m.elapsedMs) : ''].filter(Boolean).join(' · ') : '',
     });
     return (
       '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
@@ -9150,7 +8318,7 @@ function renderThreadOnly(token, opts) {
         meta.notice +
         planNoticeHtml(m) +
         sourcesBlock +
-        (typeof lightLineHtml === 'function' ? lightLineHtml(m, state.lightModels, recommendedAskLabel(m.provider, m.model)) : '') +
+        (typeof lightLineHtml === 'function' ? lightLineHtml(m, state.lightModels, '') : '') +
         actions +
       '</div>'
     );
@@ -9170,7 +8338,7 @@ function renderThreadOnly(token, opts) {
     '<div class="chat-msg chat-msg-assistant chat-msg-thinking">' +
       thinkingBodyHtml() +
     '</div>'
-  ) : '') + cancelNoticeHtml();
+  ) : '') + trialHtml(state.trial && state.trial.conv === state.activeConversationId ? state.trial : null, renderTriedAnswer) + cancelNoticeHtml();
 
   // The Compile caption counts what is in `state.thread`, which this function
   // has just repainted from — and it lives in the scope bar, outside this
@@ -9220,13 +8388,11 @@ function answerBodyDeps() {
     reask: (i, btn) => {
       const q = questionForAnswerIndex(i);
       if (!q) return;
-      openBrowseDialog({
-        mode: 'reask',
+      openAskChooser({
+        again: true,
         messageIndex: i,
         question: q,
-        // Focus returns to the composer (the thread is usually rebuilt by the
-        // re-ask itself): the model's trigger, or Options while it is shut.
-        restoreFocusTo: 'chat-model-lb',
+        returnFocusTo: 'chat-input',
       });
     },
     showOnMap: (i) => { if (typeof state.mapShowAnswer === 'function') state.mapShowAnswer(i); },
@@ -9301,11 +8467,3 @@ function emptyStateModel(d) {
 // a real value here — it is what an empty "new chat" thread carries.
 let lastRenderedConvId;
 
-/** The model-gone notice's "Open Settings" (v4.6.0): ON Your AI model (AI
- *  model & keys, #stg-model) — never the tab Settings last showed. The same
- *  door Domain › Add's model-gone notice opens (views/ingest.js).
- *  scripts/test-settings-doors.js runs it. */
-function openModelGoneSettings() {
-  requestSettingsSection('model');
-  navigate('settings');
-}

@@ -175,18 +175,18 @@ const FIXTURES = [
     { num: 1, id: 'connect', title: 'Connect a provider',
       ledeHtml: '<strong>Start here.</strong> Paste a key.', bodyHtml: '<div>rows</div>',
       infoKey: null, noticeHtml: '' }],
-  ['numbered, lede, body, explainer fold (settings.connect)',
+  ['numbered, lede, body, explainer fold (settings.build)',
     { num: 1, id: 'connect', title: 'Connect a provider',
       ledeHtml: '<strong>Start here.</strong> Paste a key.', bodyHtml: '<div>rows</div>',
-      infoKey: 'settings.connect', noticeHtml: '' }],
+      infoKey: 'settings.build', noticeHtml: '' }],
   ['numbered, lede, body, explainer fold (settings.build)',
     { num: 2, id: 'build', title: 'Your AI model',
       ledeHtml: 'One model keeps the bill readable.', bodyHtml: '<table></table>',
       infoKey: 'settings.build', noticeHtml: '' }],
-  ['numbered, lede, body, explainer fold (settings.chat)',
+  ['numbered, lede, body, explainer fold (settings.update)',
     { num: 3, id: 'chat', title: 'Chat',
       ledeHtml: 'Pick the model that answers.', bodyHtml: '<ul><li>a</li></ul>',
-      infoKey: 'settings.chat', noticeHtml: '' }],
+      infoKey: 'settings.update', noticeHtml: '' }],
   ['unnumbered (null), lede, body, fold',
     { num: null, id: 'appearance', title: 'Appearance',
       ledeHtml: 'Light, dark, or whatever the system says.', bodyHtml: '<div>seg</div>',
@@ -212,7 +212,7 @@ const FIXTURES = [
   ['an id and a title that both need escaping, apostrophe included',
     { num: 4, id: "a&b\"c'd", title: 'Keys & "models" <all> it\'s',
       ledeHtml: 'Escaped in the class AND in the fold’s panel id.',
-      bodyHtml: '<p>b</p>', infoKey: 'settings.all-models', noticeHtml: '' }],
+      bodyHtml: '<p>b</p>', infoKey: 'settings.health', noticeHtml: '' }],
   ['everything empty but id and title',
     { num: null, id: 'bare', title: 'Bare', ledeHtml: '', bodyHtml: '', infoKey: null, noticeHtml: '' }],
   ['an EMPTY-STRING key — nothing to explain is not a fold',
@@ -248,12 +248,12 @@ ok(allEqual, 'EVERY fixture matched — the two live implementations have not dr
 // entry's label, and the panel id is unchanged (`settings-block-info-<id>`).
 {
   const html = renderBlock({ num: 1, id: 'connect', title: 'Connect a provider',
-    ledeHtml: 'Paste a key.', bodyHtml: '', infoKey: 'settings.connect' });
-  const body = explainerHtml('settings.connect');
+    ledeHtml: 'Paste a key.', bodyHtml: '', infoKey: 'settings.build' });
+  const body = explainerHtml('settings.build');
   ok(body.length > 0 && html.includes(body),
     'a keyed fold carries explainerHtml(key) byte for byte — the panel IS the explainer');
-  ok(html.includes('aria-label="' + EXPLAINERS['settings.connect'].label.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"'),
-    'the ⓘ accessible name is EXPLAINERS[key].label (“' + EXPLAINERS['settings.connect'].label + '”)');
+  ok(html.includes('aria-label="' + EXPLAINERS['settings.build'].label.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"'),
+    'the ⓘ accessible name is EXPLAINERS[key].label (“' + EXPLAINERS['settings.build'].label + '”)');
   ok(html.includes('id="settings-block-info-connect"') && html.includes('id="settings-block-info-connect-btn"'),
     'the panel and button ids are unchanged: settings-block-info-<id> and …-btn');
   const none = renderBlock({ num: 1, id: 'connect', title: 'Connect a provider',

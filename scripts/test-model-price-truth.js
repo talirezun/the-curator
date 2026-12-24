@@ -75,7 +75,10 @@ section('§1. Every hand-typed price and measurement carries its date [F4]');
   const priced = Object.keys(PRICES).sort();
   eq(Object.keys(T.PRICE_VERIFIED_ON).sort().join(','), priced.join(','),
     '★ PRICE_VERIFIED_ON covers EXACTLY the priced ids — a new price arrives with the day it was checked, a removed one leaves no dead date');
-  const staticIds = STATIC.map(({ e }) => e.id).sort();
+  // v4.24.0: Flash 3.8 is offered for Ask and was not measured: it carries no measuring day.
+  const UNMEASURED = ['gemini-3.8-flash'];
+  ok(UNMEASURED.every((id) => STATIC.some(({ e }) => e.id === id && e.jsonRaw === null && e.measuredOn === null && e.suitability === 'chat-only')), 'an offer nobody measured says so and does not build');
+  const staticIds = STATIC.map(({ e }) => e.id).filter((id) => !UNMEASURED.includes(id)).sort();
   eq(Object.keys(T.MEASURED_ON).sort().join(','), staticIds.join(','),
     '★ MEASURED_ON covers EXACTLY the hand-measured offers');
   const today = new Date().toISOString().slice(0, 10);
@@ -89,7 +92,7 @@ section('§1. Every hand-typed price and measurement carries its date [F4]');
   }
   ok(STATIC.every(({ e }) => e.free || e.priceAsOf === T.PRICE_VERIFIED_ON[e.id]),
     '★ each priced offer carries `priceAsOf` on the entry — the field the Settings row renders');
-  ok(STATIC.every(({ e }) => e.measuredOn === T.MEASURED_ON[e.id]),
+  ok(STATIC.every(({ e }) => e.measuredOn === (T.MEASURED_ON[e.id] || null)),
     '★ each offer carries `measuredOn`');
   const wire = JSON.parse(JSON.stringify(OFFERABLE_MODELS.gemini[0]));
   ok(ISO_DAY.test(wire.priceAsOf) && ISO_DAY.test(wire.measuredOn),
@@ -270,6 +273,12 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
     ],
     'gemini-3.5-flash-lite': [
       ["it put 39% of the sources' facts into the wiki (24% on a stricter judge), at about $0.033 a source; Flash Lite 3.1 put 28% (16%) at $0.026, and Haiku 5.5 88% (78%) at $0.020.", NOT_A_RATE],
+    ],
+    'gemini-3.8-flash': [
+      ['PROMOTIONAL PRICE: $0.75/$3.75 per 1M tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01', () =>
+        promo('gemini-3.8-flash').input === 0.75 && promo('gemini-3.8-flash').output === 3.75
+        && T.PROMOTIONAL_PRICES['gemini-3.8-flash'].untilIso === '2026-12-31'
+        && std('gemini-3.8-flash').input === 1.5 && std('gemini-3.8-flash').output === 7.5],
     ],
     'gemini-3.7-flash': [
       ['PROMOTIONAL PRICE: $0.75/$3.75 per 1M tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01', () =>

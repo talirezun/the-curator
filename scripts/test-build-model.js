@@ -358,7 +358,7 @@ ok(v.needed === true && v.reason === 'undated',
 // only production writer of `syncedAt` other than a live sync.
 function seedCatalogue(syncedAt, specs) {
   writeFileSync(path.join(TMP_USER, '.openrouter-catalogue.json'),
-    JSON.stringify({ version: 1, syncedAt, specs }), 'utf8');
+    JSON.stringify({ version: 1, syncedAt, specs, facts: { 'vendor/alpha': {} } }), 'utf8') // facts: a list read by v4.24.0;
   return NEW.restoreOpenRouterCatalogue();
 }
 const NOW = Date.parse('2026-08-29T12:00:00.000Z');
@@ -596,7 +596,7 @@ ok(out.status === 200 && out.json.providerSwitched === false && out.json.activeM
 // The old per-provider route still exists and is deliberately unchanged.
 const legacy = await fetch(`${BASE}/api/config/api-keys/model`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ provider: 'gemini', model: 'gemini-3.7-flash' }),
+  body: JSON.stringify({ provider: 'gemini', model: 'gemini-3.6-flash' }), // 3.7 is answered by the untested 3.8 now
 });
 const legacyJson = await legacy.json();
 ok(legacy.status === 200 && legacyJson.activeProvider === 'anthropic',
@@ -669,8 +669,8 @@ ok(Array.isArray(rows.offerable.gemini) && rows.offerable.gemini.length > 0,
   'offerable rows still serialise for a connected provider');
 ok(rows.offerable.gemini.every(e => Object.hasOwn(e, 'measuredBy')),
   'every offerable row carries measuredBy');
-ok(rows.offerable.gemini.every(e => e.measuredBy === 'curator'),
-  'every HAND-TYPED Gemini row reports "curator"');
+ok(rows.offerable.gemini.every(e => e.measuredBy === (/^gemini-3\.[78]-flash$/.test(e.id) && !NEW.isBuildLaneModel('gemini', 'gemini-3.8-flash') ? null : 'curator')),
+  'every HAND-TYPED Gemini row reports "curator"; while Flash 3.8 is not tested, it and the name it answers (3.7) report null');
 const firstRow = rows.offerable.gemini[0];
 for (const f of ['id', 'label', 'input', 'output', 'maxOutput', 'thinks', 'suitability', 'note']) {
   ok(Object.hasOwn(firstRow, f), `the existing field \`${f}\` survives the join (spread, never mutate)`);

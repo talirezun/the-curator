@@ -265,65 +265,14 @@ section('§6 an answer\'s [[wikilink]] carries its page\'s title');
 }
 
 // ── §7 ───────────────────────────────────────────────────────────────────
-section('§7 a stronger model recommended for Ask (owner decision 2026-12-08): shown, never chosen for the person');
+section('§7 a light model\'s answer says so, and its press opens the one list of models (v4.24.0: "Recommended for Ask" is gone)');
 {
-  const llm = await import('../src/brain/llm.js');
-  const MR = await import('../src/public/next/shared/model-row.js');
   const { AP } = await loadAnswerModules();
   const MW = await import('../src/public/next/views/chat/model.js');
-  const fs = await import('node:fs');
-  ok(J(llm.RECOMMENDED_ASK_MODELS) === J({ gemini: 'gemini-3.7-flash', anthropic: 'claude-sonnet-5-5' }), '★ ONE table: Gemini 3.7 Flash · Sonnet 5.5 · none on OpenRouter', J(llm.RECOMMENDED_ASK_MODELS));
-  for (const [p, m] of Object.entries(llm.RECOMMENDED_ASK_MODELS)) {
-    ok(llm.isOfferableModel(p, m) && llm.getModelPrice(m) && llm.getModelPrice(m).input > 0, `${p}: the recommendation is offerable and priced from the registry`, J(llm.getModelPrice(m)));
-    ok(!llm.isLightAnswerModel(m), `${p}: the recommendation is not in the light tier`);
-  }
-  ok(llm.recommendedAskModelFor('anthropic') === 'claude-sonnet-5-5' && llm.recommendedAskModelFor('nobody') === null, 'recommendedAskModelFor: the table, offerable only');
-  ok(llm.getDefaultModel('gemini') !== llm.RECOMMENDED_ASK_MODELS.gemini && llm.isLightAnswerModel(llm.getDefaultModel('gemini')), '★ the stored DEFAULT answer model is unchanged (the recommendation is no default)', llm.getDefaultModel('gemini'));
-  // the route: key-gated, additive; reading it writes nothing
-  const cfgPath = path.join(H.UD, '.curator-config.json');
-  const before = fs.readFileSync(cfgPath, 'utf8');
-  const g = await H.get('/config/api-keys');
-  ok(g.status === 200 && g.json && g.json.recommendedAsk && g.json.recommendedAsk.anthropic === 'claude-sonnet-5-5' && g.json.recommendedAsk.gemini === null && g.json.recommendedAsk.openrouter === null,
-    '★ GET api-keys: the recommendation per KEYED provider', J(g.json && g.json.recommendedAsk));
-  H.answer = 'Kiln 5.5 [source: summaries/studio-notes.md].'; H.calls.length = 0;
-  await H.sse(D, { message: 'What is in the studio notes?' });
-  const ans = H.calls.find((c) => !isPlan(c));
-  ok(ans && ans.body.model !== llm.RECOMMENDED_ASK_MODELS.anthropic, '★ a send still answers on the person\'s model, never the recommended one', ans && ans.body.model);
-  ok(fs.readFileSync(cfgPath, 'utf8') === before, '★ no stored choice changes: the config file is byte-identical after the read and a send');
-  // the tag: the composer's model rows (model-row.js)
-  const entry = { id: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash', input: 1.5, output: 7.5 };
-  ok(MR.modelRowBodyHtml('gemini', entry, { isRecommended: true }).includes(MR.RECOMMENDED_FOR_ASK) && MR.RECOMMENDED_FOR_ASK === 'Recommended for Ask', '★ the composer row of the recommended model carries the quiet tag');
-  ok(!MR.modelRowBodyHtml('gemini', entry, {}).includes(MR.RECOMMENDED_FOR_ASK), 'CONTROL: no tag on another row');
-  // SOURCE-LEVEL LINE PINS (said as such: the composer is a browser module)
-  const chatSrc = fs.readFileSync(new URL('../src/public/next/views/chat.js', import.meta.url), 'utf8');
-  ok(/isRecommended: isRecommendedAskRow\(provider, entry\),/.test(chatSrc) && /r\[provider\] === entry\.id/.test(chatSrc) && /state\.recommendedAsk = data && data\.recommendedAsk/.test(chatSrc), 'chat.js: the picker tags the row the server names (source pin)');
-  // the note by tier
   const light = ['gemini-3.5-flash-lite'];
-  const lite = AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light, 'Gemini 3.7 Flash');
-  ok(lite.includes('For the most accurate answers, choose Gemini 3.7 Flash for Ask') && /data-light-pick/.test(lite) && /kit-notice-info/.test(lite) && /data-never-pro/.test(lite),
-    '★ a light answer: "For the most accurate answers, choose Gemini 3.7 Flash for Ask", info tone, one press to the picker', lite);
-  // pre-release (2026-12-08): the model is chosen in Ask's composer picker — Settings has no picker — so no light-note word sends the person to Settings
-  ok(!/in Settings/.test(lite) && !/in Settings/.test(AP.LIGHT_LINE) && !/in Settings/.test(MW.PLAN_WORDS.lightLine) && MW.PLAN_WORDS.lightLine === AP.LIGHT_LINE,
-    '★ the light note never says "in Settings" (the picker is Ask\'s); the words agree in answer-parts and model.js');
-  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.7-flash', content: 'x' }, light, 'Gemini 3.7 Flash') === '', '★ never under a stronger model');
-  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light, '').includes(AP.LIGHT_LINE) && /data-light-pick/.test(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite' }, light)), 'no recommendation offerable: the plain line, with the same press to the picker');
-  // Settings › Chat: its three functions evaluated from the source with their helpers injected
-  const setSrc = fs.readFileSync(new URL('../src/public/next/views/settings.js', import.meta.url), 'utf8');
-  const fnSrc = (name) => { const i = setSrc.indexOf('function ' + name + '('); let d = 0; let j = setSrc.indexOf('{', i); for (; j < setSrc.length; j++) { if (setSrc[j] === '{') d++; else if (setSrc[j] === '}' && --d === 0) break; } return setSrc.slice(i, j + 1); };
-  const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const words = /const LIGHT_NOTE_WORDS = [^\n]*\n/.exec(setSrc)[0] + /const LIGHT_NOTE_RECOMMENDED = [^\n]*\n/.exec(setSrc)[0];
-  const mk = new Function('escapeHtml', 'formatModelPrice', 'providerLabel', 'RECOMMENDED_FOR_ASK', 'kitNotice', 'chatStartFacts', 'rememberedChatPick', 'readStoredChatPick',
-    words + [fnSrc('recommendedAskOf'), fnSrc('recommendedAskRowsHtml'), fnSrc('lightModelNoteHtml')].join('\n') + '\nreturn { recommendedAskRowsHtml, lightModelNoteHtml };');
-  const price = (i, o) => '$' + i + ' in · $' + o + ' out';
-  const S7 = mk(esc, price, (p) => ({ gemini: 'Gemini' }[p] || p), MR.RECOMMENDED_FOR_ASK, (o) => '<div class="kit-notice kit-notice-' + o.tone + '">' + o.title + '</div>',
-    () => ({ provider: 'gemini', model: 'gemini-3.5-flash-lite', count: 9 }), () => null, () => null);
-  const k = { recommendedAsk: { gemini: 'gemini-3.7-flash', anthropic: null, openrouter: null }, lightModels: light, offerable: { gemini: [entry, { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite' }] } };
-  const rows = S7.recommendedAskRowsHtml(k);
-  ok(/data-stg-recommended-ask="gemini"/.test(rows) && rows.includes('Recommended for Ask') && rows.includes('Gemini 3.7 Flash') && rows.includes('$1.5 in · $7.5 out per 1M tokens'), '★ Settings › Chat: the recommended model, tagged, with its registry price', rows);
-  ok(S7.lightModelNoteHtml(k).includes('For the most accurate answers, choose Gemini 3.7 Flash for Ask') && !/in Settings/.test(S7.lightModelNoteHtml(k)), '★ Settings\' light note names it for Ask (light tier), never "in Settings"');
-  const S7b = mk(esc, price, (p) => p, MR.RECOMMENDED_FOR_ASK, (o) => o.title, () => ({ provider: 'gemini', model: 'gemini-3.7-flash', count: 9 }), () => null, () => null);
-  ok(S7b.lightModelNoteHtml(k) === '', 'CONTROL: no note on a stronger model');
-  ok(S7.recommendedAskRowsHtml({ recommendedAsk: { gemini: 'gemini-3.7-flash' }, offerable: { gemini: [] } }) === '', 'CONTROL: a model the install does not offer is not shown');
+  const lite = AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light, '');
+  ok(lite.includes(AP.LIGHT_LINE) && /data-light-pick/.test(lite) && /data-never-pro/.test(lite) && MW.PLAN_WORDS.lightLine === AP.LIGHT_LINE && !/in Settings/.test(lite), '★ the note and its press', lite);
+  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.8-flash', content: 'x' }, light, '') === '', '★ never under a stronger model');
 }
 
 H.close && await H.close();

@@ -47,6 +47,7 @@ import {
 import { readFileSync } from 'fs';
 import { thinkingAllowance } from '../public/next/shared/answer-price.js';
 import { userDataPath } from './paths.js';
+import { agreedPrice, keepAgreedPrice } from './agreed-prices.js';
 import { writeFileAtomicSync } from './atomic-write.js';
 // The absolute-path scrubber, from its own LEAF module. Deliberately not from
 // ingest-queue.js, where it used to live: that module imports THIS one, so the
@@ -56,6 +57,8 @@ import { scrubPaths } from './scrub-paths.js';
 // The model-gone sentence + tags, shared with openrouter-adapter.js. See that
 // module's docblock for why it is a leaf rather than a function defined here.
 import { modelGoneError, MODEL_GONE_CODE } from './model-gone.js';
+import { shippedBuildPass, buildFailure, resultRecord } from './model-results.js';
+import { fetchNoStorageHosts, noStorageHosts, ceilingPrice } from './openrouter-hosts.js';
 // The eligibility rules, so the HAND-TYPED tables can be held to them too (see
 // auditStaticOffers). NAMESPACE import for the same reason the adapter and
 // routes/config.js use one: a not-yet-shipped export must resolve to
@@ -421,6 +424,7 @@ Object.freeze(ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS);
 const GEMINI_MODEL_MAX_OUTPUT_TOKENS = {
   'gemini-3.5-flash-lite': 65536,   // current default (2026-11-07)
   'gemini-3.1-flash-lite': 65536,
+  'gemini-3.8-flash':      65536,
   'gemini-3.7-flash':      65536,
   'gemini-3.6-flash':      65536,
   'gemini-3.5-flash':      65536,
@@ -859,6 +863,8 @@ const MODEL_PRICES_USD_PER_MTOK = {
   'gemini-3.5-flash':          { input: 1.50, output: 9.00 },
   // ── Anthropic ── (re-verified 2026-08-24; the four retired 3.x rungs and their
   // prices were removed together with the dead chain entries)
+  // Read on aistudio.google.com/docs/pricing, 2026-12-23: $0.75/$3.75 through 2026-12-31, then this.
+  'gemini-3.8-flash':          { input: 1.50, output: 7.50 },
   'claude-haiku-4-5':          { input: 1.00, output: 5.00 },   // current default
   // ⚠ TIERED. Released 2026-10-07. The live pricing page (read 2026-10-08)
   // lists TWO rows: $0.10/$0.50 "for prompts up to 100,000 tokens" and
@@ -1049,7 +1055,8 @@ Object.freeze(MODEL_PRICES_USD_PER_MTOK);
 const PRICE_VERIFIED_ON = Object.freeze({
   'gemini-3.1-flash-lite':           '2026-09-25',
   'gemini-3.5-flash-lite':           '2026-09-25',
-  'gemini-3.7-flash':                '2026-09-25',
+  'gemini-3.8-flash':                '2026-12-23',
+  'gemini-3.7-flash':                '2026-12-23',
   'gemini-3.6-flash':                '2026-09-25',
   'gemini-3.5-flash':                '2026-09-25',
   'claude-haiku-4-5':                '2026-10-08',
@@ -1217,6 +1224,12 @@ export function __clearLiveCataloguePrices() { _liveStaticPrices.clear(); }
  */
 const PROMOTIONAL_PRICES = {
   'gemini-3.7-flash': {
+    price: Object.freeze({ input: 0.75, output: 3.75 }),
+    untilIso: '2026-12-31',
+    untilMs: Date.parse('2026-12-31T23:59:59.999Z'),
+    standardFromIso: '2027-01-01',
+  },
+  'gemini-3.8-flash': {
     price: Object.freeze({ input: 0.75, output: 3.75 }),
     untilIso: '2026-12-31',
     untilMs: Date.parse('2026-12-31T23:59:59.999Z'),
@@ -1764,31 +1777,31 @@ export const AWAITING_MEASUREMENT = Object.freeze({});
  * a build pick moved forward must still be able to build.
  */
 export const RETIRED_MODELS = Object.freeze({
-  'claude-sonnet-4-6': Object.freeze({ provider: 'anthropic', label: 'Sonnet 4.6', successor: 'claude-sonnet-5-5', retiredOn: '2026-10-08' }),
-  'claude-sonnet-4-5': Object.freeze({ provider: 'anthropic', label: 'Sonnet 4.5', successor: 'claude-sonnet-5-5', retiredOn: '2026-10-08' }),
-  'claude-opus-4-8':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.8',   successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
-  'claude-opus-4-7':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.7',   successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
-  'claude-opus-4-6':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.6',   successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
-  'claude-opus-4-5':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.5',   successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
+  'claude-sonnet-4-6': Object.freeze({ provider: 'anthropic', label: 'Sonnet 4.6', lastPrice: { input: 3, output: 15 }, successor: 'claude-sonnet-5-5', retiredOn: '2026-10-08' }),
+  'claude-sonnet-4-5': Object.freeze({ provider: 'anthropic', label: 'Sonnet 4.5', lastPrice: { input: 3, output: 15 }, successor: 'claude-sonnet-5-5', retiredOn: '2026-10-08' }),
+  'claude-opus-4-8':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.8', lastPrice: { input: 5, output: 25 }, successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
+  'claude-opus-4-7':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.7', lastPrice: { input: 5, output: 25 }, successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
+  'claude-opus-4-6':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.6', lastPrice: { input: 5, output: 25 }, successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
+  'claude-opus-4-5':   Object.freeze({ provider: 'anthropic', label: 'Opus 4.5', lastPrice: { input: 5, output: 25 }, successor: 'claude-opus-5-5',   retiredOn: '2026-10-08' }),
   // 2026-11-07: Google answers 404 "no longer available to new users" for both
   // 2.5 ids on a new key. A model the provider stopped serving moves to the
   // provider DEFAULT (the Granite rule), and both notes name the price: Flash
   // Lite 2.5's successor costs more; Flash 2.5's costs exactly the same.
   'gemini-2.5-flash-lite': Object.freeze({
-    provider: 'gemini', label: 'Flash Lite 2.5', successor: 'gemini-3.5-flash-lite', retiredOn: '2026-11-07',
+    provider: 'gemini', label: 'Flash Lite 2.5', lastPrice: { input: 0.10, output: 0.40 }, successor: 'gemini-3.5-flash-lite', retiredOn: '2026-11-07',
     why: 'Google no longer serves Flash Lite 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs more: $0.30 in and $2.50 out per million tokens, against $0.10 and $0.40.',
   }),
   'gemini-2.5-flash': Object.freeze({
-    provider: 'gemini', label: 'Flash 2.5', successor: 'gemini-3.5-flash-lite', retiredOn: '2026-11-07',
+    provider: 'gemini', label: 'Flash 2.5', lastPrice: { input: 0.30, output: 2.50 }, successor: 'gemini-3.5-flash-lite', retiredOn: '2026-11-07',
     why: 'Google no longer serves Flash 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs the same, $0.30 in and $2.50 out per million tokens. Flash 3.7 is the newer full Flash model, at $0.75 and $3.75 until 2026-12-31, then $1.50 and $7.50.',
   }),
   'ibm-granite/granite-4.0-h-micro': Object.freeze({
-    provider: 'openrouter', label: 'Granite 4.0 H Micro', successor: 'upstage/solar-pro4', retiredOn: '2026-11-07',
+    provider: 'openrouter', label: 'Granite 4.0 H Micro', lastPrice: { input: 0.017, output: 0.112 }, successor: 'upstage/solar-pro4', retiredOn: '2026-11-07',
     why: 'OpenRouter no longer serves Granite 4.0 H Micro. Solar Pro 4 is the OpenRouter default, and it costs more: Granite was $0.017 in and $0.112 out per million tokens.',
   }),
   // 2026-12-23: gone from GET /api/v1/models, …/endpoints answers 404.
   'moonshotai/kimi-k2-0905': Object.freeze({
-    provider: 'openrouter', label: 'Kimi K2 0905', successor: 'upstage/solar-pro4', retiredOn: '2026-12-23', choosesPages: false,
+    provider: 'openrouter', label: 'Kimi K2 0905', lastPrice: { input: 0.60, output: 2.50 }, successor: 'upstage/solar-pro4', retiredOn: '2026-12-23', choosesPages: false,
     why: 'OpenRouter no longer serves Kimi K2 0905. Solar Pro 4, the OpenRouter default, costs less: $0.15 in and $0.60 out per million tokens, against $0.60 and $2.50.',
   }),
 });
@@ -1810,40 +1823,67 @@ export const DEFAULT_CHANGES = Object.freeze({
   }),
 });
 
-/**
- * ── THE INGEST RECOMMENDATION (owner decision, 2026-11-07) ───────────────────
- * Shown in the model picker when an Anthropic key is saved. Measured that day:
- * the real ingestFile, six real sources into a copy of a 3,407-page wiki, two
- * runs per source per model, facts written before any model ran, judged blind
- * (Haiku 5.5) and cross-checked by a second judge (gemini-3.7-flash) and a
- * regex with no model. Facts captured, judge A (strict judge B), cost a source:
- *   claude-haiku-5-5       88% (78%)  $0.020
- *   gemini-3.5-flash-lite  39% (24%)  $0.033
- *   gemini-3.1-flash-lite  28% (16%)  $0.026
- * Haiku 5.5 is slower (about 87 s a source against 13-16 s). One domain, six
- * sources: a measurement, not a guarantee. No model is hidden by it.
- */
-export const INGEST_RECOMMENDATION = Object.freeze({
-  provider: 'anthropic',
-  model: 'claude-haiku-5-5',
-  why: 'On six real sources it put 88% of the facts into the wiki, against 39% for Flash Lite 3.5, ' +
-    'and cost less per source ($0.020 against $0.033); it is slower, about 90 seconds a source.',
-});
+/** The id whose model really answers under this name today (Google sends some old names to a newer model). */
+function servedAs(modelId) {
+  const r = resultRecord(modelId);
+  return r && typeof r.nowServes === 'string' && r.nowServes ? r.nowServes : modelId;
+}
+
+/** Did this model pass a build test at some time, ours or the person's, on whatever version? */
+function oncePassed(provider, modelId) {
+  const r = resultRecord(modelId);
+  if (r && ((r.build && r.build.passed === true) || (Array.isArray(r.earlier) && r.earlier.some((e) => e && e.build && e.build.passed === true)))) return true;
+  // Hand-measured, and its maker answers the name with another version now (servedAs).
+  const entry = findOfferableModel(provider, modelId);
+  if (entry && entry.suitability !== 'chat-only') return true;
+  // The person's own test, also a later one that failed: a model could only be CHOSEN after a pass.
+  return provider === 'openrouter' && !!getLocalQualification(modelId);
+}
 
 /** The successor a retired id migrates to, or null (not retired / successor not offered). */
 export function retiredModelSuccessor(provider, modelId) {
   if (typeof modelId !== 'string' || !Object.hasOwn(RETIRED_MODELS, modelId)) return null;
   const r = RETIRED_MODELS[modelId];
   if (r.provider !== provider) return null;
-  return isOfferableModel(provider, r.successor) ? r.successor : null;
+  if (!isOfferableModel(provider, r.successor)) return null;
+  // v4.24.0 (owner, decision 8): a DEARER successor is never moved to. The person is asked.
+  return successorIsDearer(r) ? null : r.successor;
+}
+
+/** Would the successor of a retired model cost more? At its dearest: upper tier, and the price after a promotion. An unknown price counts as dearer. */
+function successorIsDearer(r) {
+  const old = r && r.lastPrice;
+  const std = MODEL_PRICES_USD_PER_MTOK[r.successor] || getModelPrice(r.successor);
+  const tier = priceTierFor(r.successor);
+  if (!old || !std) return true;
+  const now = tier ? tier.above : std;
+  return now.input > old.input || now.output > old.output;
+}
+
+/**
+ * ── GONE, AND THE PERSON MUST CHOOSE (v4.24.0, owner decision 8) ─────────────
+ * True for a picked model that cannot answer any more and that the app does not
+ * replace by itself: a retired one whose successor is dearer, or one its provider
+ * no longer lists and this app no longer offers. Nothing is sent and nothing is
+ * spent on it: callLLM refuses before the call, and the add-a-source gates read
+ * the same through catalogueAbsence. `null` from the list ("nobody checked") is
+ * never "gone".
+ */
+export function modelNeedsAnswer(provider, modelId) {
+  if (!isKnownProvider(provider) || typeof modelId !== 'string' || !/^[\w.:~/-]{1,160}$/.test(modelId)) return false;
+  if (isOfferableModel(provider, modelId)) return false;
+  if (Object.hasOwn(RETIRED_MODELS, modelId) && RETIRED_MODELS[modelId].provider === provider) return retiredModelSuccessor(provider, modelId) === null;
+  // Still on OpenRouter's list, but a check left it out (no structured answers any more, no price): the
+  // app's default would be another model at another price, so the person is asked here too.
+  if (provider === 'openrouter' && Object.hasOwn(_orDropped, modelId)) return true;
+  return listedAbsence(provider, modelId) === 'missing';
 }
 
 /**
  * ── THE PLANNING MODEL (fix round R3, owner decision 2026-12-08) ──────────────
  * THE DEFAULTS ARE ONE TABLE (PLANNING_DEFAULTS) and a measured choice still to
  * be made: the live run compares gemini-3.5-flash, gemini-3.7-flash and
- * z-ai/glm-5.3-flash (OpenRouter) as planners. Every offerable model of the
- * provider may be picked in Pro (config `planningModels`), and every call is
+ * z-ai/glm-5.3-flash (OpenRouter) as planners. Every call is
  * priced from the registry per call (priceServedAnswer → priceUsageUsd).
  * Ask's step 1 chooses the pages an answer reads. Measured live (run 3, the
  * owner's 3,500-page domain): on the Lite default the choice was UNSTABLE
@@ -1868,30 +1908,25 @@ export function retiredModelSuccessor(provider, modelId) {
  *                                   thinking parameter: the app sends
  *                                   `require_parameters: true`, so an unsupported
  *                                   one would turn the route into a 404.
- * A Pro pick (config `planningModels`) wins while it is offerable; a RETIRED
- * pick moves FORWARD to its successor (RETIRED_MODELS); anything else is the
- * default; no default, or one not offerable on this install → null: the answer
- * model plans. An OpenRouter model missing from OpenRouter's own list counts as
- * not offerable here. Google's list decides nothing: Google routes a delisted id
- * to its successor (gemini-3.7-flash, read 2026-12-23).
+ * No pick (v4.24.0): the table decides; a default not offerable on this install →
+ * null: the answer model plans. An OpenRouter model missing from OpenRouter's own
+ * list counts as not offerable here. Google's list decides nothing: Google routes a
+ * delisted id to its successor (gemini-3.7-flash, read 2026-12-23).
  */
 export const PLANNING_DEFAULTS = Object.freeze({
-  gemini: 'gemini-3.7-flash',
+  gemini: 'gemini-3.8-flash', // v4.24.0: what Google answers gemini-3.7-flash with, under its own name (same price)
   anthropic: 'claude-haiku-5-5',
 });
-/** → { provider, model, source: 'picked'|'moved'|'default' } | null (no offerable planning model: the answer model plans). */
-export function planningModelFor(provider, pick = undefined, defaults = PLANNING_DEFAULTS) {
+/**
+ * THE APP CHOOSES IT ALONE (v4.24.0, owner decision 6): no pick, no setting. Its cost is inside the
+ * one price shown for an answer. → { provider, model, source: 'default' } | null (the answer model plans).
+ * `defaults`: the table (a suite passes another to prove a default that is not offerable here is never returned).
+ */
+export function planningModelFor(provider, defaults = PLANNING_DEFAULTS) {
   if (!isKnownProvider(provider)) return null;
-  const served = (m) => isOfferableModel(provider, m) && !(provider === 'openrouter' && catalogueAbsence(provider, m) === 'missing');
-  const p = pick === undefined ? getPlanningModelPick(provider) : pick;
-  if (typeof p === 'string' && p) {
-    if (served(p)) return { provider, model: p, source: 'picked' };
-    const moved = Object.hasOwn(RETIRED_MODELS, p) && RETIRED_MODELS[p].choosesPages === false ? null : retiredModelSuccessor(provider, p);
-    if (moved) return { provider, model: moved, source: 'moved' };
-  }
-  // `defaults`: the table (a suite passes another to prove a default that is not offerable here is never returned)
   const d = defaults && Object.hasOwn(defaults, provider) ? defaults[provider] : null;
-  return d && served(d) ? { provider, model: d, source: 'default' } : null;
+  const served = !!d && isOfferableModel(provider, d) && !(provider === 'openrouter' && catalogueAbsence(provider, d) === 'missing');
+  return served ? { provider, model: d, source: 'default' } : null;
 }
 
 /**
@@ -1909,33 +1944,6 @@ export function planningModelFor(provider, pick = undefined, defaults = PLANNING
 export const LIGHT_ANSWER_MODELS = Object.freeze(['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']);
 export function isLightAnswerModel(modelId) {
   return typeof modelId === 'string' && LIGHT_ANSWER_MODELS.includes(modelId);
-}
-
-/**
- * ── THE MODEL RECOMMENDED FOR ASK (fix round R4, owner decision 2026-12-08:
- * "release with a stronger model recommended for Ask") ────────────────────────
- * ONE TABLE, here beside the registry: per provider the answer model the app
- * RECOMMENDS for Ask — shown as a quiet "Recommended for Ask" tag in the
- * composer's model picker and in Settings › Chat, and named in the light-tier
- * note. It is a recommendation, never a default: nobody's stored pick and no
- * stored default change (the cost would change without consent). Measured /
- * offerable only — a model this install cannot offer is not recommended
- * (recommendedAskModelFor → null) — and priced from the registry.
- *   gemini     gemini-3.7-flash  — live run 3: the most complete answers of
- *                                  every configuration ($1.50/$7.50 per 1M).
- *   anthropic  claude-sonnet-5-5 — the current Sonnet-class model, the newest
- *                                  at its price ($2/$10 per 1M).
- *   openrouter none              — no model there was measured answering.
- */
-export const RECOMMENDED_ASK_MODELS = Object.freeze({
-  gemini: 'gemini-3.7-flash',
-  anthropic: 'claude-sonnet-5-5',
-});
-/** The recommended Ask model of a provider when this install can offer it, else null. */
-export function recommendedAskModelFor(provider) {
-  if (!isKnownProvider(provider) || !Object.hasOwn(RECOMMENDED_ASK_MODELS, provider)) return null;
-  const m = RECOMMENDED_ASK_MODELS[provider];
-  return isOfferableModel(provider, m) ? m : null;
 }
 
 /**
@@ -1998,15 +2006,16 @@ export function migrateRetiredModelSelections(now = new Date()) {
       setSelectedModel(provider, to);
       notes.push({ lane: 'build', provider, from, to, at: now.toISOString(), text: retirementNoteText(from, to, 'build') });
     }
-    // A page-choosing pick with no measured successor: cleared, the Ask model chooses.
+    // v4.24.0: the app chooses the pages' model alone. An old pick is taken away once, and said.
     for (const provider of KNOWN_PROVIDERS) {
       const from = getPlanningModelPick(provider);
-      const r = typeof from === 'string' && Object.hasOwn(RETIRED_MODELS, from) ? RETIRED_MODELS[from] : null;
-      if (!r || r.provider !== provider || r.choosesPages !== false) continue;
+      if (!from) continue;
       setPlanningModelPick(provider, null);
-      notes.push({ lane: 'planning', provider, from, to: 'ask-model', at: now.toISOString(),
-        text: `${providerDisplayName(provider)} no longer offers ${r.label}, your pick for choosing the pages Ask reads. ` +
-          'Your Ask model chooses them now, at its own price: the price on the Ask button includes it.' });
+      const by = planningModelFor(provider);
+      if (by && by.model === from) continue;
+      notes.push({ lane: 'planning', provider, from, to: by ? by.model : 'ask-model', at: now.toISOString(), text:
+        `The Curator now chooses by itself which ${providerDisplayName(provider)} model picks the pages Ask reads: ` +
+        `${by ? labelOfOffer(provider, by.model) : 'your Ask model'}. Its cost is inside the price on the Ask button.` });
     }
     // A user on the DEFAULT (no stored pick) whose default moved: one note, once.
     let acks = {};
@@ -2686,6 +2695,18 @@ export const OFFERABLE_MODELS = Object.freeze({
         'that nothing could repair, so a rare failed run is possible. It planned 12-16 outline pages on ' +
         'the 2026-08-26 reference source. No hidden reasoning tokens.',
     }),
+    // v4.24.0: Google sends gemini-3.7-flash to this model (its deprecations page, 2026-12-23), so this
+    // is the honest name. Not measured by this app: Ask only, until a test round passes it (model-results.json).
+    defineOfferableModel('gemini', {
+      id: 'gemini-3.8-flash',
+      label: 'Flash 3.8',
+      contextLength: 1048576,
+      thinks: true, tokenizerFactor: 1.0, // thinks: its price list says "output including thinking"; the dear reading
+      suitability: 'chat-only',
+      note:
+        'Google\'s newest Flash. Google answers calls for Flash 3.7 with it. PROMOTIONAL PRICE: $0.75/$3.75 per 1M ' +
+        'tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01. Not yet tested by The Curator, so it answers in Ask and does not build.',
+    }),
     defineOfferableModel('gemini', {
       id: 'gemini-3.7-flash',
       label: 'Flash 3.7',
@@ -3347,6 +3368,62 @@ export function setOpenRouterCatalogue(specs) {
   return { admitted: out.length, refused, superseded };
 }
 
+// ── FACTS BESIDE THE OFFER (v4.24.0) ─────────────────────────────────────────
+// What OpenRouter says about a model that is not part of an offer: the maker's dated version,
+// whether a host that keeps no text can serve it, when it ends, and what it cost before a rise.
+// For fetched AND hand-measured ids. Rebuilt by every sync, restored from the same file.
+const PRICE_RISE_SHOWN_DAYS = 14;
+let _orFacts = Object.freeze({});    // id -> { version, textOnly, noStorage: true|false|null, context, tiered, endsOn, createdUnixSec }
+let _orDropped = Object.freeze({});  // id -> { label, rule }: on OpenRouter's list, left out by a check
+let _orRaises = Object.freeze({});   // id -> { input, output, onIso }: the price before the last rise
+const plainObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+function setOpenRouterFacts(facts, dropped, raises) {
+  _orFacts = Object.freeze({ ...plainObject(facts) });
+  _orDropped = Object.freeze({ ...plainObject(dropped) });
+  _orRaises = Object.freeze({ ...plainObject(raises) });
+}
+/** The facts of one OpenRouter id, or null when its list was never read with them. */
+export function openRouterFacts(modelId) {
+  return typeof modelId === 'string' && Object.hasOwn(_orFacts, modelId) ? _orFacts[modelId] : null;
+}
+/** true / false / null (nobody could check). */
+function noStorageOf(modelId) { const f = openRouterFacts(modelId); return f && typeof f.noStorage === 'boolean' ? f.noStorage : null; }
+/** The models on OpenRouter's list that a check left out: { id: { label, rule } }. */
+export function openRouterDropped() { return _orDropped; }
+
+/**
+ * A price that changes: known ahead (a promotion's end), or seen (OpenRouter raised it).
+ * → { onIso, before: {input, output}, after: {input, output}, done } | null. One reading for
+ * the chooser, the two lines in Settings and Home; how near the day must be is the reader's.
+ */
+export function priceChangeOf(modelId, nowMs = Date.now()) {
+  if (typeof modelId !== 'string') return null;
+  const day = 86_400_000;
+  if (Object.hasOwn(PROMOTIONAL_PRICES, modelId)) {
+    const promo = PROMOTIONAL_PRICES[modelId];
+    const done = nowMs > promo.untilMs;
+    if (done && nowMs - promo.untilMs > PRICE_RISE_SHOWN_DAYS * day) return null;
+    return { onIso: promo.standardFromIso, before: { ...promo.price }, after: { ...resolveModelPrice(modelId, promo.untilMs + day) }, done };
+  }
+  const r = Object.hasOwn(_orRaises, modelId) ? _orRaises[modelId] : null;
+  const now = r ? resolveModelPrice(modelId, nowMs) : null;
+  if (!r || !now || nowMs - Date.parse(r.onIso) > PRICE_RISE_SHOWN_DAYS * day) return null;
+  return { onIso: r.onIso, before: { input: r.input, output: r.output }, after: { ...now }, done: true };
+}
+
+/** The raises to keep after a sync: a price more than a twentieth higher than the one held before. */
+function raisesAfter(before, ids, nowIso) {
+  const out = {};
+  for (const id of ids) {
+    const old = before.get(id); const now = getModelPrice(id);
+    const kept = Object.hasOwn(_orRaises, id) ? _orRaises[id] : null;
+    const base = kept && Date.parse(nowIso) - Date.parse(kept.onIso) <= PRICE_RISE_SHOWN_DAYS * 86_400_000 ? kept : old;
+    if (!base || !now) continue;
+    if (now.input > base.input * 1.05 || now.output > base.output * 1.05) out[id] = { input: base.input, output: base.output, onIso: base === kept ? kept.onIso : nowIso.slice(0, 10) };
+  }
+  return out;
+}
+
 // ── PERSISTENCE: the synced catalogue survives a restart ─────────────────────
 //
 // WHY A SIDECAR FILE AND NOT `.curator-config.json`. Three reasons, and the
@@ -3424,6 +3501,7 @@ export function openRouterCatalogueNeedsSync(nowMs = Date.now()) {
   }
   const ageMs = openRouterCatalogueAgeMs(nowMs);
   if (ageMs === null) return { needed: true, reason: 'undated', ageMs: null };
+  if (Object.keys(_orFacts).length === 0) return { needed: true, reason: 'unchecked', ageMs }; // written before v4.24.0: no checks in it
   if (ageMs > OPENROUTER_CATALOGUE_MAX_AGE_MS) {
     return { needed: true, reason: 'stale', ageMs };
   }
@@ -3611,6 +3689,9 @@ export function __clearLiveModelListings() { _liveModelIds.clear(); }
  * @returns {'missing'|'present'|null}
  */
 export function catalogueAbsence(provider, modelId) {
+  return modelNeedsAnswer(provider, modelId) ? 'missing' : listedAbsence(provider, modelId);
+}
+function listedAbsence(provider, modelId) {
   if (!isKnownProvider(provider)) return null;
   if (typeof modelId !== 'string' || modelId.length === 0) return null;
   const rec = _liveModelIds.get(provider);
@@ -3689,6 +3770,8 @@ export function makeModelGoneError(provider, modelId) {
  * Fails closed: an unknown provider or an id we do not offer returns null.
  */
 export function measurementProvenance(provider, modelId) {
+  const served = servedAs(modelId); // whose test counts: that of the model that answers
+  if (served !== modelId) return resultRecord(served)?.nowServes ? null : measurementProvenance(provider, served);
   const entry = findOfferableModel(provider, modelId);
   if (entry === null) return null;
   // Identity, not `id` equality: two entries can never share an id (the static
@@ -3697,7 +3780,8 @@ export function measurementProvenance(provider, modelId) {
   // `includes` scanned, invalidated with the memo above — identity semantics
   // are unchanged (`Set` membership is SameValueZero, and no entry is `NaN`),
   // only the ~193-element linear scan is gone.
-  if (!dynamicEntrySet().has(entry)) return 'curator';
+  if (!dynamicEntrySet().has(entry)) return entry.jsonRaw === null && !shippedBuildPass(modelId) ? null : 'curator';
+  if (shippedBuildPass(modelId, openRouterFacts(modelId)?.version || null)) return 'curator';
   return isLocallyQualified(provider, modelId) ? 'user' : null;
 }
 
@@ -3707,7 +3791,7 @@ export function measurementProvenance(provider, modelId) {
  * in memory. The user's models work this session either way; the only cost of a
  * failed write is that they work again after a restart.
  */
-function persistOpenRouterCatalogue(specs, syncedAt, funnel, listedIds, staticLivePrices) {
+function persistOpenRouterCatalogue(specs, syncedAt, funnel, listedIds, staticLivePrices, more = {}) {
   try {
     writeFileAtomicSync(
       openRouterCataloguePath(),
@@ -3738,6 +3822,7 @@ function persistOpenRouterCatalogue(specs, syncedAt, funnel, listedIds, staticLi
         // which reads back as "no live figure" — never as a price.
         ...(staticLivePrices && typeof staticLivePrices === 'object' && Object.keys(staticLivePrices).length
           ? { staticLivePrices } : {}),
+        ...more, // facts, dropped, raises (v4.24.0): additive, an older build ignores them
       }, null, 0),
       'utf8',
     );
@@ -3807,6 +3892,7 @@ export function restoreOpenRouterCatalogue() {
   // the same listing time. An older file carries none, which clears nothing
   // it did not set: the registry is rebuilt from what this file says.
   recordLiveStaticPrices(parsed.staticLivePrices, { listedAt: _openrouterCatalogueSyncedAt, source: 'disk' });
+  setOpenRouterFacts(parsed.facts, parsed.dropped, parsed.raises);
   return {
     restored: true, admitted, refused,
     syncedAt: _openrouterCatalogueSyncedAt,
@@ -3846,6 +3932,12 @@ export function restoreOpenRouterCatalogue() {
  * @returns {Promise<{syncedAt:string,total:number,eligible:number,admitted:number,refused:number,persisted:boolean,funnel:Array}>}
  */
 export async function syncOpenRouterCatalogue(opts = {}) {
+  // The no-storage list is read beside the model list. Not read = the last answer stands, and a
+  // model without one is "could not be checked": never offered as checked, never called unsafe.
+  const hostsRead = fetchNoStorageHosts({
+    fetchImpl: opts.fetchImpl || null, ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}), signal: opts.signal || null,
+    ...(Number.isFinite(opts.timeoutMs) ? { timeoutMs: opts.timeoutMs } : {}),
+  }).then(noStorageHosts, (err) => { console.error(`[llm] OpenRouter's no-storage list could not be read: ${scrubPaths(String((err && err.message) || err))}`); return null; });
   const records = await fetchOpenRouterCatalogue({
     fetchImpl: opts.fetchImpl || null,
     ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}),
@@ -3899,6 +3991,32 @@ export async function syncOpenRouterCatalogue(opts = {}) {
     throw e;
   }
 
+  const hosts = await hostsRead;
+  if (opts.signal && opts.signal.aborted) throw makeAbortError();
+  const recordById = new Map(records.filter((r) => r && typeof r.id === 'string').map((r) => [r.id, r]));
+  const priceBefore = new Map([..._openrouterCatalogue, ...OFFERABLE_MODELS.openrouter].map((e) => [e.id, getModelPrice(e.id)]));
+  const specById = new Map(built.specs.map((x) => [x.id, x]));
+  const facts = {};
+  for (const id of new Set([...specById.keys(), ...OFFERABLE_MODELS.openrouter.map((e) => e.id)])) {
+    const rec = recordById.get(id); const spec = specById.get(id) || {};
+    if (!rec) continue;
+    const host = hosts ? hosts.get(id) || null : null;
+    const last = openRouterFacts(id) || {};
+    const mods = rec.architecture && rec.architecture.output_modalities;
+    facts[id] = {
+      version: typeof rec.canonical_slug === 'string' ? rec.canonical_slug : null,
+      textOnly: Array.isArray(mods) ? mods.length === 1 && mods[0] === 'text' : null,
+      noStorage: hosts ? !!host : (typeof last.noStorage === 'boolean' ? last.noStorage : null),
+      context: host ? host.context : (hosts ? null : last.context || null),
+      hostPrice: host ? host.price : (hosts ? null : last.hostPrice || null),
+      tiered: spec.tiered === true || (host ? host.tiered : last.tiered === true),
+      endsOn: (built.endsOn && built.endsOn[id]) || null,
+      createdUnixSec: Number.isFinite(rec.created) ? rec.created : null,
+    };
+    // The price a no-storage host really asks, when it is higher than the listed one: that is the
+    // price shown and the ceiling sent (openrouter-hosts.js).
+    if (facts[id].hostPrice && spec.price) spec.price = ceilingPrice(spec.price, { price: facts[id].hostPrice });
+  }
   const { admitted, refused: admissionRefused, superseded } = setOpenRouterCatalogue(built.specs);
   const syncedAt = new Date().toISOString();
   _openrouterCatalogueSyncedAt = syncedAt;
@@ -3924,7 +4042,7 @@ export async function syncOpenRouterCatalogue(opts = {}) {
   for (const r of records) {
     if (!r || typeof r.id !== 'string' || !Object.hasOwn(MODEL_PRICES_USD_PER_MTOK, r.id)) continue;
     const price = liveStaticPriceFromRecord(r);
-    if (price) staticLivePrices[r.id] = price;
+    if (price) staticLivePrices[r.id] = ceilingPrice(price, facts[r.id] && facts[r.id].hostPrice ? { price: facts[r.id].hostPrice } : null);
   }
   recordLiveStaticPrices(staticLivePrices, { listedAt: syncedAt, source: 'network' });
 
@@ -3932,7 +4050,10 @@ export async function syncOpenRouterCatalogue(opts = {}) {
   // JSON.stringify would flatten into today's number, freezing a promotional
   // price past its expiry. Specs are plain data and are re-admitted through the
   // same factory on the way back in.
-  const persisted = persistOpenRouterCatalogue(built.specs, syncedAt, built.funnel, listedIds, staticLivePrices);
+  // Nothing to compare with on the first list that carries the checks: no rise is claimed.
+  const raises = Object.keys(_orFacts).length ? raisesAfter(priceBefore, Object.keys(facts), syncedAt) : {};
+  setOpenRouterFacts(facts, built.dropped, raises);
+  const persisted = persistOpenRouterCatalogue(built.specs, syncedAt, built.funnel, listedIds, staticLivePrices, { facts, dropped: built.dropped || {}, raises });
 
   return {
     syncedAt,
@@ -4215,6 +4336,10 @@ export function isLocallyQualified(provider, modelId) {
   if (entry === null) return false;                       // no longer eligible
   if (entry.suitability !== 'chat-only') return false;    // hand-measured wins
   if (entry.jsonRaw !== null) return false;               // we measured it ourselves
+  // v4.24.0: the maker changed the model since that test (both versions known): not tested any more.
+  const versionNow = openRouterFacts(modelId)?.version || null;
+  if (record.version && versionNow && record.version !== versionNow) return false;
+  if (buildFailure(modelId, versionNow)) return false;    // our own test failed on it
   return isPassingRecord(record);
 }
 
@@ -4468,12 +4593,17 @@ export function isBuildLaneModel(provider, modelId) {
   // CRITICAL's shape, and there is a standing offline guard against it.
   const entry = findOfferableModel(provider, modelId);
   if (entry === null) return false;
+  // v4.24.0 (money audit F5): a name its maker answers with another model may build only when THAT model may.
+  const served = servedAs(modelId);
+  if (served !== modelId) return resultRecord(served)?.nowServes ? false : isBuildLaneModel(provider, served);
   // CLAUSE 1 — the hand-measured lane, BYTE-UNCHANGED. This test is deliberately
   // NOT widened: `suitability !== 'chat-only'` still means exactly what it meant
   // before, and the two layers that stop a FETCHED entry ever satisfying it
   // (defineOfferableModel's `opts.dynamic` refusal and setOpenRouterCatalogue's
   // post-build re-check) are untouched and still independently provable.
   if (entry.suitability !== 'chat-only') return true;
+  // v4.24.0: our own full test, shipped with the app, on exactly this version.
+  if (shippedBuildPass(modelId, openRouterFacts(modelId)?.version || null)) return true;
   // CLAUSE 2 — the third lane, a SEPARATE reason sourced from evidence the user
   // paid for on their own wiki. Kept as its own disjunct precisely so that
   // widening one can never silently widen the other, and so the two claims stay
@@ -4859,6 +4989,9 @@ function defaultModelFor(provider, envModel) {
  * we bump DEFAULTS to a newer model, the chat model selector's label updates
  * automatically with no frontend change.
  */
+/** The app's own choice for a provider, whatever the person picked. */
+export function appDefaultModel(provider) { return isKnownProvider(provider) ? DEFAULTS[provider] || null : null; }
+
 export function getDefaultModel(provider) {
   if (!isKnownProvider(provider)) return null;
   // LLM_MODEL is a single global dev override tied to the active provider; only
@@ -4904,6 +5037,10 @@ function applyModelOverride(provider, defaultModel, preferModel, requireBuildLan
     // hide a measured-good chat model from the chat picker, which is the
     // over-correction the 'chat-only' verdict exists to avoid.
     if (!requireBuildLane || isBuildLaneModel(provider, preferModel)) return preferModel;
+    // v4.24.0 (owner, decisions 6 and 8): it passed a test once and the test no longer counts (the maker
+    // changed it, or our newer test failed). The one in use stays until the person changes it, and its
+    // line says why; moving on by itself could cost more. Nobody can CHOOSE it: that asks isBuildLaneModel.
+    if (oncePassed(provider, preferModel)) return preferModel;
     console.error(
       `[llm] Refusing model "${shown}" as the ${provider} BUILD model — it is measured unfit for ` +
       `adding sources, Health or Save to wiki (suitability "chat-only"). Using "${defaultModel}" instead. ` +
@@ -4911,6 +5048,9 @@ function applyModelOverride(provider, defaultModel, preferModel, requireBuildLan
     );
     return defaultModel;
   }
+  // v4.24.0: gone, and the person has not chosen the next one. The id stays, so every screen can
+  // say which model it is; callLLM refuses it before anything is sent.
+  if (modelNeedsAnswer(provider, preferModel)) return preferModel;
   console.error(
     `[llm] Refusing model "${shown}" for provider "${provider}" — not in OFFERABLE_MODELS. ` +
     `Using the provider default "${defaultModel}" instead.`
@@ -5768,6 +5908,10 @@ export function normalizeOpenRouterUsage(usage) {
     cachedReadTokens: cached,
     cacheWriteTokens: num(pd.cache_write_tokens),
     reasoningTokens:  num(cd.reasoning_tokens),
+    // OpenRouter's own figure for this call, only when it gives one. With a person's own maker key
+    // behind OpenRouter, `cost` is the fee and the maker's share stands beside it.
+    ...(typeof u.cost === 'number' && Number.isFinite(u.cost) && u.cost >= 0
+      ? { reportedUsd: u.cost + (u.is_byok === true ? num(obj(u.cost_details).upstream_inference_cost) : 0) } : {}),
   };
 }
 
@@ -6051,6 +6195,10 @@ function undispatchableProviderMessage(provider) {
   ]);
 }
 
+let _callGuard = null;
+/** Scripts only: { open({provider, model, promptChars, promptBytes, maxTokens}) → { close(usage|null, error|null) } }, or null. open() throws to refuse the call. */
+export function __setCallGuard(guard) { _callGuard = guard || null; }
+
 /**
  * Invoke a specific provider+model. No retry/fallback here — pure dispatch.
  * Called by `callLLM` which handles fallback, and by the retry loop in `generateText`.
@@ -6067,6 +6215,17 @@ function undispatchableProviderMessage(provider) {
  *                      with no API change).
  */
 async function callProvider(provider, model, systemPrompt, userPrompt, maxTokens, responseFormat, opts = {}) {
+  // v4.24.0: the test round's money guard (scripts/model-round/guard.mjs). It may refuse BEFORE anything
+  // is sent, and it is told what every call used. Never set in the app.
+  if (_callGuard && opts.guarded !== true) {
+    const all = String(systemPrompt || '') + String(userPrompt || '');
+    const ticket = _callGuard.open({ provider, model, promptChars: all.length, promptBytes: Buffer.byteLength(all, 'utf8'), maxTokens });
+    let used = null; let failed = null;
+    try {
+      return await callProvider(provider, model, systemPrompt, userPrompt, maxTokens, responseFormat, { ...opts, guarded: true,
+        onUsage: (u) => { used = u; if (typeof opts.onUsage === 'function') opts.onUsage(u); } });
+    } catch (err) { failed = err; throw err; } finally { ticket.close(used, failed); }
+  }
   // v3.3.x: null unless the caller threaded one through generateText.
   const signal = opts.signal || null;
   // Null unless the caller asked to stream. Built once here rather than per
@@ -6229,6 +6388,42 @@ async function callProvider(provider, model, systemPrompt, userPrompt, maxTokens
  * something", not "this branch has". Null means the caller did not ask to
  * stream, and every use of it below is a two-arm branch on exactly that.
  */
+/**
+ * What every OpenRouter call is limited to (v4.24.0): the price the app shows, and the
+ * no-storage hosts when this model has one. A model somebody already used and that has
+ * none keeps working as before. Free models have no price to cap.
+ */
+export function openRouterCallLimits(modelId) {
+  const e = findOfferableModel('openrouter', modelId);
+  if (!e || isFreeModel(modelId)) return null;
+  const price = getModelPrice(modelId);
+  if (!price) return null;
+  return { maxPrice: { input: price.input, output: price.output }, noStorage: noStorageOf(modelId) === true };
+}
+
+/**
+ * ── A PRICE THAT ROSE WAITS FOR A PRESS (v4.24.0, money audit F1) ────────────
+ * The list may be read again at any moment; a run that was started at one price must not go on
+ * at a higher one. → { id, was, now } while OpenRouter's price of this model is above the one the
+ * person agreed to (its first use, or their last yes), else null. callOpenRouter refuses such a
+ * call before it is sent: the queue, Health, Team's brain, the MCP and every retry alike.
+ */
+export function openRouterPriceHold(modelId) {
+  const now = isFreeModel(modelId) ? null : getModelPrice(modelId);
+  const was = now ? agreedPrice(modelId) : null;
+  return was && (now.input > was.input || now.output > was.output) ? { id: modelId, was, now: { input: now.input, output: now.output } } : null;
+}
+/** The press that shows the new price. `shown` must still be the price of the list, or nothing is kept. → true when agreed. */
+export function agreeToOpenRouterPrice(modelId, shown = null) {
+  const now = isOfferableModel('openrouter', modelId) && !isFreeModel(modelId) ? getModelPrice(modelId) : null;
+  if (!now) return false;
+  if (shown && !(shown.input >= now.input && shown.output >= now.output)) return false;
+  return keepAgreedPrice(modelId, now);
+}
+let _priceReading = null;
+/** The reading of the list that a refused call started, so a screen can wait for the new price. Never rejects. */
+export function openRouterPriceReading() { return _priceReading || Promise.resolve(); }
+
 async function callOpenRouter(model, systemPrompt, userPrompt, maxTokens, responseFormat, opts, signal, emit = null) {
   const apiKey = getEffectiveKey('openrouter');
   if (!apiKey) {
@@ -6254,6 +6449,18 @@ async function callOpenRouter(model, systemPrompt, userPrompt, maxTokens, respon
   // has always received, which also keeps every existing suite's adapter double
   // valid without touching it. Same two-arm shape this file uses for `signal`.
   const params = { model, systemPrompt, userPrompt, maxTokens, responseFormat, signal };
+  const limits = openRouterCallLimits(model);
+  if (limits) params.limits = limits;
+  if (limits && !_openrouterAdapterFactory) {
+    if (openRouterPriceHold(model)) {
+      const e = new Error(`⚠ OpenRouter now asks more for "${String(model).replace(/[\r\n]+/g, ' ').slice(0, 80)}" than the price you agreed to. Nothing was spent, and nothing goes on at the new price by itself. ` +
+        'Look at the new price under Settings › AI model & keys: agree to it there, or choose another model.');
+      e.code = 'OPENROUTER_PRICE_CEILING'; e.curatorPriceRose = true;
+      e.curatorDeterministic = true; // no retry, and no walk to another model
+      throw e;
+    }
+    if (!agreedPrice(model)) keepAgreedPrice(model, limits.maxPrice);
+  }
   if (emit) {
     params.stream = true;
     // `emit` already normalises `type` to exactly 'content' | 'reasoning' and
@@ -6263,7 +6470,18 @@ async function callOpenRouter(model, systemPrompt, userPrompt, maxTokens, respon
     // against first content at 38-58 s).
     params.onDelta = emit;
   }
-  const res = await adapter.createChatCompletion(params);
+  let res;
+  try {
+    res = await adapter.createChatCompletion(params);
+  } catch (err) {
+    // The price moved since the list was read: read it again (free), so the next press shows the new one.
+    if (err && err.code === 'OPENROUTER_PRICE_CEILING' && !_openrouterAdapterFactory) {
+      // What was refused is the most that was agreed to: a price that comes back higher waits for a yes.
+      if (limits) keepAgreedPrice(model, limits.maxPrice);
+      _priceReading = syncOpenRouterCatalogue({ timeoutMs: 20_000 }).then(() => {}, () => {});
+    }
+    throw err;
+  }
 
   // Fired BEFORE the truncation check, matching both other providers: a
   // truncated response is a call that ran and was billed.
@@ -6348,7 +6566,7 @@ async function callAnthropic(model, systemPrompt, userPrompt, maxTokens, respons
   const anthropicOptions = { apiKey: getEffectiveKey('anthropic') };
   const client = _anthropicClientFactoryOverride
     ? _anthropicClientFactoryOverride(anthropicOptions)
-    : new (await loadAnthropic())(anthropicOptions);
+    : new (await loadAnthropic())(_callGuard ? { ...anthropicOptions, maxRetries: 0 } : anthropicOptions); // the test round: one reservation, one call
 
   // Clamp to THIS model's hard output cap. Call sites pass 65536 (right for
   // Gemini), which the Anthropic API rejects outright as "max_tokens: 65536 >
@@ -6533,7 +6751,13 @@ async function callAnthropic(model, systemPrompt, userPrompt, maxTokens, respons
  */
 function fallbackRungsFor(provider, headModel) {
   const rungs = FALLBACK_CHAINS[provider] || [];
-  if (!isFreeModel(headModel)) return rungs;
+  // v4.24.0 (owner, decision 8): never a DEARER model without asking. A developer's own
+  // LLM_MODEL has no price here and keeps the whole chain.
+  if (!isFreeModel(headModel)) {
+    if (process.env.LLM_MODEL === headModel) return rungs;
+    // Nor onto a name that a model nobody tested for building answers now (money audit F5).
+    return rungs.filter((id) => compareModelCost(headModel, id) === 'similar' && (servedAs(id) === id || isBuildLaneModel(provider, id)));
+  }
   const free = rungs.filter(id => isFreeModel(id));
   if (free.length !== rungs.length) {
     // stderr, never stdout — llm.js is imported by the MCP child process, which
@@ -6565,6 +6789,7 @@ async function callLLM(systemPrompt, userPrompt, maxTokens, responseFormat, prov
   // a user-picked model is retired mid-session, the right recovery is still the
   // cheapest live model on that provider, not silence.
   const { provider, model } = getProviderInfo(providerOverride, opts.model || null);
+  if (modelNeedsAnswer(provider, model)) throw makeModelGoneError(provider, model); // asked first, nothing spent
   // Deduped: a user-picked model that is ALSO a fallback rung (e.g. a deliberate
   // claude-sonnet-5) would otherwise be retried against its own 404 before the
   // walk moved on. A no-op for the default path — no chain contains its own
@@ -6641,6 +6866,12 @@ async function callLLM(systemPrompt, userPrompt, maxTokens, responseFormat, prov
         console.warn(`[llm] Model "${candidate}" returned "not found"; trying fallback "${chain[i + 1]}"...`);
         lastErr = err;
         continue;
+      }
+      // v4.24.0: gone, and only dearer models are left. The person is asked: the sentence and the
+      // code every screen already reads as "choose another model".
+      if (isModelNotFound(err) && opts.noFallback !== true && isOfferableModel(provider, candidate)
+          && (FALLBACK_CHAINS[provider] || []).some((id) => id !== candidate && !chain.includes(id))) {
+        throw makeModelGoneError(provider, candidate);
       }
       // Non-deprecation error, or out of fallbacks — propagate
       throw err;
