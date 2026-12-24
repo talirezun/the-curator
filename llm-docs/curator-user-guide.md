@@ -25,7 +25,7 @@ Skip what the person does not need: someone who only uses agents can skip step 3
 | 2. Setup | It opens by itself on the right on a new install. Closed it? **Setup** at the bottom of the left rail | "Setup · N left" and one card, the next thing to do, above six blocks | Press **Setup** in the rail |
 | 3. API key | On the card (or Setup's **Start** block) **Add an API key…**. In Settings: **Add key** on the provider's row, paste, **Save** | Setup updates at once; the row reads Ready | "Where do I get an API key?" below |
 | 4. First domain and source | **Your brain** → **New domain**: a name, template **Generic**, **Create domain**. Its **Add** tab: **Choose files…**, then **Add 1 to the wiki** (the price is on the button) | "Added …: 9 new pages"; then press **Ask** and ask a question | "Why does an add spin or fail?" below |
-| 5. Connect an agent | Setup, under **Agents**: the harness's line, **Connect…**, read what changes, **Connect** | A done line with **Undo**, and the line says **Connected**. The proof is step 3 of "How do I connect …": restart the harness and ask it something | "How do I connect …" below |
+| 5. Connect an agent | Setup, under **Agents**: the harness's line, or **Connect another…**, then **Connect…**, read what changes, **Connect** | A done line with **Undo**, and the line says **Connected**. The proof is step 3 of "How do I connect …": restart the harness and ask it something | "How do I connect …" below |
 | 6. A project for agents | **Agents' brain** → **+ New project**, a name, **Create project**. Then **Setup for this project**: **Set the folder**, then **Update…** for the agent instructions | The agent can start with "continue"; its first save shows under **The last handoff** | "My agent does not save or does not see the project" below |
 | 7. Backup | **Backup** in the rail → **Connect Backup…** | "Connected to your backup on GitHub." Then **Back up now** | "How do I back my wiki up to GitHub?" |
 | 8. Second computer | "How do I set up a second computer?" | | |
@@ -172,7 +172,7 @@ The app checks the knowledge folder and says in words what is wrong, changing no
 | Anthropic | No, paid | https://console.anthropic.com/settings/keys | Claude Haiku 5.5 is the cheapest there and kept the most facts in our test |
 | OpenRouter | Some free models for Ask only | https://openrouter.ai/settings/keys | One key for many makers' models |
 
-**Put it in:** **Settings → AI model & keys**, **Add key** on the provider's row, paste, **Save**. The row turns to **Ready**. To check it: **Verify AI connection** on the same tab, **Settings → AI model & keys** (one tiny paid request).
+**Put it in:** **Settings → AI model & keys**, **Add key** on the provider's row, paste, **Save**. The row turns to **Connected**. To check it: **Verify AI connection** on the same tab, **Settings → AI model & keys** (one tiny paid request).
 
 **Cost:** the app is free; the provider bills you. One heavy month on a Gemini Flash Lite model (about 50 long articles and daily questions) came to about 5 euros; most people pay 1 to 3. The app shows the price before you add a source. Prices per model are in the overview file.
 
@@ -271,7 +271,7 @@ It worked: "‹project›’s folder is … The other copy stays where it is; yo
 3. **With whom?** An agent on this computer.
 4. **Copy for ‹agent›**, paste it into a new chat in the project's folder, and press Enter yourself. The Curator sends nothing and never starts an agent.
 
-The words say which project, whose handoff and how old; that the last agent may have stopped without warning; after another computer, to get the newest files first; and to save after each step. "‹computer› saved something newer. Back up now" means fetch first. "‹agent› is at work here now" is allowed, but two agents writing in one folder can overwrite each other.
+The words say which project, whose handoff and how old; that the last agent may have stopped without warning; after another computer, to get the newest files first; and to save after each step. "‹computer› saved something newer. Back up now" means fetch first. "The Curator has no fresh answer from GitHub…" means it cannot say whether another computer saved a newer handoff; the copied text is fine. "‹agent› is at work here now" is allowed, but two agents writing in one folder can overwrite each other.
 
 ## What is All projects?
 
@@ -279,7 +279,7 @@ With Pro on, the first entry of **Agents' brain**. Projects with a plan: each op
 
 ## What are the first ten minutes, and "See that it works"?
 
-While the brain is new, **Home** shows **Your first ten minutes**: your key, one article with its price on the press (into a new domain "My notes" if there is none), its pages appear, the first question. **Not now** ends it for good on this computer. After you connect an agent, **See that it works** in Setup gives a sentence to paste; the line under it says waiting, connected with nothing read yet, just read a domain, or nothing came in 10 minutes. **Prepare the folder** (Setup, the project) adds the mark file and The Curator's section to the instruction file after a preview, with Undo for 30 days, never a commit.
+While the brain is new, **Home** shows **Your first ten minutes**: your key (**Use this key**), one article (**Choose an article…**, then **Read it** with its price; into a new domain "My notes" if there is none), its pages appear, the first question (**Put it in the box**, **Ask**). **Not now** ends it for good on this computer. After you connect an agent, **See that it works** in Setup gives a sentence to paste; the line under it says waiting, connected with nothing read yet, just read a domain, or nothing came in 10 minutes. **Prepare the folder** (Setup, the project) adds the mark file and The Curator's section to the instruction file after a preview, with Undo for 30 days, never a commit.
 
 ## How do I read a project's page?
 
@@ -354,7 +354,7 @@ Several projects at once: Setup → **What is left** has one request for all of 
 
 **"Another copy of ‹project› is on this computer"**: see "What does Another copy of my project mean?".
 
-**Home** lists everything that needs you, one row each. An optional row offers **Not now · back in 3 days**. **Settings → General → Run the check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
+**Home** lists everything that needs you, one row each, including an agent's question from another computer and a model that is gone or gets dearer (**Choose a model** / **Look at it**). An optional row offers **Not now · back in 3 days**. **Settings → General → Run the check** is free and shows every failed check. When you ask for help, send the exact words and the code, never a key or token.
 
 ## What do the states of an agent harness on a project mean?
 
@@ -433,7 +433,7 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 
 ## What is Pro mode? I can't find a control the guide describes
 
-**Pro** is one switch at the bottom of the rail. It shows how everything is connected and what is happening, in pictures you can press. Off (the default) the pages are calm. On: **Home** shows all your agents (next answers), **Agents' brain** opens on **All projects**, a project has three tabs, and in **Ask** the model, length and project stand in the question box, with the model and time under each answer and the running thoughts while you wait. A warning, a cost, a refusal and a result are there with Pro on and off. Free, saved on this computer. Rarer things are in closed folds or behind **›**. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
+**Pro** is one switch at the bottom of the rail. It shows how everything is connected and what is happening, in pictures you can press. Off (the default) the pages are calm. On: **Home** shows all your agents (next answers), **Agents' brain** opens on **All projects**, a project has three tabs, and in **Ask** the model, length and project stand in the question box, with the model and time under each answer and the running thoughts while you wait; the kind colour on each cited page and the domain and age under each conversation; in **Your brain** the source written last under each domain; in **Team's brain** **Who wrote it** is a table with **Sends** and **First sent**. A warning, a cost, a refusal and a result are there with Pro on and off. Free, saved on this computer. Rarer things are in closed folds or behind **›**. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro
 
 ## What is on Home?
 
