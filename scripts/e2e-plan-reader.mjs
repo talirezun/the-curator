@@ -98,7 +98,10 @@ try {
     await page.setViewport(w, 900, 1);
     await page.evaluate(async (v) => { localStorage.removeItem('curator-memory-tab-v1'); await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, pro);
     await page.navigate(origin);
-    await until('the project page', () => !!window.__curatorBooted && !!document.querySelector('.prj-page'), null, 30000);
+    await until('the app', () => !!window.__curatorBooted && !!document.querySelector('#sidebar [data-mem-project]'), null, 30000);
+    // v4.24.0: in Pro Agents' brain opens on All projects; the project is one press away.
+    if (!(await page.evaluate(() => !!document.querySelector('.prj-page')))) await press('#sidebar [data-mem-project="' + P + '"]');
+    await until('the project page', () => !!document.querySelector('.prj-page'), null, 30000);
     await until('the Tasks', () => !!document.querySelector('#prj-goal'));
     await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast').forEach((t) => { t.style.display = 'none'; }));
   };
@@ -114,6 +117,7 @@ try {
     await shot(file('reader'));
     await esc();
     step(say + ': Escape gives the focus back', (await focus()) === 'prj-goal', await focus());
+    if (pro) await press('[data-kit-tab="read"]');   // v4.24.0: What they read is a tab in Pro
     await until('the Plan tile', () => !!document.querySelector('#rd-row-plan'));
     step(say + ': the Plan tile stands beside Brief and says how many tasks', await page.evaluate(() => [...document.querySelectorAll('.rd-tile')].map((x) => x.dataset.rdTile).join() === 'brief,plan,documents,brains,add' && /3 tasks/.test(document.getElementById('rd-row-plan').textContent)), await page.evaluate(() => document.getElementById('rd-row-plan').textContent));
     await press('#rd-row-plan');
@@ -130,6 +134,7 @@ try {
   await until('the earlier board', () => !!document.querySelector('.pn-band .btn-primary') || /No earlier board/.test((document.querySelector('.pn-band') || {}).textContent || ''));
   step('Earlier: the plan of now is not offered there', await page.evaluate(() => /You are looking at/.test(document.querySelector('.pn-band').textContent) && !document.querySelector('#rd-row-plan') && !document.querySelector('#prj-goal')));
   await press('#prj-now');
+  await press('[data-kit-tab="read"]');
   await press('#rd-row-plan');
   await until('the plan', () => !!document.querySelector('[data-plan-text]'));
   await WS.saveSpec(D, P, { scope: 'claude-code', harness: 'Claude Code', baseVersion: 2, text: PLAN(3) });
