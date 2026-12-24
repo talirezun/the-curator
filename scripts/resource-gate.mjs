@@ -42,6 +42,7 @@
  *   · CPU of the git processes: only how many there were. And what git itself writes.
  *   · connected agents' MCP processes after they loaded a wiki (the short suite reads one at start).
  */
+import { join } from 'node:path';
 import fs from 'node:fs';
 import * as I from './test-helpers/idle-server.mjs';
 import { openIdlePages, PAGES } from './test-helpers/idle-page.mjs';
@@ -149,6 +150,12 @@ try {
       check('Pro’s Home, written', w.bytes / 1024, 0, 'KB');
     }
     const hours = d.ms / 3600_000;
+    // A domain's layout for the Map is written ONCE after a start, not every hour: one of 7 KB inside the 5 minutes read as 80 KB an
+    // hour (v4.23.0, v4.24.0). So it is taken out of the hourly figure and held by its own rule: all this server wrote of them
+    // since its start is no more than the files that lie there. A layout written a second time is red.
+    const layout = (rows) => (rows || []).filter((w) => /constellation-cache\.js/.test(w.site)).reduce((n, w) => n + w.bytes, 0);
+    const once = layout(d.writes); const onceAll = layout(b.writes);
+    d.bytes -= once;
     const per = (f) => f(d) / hours + 6 * f(remote);
     const B = PER_IDLE_HOUR[state];
     Object.assign(out, {
@@ -172,6 +179,7 @@ try {
     } else console.log(`  read: ${(per((x) => x.read) / MB).toFixed(0)} MB (not judged)`);
     check('process list readings (a PowerShell start on Windows)', out.listings, B.listings, '', (x) => x.toFixed(0));
     check('written', out.bytes / 1024, B.bytes / 1024, 'KB');
+    if (onceAll) check('the Map’s layouts, each written once since the start', onceAll / 1024, I.folderSize(join(world.userData, '.constellation')).bytes / 1024 + 0.1, 'KB');
     check('growth of the app\'s data folder', out.growthMB, B.growthMB, 'MB', (x) => x.toFixed(2));
     check('memory (now)', b.rss / MB, B.rss / MB, 'MB', (x) => x.toFixed(0));
     check('replies a browser could store', out.storable.length, 0, `of ${out.requests}`, (x) => String(x));
