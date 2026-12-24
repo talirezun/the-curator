@@ -557,6 +557,9 @@ It checks that the model can plan an add without defects; it does not count fact
 | A model is gone and the next one costs the same or less | Moves you and tells you |
 | A model is gone and the next one costs more | Building or asking stops, nothing is spent, and you choose |
 | A batch is running and the price rises | It pauses before the next file; **Resume** goes on at the new price |
+| A model in use was never tested in the version that answers now | Said once in Settings and on Add: use a tested model at its price, or **Keep it** |
+
+**Home** says it once, with Pro on or off, when a model in use is gone or gets dearer.
 
 **OpenRouter:** every question carries the price you saw as a limit and goes only to hosts on OpenRouter's no-storage list that do not train on your text. If no host takes that price right now, nothing is sent and nothing spent. A host may still keep text against abuse unless your OpenRouter account says otherwise.
 
