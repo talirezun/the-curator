@@ -11,6 +11,7 @@
 // (or a new day began, seen at one of Home's repaints). No timer, no polling; nothing is read while the window is hidden.
 
 import { button, iconButton, infoTip } from '../../../shared/button.js';
+import { mapDoorHtml } from '../../../shared/map-door.js';
 import { objectPage } from '../../../shared/object-page.js';
 import { segmented, wireSegmented, tabs, tabPanelAttrs, wireTabs } from '../../../shared/tabs.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes } from '../../../shared/listbox.js';
@@ -113,7 +114,7 @@ export function workPageHtml(m) {
     : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the save history…</span></section>');
   return objectPage({
     title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS + (pic.said ? ' ' + pic.said : ''),
-    primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
+    primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + (m.map ? mapDoorHtml({ domain: m.map.slug, view: 'home', id: 'wk-map', not: m.map.pages === 0 ? 'add a source first' : '' }) : '') + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
     body: '<div class="wk-cols' + ('home' in m && !m.home ? ' is-reading' : '') + '">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + sinceHtml(d, m.now) + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
   });
 }
@@ -151,7 +152,7 @@ function paint() {
   if (!host) return;
   if (motionBusy()) { held = true; return; }
   const at = host.contains(document.activeElement) ? document.activeElement : null;
-  const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml, home: (ctx && ctx.home) || null, harnessItems: ctx && ctx.harnessItems, live: live && live.view() }) + '</div>';
+  const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml, home: (ctx && ctx.home) || null, map: (ctx && ctx.map) || null, harnessItems: ctx && ctx.harnessItems, live: live && live.view() }) + '</div>';
   const next = document.createElement('div');
   next.innerHTML = html;
   const was = host.firstElementChild;

@@ -36,6 +36,7 @@ import { table } from '../../shared/table.js';
 import { tag, count, filterChip } from '../../shared/labels.js';
 import { stackBar, activityBars } from '../../shared/viz.js';
 import { button, infoTip, linkButton } from '../../shared/button.js';
+import { mapDoorHtml } from '../../shared/map-door.js';
 import { markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { explainerWordMark } from '../../shared/explainer.js';
@@ -150,7 +151,7 @@ export function goesToLine(g) {
  * The header child: brain kicker, the domain's dot + name + ⓘ, a line only for
  * what no tab says, Ask ‹domain› (secondary, B-19) and "···", the "Goes to"
  * line, then the tab bar with each tab's state.
- *   m = { title, identityDot, readonly, stateLine, goesTo,
+ *   m = { title, slug, pages, identityDot, readonly, stateLine, goesTo,
  *         menuHtml, items, tab, detail }
  * With a detail panel shown, the strip still marks the tab its back line
  * returns to (pressing it closes the detail).
@@ -165,7 +166,7 @@ export function renderDomainHeader(m) {
     // Literal keys, one call each (scripts/test-explainer-adoption.js reads them).
     info: m.readonly ? infoTip({ id: 'dm-page-info', key: 'domains.page-mirror' }) : infoTip({ id: 'dm-page-info', key: 'domains.page' }),
     sentence: m.stateLine || '',
-    actions: button({ kind: 'secondary', label: 'Ask ' + title, icon: 'chat', id: 'dm-ask-btn' }),
+    actions: button({ kind: 'secondary', label: 'Ask ' + title, icon: 'chat', id: 'dm-ask-btn' }) + (m.slug ? mapDoorHtml({ domain: m.slug, view: 'domains', id: 'dm-map-btn', not: m.pages === 0 ? 'add a source first' : '' }) : ''),
     more: m.menuHtml || '',
   });
   return '<div class="dmp-head">' + page

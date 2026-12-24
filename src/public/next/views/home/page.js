@@ -7,6 +7,7 @@
 // Nothing is folded; a warning, a cost or an outcome is on both.
 
 import { button } from '../../shared/button.js';
+import { mapDoorHtml } from '../../shared/map-door.js';
 import { markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
@@ -166,6 +167,7 @@ export function askBarHtml(a) {
   const dot = identitySlotClass(a.slot);
   return '<span class="hm-ask-in">' + (dot ? '<span class="cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') + (a.picker || '<span class="hm-ask-name">' + esc(a.name) + '</span>') + '</span>' +
     '<span class="hm-ask-acts">' + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'hm-add', attrs: { 'data-hm-act': 'add' } }) +
+      mapDoorHtml({ domain: a.slug, view: 'home', id: 'hm-map', not: a.pages === 0 ? 'add a source first' : '' }) +
       button({ kind: 'primary', id: 'hm-ask', attrs: { 'data-hm-act': 'ask', 'data-never-pro': '', 'aria-keyshortcuts': 'Meta+Enter Control+Enter' }, ...a.button }) + '</span>';
 }
 /** The box is Home's own to keep (`data-morph-owned`): a repaint never touches the words being typed. */

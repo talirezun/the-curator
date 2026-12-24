@@ -345,7 +345,7 @@ export async function mountStage(el, o) {
 
   // ── state ──────────────────────────────────────────────────────────────
   const st = {
-    view: 'brain', domain: null, question: '', streaming: false,
+    view: 'brain', home: null, domain: null, question: '', streaming: false,
     read: [], readRefs: [], readCount: 0, quoted: new Map(), // n → { ref, title, gi, linked }
     unlinked: new Set(), steps: [], bridgeAt: [], fullScreen: null,
   };
@@ -612,7 +612,7 @@ export async function mountStage(el, o) {
     if (G) {
       applyLit(-1);
       if (wasMissing) frameShown(true);
-      else if (st.view === 'brain' && hadPages && !moved) flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, 1400);
+      else if (st.view === 'brain' && hadPages && !moved) flyTo(restView(), 1400);
       nav.explored = moved;
     }
     paint();
@@ -1041,7 +1041,7 @@ export async function mountStage(el, o) {
       fragmentShader: LS ? 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(' + LIGHT_STAGE_INK + '), 0.3), 0.8); }' : 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35) * 0.75, 0.75); }' });
     G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom, flags, flagsAttr, focusedG: null, flagsUploads: 0, lightStage: LS, domDens };
     computeFlags();
-    if (!kept) { camera.position.copy(galaxyPos(true)); controls.target.set(0, 0, 0); camera.lookAt(0, 0, 0); }
+    if (!kept) { const rest = restView(); camera.position.copy(rest.pos); controls.target.copy(rest.target); camera.lookAt(rest.target); }
     configureScene();
     resize();
   }
@@ -1180,6 +1180,16 @@ export async function mountStage(el, o) {
     const p = new THREE.Vector3(0, WORLD * GALAXY_DIR[1], WORLD * GALAXY_DIR[2]); // the fixed whole-brain camera
     return dist > p.length() + 1e-6 ? p.setLength(dist) : p;
   };
+
+  /** Where the camera rests while no answer is shown: the whole brain, or the one domain the map was opened for (showBrain({domain}))
+   *  as soon as that domain is drawn. One level out (Esc, "Whole brain") is the whole brain, as after any flight to a domain. */
+  function restView() {
+    const d = st.home ? domainOf(st.home) : null;
+    const wide = galaxyPos(true);
+    if (!d || !d.nodes || !(d.rw > 0)) return { pos: wide, target: new THREE.Vector3(0, 0, 0) };
+    const target = new THREE.Vector3().fromArray(d.cw);
+    return { pos: target.clone().add(wide.clone().setLength(d.rw * 2.6)), target };
+  }
 
   // ── camera ─────────────────────────────────────────────────────────────
   function frameFor(gs) {
@@ -2931,9 +2941,11 @@ export async function mountStage(el, o) {
     selCardEl.hidden = true;
     if (G) buildSelLines();
   }
-  function showBrain() {
+  /** No answer: the whole brain; `o.domain`: that domain, large (its map was asked for on another page). */
+  function showBrain(o) {
+    st.home = o && o.domain ? String(o.domain) : null;
     st.view = 'brain'; st.streaming = false; st.domain = null; resetAnswer(); resetNav(); focus.released = false;
-    if (G) { applyLit(-1); fadeTo(0, 1400); flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, 2000); if (!reducedNow()) { timing.turnUntil = performance.now() + 8000; driver.wake(400); } }
+    if (G) { applyLit(-1); fadeTo(0, 1400); flyTo(restView(), 2000); if (!reducedNow()) { timing.turnUntil = performance.now() + 8000; driver.wake(400); } }
     paint();
     refreshIfStale();
   }

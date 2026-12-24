@@ -4390,6 +4390,7 @@ function domainHeaderHtml(domain, readonly, items, tab) {
     ? domain.pageCount : (counts.entities + counts.concepts + counts.summaries + (counts.other || 0));
   return renderDomainHeader({
     title: domain.displayName || domain.slug,
+    slug: domain.slug, pages,
     identityDot: identitySlotClass(domain.identitySlot),
     readonly,
     stateLine: domainStateLine({ pages, mirror: readonly }),

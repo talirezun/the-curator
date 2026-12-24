@@ -4668,6 +4668,8 @@ function teamBrainModel(conn) {
     panelsHtml: panels.length ? '<div class="tb-panels">' + panels.join('') + '</div>' : '',
     shownTokenHtml: card.shownAdminToken ? SBP.shownTokenHtml({ value: card.shownAdminToken, brain: conn.label, keyCopy: sbKey(id, 'token-copy'), keyHide: sbKey(id, 'token-hide') }) : '',
     askDomain: teamMirrorHere(conn) ? mirror : '',
+    mapDomain: mirror,
+    mapNot: teamMirrorHere(conn) && teamMirrorPages(conn) !== 0 ? '' : got.empty || pages === 0 ? 'after the first Combine' : 'after Get updates',
     canInvite: isAdmin && !readOnly && inviteAffordance(conn, card).show,
     projects: TM.projectRows(id, tb.projects && tb.projects[id]),
     repoLine: (repo.url ? repo.url.replace(/^https:\/\//, '') : repo.label) + ' · plain markdown in a repository the group owns',

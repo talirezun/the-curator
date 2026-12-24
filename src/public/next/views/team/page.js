@@ -41,6 +41,7 @@
 import { setupDoor } from '../projects/doors.js';
 import { TEAM_PROJECTS } from '../../shared/words.js';
 import { button, infoTip, linkButton, iconButton } from '../../shared/button.js';
+import { mapDoorHtml } from '../../shared/map-door.js';
 import { markerShape, marker } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
@@ -259,6 +260,7 @@ export function brainPageHtml(m) {
   const info = infoTip({ id: 'tb-brain-info', key: 'shared.page' });
   const actions = [];
   if (str(m.askDomain)) actions.push(button({ kind: 'secondary', label: 'Ask ' + m.name, icon: 'chat', attrs: { 'data-tb-act': 'ask', 'data-domain': m.askDomain } }));
+  if (str(m.mapDomain)) actions.push(mapDoorHtml({ domain: m.mapDomain, view: 'shared', id: 'tb-map', brain: m.id, not: str(m.mapNot) }));
   if (m.canInvite) actions.push(button({ kind: 'secondary', label: 'Invite', icon: 'invite', id: 'tb-invite', attrs: { 'data-tb-act': 'invite' } }));
   const roleTag = '<span class="kit-tag tb-role">' + esc(m.roleWord) + '</span>';
 

@@ -20,6 +20,8 @@ import { fmtCount } from '../format.js';
 import { cleanPageTitle, slugTitle } from '../cited-path.js';
 
 export const MAP = 'Map';
+/** The hover words of every button that opens it: both names of it lead here (owner, 2026-12-24). */
+export const MAP_TIP = 'Constellation: your pages as dots, and the links between them';
 export const STILL_KICKER = 'Light · still drawing';
 export const TIER_LINE = 'Running lighter on this computer';
 export const ARRANGING = 'Arranging your map…';
@@ -87,10 +89,10 @@ export function waitLine(o) {
     const some = x.missing === 1 ? '1 of ' + x.total + ' domains' : x.missing + ' of ' + x.total + ' domains';
     return x.state === 'failed' ? some + ' could not be added to the map.' : some + (x.missing === 1 ? ' is' : ' are') + ' still being added to the map.';
   }
-  if (x.state === 'failed') return 'The map of this domain could not be prepared. The answer and its cited pages are not affected.';
+  if (x.state === 'failed') return 'The map of this domain could not be prepared.' + (x.noAnswer ? '' : ' The answer and its cited pages are not affected.');
   if (x.state === 'stale') return 'Your newest pages are being added to the map.';
   const until = WAITS_FOR[x.waitingFor];
-  return until ? 'The map of this domain is arranged as soon as ' + until + '.' : ARRANGING_LINE;
+  return until ? 'The map of this domain is arranged as soon as ' + until + '.' : x.noAnswer ? 'Arranging the map of this domain…' : ARRANGING_LINE;
 }
 /** Quoted pages written after the map was arranged. */
 export function notOnMapYet(count) {

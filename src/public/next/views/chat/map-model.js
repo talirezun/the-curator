@@ -23,6 +23,7 @@
 // whose citation the final answer dropped is gone after `done`.
 
 import * as W from '../../shared/constellation/model.js';
+import { fmtCount } from '../../shared/format.js';
 import { rememberedLevel } from '../../shared/constellation/tiers.js';
 import { answerShape, degreePercentile, centrePages } from '../../shared/constellation/shape.js';
 
@@ -36,7 +37,7 @@ export const MAP_WORDS = Object.freeze({
   show: 'Show the map',
   hide: 'Hide the map',
   phone: 'Map ⤢',
-  buttonTip: 'Your pages as dots, and the links between them',
+  buttonTip: W.MAP_TIP,
   // ASK-13: the full-screen panel's quiet button, and the tab it leaves
   hideList: 'Hide list',
   newTag: W.NEW_TAG,
@@ -119,6 +120,7 @@ export function tierLineShown(mode, tier) {
  *  · All N domains" — the stage's own kicker words (shared/constellation/model.js). */
 export function mapKicker(o) {
   const x = o || {};
+  if (x.backTo && x.view !== 'connect') return x.tier === 'still' ? MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerStill : MAP_WORDS.kicker;
   if (x.fullScreen) return W.kicker({ fullScreen: x.fullScreen });
   if (x.tier === 'still') return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerStill;
   if (x.view === 'connect') return W.kicker({ view: 'connect' });
@@ -138,6 +140,8 @@ const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
  */
 export function mapHeadline(o) {
   const x = o || {};
+  // opened from another page (shared/map-door.js): what one looks at, never a request to ask
+  if (x.backTo && countOk(x.pages)) return fmtCount(x.pages) + (x.pages === 1 ? ' page' : ' pages');
   if (!x.hasAnswer && !x.streaming) return x.answers > 0 ? W.CLEARED_PROMPT : MAP_WORDS.brainHeadline;
   const quoted = countOk(x.quoted) ? x.quoted : 0;
   const q = quoted + ' quoted' + (x.streaming ? ' so far' : '');

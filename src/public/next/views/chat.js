@@ -45,6 +45,7 @@ import { explainerHtml } from '../shared/explainer.js';
 import { renderMarkdown } from '../shared/markdown.js';
 
 import { waitForQuestion } from '../shared/empty-ask.js';
+import { leaveMap } from '../shared/map-door-wire.js';
 // v3.72.0 (P2 + P3): the answer renderer — numbered inline citation markers
 // and ONE Sources list under the answer, in the page-type channel. Replaces
 // the raw `[source:]` path tags AND the title-chip row that repeated them.
@@ -256,6 +257,8 @@ const COMPILE_MIN_USER_MESSAGES = 1;
 // counterpart (the shipping app doesn't persist a chat-scoped domain this
 // way) and stays namespaced to this shell.
 const LS_DOMAIN = 'curator-next-chat-domain';
+/** What a look at a map (shared/map-door.js) puts aside and gives back when nothing was asked. */
+const MAP_VISIT_KEEPS = ['activeConversationId', 'thread', 'activeDomain', 'domainFilter', 'activeProject', 'activeProjectScope'];
 const LS_STYLE = 'curator-chat-response-style';
 const LS_PROVIDER = 'curator-chat-model-provider';
 // The per-conversation MODEL id. Deliberately /next-namespaced and NOT sharing
@@ -1056,6 +1059,15 @@ registerView('chat', {
     // first paint does not show the one that was open.
     if (scopeReq && scopeReq.ask) { state.handedAsk = scopeReq.ask; state.activeConversationId = null; state.thread = []; }
 
+    // v4.24.1 (shared/map-door.js): the whole map of one domain, over a new conversation. The one that was open is
+    // kept aside and is there again when the person goes back without asking.
+    if (state.mapVisit) Object.assign(state, state.mapVisit.kept);   // left another way than "Back to …"
+    state.mapVisit = null;
+    if (scopeReq && scopeReq.map) {
+      state.mapVisit = { back: scopeReq.map, kept: Object.fromEntries(MAP_VISIT_KEEPS.map((k) => [k, state[k]])) };
+      state.activeConversationId = null; state.thread = []; state.activeDomain = scopeReq.slug;
+    }
+
     // ── COMPILE'S NO-KEY STATE, ASKED ON EVERY MOUNT (v3.67.0) ────────────
     // Every mount, not once: the usual way out of "no key" is the door itself —
     // Settings › Providers & keys, then back here — and a cached answer would
@@ -1077,6 +1089,11 @@ registerView('chat', {
       state,
       openPage: (ref, title, back, i, n) => openWikiReader(ref.path, title, { domain: ref.domain, returnFocusTo: back, claim: claimOfSource(i, n) }),
       repaintThread: () => renderThreadOnly(myMountToken),
+      leaveVisit: (visit) => {
+        Object.assign(state, visit.kept);
+        try { if (state.activeDomain) localStorage.setItem(LS_DOMAIN, state.activeDomain); } catch { /* ignore */ }
+        leaveMap(visit.back);
+      },
       openSettings: () => { requestSettingsSection('map'); navigate('settings'); },
       // Connect's one paid follow-up is an ORDINARY Ask (CN-6): the question
       // goes through the composer and the same send, priced on its button
@@ -1361,8 +1378,8 @@ function resolveBootDomain(domains, scopeReq, savedLsDomain) {
 export function bootListOptions(decision, scopeReq) {
   const applied = !!(decision && decision.appliedScopeSlug);
   const req = scopeReq || {};
-  // v4.23.0 (Home): a question handed over starts a NEW conversation; a conversation handed over is the one opened.
-  return { autoSelectMostRecent: !req.ask, preferOpen: !applied, keepComposer: true, ...(applied && req.conversation ? { openId: req.conversation } : {}) };
+  // v4.23.0 (Home): a question (v4.24.1: or the whole map) handed over starts a NEW conversation; a conversation handed over is the one opened.
+  return { autoSelectMostRecent: !req.ask && !req.map, preferOpen: !applied, keepComposer: true, ...(applied && req.conversation ? { openId: req.conversation } : {}) };
 }
 
 /**
@@ -1494,7 +1511,7 @@ async function boot(token, scopeReq) {
 
   // A question from Home names no project there, so none is added to it: neither
   // this computer's pin nor the project of the conversation that was open.
-  if (scopeReq && scopeReq.ask && !handedProject) {
+  if (scopeReq && (scopeReq.ask || scopeReq.map) && !handedProject) {
     state.activeProject = null; state.activeProjectScope = null; state.projectKnowledge = null;
     state.activeProjectFrom = 'conversation';
   }
@@ -5008,7 +5025,7 @@ function chatHeadTitle() {
 
 /**
  * What the head draws (views/chat/page.js chatHeadHtml), from `state`: the
- * title, Ask's ⓘ, the map's button and Save.
+ * title, Ask's ⓘ, Save and the map's button.
  */
 function chatHeadModel() {
   // the map's button as it stands now (views/chat/map.js)

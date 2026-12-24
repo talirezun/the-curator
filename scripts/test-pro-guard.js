@@ -168,7 +168,7 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
     const names = ['splitNeeds', 'needsOf', 'modelOf', 'setupsAgents', 'paint'];
     const env = {
       ...HP, HM, homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, harnessItems: () => [], snoozeRule: null, snoozeItems: null,
-      askModel: () => null, firstShows: () => false, mountFirst: () => {}, carryCards: () => [], isCurrentMount: () => true, showsWork: () => pro, leaveWork: () => {}, painted: false,
+      askModel: () => null, mapDomain: () => null, firstShows: () => false, mountFirst: () => {}, carryCards: () => [], isCurrentMount: () => true, showsWork: () => pro, leaveWork: () => {}, painted: false,
       setMain: (h) => { html = h; }, patchMain: (h) => { html = h; }, loadWork: () => {}, workOn: false, workPage: { renderWork: (el, c) => { given = c; } },
       document: { getElementById: () => ({}) }, goFromWork: () => {}, bind: () => {}, setHomeNeedsCount: () => {},
     };

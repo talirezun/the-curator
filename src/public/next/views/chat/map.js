@@ -601,13 +601,13 @@ export function createMapController(deps) {
     const offLine = document.getElementById('chat-map-off');
     if (!available()) {
       if (b) b.remove();
-      if (!offLine && state.mapButtonHtml) { const acts = document.querySelector('#chat-head .kit-op-acts'); if (acts) acts.insertAdjacentHTML('afterbegin', state.mapButtonHtml); }
+      if (!offLine && state.mapButtonHtml) { const acts = document.querySelector('#chat-head .kit-op-acts'); if (acts) acts.insertAdjacentHTML('beforeend', state.mapButtonHtml); }
       return;
     }
     if (offLine) offLine.remove();
     if (!b) {
       const acts = document.querySelector('#chat-head .kit-op-acts');
-      if (acts) acts.insertAdjacentHTML('afterbegin', state.mapButtonHtml);
+      if (acts) acts.insertAdjacentHTML('beforeend', state.mapButtonHtml);
       return;
     }
     // ASK-18: the words change with the state ("Show the map" / "Hide the
@@ -621,6 +621,8 @@ export function createMapController(deps) {
 
   // ── the setting (this computer) ──────────────────────────────────────────
   async function load() {
+    // over the first paint when this browser knows that the map is on; else once the setting is read, below
+    if (available() && visiting()) openMap({ remember: false, whole: true });
     let next = null;
     let raw = null;
     try {
@@ -644,12 +646,15 @@ export function createMapController(deps) {
     lsSet(SETTING_KEY, setting);
     if (tier === null) tier = setting.tier;
     refreshButton();
+    if (available() && visiting() && !open) openMap({ remember: false, whole: true });
     if (!available() && open) close({ remember: false });
     else if (available() && setting.mapOpen && !open) openMap({ remember: false });
     else if (was !== available()) d.repaintThread && d.repaintThread();
   }
 
   // ── open, close, full screen ─────────────────────────────────────────────
+  /** Opened from another page's Map button, and nothing asked yet. */
+  const visiting = () => state.mapVisit || null;
   function setRootAttrs() {
     const de = document.documentElement;
     if (!open) { de.removeAttribute('data-chat-map'); de.removeAttribute('data-no-sidebar'); return; }
@@ -680,7 +685,7 @@ export function createMapController(deps) {
     const s = seen();
     if (!s.opened) { s.opened = true; lsSet(SEEN_KEY, s); }
     open = true;
-    full = layoutFor(typeof window !== 'undefined' ? window.innerWidth : 1440, false) === 'full';
+    full = layoutFor(typeof window !== 'undefined' ? window.innerWidth : 1440, !!(o && o.whole)) === 'full';
     ensureEl();
     // the thread narrows and its text grows taller: one at its end stays at
     // its end (the last line was otherwise left under the composer)
@@ -703,6 +708,9 @@ export function createMapController(deps) {
     return null;
   }
   function close(o) {
+    // shared/map-door.js: the map was opened from another page and nothing was asked: back to that page
+    const visit = o && o.focus ? visiting() : null;
+    if (visit) { state.mapVisit = null; if (typeof d.leaveVisit === 'function') { d.leaveVisit(visit); return; } }
     open = false;
     cleared = false;
     full = false;
@@ -894,6 +902,7 @@ export function createMapController(deps) {
 
   // ── the turn ─────────────────────────────────────────────────────────────
   function beginTurn(o) {
+    if (state.mapVisit) { state.mapVisit = null; paintHead(); }   // a question was asked: this is a conversation now, and × closes the map in it
     if (!available()) return null;
     const x = o || {};
     feed = { domain: x.domain || domainNow(), question: x.question || '', streaming: true, readPages: null, text: '', shown: [], done: null };
@@ -1058,7 +1067,7 @@ export function createMapController(deps) {
     applyDisplay(idx);
     if (idx === null) {
       const key = 'brain:' + domainNow();
-      if (settledKey !== key && stage) { call('showBrain'); settledKey = key; }
+      if (settledKey !== key && stage) { call('showBrain', visiting() ? { domain: domainNow() } : undefined); settledKey = key; }
       paintHead();
       paintPanel();
       return;
@@ -1138,6 +1147,7 @@ export function createMapController(deps) {
       domainName: dom ? (dom.displayName || dom.slug) : domainNow(),
       dotClass: dom ? identitySlotClass(dom.identitySlot) : '',
       tier, mode: setting.mode, full, tipOpen,
+      backTo: visiting() ? visiting().back.label : '', pages: visiting() && dom && Number.isInteger(dom.pageCount) ? dom.pageCount : null, narrow: typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full',
       view, tierReason,
       fullScreen: { title: conversationTitle(), domains: (state.domains || []).length },
       // CN-24/CN-25: "· 18 selected" and a Layers view that is not Research, in both modes
@@ -1470,7 +1480,8 @@ export function createMapController(deps) {
   function onViewClick(e) {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
-    if (t.closest('#chat-map-btn')) { if (open) close({ focus: true }); else openMap(); return; }
+    // "Hide the map" stays in this conversation; "Back to …" on the map returns to the page it was opened from
+    if (t.closest('#chat-map-btn')) { if (open) { state.mapVisit = null; close({ focus: true }); } else openMap(); return; }
     // ── the composer's chip (CN-24) ──
     if (t.closest('[data-sel-clear]')) { setSel([], null); const ta = document.getElementById('chat-input'); if (ta) ta.focus({ preventScroll: true }); return; }
     if (t.closest('[data-sel-edit]')) { plan.editOpen = !plan.editOpen; paintComposer(); const b = document.querySelector('[data-sel-edit]'); if (b) b.focus({ preventScroll: true }); return; }

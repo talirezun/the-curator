@@ -358,9 +358,14 @@ function askModel(data, brain = HM.yourDomains(data.domains)) {
   // Without a key or a domain nothing can be asked: Setup's own row above says what is missing.
   if (!keys || !keyedProviders(keys).length || !brain.length) return null;
   const d = askDomain(brain, pickedDomain, remembered(ASK_KEYS.domain));
-  return { draft, slug: d.slug, slot: d.identitySlot, name: d.displayName || d.slug, picker: brain.length > 1 ? renderListboxHtml(pickerCfg(brain, d.slug)) : '',
+  return { draft, slug: d.slug, slot: d.identitySlot, name: d.displayName || d.slug, pages: d.pageCount, picker: brain.length > 1 ? renderListboxHtml(pickerCfg(brain, d.slug)) : '',
     // The model Ask is set to is gone: Ask waits for a choice, so no other model's price stands on the press.
     button: (data.modelNeeds || []).some((r) => r.kind === 'gone' && (r.job === 'ask' || r.both)) ? { label: 'Ask' } : askButton(keys, { provider: remembered(ASK_KEYS.provider), model: remembered(ASK_KEYS.model) }, d) };
+}
+/** The domain Pro's Map opens: the one Ask opens in. The map needs no key. */
+function mapDomain() {
+  const d = homeCache ? askDomain(HM.yourDomains(homeCache.domains), pickedDomain, remembered(ASK_KEYS.domain)) : null;
+  return d ? { slug: d.slug, pages: d.pageCount } : null;
 }
 function pickerCfg(brain, slug) {
   return { id: 'hm-ask-domain', ariaLabel: 'Domain to ask', value: slug, options: brain.map((d) => ({ value: d.slug, label: d.displayName || d.slug })),
@@ -473,7 +478,7 @@ function paint(token) {
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
   if (work) {
     if (!workPage) loadWork(token);
-    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork, home: homeCache, harnessItems: setupsAgents(), look: () => rereadPresence(token) }); }
+    else { workOn = true; workPage.renderWork(document.getElementById('hm-work'), { needsHtml: sideHtml(m), go: goFromWork, home: homeCache, map: mapDomain(), harnessItems: setupsAgents(), look: () => rereadPresence(token) }); }
   }
   bind();
   if (m.first) mountFirst({ domains: HM.yourDomains(homeCache.domains), askable: !!m.ask, keys: homeCache.own && homeCache.own.keys });

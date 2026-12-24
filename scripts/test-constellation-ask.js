@@ -323,9 +323,10 @@ section('§1 T6b ONE NAME — "Map" on every screen, the approved words only');
 {
   const FORBIDDEN = /constellation|\bflat\b|\bhubs?\b|dimmed/i;
   const strings = [
-    ...Object.values(MM.MAP_WORDS),
+    ...Object.entries(MM.MAP_WORDS).filter(([k]) => k !== 'buttonTip').map(([, v]) => v),   // the one hover that names it, below
     SET.MAP_SETTING_TITLE, SET.MAP_SETTING_LEDE, ...SET.MAP_CHOICES.flatMap((c) => [c.label, c.line]),
   ];
+  ok(/^Constellation: /.test(MM.MAP_WORDS.buttonTip), '★ v4.24.1 (owner): the hover of the Map button says Constellation, so both names lead there');
   const bad = strings.filter((s) => FORBIDDEN.test(s));
   ok(bad.length === 0, '★ no word the map shows says Constellation, Flat, hub or dimmed', bad.join(' | '));
   const rendered = [

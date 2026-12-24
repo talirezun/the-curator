@@ -34,6 +34,11 @@
    (shell.css `.btn` lifts a label by padding-bottom and pushes its icons back down). */
 .kit-btn-icon svg { top: 0; }
 
+/* The Map button (shared/map-door.js) on a narrow window: its sign alone; the word is for the screen reader. */
+@media (max-width: 900px) {
+  [data-map-door] > span, [data-map-door-off] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
 /* A link only navigates ("Open Sync ›", "GitHub ↗"). */
 .kit-link {
   display: inline-flex;

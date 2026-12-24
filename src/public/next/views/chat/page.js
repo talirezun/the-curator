@@ -27,8 +27,8 @@ function escapeHtml(s) {
 }
 
 /**
- * The head: the conversation's title with Ask's ⓘ right after it, the map's
- * button (Show the map / Hide the map, in every conversation) and Save ▾.
+ * The head: the conversation's title with Ask's ⓘ right after it, Save ▾, and the
+ * map's button (Show the map / Hide the map, in every conversation, always at the same place).
  * The domain is on the composer (its dot and name).
  * The head follows its COLUMN's width (`stack: 'container'`). The "↑ Q2 ·
  * ‹question›" line under it is shown only in the narrow column
@@ -47,7 +47,8 @@ export function chatHeadHtml(o) {
     objectPage({
       title: x.title || 'New conversation',
       titleInfo: x.infoHtml || '',
-      primaryAction: (x.mapHtml || '') + (x.actionHtml || ''),
+      // the map's button is the last one, at the column's edge: Save comes in beside it and never moves it (owner, 5.png)
+      primaryAction: (x.actionHtml || '') + (x.mapHtml || ''),
       stack: 'container',
     }) +
     qlineHtml(q) +
@@ -162,10 +163,10 @@ export function mapButtonHtml(o) {
   // On a phone's column only the glyph is drawn (chat-page.css); the word stays
   // the button's name for a screen reader, and the title says what it is.
   const label = x.phone ? MAP_WORDS.phone : x.open ? MAP_WORDS.hide : MAP_WORDS.show;
-  return '<span class="chp-map-entry">' + button({
+  return '<span class="chp-map-entry">' + (x.isNew ? '<span class="chp-map-new">' + escapeHtml(MAP_WORDS.newTag) + '</span>' : '') + button({
     kind: 'secondary', size: 'md', icon: 'you', label, id: 'chat-map-btn', title: MAP_WORDS.buttonTip,
     attrs: { 'aria-pressed': x.open ? 'true' : 'false', 'aria-controls': 'chat-map' },
-  }) + (x.isNew ? '<span class="chp-map-new">' + escapeHtml(MAP_WORDS.newTag) + '</span>' : '') + '</span>';
+  }) + '</span>';
 }
 
 /**
@@ -191,10 +192,10 @@ export function mapButtonHtml(o) {
 export function mapHeadHtml(o) {
   const x = o || {};
   const connect = x.view === 'connect';
-  const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier, view: x.view, fullScreen: x.full && x.fullScreen ? x.fullScreen : null });
+  const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier, view: x.view, backTo: x.backTo, fullScreen: x.full && x.fullScreen ? x.fullScreen : null });
   const line = (typeof x.selHeadline === 'string' && x.selHeadline && !x.streaming) ? x.selHeadline
-    : mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast, answers: x.answers });
-  const where = (x.hasAnswer || x.streaming) && x.domainName
+    : mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast, answers: x.answers, backTo: x.backTo, pages: x.pages });
+  const where = (x.hasAnswer || x.streaming || x.backTo) && x.domainName
     ? '<span class="chp-map-in"><span aria-hidden="true">·</span> in ' +
       (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
       '<span>' + escapeHtml(x.domainName) + '</span></span>'
@@ -211,7 +212,7 @@ export function mapHeadHtml(o) {
   // v4.19.0 (F23): `waiting` = what of the map is still missing, in one line (model.js waitLine);
   // '' while the stage's own card says it
   const waitState = x.arranging ? { state: 'arranging' } : x.waiting;
-  const arranging = waitState ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.waitLine(waitState)) + '</span>' +
+  const arranging = waitState ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.waitLine(x.backTo ? { ...waitState, noAnswer: true } : waitState)) + '</span>' +
     (waitState.state === 'failed' ? button({ kind: 'secondary', size: 'sm', label: W.TRY_AGAIN, attrs: { 'data-map-again': '' } }) : '') + '</p>' : '';
   const ex = W.tierExplain({ tier: x.tier, reason: x.tierReason });
   const tier = tierLineShown(x.mode, x.tier)
@@ -259,8 +260,9 @@ export function mapHeadHtml(o) {
           (connect ? '' : textBtn('chat-map-connect', MAP_WORDS.connect, MAP_WORDS.connectTip)) +
           (x.nothingShown === true ? '' : textBtn('chat-map-clear', MAP_WORDS.clearMap, MAP_WORDS.clearTip)) +
           '<span class="chp-map-sep" aria-hidden="true"></span>' +
-          (x.full ? leave : fullIcon) +
-          (x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, attrs: { 'data-map-close': '' } }).replace('<button ', '<button id="chat-map-close" ')) +
+          // Opened from another page (shared/map-door.js): one way back, by its name; on a narrow window it is the only way out
+          (x.full ? (x.backTo && x.narrow ? '' : leave) : fullIcon) +
+          (x.backTo ? button({ kind: 'secondary', size: 'sm', label: x.backTo, id: 'chat-map-close' }) : x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, attrs: { 'data-map-close': '' } }).replace('<button ', '<button id="chat-map-close" ')) +
         '</div>' +
       '</div>' +
       (x.historyHtml ? '<div class="chp-map-history-bar">' + x.historyHtml + '</div>' : '') +

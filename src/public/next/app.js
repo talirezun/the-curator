@@ -3454,7 +3454,7 @@ let _pendingChatScopeRequest = null; // null = nothing pending; else { slug, fir
  * consumer could act on it, which is the contract package L needs.
  *
  * @param {string} slug a domain slug; anything falsy produces firstRun: true
- * @param {{project?: string, scope?: string, ask?: string, price?: object, conversation?: string}} [opts] optional, advisory
+ * @param {{project?: string, scope?: string, ask?: string, price?: object, conversation?: string, map?: {view: string, id?: string, brain?: string, label?: string}}} [opts] optional, advisory
  * @returns {void}
  */
 export function requestChatScope(slug, opts) {
@@ -3476,6 +3476,8 @@ export function requestChatScope(slug, opts) {
     // to open. Present only when named, like `scope`.
     if (typeof o.ask === 'string' && o.ask.trim()) { req.ask = o.ask.trim(); if ('price' in o) req.price = o.price; }
     else if (typeof o.conversation === 'string' && o.conversation) req.conversation = o.conversation;
+    // v4.24.1 (shared/map-door.js): the whole map of this domain, in a new conversation; where "Back to …" returns.
+    else if (o.map && typeof o.map.view === 'string') req.map = { view: o.map.view, id: o.map.id || null, brain: o.map.brain || null, label: String(o.map.label || 'Back') };
   }
   _pendingChatScopeRequest = req;
 }

@@ -279,7 +279,7 @@
 /* The header's Map button and its neutral "new" word (CN-3). */
 .chp-map-entry { display: inline-flex; align-items: center; }
 .chp-map-new {
-  margin-left: var(--space-2);
+  margin-right: var(--space-2);
   padding: 0 var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
