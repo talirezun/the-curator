@@ -291,7 +291,11 @@ async function onComputer(page, W, s, A, label, isA) {
           await load(page, s.origin, 'memory', { pro });
           await pressSel(page, '#sidebar .cur-sb-row', p.project);
           await settled(page, { quiet: 600, max: 15000 });
-          if (tabName !== 'the page') await pressSel(page, tabName === 'how much they read' ? '#prj-open-reading' : '#prj-open-agents');
+          if (tabName !== 'the page') {
+            const read = tabName === 'how much they read';
+            // v4.24.0: in Pro the two are tabs of the project (Agents · What they read); in Simple they open beside the page.
+            await pressSel(page, pro ? `[data-kit-tab="${read ? 'read' : 'agents'}"]` : read ? '#prj-open-reading' : '#prj-open-agents');
+          }
           await delay(400);
           await settled(page, { quiet: 700, max: 15000 });
         } catch (e) { reach = e.message; }
