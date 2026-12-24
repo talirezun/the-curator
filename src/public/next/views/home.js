@@ -359,7 +359,8 @@ function askModel(data, brain = HM.yourDomains(data.domains)) {
   if (!keys || !keyedProviders(keys).length || !brain.length) return null;
   const d = askDomain(brain, pickedDomain, remembered(ASK_KEYS.domain));
   return { draft, slug: d.slug, slot: d.identitySlot, name: d.displayName || d.slug, picker: brain.length > 1 ? renderListboxHtml(pickerCfg(brain, d.slug)) : '',
-    button: askButton(keys, { provider: remembered(ASK_KEYS.provider), model: remembered(ASK_KEYS.model) }, d) };
+    // The model Ask is set to is gone: Ask waits for a choice, so no other model's price stands on the press.
+    button: (data.modelNeeds || []).some((r) => r.kind === 'gone' && (r.job === 'ask' || r.both)) ? { label: 'Ask' } : askButton(keys, { provider: remembered(ASK_KEYS.provider), model: remembered(ASK_KEYS.model) }, d) };
 }
 function pickerCfg(brain, slug) {
   return { id: 'hm-ask-domain', ariaLabel: 'Domain to ask', value: slug, options: brain.map((d) => ({ value: d.slug, label: d.displayName || d.slug })),

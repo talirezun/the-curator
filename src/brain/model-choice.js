@@ -346,7 +346,7 @@ export function lineOf(job, rows, ctx, ask) {
   if (!row || absent) {
     const left = cur.provider === 'openrouter' && Object.hasOwn(llm.openRouterDropped(), cur.id) ? llm.openRouterDropped()[cur.id] : null;
     const known = Object.hasOwn(llm.RETIRED_MODELS, cur.id) ? llm.RETIRED_MODELS[cur.id] : null;
-    const n = nameOf(cur.provider, { id: cur.id, label: (known && known.label) || (row && row.entry.label) || (left && left.label) || cur.id });
+    const n = nameOf(cur.provider, { id: cur.id, label: (known && known.label) || (row && row.entry.label) || (left && left.label) || cur.id.split('/').pop() });
     const old = known && known.lastPrice ? known.lastPrice : (row ? llm.getModelPrice(cur.id) : null);
     const cheaper = !old ? null : ctx.picks[job].filter((r) => { const p = llm.getModelPrice(r.id); const t = llm.priceTierFor(r.id); const q = t ? t.above : p; return  q && q.input <= old.input && q.output <= old.output; }).length;
     return { ...cur, ...n, by: makerWords(n), word: '', price: '–', usd: null, rise: null, gone: true,

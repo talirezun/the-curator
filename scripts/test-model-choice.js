@@ -369,7 +369,7 @@ console.log('§9 Home says it once');
   ok(seen.grey.length === 1 && !seen.badge && seen.grey[0].fix.once === r[0].key, '★ on Home it stands under “When you have time” and is no ◆', J(seen));
   r = await on('2026-12-20', { provider: 'openrouter', id: 'moonshotai/gone-model' });
   const gone = r.find((x) => x.kind === 'gone');
-  ok(gone && gone.job === 'ask' && /is gone\. Ask has stopped$/.test(gone.title) && /^Nothing was spent\. OpenRouter no longer has it\./.test(gone.detail) && !/press Change/.test(gone.detail), '★ gone: said for the job that stopped, without a press that is not on Home', J(r));
+  ok(gone && gone.job === 'ask' && /^gone-model is gone\. Ask has stopped$/.test(gone.title) && /^Nothing was spent\. OpenRouter no longer has it\./.test(gone.detail) && !/press Change/.test(gone.detail), '★ gone: said for the job that stopped, without a press that is not on Home', J(r));
   const amber = HM.homeLevels(HM.homeNeeds({ modelNeeds: r }), null);
   ok(amber.amber.length === 1 && amber.badge === 1 && amber.amber[0].fix.label === 'Choose a model' && !amber.amber[0].fix.once, '★ and it needs you until it is answered', J(amber));
   net.prices = {}; await llm.syncOpenRouterCatalogue();

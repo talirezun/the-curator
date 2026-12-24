@@ -692,6 +692,8 @@ The pre-v3.16.0 behaviour — save an OpenRouter key, *don't* activate — exist
 
 A quality word, and "may build", stand only for the version that was tested: `src/brain/model-results.json` (ships with the app), matched by OpenRouter `canonical_slug` or Google `nowServes`. A round runs with `node scripts/model-test-round.mjs` (without `--run` it only prints its plan; with it, it costs money and stops before $10 per round id). To pass for building a model must first make all nine plans (9 of 9), then the articles. Replaced results stay in the file's `earlier` list.
 
+The first round (23 December 2026) tested ten models: Gemini 3.8 Flash, Flash Lite 3.5, Haiku 5.5 (through OpenRouter), Solar Pro 4, Solar Mini 4.5, Qwen4 35B A3B, GLM 5.3 Flash, Mistral 5 Flash and Nemotron 3.5 Super VL passed; Hy4 Flash failed three of nine plans and stays for Ask. Muse Ember 1.1 (a reply did not say what it used) and DeepSeek V4.1 Flash (left out by a check) were not measured. It was a short, easy test: it says who may build, not who is better.
+
 ## For developers (release checklist)
 
 When releasing a new version that updates a model default:
