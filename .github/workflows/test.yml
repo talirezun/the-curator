@@ -140,6 +140,22 @@ jobs:
         run: node scripts/test-setup-blocked.js
       - name: Windows app, subprocess environment and git plan
         run: node scripts/test-subprocess-env.js
+      # v4.24.1: every handoff is kept in full, in a day file that Backup joins. The
+      # four suites write, exchange and delete those files on a real NTFS disk and
+      # run Backup between two computers with real git. Each one runs also when the
+      # one before it was red, so one run names everything that is wrong.
+      - name: Windows app, kept handoffs, the files
+        if: ${{ !cancelled() }}
+        run: node scripts/test-handoff-files.js
+      - name: Windows app, kept handoffs, the edges
+        if: ${{ !cancelled() }}
+        run: node scripts/test-handoff-edges.js
+      - name: Windows app, kept handoffs, the routes
+        if: ${{ !cancelled() }}
+        run: node scripts/test-handoffs-route.js
+      - name: Windows app, kept handoffs, Backup between two computers
+        if: ${{ !cancelled() }}
+        run: node scripts/test-handoff-merge.js
       # The bundled git, for real: the pinned MinGit (re-checked against its
       # size and SHA-256 even when it comes from the cache) laid out where an
       # install has it, then init/commit/push/clone with NO git on PATH, a 401
