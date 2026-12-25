@@ -9,7 +9,7 @@ export const KEEP_TITLE = 'Keep every handoff in full';
 /** s = { keep: true|false|null (the settings file cannot be read), loaded, failed (the reading), error } */
 export function keepRowHtml(s) {
   const words = s.failed ? 'This computer’s setting could not be read. Open Settings again.' : !s.loaded ? 'Reading this computer’s setting…' : s.keep === null ? 'The settings file cannot be read, so nothing is kept.' : s.keep
-    ? 'One file for each day and agent, in your knowledge folder and your backup' : 'An agent’s handoff replaces the one before it. What is kept already stays.';
+    ? 'One file for each day and agent, in your knowledge folder and your backup' : 'Only an agent’s last two handoffs stay in full. What is kept already stays.';
   return '<div class="kit-set" data-stg-keep>' + row({ title: KEEP_TITLE, meta: words, wrapMeta: true,
     // Not known: no choice is drawn as chosen, so none is drawn.
     control: !s.loaded || s.keep === null ? '' : segmented({ id: 'stg-keep-choice', label: KEEP_TITLE, active: s.keep ? 'on' : 'off', items: [{ id: 'on', label: 'Keep all' }, { id: 'off', label: 'Latest only' }] }) })
