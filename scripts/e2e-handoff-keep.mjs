@@ -114,7 +114,9 @@ try {
 
   await openProject(true); await press('#prj-history-open'); await day(); await delay(300);
   step('★ every handoff has its text, nothing asks the backup', !/only the headline|from your backup/.test(await text('.hd-list')) && (await page.evaluate(() => document.querySelectorAll('.hd-item').length)) === 4, await text('.hd-list'));
-  step('the foot leads to the folder and says what may be done there', /Delete there what you no longer need. The headlines stay./.test(await text('.hd-foot')) && /handoffs\//.test(await text('.hd-foot')), await text('.hd-foot'));
+  // On Linux no button opens the folder, so the sentence names it (as the day view's own suite asks of both).
+  const FOOT = process.platform === 'darwin' || process.platform === 'win32' ? /Delete there what you no longer need\. The headlines stay\./ : /Delete in the project’s folder “handoffs” what you no longer need\. The headlines stay\./;
+  step('the foot leads to the folder and says what may be done there', FOOT.test(await text('.hd-foot')) && /handoffs\//.test(await text('.hd-foot')), await text('.hd-foot'));
   await shot('keep-day');
   if (process.platform === 'darwin' || process.platform === 'win32') { await press('#hd-reveal'); await delay(400); step('Show in Finder answers without an error', !/could not/.test(await text('.hd-foot')), await text('.hd-foot')); }
   await press('#hd-del-info-btn'); await delay(250);
