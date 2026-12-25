@@ -1156,7 +1156,7 @@ export function createMapController(deps) {
       domainName: dom ? (dom.displayName || dom.slug) : domainNow(),
       dotClass: dom ? identitySlotClass(dom.identitySlot) : '',
       tier, mode: setting.mode, full, tipOpen,
-      backTo: visiting() ? visiting().back.label : '', pages: visiting() && dom && Number.isInteger(dom.pageCount) ? dom.pageCount : null, narrow: typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full',
+      backTo: visiting() ? visiting().back.label : '', backTitle: visiting() ? visiting().back.title : '', pages: visiting() && dom && Number.isInteger(dom.pageCount) ? dom.pageCount : null, narrow: typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full',
       view, tierReason,
       fullScreen: { title: conversationTitle(), domains: (state.domains || []).length },
       // CN-24/CN-25: "· 18 selected" and a Layers view that is not Research, in both modes

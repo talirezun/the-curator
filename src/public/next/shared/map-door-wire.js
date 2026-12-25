@@ -4,13 +4,15 @@
  */
 import * as shell from '../app.js';
 import { BRAINS, RAIL_HOME } from './brains.js';
+import { clipName } from './words.js';
 
-/** The page a view id stands for, as "Back to …" says it. */
+/** The page a view id stands for, when the door named no brain. */
 const PLACE = Object.freeze({ home: RAIL_HOME.rail, domains: BRAINS.you.rail, shared: BRAINS.team.rail });
 
-/** Open the whole map of one domain. `from`: { view, id, brain } to come back to. */
+/** Open the whole map of one domain. `from`: { view, id, name, brain } to come back to. */
 export function goToMap(domain, from) {
-  shell.requestChatScope(domain, { map: { view: from.view, id: from.id || null, brain: from.brain || null, label: 'Back to ' + (PLACE[from.view] || RAIL_HOME.rail) } });
+  const to = clipName(from.name || PLACE[from.view] || RAIL_HOME.rail);
+  shell.requestChatScope(domain, { map: { view: from.view, id: from.id || null, brain: from.brain || null, label: 'Back to ' + to.text, title: to.clipped ? 'Back to ' + to.full : '' } });
   shell.navigate('chat');
 }
 
@@ -32,6 +34,6 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     const b = e.target && e.target.closest ? e.target.closest('[data-open-map],[data-open-map-off]') : null;
     if (!b || b.disabled) return;
     if (b.hasAttribute('data-open-map-off')) { shell.requestSettingsSection('map'); shell.navigate('settings'); return; }
-    goToMap(b.getAttribute('data-open-map'), { view: b.getAttribute('data-map-from'), id: b.id, brain: b.getAttribute('data-map-brain') });
+    goToMap(b.getAttribute('data-open-map'), { view: b.getAttribute('data-map-from'), id: b.id, name: b.getAttribute('data-map-name'), brain: b.getAttribute('data-map-brain') });
   });
 }
