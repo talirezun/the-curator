@@ -2826,9 +2826,24 @@ function maybeLoadSaves(token) {
     if (got.resp) lastSaves.set([d, p, days].join('\n'), got.resp);
     if (isCurrentMount(token) && state.activeDomain === d && state.activeProject === p) {
       if (prjDrawerOpen && ['save', 'older', 'task'].includes(prjDrawerOpen.kind)) refreshPrjDrawer(token);
+      if (!prjPro() && !keptSaid() && got.resp) render(token, 'idle');
       document.dispatchEvent(new CustomEvent('curator:day-page'));   // the day view's foot says how much earlier work there is
     }
   });
+}
+/** v4.24.1: "every handoff is kept now", said once on this computer, and the agents that still save the old way. */
+const KEPT_SAID = 'curator-handoffs-kept-said-v1';
+const keptSaid = () => { try { return localStorage.getItem(KEPT_SAID) === '1'; } catch { return true; } };
+function prjKeeping(read) {
+  const said = keptSaid();
+  // Pro has read the saves for its time line. Without Pro they are read for this one sentence, until it was put away.
+  if (!prjPro() && said) return null;
+  const resp = prjSavesResp(read);
+  if (!resp && !prjPro()) setTimeout(() => maybeLoadSaves(myMountToken), 0);
+  const k = resp && resp.keeping;
+  if (!k) return null;
+  const d = k.on && k.keptSince ? new Date(k.keptSince) : null;
+  return { since: d ? d.getDate() + ' ' + d.toLocaleString('en-GB', { month: 'long' }) : '', said, oldWay: Array.isArray(k.oldWay) ? k.oldWay : [] };
 }
 /** The saves reply the page draws: the route's, or the fallback's (null while out). */
 function prjSavesResp(read) {
@@ -3599,6 +3614,7 @@ function renderProjectsPage() {
   };
   if (read) {
     Object.assign(m, prjNowModel(read));
+    m.keeping = prjKeeping(read);
     if (tr) {
       const e = tasksStore.get(state.activeDomain, state.activeProject);
       m.tasks = prjTasksModel(tr);
@@ -5670,6 +5686,8 @@ function wireProjects(token) {
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'history-open') { showPrjDrawer({ kind: 'history', back: b.id || null }, token); return; }
     if (act === 'documents-open') { prjOpenKit('documents', token); return; }
+    if (act === 'keep-ok') { try { localStorage.setItem(KEPT_SAID, '1'); } catch { /* said again at the next visit */ } render(token, 'idle'); prjFocus('prj-history-open'); return; }
+    if (act === 'keep-settings') { requestSettingsSection('handoffs'); navigate('settings'); return; }
   });
 }
 

@@ -76,6 +76,8 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   agents: Object.freeze({ tab: 'general', anchor: null, setup: 'connect' }),
   // Constellation (CN-10): the map's ⓘ "Open Settings" lands on its section.
   map: Object.freeze({ tab: 'general', anchor: 'stg-map' }),
+  // v4.24.1: the switch "Keep every handoff in full".
+  handoffs: Object.freeze({ tab: 'general', anchor: 'stg-keep' }),
   trash: Object.freeze({ tab: 'trash', anchor: null }),
 }));
 

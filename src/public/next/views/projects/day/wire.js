@@ -110,7 +110,7 @@ async function goDay(s, day, want, { focus = true, quiet = false } = {}) {
     for (const k of [...s.texts.keys()]) if (k !== s.sel) s.texts.delete(k);   // the others are asked for when one comes to them
     if (!s.q) {
       if (!now) { choose(s, pickRow(d.rows), { focus: false }); return; }
-      const moved = s.row && (now.from !== s.row.from || now.latest !== s.row.latest); s.row = now;
+      const moved = s.row && (now.from !== s.row.from || now.latest !== s.row.latest || now.from === 'kept'); s.row = now;   // a kept text may have been edited in its file
       if (moved) { readText(s, true); return; }   // drawn when its text is here: until then what one reads stays
     }
     paint(s); readText(s); return;
@@ -165,9 +165,18 @@ function press(e) {
     case 'tasks': closeReader(); page.tasksAt(r.at); return;
     case 'delete': closeReader(); page.remove(r.stream); return;
     case 'older': page.openOlder(s.back); return;
+    case 'reveal': reveal(s); return;
     case 'project': closeReader(); openProjectAt(s.domain, s.project); return;
     default:
   }
+}
+/** Show in Finder: the server opens the folder of this project (this day's file marked); a refusal stands beside the button. */
+async function reveal(s) {
+  let j = null;
+  try { const r = await fetch('/api/memory/' + encodeURIComponent(s.domain) + '/' + encodeURIComponent(s.project) + '/handoffs/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s.data && s.data.day ? { day: s.data.day } : {}) }); j = await r.json(); } catch { j = null; }
+  if (!live(s)) return;
+  s.revealError = j && j.ok ? '' : (j && j.error) || 'The folder could not be opened.';
+  paint(s);
 }
 /** The newest day whose first handoff is the latest one: a newer day may hold plans only. */
 async function goLatest(s) {

@@ -7,7 +7,7 @@ import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
 import { moneyWords } from '../brain/model-choice.js';
-import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch } from '../brain/config.js';
+import { getKeepHandoffs, setKeepHandoffs, getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getSetupDock, setSetupDock, getConstellationSettings, setConstellationSettings, validateConstellationPatch } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 import { getDomainsDir } from '../brain/config.js';
 import { listOtherInstances, instanceIdentity } from '../brain/instance-probe.js';
@@ -799,6 +799,18 @@ router.post('/constellation', (req, res) => {
       return res.status(409).json({ ok: false, code: 'config_unreadable', error: scrubPaths(err.message || '') });
     }
     return res.status(500).json({ error: scrubPaths((err && err.message) || 'The setting could not be saved.') });
+  }
+});
+
+// v4.24.1: keep every handoff in full (config.js getKeepHandoffs). This computer only; read at each save, so an agent
+// needs no restart. GET { keep: true|false|null } (null: the settings file cannot be read); POST { keep: true|false }.
+router.get('/keep-handoffs', (_req, res) => { res.json({ keep: getKeepHandoffs() }); });
+router.post('/keep-handoffs', (req, res) => {
+  const b = req.body;
+  if (!b || typeof b.keep !== 'boolean' || Object.keys(b).length !== 1) return res.status(400).json({ ok: false, code: 'invalid-body', error: 'keep is true or false.' });
+  try { return res.json({ ok: true, keep: setKeepHandoffs(b.keep) }); } catch (err) {
+    if (err && err.code === 'config_unreadable') return res.status(409).json({ ok: false, code: 'config_unreadable', error: scrubPaths(err.message || '') });
+    return res.status(500).json({ ok: false, error: 'The setting could not be saved.' });
   }
 });
 

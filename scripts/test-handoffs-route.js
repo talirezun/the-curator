@@ -171,6 +171,34 @@ section('§3 traversal');
   ok(!JSON.stringify(list.body).includes('outside') && !JSON.stringify(list.body).includes('evil-machine'), '★ …and the list never reads it either');
 }
 
+section('§3b v4.24.1: keeping, and Show in Finder');
+{
+  const R = await import('../src/routes/memory.js'); const HF = await import('../src/brain/handoff-format.js');
+  const K = await import('../src/brain/handoff-keeping.js');
+  const post = (b) => fetch(base + '/handoffs/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(async (r) => ({ status: r.status, body: await r.json() }));
+  const seen = []; R.__setKeptRevealForTest({ platform: 'darwin', reveal: async (...a) => { seen.push(a); return null; } });
+  ok((await post({})).status === 404 && !seen.length, 'no folder yet: 404, nothing opened');
+  const dir = path.join(root, 'handoffs'); mkdirSync(dir); const name = HF.dayName(iso(D), 'codex', MBP); writeFileSync(path.join(dir, name), HF.dayTitle(iso(D), 'Codex', MBP));
+  const day = name.slice(0, 10);
+  const r = await post({ day });
+  ok(r.status === 200 && seen.length === 1 && seen[0][1].endsWith(path.join('curator', 'handoffs')) && seen[0][2].endsWith(name) && !JSON.stringify(r.body).includes(TMP), '★ the project’s own folder, that day’s file marked, no path in the answer', [r.body, seen]);
+  for (const b of [{ day: '../x' }, { path: '/etc' }, { day: 5 }]) ok((await post(b)).status === 400, 'refused: ' + JSON.stringify(b));
+  R.__setKeptRevealForTest({ platform: 'linux' }); ok((await post({})).status === 501, 'Linux: said');
+  R.__setKeptRevealForTest({ platform: 'darwin' }); rmSync(dir, { recursive: true }); symlinkSync(TMP, dir);
+  ok((await post({})).status !== 200 && seen.length === 1, '★ a link in its place is not opened'); rmSync(dir);
+  const k = (await get('/saves?days=7')).body.keeping;
+  ok(k && k.on === true && k.keptSince === null && Array.isArray(k.oldWay), 'the saves say whether keeping is on', k);
+  K.__setCodeSinceForTest(() => 100);
+  const f = (l) => K.keepingFacts(l.map(([at, kept, agent, here = true]) => ({ at, kept, agent, here, computer: here ? 'me' : 'Mini' })));
+  ok(f([[300, null, 'Claude app'], [200, true, 'Codex']]).oldWay.join() === 'Claude app', '★ an agent whose newest save here says nothing about keeping still saves the old way');
+  ok(!f([[400, true, 'Claude app'], [300, null, 'Claude app']]).oldWay.length && !f([[50, null, 'Codex']]).oldWay.length && !f([[300, false, 'Codex']]).oldWay.length, 'after its next save, before this version, or with the switch off: nothing is said');
+  ok(f([[300, null, 'x', false], [200, true, 'Codex']]).oldComputers.join() === 'Mini' && !f([[300, null, 'x', false], [200, true, 'Codex']]).oldWay.length, 'another computer is told apart');
+  K.__setCodeSinceForTest(null);
+  const P = await import('../src/public/next/views/projects/page.js');
+  ok(/kept in full/.test(P.keepingHtml({ since: '25 December', said: false, oldWay: [] })) && !/New: every/.test(P.keepingHtml({ since: '25 December', said: false, oldWay: ['Claude app'] })) && /Claude app still saves the old way/.test(P.keepingHtml({ since: '25 December', said: false, oldWay: ['Claude app'] })), '★ “every handoff is kept” is not said while an agent saves the old way');
+  ok(P.keepingHtml({ since: '25 December', said: true, oldWay: [] }) === '', 'said once');
+}
+
 section('§4 v4.15.0 (audit 1): a Claude Code save made in the Claude app\'s Code tab is NAMED "Claude app" (v4.19.1, F38)');
 {
   // A save made on THIS computer by claude-code, with the Claude app connected here → rowId 'claude-desktop' (the place).

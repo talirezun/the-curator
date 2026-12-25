@@ -1,0 +1,194 @@
+/**
+ * src/brain/handoff-files.js — v4.24.1: KEEP EVERY HANDOFF IN FULL. Called by the store's save (working-state.js) after
+ * current.md is written and before the journal line, by the MCP, the app and the CLI alike.
+ *
+ * A SAVE IS ONE APPEND, never read-change-write: several processes of one computer may save in the same moment. A
+ * failure never fails the save; the caller writes `kept: false` and one note. Nothing here deletes or changes a file
+ * that is there. Reachable from mcp/: never writes to stdout.
+ */
+import path from 'node:path';
+import { constants as C, realpathSync } from 'node:fs';
+import { open, lstat, stat, mkdir, link, rename, unlink, writeFile, readFile, readdir } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { dayTitle, daySave, savesOfDay, HANDOFFS_DIRNAME } from './handoff-format.js';
+
+/** A day file ends here (GitHub refuses a file over 100 MB, and with it the whole backup): then only headlines are kept. */
+export const MAX_DAY_BYTES = 8 * 1024 * 1024;
+const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES']);
+const TRIES = 3;
+const WAIT_MS = 60;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Test seams only.
+let _platform = process.platform;
+let _hook = null;   // async (step, file) => void, called between the steps
+export function __setHandoffFilesForTest({ platform, hook } = {}) { _platform = platform || process.platform; _hook = hook || null; }
+const at = async (step, file) => { if (_hook) await _hook(step, file); };
+
+/** On Windows a file another program holds open answers with a lock for a moment. */
+async function patient(fn) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (err) {
+      if (_platform !== 'win32' || i >= TRIES || !LOCKED.has(err && err.code)) throw err;
+      await sleep(WAIT_MS);
+    }
+  }
+}
+const refuse = (reason) => Object.assign(new Error(reason), { keep: reason });
+
+/** Does this folder hold what only a project has: a brief, a project.json, documents? */
+export async function marksAProject(dir) {
+  const is = async (n, kind) => { try { return (await lstat(path.join(dir, n)))[kind](); } catch { return false; } };
+  return await is('project.md', 'isFile') || await is('project.json', 'isFile') || await is('foundations', 'isDirectory');
+}
+/** Half-written copies a crash left here (Finder hides them): gone at the next write, once they are an hour old. */
+const HALF_RE = /^\.tmp-\d+-\d+-[0-9a-f]{8}$/;
+async function sweepHalfWritten(dir) {
+  try {
+    for (const n of await readdir(dir)) {
+      if (!HALF_RE.test(n)) continue;
+      const f = path.join(dir, n); const st = await lstat(f);
+      if (st.isFile() && Date.now() - st.mtimeMs > 60 * 60 * 1000) await unlink(f);
+    }
+  } catch { /* the next write tries again */ }
+}
+
+/**
+ * Is this folder somebody's work stream or project called "handoffs"? Then nothing is written beside it.
+ * (`<name>/<computer>/current.md`, or one level deeper.)
+ */
+export async function holdsHandoffsOfItsOwn(dir) {
+  const dirs = async (d) => { try { return (await readdir(d, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => path.join(d, e.name)); } catch { return []; } };
+  const has = async (d) => { try { return (await lstat(path.join(d, 'current.md'))).isFile(); } catch { return false; } };
+  if (await marksAProject(dir)) return true;
+  for (const a of await dirs(dir)) {
+    if (await has(a)) return true;
+    for (const b of await dirs(a)) if (await has(b)) return true;
+  }
+  return false;
+}
+
+/** The file, made with its title when it is missing. The title is whole from the first moment (a link to a finished file). */
+async function makeFile(file, title) {
+  try { const st = await lstat(file); if (!st.isFile()) throw refuse('not-a-file'); return; } catch (err) { if (err.keep || err.code !== 'ENOENT') throw err; }
+  const tmp = path.join(path.dirname(file), `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`);
+  try {
+    await writeFile(tmp, title, { flag: 'wx' });
+    await link(tmp, file);
+  } catch (err) {
+    if (err.code === 'EEXIST') return;
+    if (err.code === 'ENOSPC' || err.code === 'EROFS' || err.code === 'EACCES') throw err;
+    // A disk without links (exFAT, some network folders).
+    try { await writeFile(file, title, { flag: 'ax' }); } catch (e2) { if (e2.code !== 'EEXIST') throw e2; }
+  } finally { await unlink(tmp).catch(() => {}); }
+}
+
+/** Append `buf` in one write. → the identity of the file it went into. */
+async function append(file, buf) {
+  const fh = await open(file, C.O_WRONLY | C.O_APPEND | (C.O_NOFOLLOW || 0));
+  try {
+    const st = await fh.stat({ bigint: true });
+    if (!st.isFile()) throw refuse('not-a-file');
+    if (Number(st.size) + buf.length > MAX_DAY_BYTES) throw refuse('too-large');
+    const { bytesWritten } = await fh.write(buf, 0, buf.length, null);
+    if (bytesWritten !== buf.length) throw refuse('disk-full');
+    return st;
+  } finally { await fh.close(); }
+}
+
+/**
+ * Keep one save. `resolve(rel)` → the absolute path inside the state folder, or null (working-state.js resolveInsideState,
+ * the one way to a path there); `prefix` '' or '<project>/'. → { kept: true, file } or { kept: false, reason }. Never throws.
+ */
+export async function keepHandoff({ resolve, prefix, name, title, savedAt, doc }) {
+  try {
+    const rel = `${prefix}${HANDOFFS_DIRNAME}`;
+    const dir = resolve(rel);
+    if (!dir) return { kept: false, reason: 'unsafe-path' };
+    // Never recursive: a project that was renamed or deleted a moment ago is not made again.
+    try { await mkdir(dir); } catch (err) { if (err.code !== 'EEXIST') throw err; }
+    if (!(await lstat(dir)).isDirectory()) return { kept: false, reason: 'not-a-folder' };
+    if (await holdsHandoffsOfItsOwn(dir)) return { kept: false, reason: 'name-taken' };
+    await sweepHalfWritten(dir);
+    const file = resolve(`${rel}/${name}`);   // again, now that the folder is there
+    if (!file || path.dirname(realOf(file)) !== realOf(dir)) return { kept: false, reason: 'unsafe-path' };
+    const buf = Buffer.from(daySave(savedAt, doc), 'utf8');
+    const ms = Date.parse(savedAt); const mine = savesOfDay(buf.toString('utf8'))[0].text;
+    for (let i = 0; i < TRIES; i++) {
+      await patient(() => makeFile(file, dayTitle(savedAt, title.label, title.machine)));
+      await at('made', file);
+      let went;
+      try { went = await patient(() => append(file, buf)); } catch (err) { if (err.code === 'ENOENT') continue; throw err; }
+      await at('appended', file);
+      // Was the file replaced (a backup joined two versions) or deleted (Finder) while this was written? Then the save is
+      // in the old one: it goes into the new one too, unless whoever replaced it carried it over.
+      let now = null;
+      try { now = await stat(file, { bigint: true }); } catch { now = null; }
+      if (now && now.ino === went.ino && now.dev === went.dev) return { kept: true, file: name };
+      if (now && savesOfDay(await readFile(file, 'utf8')).some((x) => x.at === ms && x.text === mine)) return { kept: true, file: name };
+    }
+    return { kept: false, reason: 'replaced' };
+  } catch (err) {
+    return { kept: false, reason: (err && (err.keep || err.code)) || 'io' };
+  }
+}
+/** A path with its links followed as far as it exists (the last part may be new). */
+function realOf(p) {
+  try { return realpathSync(p); } catch { try { return path.join(realpathSync(path.dirname(p)), path.basename(p)); } catch { return path.resolve(p); } }
+}
+
+/** Why a text was not kept, in words for the note and the screen. */
+export const NOT_KEPT_WORDS = Object.freeze({
+  'too-large': 'this day’s file is full (8 MB)', ENOSPC: 'the disk is full', 'disk-full': 'the disk is full', EROFS: 'the folder is read-only',
+  EACCES: 'the folder may not be written', EPERM: 'the file is held by another program', EBUSY: 'the file is held by another program',
+  'name-taken': 'a project or a scope is called “handoffs” there', 'settings-unreadable': 'the settings file could not be read, so it is not known whether you want this',
+});
+export const notKeptWords = (reason) => NOT_KEPT_WORDS[reason] || 'the file could not be written';
+
+/**
+ * Rewrite one day file while an agent may be adding to it (Backup's settle step, sync.js). `compute(bytes|null)` → the
+ * new bytes, or null: the file goes. The old file stays open: what arrived in it between the reading and the exchange is
+ * added to the new one; what arrives later its writer adds itself (keepHandoff looks again after its write). → changed?
+ */
+export async function rewriteDay(file, compute) {
+  await sweepHalfWritten(path.dirname(file));
+  for (let round = 0; round < 5; round++) {
+    let fh = null;
+    try { fh = await open(file, C.O_RDONLY | (C.O_NOFOLLOW || 0)); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    try {
+      const had = fh ? await fh.readFile() : null;
+      const next = await compute(had);
+      if (had === null ? next === null : next !== null && next.equals(had)) return false;
+      await at('computed', file);
+      if (next !== null) {
+        const tmp = path.join(path.dirname(file), `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`);
+        await mkdir(path.dirname(file), { recursive: true });
+        try {
+          await writeFile(tmp, next, { flag: 'wx' });
+          // Not there a moment ago: a save that has made it meanwhile is not overwritten, its text is read again.
+          if (had === null) { try { await link(tmp, file); } catch (err) { if (err.code === 'EEXIST') continue; await writeFile(file, next, { flag: 'wx' }); } } else {
+            try { await rename(tmp, file); } catch (err) {
+              // Windows does not exchange a file that is open: then without looking back into the old one.
+              if (_platform !== 'win32' || !LOCKED.has(err.code)) throw err;
+              await fh.close(); fh = null;
+              if ((await stat(file)).size !== had.length) continue;
+              await patient(() => rename(tmp, file));
+            }
+          }
+        } finally { await unlink(tmp).catch(() => {}); }
+      } else await patient(() => unlink(file));
+      await at('exchanged', file);
+      if (fh && had) {
+        const size = (await fh.stat()).size;
+        if (size > had.length) {
+          const tail = Buffer.alloc(size - had.length);
+          const { bytesRead } = await fh.read(tail, 0, tail.length, had.length);
+          const out = await open(file, C.O_WRONLY | C.O_APPEND | C.O_CREAT | (C.O_NOFOLLOW || 0), 0o644);
+          try { await out.write(tail, 0, bytesRead, null); } finally { await out.close(); }
+        }
+      }
+      return true;
+    } finally { if (fh) await fh.close().catch(() => {}); }
+  }
+  return false;
+}

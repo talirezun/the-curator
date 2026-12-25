@@ -449,7 +449,7 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 3. Press a handoff at the left; its text stands at the right.
 4. Or type a word in **Search all handoffs**: it searches every headline and every text that is here, over all days.
 
-Keys: the up and down arrows go to another handoff, left and right to another day, / to the search, Esc back. **from your backup** means the text was found in Backup's history on this computer. Without Backup, only the latest two texts of each agent on each computer are there.
+Keys: the up and down arrows go to another handoff, left and right to another day, / to the search, Esc back. **from your backup** means the text was found in Backup's history on this computer. Handoffs saved with 4.24.1 or later are all kept in full, one readable file per day in the project's folder `handoffs`; **Show in Finder** at the foot opens it, and that is where you delete what you no longer need. The switch: **Settings › General › Keep every handoff in full**. For older ones without Backup, only the latest two texts of each agent on each computer are there.
 
 ## What does Pro's Home show?
 

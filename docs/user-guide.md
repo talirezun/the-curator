@@ -1848,7 +1848,7 @@ Pick one per project and write it into the brief, where every agent reads it.
 - **Reading another agent's handoff is always safe**; only saving into it is not.
 - **Hooks** ([§13c](#hooks-what-they-can-do-on-your-harness-and-what-they-cannot)) hand over the newest handoff at the start and ask for a save under the agent's own name. To pin another name, add `--scope <name>` to their commands.
 
-**The handoff before this one is kept.** Every save replaces the handoff. The one it replaced stays beside it as `previous.md`, one copy, never more. When one session saves several times, the copy stays the one the session found, not its own save of ten minutes ago. If a detail is missing, ask your agent: *"read the previous handoff"*. The Save history still has every line.
+**The handoff before this one is kept.** Every save replaces the handoff. The one before stays beside it as `previous.md`, one copy, never more. When one session saves several times, the copy stays the one the session found, not its own save of ten minutes ago. If a detail is missing, ask your agent: *"read the previous handoff"*. You yourself can read [every one of them](#kept-in-full).
 
 **A newer save elsewhere is mentioned.** When your agent opens a handoff by name and a later save exists under another name or computer, it is told.
 
@@ -1918,30 +1918,45 @@ Ask does not widen because of this: it still reads **one** domain, the one you p
 An agent saves many times a day, and each save replaces the one before it. **All handoffs** is the way back to the older ones.
 
 1. **Open it.** On a project's page press **All handoffs ›**. With Pro on you can also press a circle in **Handoffs, last 7 days**, or a bar on Home; then you stand on that day at once.
-2. **Choose a day** at the top. **7 days**, **30 days** and **All** beside them say how many days you see; the sum of these days is at the foot. Each day has a bar: the higher, the more handoffs. **Pink** means their text is here, **grey** means only the headline was kept. **‹** and **›** beside the day's name go to the day before and the next one.
+2. **Choose a day** at the top. **7 days**, **30 days** and **All** say how many you see (their sum: at the foot). Each day has a bar: the higher, the more handoffs. **Pink** means their text is here, **grey** means only the headline was kept. **‹** and **›** beside the day's name go to the day before and the next one.
 3. **Press a handoff** at the left. Its text stands at the right: *Where it stands*, *What comes next*, *What to watch for* and the rest. **The whole handoff, word for word** shows it as the agent wrote it.
-4. **Search.** Type a word in **Search all handoffs**. It looks through every headline and every text of this project that is here, over all days, and marks what it found. The newest 60 are shown.
+4. **Search.** Type a word in **Search all handoffs**. It looks through all headlines and texts of this project that are here and marks what it found (the newest 60).
 5. **With the keyboard:** ↑ ↓ go from handoff to handoff, ← → from day to day, **/** goes to the search, **Esc** empties the search and then closes.
 
-*For example:* you remember that an agent once found out why the printer stopped. Open **All handoffs**, type *printer*, and read what it wrote that evening.
+*For example:* type *printer* to find the evening an agent found out why it stopped.
 
 **Where a text comes from** is said at its row:
 
 | It says | It means |
 |---|---|
-| nothing | The text is one of the two The Curator keeps for each agent on each computer: its latest handoff and the one before it |
-| **from your backup** | An older text, found in your backup's history **on this computer** (or in what was sent to keep your computers in step). The Curator asks GitHub nothing for it |
+| nothing | The text is kept in full |
+| **from your backup** | A text from before v4.24.1, found in your backup's history **on this computer** (or in what was sent to keep your computers in step). The Curator asks GitHub nothing for it |
 | **only the headline was kept** | No copy of the text is left on this computer. **Read the next one ›** opens the handoff that replaced it |
+| **deleted from the folder** | Somebody deleted its text (see below) |
+| **its text comes with the next backup of …** | Another computer's headline came in two minutes; its text comes with that computer's next backup |
 
-Without [Backup](#15-backup-across-computers) there is no history to look in, so older handoffs have only their headline. An agent that starts is given the latest handoff, never these.
+Without [Backup](#15-backup-across-computers) there is no history to look in, so handoffs from before v4.24.1 have only their headline. An agent that starts is given the latest handoff, never these.
 
-**At the foot of a handoff** are its presses: **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and **Delete this handoff and its Save history…**. *saved under …* stands there when it was saved under another name than its agent's. **Earlier work (N) ›** at the foot of the panel holds every handoff that is still kept in full but is not the newest, grouped by agent harness. Beside it stand the sum of the days shown and where the folder is.
+<a id="kept-in-full"></a>**Every handoff is kept in full** *(from v4.24.1 on)*. Each save is also added to a file: one for each day, agent and computer, in the project's folder `handoffs`, such as `2026-12-24_claude-code_my-mac-a1b2c3.md`. It is plain Markdown and goes along with Backup (a year of 25 handoffs a day: about 28 MB).
+
+- **An agent you had open during the update saves the old way** until you quit it and open it again. The project's page names it. A computer with an older version keeps only headlines.
+- **To turn it off:** **Settings › General › Keep every handoff in full** (this computer). What is kept stays.
+
+**To delete old handoffs:**
+
+1. In **All handoffs**, stand on the day and press **Show in Finder** (Windows: **Show in Explorer**). The folder opens; on a Mac that day's file is marked.
+2. Delete there what you no longer need. Or cut a part out of a file.
+3. The texts are gone here at once; the headlines stay, marked *deleted from the folder*. Your next backup removes the files there and then on your other computers. For more than five files it asks first, on each computer.
+
+**What this does not delete:** the last handoff and the one before it, until later ones replace them; texts *from your backup*; and what a backup once sent, which stays in the history on GitHub. A password or key an agent wrote down: change it at its provider. **Update every computer first:** delete today's file while an agent elsewhere writes into it, and an older version there can bring the whole file back.
+
+**At the foot of a handoff:** **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and **Delete this handoff and its Save history…**. *saved under …* stands there when it was saved under another name than its agent's. **Earlier work (N) ›** at the foot of the panel holds every handoff that is still kept in full but is not the newest, grouped by agent harness.
 
 A handoff is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**. To see the work of **all** projects and agents over time, turn on [Pro](#7c-simple-and-pro).
 
 #### Deleting a handoff
 
-**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, from every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay.
+**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, from every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts in the folder of [kept handoffs](#kept-in-full), where they stand among others of their day; delete them in Finder.
 
 1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
 2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
@@ -2189,11 +2204,11 @@ Press an agent to open its project; press a computer to open Backup's **Connecti
 
 1. **One line per project**, the one with most handoffs first: *74 handoffs and 3 plans · changed hands 6×*. (A save of the plan is no handoff, so it is counted apart. Changed hands means two saves of a project after each other by another agent or on another computer.)
 2. **Choose Day, Week or Month.** In Week and Month there is **one box per day**; inside, a bar for each two hours with a handoff (Month: one bar per day). **Day** shows the 24 hours of one day. The stronger the colour, the more handoffs (1 to 8 or more; for Month, 1 to 20 or more). A bar with only an edge is a save of the plan alone.
-3. **Point at a bar** *(v4.24.1)*. It says when, how many, which agent, on which computer, with which model, and the newest headlines. You need not hit it exactly: the nearest bar answers. **Press it** and those handoffs open, [day by day](#all-handoffs), over Home; **×** brings you back.
-4. **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. The same letters twice mean another computer; pointing at the bar names it. What the letters stand for is under the lines.
-5. **Under a bar** a green ✓ means a task was merged or done there, an amber ◆ that an agent was blocked and asked. They come only from what agents reported in a [plan](multi-harness-guide.md#let-one-agent-plan-orchestrate); without one you see none.
+3. **Point at a bar** *(v4.24.1)*. It says when, how many, which agent, on which computer, with which model, and the newest headlines. The nearest bar answers. **Press it** and those handoffs open, [day by day](#all-handoffs), over Home; **×** brings you back.
+4. **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. The same letters twice mean another computer; pointing at the bar names it.
+5. **Under a bar** a green ✓ means a task was merged or done there, an amber ◆ that an agent was blocked and asked. They come only from what agents reported in a [plan](multi-harness-guide.md#let-one-agent-plan-orchestrate); without one, none.
 6. **At the end of a line** stand the project's next step, from its last handoff (point at it to read all of it), **Continue…**, and **Open ›**. An agent that uses the project now stands under its name (**in use now**).
-7. **Press a day** (its name, or its box beside a bar). Below, the day tells its story: for each project its last handoff, those in which something happened to a task, and the last one before each longer pause, three together. Press one to read it. **All … of the day ›** opens them all; the project's name opens the project. **‹** and **›** go one day back and on, up to 30 days. **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. **… projects without a handoff this week ›** opens All projects.
+7. **Press a day** (its name, or its box beside a bar). Below, the day tells its story: for each project its last handoff, those in which something happened to a task, and the last one before each longer pause, three together. Press one to read it; **All … of the day ›** opens the rest, the project's name the project. **‹** and **›** go one day back and on, up to 30 days. **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. **… projects without a handoff this week ›** opens All projects.
 8. **What needs you** stands beside the handoffs, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask**, **Map** and **Add a source** are at the top.
 
 **What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
@@ -4374,6 +4389,7 @@ If you worked on Computer A without backing up, then worked on Computer B withou
   - **A domain or folder renamed on one computer**: what the other computer changed or added follows into the renamed one.
   - **The same project renamed differently on two computers**: Backup stops before changing anything and tells you to give it the other computer's name here (`sync-rename-clash`).
   - **Anything git cannot merge** (a file here, a folder of that name there): Backup puts everything back as it was, sends nothing, and names the file to rename or move (`sync-merge-refused`).
+  - **[Kept handoffs](#kept-in-full)**: save by save. What you deleted on one computer stays deleted, what an agent wrote since stays.
 - **Two new versions of the same source** *(v4.22.0)*: the full text of the one added last is kept, and the other stays in your backup's history on GitHub. The result says so.
 - Full details and the recovery commands: [sync.md → When both computers changed the same file](sync.md#when-both-computers-changed-the-same-file-v4200). The reliable habit is still to **Back up now at the start *and* end of every session.**
 

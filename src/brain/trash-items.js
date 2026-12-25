@@ -58,7 +58,8 @@
  */
 
 import { readdir, lstat, readFile, rm, mkdir } from 'fs/promises';
-import { existsSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
+import { HANDOFFS_DIRNAME } from './handoff-format.js';
 import path from 'path';
 import { getTrashDir } from './paths.js';
 import { getDomainsDir } from './config.js';
@@ -249,12 +250,15 @@ async function walkEntry(kind, abs) {
     })();
   } else if (kind === 'projects') {
     contains.hasBrief = existsSync(path.join(abs, BRIEF_FILENAME));
-    contains.scopes = top.filter((n) => n !== FOUNDATIONS_DIRNAME).length;
+    contains.scopes = top.filter((n) => n !== FOUNDATIONS_DIRNAME && !(n === HANDOFFS_DIRNAME && isDayFolder(path.join(abs, n)))).length;
   } else {
     contains.machines = top.length;
   }
   return { bytes, files, approximate: capped, contains };
 }
+
+/** v4.24.1: the folder of kept handoffs is no work stream; one somebody named so (it holds folders) is. */
+function isDayFolder(abs) { try { return !readdirSync(abs, { withFileTypes: true }).some((e) => e.isDirectory()); } catch { return false; } }
 
 async function readDisplayName(abs) {
   try {

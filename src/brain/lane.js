@@ -44,6 +44,7 @@ import { getDomainsDir, getFastLane, setFastLane } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { isCredentialPath } from './sync-safety.js';
 import { getSyncJob } from './sync-job.js';
+import { dayFileOf } from './handoff-format.js';
 import {
   laneCacheDir, clearLaneCache, laneFolderRefusal, laneSafeSegment, readOwnDeletions, parseDeletionRecords,
   LANE_INDEX_FILE, LANE_INDEX_VERSION, STATUS_FILE, DELETIONS_MAX_BYTES, __resetLaneViewForTest,
@@ -159,6 +160,7 @@ export function parseLanePath(rel) {
   if (!p.every(laneSafeSegment)) return null;
   if (p.some((s, i) => i !== 1 && reservedSegment(s))) return null;
   if (p[0].startsWith('shared-')) return null;
+  if (dayFileOf(rel)) return null;   // a kept handoff's day file travels with Backup only (v4.24.1)
   if (p.length === 5) return { domain: p[0], prefix: '', scope: p[2], machine: p[3], file: p[4], dir: p.slice(0, 4).join('/') };
   return { domain: p[0], prefix: `${p[2]}/`, scope: p[3], machine: p[4], file: p[5], dir: p.slice(0, 5).join('/') };
 }

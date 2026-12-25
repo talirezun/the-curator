@@ -122,9 +122,22 @@ const E = {
     title: 'All handoffs',
     lead: 'A save writes a computer’s latest handoff. The next agent continues from the newest handoff.',
     points: [
-      { icon: 'agent', text: 'Each agent’s latest handoff keeps its full text; so does its predecessor.' },
+      { icon: 'agent', text: 'From now on each handoff keeps its text; Settings can stop that.' },
       { icon: 'clock', text: 'An older text: **from your backup**, or only its headline.' },
       { icon: 'search', text: 'Press a day, then a handoff. Pink: its text is here.' },
+    ],
+    guide: { key: 'context.overview', heading: 'The picture at a glance' },
+  },
+
+  // v4.24.1: at the foot of the day view.
+  'projects.kept-folder': {
+    label: 'What deleting there does',
+    title: 'Kept handoffs',
+    lead: 'Delete a file and it goes everywhere with your backups; an older version elsewhere can bring today’s back.',
+    points: [
+      { icon: 'clock', text: 'The last two handoffs stay until later ones replace them.' },
+      { icon: 'refresh', text: 'What a backup once sent stays in GitHub’s history.' },
+      { icon: 'lock', text: 'A key an agent wrote down: change it at its provider.' },
     ],
     guide: { key: 'context.overview', heading: 'The picture at a glance' },
   },

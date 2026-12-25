@@ -6,7 +6,9 @@ import { existsSync, createReadStream, readFileSync, readdirSync as readdirSyncF
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
-import { recordKind, mergeRecordFile } from './sync-records.js';
+import { recordKind, mergeRecordFile, mergeHandoffFile } from './sync-records.js';
+import { dayFileOf, splitDay } from './handoff-format.js';
+import { rewriteDay } from './handoff-files.js';
 import { clearStaleLock, isFileLocked } from './write-registry.js';
 import { runSyncJob, SyncBusyError, getSyncJob, noteStep } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
@@ -1187,7 +1189,7 @@ async function bothChangedSameLines(base, ours, theirs, opts) {
  * `renamer`: the side that moved; `changer`: the other; `changed`: what the
  * changer changed since `base`. Returns the old paths put back.
  */
-async function undoRenameGuesses(renames, renamer, changer, changed, written, dirty, opts, baseFiles = new Map(), renamerChanges = new Map()) {
+async function undoRenameGuesses(renames, renamer, changer, changed, written, dirty, opts, baseFiles = new Map(), renamerChanges = new Map(), dayGuesses = []) {
   const undone = [];
   // Round three R4: a project renamed by a computer that writes no
   // `formerNames` (v4.19.0): EVERY file of the old project that the renamer
@@ -1200,7 +1202,7 @@ async function undoRenameGuesses(renames, renamer, changer, changed, written, di
       const pre = `${d}/state/${x}/`;
       let all = false; let pairMoved = false;
       for (const f of baseFiles.keys()) {
-        if (!f.startsWith(pre) || renamerChanges.get(f) !== null) continue;
+        if (!f.startsWith(pre) || renamerChanges.get(f) !== null || dayFileOf(f)) continue;   // day files read alike: git may pair two of them wrongly
         if (renames.get(f) !== `${d}/state/${y}/${f.slice(pre.length)}`) { all = false; break; }
         all = true;
         if (pairFileOf(f) || /\/journal\.jsonl$/.test(f)) pairMoved = true;
@@ -1219,11 +1221,13 @@ async function undoRenameGuesses(renames, renamer, changer, changed, written, di
     // calls a rename is the other computer's real move: git's carry stands.
     const a = /^([^/]+)\/state\/([^/]+)\//.exec(from); const b = /^([^/]+)\/state\/([^/]+)\//.exec(to);
     if (!(a && b && a[1] === b[1] && a[2] !== b[2])) continue;
+    if (a[2] === 'handoffs' || b[2] === 'handoffs') continue;   // the domain's own day files (settleHandoffs)
     if (wholeMove(a[1], a[2], b[2])) continue;
     try {
       const meta = JSON.parse((await showBlob(renamer, `${b[1]}/state/${b[2]}/project.json`, opts)).toString('utf8'));
       if (Array.isArray(meta.formerNames) && meta.formerNames.includes(a[2])) continue;   // the app's rename: git's carry is right
     } catch { /* no claim: a guess */ }
+    if (dayFileOf(from)) { dayGuesses.push(from); continue; }   // settleHandoffs puts it right
     const newText = await showBlob(renamer, to, opts);
     const oldText = await showBlob(changer, from, opts);
     const committed = await showBlob('HEAD', to, opts);
@@ -1501,6 +1505,70 @@ function isSameFile(a, b) {
   } catch { return false; }
 }
 
+/**
+ * THE DAY FILES of a merge (v4.24.1, handoff-format.js). For them the answer never depends on what git made of two
+ * versions: each file gets what its own three sides say (mergeHandoffFile), also when one side deleted it (git keeps the
+ * changed side whole, and a deleted text would come back) and when git took one day for another that reads like it.
+ *
+ *   · A file git moved keeps its pair only with its own name (a project or a domain that was renamed); `undone`: the
+ *     moves the rename step has just found to be guesses.
+ *   · A save made after a stopped merge, or while this runs, is in the file and in none of the sides: it stays.
+ * → the paths written (or removed). Costs nothing while no day file was changed on both sides or renamed.
+ */
+async function settleHandoffs({ base, ours, mine, other, renT, renO, undone, baseAll, finished, opts }) {
+  const day = (p) => dayFileOf(p) !== null;
+  const nameOf = (p) => p.slice(p.lastIndexOf('/') + 1);
+  const moves = [...renT].map(([from, to]) => ({ from, to, changer: mine, mover: other, too: renO.get(from) })).concat([...renO].map(([from, to]) => ({ from, to, changer: other, mover: mine, too: renT.get(from) }))).filter((m) => day(m.from) || day(m.to));
+  const paths = [...new Set([...mine.keys(), ...other.keys()].filter(day))];
+  if (!moves.length && !paths.some((p) => mine.has(p) && other.has(p) && mine.get(p) !== other.get(p))) return [];
+  const baseIds = await baseAll();
+  const head = await blobChanges(ours, 'HEAD', opts);
+  const oursAll = await blobChanges('', ours, opts);
+  const headId = (p) => (head.has(p) ? head.get(p) : oursAll.get(p) || null);
+  const todo = []; const done = new Set();
+  for (const m of moves) {
+    if (!day(m.from) || !day(m.to) || nameOf(m.from) !== nameOf(m.to) || undone.includes(m.from) || !m.changer.has(m.from)) continue;
+    if (done.has(m.to)) continue;                    // both sides moved it there: once is enough
+    done.add(m.from); done.add(m.to);
+    // Gone under the old name on the other side as well: deleted there, or moved too. Two new names: both files stay.
+    if (m.too && m.too !== m.to) { done.add(m.too); continue; }
+    todo.push({ p: m.to, b: baseIds.get(m.from) || null, x: m.too ? m.changer.get(m.to) || null : m.changer.get(m.from), y: m.mover.get(m.to) || null, merge: true });
+  }
+  for (const p of paths) {
+    if (done.has(p)) continue;
+    const b = baseIds.get(p) || null;
+    const x = mine.has(p) ? mine.get(p) : b; const y = other.has(p) ? other.get(p) : b;
+    if (x === y) continue;
+    const merge = x !== b && y !== b;
+    const want = x === b ? y : x;
+    // One side alone changed it. Only a guess of git's can have made something else of it; a file that is not under its
+    // name went with its folder (a project renamed on the other side).
+    if (!merge && (headId(p) === want || headId(p) === null)) continue;
+    todo.push({ p, b, x, y, want, merge });
+  }
+  if (!todo.length) return [];
+  const blobs = await readBlobs(todo.flatMap((t) => [t.b, t.x, t.y, headId(t.p)]), opts);
+  const of = (id) => (id ? blobs.get(id) || null : null);
+  const out = [];
+  for (const t of todo) {
+    const sides = [of(t.b), of(t.x), of(t.y)];
+    let want = t.merge ? mergeHandoffFile(...sides) : of(t.want);
+    const committed = of(headId(t.p));
+    if (finished && committed) {
+      // Saved after the stop: of a time no side knows. (What git joined out of two texts of one save is nobody's.)
+      const known = new Set(sides.flatMap((s) => (s ? splitDay(s.toString('latin1')).blocks.map((b) => b.at) : [])));
+      const d = splitDay(committed.toString('latin1'));
+      const later = d.blocks.filter((b) => !known.has(b.at)).map((b) => b.raw).join('\n');
+      if (later) want = mergeHandoffFile(null, want, Buffer.from(`${want ? '' : d.pre}\n${later}`, 'latin1'));
+    }
+    const abs = path.join(getDomainsDir(), t.p);
+    // `now` is what stands there: the commit's text, and what was saved or deleted since.
+    const changed = await rewriteDay(abs, (now) => ((now === null ? committed === null : committed !== null && now.equals(committed)) ? want : mergeHandoffFile(committed, want, now)));
+    if (changed || (want === null) !== (committed === null) || (want && !want.equals(committed))) out.push(t.p);
+  }
+  return out;
+}
+
 async function settleMerge(preMergeHead, opts = {}) {
   const out = { records: [], pairs: [], settings: [], kept: [], renamesUndone: [], replaced: [], sharedIdentity: false };
   let ours; let theirs;
@@ -1527,12 +1595,17 @@ async function settleMerge(preMergeHead, opts = {}) {
   };
   const renT = base ? await renamesSince(base, theirs, opts) : new Map();
   const renO = base ? await renamesSince(base, ours, opts) : new Map();
+  const dayGuesses = [];
   if (base && !opts.recordsOnly) {
     out.renamesUndone = [
-      ...await undoRenameGuesses(renT, theirs, ours, mine, written, dirty, opts, await baseAll(), other),
-      ...await undoRenameGuesses(renO, ours, theirs, other, written, dirty, opts, await baseAll(), mine),
+      ...await undoRenameGuesses(renT, theirs, ours, mine, written, dirty, opts, await baseAll(), other, dayGuesses),
+      ...await undoRenameGuesses(renO, ours, theirs, other, written, dirty, opts, await baseAll(), mine, dayGuesses),
     ];
   }
+  // v4.24.1: the day files of kept handoffs have a rule of their own; the rest of this step does not see them.
+  const days = await settleHandoffs({ base, ours, mine, other, renT, renO, undone: dayGuesses, baseAll, finished: opts.finished === true, opts });
+  written.push(...days);
+  out.records.push(...days);
   // Both sides changed it, to two different texts (identical: nothing to
   // settle, nothing read). `p` is where the merge put it; a file one side
   // moved (a renamed domain or folder) and the other changed is the same
@@ -1544,7 +1617,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     for (const [from, to] of renT) if (mine.get(from) && other.get(to) && mine.get(from) !== other.get(to)) both.push({ p: to, op: from, tp: to, bp: from });
     for (const [from, to] of renO) if (other.get(from) && mine.get(to) && other.get(from) !== mine.get(to)) both.push({ p: to, op: to, tp: from, bp: from });
   }
-  const todo = both.filter((x) => !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
+  const todo = both.filter((x) => !dayFileOf(x.p) && !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
   if (todo.length) {
     const headIds = await blobChanges(ours, 'HEAD', opts);
     const oursIds = todo.some((x) => !mine.has(x.p)) ? await blobChanges('', ours, opts) : mine;
@@ -5817,8 +5890,9 @@ async function recoverHygieneMergeConflict(err, mergeArgs) {
 
 /** Unmerged paths of a stopped merge, as porcelain lines (`XY path`). */
 async function unmergedLines() {
-  const { stdout } = await git(['-c', 'core.quotePath=false', 'status', '--porcelain']);
-  return stdout.split('\n').filter((line) => /^(?:DD|DU|UD|AU|UA|UU|AA)[ \t]/.test(line));
+  // -z: without it git puts a name with a space in quotes, and the line would not be recognised.
+  const { stdout } = await gitArgv(['status', '--porcelain', '-z']);
+  return stdout.split('\0').filter((line) => /^(?:DD|DU|UD|AU|UA|UU|AA) /.test(line));
 }
 
 /**

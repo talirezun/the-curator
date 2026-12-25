@@ -148,6 +148,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Changed hands | Two saves of a project, one after the other, by another agent or on another computer (Pro's Home) | — |
 | Only the headline was kept | A handoff whose text is nowhere on this computer any more; its one line stays | "Headline only" |
 | From your backup | An older handoff's text, found in Backup's history on this computer | — |
+| Kept in full | A handoff whose whole text is in the project's folder `handoffs`, one file for each day, agent and computer (from v4.24.1 on) | "Archive"; "history file" |
 | All handoffs | Every handoff of a project, day by day, with a search. Plans are counted apart: "74 handoffs and 3 plans" | "Every save"; "Saves" (for the list) |
 | Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). On screen it is **the plan** (the **Plan** tile under What they know at the start, **Read the whole plan** on the goal); the word Spec is not on screen. Its changes are the orchestrator's saves, shown under Save history. | "Spec" (on screen in Simple); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
 | Tasks | The units of work the orchestrator plans for a project, one line each | "stories"; "items" (for tasks) |

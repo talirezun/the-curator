@@ -122,7 +122,7 @@ function nowHtml(m) {
   out.push(flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet), m.waysHtml || '');
   if (m.rail) out.push(railHtml(m.rail, red.length > 0 || !!(m.tasks && m.tasks.on === true)));
   out.push(tasksHtml(m));
-  if (!m.rail) out.push(lastHandoffHtml(m.last));
+  if (!m.rail) out.push(lastHandoffHtml(m.last), keepingHtml(m.keeping));
   out.push(flow(m.deleteHtml, 'deleteHtml'));
   out.push('<section class="prj-know" aria-label="' + esc(KNOW_AT_START) + '">' + eyebrow(KNOW_AT_START, { id: 'prj-know-h' }) + notices(m.knowNotices)
     // read-wire.js owns this slot: a patched paint of the page never touches the tiles, their focus or an open panel's row.
@@ -180,6 +180,19 @@ export function lastWords(text) {
 }
 
 /** m = { by, text (null while it is read), headline, md, targetId } or null: nothing to draw. */
+/**
+ * SAID ONCE ON THIS COMPUTER (v4.24.1): every handoff is kept in full from now on, and where to turn that off. Before it, as
+ * long as it is so, the agents that still save the old way: while one does, "every handoff" would not be true. k = { since, oldWay, said } ; '' when there is nothing to say.
+ */
+export function keepingHtml(k) {
+  if (!k) return '';
+  const out = [];
+  if (k.since && !k.said && !(k.oldWay || []).length) out.push(notice({ tone: 'info', title: 'New: every handoff is now kept in full', line: 'From ' + k.since + ' on. Before, each one replaced the one before it.',
+    actions: [{ label: 'Settings', attrs: { 'data-prj-act': 'keep-settings' } }, { label: 'OK', attrs: { 'data-prj-act': 'keep-ok' } }] }));
+  for (const a of k.oldWay || []) out.push(notice({ tone: 'info', title: a + ' still saves the old way', line: 'Quit it and open it again, then its handoffs are kept in full too.' }));
+  return out.length ? '<div class="prj-keeping">' + out.join('') + '</div>' : '';
+}
+
 export function lastHandoffHtml(m, o = {}) {
   if (!m) return '';
   const head = eyebrow(LAST_HANDOFF, { id: 'prj-now-h', aside: o.every === false ? '' : linkButton({ label: ALL_HANDOFFS, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } }) });

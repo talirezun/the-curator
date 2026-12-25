@@ -218,6 +218,10 @@ import { saveNames, saveNamesFrom } from '../brain/save-names.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import { sameSiteOnly } from './setup-connect.js';
+import { getKeepHandoffs } from '../brain/config.js';
+import { execFile } from 'node:child_process';
+import { HANDOFFS_DIRNAME, parseDayName } from '../brain/handoff-format.js';
+import { keepingFacts } from '../brain/handoff-keeping.js';
 import path from 'path';
 import { statSync, readFileSync } from 'node:fs';
 import { getTrashDir } from '../brain/paths.js';
@@ -4542,7 +4546,7 @@ async function savesContext() {
   // A save's name (v4.19.1, F38): the same on every screen; `rowOf` is only the row it is counted on.
   const { nameOf } = await saveNames();
   const labelOf = (save) => nameOf(save, (save && save.harness) || 'An agent harness');
-  return { keyOf, hid, rowOf, labelOf };
+  return { keyOf, hid, rowOf, labelOf, isHere: (m) => here.has(m) };
 }
 
 // v4.20.0 — the plan's tasks at an earlier time (`at`: ISO), with an honest `known`/`complete`. Local, reads only.
@@ -4649,6 +4653,8 @@ router.get('/:domain/:project/saves', async (req, res) => {
       offset, limit, total: inWindow.length,
       streams,
       partial: r.partial === true,
+      // v4.24.1: since when every handoff is kept, whether it is so on this computer now, which agents still save the old way.
+      keeping: { on: getKeepHandoffs() === true, ...keepingFacts(r.saves.filter((s) => s.kind !== 'spec').map((s) => ({ at: s.at, kept: s.kept, here: c.isHere(s.machine), agent: c.labelOf(s), computer: c.keyOf(s.machine) }))) },
     });
   } catch (err) {
     console.error('[memory saves]', err && err.message);
@@ -4724,6 +4730,36 @@ router.get('/:domain/:project/handoff-text', ...dayRead(['stream', 'computer', '
   (m, d, p, q) => m.handoffText(d, p, q)));
 router.get('/:domain/:project/handoff-search', ...dayRead(['q'], (q) => { const n = (q.q || '').trim().length; return n < 2 || n > 100 ? ['invalid_search', 'A search is 2 to 100 characters.'] : null; },
   (m, d, p, q) => m.searchHandoffs(d, p, q.q.trim())));
+
+// Show in Finder / Explorer: the folder of the kept handoffs, on a Mac with that day's file marked. The body names a day
+// only; the folder is built here and must really lie in the state folder. The app itself deletes nothing there.
+let revealKept = (platform, dir, file) => new Promise((done) => {
+  const [cmd, args] = platform === 'darwin' ? ['open', file ? ['-R', file] : [dir]] : ['explorer.exe', [dir]];
+  execFile(cmd, args, (err) => done(platform === 'win32' ? null : err || null));   // Explorer's exit code says nothing
+});
+let revealOn = () => process.platform;
+/** TEST-ONLY */
+export function __setKeptRevealForTest({ reveal, platform } = {}) { if (reveal) revealKept = reveal; if (platform) revealOn = () => platform; }
+router.post('/:domain/:project/handoffs/reveal', async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (Object.keys(b).some((k) => k !== 'day') || (b.day !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(b.day))) return badAsk(res, 'invalid_day', 'Only a day like 2026-12-22 can be named.');
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return undefined;
+    if (!['darwin', 'win32'].includes(revealOn())) return res.status(501).json({ ok: false, reason: 'reveal_unsupported', error: 'Showing a folder is not available on this system.' });
+    const dir = ws().resolveInsideState(gate.domain, (gate.project === gate.domain ? '' : gate.project + '/') + HANDOFFS_DIRNAME);
+    const { lstat, readdir } = await import('fs/promises');
+    let there = false;
+    try { there = !!dir && (await lstat(dir)).isDirectory(); } catch { there = false; }
+    if (!there) return res.status(404).json({ ok: false, reason: 'no_folder', error: 'No handoff of this project is kept in a file yet.' });
+    const file = b.day ? (await readdir(dir)).find((n) => (parseDayName(n) || {}).day === b.day) : null;
+    if (await revealKept(revealOn(), dir, file ? path.join(dir, file) : null)) return res.status(500).json({ ok: false, reason: 'reveal_failed', error: 'The folder could not be opened.' });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[memory handoffs reveal]', err && err.message);
+    return res.status(500).json({ ok: false, reason: 'reveal_failed', error: 'The folder could not be opened.' });
+  }
+});
 
 
 router.get('/:domain/:project', async (req, res) => {
