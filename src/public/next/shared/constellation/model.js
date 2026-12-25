@@ -188,6 +188,10 @@ export const CONNECT = Object.freeze({
   switchLabel: 'What the map shows',
   answerPages: 'The answer’s pages',
   connect: 'Connect two pages',
+  back: 'Back to the answer’s pages',
+  close: 'Close Connect',
+  from: 'From',
+  to: 'To',
   pick: 'Pick a page',
   fromLabel: 'The page the path starts at',
   toLabel: 'The page the path ends at',
@@ -302,6 +306,11 @@ export const SELECTION = Object.freeze({
   addLabel: 'Add a page to your selection',
   undo: 'Undo',
   clear: 'Clear · Esc',
+  /** nothing selected yet, Select on */
+  empty: 'Drag around pages, or add them here:',
+  /** the narrow map's one-line card */
+  unfold: 'Show what you can add',
+  fold: 'Show less',
   toggleKey: 'X',
 });
 /** The card's head: "18 selected". */
@@ -312,6 +321,10 @@ export function selectionWhere(byDomain) {
   if (!list.length) return '';
   return list.length === 1 ? 'in ' + String(list[0].label || '') : 'in ' + plural(list.length, 'domain', 'domains');
 }
+/** A list of pages with a search field: its placeholder. */
+export function searchPages(count) { return 'Search ' + plural(n0(count), 'page', 'pages'); }
+/** The helpers' short names on the card's rows (v4.24.1), the count beside them; the full sentences below are their hover words. */
+export const HELPER_ROWS = Object.freeze({ answer: 'The answer’s pages', read: 'Read, not quoted', links: 'Pages they link to', path: 'This path' });
 /** Helpers, worded as actions with their count. */
 export function helperAnswerPages(count) { return '+ Select the answer’s pages · ' + fmtCount(n0(count)); }
 export function helperReadNotQuoted(count) { return '+ Select the ' + fmtCount(n0(count)) + ' read but not quoted'; }
@@ -402,7 +415,7 @@ export const LAYER_PANEL = Object.freeze({
   always: 'Always shown: quoted pages and your selection',
   groups: Object.freeze({ answer: 'This answer', types: 'Page types', map: 'On the map' }),
   /** the Page types group head (MAP-1) */
-  typesNote: 'types switched off turn faint, never gone',
+  typesNote: 'off is faint, never gone',
   /** "Only" on a type row (MAP-16) */
   only: 'Only',
   links: 'Which links',
@@ -624,6 +637,8 @@ export const QUOTED_LEGEND_SHORT = 'quoted — always shown';
 /** Under this stage width the legend says its short words, spans the stage's
  *  width and the whole-brain inset sits above it (one line, never two). */
 export const NARROW_STAGE_PX = 760;
+/** Under this the selection card and a left panel have no room side by side (v4.24.1): 344 + 320 and their edges. */
+export const TIGHT_STAGE_PX = 700;
 export function legend(o) {
   const x = o || {};
   if (x.view === 'connect') {

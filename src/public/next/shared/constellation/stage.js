@@ -91,7 +91,7 @@ import { selectCardHtml } from './select-card.js';
 import { createPart, createPool, createSvgPool } from './overlay.js';
 import { layersPanelHtml } from './layers-panel.js';
 import { waitOf, partWait, waitDelay, waitCardHtml } from './wait.js';
-import { segmented, wireSegmented } from '../tabs.js';
+import { segmented, wireSegmented, resumeSegmented } from '../tabs.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
 import { IDENTITY_PALETTE } from '../identity-palette.js';
 import { button, iconButton } from '../button.js';
@@ -515,11 +515,11 @@ export async function mountStage(el, o) {
     // 1440×800 beside Ask's column): every drawn entry stays WHOLE. Measured
     // once per (words, stage width); the full words stay each entry's title.
     const key = narrow + '|' + Math.round(space.clientWidth) + '|' + lines.map((l) => rowHtml(l, none)).join('\n');
-    if (legendEl._fitKey === key) { boundPanel(); return; }
+    if (legendEl._fitKey === key) { if (panelOpen) placePanels(); return; }
     legendEl._fitKey = key;
     const html = lines.map((l, i) => (l.length ? '<div class="cst-lg-row' + (i ? ' cst-lg-line2' : '') + '">' + rowHtml(l, none) + '</div>' : '')).join('');
     if (legendEl.innerHTML !== html) legendEl.innerHTML = html;
-    if (narrow || legendEl.hidden) { boundPanel(); return; }
+    if (narrow || legendEl.hidden) { placePanels(); return; }
     const rows = legendEl.querySelectorAll('.cst-lg-row');
     let r = 0;
     for (const list of lines) {
@@ -530,7 +530,7 @@ export async function mountStage(el, o) {
       const byGain = list.filter((e) => e.short && e.short !== e.text).sort((a, b) => (b.text.length - b.short.length) - (a.text.length - a.short.length));
       while (row.scrollWidth > row.clientWidth + 1 && byGain.length) { shortKeys.add(byGain.shift().key); row.innerHTML = rowHtml(list, shortKeys); }
     }
-    boundPanel();
+    placePanels();
   }
 
   function drawInset() {
@@ -2119,7 +2119,7 @@ export async function mountStage(el, o) {
     const li = D.linksIn && D.linksIn[g] >= 0 ? D.linksIn[g] : null;
     const fl = nav.firstLines.get(refKey(ref.domain, ref.path));
     let h = '<p class="cst-pcard-title" style="--cst-c:' + d.hex + '">' + esc(shownTitle(g)) + '</p>' +
-      '<p class="cst-pcard-meta">' + esc(d.label) + ' · ' + pageKindTag(D.kind[g]) + (Number.isInteger(li) && li >= 0 ? ' · ' + esc(W.linkedFrom(li)) : '') + '</p>' +
+      '<p class="cst-pcard-meta"><i class="cst-dot"></i>' + esc(d.label) + ' · ' + pageKindTag(D.kind[g]) + (Number.isInteger(li) && li >= 0 ? ' · ' + esc(W.linkedFrom(li)) : '') + '</p>' +
       '<p class="cst-pcard-line">' + (fl === undefined ? '…' : esc(fl || W.NAV.noText)) + '</p>';
     if (!withActions) return h;
     h += '<p class="cst-pcard-lit">' + esc(W.linkedLit(nav.nbrs.length)) + '</p><div class="cst-pcard-acts">' +
@@ -2393,28 +2393,28 @@ export async function mountStage(el, o) {
   }, true);
   space.addEventListener('pointercancel', () => { cancelLasso(); }, true);
 
-  // ── the tool bar: Move · Select · Layers · − / + · "N selected · Clear" ──
+  // ── the tool bar: Move · Select | Layers | − + | "N selected · Clear" | the place ──
+  // One bar (v4.24.1): the tab bar's plate lies under the chosen tool, thin lines part the groups.
+  const PART = '<span class="cst-part" aria-hidden="true"></span>';
   function toolsHtml() {
-    let seg = segmented({ id: 'csttool', label: W.TOOLS.tool, items: [{ id: 'move', label: W.TOOLS.move }, { id: 'select', label: W.TOOLS.select }], active: tool });
-    seg = seg.replace('data-kit-seg="move">' + esc(W.TOOLS.move) + '</button>', 'data-kit-seg="move" title="' + esc(W.TOOLS.moveTip) + '" aria-keyshortcuts="V"><span class="cst-segin">' + esc(W.TOOLS.move) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.moveKey + '</kbd></span></button>')
-      .replace('data-kit-seg="select">' + esc(W.TOOLS.select) + '</button>', 'data-kit-seg="select" title="' + esc(W.TOOLS.selectTip) + '" aria-keyshortcuts="S"><span class="cst-segin">' + icon('lasso', { size: 14 }) + esc(W.TOOLS.select) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.selectKey + '</kbd></span></button>');
-    // Q2: the lasso icon marks the Select tool (and every count that selects pages)
-    // MAP-14: the pressed tool's face (K styles it violet, never grey)
-    seg = seg.replace('class="kit-seg-opt is-active"', 'class="kit-seg-opt is-active cst-tool-pressed"');
+    // Q2: the lasso sign marks the Select tool (and every count that selects pages)
+    const seg = segmented({ id: 'csttool', label: W.TOOLS.tool, plate: true, frame: false, active: tool, items: [
+      { id: 'move', label: W.TOOLS.move, icon: 'move', title: W.TOOLS.moveTip, key: W.TOOLS.moveKey },
+      { id: 'select', label: W.TOOLS.select, icon: 'lasso', title: W.TOOLS.selectTip, key: W.TOOLS.selectKey }] });
     const n = selCount();
     // "N selected · Clear": ALWAYS said in Select (also "Nothing selected"); in Move while something is selected
     const count = tool === 'select' || n > 0
       ? '<span class="cst-selcount" data-cst-selcount role="status">' + esc(W.selectedCount(n)) + '</span>' + (n > 0 ? button({ kind: 'quiet', size: 'sm', label: W.TOOLS.clear, attrs: { 'data-cst-act': 'tool-clear', 'aria-label': W.TOOLS.clearLabel } }) : '')
       : '';
-    return '<span class="cst-toolseg">' + seg + '</span>' +
-      // MAP-14: the Layers button NAMES the state in words ("Layers · Concepts only"), no number (layers.js stateWords)
-      // (open: the pressed face, cst-tool-pressed — K styles it violet, never grey)
-      button({ kind: 'secondary', size: 'sm', label: stateWords(layers, { hasOthers: hasOthers() }).button, attrs: { 'data-cst-act': 'layers', 'aria-expanded': String(panelOpen), 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'L' } }).replace('class="btn ', panelOpen ? 'class="btn cst-tool-pressed ' : 'class="btn ') +
+    const state = stateWords(layers, { hasOthers: hasOthers() });
+    return '<span class="cst-toolseg">' + seg + '</span>' + PART +
+      // MAP-14: the Layers button NAMES the state in words ("Layers · Concepts only"), no number (layers.js stateWords); open: the plate's tint
+      button({ kind: 'quiet', size: 'sm', icon: 'layers', label: state.button, attrs: { 'data-cst-act': 'layers', 'aria-expanded': String(panelOpen), 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'L' } }) +
       // fix round R4: a state that is not Research is one press from it (the head line says the state; this is the way back)
-      (stateWords(layers, { hasOthers: hasOthers() }).key !== 'research'
-        ? button({ kind: 'quiet', size: 'sm', label: W.LAYER_STATE.toResearch, attrs: { 'data-cst-act': 'layers-research', title: W.LAYER_STATE.toResearchTip, 'aria-description': W.LAYER_STATE.toResearchTip } }) : '') +
-      '<span class="cst-zoom">' + button({ kind: 'secondary', size: 'sm', label: '−', attrs: { 'data-cst-act': 'zoom-out', 'aria-label': W.NAV.zoomOut } }) + button({ kind: 'secondary', size: 'sm', label: '+', attrs: { 'data-cst-act': 'zoom-in', 'aria-label': W.NAV.zoomIn } }) + '</span>' +
-      (count ? '<span class="cst-selwrap">' + count + '</span>' : '');
+      (state.key !== 'research'
+        ? button({ kind: 'quiet', size: 'sm', label: W.LAYER_STATE.toResearch, title: W.LAYER_STATE.toResearchTip, attrs: { 'data-cst-act': 'layers-research' } }) : '') +
+      PART + '<span class="cst-zoom">' + iconButton({ icon: 'minus', size: 'sm', label: W.NAV.zoomOut, attrs: { 'data-cst-act': 'zoom-out' } }) + iconButton({ icon: 'plus', size: 'sm', label: W.NAV.zoomIn, attrs: { 'data-cst-act': 'zoom-in' } }) + '</span>' +
+      (count ? PART + '<span class="cst-selwrap">' + count + '</span>' : '') + PART;
   }
   function keepFocusIn(el, fn) {
     const a = el.contains(document.activeElement) ? document.activeElement : null;
@@ -2425,11 +2425,24 @@ export async function mountStage(el, o) {
     const f = el.querySelector(sel2);
     (f || space).focus({ preventScroll: true });
   }
+  /** A narrow map: when its tools leave the place no room (or run past the bar), the bar takes two rows — nothing is
+   *  cut off and nothing goes (375 px with a selection or a layer view of one's own). Measured only when it changed. */
+  function fitBar() {
+    if (navEl.hidden) return;
+    navEl.classList.remove('is-two');
+    if (!tight) return;
+    const room = navEl.clientWidth - toolsEl.offsetWidth;
+    const want = Math.min(90, crumbsEl.scrollWidth);
+    if (room < want + 12) navEl.classList.add('is-two');
+    placePanels();
+  }
   function drawTools() {
     const html = toolsHtml();
     if (toolsEl._html === html) return;
     toolsEl._html = html;
     keepFocusIn(toolsEl, () => { toolsEl.innerHTML = html; });
+    resumeSegmented(toolsEl); // the plate was on its way: it goes on
+    fitBar();
   }
   wireSegmented(toolsEl, (id) => setTool(id));
   toolsEl.addEventListener('click', (e) => {
@@ -2474,24 +2487,27 @@ export async function mountStage(el, o) {
     if (act === 'sel-path') return st.steps.map(giOf).filter((g) => g != null);
     return [];
   }
+  // On a narrow map (under W.TIGHT_STAGE_PX) the card and a left panel have no room side by side: the card is one line
+  // under the bar (its count, Undo, Clear), a press unfolds the rest, and a left panel hangs under it.
+  let tight = false; let cardOpen = false;
   function drawSelBox() {
     const show = !!G && tier !== 'still' && !useStillView() && (selCount() > 0 || tool === 'select');
     selBoxEl.hidden = !show;
-    if (!show) return;
+    if (!show) { placePanels(); return; }
     if (!pageOptions) pageOptions = pageList().map((r) => ({ value: refKey(r.domain, r.path), label: r.title, detail: r.label }));
-    const cfg = { id: 'cst-add-' + (selBoxEl._uid || (selBoxEl._uid = ++addSeq + '-' + Math.floor(Math.random() * 1e6))), options: pageOptions, placeholder: W.SELECTION.addPages, triggerText: W.SELECTION.addPages, ariaLabel: W.SELECTION.addLabel, menuClass: 'cst-add-menu',
+    const cfg = { id: 'cst-add-' + (selBoxEl._uid || (selBoxEl._uid = ++addSeq + '-' + Math.floor(Math.random() * 1e6))), options: pageOptions, placeholder: W.SELECTION.addPages, triggerText: W.SELECTION.addPages, ariaLabel: W.SELECTION.addLabel, menuClass: 'cst-add-menu', rootClass: 'cst-sc-list', fit: true, search: W.searchPages(pageOptions.length),
       onChange: (v) => { const k = String(v); const i = k.indexOf(':'); setSelectionRefs([{ domain: k.slice(0, i), path: k.slice(i + 1) }], { origin: 'map-search', add: true }); } };
-    const html = selectCardHtml({ count: selCount(), byDomain: byDomainOf(), helpers: helperCounts(), canUndo: sel.undo.size > 0, addHtml: LB ? LB.renderListboxHtml(cfg) : '' });
-    if (selBoxEl._html === html) return;
+    const html = selectCardHtml({ count: selCount(), byDomain: byDomainOf(), helpers: helperCounts(), canUndo: sel.undo.size > 0, addHtml: LB ? LB.renderListboxHtml(cfg) : '', empty: selCount() === 0, fold: tight ? { open: cardOpen } : null });
+    if (selBoxEl._html === html) { placePanels(); return; }
     selBoxEl._html = html;
     keepFocusIn(selBoxEl, () => { selBoxEl.innerHTML = html; if (LB) LB.mountListbox(cfg); });
-    // under the head band, on the right (an obstacle for the titles)
-    selBoxEl.style.top = navEl.style.top || '12px';
+    placePanels();
   }
   selBoxEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cst-act]'); if (!b || b.disabled) return;
     const a = b.getAttribute('data-cst-act');
-    if (a === 'sel-undo') undoSel();
+    if (a === 'sel-fold') { cardOpen = !cardOpen; if (cardOpen && panelOpen) openPanel(false); drawSelBox(); }
+    else if (a === 'sel-undo') undoSel();
     else if (a === 'sel-clear') clearSel();
     else if (a.startsWith('sel-')) {
       const gs = helperPages(a);
@@ -2574,27 +2590,36 @@ export async function mountStage(el, o) {
     const sc = scopeNow();
     const html = layersPanelHtml({ on: layers, counts: layerCounts(), facts: { state: facts.state, undated: facts.undated }, pro: proOn(), scopeLabel: sc != null && D.domains[sc] ? D.domains[sc].label : null, hasOthers: D.others });
     layersEl.hidden = false;
-    boundPanel();
+    placePanels();
     if (layersEl._html === html) return;
     layersEl._html = html;
     keepFocusIn(layersEl, () => { layersEl.innerHTML = html; fillRecentSlot(); });
+    resumeSegmented(layersEl);
   }
-  /** The panel's place: under the tool bar, BOUNDED by the space down to the
-   *  legend (owner, 2026-12-06: with Added recently on, the panel grew past
-   *  the map and its last rows could not be reached; A4: the legend's second
-   *  line, and the stage made short by the model-retirement banner, must
-   *  never sit under it) — it scrolls inside, the tool bar stays put.
-   *  Called by drawPanel and again by drawLegend (the legend changes height
-   *  as its lines come and go). */
-  function boundPanel() {
-    if (!panelOpen || layersEl.hidden) return;
-    const s0 = space.getBoundingClientRect(); const r = navEl.getBoundingClientRect();
-    const top = Math.round((r.height ? r.bottom - s0.top : 52) + 6);
+  /** THE PLACE OF EVERY PANEL (v4.24.1: one place, for the stage's own and the host's): under the tool bar, 8 px, and
+   *  never under it; BOUNDED by the space down to the legend (owner, 2026-12-06: with Added recently on, the panel grew
+   *  past the map and its last rows could not be reached; A4: the legend's second line, and a stage made short by the
+   *  model-retirement banner). The panel scrolls inside. The selection card at the right, the Layers panel at the left;
+   *  the host's left panel (Connect, Cited pages) is told the same place, and that Layers is open (`onPlace`): one left
+   *  panel at a time. Called when the bar, the legend, the card or the panel changed, never per frame. */
+  let placeKey = '';
+  function placePanels() {
+    const s0 = space.getBoundingClientRect(); if (!s0.height) return;
+    const r = navEl.hidden ? null : navEl.getBoundingClientRect();
+    const bar = Math.round((r && r.height ? r.bottom - s0.top : hostHeadBottom(s0)) + 8);
     let bottom = s0.height - 12;
     if (!legendEl.hidden) { const lr = legendEl.getBoundingClientRect(); if (lr.height) bottom = Math.min(bottom, lr.top - s0.top - 8); }
-    const t = top + 'px'; const mh = Math.max(120, Math.round(bottom - top)) + 'px';
-    if (layersEl.style.top !== t) layersEl.style.top = t;
-    if (layersEl.style.maxHeight !== mh) layersEl.style.maxHeight = mh;
+    if (!selBoxEl.hidden && selBoxEl.style.top !== bar + 'px') selBoxEl.style.top = bar + 'px';
+    const left = tight && !selBoxEl.hidden ? bar + Math.round(selBoxEl.offsetHeight) + 8 : bar;
+    const room = Math.max(120, Math.round(bottom - left));
+    if (panelOpen && !layersEl.hidden) {
+      if (layersEl.style.top !== left + 'px') layersEl.style.top = left + 'px';
+      if (layersEl.style.maxHeight !== room + 'px') layersEl.style.maxHeight = room + 'px';
+    }
+    const key = left + ':' + room + ':' + panelOpen;
+    if (key === placeKey || typeof opts.onPlace !== 'function') return;
+    placeKey = key;
+    try { opts.onPlace({ top: left, height: room, layers: panelOpen }); } catch { /* the host's problem */ }
   }
   /** MAP-10: Added recently's inline Week ▾ — the panel draws an empty
    *  [data-cst-recent] slot; the stage fills it with the kit listbox inside
@@ -2610,14 +2635,15 @@ export async function mountStage(el, o) {
         onChange: (v) => applyLayers({ ...layers, recent: v === 'month' ? 'month' : 'week' }, true) };
       slot.innerHTML = LB.renderListboxHtml(cfg); LB.mountListbox(cfg);
     } else {
-      slot.innerHTML = segmented({ id: 'cstrecent', label: W.LAYER_PANEL.recentWhen, items: [{ id: 'week', label: W.LAYER_PANEL.recentWeek }, { id: 'month', label: W.LAYER_PANEL.recentMonth }], active: layers.recent });
+      slot.innerHTML = segmented({ id: 'cstrecent', plate: true, label: W.LAYER_PANEL.recentWhen, items: [{ id: 'week', label: W.LAYER_PANEL.recentWeek }, { id: 'month', label: W.LAYER_PANEL.recentMonth }], active: layers.recent });
     }
   }
   function openPanel(on) {
     if (on === panelOpen) return;
     const back = !on && layersEl.contains(document.activeElement);
     panelOpen = !!on;
-    drawPanel(); drawTools();
+    if (panelOpen && tight && cardOpen) { cardOpen = false; drawSelBox(); }
+    drawPanel(); drawTools(); placePanels();
     if (on) { const f = layersEl.querySelector('.kit-seg-opt[aria-checked="true"]') || layersEl.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
     else if (back) { const b = toolsEl.querySelector('[data-cst-act="layers"]'); (b || space).focus({ preventScroll: true }); }
     driver.wake();
@@ -2809,10 +2835,22 @@ export async function mountStage(el, o) {
       if (k2 !== nav.insetKey) { nav.insetKey = k2; drawInset(); }
     }
   }
+  /** Where the head band (the host's or the stage's own) ends, in the stage. */
+  function hostHeadBottom(s0, watch) {
+    let top = 12;
+    const host = typeof opts.obstacles === 'function' ? (() => { try { return (opts.obstacles() || []).filter(Boolean); } catch { return []; } })() : [];
+    for (const e of [root.querySelector('.cst-head'), ...host]) {
+      if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (!r.height || r.top - s0.top > 24) continue;
+      if (getComputedStyle(e).display === 'none') continue;
+      top = Math.max(top, Math.round(r.bottom - s0.top + 2));
+    }
+    if (watch) watchHead(host);
+    return top;
+  }
   function drawNav() {
     const show = !!G && tier !== 'still' && tier !== null && D.domains.some((d) => d.nodes);
     navEl.hidden = !show;
-    if (!show) return;
+    if (!show) { placePanels(); return; }
     const w0 = nav.where; const page = nav.sel != null ? nav.sel : nav.focusPage;
     const dk = page != null ? D.dom[page] : w0.domain;
     const crumbs = breadcrumb({ wholeBrain: W.NAV.wholeBrain, domainLabel: dk != null ? D.domains[dk].label : null, pageTitle: page != null ? shownTitle(page) : null });
@@ -2820,24 +2858,16 @@ export async function mountStage(el, o) {
     // THE ANSWER FOCUS: "Whole brain" stays a press while an answer is in focus,
     // even with the camera already at the whole brain — it lets the focus go
     crumbsEl.innerHTML = crumbs.map((c) => '<li>' + (c.current && !(c.key === 'brain' && focus.to === 1)
-      ? '<span class="cst-crumb" aria-current="location"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.key === 'page' ? shortTitle(c.text, 44) : c.text) + '</span>'
-      : '<button type="button" class="cst-crumb" data-cst-crumb="' + c.key + '"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.text) + '</button>') + '</li>').join('');
+      ? '<span class="cst-crumb" aria-current="location"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + (c.key === 'domain' ? '<i class="cst-dot"></i>' : '') + esc(c.key === 'page' ? shortTitle(c.text, 44) : c.text) + '</span>'
+      : '<button type="button" class="cst-crumb" data-cst-crumb="' + c.key + '"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + (c.key === 'domain' ? '<i class="cst-dot"></i>' : '') + esc(c.text) + '</button>') + '</li>').join('');
     crumbsEl.dataset.k = dk != null ? String(dk) : '';
     // a pressed crumb that is now the current place (a span) hands focus to the
     // map itself, never to the page's body (F4)
     if (focused) { const f = crumbsEl.querySelector('[data-cst-crumb="' + focused + '"]'); (f || space).focus({ preventScroll: true }); }
     // under the head band (the host's or the stage's own)
-    const s0 = space.getBoundingClientRect(); let top = 12;
-    const host = typeof opts.obstacles === 'function' ? (() => { try { return (opts.obstacles() || []).filter(Boolean); } catch { return []; } })() : [];
-    for (const e of [root.querySelector('.cst-head'), ...host]) {
-      if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (!r.height || r.top - s0.top > 24) continue;
-      if (getComputedStyle(e).display === 'none') continue;
-      top = Math.max(top, Math.round(r.bottom - s0.top + 2));
-    }
-    watchHead(host);
+    const top = hostHeadBottom(space.getBoundingClientRect(), true);
     if (navEl.style.top !== top + 'px') navEl.style.top = top + 'px';
-    // the open Layers panel hangs under the tool bar: wherever the bar went (B5)
-    if (panelOpen) boundPanel();
+    fitBar(); placePanels(); // every panel hangs under the tool bar: wherever the bar went (B5)
   }
   // Fix round B (B5): the host's head band grows under the stage's feet (its
   // line wraps when "· Concepts only" joins it) and the stage was never told —
@@ -3196,6 +3226,8 @@ export async function mountStage(el, o) {
     syncTitleFont();
     if (panelOpen) drawPanel();
     root.classList.toggle('is-narrow', w > 0 && w < W.NARROW_STAGE_PX);
+    const wasTight = tight; tight = w > 0 && w < W.TIGHT_STAGE_PX;
+    root.classList.toggle('is-tight', tight); if (tight !== wasTight) drawSelBox();
     drawLegend(); // the width changed: a line is measured again (A1)
     if (G) {
       const dpr = tier === 'full' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
@@ -3393,6 +3425,9 @@ export async function mountStage(el, o) {
     undoSelection: () => undoSel(),
     setTool: (t) => setTool(t),
     get tool() { return tool; },
+    /** Layers open or closed, by the host (Connect takes the left side back from it). */
+    setLayersOpen: (on) => openPanel(!!on),
+    get layersOpen() { return panelOpen; },
     setLayers: (state) => applyLayers(state, false),
     get layers() { return layersState(layers); },
     /** Amendment 7: the loaded layouts hold a page outside the three folders (kind 'other'): the panel draws "Other pages", stateWords counts `others`. */

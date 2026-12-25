@@ -17,7 +17,9 @@
  *              'destructive' an OUTLINE that opens a confirm. The SOLID red
  *                            face (`solid: true`) exists only inside that
  *                            confirm, so it THROWS without `inConfirm: true`.
- *              'quiet'       Cancel / Close / dismiss only
+ *              'quiet'       Cancel / Close / dismiss only; and the controls of the
+ *                            Map's band and bar, which float over a moving picture
+ *                            (v4.24.1, the drawing the owner approved)
  *              anything else THROWS.
  *   size       'md' (32 px: headers, drawer footers; the default) | 'sm'
  *              (28 px: rows and sections).
