@@ -63,7 +63,7 @@ flowchart LR
 
 [**Start here: The Curator in five minutes**](#start-here-the-curator-in-five-minutes). The chapters keep their numbers; they are grouped by path.
 
-Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5g) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
+Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5h) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
 
 **GET IT RUNNING — everyone**
 
@@ -77,6 +77,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 5e. [**Step by step: what is new in v4.22.0**](#5e-step-by-step-what-is-new-in-v4220) (exact figures and names, PDF tables, the full text of a source, the handoff before this one, Team's brain)
 5f. [**Step by step: what is new in v4.23.0**](#5f-step-by-step-what-is-new-in-v4230) (two levels, the new Home, one page per project, **Where did it go?**)
 5g. [**Step by step: what is new in v4.24.0**](#5g-step-by-step-what-is-new-in-v4240) (live pictures in Pro, All projects, Continue…, choosing a model, **where things are now**)
+5h. [**Step by step: what is new in v4.24.1**](#5h-step-by-step-what-is-new-in-v4241) (the Map from every brain, *Not used in this project*, what the icon's dot means)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -1392,6 +1393,12 @@ Live pictures in Pro (Home, **All projects**, each project's three tabs), **Cont
 
 ---
 
+## 5h. Step by step: what is new in v4.24.1
+
+**Map** opens from Home, a domain and a Shared Brain, and keeps its place in every conversation; an agent can be *Not used in this project*; the dot on the menu bar or tray icon lights only for what waits for you now; **Setup › Start** leads straight to your keys. The walk-throughs are in [what is new, step by step](user-guide-whats-new.md#5h-step-by-step-what-is-new-in-v4241).
+
+---
+
 ## 7. Finding your way around
 
 **In the Mac app and the Windows app**, the interface is simply the window: there is nothing to open.
@@ -2067,7 +2074,7 @@ your knowledge folder · plain markdown, yours
 
 1. **Needs you comes first.** **An agent can't work** (red), then **Needs you** (amber). One row, one press. An agent's question stands there in its own words, with its project, its task and who asks; **Review…** opens the project at that task. It comes with the other computer's backup (or within a minute or so with **Keep your computers in step**), and Home shows it without a reload. A model in use that is gone or gets dearer is a row too: **Choose a model** or **Look at it** opens **Settings › AI model & keys**. **Not now · back in 3 days** puts an optional row aside.
 2. **Ask.** Choose the domain under the box, type your question, and press **Ask** (or **Cmd/Ctrl + Enter**). The price on the button is the price Ask shows. It starts a new conversation on [Ask](#9-ask-your-brain) in that domain and asks at once. If something came in between (the price moved, another answer is still coming, the domain is gone), your question waits in Ask's box and a line says why: press **Ask** there.
-3. **Add a source** opens the **Add** tab of the domain in the box. What you typed stays while you visit another page.
+3. **Add a source** opens the **Add** tab of the domain in the box. **Map** beside it opens the whole map of that domain. What you typed stays while you visit another page.
 4. **Carry on** takes you back where you were: the last **Conversation** (with the numbered pages its last answer quotes), the last **Project** (how much of its plan is done, and how many agents are at work; without a plan, when it was saved) and the last source **Added** (its pages by kind). Without projects you see your last two conversations.
 5. **When you have time** holds updates and Health choices. Nothing there is counted on the rail.
 6. **The last line** says where your knowledge lives. It adds **only on this computer · Back up…** while there is no backup, and **automatic backup paused · Open Backup** when it stopped to ask you.
@@ -2166,7 +2173,7 @@ Press an agent to open its project; press a computer to open Backup's **Connecti
 5. **Read it** opens the full handoff in the panel on the right. The full text is kept only for the newest handoff of each agent on each computer and the one before it; older saves say *headline only*.
 6. **All agents** and **All computers** filter the page; they appear when there is more than one. While one is chosen, *changed hands* is not said.
 7. **At the end of a line:** who uses the project now (**in use now**), **Continue…**, and **›** opens the project.
-8. **What needs you** stands beside the saves, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask** and **Add a source** are at the top.
+8. **What needs you** stands beside the saves, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask**, **Map** and **Add a source** are at the top.
 
 **What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
 
@@ -2832,7 +2839,7 @@ Your choice stays until you change it.
 ### The Ask interface
 
 <a id="the-page-head--domain-title--save-to-wiki"></a><a id="the-composer--domain-project-length-model"></a>
-The sidebar with your conversations, the head with **Save ▾**, the conversation itself, and the question box.
+The sidebar with your conversations, the head with **Save ▾** and **Show the map**, the conversation itself, and the question box.
 
 ![The Ask page on an invented demo domain, Early Computing: the list of conversations at the left, one question and its answer with numbered citations, the cited pages as numbered chips, then Copy, Ask again, Show on the map, What it read and the cost, and under them the question box with the domain, Options and Ask with its price.](images/curator-chat.png)
 
@@ -2850,7 +2857,18 @@ Every conversation of every domain is in one list, newest first, under **Today**
 
 **The Map** draws your pages in 3D beside the conversation and lights the pages an answer read and quoted. It answers one question: *which of my pages is this answer built on, and how do they connect?* It costs nothing: no extra AI call.
 
-**Show on the map** under an answer opens it on that answer, also for older ones; a conversation with no answer yet has **Show the map** at the top instead. Its **✕** closes it. The conversation narrows to one column, and the list folds away while the map is open. **Full screen** fills the window; **Esc** leaves it. The app remembers on this computer whether you want the map open.
+**Four ways in:**
+
+| Where | Button | What opens |
+|---|---|---|
+| The head of every conversation in Ask, beside **Save ▾** | **Show the map** (then **Hide the map**) | the map beside this conversation. The button never moves: before the first question, while an answer runs, after it |
+| Under an answer, also an older one | **Show on the map** | the map on that answer |
+| A domain's page, beside **Ask ‹domain›**; Home (in the ask box; with Pro on, at the top) | **Map** | the whole map of that domain, large; nothing is asked |
+| A Shared Brain's page in Team's brain | **Map** | the whole map of your read-only copy of it |
+
+From the last two, **Back to Home** (*Your brain*, *Team's brain*) returns to the page you came from, and the conversation you had open is there again. A brain with no pages yet says why there is no map (*add a source first* · *after the first Combine* · *after Get updates*); with the map switched off the button reads **Map is off** and leads to its setting.
+
+Its **✕** closes it. The conversation narrows to one column, and the list folds away while the map is open. **Full screen** fills the window; **Esc** leaves it. The app remembers on this computer whether you want the map open.
 
 ```
  ┌ rail ┬──── conversation ───────────┬─────────────────── the map ──────────────────────┐
@@ -3139,6 +3157,7 @@ The top of the page:
   skipped); *N projects* opens **Agents' brain**. A read-only copy's line reads
   **Comes from** its Shared Brain. Nothing to say: no line;
 - **Ask ‹domain›** (a secondary button), which opens Ask already scoped here;
+- **Map** beside it, which opens the [whole map](#the-map-beside-ask-map) of this domain;
 - **···**, a menu with **Rename…**, **Projects…** (this domain's project list, to create, rename or
   delete one), **New project…**, **Shared Brain…** (Team's brain: this domain's Shared Brain page
   when it is in exactly one, else the list), **Join a Shared Brain…** and **Start a new Shared

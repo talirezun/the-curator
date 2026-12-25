@@ -1,8 +1,53 @@
 # User guide: what is new, step by step
 
-Chapters 5c, 5d, 5e and 5f of the [user guide](user-guide.md). The newest is **5f** ([what changed in v4.23.0](#5f-step-by-step-what-is-new-in-v4230)).
+Chapters 5c to 5h of the [user guide](user-guide.md). The newest is **5h** ([what changed in v4.24.1](#5h-step-by-step-what-is-new-in-v4241)).
 
 **The older chapters describe the screens as they were in their version.** Since v4.23.0, where they name a tab of a project (**Handoffs**, **Tasks**, **Agent harnesses**, **What they read**), a Pro control, or Home's map and cards, look in [Where did it go?](#where-did-it-go).
+
+---
+
+## 5h. Step by step: what is new in v4.24.1
+
+**In one line:** the Map is one press away from every place that has a brain on it; an agent you do not use can leave one project; the icon in the menu bar or tray lights its dot only when something really waits for you.
+
+### Open the Map from anywhere
+
+The Map (its old name *Constellation* is in the hover text) draws your pages as dots and the links between them.
+
+1. Press **Map** at one of these places:
+   - **Home**: in the ask box beside **Add a source** (once you have an API key); with Pro on, at the top beside **Ask**.
+   - **Your brain › a domain**: at the head, beside **Ask ‹domain›**.
+   - **Team's brain › a Shared Brain**: at its head. It shows your read-only copy.
+2. The whole map of **that** brain opens, large. Nothing is asked and nothing is paid. Point at a dot, press it, or ask about pages as before.
+3. **Back to Home** (or *Your brain*, *Team's brain*) returns to where you came from. A conversation you had open in Ask is there again.
+
+When there is no map yet the button says why: *add a source first*, *after the first Combine*, *after Get updates*. Switched off in Settings it reads **Map is off** and leads to the setting. In a narrow window the button is its sign alone.
+
+### Show the map, Hide the map: always in the same place
+
+In Ask, **Show the map** stands at the head of **every** conversation again, in Simple and Pro: before the first question, while an answer runs, and after it. **Save ▾** comes in beside it and never takes its place. **Show on the map** under an answer is still there, for the map of that one answer.
+
+### Put away an agent you do not use in one project
+
+1. Open the project. Press **Which agent can continue here ›** at the foot (with Pro on: the tab **Agents**).
+2. Press **···** beside the agent, then **Not used in this project**.
+3. A quiet line stays under the agents: *Not used in this project: OpenCode · **Use it again***. One press brings it back.
+
+It leaves this project's lists, pictures and needs, on all your computers after their next backup. Its handoffs stay, and no save of it is ever refused. An agent that plans or has an open task cannot be put away; the page says which task. [All of it](user-guide.md#not-used-in-this-project).
+
+> **Update every computer.** A computer that still runs an older version can lose one of two such changes when both were made between two backups.
+
+### The dot on the menu bar or tray icon
+
+It was on nearly all the time. Now it lights only for what waits for **you now**: an agent asks or is blocked, a task waits for your merge, a person asks you for something, a backup failed, a password is in your backup, or changes have not been backed up for 3 days. Point at the icon and it says which. Everything else stays in the menu under **Needs you**. [The whole list](user-guide.md#the-icon-itself).
+
+### From Setup straight to your keys
+
+**Setup › Start**, row **API key**: **Open in Settings ›** goes to the keys themselves. **‹ Back to Setup** above them returns to Start.
+
+### A small one
+
+**Settings › General** has two sliders as its sign. It was a sun, which means the light theme.
 
 ---
 
@@ -658,7 +703,7 @@ Read the walk-through for what you use:
 | Ask: model, length and project (Pro) | **Options** under the box, for everyone |
 | Ask: the cited pages' table (type, links) | Numbered chips; press one to open the page |
 | Ask: model, time, tokens and rates (Pro) | **What it read ›** |
-| Ask's head: **Show the map** | **Show on the map** under each answer |
+| Ask's head: **Show the map** | Back at the same place since v4.24.1; **Show on the map** under each answer stays |
 | Pages table, **Columns**, **Wiki · Foundations · All** (Pro) | Choose **Table** on the Pages tab |
 | **Domain files** (Pro) | A filter on the Pages tab, for everyone |
 | Health: the table of checks with **Last repair** (Pro) | *8 checks, 7 clear*; repairs in **Recent changes** |
