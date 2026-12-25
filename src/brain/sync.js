@@ -5103,13 +5103,15 @@ async function notReplaced(entries, after, opts) {
   return entries.filter(([p]) => !replaced.has(p));
 }
 
-/** The entries whose exact content is NOT at a new path under the same domain's `state/`. `after`: path → id on the side that keeps going. Pure. */
+/** The entries whose exact content is NOT at a new path under the same domain's `state/`. `after`: path → id on the side that keeps going. Pure.
+ *  v4.24.1: a day file of kept handoffs also when saves were added here since: what both sides had stands at the new path, and the merge joins the rest. */
 export function notMoved(entries, after, base) {
   const stateOf = (p) => { const s = p.split('/'); return s.length > 3 && s[1] === 'state' ? s[0] : null; };
   if (!entries.some(([p]) => stateOf(p))) return entries;
   const fresh = new Set();
   for (const [p, oid] of after) { const d = base.has(p) ? null : stateOf(p); if (d) fresh.add(d + ' ' + oid); }
-  return entries.filter(([p, oid]) => !(stateOf(p) && fresh.has(stateOf(p) + ' ' + oid)));
+  const moved = (p, oid) => fresh.has(stateOf(p) + ' ' + oid);
+  return entries.filter(([p, oid]) => !(stateOf(p) && (moved(p, oid) || (dayFileOf(p) && moved(p, base.get(p))))));
 }
 
 function deletionRefusal(summary, confirmed) {
