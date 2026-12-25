@@ -154,7 +154,7 @@ section('§4 in the middle of a save, in the middle of an exchange');
       // Windows exchanges no open file: said, nothing changed, nothing left behind; let go, it works.
       let code = null; try { await K.rewriteDay(file(), without1); } catch (e) { code = e.code; }
       ok(code === 'EPERM' && lates() === 'late 1,late 2' && !readdirSync(dir).some((n) => n.startsWith('.tmp')), '★ a file held for long is not exchanged: said, and as it was', [code, lates(), readdirSync(dir)]);
-      await fh.write(line(3)); await shut();
+      K.__setHandoffFilesForTest(); await fh.write(line(3)); await shut();
     }
     const changed = await K.rewriteDay(file(), without1); await shut();
     ok(changed && lates() === 'late 2,late 3', `★ a save ${step === 'computed' ? 'between the reading and the exchange' : 'into the old file right after the exchange'} is carried over`, lates());

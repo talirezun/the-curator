@@ -153,9 +153,6 @@ jobs:
       - name: Windows app, kept handoffs, the routes
         if: ${{ !cancelled() }}
         run: node scripts/test-handoffs-route.js
-      - name: Windows app, kept handoffs, Backup between two computers
-        if: ${{ !cancelled() }}
-        run: node scripts/test-handoff-merge.js
       # What only a real Windows answers: a day file another program holds open, a
       # read-only one, junctions, paths over 260 characters, CRLF, the knowledge
       # folder on another drive (this runner has two) and on an exFAT disk.
@@ -163,6 +160,9 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 15
         run: node scripts/ci-win-handoffs.mjs
+      - name: Windows app, kept handoffs, Backup between two computers
+        if: ${{ !cancelled() }}
+        run: node scripts/test-handoff-merge.js
       # The bundled git, for real: the pinned MinGit (re-checked against its
       # size and SHA-256 even when it comes from the cache) laid out where an
       # install has it, then init/commit/push/clone with NO git on PATH, a 401
