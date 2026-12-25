@@ -42,14 +42,17 @@ export async function marksAProject(dir) {
   const is = async (n, kind) => { try { return (await lstat(path.join(dir, n)))[kind](); } catch { return false; } };
   return await is('project.md', 'isFile') || await is('project.json', 'isFile') || await is('foundations', 'isDirectory');
 }
-/** Half-written copies a crash left here (Finder hides them): gone at the next write, once they are an hour old. */
-const HALF_RE = /^\.tmp-\d+-\d+-[0-9a-f]{8}$/;
+/**
+ * Half-written copies a crash left here (Finder hides them): gone at the next write, once they are an hour old, by the
+ * file and by the time in its name. (A second name of a day file has that file's own time, which may be hours ago.)
+ */
+const HALF_RE = /^\.tmp-\d+-(\d+)-[0-9a-f]{8}$/;
 async function sweepHalfWritten(dir) {
   try {
     for (const n of await readdir(dir)) {
-      if (!HALF_RE.test(n)) continue;
+      const half = HALF_RE.exec(n); if (!half) continue;
       const f = path.join(dir, n); const st = await lstat(f);
-      if (st.isFile() && Date.now() - st.mtimeMs > 60 * 60 * 1000) await unlink(f);
+      if (st.isFile() && Date.now() - Math.max(st.mtimeMs, Number(half[1])) > 60 * 60 * 1000) await unlink(f);
     }
   } catch { /* the next write tries again */ }
 }
@@ -254,7 +257,8 @@ export async function holdDays(gitDir, root, files) {
         // under a half-written copy's name, which Backup never sends. A disk without links: not held.
         if (_platform === 'win32') {
           if (_noLinks === true) throw err;
-          e.beside = `.tmp-${process.pid}-${Date.now()}-${e.held.slice(0, 8)}`;
+          // Named 30 days ahead: after a stop of the app it waits that long for the next Backup before the sweep takes it.
+          e.beside = `.tmp-${process.pid}-${Date.now() + 30 * 86400e3}-${e.held.slice(0, 8)}`;
           await link(abs, path.join(path.dirname(abs), e.beside)); list.push(e); continue;
         }
         open_.push({ ...e, fh: await open(abs, C.O_RDONLY | (C.O_NOFOLLOW || 0)) });

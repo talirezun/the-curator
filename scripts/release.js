@@ -1294,8 +1294,11 @@ export async function release(argv, deps = null) {
  * yields state 'unknown'. The push has already happened by the time this runs,
  * so turning an observation problem into a release failure would misreport
  * what actually occurred.
+ *
+ * 45 minutes (v4.24.1; 25 before): the Linux job takes 20 to 28 and the Windows
+ * job about 26. A wait shorter than the checks refuses a release that is green.
  */
-export async function watchCi(sha, { exec, out, sleep, branch = 'main', maxWaitMs = 25 * 60_000, pollMs = 15_000, appearMs = 120_000 }) {
+export async function watchCi(sha, { exec, out, sleep, branch = 'main', maxWaitMs = 45 * 60_000, pollMs = 15_000, appearMs = 120_000 }) {
   const advisoryFailed = [];
   const skipped = [];
   const which = exec(['gh', '--version']);

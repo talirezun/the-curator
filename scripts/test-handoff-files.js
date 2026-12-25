@@ -6,7 +6,8 @@
  *   §1 the file: its name, its words, one append; no text can pass for another save; a person's edits are read
  *   §2 two processes, one file: nothing lost, nothing mixed
  *   §3 nothing stops a save: full disk, locked, read-only, links, a file too large, a scope or project of that name
- *   §4 a file deleted or exchanged in the middle of a save, and a save in the middle of an exchange
+ *   §4 a file deleted or exchanged in the middle of a save, and a save in the middle of an exchange (what Backup does while
+ *      Windows refuses to exchange an open file is asked on Windows only: GitHub's Windows job runs this suite)
  *   §5 the switch; a settings file that cannot be read
  *   §6 a refused save keeps nothing; a project that has just gone is not made again; the reserved name
  *   §7 the day view: kept, deleted, not here yet, saved by an older version; no git for a text that was kept
