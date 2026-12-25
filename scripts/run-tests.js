@@ -1104,6 +1104,7 @@ const OFFLINE_SUITE_TIMEOUT_MS = {
   'test-backup-left-out-files.js': 300_000,
   'test-lane.js': 300_000,
   'test-cloud-two-computers.js': 300_000,   // 71 s alone (v4.22.0): five pairs of computers, each step its own process
+  'test-handoff-merge.js': 480_000,         // v4.24.1: 115 s on GitHub's Linux, over 120 s in a full run on a Mac (stopped there, nothing red), up to 220 s beside other work
 };
 const LIVE_TIMEOUT_MS = 600_000;     // 10 min — most live suites
 
