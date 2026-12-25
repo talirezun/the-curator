@@ -271,6 +271,11 @@ section('§6 the page');
   const h2 = WP.workPageHtml({ data: hostile, range: 'week', needsHtml: '' });
   ok(!/<img|<script|"><b>x|<i>,/.test(h2), '★ names and headlines are text');
   const lots = { ...d, rows: Array.from({ length: 30 }, (x, i) => ({ ...d.rows[0], project: 'p' + i })) };
+  {
+    const own = (v) => Object.fromEntries([...WP.gridHtml(v).matchAll(/data-wk-project="([^"]+)"([\s\S]*?)(?=data-wk-project=|$)/g)].map((m) => [m[1], [...m[2].matchAll(/id="(wk-b-[^"]+)"/g)].map((x) => x[1]).join()]));
+    const a = own(lots); const b = own({ ...lots, rows: lots.rows.slice(0, 5).reverse() }); const all = Object.values(a).join().split(',').filter(Boolean);
+    ok(Object.keys(b).length === 5 && Object.keys(b).every((k) => a[k] && a[k] === b[k]) && new Set(all).size === all.length, '★ a bar keeps its name when the lines change places, and no two share one', [Object.entries(a)[0], Object.entries(b)[0]]);
+  }
   ok(/Show all 30 projects/.test(WP.gridHtml(lots)) && (WP.gridHtml(lots, { allRows: true }).match(/class="wk-project"/g) || []).length === 30, 'thirty projects: twelve, and the press to all');
   ok(!/Pro\b/.test(html.replace(/<[^>]+>/g, ' ')), 'the page does not speak of itself as a mode');
 }
