@@ -23,6 +23,9 @@
  *            Team project) is decided by team-merge.js.
  *   'log'    each `## ` heading outside a code fence starts one entry block,
  *            kept whole. log.md.
+ *   'handoffs' a day file of kept handoffs (v4.24.1, handoff-format.js): each save is one record. A side that
+ *            DELETED the file holds no record, so its saves stay deleted and only what came after them remains;
+ *            null when none does: the file goes.
  *
  * THE MERGE is three-way and counts records, so a line written twice stays
  * twice. Per record, with b/o/t its count in base/ours/theirs and d = o-b, e = t-b:
@@ -42,6 +45,7 @@
  */
 
 import { mergeProjectFile } from './team-merge.js';
+import { dayFileOf, splitDay } from './handoff-format.js';
 
 /** Which merge a synced path gets, or null. Wiki pages and index.md are never listed. */
 export function recordKind(p) {
@@ -54,6 +58,7 @@ export function recordKind(p) {
     return null;
   }
   if (s.length >= 4 && s[1] === 'state' && s[s.length - 1] === 'journal.jsonl') return 'lines';
+  if (dayFileOf(p)) return 'handoffs';
   // v4.19.0: a person's answers to a team, one file per computer of theirs,
   // beside the project's project.json (the domain's own project: `state/`).
   if ((s.length === 3 || s.length === 4) && s[1] === 'state' && /^team-answers\.[a-z0-9][a-z0-9._-]*\.jsonl$/i.test(s[s.length - 1])) return 'lines';
@@ -163,8 +168,31 @@ export function mergeLogBlocks(base, ours, theirs) {
   return Buffer.from(join([pre.raw, ...blocks.map((x) => x.raw)], eolOf(o0)), 'latin1');
 }
 
+/**
+ * A day file, three ways. A missing side (null) is a file without a save. The result does not ask which side is ours:
+ * both computers come to the same bytes, in the order of time. → Buffer, or null: no save is left.
+ */
+export function mergeHandoffFile(base, ours, theirs) {
+  // Never \s here: the text is read byte by byte, and the last byte of à, Š or an emoji (A0) counts as a space.
+  const plain = (raw) => raw.replace(/\r/g, '').replace(/[ \t\n]+$/, '');
+  // A save that stands twice in one file (its writer and a backup carried it over in the same instant) is one.
+  const once = (l) => { const seen = new Set(); return l.filter((b) => !seen.has(b.key) && seen.add(b.key)); };
+  const read = (x) => { const d = splitDay(asText(x)); return { pre: d.pre, blocks: once(d.blocks.map((b) => ({ key: plain(b.raw), raw: b.raw, at: b.at }))) }; };
+  const b = read(base); const o = read(ours); const t = read(theirs);
+  const blocks = mergeItems(b.blocks, o.blocks, t.blocks);
+  // The words before the first save (the title, or a person's own): the side that changed them; both, the longer.
+  const pres = [o, t].filter((x, i) => [ours, theirs][i] != null && plain(x.pre) !== plain(b.pre)).map((x) => x.pre);
+  const edited = base != null && pres.length > 0;
+  const pre = pres.length ? pres.sort((x, y) => y.length - x.length || (x < y ? -1 : 1))[0] : (ours != null ? o.pre : t.pre);
+  if (!blocks.length && !edited) return null;
+  blocks.sort((x, y) => x.at - y.at || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+  const end = (raw) => raw.replace(/[ \t\r\n]+$/, '') + '\n';
+  return Buffer.from((plain(pre) ? end(pre) : '') + blocks.map((x) => '\n' + end(x.raw)).join(''), 'latin1');
+}
+
 /** Buffers in, a Buffer out. `base` is null when the two sides share no base; `committed` is git's own result. */
 export function mergeRecordFile(kind, base, ours, theirs, committed) {
+  if (kind === 'handoffs') return mergeHandoffFile(base, ours, theirs);
   if (kind === 'project') return mergeProjectFile(base, ours, theirs, mergeProjectKeys(base, ours, theirs, committed));
   return kind === 'log' ? mergeLogBlocks(base, ours, theirs) : mergeLineRecords(base, ours, theirs);
 }

@@ -41,6 +41,9 @@ import {
   isSafeSegment, slugSegment, stateRoot, resolveInsideState, setFormerNames, saveFoundation,
   BRIEF_FILENAME, PROJECT_META_FILENAME, FOUNDATIONS_DIRNAME, JOURNAL_FILENAME, MAX_PROJECT_META_BYTES,
 } from './working-state.js';
+import { HANDOFFS_DIRNAME, parseDayName } from './handoff-format.js';
+import { rewriteDay } from './handoff-files.js';
+import { mergeHandoffFile } from './sync-records.js';
 import { getProjectRepos, setProjectRepo, getKnownProjectCopies } from './config.js';
 import { forgetSetupReading } from './setup-readings.js';
 import { getTrashDir } from './paths.js';
@@ -291,6 +294,36 @@ async function joinFoundations(domain, from, to) {
   return joined;
 }
 
+/** The day files of kept handoffs (v4.24.1): one the project lacks moves, two of one name become one with the saves of both. */
+async function joinDayFiles(domain, from, to) {
+  const src = resolveInsideState(domain, `${from}/${HANDOFFS_DIRNAME}`);
+  const dst = resolveInsideState(domain, `${to}/${HANDOFFS_DIRNAME}`);
+  if (!src || !dst) return 0;
+  let n = 0;
+  // `.joining`: one this step had set aside when it was cut off. Those first: setting the next one aside would replace it.
+  const late = (e) => (e.name.endsWith('.joining') ? 0 : 1);
+  for (const e of (await readdir(src, { withFileTypes: true }).catch(() => [])).sort((a, b) => late(a) - late(b))) {
+    if (!e.isFile()) continue;
+    const day = e.name.replace(/\.joining$/, ''); const name = parseDayName(day) ? day : e.name;
+    const at = path.join(src, e.name); let into = path.join(dst, name);
+    await mkdir(dst, { recursive: true });
+    if (parseDayName(name) && existsSync(into)) {
+      // Set aside first: a save that is just being added to it finds it gone and is written again (handoff-files.js), so
+      // nothing goes with the file that was not read.
+      const aside = name === e.name ? `${at}.joining` : at;
+      if (aside !== at) await rename(at, aside);
+      const more = await readFile(aside);
+      await rewriteDay(into, (had) => mergeHandoffFile(null, had, more));
+      await rm(aside, { force: true });
+    } else {
+      if (existsSync(into)) { const free = await sameBytes(at, into) ? null : await freeBeside(dst, e.name, from); if (!free) { await rm(at, { force: true }); continue; } into = path.join(dst, free); }
+      await rename(at, into);
+    }
+    n++;
+  }
+  return n;
+}
+
 /** Files at the root of the old folder (not its brief): moved, never over another; another text beside. */
 async function joinRootFiles(domain, from, to) {
   const src = resolveInsideState(domain, from);
@@ -320,6 +353,7 @@ async function joinFormerName(domain, from, to) {
   try {
     for (const scope of await dirs(root)) {
       if (scope === FOUNDATIONS_DIRNAME) continue;
+      if (scope === HANDOFFS_DIRNAME) joined += await joinDayFiles(domain, from, to);
       for (const machine of await dirs(path.join(root, scope))) {
         if (await joinPair(domain, from, to, scope, machine)) joined++;
       }

@@ -193,6 +193,8 @@ const MOVED = new Set(Object.keys(client.UI_STATE_KEYS));
 const STAYS = {
   'curator-home-looked-v1':
     'v4.24.0 (owner): when THIS person last looked at Pro\'s Home on this computer, for "Since you last looked". A time, no text; another computer has its own last look',
+  'curator-handoffs-kept-said-v1':
+    'v4.24.1 (owner): that "every handoff is now kept in full" was read and put away on THIS computer. Keeping is a setting of each computer, so each says it once. The mark "1", no text; its loss says the sentence once more',
   'curator-next-first-ten-v1':
     'v4.24.0 (owner): how far the first ten minutes came on THIS computer: finished or put away, or the title, domain and page names of the one article chosen there. A guide of this screen only: the article and its pages are in the brain, and another computer whose brain already holds pages never shows it',
   'curator-all-projects-seen-v1':

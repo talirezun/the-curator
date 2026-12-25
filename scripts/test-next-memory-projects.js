@@ -596,6 +596,7 @@ const EXPECTED = [
   ['get', '/:domain/:project/handoff-days'],
   ['get', '/:domain/:project/handoff-text'],
   ['get', '/:domain/:project/handoff-search'],
+  ['post', '/:domain/:project/handoffs/reveal'],
   ['get', '/:domain/:project'],
   ['get', '/:project'],
 ];

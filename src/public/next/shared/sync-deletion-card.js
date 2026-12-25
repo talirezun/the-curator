@@ -25,6 +25,7 @@ function esc(s) {
 export function deletionWhat(d) {
   const n = d.count;
   if (d.pages === n) return n + ' page' + (n === 1 ? '' : 's');
+  if (d.handoffFiles === n) return n + ' file' + (n === 1 ? '' : 's') + ' with handoffs (' + d.handoffDays + ' day' + (d.handoffDays === 1 ? '' : 's') + ')';
   if (!d.pages) return n + ' file' + (n === 1 ? '' : 's');
   return n + ' files (' + d.pages + ' of them page' + (d.pages === 1 ? '' : 's') + ')';
 }

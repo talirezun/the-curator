@@ -23,6 +23,9 @@ const routes = await imp('src/routes/sync.js');
 globalThis.__worldReveals = [];
 routes.__setOriginalsRevealerForTest((dir, cb) => { globalThis.__worldReveals.push(dir); cb(null); });
 routes.__setRevealPlatformForTest(() => 'darwin');
+// v4.24.1: the folder of the kept handoffs, the same way (a version without it has nothing to answer).
+const mem = await imp('src/routes/memory.js');
+if (typeof mem.__setKeptRevealForTest === 'function') mem.__setKeptRevealForTest({ platform: 'darwin', reveal: async (platform, dir) => { globalThis.__worldReveals.push(dir); return null; } });
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, opts) => {

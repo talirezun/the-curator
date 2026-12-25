@@ -214,7 +214,9 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
       (trashDir ? ', <span class="mem-wsdel-path">' + escapeHtml(trashDir) + '/</span>' : '') +
       ', not erased. To restore it, move that folder back into ' +
       (restoreTo ? '<span class="mem-wsdel-path">' + escapeHtml(restoreTo) + '</span>' : 'this project’s state folder') +
-      ' and rename it <span class="mem-wsdel-name">' + escapeHtml(scope) + '</span>.</div>'
+      ' and rename it <span class="mem-wsdel-name">' + escapeHtml(scope) + '</span>.</div>' +
+      // v4.24.1: the app deletes nothing in the folder of kept handoffs.
+      (pv.keptTexts === true ? '<div class="mem-wsdel-body">The full texts in this project’s folder of kept handoffs stay. All handoffs › Show in Finder leads there.</div>' : '')
     : '';
 
   const can = wsDeleteCanSubmit(del);

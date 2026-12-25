@@ -15,7 +15,7 @@ import { icon } from '../../../shared/icons.js';
 import { RENAME } from '../../../shared/verbs.js';
 import { fmtAgeSkew, fmtCount } from '../../../shared/format.js';
 import { EARLIER_WORK, ALL_HANDOFFS } from '../../../shared/words.js';
-import { errorHtml, notices, needsSections, needsOf, railHtml, tasksHtml, lastHandoffHtml, folderQuietHtml, flow } from '../page.js';
+import { errorHtml, notices, needsSections, needsOf, railHtml, tasksHtml, lastHandoffHtml, keepingHtml, folderQuietHtml, flow } from '../page.js';
 import { isFinished } from '../tasks.js';
 import { NOT_USED_WORDS } from '../../../shared/not-used.js';
 import { whoBuildsHtml } from './builds.js';
@@ -78,7 +78,7 @@ function nowTab(m, x, p) {
   if (m.rail) out.push(railHtml(m.rail, (m.red || []).length > 0 || p.plan));
   if (p.plan) out.push(tasksHtml({ ...m, panel: { ...(m.panel || {}), draw: whoBuildsHtml } }));
   else if (!m.rail) out.push(whoCanContinueHtml({ last: m.last, mono: x.mono, picks: x.picks, checking: x.checking }));
-  if (!m.rail) out.push(overTimeHtml({ ...x.time, footHtml: '<span class="pp-foot-r">' + doors + '</span>' }));
+  if (!m.rail) out.push(overTimeHtml({ ...x.time, noteHtml: keepingHtml(m.keeping), footHtml: '<span class="pp-foot-r">' + doors + '</span>' }));
   out.push(howItTravelsHtml(x.travel, { domain: m.domain, project: m.project, now: x.now, live: x.live }));
   if (p.plan && !m.rail) out.push(lastHandoffHtml(m.last, { every: false }));
   out.push(flow(m.deleteHtml, 'deleteHtml'));
