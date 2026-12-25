@@ -134,6 +134,9 @@ export async function openBackupWorld(prefix) {
       for (const n of names) if (s.includes(n)) throw new Error(`the world copy still names the template folder in ${rel}`);
     }
   }
+  // On Windows one folder has three spellings in these files: as it is, with every backslash doubled (JSON, git's
+  // config) and with forward slashes. A copy that kept one of them would back up into the template's remote.
+  const spellings = (p) => [...new Set([p, p.replace(/\\/g, '\\\\'), p.replace(/\\/g, '/')])];
   /** A fresh copy of the world (built once per kind). */
   async function world({ sameMachine = false } = {}) {
     const kind = sameMachine ? 'same' : 'two';
@@ -150,9 +153,13 @@ export async function openBackupWorld(prefix) {
       const f = path.join(base, rel);
       if (!existsSync(f)) continue;
       const s = await readFile(f, 'utf8');
-      await writeFile(f, s.split(tpl.real).join(real).split(tpl.base).join(base));
+      let t = s;
+      for (const [from, to] of [[tpl.real, real], [tpl.base, base]]) {
+        const into = spellings(to); spellings(from).forEach((x, i) => { t = t.split(x).join(into[i] ?? to); });
+      }
+      await writeFile(f, t);
     }
-    await assertNoTemplatePath(base, [...new Set([tpl.base, tpl.real])]);
+    await assertNoTemplatePath(base, [...new Set([tpl.base, tpl.real].flatMap(spellings))]);
     return { A: layout(path.join(base, 'A')), B: layout(path.join(base, 'B')) };
   }
 

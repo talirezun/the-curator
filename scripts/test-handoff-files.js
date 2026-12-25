@@ -142,16 +142,29 @@ section('§4 in the middle of a save, in the middle of an exchange');
   K.__setHandoffFilesForTest();
   // The exchange itself (Backup's settle step) with a save in each of its gaps.
   const line = (x) => F.daySave(new Date(Date.UTC(2020, 0, 1, 0, 0, x)).toISOString(), 'late ' + x);
+  const without1 = (had) => { const d = F.splitDay(had.toString('latin1')); return Buffer.from(d.pre + d.blocks.filter((b) => b.at !== Date.UTC(2020, 0, 1, 0, 0, 1)).map((b) => b.raw).join(''), 'latin1'); };
+  const lates = () => [...F.readDay(readFileSync(file(), 'utf8')).values()].map((x) => x.trim()).join();
+  const fs = await import('node:fs/promises'); const WIN = process.platform === 'win32';
   for (const step of ['computed', 'exchanged']) {
     writeFileSync(file(), 'T\n' + line(1) + line(2));
-    let once = 0; const old = readFileSync(file());
     // At 'computed' the append lands in the old file; at 'exchanged' it lands through a handle opened before.
-    const fs = await import('node:fs/promises'); const fh = await fs.open(file(), 'a');
-    K.__setHandoffFilesForTest({ hook: async (s) => { if (s === step && once++ === 0) await fh.write(line(3)); } });
-    const changed = await K.rewriteDay(file(), (had) => (had.equals(old) ? Buffer.from('T\n' + line(2)) : had));
-    await fh.close();
-    const got = [...F.readDay(readFileSync(file(), 'utf8')).values()].map((x) => x.trim()).join();
-    ok(changed && got === 'late 2,late 3', `★ a save ${step === 'computed' ? 'between the reading and the exchange' : 'into the old file right after the exchange'} is carried over`, got);
+    let once = 0; let fh = await fs.open(file(), 'a'); const shut = async () => { if (fh) await fh.close(); fh = null; };
+    K.__setHandoffFilesForTest({ hook: async (s) => { if (s === step && once++ === 0) { await fh.write(line(3)); if (WIN) await shut(); } } });
+    if (WIN && step === 'exchanged') {
+      // Windows exchanges no open file: said, nothing changed, nothing left behind; let go, it works.
+      let code = null; try { await K.rewriteDay(file(), without1); } catch (e) { code = e.code; }
+      ok(code === 'EPERM' && lates() === 'late 1,late 2' && !readdirSync(dir).some((n) => n.startsWith('.tmp')), '★ a file held for long is not exchanged: said, and as it was', [code, lates(), readdirSync(dir)]);
+      await fh.write(line(3)); await shut();
+    }
+    const changed = await K.rewriteDay(file(), without1); await shut();
+    ok(changed && lates() === 'late 2,late 3', `★ a save ${step === 'computed' ? 'between the reading and the exchange' : 'into the old file right after the exchange'} is carried over`, lates());
+  }
+  if (WIN) for (const ms of [20, 40, 70, 90]) {
+    // An agent has the file open when Backup first tries, adds its save and lets go; then Backup tries again.
+    writeFileSync(file(), 'T\n' + line(1) + line(2)); const fh = await fs.open(file(), 'a'); let agent = null; let once = 0;
+    K.__setHandoffFilesForTest({ hook: async (s) => { if (s === 'computed' && once++ === 0) agent = new Promise((r) => setTimeout(r, ms)).then(() => fh.write(line(3))).then(() => fh.close()); } });
+    await K.rewriteDay(file(), without1); await agent;
+    ok(lates() === 'late 2,late 3', `★ a save while Backup waits for the file (${ms} ms) is not lost`, lates());
   }
   K.__setHandoffFilesForTest({ hook: async (s) => { if (s === 'computed') appendFileSync(file(), line(9)); } });
   writeFileSync(file(), 'T\n' + line(1));
@@ -163,7 +176,9 @@ section('§4 in the middle of a save, in the middle of an exchange');
   wipe(); await save('ground');
   let stop = false; let wrote = 0; const all = [];
   const writer = (async () => { while (!stop) { const at = new Date(Date.UTC(2021, 0, 1) + wrote * 1000).toISOString(); const r = await K.keepHandoff({ resolve: (rel) => WS.resolveInsideState(D, rel), prefix: `${P}/`, name: path.basename(file()), title: { label: 'x', machine: ME }, savedAt: at, doc: 'w' + wrote }); if (r.kept) all.push(Date.parse(at)); wrote++; } })();
-  for (let i = 0; i < 300; i++) await K.rewriteDay(file(), (had) => (had === null ? null : Buffer.concat([had, Buffer.from(' ')])));
+  // Windows may find the file open three times: said, and the next Backup does it. No save may be lost for it.
+  let busy = 0; for (let i = 0; i < 300; i++) try { await K.rewriteDay(file(), (had) => (had === null ? null : Buffer.concat([had, Buffer.from(' ')]))); } catch (e) { if (!WIN || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; busy++; }
+  if (busy) console.log(`  (${busy} of 300 exchanges found the file open)`);
   stop = true; await writer;
   const have = kept();
   ok(all.length > 20 && all.every((x) => have.has(x)), `★ 300 exchanges against ${all.length} saves: none that was called kept is missing`, all.filter((x) => !have.has(x)).length);

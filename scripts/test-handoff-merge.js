@@ -14,6 +14,7 @@
 import { rm, readFile, writeFile, appendFile, readdir, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { openBackupWorld } from './test-helpers/backup-world.mjs';
 
 const W = await openBackupWorld('handoff-merge-');
@@ -104,7 +105,7 @@ try {
     const remote = JSON.parse(await readFile(B.cfg, 'utf8')).repoUrl; const t = await text(B, rel); const d = F.splitDay(t);
     await rm(B.gitDir, { recursive: true }); await rm(B.cfg);
     await writeFile(P(B, rel), d.pre + d.blocks.slice(0, -1).map((b) => b.raw).join('') + F.daySave('2026-01-01T00:00:00Z', '> only on B\n'));
-    at(B); let err = null; try { await sync.setup('file://' + remote, 't', 'merge'); } catch (e) { err = e; }
+    at(B); let err = null; try { await sync.setup(pathToFileURL(remote).href, 't', 'merge'); } catch (e) { err = e; }
     const h = await heads(B, rel) || [];
     ok('★ the first connect joins two copies of a day: every save of both, once', !err && h.includes('only on B') && h.filter((x) => x === 'B2').length === 1 && h.length === d.blocks.length + 1, [err && err.message, h.join()].join(' | '));
     const r = await settled(B, A); ok('and the other computer gets it', r.ok && (await heads(A, rel)).includes('only on B'), r.err && r.err.message);
@@ -243,7 +244,7 @@ try {
   section('§7 a save while git writes the files');
   /** Git writes `dom/aaa-slow.md` first and waits there: it has looked at every file and exchanged none of the later ones. */
   async function slowMerge(A, B, during) {
-    const flag = path.join(W.ROOT, `flag-${Math.random().toString(16).slice(2)}`);
+    const flag = path.join(W.ROOT, `flag-${Math.random().toString(16).slice(2)}`).replace(/\\/g, '/');
     await writeFile(P(A, 'aaa-slow.md'), 'slow ' + flag); const a = await press(A); if (!a.ok) throw a.err;
     await mkdir(path.join(B.gitDir, 'info'), { recursive: true }); await writeFile(path.join(B.gitDir, 'info/attributes'), 'dom/aaa-slow.md filter=slow\n');
     git(B, 'config', 'filter.slow.smudge', `touch '${flag}.here'; n=0; while [ ! -f '${flag}.go' ] && [ $n -lt 400 ]; do sleep 0.05; n=$((n+1)); done; cat`);
@@ -314,7 +315,7 @@ try {
     // The same notes at a first connect: never away.
     const { B } = await shared(); const n = `${dirOf('lumina')}/2026-01-05_meeting_notes.md`; await writeFile(P(B, n), 'Notes there\n'); await press(B);
     const remote = JSON.parse(await readFile(B.cfg, 'utf8')).repoUrl; await rm(B.gitDir, { recursive: true }); await rm(B.cfg); await writeFile(P(B, n), 'Notes here, longer\n');
-    at(B); let err = null; try { await sync.setup('file://' + remote, 't', 'merge'); } catch (e) { err = e; }
+    at(B); let err = null; try { await sync.setup(pathToFileURL(remote).href, 't', 'merge'); } catch (e) { err = e; }
     ok('★ at the first connect a person’s notes stay', !err && /Notes here/.test(await text(B, n) || ''), [err && err.message, await text(B, n)]);
   }
   {

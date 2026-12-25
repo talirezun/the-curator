@@ -97,7 +97,11 @@ console.log('\n§3 what a person takes out in that moment stays out');
   const edited = TITLE + S(1, 'one');
   for (const [how, act, want] of [
     ['deletes the file', () => rmSync(file), 'three'],
-    ['cuts a save out (an editor that writes a new file)', () => { writeFileSync(file + '.new', edited); renameSync(file + '.new', file); }, 'one,three'],
+    ['cuts a save out (an editor that writes a new file)', () => {
+      writeFileSync(file + '.new', edited);
+      // Windows refuses to put a file in the place of an open one: such an editor takes the old one away first.
+      try { renameSync(file + '.new', file); } catch (e) { if (process.platform !== 'win32' || e.code !== 'EPERM') throw e; rmSync(file); renameSync(file + '.new', file); }
+    }, 'one,three'],
     ['cuts a save out (an editor that writes into it)', () => writeFileSync(file, edited), 'one,three'],
   ]) {
     writeFileSync(file, base); hook('computed', act);
