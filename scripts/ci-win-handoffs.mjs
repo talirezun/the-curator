@@ -9,10 +9,10 @@
  *   §4 a path over 260 characters; a name Windows reserves; the folder in other letters
  *   §5 a Backup folder that checks out with CRLF
  *   §6 the knowledge folder on another drive than the app's data: a save while git writes the files of a merge
- *   §7 the same on an exFAT disk (no links)
+ *   §7 the same on an exFAT disk (no links): there a save in that moment is known to be missing from the file
  */
 import { rm, readFile, writeFile, mkdir, cp, symlink } from 'node:fs/promises';
-import { existsSync, readdirSync, statSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { realpathSync, existsSync, readdirSync, statSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -87,7 +87,7 @@ try {
     for (const both of [false, true]) {
       await settled(B, A); await writeFile(P(A, rel), (await text(A, rel)).replace(both ? /B2 was here/g : /B1 was here/g, both ? 'YY was here' : 'XX was here')); await press(A);
       if (both) { at(B); await save('lumina', 'B4 before'); }
-      go = await hold(abs, share); const t0 = Date.now(); const r = await press(B); fact(`(${share}) Backup while held, changed on ${both ? 'both' : 'A'} (${Date.now() - t0} ms)`, said(r)); await go();
+      go = await hold(abs, share); const t0 = Date.now(); const r = await press(B); fact(`(${share}) Backup while held, changed on ${both ? 'both' : 'A'} (${Date.now() - t0} ms)`, r.ok ? 'ok' : (String(r.err.message).match(/(error|fatal|warning|EPERM|EBUSY)[^\n]*/g) || [said(r)]).join(' | ').slice(0, 400)); await go();
       const r2 = await settled(B, A); const h = await heads(B, rel); const same = (await text(A, rel)) === (await text(B, rel));
       ok(`★ (${share}, changed on ${both ? 'both' : 'A only'}) let go: the next Backup has everything, on both`, r2.ok && same && ['B1', 'B2', ...(both ? ['B4 before'] : [])].every((x) => h.includes(x)) && !(both ? /B2 was here/ : /B1 was here/).test(await text(B, rel)), [said(r2), h, same]);
       const rest = readdirSync(path.dirname(abs)); ok(`(${share}) nothing is left beside it`, rest.every((n) => F.parseDayName(n)), rest);
@@ -121,9 +121,14 @@ try {
 
   section('§4 long paths, reserved names, letter case');
   {
-    const deep = path.join(W.ROOT, 'x'.repeat(90), 'y'.repeat(90)); await mkdir(deep, { recursive: true });
-    const { A, B, rel } = await shared(moveTo(deep)).catch((e) => { fact('Backup with a long path', said({ ok: false, err: e })); return {}; });
-    if (B) { fact('length of the day file’s path', P(B, rel).length); ok('★ over 260 characters: saved, backed up, on the other computer', P(B, rel).length > 260 && (await heads(A, rel)).slice(-2).join() === 'B1,B2', await heads(A, rel)); }
+    // The installed app gives its own git core.longpaths; a browser install's git has it only when the person set it.
+    for (const own of [true, false]) {
+      const deep = path.join(W.ROOT, own ? 'a' : 'b', 'x'.repeat(90), 'y'.repeat(90)); await mkdir(deep, { recursive: true });
+      const go = async (B) => { await moveTo(deep)(B); if (own) git(B, 'config', 'core.longpaths', 'true'); };
+      let err = null; const w = await shared(go).catch((e) => { err = e; return null; });
+      if (!own) { fact('without core.longpaths: Backup', err ? 'refused: ' + String(err.message).split('\n').slice(1).join(' ').slice(0, 300) : 'ok'); continue; }
+      ok('★ over 260 characters, git as the installed app runs it: saved, backed up, on the other computer', !!w && P(w.B, w.rel).length > 260 && (await heads(w.A, w.rel)).slice(-2).join() === 'B1,B2', err ? err.message : w && await heads(w.A, w.rel));
+    }
   }
   {
     const { A, B } = await shared(); at(B); const bad = [];
@@ -158,7 +163,7 @@ try {
 
   section('§7 an exFAT disk');
   {
-    const disk = path.join(W.ROOT, 'stick.vhd'); const script = path.join(W.ROOT, 'dp.txt'); const part = (s) => { writeFileSync(script, s.join('\r\n') + '\r\n'); const r = spawnSync('diskpart', ['/s', script], { encoding: 'utf8' }); return { code: r.status, out: String(r.stdout).slice(-600) }; };
+    const disk = path.join(realpathSync.native(W.ROOT), 'stick.vhd'); const script = path.join(W.ROOT, 'dp.txt'); const part = (s) => { writeFileSync(script, s.join('\r\n') + '\r\n'); const r = spawnSync('diskpart', ['/s', script], { encoding: 'utf8' }); return { code: r.status, out: String(r.stdout).slice(-600) }; };
     const L = 'XYZWV'.split('').find((d) => !existsSync(d + ':\\'));
     const made = part([`create vdisk file="${disk}" maximum=200 type=expandable`, `select vdisk file="${disk}"`, 'attach vdisk', 'create partition primary', 'format fs=exfat quick label=STICK', `assign letter=${L}`]);
     if (made.code !== 0 || !existsSync(L + ':\\')) ok('(an exFAT disk could be made)', false, made);

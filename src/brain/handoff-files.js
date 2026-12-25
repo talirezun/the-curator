@@ -245,8 +245,9 @@ export async function holdDays(gitDir, root, files) {
       const st = await lstat(abs); if (!st.isFile()) continue;
       const e = { file, to: to || null, size: st.size, held: randomBytes(8).toString('hex') };
       try {
+        await mkdir(dir, { recursive: true });
         if (_noLinks) throw refuse('no-links');
-        await mkdir(dir, { recursive: true }); await link(abs, path.join(dir, e.held)); list.push(e);
+        await link(abs, path.join(dir, e.held)); list.push(e);
       } catch (err) {
         // The knowledge folder on another disk, or one without links: the open file instead (it does not outlive a crash).
         // Not on Windows, where an open file can stop git from exchanging it: there the second name stands beside the file,
