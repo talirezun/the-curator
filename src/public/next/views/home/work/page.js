@@ -178,12 +178,12 @@ function paint() {
   if (motionBusy()) { held = true; return; }
   const at = host.contains(document.activeElement) ? document.activeElement : null;
   const html = '<div class="wk-page">' + workPageHtml({ data, error, ...view, needsHtml: ctx && ctx.needsHtml, home: (ctx && ctx.home) || null, map: (ctx && ctx.map) || null, harnessItems: ctx && ctx.harnessItems, live: live && live.view() }) + '</div>';
-  if (bars) bars.hide();
   const next = document.createElement('div');
   next.innerHTML = html;
   const was = host.firstElementChild;
   if (!was || !was.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
   else patchInPlace(was, next.firstElementChild);
+  if (bars) bars.refresh();
   for (const kind of ['agent', 'computer']) mountPick(kind);
   wirePictures(host, live && live.view());
   if (ctx && ctx.home && ctx.home.presence !== played) { played = ctx.home.presence; playPictures(host, ctx.home, live, () => { if (held) { held = false; paint(); } }); }

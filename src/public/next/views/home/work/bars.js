@@ -42,8 +42,8 @@ export function wireBars(host, find) {
   document.body.append(pop);
   let on = null;
   const hide = () => { if (on) { on.classList.remove('is-pointed'); on.removeAttribute('aria-describedby'); } on = null; pop.hidden = true; };
-  const show = (el) => {
-    if (el === on) return;
+  const show = (el, again) => {
+    if (el === on && !again) return;
     hide();
     const b = el && find(el);
     if (!b) return;
@@ -71,5 +71,7 @@ export function wireBars(host, find) {
     }],
   ];
   for (const [t, name, fn, capture] of heard) t.addEventListener(name, fn, !!capture);
-  return { hide, off: () => { hide(); for (const [t, name, fn, capture] of heard) t.removeEventListener(name, fn, !!capture); pop.remove(); } };
+  // The page was drawn again: what the bar says is brought up to date, or goes with the bar.
+  const refresh = () => { if (on) show(on.isConnected ? on : null, true); };
+  return { hide, refresh, off: () => { hide(); for (const [t, name, fn, capture] of heard) t.removeEventListener(name, fn, !!capture); pop.remove(); } };
 }

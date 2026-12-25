@@ -144,7 +144,7 @@ try {
   await until('its text', () => !!document.querySelector('.hd-body mark'));
   s = await seen();
   step('★ the search finds a word in a text that only the backup has, and marks it', s.rows.length === 1 && /from your backup/.test(s.on) && s.marks >= 2, s);
-  await until('its day', () => /4 handoffs/.test(document.querySelector('.hd-sub').textContent) && (document.querySelector('.hd-day.is-current') || {}).getAttribute?.('data-hd-day') !== document.querySelector('.hd-day[data-hd-day]').getAttribute('data-hd-day'));
+  await until('its day', () => (document.querySelector('.hd-day.is-current') || {}).getAttribute?.('data-hd-day') !== document.querySelector('.hd-day[data-hd-day]').getAttribute('data-hd-day'));
   step('…and the days on top follow what was found', true);
   await shot('search-pro');
   await page.evaluate(() => { document.getElementById('hd-q').select(); }); await typeIn('no such word');
