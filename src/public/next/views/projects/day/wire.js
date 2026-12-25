@@ -7,6 +7,7 @@
 // KEYS: ↑ ↓ a handoff, ← → a day, / the search, Esc empties the search and then closes. A field keeps its own arrows.
 import { currentMountToken, isCurrentReader, openReader, closeReader } from '../../../app.js';
 import { patchInPlace } from '../../../shared/morph.js';
+import { wireSegmented } from '../../../shared/tabs.js';
 import { CHANGED } from '../../../shared/changed.js';
 import { isHidden } from '../../../shared/while-visible.js';
 import { keyOf, pickRow, dayBeside } from './model.js';
@@ -20,7 +21,6 @@ let bound = false;
 const root = () => document.getElementById('reader-root');
 const host = () => { const r = root(); return r ? r.querySelector('.reader-scrim:not(.reader-closing) .hd') : null; };
 const live = (s) => S === s && isCurrentReader(s.epoch);
-const stripCount = () => (window.innerWidth <= 640 ? 10 : window.innerWidth <= 1000 ? 21 : 28);
 const url = (s, what, q) => '/api/memory/' + encodeURIComponent(s.domain) + '/' + encodeURIComponent(s.project) + '/' + what + '?' + new URLSearchParams(q);
 async function ask(address, words) {
   try {
@@ -30,7 +30,7 @@ async function ask(address, words) {
   } catch { return { error: words }; }
 }
 
-const view = (s) => dayViewHtml({ ...s, now: Date.now(), strip: stripCount(), page: pageOf(s.domain, s.project), text: s.texts.get(s.sel) || null });
+const view = (s) => dayViewHtml({ ...s, now: Date.now(), page: pageOf(s.domain, s.project), text: s.texts.get(s.sel) || null });
 
 function paint(s) {
   if (!live(s)) return;
@@ -39,8 +39,17 @@ function paint(s) {
   box.innerHTML = view(s);
   const text = was.querySelector('#hd-text'); const shown = text && text.getAttribute('data-shown');
   patchInPlace(was, box.firstElementChild);
+  keepDayInSight(was);
   // Another handoff starts at its first line; the same one, read again, stays where it is.
   if (text) { if (shown !== s.sel + s.whole) text.scrollTop = 0; text.setAttribute('data-shown', s.sel + s.whole); if (s.q) markText(text.querySelector('.hd-body'), s.q); }
+}
+/** Where the days are wider than their place, the chosen one is moved into sight when it, or the choice of days, changed. */
+function keepDayInSight(h) {
+  const box = h.querySelector('.hd-days'); const on = box && box.querySelector('.hd-day.is-current'); if (!on) return;
+  const k = on.getAttribute('data-hd-day') + box.childElementCount; if (box.getAttribute('data-at') === k) return;
+  box.setAttribute('data-at', k);
+  const a = box.getBoundingClientRect(); const b = on.getBoundingClientRect();
+  if (b.left < a.left + 20 || b.right > a.right - 20) box.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
 }
 /** The searched word inside the drawn text: over its text only, so no mark can cut a tag. */
 function markText(el, q) {
@@ -115,11 +124,12 @@ async function find(s) {
 
 /** Open it. `o`: { day, at, stream, machine } of the handoff to stand on, `back`: the press's id. */
 export function openDays(domain, project, o = {}) {
-  const s = { domain, project, back: o.back, token: currentMountToken(), data: null, error: null, sel: '', row: null, texts: new Map(), q: '', typed: '', found: null, whole: false, read: !!o.at, seq: 0, epoch: 0 };
+  const s = { domain, project, back: o.back, token: currentMountToken(), data: null, error: null, sel: '', row: null, texts: new Map(), q: '', typed: '', found: null, whole: false, range: '30', read: !!o.at, seq: 0, epoch: 0 };
   S = s;
   s.epoch = openReader({ slug: '', title: 'Handoffs of ' + project, bodyHtml: view(s), hideBacklinks: true, returnFocusTo: o.back, drawer: { headHtml: '', footHtml: '', brain: 'agents', view: 'day' } }, s.token);
   if (s.epoch === -1) { S = null; return Promise.resolve(); }
   bind();
+  wireSegmented(host(), (id) => { if (!live(s)) return; s.range = id; paint(s); });
   return goDay(s, o.day, o);
 }
 
@@ -174,8 +184,8 @@ function key(e) {
   const stop = () => { e.preventDefault(); e.stopPropagation(); };
   if (e.key === 'Escape' && (s.q || s.typed)) { stop(); clearSearch(s); s.typed = ''; goDay(s, s.row ? localDay(s.row.at) : undefined, s.row); return; }
   if (e.key === '/' && !field) { stop(); document.getElementById('hd-q').focus(); return; }
-  // The text scrolls by its own keys once it has the focus.
-  if (el && el.id === 'hd-text') return;
+  // The text scrolls by its own keys once it has the focus; the choice of days has its own arrows.
+  if (el && (el.id === 'hd-text' || (el.closest && el.closest('[role="radiogroup"]')))) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const list = rowsOf(s); const to = list[list.findIndex((r) => keyOf(r) === s.sel) + (e.key === 'ArrowDown' ? 1 : -1)];
     stop(); if (to) choose(s, to, { focus: !field }); if (field) { const on = h.querySelector('[data-hd-item][aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' }); }

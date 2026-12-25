@@ -272,6 +272,10 @@ try {
   await open(T.origin);
   await shot('thin-week-light');
   step('a thin week is told whole', (await seen()).rows === 3);
+  if (!(await page.evaluate(() => !!document.querySelector('#wk-project-0')))) { const box = await page.evaluate(() => { const b = [...document.querySelectorAll('.wk-box[data-wk-day]')].find((x) => x.querySelector('[data-wk-bar]')); return b && b.getAttribute('data-wk-day'); }); await pressAt('[data-kit-tab="' + box + '"]'); }
+  const name = await page.evaluate(() => document.querySelector('#wk-project-0').textContent.replace('›', '').trim());
+  await pressAt('#wk-project-0'); await until('the project', (n) => (document.querySelector('.prj-page h1') || {}).textContent === n, name);
+  step('★ the project’s name in the day’s story opens the project', true);
   step('the servers wrote no error', !/Error|\[work\]/.test(N.log() + T.log()), (N.log() + T.log()).slice(-500));
 } catch (err) { failed++; console.log('  \x1b[31m✗\x1b[0m stopped: ' + ((err && err.stack) || err)); } finally {
   try { if (conn) await conn.close(); } catch { /* gone */ }

@@ -3,9 +3,10 @@
 //   the days on top (pink: the text is here, grey: only the headline) · the day's handoffs at the left · the text at the right
 //
 // s = { domain, project, data|null, error, sel (keyOf), text: { ok, row, text, next }|{ error }|null, q, found|null,
-//       whole, read (narrow: the text is open), strip, page: what the project's own page adds|null, now }
+//       whole, read (narrow: the text is open), range ('7'|'30'|'all'), page: what the project's own page adds|null, now }
 // DOM-FREE. The text is a handoff's own Markdown (shared/markdown.js, escape-first); every other word is escaped here.
 
+import { segmented } from '../../../shared/tabs.js';
 import { button, infoTip, linkButton } from '../../../shared/button.js';
 import { notice } from '../../../shared/notice.js';
 import { icon } from '../../../shared/icons.js';
@@ -27,6 +28,8 @@ const marked = (text, q) => M.cutAt(text, q).map((x) => (x.hit ? '<mark>' + esc(
 
 /** A day's bar: as high as its handoffs, pink as far as their text is here. */
 const barSvg = (x) => { const t = Math.round((x.height * x.part) / 100); return '<svg viewBox="0 0 20 32" aria-hidden="true" focusable="false"><rect y="' + (32 - x.height) + '" width="20" height="' + x.height + '" rx="2"/>' + (t ? '<rect class="is-text" y="' + (32 - t) + '" width="20" height="' + t + '" rx="2"/>' : '') + '</svg>'; };
+const stripHtml = (l, day, range) => '<div class="hd-strip"><div class="hd-days" role="group" aria-label="Days">' + l.map(day).join('') + '</div><div class="hd-range">'
+  + segmented({ id: 'hd-range', label: 'Days on top', active: range || '30', items: M.RANGES }) + '<span>' + esc(M.stripWords(l)) + '</span></div></div>';
 export function headHtml(s) {
   const d = s.data;
   const step = (by, name, id) => { const to = d ? M.dayBeside(d, by) : null; return button({ kind: 'quiet', size: 'sm', label: by < 0 ? '‹' : '›', id, disabled: !to, attrs: { 'data-hd-day': to || '', 'aria-label': name } }); };
@@ -36,7 +39,7 @@ export function headHtml(s) {
     + infoTip({ id: 'hd-info', key: 'context.overview' })
     + '<span class="hd-sub">' + esc(d && d.day ? M.subLine(d) : s.project) + '</span>'
     + '<label class="hd-find" data-morph-owned>' + icon('search', { size: 15 }) + '<input type="search" id="hd-q" data-passing maxlength="100" autocomplete="off" spellcheck="false" placeholder="Search all handoffs" aria-label="Search all handoffs of this project"></label></div>'
-    + (d && d.day ? '<div class="hd-days" role="group" aria-label="Days">' + M.stripOf(d, s.strip || 28, s.now).map(day).join('') + '</div>' : '') + '</header>';
+    + (d && d.day ? stripHtml(M.stripOf(d, s.range === 'all' ? 'all' : Number(s.range) || 30, s.now), day, s.range) : '') + '</header>';
 }
 
 function rowHtml(r, s, two) {

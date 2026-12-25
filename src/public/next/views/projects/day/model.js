@@ -44,24 +44,32 @@ export function subLine(d) {
 }
 
 /**
- * THE STRIP OF DAYS: `count` days, the newest at the right; an old day stands in the middle.
+ * THE STRIP OF DAYS: `count` days, the newest at the right; an old day stands in the middle. 'all': every day with a save.
  * → [{ date, label, n, plans, text, on, height (3 to 32 px, 0: nothing), part (0 to 100 %: how many have a text), title }]
  */
 export function stripOf(d, count, now) {
   if (!d.day) return [];
   const by = new Map(arr(d.days).map((x) => [x.date, x]));
+  const all = count === 'all'; const list = arr(d.days).map((x) => x.date);
   const back = Math.round((noonOf(d.today) - noonOf(d.day)) / 86400e3);
   const end = back >= count ? plusDays(d.day, Math.floor(count / 2)) : d.today;
-  const dates = Array.from({ length: count }, (x, i) => plusDays(end, i + 1 - count));
+  const dates = all ? list : Array.from({ length: count }, (x, i) => plusDays(end, i + 1 - count));
   const max = Math.max(1, ...dates.map((x) => (by.get(x) || { n: 0 }).n));
   return dates.map((date, i) => {
     const x = by.get(date) || { n: 0, text: 0, plans: 0 };
     const day = new Date(noonOf(date)).getDate();
     const any = x.n + x.plans > 0;
-    return { date, label: i === 0 || day === 1 ? day + ' ' + MONTHS[new Date(noonOf(date)).getMonth()] : String(day), n: x.n, plans: x.plans, text: x.text, any, on: date === d.day,
+    return { date, label: i === 0 || day === 1 || (all && date.slice(0, 7) !== dates[i - 1].slice(0, 7)) ? day + ' ' + MONTHS[new Date(noonOf(date)).getMonth()] : String(day), n: x.n, plans: x.plans, text: x.text, any, on: date === d.day,
       height: any ? Math.max(5, Math.round((x.n / max) * 32)) : 0, part: x.n ? Math.round((x.text / x.n) * 100) : 0,
       title: dayWords(date, now) + ': ' + (any ? counted(x.n, x.plans) + (x.n ? ', ' + (x.text === x.n ? 'all' : fmtCount(x.text)) + ' with text' : '') : 'none') };
   });
+}
+/** The three choices of how many days the strip shows, as the old list had them. */
+export const RANGES = Object.freeze([{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: 'all', label: 'All' }]);
+/** "442 handoffs, 61 with text": the days on the strip. */
+export function stripWords(l) {
+  const sum = (k) => l.reduce((n, x) => n + x[k], 0); const n = sum('n'); const t = sum('text');
+  return counted(n, sum('plans')) + (n ? ', ' + (t === n ? 'all' : fmtCount(t)) + ' with text' : '');
 }
 /** The day with a save before (-1) or after (+1) this one, or null. */
 export function dayBeside(d, by) {

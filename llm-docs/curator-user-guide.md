@@ -445,7 +445,7 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 ## How do I read an older handoff? (4.24.1)
 
 1. Open the project and press **All handoffs ›** (with Pro on, a circle in **Handoffs, last 7 days** or a bar on Home also opens it).
-2. Press a day at the top. Pink: the text is here. Grey: only the headline was kept.
+2. Press a day at the top (**7 days**, **30 days** or **All** beside them). Pink: the text is here. Grey: only the headline was kept.
 3. Press a handoff at the left; its text stands at the right.
 4. Or type a word in **Search all handoffs**: it searches every headline and every text that is here, over all days.
 

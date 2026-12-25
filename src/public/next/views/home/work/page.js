@@ -92,7 +92,7 @@ function keyHtml(rows, d) {
 /** One project's part of the day: its telling headlines in full, and the way to all of them. */
 function storyHtml(x, i) {
   const all = x.n + x.p;
-  return '<li class="wk-story"><div class="wk-story-h"><h3>' + esc(x.project) + (x.two ? ' <span>domain ' + esc(x.domain) + '</span>' : '') + '</h3>'
+  return '<li class="wk-story"><div class="wk-story-h"><h3>' + linkButton({ label: x.project, attrs: { 'data-wk-act': 'last', 'data-wk-i': i, id: 'wk-project-' + i, 'aria-label': 'Project ' + x.project + ', at its last handoff' } }) + (x.two ? ' <span>domain ' + esc(x.domain) + '</span>' : '') + '</h3>'
     + linkButton({ label: all === 1 ? 'Open the day' : 'All ' + fmtCount(all) + ' of the day', attrs: { 'data-wk-act': 'saves', 'data-wk-i': i, id: 'wk-saves-' + i, 'aria-label': WM.counted(x.n, x.p) + ' of project ' + x.project + ' on this day: read them' } }) + '</div>'
     + (x.rows.length ? '<ul class="wk-lines">' + x.rows.map((s, k) => '<li class="wk-line" title="' + esc(s.who + (s.computer ? ' on ' + s.computer : '')) + '">' + monoTile(s.mono) + '<time>' + s.time + '</time>'
       + row({ title: s.title, opens: true, wrap: true, targetId: k ? 'wk-tell-' + i + '-' + k : 'wk-last-' + i, openAttrs: { 'data-wk-act': 'read', 'data-wk-i': i, 'data-wk-k': k, 'aria-label': s.time + ', ' + s.who + (s.computer ? ' on ' + s.computer : '') + ', project ' + x.project + ': ' + s.title } })
@@ -260,6 +260,7 @@ function press(e) {
     case 'add': ctx.go('add'); return;
     case 'open': { const r = data.rows[i]; if (r) ctx.go('open', { domain: r.domain, project: r.project }); return; }
     // v4.24.1: they open over this page, day by day; × comes back to the press.
+    case 'last': { const x = WM.dayStory(data)[i]; if (x) ctx.go('last', { domain: x.domain, project: x.project, day: data.day }); return; }
     case 'saves': { const x = WM.dayStory(data)[i]; if (x) read(x, data.day, {}, btn.id); return; }
     case 'read': { const x = WM.dayStory(data)[i]; const s = x && x.rows[Number(btn.getAttribute('data-wk-k'))]; if (s) read(x, data.day, s, btn.id); return; }
     case 'quiet': ctx.go('all'); return;

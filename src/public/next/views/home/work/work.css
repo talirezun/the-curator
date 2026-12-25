@@ -84,7 +84,8 @@
 .wk-story + .wk-story { border-top: 1px solid var(--border-subtle); }
 .wk-story-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-6); padding: var(--space-2) var(--space-7); }
 .wk-story-h h3 { margin: 0; min-width: 0; font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
-.wk-story-h h3 span { font-weight: var(--weight-regular); color: var(--text-3); }
+.wk-story-h h3 .kit-link { font: inherit; color: inherit; text-align: left; }
+.wk-story-h h3 > span { font-weight: var(--weight-regular); color: var(--text-3); }
 .wk-line { position: relative; display: grid; grid-template-columns: auto 3rem minmax(0, 1fr) auto; align-items: start; min-width: 0; padding: var(--space-4) var(--space-7); font-size: var(--text-sm); color: var(--text-2); }
 .wk-line:hover { background: var(--mat-row-hover); }
 .wk-line time { padding-top: 5px; font: var(--weight-regular) var(--text-sm)/1 var(--font-mono); text-align: right; }

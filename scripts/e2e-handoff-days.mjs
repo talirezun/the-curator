@@ -138,6 +138,12 @@ try {
   step('★ a day of the strip opens it', s.day !== day && !/undefined|NaN/.test(s.sub + s.day), [s.day, s.sub]);
   await fits('nothing sticks out at 1440');
 
+  const strip = () => page.evaluate(() => { const b = document.querySelector('.hd-days'); const on = b.querySelector('.is-current').getBoundingClientRect(); const a = b.getBoundingClientRect(); return { n: b.children.length, said: document.querySelector('.hd-range > span').textContent, on: (document.querySelector('.hd-range [aria-checked="true"]') || {}).textContent, seen: on.left >= a.left - 1 && on.right <= a.right + 1 }; });
+  let r = await strip(); step('★ 7 days, 30 days, All stand beside the days, 30 days chosen', r.n === 30 && r.on === '30 days' && r.seen && /handoffs?, \d+ with text/.test(r.said), r);
+  const dayNow = (await seen()).day;
+  await press('.hd-range [data-kit-seg="7"]'); await delay(120); r = await strip(); step('★ 7 days', r.n === 7 && r.on === '7 days' && r.seen && (await seen()).day === dayNow, r);
+  await key('ArrowRight'); await key('ArrowRight'); r = await strip(); step('★ by its own arrows to All: only days with a handoff, the day stays', r.on === 'All' && r.n >= 10 && r.n < 30 && r.seen && (await seen()).day === dayNow, r);
+  await shot('day-all'); await press('.hd-range [data-kit-seg="30"]'); await delay(100);
   await key('/'); step('/ goes to the search', (await focusId()) === 'hd-q');
   await typeIn('lighthouse');
   await until('the search', () => /1 handoff/.test((document.querySelector('.hd-count') || {}).textContent || ''));
@@ -177,6 +183,7 @@ try {
     await fits('nothing sticks out at ' + w);
     const wide = await page.evaluate(() => { const r = document.querySelector('.reader-panel-day').getBoundingClientRect(); const x = document.elementFromPoint(r.left + 12, r.top + 200); return { w: Math.round(r.width), top: !!(x && x.closest('.reader-panel-day')) }; });
     step('★ it takes the window at ' + w + ', over the list of projects', wide.w === (w === 900 ? 855 : 375) && wide.top, JSON.stringify(wide));
+    { const x = await strip(); step('the chosen day and the three choices are in sight at ' + w, x.seen && x.n === 30, x); }
     await shot('day-' + w);
     if (w === 375) {
       await press('.hd-list [role="option"][tabindex="-1"]'); await until('the text', () => { const t = document.querySelector('.hd-text'); return t && getComputedStyle(t).display !== 'none' && !!document.querySelector('.hd-line'); });
