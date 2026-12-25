@@ -7,8 +7,8 @@
  *   backup              an earlier version of those two files in Backup's own history on this computer, and in what the
  *                       fast lane sent and received (`refs/curator-lane-sent/*`, `refs/curator-lane/*`)
  *   headline            nothing but the headline was kept
- * A text belongs to a save when its own "Saved:" time and its computer are that save's; the name it was saved under is
- * not asked (a project that took over an older one may have renamed it).
+ * A text belongs to a save when its own "Saved:" time and its computer are that save's, and it says the save's name or its
+ * headline: two agents can save in the same moment, and a project that took over an older one may have renamed the name.
  *
  * WHAT IT COSTS. Nothing until a person opens the day view: two git processes that only read (sync.js laneGit: the one
  * limiter), one reading at a time, kept while git and the files are as they were and at most 15 minutes unused. It
@@ -76,7 +76,7 @@ export function pairComputerOf(p, folders) {
   return null;
 }
 
-/** { state: 'off'|'ok'|'failed', texts: Map<computer + time, text> } */
+/** { state: 'off'|'ok'|'failed', texts: Map<computer + time, [text]> } */
 async function readBackupTexts(folders) {
   const texts = new Map();
   let ctx = null;
@@ -106,16 +106,23 @@ async function readBackupTexts(folders) {
       at = nl + 1 + n + 1;
       const ms = savedTimeOf(blob);
       const k = ms === null ? '' : textKey(want.get(id), ms);
-      if (!k || texts.has(k)) continue;
+      if (!k) continue;
       const text = plain(blob.toString('utf8'));
       bytes += text.length;
-      texts.set(k, text);
+      if (texts.has(k)) texts.get(k).push(text); else texts.set(k, [text]);
     }
     return { state: 'ok', texts };
   } catch (err) {
     console.error('[handoff-days] the backup’s history could not be read:', String((err && err.message) || err).slice(0, 200));
     return { state: 'failed', texts: new Map() };
   }
+}
+
+/** The text of this very save among those of its moment, or null: it names the save, or carries its headline. */
+export function textOfSave(texts, r) {
+  const line = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const l = texts || [];
+  return l.find((t) => t.slice(0, 2000).includes(` · Scope: ${r.stream} · `)) || l.find((t) => { const m = /^> (.*)$/m.exec(t.slice(0, 2000)); return !!m && !!r.headline && line(m[1]) === line(r.headline); }) || null;
 }
 
 // ── One project ──────────────────────────────────────────────────────────
@@ -148,7 +155,7 @@ async function readProject(domain, project, layout) {
       at: s.at, date: localDateStamp(new Date(s.at)), stream: s.scope, machine: s.machine,
       agentId: a.id, agent: a.name, computer: c.name, computerKey: c.key, here: c.here,
       model: s.model, headline: s.headline, plan, tasks: s.tasks || [],
-      from: plan !== null ? 'plan' : p && p.currentAt === s.at ? 'latest' : p && p.previousAt === s.at ? 'previous' : backup.texts.has(textKey(s.machine, s.at)) ? 'backup' : 'headline',
+      from: plan !== null ? 'plan' : p && p.currentAt === s.at ? 'latest' : p && p.previousAt === s.at ? 'previous' : textOfSave(backup.texts.get(textKey(s.machine, s.at)), { stream: s.scope, headline: s.headline }) ? 'backup' : 'headline',
     });
   }
   return { ok: true, rows, backup, partial: r.partial === true };
@@ -221,7 +228,7 @@ export async function handoffText(domain, project, o) {
   if (i < 0) return { ok: false, reason: 'save-not-found' };
   const r = v.rows[i];
   let text = null;
-  if (r.from === 'backup') text = v.backup.texts.get(textKey(r.machine, r.at)) || null;
+  if (r.from === 'backup') text = textOfSave(v.backup.texts.get(textKey(r.machine, r.at)), r);
   else if (hasText(r)) {
     const got = await ws.readHandoffAt(domain, { project, scope: r.stream, machine: r.machine, at: iso(r.at) });
     if (got && got.ok && typeof got.text === 'string') text = got.text;
@@ -254,7 +261,7 @@ export async function searchHandoffs(domain, project, q) {
     const inHead = flat(r.headline || '').toLowerCase().includes(want);
     let snippet = null;
     if (!inHead && hasText(r)) {
-      const text = r.from === 'backup' ? v.backup.texts.get(textKey(r.machine, r.at)) : ((await ws.readHandoffAt(domain, { project, scope: r.stream, machine: r.machine, at: iso(r.at) })) || {}).text;
+      const text = r.from === 'backup' ? textOfSave(v.backup.texts.get(textKey(r.machine, r.at)), r) : ((await ws.readHandoffAt(domain, { project, scope: r.stream, machine: r.machine, at: iso(r.at) })) || {}).text;
       snippet = text ? snippetOf(bodyOf(text), want) : null;
     }
     if (!inHead && !snippet) continue;

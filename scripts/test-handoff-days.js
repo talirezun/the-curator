@@ -62,7 +62,10 @@ const twinAt = mine[4].at;
 const there = [{ at: twinAt, headline: 'from the road', body: 'ROAD TEXT' }, { at: at(5, 20), headline: 'road two', body: 'road two' }, { at: at(6, 20), headline: 'road three', body: 'road three' }];
 put(there.slice(0, 1), { machine: THERE });
 writePair(DOM, { domain: 'projects', project: 'engine-sim', scope: 'claude-code', machine: HERE, saves: [{ at: mine[10].at, headline: 'engine', body: 'ENGINE TEXT' }] });
+// Another agent of this computer in the same millisecond as save 10, whose own text nobody kept.
+put([{ at: mine[10].at, headline: 'codex then', body: 'CODEX TEXT' }], { scope: 'codex' });
 commit('the road');
+rmSync(path.join(DOM, 'projects/state/exhibit-site/codex'), { recursive: true });
 put(there, { machine: THERE });
 writePair(DOM, { domain: 'projects', project: 'engine-sim', scope: 'claude-code', machine: HERE, saves: [{ at: mine[10].at, headline: 'engine', body: 'ENGINE TEXT' }, { at: at(12, 9), headline: 'e2' }, { at: at(12, 10), headline: 'e3' }] });
 // The domain's own project beside them, with a save at the time of one of engine-sim's.
@@ -107,6 +110,7 @@ const before = JSON.stringify(spawnStats());
 section('§2 never another’s text');
 {
   const road = await H.handoffText(D, P, { stream: 'claude-code', computer: THERE, at: iso(twinAt) });
+  const ten = await text(10); ok(ten.ok && ten.text === null && ten.row.from === 'headline', '★ two agents of one computer in the same millisecond: never the other one’s text', [ten.row, ten.text]);
   ok(road.ok && /ROAD TEXT/.test(road.text) && !/ROAD TEXT/.test((await text(4)).text), '★ two computers in the same millisecond: each its own', road.text);
   ok((await text(10)).text === null, '★ another project saved at that very time: its text is never shown here');
   const own = await H.handoffDays(D, D, { day: '2026-10-04' });
