@@ -92,13 +92,13 @@ export async function runLayersChecks(C) {
       full: f && { kind: f.getAttribute('data-kit-btn'), name: f.getAttribute('aria-label'), title: f.title, icon: (f.querySelector('svg[data-icon]') || { getAttribute: () => null }).getAttribute('data-icon') }, close: x && { kind: x.getAttribute('data-kit-btn'), name: x.getAttribute('aria-label') },
       order, hasKeep: !!document.querySelector('#chat-map .chp-map-head [data-keep], #chat-map .chp-map-head #chat-map-keep') };
   });
-  step('★ k1 (m1): "Connect two pages" and "Clear the map" are TEXT buttons — no icon — with a tooltip (title + aria-description)',
-    head.connect && head.clear && !head.connect.svg && !head.clear.svg && head.connect.text === 'Connect two pages' && head.clear.text === 'Clear the map'
+  step('★ k1 (m1): "Connect two pages" and "Clear the map" are text buttons (v4.24.1: quiet, Connect with the link sign) with a tooltip (title + aria-description)',
+    head.connect && head.clear && head.connect.svg && !head.clear.svg && head.connect.text === 'Connect two pages' && head.clear.text === 'Clear the map'
     && head.connect.title === 'Find the pages that link two pages' && head.connect.desc === head.connect.title && head.clear.title === 'Remove this answer from the map' && head.clear.desc === head.clear.title, JSON.stringify(head));
   step('★ k1: then a divider, then Full screen and Close as ICON buttons', head.full && head.close && head.full.kind === 'icon' && head.close.kind === 'icon' && head.full.name === 'Full screen' && head.full.title === 'Full screen' && head.close.name === 'Close the map'
     && head.order.join(',') === 'chat-map-connect,chat-map-clear,chp-map-sep,chat-map-full,chat-map-close', JSON.stringify(head.order));
-  const moveFace = await evalIn(`(() => { const K = ${KIT}; const on = document.querySelector('#chat-map .cst-tools [data-kit-seg][aria-checked="true"]'); const bg = K.bgOf(on); const h = K.hs(bg); return { text: on.textContent.trim(), ...h, textRatio: K.textOn(on) }; })()`);
-  step('★ k1 (m1): the pressed Move is VIOLET (hue 245–290°, saturated) with its text ≥ 4.5:1 — never grey', /Move/.test(moveFace.text) && moveFace.hue >= 245 && moveFace.hue <= 290 && moveFace.sat >= 0.25 && moveFace.textRatio >= 4.5, JSON.stringify(moveFace));
+  const moveFace = await evalIn(`(() => { const K = ${KIT}; const on = document.querySelector('#chat-map .cst-tools [data-kit-seg][aria-checked="true"]'); const h = K.hs(K.rgba(getComputedStyle(on, '::before').borderTopColor)); return { text: on.textContent.trim(), ...h, textRatio: K.textOn(on) }; })()`);
+  step('★ k1 (m1): the pressed Move stands on a plate with a VIOLET line (hue 245–290°, saturated) with its text ≥ 4.5:1 — never grey', /Move/.test(moveFace.text) && moveFace.hue >= 245 && moveFace.hue <= 290 && moveFace.sat >= 0.25 && moveFace.textRatio >= 4.5, JSON.stringify(moveFace));
   await shot('k-m1-head');
 
   // ── k2 the panel (m2) ──────────────────────────────────────────────────
@@ -239,16 +239,19 @@ export async function runLayersChecks(C) {
   const faces = () => evalIn(`(() => { const K = ${KIT};
     const pn = document.querySelector('#chat-map .cst-layers'); const panelBg = K.bgOf(pn);
     const mv = document.querySelector('#chat-map .cst-tools [data-kit-seg][aria-checked="true"]'); const lb = document.querySelector('#chat-map .cst-tools [data-cst-act="layers"]');
-    const face = (el) => { const bg = K.bgOf(el); return { ...K.hs(bg), text: K.textOn(el) }; };
+    // v4.24.1: the plate's line (Move) and the tint's line (Layers) carry the violet, ≥ 3:1 against the bar
+    const nav = K.bgOf(document.querySelector('#chat-map .cst-nav'));
+    const face = (el, line) => { const c = K.rgba(line); return { ...K.hs(c), text: K.textOn(el), line: K.ratio(K.over(c, nav), nav) }; };
+    const shadow = (el) => (/(?:rgba?|color|oklab|lab|srgb)\\([^)]*\\)/.exec(getComputedStyle(el).boxShadow) || ['transparent'])[0];
     const off = pn.querySelector('[role="switch"][aria-checked="false"]'); const cs = getComputedStyle(off); const trk = K.bgOf(off); const knob = off.querySelector('.cur-switch-knob');
     const edge = K.over(K.rgba(cs.borderTopColor), panelBg);
     const probe = document.createElement('button'); probe.className = 'cur-switch'; probe.setAttribute('role', 'switch'); probe.setAttribute('aria-checked', 'false'); probe.setAttribute('aria-disabled', 'true'); probe.disabled = true; pn.appendChild(probe);
     const ps = getComputedStyle(probe); const probeStyle = { opacity: ps.opacity, cursor: ps.cursor }; probe.remove();
     const on = pn.querySelector('[role="switch"][aria-checked="true"]');
-    return { theme: document.documentElement.dataset.theme, panelBgLum: Math.round(K.lum(panelBg) * 1000) / 1000, panelText: K.textOn(pn.querySelector('.cst-ly-name')), pressedTool: face(mv), openLayers: face(lb), layersOpenClass: lb.classList.contains('cst-tool-pressed'),
+    return { theme: document.documentElement.dataset.theme, panelBgLum: Math.round(K.lum(panelBg) * 1000) / 1000, panelText: K.textOn(pn.querySelector('.cst-ly-name')), pressedTool: face(mv, getComputedStyle(mv, '::before').borderTopColor), openLayers: face(lb, shadow(lb)), layersOpenClass: lb.getAttribute('aria-expanded') === 'true',
       offOutline: K.ratio(edge, panelBg), offKnob: K.ratio(K.bgOf(knob), trk), offStyle: { opacity: cs.opacity, cursor: cs.cursor }, probeStyle,
       onKnob: on ? K.ratio(K.bgOf(on.querySelector('.cur-switch-knob')), K.bgOf(on)) : null }; })()`);
-  const violet = (f) => f.hue >= 245 && f.hue <= 290 && f.sat >= 0.25 && f.text >= 4.5;
+  const violet = (f) => f.hue >= 245 && f.hue <= 290 && f.sat >= 0.25 && f.text >= 4.5 && f.line >= 3;
   // LM-1 (owner 2026-12-07): the panel wears its stage's ink — dark on the dark stage, a white card on the light one
   const good = (f) => (f.theme === 'light' ? f.panelBgLum > 0.85 : f.panelBgLum < 0.05) && f.panelText >= 4.5 && violet(f.pressedTool) && violet(f.openLayers) && f.layersOpenClass && f.offOutline >= 3 && f.offKnob >= 3 && f.offStyle.opacity === '1' && f.offStyle.cursor !== 'not-allowed'
     && (f.offStyle.opacity !== f.probeStyle.opacity || f.offStyle.cursor !== f.probeStyle.cursor);

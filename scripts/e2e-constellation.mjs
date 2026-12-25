@@ -789,12 +789,13 @@ try {
       const cst = document.querySelector('#chat-map .cst');
       const probe = document.createElement('i'); probe.style.color = 'var(--border-focus)'; cst.appendChild(probe); const ring = getComputedStyle(probe).color; probe.remove();
       const sp = getComputedStyle(cst).backgroundColor;
-      const btns = [...document.querySelectorAll('#chat-map .cst-zoom .btn, #chat-map .chp-map-acts .btn-secondary')].map((b) => getComputedStyle(b).backgroundColor);
-      return { ring, space: sp, ringRatio: Math.round(ratio(ring, sp) * 100) / 100, btns, light: btns.filter((c) => lum(c) > 0.5).length, pop: getComputedStyle(cst).getPropertyValue('--shadow-pop') };
+      // v4.24.1: they are quiet, without a face of their own: what must be the light theme's is their ink on the light ground
+      const btns = [...document.querySelectorAll('#chat-map .cst-zoom .btn, #chat-map .chp-map-acts .btn')].map((b) => Math.round(ratio(getComputedStyle(b).color, sp) * 100) / 100);
+      return { ring, space: sp, ringRatio: Math.round(ratio(ring, sp) * 100) / 100, btns, light: btns.filter((r) => r >= 4.5).length, pop: getComputedStyle(cst).getPropertyValue('--shadow-pop') };
     });
     const lum2 = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
     step('★ F8 (light theme): the focus ring on the map\'s stage is ≥ 3:1 (' + lt.ringRatio + ':1)', lt.ringRatio >= 3, JSON.stringify(lt));
-    step('★ LM-1 (light theme): the map is the light stage (' + lt.space + ') and the kit\'s buttons on it are the light theme\'s (every one light)', lum2(lt.space) > 0.8 && lt.btns.length >= 3 && lt.light === lt.btns.length, JSON.stringify(lt));
+    step('★ LM-1 (light theme): the map is the light stage (' + lt.space + ') and the kit\'s buttons on it are the light theme\'s (dark ink on it, each ≥ 4.5:1)', lum2(lt.space) > 0.8 && lt.btns.length >= 3 && lt.light === lt.btns.length, JSON.stringify(lt));
     step('★ LM-1 (light theme): the map\'s cards wear the light theme\'s edge (no dark #22222F outline)', !/#22222F/i.test(lt.pop), lt.pop);
     await shot('c12-light-theme-map');
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));

@@ -166,6 +166,7 @@ try {
   await press('#chat-map-connect'); await delay(500); s = await now();
   step('★ one panel, the button pressed, the first page filled in', s.connect && s.pressed === 'true' && await ev(() => /Notes on Wild Miso/.test(document.getElementById('chat-map-from').textContent) && /Pick two pages/.test(document.querySelector('.chp-map-connect').textContent)), s);
   await press('#chat-map-to'); await until('the list', () => !!document.querySelector('.lb-menu input')); await page.send('Input.insertText', { text: 'Deep Plankton' }); await delay(150);
+  await ev(() => { document.querySelector('.lb-menu .lb-opt-label').textContent = 'A very long title '.repeat(20); }); // a real brain has such names; this world has none
   const w = await ev(() => Math.round(document.querySelector('.lb-menu').getBoundingClientRect().width - document.getElementById('chat-map-to').getBoundingClientRect().width));
   step('★ fault 3: the page list is as wide as its field', Math.abs(w) <= 1, w);
   await key('Enter'); await until('the way', () => document.querySelectorAll('[data-map-step]').length > 2, null, 15000); await delay(1200); await shot('connect');
