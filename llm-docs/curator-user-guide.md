@@ -1,6 +1,6 @@
 # The Curator: installing and using the app
 
-These files describe version 4.24.0.
+These files describe version 4.24.1.
 
 ## How should the assistant guide someone?
 
@@ -692,7 +692,10 @@ Ask does not send the whole wiki: within fixed budgets it reads up to 50 pages a
 - **Not used in this project**: an agent leaves one project's lists, pictures and needs (**···** beside the agent). See "How do I hide an agent I do not use in one project?".
 - **The dot** on the menu bar or tray icon lights only for what waits for you now. See "How do I turn on the menu bar icon".
 - **Setup › Start › API key** has **Open in Settings ›**, straight to your keys, and **‹ Back to Setup** returns.
-- Update every computer: an older version can lose one of two computers' **Not used in this project** changes.
+- **All handoffs** (before: Every save): read older handoffs day by day, with a search; from now on every handoff is kept in full. See "How do I read an older handoff?".
+- **The week on Pro's Home**: point at a bar to see who, where and what; press it to read those handoffs.
+- **The Map's menus and buttons** were tidied; no function is gone.
+- Update all your computers soon after each other, then quit every agent app once and open it again. An older version can bring back a handoff file you deleted or a word you blacked out, miss a new save in it, or lose one of two computers' **Not used in this project** changes. A password that was in a backup before you blacked it out must be changed where it is used.
 
 ## What is the Map beside Ask (Constellation)?
 
@@ -935,7 +938,7 @@ Full guide: https://github.com/talirezun/the-curator/blob/main/docs/shared-brain
 
 ## What is in Settings?
 
-Preferences only; setting things up is in Setup. Three tabs, each with its state under its name; a line under the title appears only when something needs you. **General**: This app (Software update with **Check for updates**, System check with **Run the check**), text size, menu bar or tray icon and **Hide the Dock icon**, Map beside Ask (Auto, Full, Light, Off), **Default domain**. **AI model & keys**: the model that builds your wiki, the one that answers in Ask, your keys, spending. **Trash**: one line per deleted thing with **Restore** or **Delete forever**. The knowledge folder is in **Setup › Start** (path, **Change…**, **Copy the path**, **Show in Finder**). GitHub tokens are in Setup. The theme switch is on the rail.
+Preferences only; setting things up is in Setup. Three tabs, each with its state under its name; a line under the title appears only when something needs you. **General**: This app (Software update with **Check for updates**, System check with **Run the check**), text size, menu bar or tray icon and **Hide the Dock icon**, Map beside Ask (Auto, Full, Light, Off), **Default domain**, **Keep every handoff in full** (**Keep all** or **Latest only**). **AI model & keys**: the model that builds your wiki, the one that answers in Ask, your keys, spending. **Trash**: one line per deleted thing with **Restore** or **Delete forever**. The knowledge folder is in **Setup › Start** (path, **Change…**, **Copy the path**, **Show in Finder**). GitHub tokens are in Setup. The theme switch is on the rail.
 
 ## Which GitHub tokens does The Curator use, and where do I set them?
 

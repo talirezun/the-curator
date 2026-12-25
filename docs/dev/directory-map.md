@@ -536,6 +536,10 @@ src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, lea
 src/routes/work.js + src/brain/work-history.js : v4.23.0: GET /api/work, Pro Home's counts over listProjectSaves (no git, no timer, nothing written)
 src/brain/handoff-format.js + handoff-files.js + handoff-keeping.js : v4.24.1: every handoff kept in full (the day file, its one append, what is known about it)
 src/brain/handoff-days.js + src/public/next/views/projects/day/ : v4.24.1: older handoffs, day by day: the texts Backup's history still has, the search, the day view (door.js opens it from any page)
+src/public/next/shared/map-door.js + map-door-wire.js : v4.24.1: the Map button on every page with a brain, its press and the way back
+src/public/next/shared/waits-for-you.js : v4.24.1: which needs light the dot
+src/public/next/shared/not-used.js + src/brain/not-used.js : v4.24.1: Not used in this project, the rule and its server half
+src/public/next/views/settings/keep-handoffs.js : v4.24.1: the switch Keep every handoff in full
 src/brain/first-step.js : the first next step of a handoff, one line (All projects, Pro's Home)
 src/routes/continue.js + src/brain/continue-agent.js + src/brain/agent-links.js : v4.24.0: "Continue…": the panel's facts and ticket, and the ONE press that opens Claude or Codex with the words typed (closed link table, `open -b`, macOS)
 src/routes/agent-proof.js + src/brain/agent-proof.js : v4.24.0: did the agent that was just connected read the brain? From the usage log; nothing written

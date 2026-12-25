@@ -36,7 +36,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Conversation | One saved run of questions and answers | "thread"; "this chat"; "chat" for a saved conversation |
 | New conversation | The button that starts a new saved conversation in Ask | "New question" |
 | Save to wiki | Turns a conversation into wiki pages ("Saved to wiki: …") | "Compile to wiki"; "Keep ▾"; "Keep your research"; "Show Research" |
-| Map | The 3D picture of pages and links, beside Ask | "Constellation"; "graph view"; "knowledge graph"; "network" |
+| Map | The 3D picture of pages and links, beside Ask | "Constellation" (only in the hover text of the **Map** button); "graph view"; "knowledge graph"; "network" |
 | Health | Finds and repairs problems in a wiki | "Wiki Health"; "System check" (a different thing) |
 | Issue | One problem Health found. Two kinds: Free repairs and Needs your choice. | "repair" for a problem; "orphans"; "choice" for the problem itself |
 | Repair | Applying a fix to wiki content | "Fix…" (in Health) |
