@@ -69,7 +69,7 @@ section('§2 handoffs over time');
   ok(one.total === 33 && cells(one).reduce((n, c) => n + c.count, 0) === 33 && cells(one).filter((c) => c.latest).length === 1 && [...one.byKey.values()].reduce((n, b) => n + b.saves.length, 0) === 33, '★ all 33 are counted, one sign is the latest, and each sign opens its saves');
   const h = OT.overTimeHtml({ model: one, days: 7, footHtml: '<b>F</b>' });
   const dots = [...dom(h).querySelectorAll('[data-save-key]')];
-  ok(dots.length === cells(one).length && dots.every((x) => x.tagName === 'BUTTON' && /saves?, the newest/.test(x.getAttribute('aria-label')) && x.getAttribute('title')), 'every sign is a press that says what it is (' + dots.length + ')');
+  ok(dots.length === cells(one).length && dots.every((x) => x.tagName === 'BUTTON' && /handoffs?, the newest/.test(x.getAttribute('aria-label')) && x.getAttribute('title')), 'every sign is a press that says what it is (' + dots.length + ')');
   ok(JSON.stringify(cells(OT.overTimeModel(null, { ...side, saves: { ok: true, saves } })).map((c) => c.key)) === JSON.stringify(cells(one).map((c) => c.key)), 'its name stays the same from paint to paint');
   const wide = OT.overTimeModel(null, { ...side, days: 30, asked: 7, saves: { ok: true, saves: [sv(60 * 24 * 9, 'Codex', 'codex', 'm')] } });
   ok(wide.note === 'No handoff in the last 7 days, so this shows 30.' && wide.lanes.length === 1 && wide.columns.length === 7, '★ nothing in 7 days: 30, and the picture says so (never "No handoff yet" while there is one)', wide);

@@ -195,7 +195,7 @@ try {
   await pressAt('.wk-line .kit-row-open'); await until('that handoff', (t) => (document.querySelector('.reader-panel-day .hd-line') || {}).textContent === t, story);
   step('★ a headline of the day opens its handoff', true);
   await keyed('Escape', 'Escape', 27); await until('closed', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'));
-  await pressAt('#wk-saves-0'); await until('all of the day', () => !!document.querySelector('.reader-panel-day .hd-row')); step('and “All n of the day” all of them', true);
+  await pressAt('#wk-saves-0'); await until('all of the day', () => !!document.querySelector('.reader-panel-day .hd-item')); step('and “All n of the day” all of them', true);
   await keyed('Escape', 'Escape', 27); await until('closed', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'));
 
   await pressAt('#wk-computer'); await delay(200);

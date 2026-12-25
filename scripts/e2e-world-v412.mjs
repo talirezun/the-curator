@@ -160,7 +160,7 @@ try {
   const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 #syn-line');
   const panel = async (sel, ready) => { await pressAt(sel); await until('the panel behind ' + sel, ready, null, 20000); await delay(700); };
   const agentsPanel = () => panel('#prj-open-agents', () => !!document.querySelector('#reader-root .prj-grid [data-harness]'));
-  const everySave = () => panel('#prj-history-open', () => !!document.querySelector('#reader-root .hd-row') && !!document.querySelector('#reader-root .hd-line'));
+  const everySave = () => panel('#prj-history-open', () => !!document.querySelector('#reader-root .hd-item') && !!document.querySelector('#reader-root .hd-line'));
   const NOT_SIMPLE = /\bdated ahead\b|\bbranch\b|Sync complete|\bpushed\b|\bdemo-mac\b|\bsams-macbook\b|\bearly-computing\b|\bnight-sky\b/;
 
   // ═══ Home (h1, h2, p1) ════════════════════════════════════════════════════

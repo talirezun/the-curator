@@ -72,9 +72,10 @@ const rowOf = (d, k) => d.rows.find((r) => r.domain + '/' + r.project === k);
 
 section('§1 the reading');
 const week = await see({ range: 'week' });
-ok(week.rows.map((r) => r.project + r.saves).join() === 'exhibit-site7,engine-sim3,notes2,notes2', '★ every project of every domain with its saves of the week, most first', week.rows.map((r) => r.project + r.saves));
+ok(week.rows.map((r) => r.project + r.saves).join() === 'exhibit-site7,engine-sim3,notes2,notes1', '★ every project of every domain with its handoffs of the week, most first (a save of the plan is none)', week.rows.map((r) => r.project + r.saves));
 ok(week.computers.find((c) => !c.here && c.name === 'Travel MacBook') && week.computers.some((c) => c.name === 'Unnamed computer'), '★ a computer has the name of its own file, or none: never its folder', week.computers);
-ok(!JSON.stringify([week.computers, week.others, week.rows]).includes('lab-box') && !JSON.stringify([week.computers, week.others]).includes('old-folder'), 'no folder name stands for a computer', week.computers);
+// `machine` in a bar is the address of its handoff, never shown.
+ok(!JSON.stringify([week.computers, week.others, week.rows], (k, v) => (k === 'machine' ? undefined : v)).includes('lab-box') && !JSON.stringify([week.computers, week.others]).includes('old-folder'), 'no folder name stands for a computer', week.computers);
 const d27 = await see({ range: 'week', day: '2026-10-27' });
 const moved = d27.list.saves.find((s) => s.headline === 'the line says where');
 ok(moved && moved.computer === 'Travel MacBook' && moved.machine === 'old-folder-99aa', '★ the save’s own line names the computer; the folder is only where its text lies', moved);
@@ -263,9 +264,9 @@ section('§6 the page');
     ok(controlsOf(h).length > 6 && !screenFaults(h).length, `${range}: one control for one action`, screenFaults(h));
   }
   const hostile = JSON.parse(JSON.stringify(d));
-  hostile.rows[0].project = '<img src=x onerror=1>'; hostile.list.saves[0].headline = '<script>x</script>'; hostile.computers[1].name = '"><b>'; hostile.others[0].name = '<i>';
+  hostile.rows[0].project = '<img src=x onerror=1>'; hostile.list.saves[0].headline = '<script>x</script>'; hostile.computers[1].name = '"><b>x'; hostile.others[0].name = '<i>';
   const h2 = WP.workPageHtml({ data: hostile, range: 'week', needsHtml: '' });
-  ok(!/<img|<script|"><b>|<i>,/.test(h2), '★ names and headlines are text');
+  ok(!/<img|<script|"><b>x|<i>,/.test(h2), '★ names and headlines are text');
   const lots = { ...d, rows: Array.from({ length: 30 }, (x, i) => ({ ...d.rows[0], project: 'p' + i })) };
   ok(/Show all 30 projects/.test(WP.gridHtml(lots)) && (WP.gridHtml(lots, { allRows: true }).match(/class="wk-project"/g) || []).length === 30, 'thirty projects: twelve, and the press to all');
   ok(!/Pro\b/.test(html.replace(/<[^>]+>/g, ' ')), 'the page does not speak of itself as a mode');

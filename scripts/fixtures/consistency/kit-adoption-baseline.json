@@ -24,6 +24,7 @@
     "shared/constellation/layers.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/constellation/model.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/constellation/navigate.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
+    "views/home/work/bars.js": {"rawButton":0,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/constellation/overlay.js": {"rawButton":0,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/constellation/select-card.js": {"rawButton":0,"btnClass":0,"inlineStyle":1,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},
     "shared/constellation/select.js": {"rawButton":0,"btnClass":0,"inlineStyle":0,"rawFold":0,"rawNotice":0,"privateRow":0,"privateChip":0},

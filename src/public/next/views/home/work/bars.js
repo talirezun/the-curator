@@ -50,8 +50,8 @@ export function wireBars(host, find) {
     on = el; el.classList.add('is-pointed'); el.setAttribute('aria-describedby', 'wk-pop');
     pop.innerHTML = popHtml(b); pop.hidden = false;
     const r = el.getBoundingClientRect(); const w = pop.offsetWidth; const h = pop.offsetHeight;
-    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
-    pop.style.top = (r.top - h - 22 > 4 ? r.top - h - 22 : r.bottom + 20) + 'px';
+    const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)); const y = r.top - h - 22 > 4 ? r.top - h - 22 : r.bottom + 20;
+    pop.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px';
   };
   const barOf = (t) => (t && typeof t.closest === 'function' ? t.closest('[data-wk-bar]') : null);
   const byKeys = () => document.documentElement.getAttribute('data-input') === 'key' && barOf(document.activeElement);

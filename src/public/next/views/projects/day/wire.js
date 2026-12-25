@@ -59,7 +59,7 @@ function markText(el, q) {
 }
 const rowsOf = (s) => (s.q && s.found && s.found.rows ? s.found.rows : (s.data && s.data.rows) || []);
 function focusRow(s) {
-  const el = host() && [...host().querySelectorAll('[data-hd-row][role="option"]')].find((x) => x.getAttribute('data-hd-row') === s.sel);
+  const el = host() && [...host().querySelectorAll('[data-hd-item][role="option"]')].find((x) => x.getAttribute('data-hd-item') === s.sel);
   if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); }
 }
 
@@ -118,10 +118,10 @@ export function openDays(domain, project, o = {}) {
 function press(e) {
   const s = S; const h = host(); if (!s || !live(s) || !h || !h.contains(e.target)) return;
   const at = (sel) => { const b = e.target.closest(sel); return b && h.contains(b) ? b : null; };
-  const day = at('[data-hd-day]'); const row = at('[data-hd-row]'); const act = at('[data-hd-act]');
+  const day = at('[data-hd-day]'); const row = at('[data-hd-item]'); const act = at('[data-hd-act]');
   if (day) { const to = day.getAttribute('data-hd-day'); const id = day.id; if (to) { clearSearch(s); s.read = false; goDay(s, to, null, { focus: false }).then(() => { if (live(s)) refocus(id); }); } return; }
   if (row) {
-    const k = row.getAttribute('data-hd-row');
+    const k = row.getAttribute('data-hd-item');
     const r = rowsOf(s).find((x) => keyOf(x) === k);
     if (r) { choose(s, r, { open: true }); return; }
     const t = s.texts.get(s.sel); const n = t && t.next;   // the one that replaced it may stand on another day
@@ -170,7 +170,7 @@ function key(e) {
   if (el && el.id === 'hd-text') return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const list = rowsOf(s); const to = list[list.findIndex((r) => keyOf(r) === s.sel) + (e.key === 'ArrowDown' ? 1 : -1)];
-    stop(); if (to) choose(s, to, { focus: !field }); if (field) { const on = h.querySelector('[data-hd-row][aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' }); }
+    stop(); if (to) choose(s, to, { focus: !field }); if (field) { const on = h.querySelector('[data-hd-item][aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' }); }
   } else if (!field && !s.q && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && s.data) {
     const to = dayBeside(s.data, e.key === 'ArrowLeft' ? -1 : 1);
     stop(); if (to) goDay(s, to, null);

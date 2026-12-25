@@ -13,7 +13,7 @@
  * Isolated: temp folders, a fake HOME, a git folder of its own; no network.
  */
 process.env.TZ = 'Europe/Berlin';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, appendFileSync, readFileSync, existsSync, renameSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, appendFileSync, readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -143,10 +143,10 @@ section('§4 what it costs, and what is said');
   H.__resetHandoffDays();
   await W.workHistory({ range: 'month' }, at(11, 12)); await ws.listProjectSaves(D, { project: P });
   ok(JSON.stringify(spawnStats()) === b, '★ Home’s reading and the list of saves ask no git');
-  renameSync(GIT, GIT + '-away');
+  const main = readFileSync(path.join(GIT, 'refs/heads/main'), 'utf8'); writeFileSync(path.join(GIT, 'refs/heads/main'), 'f'.repeat(40) + '\n');
   const bad = await H.handoffDays(D, P, { day: '2026-10-02' });
   ok(bad.ok && bad.backup === 'failed' && bad.rows.length === 4 && bad.rows.every((r) => r.from === 'headline'), '★ a history that cannot be read is said, and the headlines stand', bad);
-  renameSync(GIT + '-away', GIT);
+  writeFileSync(path.join(GIT, 'refs/heads/main'), main);
   ok((await H.handoffDays(D, P, { day: '2026-10-02' })).backup === 'ok', 'and is asked again the next time');
   connect(false); H.__resetHandoffDays();
   const c = JSON.stringify(spawnStats());

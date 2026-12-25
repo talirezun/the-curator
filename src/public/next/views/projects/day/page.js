@@ -22,14 +22,16 @@ import * as M from './model.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const idOf = (k) => k.replace(/[^A-Za-z0-9_-]+/g, '-');
-export const rowId = (r) => 'hd-row-' + idOf(M.keyOf(r));
+export const rowId = (r) => 'hd-item-' + idOf(M.keyOf(r));
 const marked = (text, q) => M.cutAt(text, q).map((x) => (x.hit ? '<mark>' + esc(x.text) + '</mark>' : esc(x.text))).join('');
 
+/** A day's bar: as high as its handoffs, pink as far as their text is here. */
+const barSvg = (x) => { const t = Math.round((x.height * x.part) / 100); return '<svg viewBox="0 0 20 32" aria-hidden="true" focusable="false"><rect y="' + (32 - x.height) + '" width="20" height="' + x.height + '" rx="2"/>' + (t ? '<rect class="is-text" y="' + (32 - t) + '" width="20" height="' + t + '" rx="2"/>' : '') + '</svg>'; };
 export function headHtml(s) {
   const d = s.data;
   const step = (by, name, id) => { const to = d ? M.dayBeside(d, by) : null; return button({ kind: 'quiet', size: 'sm', label: by < 0 ? '‹' : '›', id, disabled: !to, attrs: { 'data-hd-day': to || '', 'aria-label': name } }); };
   const day = (x) => optionButton({ cls: 'hd-day' + (x.on ? ' is-current' : ''), extra: (x.any ? ' data-hd-day="' + x.date + '"' : ' disabled') + (x.on ? ' aria-current="date"' : '') + ' title="' + esc(x.title) + '" aria-label="' + esc(x.title) + '"',
-    inner: (x.any ? '<i style="height:' + x.height + 'px"><u style="height:' + x.part + '%"></u></i>' : '') + '<span aria-hidden="true">' + esc(x.label) + '</span>' });
+    inner: (x.any ? barSvg(x) : '') + '<span aria-hidden="true">' + esc(x.label) + '</span>' });
   return '<header class="hd-head"><div class="hd-bar">' + step(-1, 'The day before', 'hd-back') + '<h2 class="hd-title" id="kit-drawer-title" tabindex="-1">' + esc(d ? M.dayTitle(d.day, s.now) : 'Handoffs') + '</h2>' + step(1, 'The next day', 'hd-on')
     + infoTip({ id: 'hd-info', key: 'context.overview' })
     + '<span class="hd-sub">' + esc(d && d.day ? M.subLine(d) : s.project) + '</span>'
@@ -39,8 +41,8 @@ export function headHtml(s) {
 
 function rowHtml(r, s, two) {
   const on = M.keyOf(r) === s.sel; const from = M.fromWords(r);
-  return optionButton({ cls: 'hd-row' + (M.hasText(r) ? '' : ' is-bare') + (r.plan === null ? '' : ' is-plan'), id: rowId(r), extra: ' role="option" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-hd-row="' + esc(M.keyOf(r)) + '"',
-    inner: '<time>' + clockOf(r.at) + '</time><span class="hd-row-b"><b>' + marked(M.titleOf(r), s.q) + '</b>'
+  return optionButton({ cls: 'hd-item' + (M.hasText(r) ? '' : ' is-bare') + (r.plan === null ? '' : ' is-plan'), id: rowId(r), extra: ' role="option" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-hd-item="' + esc(M.keyOf(r)) + '"',
+    inner: '<time>' + clockOf(r.at) + '</time><span class="hd-item-b"><b>' + marked(M.titleOf(r), s.q) + '</b>'
       + (two ? '<small>' + esc(r.agent + (r.computer ? ' · ' + r.computer : '')) + '</small>' : '') + (from ? '<small>' + esc(from) + '</small>' : '')
       + (r.snippet ? '<small class="hd-snip">' + esc(r.snippet.before) + '<mark>' + esc(r.snippet.hit) + '</mark>' + esc(r.snippet.after) + '</small>' : '') + '</span>' });
 }
@@ -52,9 +54,9 @@ export function listHtml(s) {
   if (s.q && s.found) {
     const f = s.found;
     if (f.error) return notice({ tone: 'error', title: 'The search did not work', line: f.error, actions: [{ label: 'Try again', attrs: { 'data-hd-act': 'find-again' } }] });
-    if (!f.total) return '<p class="hd-none" role="status">No handoff has “' + esc(s.q) + '”. Where only the headline was kept, only the headline is searched.</p>';
+    if (!f.total) return '<p class="hd-none" aria-live="polite">No handoff has “' + esc(s.q) + '”. Where only the headline was kept, only the headline is searched.</p>';
     let day = '';
-    return '<p class="hd-count" role="status"><b>' + esc(M.handoffs(f.total)) + '</b> on ' + fmtCount(f.days) + (f.days === 1 ? ' day' : ' days') + '</p><div role="listbox" aria-label="Handoffs found">'
+    return '<p class="hd-count" aria-live="polite"><b>' + esc(M.handoffs(f.total)) + '</b> on ' + fmtCount(f.days) + (f.days === 1 ? ' day' : ' days') + '</p><div role="listbox" aria-label="Handoffs found">'
       + f.rows.map((r) => { const h = dayHead(r.at, s.now); const head = h !== day ? '<h3 class="hd-group" role="presentation">' + esc(h) + '</h3>' : ''; day = h; return head + rowHtml(r, s, true); }).join('') + '</div>'
       + (f.total > f.rows.length ? '<p class="hd-none">The newest ' + fmtCount(f.rows.length) + ' are shown. Another word narrows it.</p>' : '');
   }
@@ -69,7 +71,7 @@ function bareHtml(t, s) {
   const r = t.row; const n = t.next;
   const sameDay = n && dayHead(n.at, s.now) === dayHead(r.at, s.now);
   return '<div class="hd-bare"><b>Only the headline was kept.</b><p>' + (n ? 'The next handoff, ' + esc(sameDay ? 'at ' + clockOf(n.at) : 'on ' + M.whenOf(n, s.now)) + ', replaced it' + (s.data.backup === 'ok' ? ', and your backup on this computer has no copy of its text.' : '.') : 'Its text is not on this computer.')
-    + '</p>' + (n ? linkButton({ label: 'Read the next one', attrs: { 'data-hd-row': M.keyOf(n), id: 'hd-next' } }) : '') + '</div>';
+    + '</p>' + (n ? linkButton({ label: 'Read the next one', attrs: { 'data-hd-item': M.keyOf(n), id: 'hd-next' } }) : '') + '</div>';
 }
 
 /** The save's own presses: every one of the old list and panel keeps its place here. */

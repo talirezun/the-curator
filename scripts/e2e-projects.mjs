@@ -122,7 +122,7 @@ try {
     const edge = { left: br.left + parseFloat(cs.paddingLeft), right: br.left + box.clientWidth - parseFloat(cs.paddingRight) };
     const own = (e) => { for (let x = e.parentElement; x && x !== box; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };
     const out = [...box.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > edge.right + 1 || b.left < edge.left - 1) && !e.closest('.visually-hidden, svg') && !own(e); }).slice(0, 3).map((e) => e.className || e.tagName);
-    const lines = Math.max(0, ...[...box.querySelectorAll('[data-prj-saves] .kit-row-title, .hd-row b')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; }));
+    const lines = Math.max(0, ...[...box.querySelectorAll('[data-prj-saves] .kit-row-title, .hd-item b')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; }));
     return { over: box.scrollWidth - box.clientWidth, out, lines, of: Math.round(edge.right - edge.left) };
   });
   const settled = () => until('the page at rest', () => !!document.querySelector('.prj-page .rd-tile') && !document.querySelector('.prj-page [aria-busy="true"]') && !/checking…|measuring…/.test((document.querySelector('.prj-foot') || { textContent: 'checking…' }).textContent), null, 40000);
@@ -180,10 +180,10 @@ try {
 
   // ── all handoffs: the day view (v4.24.1; its own suite is e2e-handoff-days.mjs) ──
   await press('#prj-history-open'); await opened('Today');
-  await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-row').length > 3 && !!document.querySelector('#reader-root .hd-line'));
+  await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-item').length > 3 && !!document.querySelector('#reader-root .hd-line'));
   step('all handoffs: how many, and where the files are', /early-computing\/state\/exhibit-site\//.test((await panel()).text), (await panel()).text.slice(-300));
-  const second = await page.evaluate(() => document.querySelectorAll('#reader-root .hd-row b')[1].textContent);
-  await press('#reader-root .hd-row[tabindex="-1"]'); await until('that handoff', (t) => (document.querySelector('#reader-root .hd-line') || {}).textContent === t, second);
+  const second = await page.evaluate(() => document.querySelectorAll('#reader-root .hd-item b')[1].textContent);
+  await press('#reader-root .hd-item[tabindex="-1"]'); await until('that handoff', (t) => (document.querySelector('#reader-root .hd-line') || {}).textContent === t, second);
   step('a row shows that handoff beside it', true);
   await esc();
   step('…and Esc comes back to its press', (await focus()) === 'prj-history-open', await focus());
@@ -229,7 +229,7 @@ try {
   await open('dozen');
   step('a dozen agents without a plan: the last one’s words, the others under All handoffs', /Part 12 is done/.test(await page.evaluate(() => document.querySelector('.prj-last').textContent)));
   await press('#prj-open-agents'); await opened('Which agent'); await shot('panel-agents-dozen'); await esc();
-  await press('#prj-history-open'); await opened('Today'); await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-row').length > 3);
+  await press('#prj-history-open'); await opened('Today'); await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-item').length > 3);
   for (const w of [375, 900, 1440]) { await page.setViewport(w, 1000, 1); await delay(400); const r = await panelFit(); step(w + ' px: saves under many names fit their panel', r.over <= 1 && r.out.length === 0 && r.lines <= 3, JSON.stringify(r)); await shot('panel-every-save-dozen-' + w); }
   await esc();
   await open(P);
@@ -279,7 +279,7 @@ try {
     // No panel of a project is wider than its frame, and no title of a row breaks into a column of words.
     if (t === 'light') for (const [sel, title] of [[doors[0][0], 'The printer is ordered'], ...doors.slice(1)]) {
       await press(sel); await opened(title); await delay(500);
-      if (sel === '#prj-history-open') await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-row').length > 3);
+      if (sel === '#prj-history-open') await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-item').length > 3);
       const r = await panelFit();
       step(w + ' px: the panel of ' + sel + ' is no wider than its frame', r.over <= 1 && r.out.length === 0 && r.lines <= (w === 375 ? 5 : 3), JSON.stringify(r));
       if (sel === '#prj-history-open') await shot('panel-every-save-' + w);

@@ -86,12 +86,12 @@ try {
   const typeIn = (t) => page.send('Input.insertText', { text: t });
   const seen = () => page.evaluate(() => {
     const h = document.querySelector('#reader-root .reader-scrim:not(.reader-closing) .hd'); if (!h) return null;
-    const on = h.querySelector('[data-hd-row][aria-selected="true"]');
+    const on = h.querySelector('[data-hd-item][aria-selected="true"]');
     return { day: h.querySelector('.hd-title').textContent, sub: h.querySelector('.hd-sub').textContent, rows: [...h.querySelectorAll('[role="option"] b')].map((r) => r.textContent.slice(0, 12)), on: on && on.textContent, line: (h.querySelector('.hd-line') || {}).textContent, text: h.querySelector('.hd-text').textContent, foot: h.querySelector('.hd-foot').textContent, focus: document.activeElement.className + '#' + document.activeElement.id, marks: h.querySelectorAll('mark').length };
   });
   const closed = () => until('the view to close', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'));
   const focusId = () => page.evaluate(() => (document.activeElement === document.body ? 'BODY' : document.activeElement.id));
-  const row = () => until('the rows', () => !!document.querySelector('.hd-row') && !!document.querySelector('.hd-line'));
+  const row = () => until('the rows', () => !!document.querySelector('.hd-item') && !!document.querySelector('.hd-line'));
   const shot = async (name) => { if (!SHOTS) return; await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast').forEach((t) => { t.style.display = 'none'; })); await delay(300); const { data } = await page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64')); };
   const wide = () => page.evaluate(() => { const p = document.querySelector('.reader-panel-day'); const b = p.getBoundingClientRect(); return { doc: document.scrollingElement.scrollWidth - innerWidth, out: [...p.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > b.right + 1 || r.left < b.left - 1) && !e.closest('.visually-hidden, svg, [hidden]'); }).slice(0, 4).map((e) => e.className || e.tagName) }; });
   const fits = async (name) => { const x = await wide(); step(name, x.doc <= 1 && !x.out.length, x); };
@@ -122,11 +122,11 @@ try {
   await until('its text', () => !!document.querySelector('.hd-body .kit-drawer-card, .hd-bare'));
   let s = await seen();
   step('★ a circle opens its day, on that agent’s newest handoff', /^Part /.test(s.line) && s.rows.length >= 4, s);
-  step('the focus is on the chosen row', /hd-row/.test(s.focus), s.focus);
+  step('the focus is on the chosen row', /hd-item/.test(s.focus), s.focus);
   await shot('day-pro');
   const first = s.line;
   await key('ArrowDown'); s = await seen();
-  step('★ ↓ reads the one before', s.line !== first && /hd-row/.test(s.focus), s.line);
+  step('★ ↓ reads the one before', s.line !== first && /hd-item/.test(s.focus), s.line);
   await key('ArrowUp'); s = await seen();
   step('↑ comes back', s.line === first);
   const day = s.day;
@@ -151,8 +151,8 @@ try {
   await key('Escape'); await until('the day again', () => !document.querySelector('.hd-count') && document.getElementById('hd-q').value === '' && document.querySelectorAll('.hd [role="option"]').length > 1);
   step('★ Esc clears the search first, the view stays', !!(await seen()));
 
-  for (let i = 0; i < 12 && !(await page.evaluate(() => !!document.querySelector('.hd-row.is-bare'))); i++) { await key('ArrowRight'); await delay(250); }
-  await press('.hd-row.is-bare'); await until('no text', () => /Only the headline was kept/.test(document.querySelector('.hd-text').textContent));
+  for (let i = 0; i < 12 && !(await page.evaluate(() => !!document.querySelector('.hd-item.is-bare'))); i++) { await key('ArrowRight'); await delay(250); }
+  await press('.hd-item.is-bare'); await until('no text', () => /Only the headline was kept/.test(document.querySelector('.hd-text').textContent));
   s = await seen(); const bare = s.line;
   await shot('headline-only');
   await press('#hd-next'); await until('the next one', (b) => { const l = document.querySelector('.hd-line'); return l && l.textContent !== b; }, bare);
@@ -171,7 +171,7 @@ try {
 
   for (const [w, h] of [[900, 800], [375, 740]]) {
     await page.setViewport(w, h, 1); await delay(250);
-    await press('#prj-history-open'); await until('open', () => !!document.querySelector('.hd-row')); await delay(300);
+    await press('#prj-history-open'); await until('open', () => !!document.querySelector('.hd-item')); await delay(300);
     await fits('nothing sticks out at ' + w);
     await shot('day-' + w);
     if (w === 375) {

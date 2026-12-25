@@ -491,7 +491,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   // kit parts, and only inside its own page (every such selector starts at a wk- class).
   // v4.24.0: so do the sheets of Pro's pictures, each inside its own parts.
   const PLACES = new Map([[path.join('views', 'home', 'work', 'work.css'), /^\.wk-/], [path.join('views', 'home', 'pictures', 'pictures.css'), /^\.hm-/], [path.join('views', 'projects', 'pictures', 'pictures.css'), /^\.pp-/],
-    [path.join('views', 'projects', 'all', 'all.css'), /^\.ap-/]]);
+    [path.join('views', 'projects', 'all', 'all.css'), /^\.ap-/], [path.join('views', 'projects', 'day', 'day.css'), /^\.(?:hd-|reader-panel-day )/]]);
   const kitSel = (r) => [...stripCss(read(r)).matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => x.trim()).filter((x) => /\.kit-[a-z]/.test(x));
   const leak = others.filter((r) => (PLACES.has(r) ? kitSel(r).some((x) => !PLACES.get(r).test(x)) : /\.kit-[a-z]/.test(stripCss(read(r)))));
   ok(leak.length === 0, 'no other stylesheet defines a `kit-` rule (Pro’s Home places them inside its own page only)', leak.join(','));

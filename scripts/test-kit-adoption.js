@@ -36,6 +36,7 @@
  *     (one was let in by its own baseline row, v4.22.0: shared/constellation/overlay.js inlineStyle 1. A moving Map
  *     writes each word's and line's place in every frame, a position no class can hold; that one line took over seven
  *     such writes of stage.js, 35 → 28.)
+ *     (and v4.24.1: views/home/work/bars.js inlineStyle 1: what a bar says floats beside the bar one points at.)
  *   - a baseline row for a file that no longer exists fails ("remove it").
  * The kit's own parts are counted too (they ARE the raw markup the kit
  * wraps) and held to their numbers like any file.
