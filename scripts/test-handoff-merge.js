@@ -358,6 +358,20 @@ try {
       ok(`★ stopped on another file, ${touch ? 'the two changes touch: no save is lost' : 'a word taken out since stays out'}, the other computer’s change stays${name}`, r.ok && t[0] === t[1] && h.join() === 'B1,B2,B3,B4 after the stop' && (touch ? /A2 was here/ : /A1 was here/).test(t[0]) && (touch || !record || !/B3 was here/.test(t[0])), [r.err && r.err.message, h]);
     }
   }
+  {
+    // Stopped on the day file itself, as a merge made by hand does: git leaves both texts between its marks, Backup asks for
+    // the right one, and the person keeps this computer's. The file is then as this side had it, so Backup first puts the
+    // other side's in its place: its own doing, no deletion by a person, and B3 and B4 stay.
+    const { A, B, rel } = await shared();
+    const t = await text(A, rel); const last = t.lastIndexOf('B2 was here'); await writeFile(P(A, rel), t.slice(0, last) + 'A2 was here' + t.slice(last + 11)); await press(A);
+    at(B); await save('lumina', 'B3'); await save('lumina', 'B4'); git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
+    let stopped = false; try { git(B, 'merge', '--no-edit', 'origin/main'); } catch { stopped = true; }
+    ok('(git stops on the day file, both texts in it between marks, and records what it left)', stopped && mergeHead(B) && /^<{7} /m.test(await text(B, rel)) && !!git(B, 'rev-parse', '--verify', '-q', 'AUTO_MERGE').trim());
+    const no = await press(B); ok('(Backup asks for the right text)', !no.ok && /clash marks/.test(no.err.message), no.err && no.err.message);
+    await writeFile(P(B, rel), show(B, 'HEAD', rel));
+    const r = await settled(B, A); const both = [await text(A, rel), await text(B, rel)];
+    ok('★ the next backup keeps the saves of this computer and the change of the other, on both, without git’s marks', r.ok && both[0] === both[1] && (await heads(A, rel) || []).slice(-4).join() === 'B1,B2,B3,B4' && /A2 was here/.test(both[0]) && !/^(<{7}|={7}|>{7})/m.test(both[0]), [r.err && r.err.message, await heads(A, rel), await heads(B, rel)]);
+  }
 
 } catch (e) { W.fail(e); } finally { await W.close(); }
 const c = W.counts();
