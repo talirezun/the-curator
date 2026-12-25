@@ -415,7 +415,7 @@ export const LAYER_PANEL = Object.freeze({
   always: 'Always shown: quoted pages and your selection',
   groups: Object.freeze({ answer: 'This answer', types: 'Page types', map: 'On the map' }),
   /** the Page types group head (MAP-1) */
-  typesNote: 'off is faint, never gone',
+  typesNote: 'types switched off turn faint, never gone',
   /** "Only" on a type row (MAP-16) */
   only: 'Only',
   links: 'Which links',

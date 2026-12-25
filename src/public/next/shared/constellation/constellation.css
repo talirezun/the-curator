@@ -98,6 +98,7 @@
   height: 100%;
   min-height: 320px;
   overflow: hidden;
+  overflow: clip; /* never scrolled, also not by a control in a panel coming into view: the bar and the cards left the window upwards */
   background: var(--space-bg);
   color: var(--cst-ink);
   font-family: var(--font-sans);

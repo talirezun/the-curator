@@ -148,6 +148,11 @@ try {
   await key('z', 4); if ((await now()).n) await key('z', 2); step('★ ⌘Z undoes it, with the focus in Layers', (await now()).n === 0, (await now()).n);
   await act('layers-close'); s = await now(); step('× closes, the focus on the Layers button', !s.panel && s.focus === 'layers', s.focus);
 
+  await act('layers'); const at = () => ev(() => Math.round(document.querySelector('#chat-map .cst-nav').getBoundingClientRect().top)); const a0 = await at();
+  const slid = await ev(() => { const k = document.querySelector('#chat-map .cst-layers [data-cst-layer="recent"]'); const tall = document.createElement('i'); tall.style.cssText = 'position:absolute;top:0;width:1px;height:3000px'; k.closest('.cst').appendChild(tall); // a word placed far below, as a big brain has them
+    k.scrollIntoView({ block: 'center' }); k.focus(); let n = 0; for (let e = k.closest('.cst'); e && e.id !== 'chat-map'; e = e.parentElement) { e.scrollTop = 200; n += e.scrollTop; } tall.remove(); return n; });
+  step('★ a control of the panel brought into view never slides the map: the bar stays', slid === 0 && (await at()) === a0, { slid, a0, a1: await at() }); await act('layers-close');
+
   console.log('\n§3 the selection card');
   await press(M + '[data-kit-seg="select"]');
   await act('sel-answer'); s = await now(); const nAns = s.n; step('The answer\'s pages', nAns > 1 && new RegExp('^' + nAns + ' selected').test(s.card) && new RegExp(nAns + ' selected').test(s.head) && new RegExp(nAns + ' selected').test(s.bar), s);
