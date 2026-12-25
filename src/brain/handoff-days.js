@@ -148,6 +148,10 @@ async function readProject(domain, project, layout) {
   if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'io' };
   const backup = await readBackupTexts(layout.folders);
   const pairs = new Map(r.pairs.map((p) => [`${p.scope}/${p.machine}`, p]));
+  // A handoff whose journal lost its line (a damaged or missing file) is there all the same.
+  const told = new Set(r.saves.filter((s) => s.kind !== 'spec').map((s) => `${s.scope}/${s.machine}/${s.at}`));
+  for (const p of r.pairs) if (Number.isFinite(p.currentAt) && !told.has(`${p.scope}/${p.machine}/${p.currentAt}`)) r.saves.push({ at: p.currentAt, scope: p.scope, machine: p.machine, harness: p.currentHarness, headline: p.currentHeadline, model: null });
+  r.saves.sort((a, b) => b.at - a.at);
   const seen = new Set();
   const rows = [];
   const { agentOf, computerOf } = await readNames([{ saves: r.saves.map((s) => ({ ...s, on: s.savedOn || s.machine })) }], Date.now());

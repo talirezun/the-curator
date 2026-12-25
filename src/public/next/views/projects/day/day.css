@@ -23,7 +23,7 @@
 .hd-day .is-text { fill: var(--brain-agents); opacity: .7; }
 .hd-day:hover:not(:disabled) { color: var(--text); }
 .hd-day:hover .is-text, .hd-day.is-current .is-text { opacity: 1; }
-.hd-day:disabled { cursor: default; color: var(--text-3); }
+.hd-day:disabled { cursor: not-allowed; color: var(--text-3); }
 .hd-day.is-current { border-bottom-color: var(--brain-agents); color: var(--text); font-weight: 600; }
 .hd-day:focus-visible, .hd-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-md); }
 .hd-cols { display: grid; grid-template-columns: minmax(240px, 350px) minmax(0, 1fr); flex: 1 1 auto; min-height: 0; }
