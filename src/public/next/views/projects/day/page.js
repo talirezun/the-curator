@@ -114,7 +114,7 @@ export function footHtml(s) {
   const key = (k) => '<kbd>' + k + '</kbd>';
   return '<footer class="hd-foot"><span class="hd-foot-l">' + (all ? '<span class="hd-sum">' + esc(all) + '</span>' : '')
     + (p && p.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(p.older) + ')', attrs: { 'data-hd-act': 'older', id: 'hd-older' } }) : '') + '</span>'
-    + '<span class="hd-keys" aria-hidden="true"><span>' + key('↑') + key('↓') + 'handoff</span><span>' + key('←') + key('→') + 'day</span></span></footer>';
+    + '<span class="hd-keys" aria-hidden="true"><span>' + key('↑') + key('↓') + 'handoff</span>' + (s.q ? '' : '<span>' + key('←') + key('→') + 'day</span>') + '</span></footer>';
 }
 
 /** The whole view, as the reader draws it. */

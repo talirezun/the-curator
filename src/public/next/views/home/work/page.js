@@ -38,13 +38,13 @@ function esc(s) {
 
 // ── Markup ───────────────────────────────────────────────────────────────
 
-/** A bar, or the empty place of one. Its id stays its own from paint to paint: the day view gives the focus back to it. */
-const barHtml = (b, key, first) => (!b ? '<i></i>' : optionButton({ cls: 'wk-b wk-v' + b.shade, id: 'wk-b-' + key.replace(/\./g, '-'), extra: ' data-wk-bar="' + key + '" tabindex="' + (first ? 0 : -1) + '" aria-label="' + esc(b.spoken) + '. Read them"' }));
-function boxHtml(b, i, k, last) {
+/** A bar, or the empty place of one. Its id is its project's and stays its own when the lines change places: the day view gives the focus back to it. */
+const barHtml = (b, key, first, of) => (!b ? '<i></i>' : optionButton({ cls: 'wk-b wk-v' + b.shade, id: 'wk-b-' + of + key.slice(key.indexOf('.')).replace(/\./g, '-'), extra: ' data-wk-bar="' + key + '" tabindex="' + (first ? 0 : -1) + '" aria-label="' + esc(b.spoken) + '. Read them"' }));
+function boxHtml(b, i, k, last, of) {
   const part = (fn) => b.bars.map((x) => '<span>' + (x ? fn(x) : '') + '</span>').join('');
   return '<div class="wk-box' + (b.on ? ' is-on' : '') + '"' + (b.day ? ' data-wk-day="' + b.day + '"' : '') + '>'
     + (b.bars.some((x) => x && x.letters) ? '<span class="wk-lt" aria-hidden="true">' + WM.lettersOf(b.bars).map((x) => '<span>' + (x ? '<b>' + esc(x) + '</b>' : '') + '</span>').join('') + '</span>' : '')
-    + '<span class="wk-bars">' + b.bars.map((x, n) => barHtml(x, i + '.' + k + '.' + n, last === k + '.' + n)).join('') + '</span>'
+    + '<span class="wk-bars">' + b.bars.map((x, n) => barHtml(x, i + '.' + k + '.' + n, last === k + '.' + n, of)).join('') + '</span>'
     + (b.bars.some((x) => x && x.mark) ? '<span class="wk-mk" aria-hidden="true">' + part((x) => (x.mark ? markerShape(x.mark, 11) : '')) + '</span>' : '') + '</div>';
 }
 /** The newest bar of a line: the one Tab comes to. */
@@ -55,7 +55,7 @@ function projectHtml(r, i) {
   return '<li class="wk-project" data-wk-project="' + esc(r.key) + '">'
     + '<div class="wk-name"><strong>' + esc(r.project) + '</strong>' + (r.two ? '<span>domain ' + esc(r.domain) + '</span>' : '') + '<span>' + esc(r.line) + '</span>'
       + (who ? '<span class="wk-using" title="' + esc(who) + '">' + r.using.slice(0, 2).map((u) => monoTile(u.mono)).join('') + (r.using.length > 2 ? '<span aria-hidden="true">+' + (r.using.length - 2) + '</span>' : '') + '<span class="visually-hidden">' + esc(who) + ' </span>' + IN_USE_NOW + '</span>' : '') + '</div>'
-    + '<div class="wk-boxes" role="group" aria-label="' + esc('Handoffs of ' + r.project) + '">' + r.boxes.map((b, k) => boxHtml(b, i, k, last)).join('') + '</div>'
+    + '<div class="wk-boxes" role="group" aria-label="' + esc('Handoffs of ' + r.project) + '">' + r.boxes.map((b, k) => boxHtml(b, i, k, last, encodeURIComponent(r.key).replace(/[^A-Za-z0-9_-]/g, '_'))).join('') + '</div>'
     + '<div class="wk-end"><p class="wk-next"' + (r.next ? ' title="' + esc(r.next) + '"' : '') + '><span>Next:</span> ' + esc(r.next || 'none named') + '</p><span class="wk-acts">'
       + button({ kind: 'secondary', size: 'sm', label: 'Continue…', id: 'wk-copy-' + i, attrs: { 'data-continue': r.domain + '/' + r.project, 'aria-label': 'Continue ' + r.project + '…' } })
       + linkButton({ label: 'Open', attrs: { 'data-wk-act': 'open', 'data-wk-i': i, id: 'wk-open-' + i, 'aria-label': 'Open project ' + r.project } }) + '</span></div></li>';
