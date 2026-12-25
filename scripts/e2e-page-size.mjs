@@ -50,7 +50,8 @@ const PAGES = [
   { page: 'Setup', view: 'home', go: [['#rail-setup']], root: '.su-panel', words: 95, controls: 21 },
   // 2026-12-25, raised by the owner's yes to this page (from 16 controls): each of the 30 days is a press.
   { page: 'A project, All handoffs', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*All handoffs']], root: '#reader-root', words: 240, controls: 45 },
-  { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 205, controls: 10 },
+  // 2026-12-25, from 10 controls: each agent has its "···" menu (Not used in this project); the owner was told and it stays.
+  { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 205, controls: 11 },
   { page: 'A project, how much they read', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-reading']], root: '#reader-root', words: 95, controls: 8 },
 ];
 
