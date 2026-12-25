@@ -1956,7 +1956,7 @@ A handoff is named after the agent harness that wrote it. Different spellings (`
 
 #### Deleting a handoff
 
-**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, from every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts in the folder of [kept handoffs](#kept-in-full), where they stand among others of their day; delete them in Finder.
+**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, of every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full); delete them in Finder.
 
 1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
 2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
@@ -2208,7 +2208,7 @@ Press an agent to open its project; press a computer to open Backup's **Connecti
 4. **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. The same letters twice mean another computer; pointing at the bar names it.
 5. **Under a bar** a green ✓ means a task was merged or done there, an amber ◆ that an agent was blocked and asked. They come only from what agents reported in a [plan](multi-harness-guide.md#let-one-agent-plan-orchestrate); without one, none.
 6. **At the end of a line** stand the project's next step, from its last handoff (point at it to read all of it), **Continue…**, and **Open ›**. An agent that uses the project now stands under its name (**in use now**).
-7. **Press a day** (its name, or its box beside a bar). Below, the day tells its story: for each project its last handoff, those in which something happened to a task, and the last one before each longer pause, three together. Press one to read it; **All … of the day ›** opens the rest, the project's name the project. **‹** and **›** go one day back and on, up to 30 days. **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. **… projects without a handoff this week ›** opens All projects.
+7. **Press a day** (its name, or its box beside a bar). Below, the day tells its story: for each project its last handoff, those that changed a task, and the last one before a longer pause, three together. Press one to read it; **All … of the day ›** opens the rest, the project's name the project. **‹** and **›** go one day back and on, up to 30 days. **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. **… projects without a handoff this week ›** opens All projects.
 8. **What needs you** stands beside the handoffs, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask**, **Map** and **Add a source** are at the top.
 
 **What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
@@ -2933,9 +2933,9 @@ Behind an answer the rest of your brain **stays faintly lit**, with its links, i
 
 While an answer is written the map holds still. When it is finished it moves once, so that every quoted page fits. At most 12 quoted pages carry a title; the others show theirs when you point at them, and every one is a chip under the answer. Press a number to read the page.
 
-**The question is the title of the map.** From the second answer on, press it: it lists the answers in this conversation. Choose one and the map shows that answer; **Back to latest**, in the line below, returns to the newest. In the large map, point at the title: it says which conversation the map was opened from and how many domains it shows.
+**The question is the title of the map.** From the second answer on, press it and choose another answer of this conversation; **Back to latest**, in the line below, returns to the newest. In the large map, point at the title: it names the conversation the map came from and how many domains it shows.
 
-**Connect two pages** finds how two pages link. A panel opens at the left: choose **From** and **To** (type a few words, the list narrows), and it says each step. Press a step to read its page. **✕**, **Esc** in the panel or the button again takes you back to the answer. If the path goes through two domains, it uses a page with the same name in both. This is free and worked out on this computer. Only **Ask about this link** costs something, and its price is on the button.
+**Connect two pages** finds how two pages link. In the panel at the left choose **From** and **To** (a few words narrow the list); it says each step. Press a step to read its page. **✕**, **Esc** in the panel or the button again returns to the answer. A path through two domains uses a page with the same name in both. This is free and worked out on this computer; only **Ask about this link** costs something, its price is on the button.
 
 **With no answer lit**, the map shows your whole brain: a dot for each page in its domain's colour, a faint line for each link.
 
@@ -2962,7 +2962,7 @@ Titles appear as you come closer. The line at the top (**Whole brain › Ferment
 
 Ask about exactly the pages you point at, instead of the whole domain.
 
-1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes (Windows: **Ctrl+Z**). A loop around dots that are too small to pick says *Zoom in to pick pages here*, and what was selected before stays selected. The card at the right says how many are selected, (it is said there only), and each of its rows adds pages, with the number at its end: *The answer's pages*, *Read, not quoted*, *Pages they link to*, and **Add pages…**, where you type a few words of the title. **↶** undoes, **Clear** empties. On a small window the card is one line; its arrow unfolds the rest. Selecting is free.
+1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes (Windows: **Ctrl+Z**). A loop around dots too small to pick says *Zoom in to pick pages here* and keeps your selection. The card at the right says how many are selected; each of its rows adds pages, with the number at its end: *The answer's pages*, *Read, not quoted*, *Pages they link to*, and **Add pages…** by a few words of the title. **↶** undoes, **Clear** empties. In a small window the card is one line; its arrow unfolds it. Selecting is free.
 2. **Read what will be sent.** The question box shows *18 pages from the map* with a suggested question that you can change, and one honest line: *All 18 read in full*, or *31 read in full · 2 in part · 87 by title only*. **Edit** lists the pages. Pages of another domain are named, not read.
 3. **Ask about 18 pages** is the one button that costs money, with its price. At most 200 pages at once.
 
@@ -2970,7 +2970,7 @@ The question reads only the pages you selected, so the answer may say that they 
 
 #### Layers
 
-**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so: change any switch and it begins (pressing *Custom* before that changes nothing and says so); **Back to Research** there brings you back (before v4.22.0 it wrongly read *Save to wiki*; it never saved anything).
+**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so: it begins when you change a switch (*Custom* alone changes nothing and says so); **Back to Research** there brings you back (before v4.22.0 it wrongly read *Save to wiki*; it never saved anything).
 
 | Layer | What it marks |
 |---|---|
@@ -2981,7 +2981,7 @@ The question reads only the pages you selected, so the answer may say that they 
 | **Most linked** · **Nothing links here** | the pages others link to most; pages with no link to them |
 | **Added recently** | this week or this month, from the date inside the page |
 
-Quoted pages and your selection are always shown. A number with the lasso sign selects exactly those pages. Your layers are remembered on this computer. In the large map the list of cited pages waits while **Layers** or **Connect** is open and comes back after it. **V**, **S**, **L** and **⌘Z** work while Layers is open.
+Quoted pages and your selection are always shown. A number with the lasso sign selects exactly those pages. Your layers are remembered on this computer. In the large map the list of cited pages waits while **Layers** or **Connect** is open. **V**, **S**, **L** and **⌘Z** work while Layers is open.
 
 <a id="save-to-wiki-1"></a>
 **Keeping what you found.** **Save ▾** in Ask's head is the one place: while the map is open it also offers **Save this view** (the selection, the layers and the answer, kept with the conversation; at most 20). A saved page joins the map in a moment, marked *new*; its card offers **Open** and **Show on the map**.
@@ -2992,15 +2992,7 @@ The map follows the app's light or dark theme. This is not the same as **Light**
 
 #### How much the map draws on this computer
 
-The map draws only while something moves, and not at all while the window is hidden. It also takes much less of the computer's work since v4.22.0, so a long conversation beside it no longer makes it stutter. The pages and numbers are the same on every level.
-
-**When the map turns itself down** (only with **Auto**): it steps down **one level** only when the map itself was slow at **three moments at least 10 seconds apart**. If the computer is only busy with something else (a backup, an answer being written, a hidden window), nothing changes. The levels, one at a time:
-
-1. the full map, a little less sharp (only on a sharp screen);
-2. **Light**: no glow;
-3. a still drawing.
-
-A grey line under the map says so (*Running lighter on this computer*) and offers **Draw the full map**, which brings the full map back at once and keeps it. After an hour, the next opening tries one level higher by itself. Running on battery is no reason of its own any more.
+With **Auto** the map steps down by itself when it stays slow: [how, and how it comes back](user-guide-reference.md#when-the-map-turns-itself-down).
 
 **Settings › General › Map beside Ask**, for this computer:
 
