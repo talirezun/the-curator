@@ -64,21 +64,20 @@ function historyMark(gitDir) {
 }
 
 /** The computer whose `current.md` or `previous.md` this is, when it lies in one of `folders`; else null. */
-export function pairComputerOf(p, folders, notMine = new Set()) {
+export function pairComputerOf(p, folders) {
   const s = String(p).split('/');
   if (!/^(?:current|previous)\.md$/.test(s[s.length - 1]) || s.some((x) => !x || x === '.' || x === '..')) return null;
   for (const f of folders) {
     const n = f.split('/').length;
-    if (!p.startsWith(f + '/') || s.length !== n + 3) continue;
     // Beside the domain's own work streams stand its projects: `<project>/<stream>/…` is one level deeper, never taken here.
-    if (notMine.has(s[n])) return null;
+    if (!p.startsWith(f + '/') || s.length !== n + 3) continue;
     return s[n + 1];
   }
   return null;
 }
 
 /** { state: 'off'|'ok'|'failed', texts: Map<computer + time, text> } */
-async function readBackupTexts(folders, notMine) {
+async function readBackupTexts(folders) {
   const texts = new Map();
   let ctx = null;
   try { ctx = await laneContext(); } catch { ctx = null; }
@@ -91,7 +90,7 @@ async function readBackupTexts(folders, notMine) {
     for (let i = 0; i + 1 < f.length; i++) {
       const m = /^\s*:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) \w/.exec(f[i]);
       if (!m) continue;
-      const computer = /^0+$/.test(m[1]) ? null : pairComputerOf(f[++i], folders, notMine);
+      const computer = /^0+$/.test(m[1]) ? null : pairComputerOf(f[++i], folders);
       if (computer && !want.has(m[1])) want.set(m[1], computer);
       if (want.size >= MAX_BACKUP_TEXTS) break;
     }
@@ -133,7 +132,7 @@ async function layoutOf(domain, project) {
 async function readProject(domain, project, layout) {
   const r = await ws.listProjectSaves(domain, { project, tailBytes: JOURNAL_BYTES });
   if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'io' };
-  const backup = await readBackupTexts(layout.folders, layout.notMine);
+  const backup = await readBackupTexts(layout.folders);
   const pairs = new Map(r.pairs.map((p) => [`${p.scope}/${p.machine}`, p]));
   const seen = new Set();
   const rows = [];

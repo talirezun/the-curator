@@ -218,7 +218,8 @@ section('§5b the week says more (v4.24.1)');
   const L = (h, m, o = {}) => ({ at: new Date(at(28, h, m)).toISOString(), headline: h + ':' + m, plan: null, ...o });
   const dayOf = [L(16, 0), L(12, 40), L(12, 20), L(12, 0), L(8, 10), L(8, 0)];   // newest first: a stretch of 2, one of 3, one of 1
   ok(WM.telling(dayOf, 3).map((s) => s.headline).join() === '16:0,12:40,8:10', '★ the day’s last, then the last before each pause', WM.telling(dayOf, 3).map((s) => s.headline));
-  ok(WM.telling(dayOf, 2).map((s) => s.headline).join() === '16:0,12:40', '★ …the longest stretch of work first');
+  const early = [L(16, 0), L(12, 0), L(8, 20), L(8, 10), L(8, 0)];
+  ok(WM.telling(dayOf, 2).map((s) => s.headline).join() === '16:0,12:40' && WM.telling(early, 2).map((s) => s.headline).join() === '16:0,8:20', '★ …the longest stretch of work first, not the latest', WM.telling(early, 2).map((s) => s.headline));
   ok(WM.telling(dayOf.map((s) => (s.headline === '8:0' ? { ...s, marks: [{ kind: 'blocked', ids: ['T-1'] }] } : s)), 2).map((s) => s.headline).join() === '16:0,8:0', '★ …and before those, where something happened to a task');
   const three = { range: 'week', days: more.days, day: more.day, rows: ['a', 'b', 'c', 'd'].map((x) => ({ domain: 'd', project: x, saves: 5, plans: 0, boxes: more.days.map((q) => ({ n: q === more.day ? 5 : 0, p: 0 })) })), list: { saves: ['a', 'b', 'c', 'd'].flatMap((x) => dayOf.map((s) => ({ ...s, domain: 'd', project: x, agent: 'Codex', computer: 'x' }))) } };
   ok(WM.dayStory(three).length === 4 && WM.dayStory(three).every((x) => x.rows.length === 1), 'several projects: each at least one');
