@@ -113,7 +113,7 @@ export function cutAt(text, q) {
 /** Agents and computers that still save the old way: one plain line each. [] when none does. */
 export function oldWayWords(d) {
   return arr(d.oldWay).map((a) => a + ' still saves the old way. Quit it and open it again, then its handoffs are kept in full too.')
-    .concat(arr(d.oldComputers).map((c) => c + ' has an older version of The Curator, which keeps only headlines. Update it there.'));
+    .concat(arr(d.oldComputers).map((c) => c + ' still saves the old way, which keeps only headlines. Update The Curator there; if it is up to date, quit its agent and open it again.'));
 }
 /** Beside "Show in Finder": what one may do there, true for the day on screen. */
 export function folderWords(d) {

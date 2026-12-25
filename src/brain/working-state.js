@@ -3373,8 +3373,10 @@ async function resolveDeletableScope(domain, project, scope) {
   let st;
   try { st = await lstat(abs); } catch { st = null; }
   // v4.24.1: the kept handoffs are the person's own files (Finder); only a scope somebody made under that name goes this way.
-  if (raw.toLowerCase() === HANDOFFS_DIRNAME && st && !(await holdsHandoffsOfItsOwn(abs))) {
-    return { ok: false, reason: 'not-a-scope', message: `"${raw}" is the folder of this project's kept handoffs, not a scope. Nothing was deleted. Delete its files in Finder or Explorer.` };
+  if (raw.toLowerCase() === HANDOFFS_DIRNAME && st) {
+    if (!(await holdsHandoffsOfItsOwn(abs))) return { ok: false, reason: 'not-a-scope', message: `"${raw}" is the folder of this project's kept handoffs, not a scope. Nothing was deleted. Delete its files in Finder or Explorer.` };
+    // An older version saved a scope of that name into it: moving it to the Trash would take every kept handoff along.
+    if (await keptDayFiles(domain, target.prefix)) return { ok: false, reason: 'not-a-scope', message: `"${raw}" also holds this project's kept handoffs, so it is not deleted here. Nothing was deleted. In Finder or Explorer, delete only the folders in it; the files there are the kept handoffs.` };
   }
   if (!st || !st.isDirectory()) {
     return {

@@ -24,7 +24,8 @@ const SEGMENT = '[a-z0-9][a-z0-9._-]*';
 const NAME_RE = new RegExp(`^(\\d{4}-\\d{2}-\\d{2})_([a-z0-9][a-z0-9.-]*)_(${SEGMENT})\\.md$`, 'i');
 const SEPARATOR_RE = /^<!-- handoff (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z) -->[ \t]*\r?$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const TITLE_RE = /^# Handoffs of \d{1,2} [A-Z][a-z]+ \d{4} · .*$/;
+// The dot also as its two bytes: a day file is merged byte by byte (sync-records.js).
+export const TITLE_RE = /^# Handoffs of \d{1,2} [A-Z][a-z]+ \d{4} (?:·|\u00c2\u00b7) .*$/;
 
 /** { day, agent, machine } of a day file's name, or null: anything else in the folder is a person's. */
 export function parseDayName(name) {
@@ -68,11 +69,13 @@ export function splitDay(text) {
 
 /** Every save of a day file, in its order: [{ at (ms), text }]. */
 export function savesOfDay(text) {
-  return splitDay(text).blocks.map((b) => {
+  const { pre, blocks } = splitDay(text);
+  return blocks.map((b) => {
     const lines = b.raw.replace(/\r\n/g, '\n').split('\n').slice(1);
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-    // Two processes that made the file in one moment: the second one's title can stand at the end of the first one's save.
-    if (lines.length && TITLE_RE.test(lines[lines.length - 1])) lines.pop();
+    // Two processes that made the file in one moment: the title can stand after the first save, and none before it. With a
+    // title in its place such a line is the handoff's own.
+    if (!pre.trim() && lines.length && TITLE_RE.test(lines[lines.length - 1])) lines.pop();
     return { at: b.at, text: lines.join('\n') + '\n' };
   });
 }
