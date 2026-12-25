@@ -17,6 +17,7 @@ import { markerShape } from '../../../shared/status.js';
 import { optionButton } from '../../setup/page.js';
 import { monogram, saveWho, savesOf } from '../model.js';
 import { dayStartOf, shortAt } from '../moments.js';
+import { counted } from '../day/model.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -135,9 +136,10 @@ export function overTimeModel(p0, o = {}) {
     const merged = g.filter((x) => x.done).map((x) => x.task.id);
     const key = own1.length ? 'pb' + lane.id + '-' + i : g.slice().reverse().map((x) => 't:' + x.task.id).join('+');
     if (own1.length) byKey.set(key, { key, lane: lane.id, saves: own1.map((x) => x.s) });
+    const hand = own1.filter((x) => x.s.kind !== 'spec').length;   // a save of the plan is no handoff
     const who = top.s ? saveWho(top.s) : top.who;
-    return { key, mono: top.done && !own1.length ? '' : monogram(top.s ? top.s.harnessId : top.hid, who), count: own1.length || g.filter((x) => !x.done).length, numbers, done: !own1.length && merged.length === g.length, latest: !!newest && own1.includes(newest),
-      title: lane.name + ' · ' + who + ', ' + c.label + ': ' + (own1.length ? fmtCount(own1.length) + (own1.length === 1 ? ' save' : ' saves') + ', the newest ' + shortAt(own1[0].at, now) + (str(own1[0].s.headline) ? ' “' + str(own1[0].s.headline) + '”' : '')
+    return { key, mono: top.done && !own1.length ? '' : monogram(top.s ? top.s.harnessId : top.hid, who), count: own1.length ? hand : g.filter((x) => !x.done).length, numbers, done: !own1.length && merged.length === g.length, latest: !!newest && own1.includes(newest),
+      title: lane.name + ' · ' + who + ', ' + c.label + ': ' + (own1.length ? counted(hand, own1.length - hand) + ', the newest ' + shortAt(own1[0].at, now) + (str(own1[0].s.headline) ? ' “' + str(own1[0].s.headline) + '”' : '')
         : g.map((x) => x.task.id + ' ' + x.task.title).join(', ')) + (merged.length ? '. Merged on GitHub: ' + merged.join(', ') : '') };
   };
   const drawn = lanes.map((l) => ({ ...l, cells: columns.map((c, i) => cellOf(l, c, i)) }));
@@ -145,7 +147,7 @@ export function overTimeModel(p0, o = {}) {
   const kept = p.tm ? drawn : drawn.filter((l) => l.cells.some(Boolean));
   if (!kept.length) return null;
   const asked = o.asked === undefined ? days : o.asked;
-  return { days, note: asked !== days ? 'No save in the last ' + asked + ' days, so this shows ' + (days === 'all' ? 'all of them' : days) + '.' : '', total: shown.filter((x) => x.s).length, partial: !!(r && r.partial === true), columns, lanes: kept, byKey };
+  return { days, note: asked !== days ? 'No handoff in the last ' + asked + ' days, so this shows ' + (days === 'all' ? 'all of them' : days) + '.' : '', total: shown.filter((x) => x.s && x.s.kind !== 'spec').length, plans: shown.filter((x) => x.s && x.s.kind === 'spec').length, partial: !!(r && r.partial === true), columns, lanes: kept, byKey };
 }
 
 const NAME = (t) => 'Handoffs' + (!t ? '' : t.days === 'all' ? '' : ', last ' + t.days + ' days');
@@ -155,11 +157,11 @@ const NAME = (t) => 'Handoffs' + (!t ? '' : t.days === 'all' ? '' : ', last ' + 
 export function overTimeHtml(m) {
   const t = m.model || null;
   const head = '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-over-time-h">' + esc(NAME(t)) + '</h2>' + infoTip({ id: 'prj-relay-info', key: 'projects.over-time' })
-    + (t ? '<span class="prj-sub">' + esc(t.note || (t.partial ? 'at least ' : '') + fmtCount(t.total) + (t.total === 1 ? ' save' : ' saves')) + '</span>' : '')
+    + (t ? '<span class="prj-sub">' + esc(t.note || (t.partial ? 'at least ' : '') + counted(t.total, t.plans)) + '</span>' : '')
     + '<span class="prj-eyebrow-aside">' + segmented({ id: 'prj-range', label: 'Time shown', items: RANGES, active: String(t ? t.days : m.days || 7) }) + '</span></div>';
-  if (!t) return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes is-empty"><p class="prj-sub">' + esc(m.error ? 'The saves could not be read.' : m.reading ? 'Reading the saves…' : m.away ? 'No save by the agents this project uses.' : 'No save yet.') + '</p>' + (m.footHtml ? '<p class="pp-foot">' + m.footHtml + '</p>' : '') + '</div></section>';
+  if (!t) return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes is-empty"><p class="prj-sub">' + esc(m.error ? 'The handoffs could not be read.' : m.reading ? 'Reading the handoffs…' : m.away ? 'No handoff by the agents this project uses.' : 'No handoff yet.') + '</p>' + (m.footHtml ? '<p class="pp-foot">' + m.footHtml + '</p>' : '') + '</div></section>';
   const cell = (c) => (!c ? '<span class="pp-cell"></span>' : '<span class="pp-cell">' + optionButton({ cls: 'pp-dot' + (c.latest ? ' is-latest' : '') + (c.done ? ' is-done' : ''), id: 'prj-save-' + c.key.replace(/[^A-Za-z0-9_-]/g, '-'), extra: ' data-save-key="' + esc(c.key) + '" title="' + esc(c.title) + '" aria-label="' + esc(c.title) + '"', inner: c.mono ? esc(c.mono) : markerShape('ready', 14) }) + '<small aria-hidden="true">' + (c.count ? fmtCount(c.count) : '') + (c.numbers.length ? '<b>' + esc(c.numbers[0] + (c.numbers.length > 1 ? ' +' + (c.numbers.length - 1) : '')) + '</b>' : '') + '</small></span>');
   return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes"><div class="pp-lane pp-lane-h" aria-hidden="true"><span></span>' + t.columns.map((c, i) => '<span' + (i === t.columns.length - 1 ? ' class="is-now"' : '') + '>' + esc(c.label) + '</span>').join('') + '</div>'
     + '<ul>' + t.lanes.map((l) => '<li class="pp-lane"><span class="pp-lane-n"><strong>' + esc(l.name) + '</strong><small>' + esc(l.sub) + '</small></span>' + l.cells.map(cell).join('') + '</li>').join('') + '</ul>'
-    + '<p class="pp-foot"><span class="prj-sub">The number is how many times that agent saved.</span>' + (m.footHtml || '') + '</p></div></section>';
+    + '<p class="pp-foot"><span class="prj-sub">Press a circle to read that day.</span>' + (m.footHtml || '') + '</p></div></section>';
 }

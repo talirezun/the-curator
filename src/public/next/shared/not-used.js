@@ -84,7 +84,7 @@ export const NOT_USED_WORDS = Object.freeze({
   lead: 'Not used in this project:',
   back: 'Use it again',
   done: (name) => name + ' is not used in this project now',
-  doneLines: Object.freeze(['Its handoffs stay under Every save. On your other computers after their next backup.']),
+  doneLines: Object.freeze(['Its handoffs stay under All handoffs. On your other computers after their next backup.']),
   again: (name) => name + ' is used in this project again',
   againLines: Object.freeze(['On your other computers after their next backup.']),
   savedAgain: (name, age) => name + ' saved in this project ' + age,

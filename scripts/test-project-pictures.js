@@ -72,10 +72,10 @@ section('§2 handoffs over time');
   ok(dots.length === cells(one).length && dots.every((x) => x.tagName === 'BUTTON' && /saves?, the newest/.test(x.getAttribute('aria-label')) && x.getAttribute('title')), 'every sign is a press that says what it is (' + dots.length + ')');
   ok(JSON.stringify(cells(OT.overTimeModel(null, { ...side, saves: { ok: true, saves } })).map((c) => c.key)) === JSON.stringify(cells(one).map((c) => c.key)), 'its name stays the same from paint to paint');
   const wide = OT.overTimeModel(null, { ...side, days: 30, asked: 7, saves: { ok: true, saves: [sv(60 * 24 * 9, 'Codex', 'codex', 'm')] } });
-  ok(wide.note === 'No save in the last 7 days, so this shows 30.' && wide.lanes.length === 1 && wide.columns.length === 7, '★ nothing in 7 days: 30, and the picture says so (never "No save yet" while there is one)', wide);
+  ok(wide.note === 'No handoff in the last 7 days, so this shows 30.' && wide.lanes.length === 1 && wide.columns.length === 7, '★ nothing in 7 days: 30, and the picture says so (never "No handoff yet" while there is one)', wide);
   const all = OT.columnsOf('all', NOW - 90 * 86400e3, NOW); const m30 = OT.columnsOf(30, NOW, NOW);
   ok([all, m30].every((l) => l.length === 7 && l.every((c, i) => c.to > c.from && (!i || c.from === l[i - 1].to)) && l[6].to > NOW && l[0].from <= NOW - 29 * 86400e3), 'the stretches follow each other without a gap, up to today', all.map((c) => c.label));
-  ok(/Reading the saves…/.test(words(OT.overTimeHtml({ reading: true }))) && /could not be read/.test(words(OT.overTimeHtml({ error: 'x' }))) && /No save yet/.test(words(OT.overTimeHtml({}))), 'still reading, not read and no save are three things');
+  ok(/Reading the handoffs…/.test(words(OT.overTimeHtml({ reading: true }))) && /could not be read/.test(words(OT.overTimeHtml({ error: 'x' }))) && /No handoff yet/.test(words(OT.overTimeHtml({}))), 'still reading, not read and no save are three things');
   ok(OT.overTimeModel(null, { ...side, saves: null }) === null && OT.overTimeModel(null, { ...side, saves: { ok: true, saves: [] } }) === null, 'no line without a save');
 }
 
@@ -123,7 +123,7 @@ const pageOf = (m, x) => PG.projectPage({ title: 'p', domain: 'work', project: '
   ok(!/\d computers/.test(PJ.computerLineHtml({ thisComputer: c.thisComputer, others: [] })) && PJ.computerLineHtml(null) === '', 'one computer: no number; not read: nothing');
 }
 {
-  for (const [tab, must] of [['now', ['The last handoff', 'Who can continue on this computer', 'Handoffs, last 7 days', 'How it travels', 'Earlier work (49)', 'Every save']], ['agents', ['Which agent can continue here', 'On this project, here', 'What they follow', 'Instruction files', 'Skills']], ['read', ['What an agent gets at its start', 'Brief', 'your standing instructions, 3 words', '≈ 7.6k', 'Only when needed', 'left for the work', 'Change window or budget…', 'Edit the brief']]]) {
+  for (const [tab, must] of [['now', ['The last handoff', 'Who can continue on this computer', 'Handoffs, last 7 days', 'How it travels', 'Earlier work (49)', 'All handoffs']], ['agents', ['Which agent can continue here', 'On this project, here', 'What they follow', 'Instruction files', 'Skills']], ['read', ['What an agent gets at its start', 'Brief', 'your standing instructions, 3 words', '≈ 7.6k', 'Only when needed', 'left for the work', 'Change window or budget…', 'Edit the brief']]]) {
     const h = pageOf({}, input({ tab })); const w = words(h);
     ok(must.every((x) => w.includes(x)) && !screenFaults(h).length && (h.match(/role="tab"/g) || []).length === 3 && new RegExp('id="prj-panel-' + tab + '"').test(h), '★ ' + tab + ': what stands there, and no two presses for one thing', { missing: must.filter((x) => !w.includes(x)), f: screenFaults(h) });
   }

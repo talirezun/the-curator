@@ -461,7 +461,7 @@ function goFromWork(act, target) {
   if (act === 'ask') navigate('chat');
   else if (act === 'add') navigate('ingest');
   else if (act === 'open') openProject(t);
-  // A line of the chosen day: the project at its last handoff, or at Every save on that day.
+  // A line of the chosen day: the project at its last handoff, or at that day's handoffs.
   else if (act === 'last' || act === 'saves') { requestProject(t.domain, t.project, { panel: act, day: t.day }); navigate('memory'); }
 }
 function openProject(t) { requestProject(t.domain || '', t.project || '', t.task ? { task: t.task } : undefined); navigate('memory'); }

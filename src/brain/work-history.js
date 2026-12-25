@@ -71,7 +71,7 @@ const dirsIn = async (abs) => {
 };
 
 /** The sizes and times of one project's state files: { fp, newest (ms), long: [pair whose journal is longer than the store reads] }. */
-async function lookAt(domain, prefix, scopes) {
+export async function lookAt(domain, prefix, scopes) {
   const parts = [];
   const long = [];
   let newest = 0;
@@ -152,7 +152,7 @@ async function readSaves(from) {
 }
 
 /** What names a save and says who works now: this computer's own files and its log of The Curator's use. No git. */
-async function readNames(projects, now) {
+export async function readNames(projects, now) {
   let sessions = [];
   try { sessions = sessionsFromUsage(await (await import('./mcp-usage.js')).readUsageLinesUnion()); } catch { sessions = []; }
   let installs = [];

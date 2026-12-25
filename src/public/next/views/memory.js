@@ -149,7 +149,7 @@ import { cachedCatalogue, loadCatalogue } from './harness-catalogue.js';
 // The page's words are decided in views/projects/model.js and drawn from the
 // shared kit in views/projects/page.js; this view gathers its state into them.
 import {
-  projectPage, agentsPanel, harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, everySaveDrawerBody,
+  projectPage, agentsPanel, harnessDrawerBody, instructionsDrawerBody, noteDrawerBody,
   saveDrawerBody, olderDrawerBody, COPY_INSTRUCTIONS,
 } from './projects/page.js';
 import {
@@ -160,9 +160,10 @@ import {
 } from './projects/model.js';
 import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, saveDrawerModel, olderHandoffsModel, olderLine,
-  everySaveSum, savesOf, saveWho, fullDate, savedNotedLine,
+  savesOf, saveWho, fullDate, savedNotedLine,
 } from './projects/model.js';
-import { LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE } from '../shared/words.js';
+import { LATEST_HANDOFF, EARLIER_WORK } from '../shared/words.js';
+import { openDayView, setDayPage } from './projects/day/door.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
 // view hands it the kit panel's slot and the shell's primitives; it owns its
 // fetches, drawers, re-read and selection (views/projects/read-wire.js).
@@ -1491,7 +1492,7 @@ export function requestProject(domain, project, opts) {
   pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p, ...(task ? { task } : {}), ...(held ? { held } : {}), ...(plan ? { plan } : {}) } : null;
   // v4.23.0: the tabs are gone; an address that names one lands where its content is.
   if (opts && (opts.tab === 'agents' || opts.tab === 'kit')) pendingNeedsFocus = { domain: d, project: p, panel: opts.tab };
-  // v4.24.0: a line of the chosen day on Pro's Home: the last handoff, or Every save reaching back to that day.
+  // v4.24.0: a line of the chosen day on Pro's Home: the last handoff, or all handoffs, at that day.
   if (opts && (opts.panel === 'last' || opts.panel === 'saves')) pendingNeedsFocus = { domain: d, project: p, panel: opts.panel, day: typeof opts.day === 'string' ? opts.day : '' };
   else if (opts && opts.task && opts.needs !== true && task) pendingNeedsFocus = { domain: d, project: p, task };
 }
@@ -2798,7 +2799,7 @@ const savesByKey = new Map();
 const lastSaves = new Map();
 const savesPairKey = () => [state.activeDomain, state.activeProject, prjDays()].join('\n');
 const SAVES_LIMIT = 500;
-/** The range Every save shows: the week, until another is pressed (this page's memory only). */
+/** The range the time line shows: the week, until another is pressed (this page's memory only). */
 const prjDays = () => (state.handoffDays === 30 || state.handoffDays === 'all' ? state.handoffDays : 7);
 function prjSavesKey(read) {
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
@@ -2824,7 +2825,8 @@ function maybeLoadSaves(token) {
     savesByKey.set(key, { loading: false, resp: got.resp || null, error: got.error || null });
     if (got.resp) lastSaves.set([d, p, days].join('\n'), got.resp);
     if (isCurrentMount(token) && state.activeDomain === d && state.activeProject === p) {
-      if (prjDrawerOpen && ['save', 'older', 'history', 'task'].includes(prjDrawerOpen.kind)) refreshPrjDrawer(token);
+      if (prjDrawerOpen && ['save', 'older', 'task'].includes(prjDrawerOpen.kind)) refreshPrjDrawer(token);
+      document.dispatchEvent(new CustomEvent('curator:day-page'));   // the day view's foot says how much earlier work there is
     }
   });
 }
@@ -2842,7 +2844,7 @@ function prjSavesError(read) {
 }
 /**
  * THE SAVES A PANEL CAN OPEN, by press key: a row of Earlier work ("o0-2") or of
- * Every save ("e17"). Rebuilt when one of those panels is drawn.
+ * a task's way ("e17"). Rebuilt when one of those panels is drawn.
  */
 let prjSaveIndex = new Map();
 function prjSavesOfKey(key) {
@@ -2873,6 +2875,8 @@ function prjOlder(resp) {
 
 /** ONE SAVE'S READ (CONTRACT §1.10), cached by its identity. */
 const oneSaveCache = new Map();
+/** The local day of a save. */
+const localDateOf = (at) => { const d = new Date(at); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const saveSig = (s) => [s.stream || '', s.machine || '', s.at || ''].join('\n');
 function maybeLoadOneSave(s, token) {
   if (!s || !state.activeDomain || !state.activeProject) return;
@@ -3565,7 +3569,11 @@ function prjWirePro(page, token) {
     const keys = String(dot.getAttribute('data-save-key') || '').split('+');
     // Another person's report, or a merge: the sign is a task, and the task opens.
     if (keys.every((k) => k.startsWith('t:'))) showPrjDrawer({ kind: 'task', key: keys[keys.length - 1].slice(2), back: dot.id || null }, token);
-    else showPrjDrawer({ kind: 'save', key: keys.join('+'), pick: 0, back: dot.id || null }, token);
+    else {
+      // v4.24.1: a circle is a day: its newest handoff, and the others beside it.
+      const l = prjSavesOfKey(keys.join('+')); const s = l.find((x) => x.kind !== 'spec') || l[0];
+      if (s) prjShowDays({ day: localDateOf(s.at), at: s.at, stream: s.stream, machine: s.machine, back: dot.id }, token);
+    }
   });
 }
 
@@ -3817,32 +3825,21 @@ function taskPress(act, b) {
 /** The press that deletes a handoff and its journal (the v3.75.0 act, typed confirm). */
 const DELETE_HANDOFF = 'Delete this handoff and its Save history…';
 
-/** EVERY SAVE: one row per save in the range, each opening it; the way to earlier work; where the files are. */
-function historyDrawer() {
-  const read = state.projectRead;
-  if (!read) return null;
-  maybeLoadSaves(myMountToken);
-  const resp = prjSavesResp(read);
-  const r = savesOf(resp);
-  const older = prjOlder(resp);
-  prjIndexSaves(resp, older);
-  const list = r ? r.saves.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : [];
-  const rows = list.map((s, i) => ({ key: 'e' + i, when: fullDate(s.at).replace(/(\w) (?=\w)/g, '$1\u00a0'), sort: Date.parse(s.at) || null, who: saveWho(s),
-    computer: prjIsHere(s.machine) ? (prjHereName() || 'this ' + thisMachine()) : prjMachineName(s.machine),
-    headline: s.headline || '', kept: s.kept, name: s.stream !== s.harnessId ? s.stream : '' }));
-  const days = prjDays();
-  const error = prjSavesError(read);
-  const domain = String(state.activeDomain || '');
-  return drawerContent({
-    kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: EVERY_SAVE,
-    infoHtml: kitInfoTip({ id: 'prj-dr-history-info', key: 'context.overview' }),
-    line: (days === 'all' ? 'All saves' : 'The last ' + days + ' days') + ' · newest first',
-    body: everySaveDrawerBody({ days, sum: resp ? everySaveSum(resp.totals, { pro: true, days }) : '', older: older.total ? { total: older.total, line: olderLine(older) } : null, rows,
-      words: !r ? (error ? 'The saves could not be read. ' + error : 'Reading the saves…') : r.partial ? 'At least: only the newest saves were read — there may be more.' : '',
-      path: domain ? domain + '/state/' + (state.activeProject === domain ? '' : state.activeProject + '/') : '' }),
-    returnFocusTo: 'prj-history-open',
-  });
+/** ALL HANDOFFS (v4.24.1): the day view, over this page. `o`: the handoff or the day to stand on, and the press (`back`). */
+function prjShowDays(o, token) {
+  maybeLoadSaves(token);   // how much earlier work there is, said at its foot
+  openDayView(state.activeDomain, state.activeProject, o || {});
 }
+/** What only this page can do with a handoff there. Null while another page is on screen. */
+setDayPage(() => {
+  const read = state && state.projectRead;
+  if (!read || !isCurrentMount(myMountToken) || !document.querySelector('.prj-page')) return null;
+  const readonly = !!read.readonly;
+  return { domain: state.activeDomain, project: state.activeProject, removeLabel: DELETE_HANDOFF, older: prjOlder(prjSavesResp(read)).total,
+    tasksAt: prjTasksResp() && !prjPanel().at ? prjGoTo : null,
+    remove: readonly || prjPanel().at ? null : (scope) => { openWorkStreamDelete(scope, myMountToken).catch((err) => reportAsyncMountFailure(myMountToken, err)); },
+    openOlder: (back) => showPrjDrawer({ kind: 'older', from: 'history', back }, myMountToken) };
+}, (d, p) => { requestProject(d, p); navigate('memory'); });
 
 /** v4.13.0 (m5, N-11) — ONE SAVE: what it is, who, where, when; the full
  *  text only when it is still the latest handoff of its stream. */
@@ -3908,7 +3905,7 @@ function prjDrawerBack(which, own) {
   return own || null;
 }
 
-/** A panel opened from another one (a harness from the list of them, a save from Every save) leads back to it. */
+/** A panel opened from another one (a harness from the list of them, a save of Earlier work) leads back to it. */
 const backBtn = (w) => (w && w.from ? [{ kind: 'secondary', label: 'Back', attrs: { 'data-prj-act': 'panel-back' } }] : []);
 
 /** The drawer content for a `which`. */
@@ -3917,7 +3914,6 @@ function prjDrawerContent(w) {
     : w.kind === 'agents' ? agentsDrawer()
     : w.kind === 'instructions' ? instructionsDrawer(w)
         : w.kind === 'note' ? noteDrawer(w)
-          : w.kind === 'history' ? historyDrawer()
             : w.kind === 'save' ? saveDrawer(w)
               : w.kind === 'older' ? olderDrawer(w)
                 : w.kind === 'task' ? taskDrawer(w.key, w.whole)
@@ -3933,6 +3929,9 @@ function prjDrawerSig(c) {
 
 /** Open (or repaint) a page drawer and bind its controls. */
 function showPrjDrawer(which, token) {
+  // v4.24.1: every list of handoffs, and one whose text this page does not hold (Backup's history may), is the day view.
+  if (which.kind === 'history') { prjShowDays({ back: which.back || 'prj-history-open' }, token); return; }
+  if (which.kind === 'save') { const s = prjSavesOfKey(which.key)[0]; if (s && s.kept !== 'full') { prjShowDays({ day: localDateOf(s.at), at: s.at, stream: s.stream, machine: s.machine, back: which.back }, token); return; } }
   // v4.19.0: a task somebody asks this person to take opens as that request.
   // Never at an earlier moment: there nothing can be accepted.
   if (which.kind === 'task' && which !== prjDrawerOpen && !prjPanel().at) { const t = teamPage.forTask(which.key); if (t) which = { ...which, ...t }; }
@@ -3965,14 +3964,6 @@ function showPrjDrawer(which, token) {
     if (!to) return;
     showPrjDrawer({ kind: 'task', key: to, back: prjDrawerOpen.back }, token);
     const again = [b.id, b.id === 'kit-drawer-next' ? 'kit-drawer-prev' : 'kit-drawer-next'].map((x) => document.getElementById(x)).find((x) => x && !x.disabled);
-    if (again) again.focus();
-  }));
-  // Every save's range: 7 days · 30 days · All; focus stays on the chip.
-  root.querySelectorAll('[data-kit-filter^="range-"]').forEach((b) => b.addEventListener('click', () => {
-    const id = b.getAttribute('data-kit-filter');
-    state.handoffDays = id === 'range-all' ? 'all' : Number(id.slice(6));
-    showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
-    const again = document.querySelector('#reader-root [data-kit-filter="' + id + '"]');
     if (again) again.focus();
   }));
   // v4.13.0 (m5): one of several saves → that save, in the same drawer.
@@ -5585,17 +5576,13 @@ function wireProjects(token) {
         // v4.24.0: on a big brain the saves (and the card) are read after this paint: the address waits for them, or
         // Home's "15 saves ›" ended at the top of the page. A later paint asks again; after ten seconds it is dropped.
         want.since = want.since || Date.now();
-        const there = want.panel === 'saves' ? !!prjDrawerContent({ kind: 'history' }) : want.panel === 'last' ? !!document.getElementById('prj-now-h') : true;
+        const there = want.panel === 'last' ? !!document.getElementById('prj-now-h') : true;
         if (!there && Date.now() - want.since < 10000) return;
         pendingNeedsFocus = null;
         if (prjPro() && (want.panel === 'agents' || want.panel === 'kit')) { prjTab(); state.prjTab.id = want.panel === 'agents' ? 'agents' : 'read'; render(token); }
         else if (want.panel === 'agents') showPrjDrawer({ kind: 'agents', back: 'prj-open-agents' }, token);
         else if (want.panel === 'last') { const h = document.getElementById('prj-now-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-now-h'); } }
-        else if (want.panel === 'saves') {
-          const back = (Date.now() - Date.parse(want.day + 'T00:00:00')) / 86400e3;
-          if (back > 7) state.handoffDays = back > 30 ? 'all' : 30;
-          showPrjDrawer({ kind: 'history', back: 'prj-history-open' }, token);
-        }
+        else if (want.panel === 'saves') prjShowDays({ day: want.day || undefined, back: 'prj-history-open' }, token);
         else { const h = document.getElementById('prj-know-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-know-h'); } }
         return;
       }
@@ -5681,7 +5668,7 @@ function wireProjects(token) {
     if (teamPage.press(act, b, e)) return;
     if (taskPress(act, b)) return;
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
-    if (act === 'history-open') { showPrjDrawer({ kind: 'history' }, token); return; }
+    if (act === 'history-open') { showPrjDrawer({ kind: 'history', back: b.id || null }, token); return; }
     if (act === 'documents-open') { prjOpenKit('documents', token); return; }
   });
 }

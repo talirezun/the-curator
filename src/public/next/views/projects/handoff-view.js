@@ -78,13 +78,14 @@ export function cutLong(body, max = LONG_PART) {
 }
 
 const prose = (html) => '<div class="kit-drawer-prose">' + html + '</div>';
-function partBody(body, md, key) {
+function cutBody(body, md, key) {
   const [a, rest] = cutLong(body);
   return prose(md(a)) + (rest ? renderFoldRows(renderFoldRow({ key: 'prj-part-' + key, label: 'Show the rest', bodyHtml: prose(md(rest)) })) : '');
 }
 
 /** The cards of a handoff's text, and the fold "For agents". */
-export function textCards(text, { md, forAgents } = {}) {
+export function textCards(text, { md, forAgents, uncut } = {}) {
+  const partBody = uncut === true ? (body) => prose(md(body)) : cutBody;   // `uncut`: the day view has the room for the whole text
   const list = handoffSections(text);
   const out = [];
   // Where it stands, next, watch for, questions, decided, then its own other parts, in that order.

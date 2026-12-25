@@ -583,7 +583,7 @@ export function nowNotices(f) {
   for (const s of (Array.isArray(o.sharedHandoffs) ? o.sharedHandoffs : []).slice(0, 3)) {
     out.push({ tone: 'error', title: 'Two agents are writing the same handoff.',
       line: (s.who ? s.who + ' have both' : 'They have both') + ' saved into ' + s.scope
-        + ', and a save overwrites. Give each agent its own handoff; Every save keeps both trails.' });
+        + ', and a save overwrites. Give each agent its own handoff; All handoffs keeps both trails.' });
   }
   if (o.elsewhere) {
     out.push({ tone: 'attention', title: o.elsewhere.machine + ' saved after this computer.',
@@ -2739,11 +2739,6 @@ export function dayLabel(at) {
   const d = new Date(t);
   return WD[d.getDay()] + ' ' + d.getDate() + ' ' + MO[d.getMonth()];
 }
-/** The ranges Pro offers (N-10): 7 d · 30 d · All. Simple is 7 days. */
-export const HANDOFF_RANGES = Object.freeze([
-  { days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 'all', label: 'All' },
-]);
-
 /**
  * ONE NAME PER SAVE (v4.19.1, F38): the server's `label`, the same on every
  * screen (shared/agent-name.js). A save the Claude app made is from its Code
@@ -2831,28 +2826,4 @@ export function olderHandoffsModel(resp, o = {}) {
 export function olderLine(m) {
   if (!m || !m.total) return '';
   return ['the latest handoff of earlier work · kept in full'].concat(m.groups.map((g) => g.who + ' ' + fmtCount(g.rows.length))).join(' · ');
-}
-
-/**
- * "Every save" total, for ONE window (audit m1). Pro keeps the arithmetic:
- * "9 saves in the last 7 days = 6 handoffs kept in full (…) + 3 replaced (headline only) · 2 computers".
- * Simple says the same counts as a sentence, no equation:
- * "9 saves in the last 7 days · 6 can be opened in full · 2 computers".
- *   o = { pro, days }   (days: 7 | 30 | 'all' — the window the timeline shows)
- */
-export function everySaveSum(totals, o = {}) {
-  const t = totals || {};
-  if (!Number.isInteger(t.saves)) return '';
-  const when = o.days === 'all' ? ' in all' : o.days === 30 ? ' in the last 30 days' : o.days === 7 || o.days === undefined ? ' in the last 7 days' : ' in the last ' + o.days + ' days';
-  const comp = Number.isInteger(t.computers) ? ' · ' + plural(t.computers, 'computer') : '';
-  if (o.pro === false) {
-    return plural(t.saves, 'save') + when + (Number.isInteger(t.kept) ? ' · ' + fmtCount(t.kept) + ' can be opened in full' : '') + comp;
-  }
-  const bits = [plural(t.saves, 'save') + when];
-  if (Number.isInteger(t.kept)) {
-    bits.push('= ' + plural(t.kept, 'handoff') + ' kept in full'
-      + (Number.isInteger(t.latest) && Number.isInteger(t.older) ? ' (' + fmtCount(t.latest) + ' latest + ' + fmtCount(t.older) + ' older)' : ''));
-    if (Number.isInteger(t.replaced)) bits.push('+ ' + fmtCount(t.replaced) + ' replaced (headline only)');
-  }
-  return bits.join(' ') + comp;
 }

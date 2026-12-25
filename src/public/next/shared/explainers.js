@@ -49,7 +49,7 @@ const E = {
     points: [
       { icon: 'layers', text: 'What needs you, the last handoff, and what agents know.' },
       { icon: 'pencil', text: 'You write **the brief** and choose the documents agents should know.' },
-      { icon: 'agent', text: 'Agent harnesses save handoffs as they work. **Every save** lists them.' },
+      { icon: 'agent', text: 'Agent harnesses save handoffs as they work. **All handoffs** has them, day by day.' },
     ],
     try: 'Press **Setup for this project**, then ask an agent to save where you are.',
     guide: { key: 'context.page', heading: 'Project context — what the screen shows' },
@@ -118,13 +118,13 @@ const E = {
   },
 
   'context.overview': {
-    label: 'About every save',
-    title: 'Every save',
+    label: 'About all handoffs',
+    title: 'All handoffs',
     lead: 'A save writes a computer’s latest handoff. The next agent continues from the newest handoff.',
     points: [
       { icon: 'agent', text: 'Each agent’s latest handoff keeps its full text; so does its predecessor.' },
-      { icon: 'clock', text: 'An older save keeps its headline, who, where and when.' },
-      { icon: 'search', text: 'Press a row to read it.' },
+      { icon: 'clock', text: 'An older one keeps its headline; its text may still be in your backup’s history: **from your backup**.' },
+      { icon: 'search', text: 'Press a day, then a handoff. Pink: its text is here.' },
     ],
     guide: { key: 'context.overview', heading: 'The picture at a glance' },
   },
@@ -762,11 +762,11 @@ const E = {
   'projects.over-time': {
     label: 'About handoffs over time',
     title: 'Handoffs over time',
-    lead: 'Every save of this project, one line per agent and computer. A task\u2019s number stands under its save.',
+    lead: 'Every handoff of this project, one line per agent and computer. A task\u2019s number stands under it.',
     points: [
-      { icon: 'agent', text: 'A circle is an agent\u2019s saves; the number under it counts them.' },
+      { icon: 'agent', text: 'A circle is an agent\u2019s handoffs; the number under it counts them.' },
       { icon: 'clock', text: 'The ringed one is the latest handoff.' },
-      { icon: 'search', text: 'Press a circle to read it.' },
+      { icon: 'search', text: 'Press a circle to read that day.' },
     ],
     guide: { key: 'context.overview', heading: 'The picture at a glance' },
   },
@@ -1001,7 +1001,7 @@ export const SCREEN_WORDS = [
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
   'Agent harnesses', 'Connect an agent harness', 'Another agent…', 'Fix in Setup', 'Custom agent harness',
   // Projects round 3 (P7-2): the tabs follow the questions.
-  'Next handoff', 'What they know at the start', 'Every save', 'Setup for this project',
+  'Next handoff', 'What they know at the start', 'All handoffs', 'From your backup', 'Setup for this project',
   'Context window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Add a source', 'Add', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge folder', 'MCP server',

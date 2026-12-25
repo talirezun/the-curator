@@ -38,7 +38,7 @@ export const LATEST_HANDOFF = 'Latest handoff';
 // a save REPLACED by a later save of the same stream (its headline kept). The
 // list of other streams' latest handoffs (each kept in full) is "Earlier work".
 export const EARLIER_WORK = 'Earlier work';
-export const EVERY_SAVE = 'Every save';
+export const ALL_HANDOFFS = 'All handoffs';
 export const SAVE = 'save';
 
 // Live words: ONE meaning each. "open now" = its connection to The Curator is

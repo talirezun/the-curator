@@ -10680,7 +10680,7 @@ function savesRoot(domain, opts) {
  *   { ok, project, domain,
  *     pairs: [{ scope, machine, currentAt, currentHeadline, currentBytes,
  *               currentHarness, previousAt }],
- *     saves: [{ at, scope, machine, harness, headline, bytes }],   // ms, newest first
+ *     saves: [{ at, scope, machine, harness, headline, bytes, model }],   // ms, newest first
  *     partial }   // a journal tail was cut, or pairs past SAVES_MAX_PAIRS
  * `opts.tailBytes`: how much of each journal's end is read (default SAVES_JOURNAL_TAIL_BYTES).
  */
@@ -10711,6 +10711,8 @@ export async function listProjectSaves(domain, opts = {}) {
         harness: typeof e.harness === 'string' ? e.harness.slice(0, MAX_META_CHARS) : null,
         headline: typeof e.headline === 'string' ? neutraliseProtocol(e.headline).slice(0, MAX_HEADLINE_CHARS) : null,
         bytes: Number.isInteger(e.bytes) && e.bytes >= 0 ? e.bytes : null,
+        // v4.24.1 — the model, in the agent's own word (not checked).
+        model: typeof e.model === 'string' && e.model.trim() ? neutraliseProtocol(e.model).trim().slice(0, MAX_META_CHARS) : null,
         // v4.18.0 — a Spec save (save_spec) in the orchestrator's own journal:
         // Save history shows Spec changes with no new file (§3.1).
         ...(e.kind === 'spec' ? { kind: 'spec', version: Number.isInteger(e.version) ? e.version : null } : {}),

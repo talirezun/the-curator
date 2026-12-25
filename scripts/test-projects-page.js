@@ -1783,7 +1783,6 @@ section('§20 v4.23.0 — promises of the three tabs, held on the one page and i
       nowOf({ last: { by: H, text: null, headline: H } }),
       P.agentsPanel(agentsModel(true, null, data)), D.drawerMarkup(harnessDrawerOf(true, data.tools[0].id, data)),
       P.instructionsDrawerBody({ files: [{ name: H, kind: 'needs-you', word: 'old', readers: [H], diff: { added: [{ text: H, after: H }], missing: [{ text: H, after: H }] } }], folder: { display: H } }),
-      P.everySaveDrawerBody({ sum: H, older: { total: 1, line: H }, rows: [{ key: 'e0', when: H, sort: 1, who: H, computer: H, headline: H, kept: 'full', name: H }] }),
       P.saveDrawerBody(M.saveDrawerModel(sv.saves[1], sv.saves, { ok: true, kept: 'headline', replacedBy: { at: iso(1), headline: H } }, { machineName: (x) => x })),
       P.olderDrawerBody(M.olderHandoffsModel(sv, { pro: true, machineName: (x) => x })),
     ].join('\n');

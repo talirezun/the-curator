@@ -14,7 +14,7 @@ import { linkButton } from '../../../shared/button.js';
 import { icon } from '../../../shared/icons.js';
 import { RENAME } from '../../../shared/verbs.js';
 import { fmtAgeSkew, fmtCount } from '../../../shared/format.js';
-import { EARLIER_WORK, EVERY_SAVE } from '../../../shared/words.js';
+import { EARLIER_WORK, ALL_HANDOFFS } from '../../../shared/words.js';
 import { errorHtml, notices, needsSections, needsOf, railHtml, tasksHtml, lastHandoffHtml, folderQuietHtml, flow } from '../page.js';
 import { isFinished } from '../tasks.js';
 import { NOT_USED_WORDS } from '../../../shared/not-used.js';
@@ -73,7 +73,7 @@ export const tabsOpts = (m, x) => ({ id: 'prj', label: 'This project', brain: 'a
 
 function nowTab(m, x, p) {
   const out = [];
-  const doors = (x.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(x.older) + ')', attrs: { 'data-kit-row-open': 'older', id: 'prj-older-open', 'aria-haspopup': 'dialog' } }) : '') + linkButton({ label: EVERY_SAVE, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } });
+  const doors = (x.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(x.older) + ')', attrs: { 'data-kit-row-open': 'older', id: 'prj-older-open', 'aria-haspopup': 'dialog' } }) : '') + linkButton({ label: ALL_HANDOFFS, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } });
   out.push(needsSections([], p.now, p.plan ? m.tasks : null), flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet));
   if (m.rail) out.push(railHtml(m.rail, (m.red || []).length > 0 || p.plan));
   if (p.plan) out.push(tasksHtml({ ...m, panel: { ...(m.panel || {}), draw: whoBuildsHtml } }));

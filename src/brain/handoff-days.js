@@ -1,0 +1,266 @@
+/**
+ * src/brain/handoff-days.js — v4.24.1: THE OLDER HANDOFFS OF ONE PROJECT, for a person to read (the day view).
+ *
+ * The journals name every save (working-state.js listProjectSaves); this file finds the TEXT of as many as it can, in
+ * this order, and says for each where it is from:
+ *   latest · previous   the two copies the store keeps beside the journal
+ *   backup              an earlier version of those two files in Backup's own history on this computer, and in what the
+ *                       fast lane sent and received (`refs/curator-lane-sent/*`, `refs/curator-lane/*`)
+ *   headline            nothing but the headline was kept
+ * A text belongs to a save when its own "Saved:" time and its computer are that save's; the name it was saved under is
+ * not asked (a project that took over an older one may have renamed it).
+ *
+ * WHAT IT COSTS. Nothing until a person opens the day view: two git processes that only read (sync.js laneGit: the one
+ * limiter), one reading at a time, kept while git and the files are as they were and at most 15 minutes unused. It
+ * writes nothing and asks GitHub nothing.
+ *
+ * FOR A PERSON'S SCREEN ONLY. Reachable from routes/, never from mcp/, the CLI, the phone's index or a team's branch
+ * (scripts/test-handoff-days.js holds that): an agent is given the latest handoff and nothing of this.
+ */
+import path from 'node:path';
+import { statSync, readdirSync } from 'node:fs';
+import * as ws from './working-state.js';
+import { laneGit, laneContext, savedTimeOf } from './sync.js';
+import { lookAt, readNames } from './work-history.js';
+import { loadLaneView } from './lane-read.js';
+import { formerNamesOf } from './project-names.js';
+import { getDomainsDir } from './config.js';
+import { localDateStamp } from './local-date.js';
+import { registerIdleCache } from './idle-caches.js';
+
+/** A year of one busy agent is about 6 MB of journal. */
+export const JOURNAL_BYTES = 16 * 1024 * 1024;
+/** At most this many texts of Backup's history, the newest first, and this much of them. */
+export const MAX_BACKUP_TEXTS = 3000;
+export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+export const SEARCH_MAX = 60;
+export const SEARCH_MIN_CHARS = 2;
+export const SEARCH_MAX_CHARS = 100;
+
+const cache = new Map();   // `<domain>/<project>` → { fp, value: Promise }
+const touch = registerIdleCache('handoff-days', { size: () => cache.size, clear: () => cache.clear() });
+/** TEST-ONLY */
+export function __resetHandoffDays() { cache.clear(); }
+
+const textKey = (machine, ms) => `${machine}\n${ms}`;
+const plain = (text) => ws.neutraliseProtocol(String(text || '')).slice(0, ws.MAX_STATE_BYTES);
+/** A handoff without its first lines (title, headline, who and when): the page says those itself. */
+export function bodyOf(text) {
+  return String(text || '').replace(/^\uFEFF?# Working state[^\n]*\r?\n+/, '').replace(/^>[^\n]*\r?\n+/, '').replace(/^_Machine:[^\n]*_\r?\n*/, '');
+}
+
+// ── Backup's history ─────────────────────────────────────────────────────
+
+const statKey = (p) => { try { const s = statSync(p); return `${s.size}.${s.mtimeMs}`; } catch { return '-'; } };
+/** What the history is made of: moves with every commit and every arrival of the fast lane. No process. */
+function historyMark(gitDir) {
+  const parts = ['HEAD', 'packed-refs', 'refs/heads/main'].map((f) => statKey(path.join(gitDir, f)));
+  for (const d of ['refs/curator-lane', 'refs/curator-lane-sent']) {
+    let names = [];
+    try { names = readdirSync(path.join(gitDir, d)).sort(); } catch { names = []; }
+    for (const n of names) parts.push(n + statKey(path.join(gitDir, d, n)));
+  }
+  return parts.join('|');
+}
+
+/** The computer whose `current.md` or `previous.md` this is, when it lies in one of `folders`; else null. */
+export function pairComputerOf(p, folders, notMine = new Set()) {
+  const s = String(p).split('/');
+  if (!/^(?:current|previous)\.md$/.test(s[s.length - 1]) || s.some((x) => !x || x === '.' || x === '..')) return null;
+  for (const f of folders) {
+    const n = f.split('/').length;
+    if (!p.startsWith(f + '/') || s.length !== n + 3) continue;
+    // Beside the domain's own work streams stand its projects: `<project>/<stream>/…` is one level deeper, never taken here.
+    if (notMine.has(s[n])) return null;
+    return s[n + 1];
+  }
+  return null;
+}
+
+/** { state: 'off'|'ok'|'failed', texts: Map<computer + time, text> } */
+async function readBackupTexts(folders, notMine) {
+  const texts = new Map();
+  let ctx = null;
+  try { ctx = await laneContext(); } catch { ctx = null; }
+  if (!ctx || !ctx.configured || !ctx.gitDir) return { state: 'off', texts };
+  try {
+    const { stdout } = await laneGit(['--literal-pathspecs', '--no-optional-locks', 'log', '--format=', '--raw', '-z', '--no-renames', '--no-abbrev',
+      'HEAD', '--glob=refs/curator-lane/*', '--glob=refs/curator-lane-sent/*', '--', ...folders]);
+    const want = new Map();   // blob → computer, the newest first
+    const f = String(stdout).split('\0');
+    for (let i = 0; i + 1 < f.length; i++) {
+      const m = /^\s*:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) \w/.exec(f[i]);
+      if (!m) continue;
+      const computer = /^0+$/.test(m[1]) ? null : pairComputerOf(f[++i], folders, notMine);
+      if (computer && !want.has(m[1])) want.set(m[1], computer);
+      if (want.size >= MAX_BACKUP_TEXTS) break;
+    }
+    if (!want.size) return { state: 'ok', texts };
+    const { stdout: out } = await laneGit(['cat-file', '--batch'], { raw: true, input: [...want.keys()].join('\n') + '\n' });
+    let bytes = 0;
+    for (let at = 0; at < out.length && bytes < MAX_BACKUP_BYTES;) {
+      const nl = out.indexOf(10, at);
+      if (nl < 0) break;
+      const [id, type, size] = out.toString('utf8', at, nl).split(' ');
+      if (type !== 'blob') { at = nl + 1; continue; }
+      const n = Number(size); const blob = out.subarray(nl + 1, nl + 1 + n);
+      at = nl + 1 + n + 1;
+      const ms = savedTimeOf(blob);
+      const k = ms === null ? '' : textKey(want.get(id), ms);
+      if (!k || texts.has(k)) continue;
+      const text = plain(blob.toString('utf8'));
+      bytes += text.length;
+      texts.set(k, text);
+    }
+    return { state: 'ok', texts };
+  } catch (err) {
+    console.error('[handoff-days] the backup’s history could not be read:', String((err && err.message) || err).slice(0, 200));
+    return { state: 'failed', texts: new Map() };
+  }
+}
+
+// ── One project ──────────────────────────────────────────────────────────
+
+async function layoutOf(domain, project) {
+  const own = project === domain;
+  let projects = [];
+  if (own) { const l = await ws.scanStateLayout(domain); projects = l.projects.map((p) => p.project); }
+  const former = own ? [] : await formerNamesOf(domain, project);
+  const base = `${domain}/state`;
+  return { own, folders: own ? [base] : [project, ...former].map((n) => `${base}/${n}`), notMine: new Set(projects) };
+}
+
+async function readProject(domain, project, layout) {
+  const r = await ws.listProjectSaves(domain, { project, tailBytes: JOURNAL_BYTES });
+  if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'io' };
+  const backup = await readBackupTexts(layout.folders, layout.notMine);
+  const pairs = new Map(r.pairs.map((p) => [`${p.scope}/${p.machine}`, p]));
+  const seen = new Set();
+  const rows = [];
+  const { agentOf, computerOf } = await readNames([{ saves: r.saves.map((s) => ({ ...s, on: s.savedOn || s.machine })) }], Date.now());
+  for (const s of r.saves) {
+    const key = `${s.scope}/${s.machine}/${s.at}/${s.kind || ''}`;
+    if (seen.has(key)) continue;   // a line that stands twice is one save
+    seen.add(key);
+    const p = pairs.get(`${s.scope}/${s.machine}`);
+    const plan = s.kind === 'spec' ? s.version || 0 : null;
+    const a = agentOf({ ...s, on: s.savedOn || s.machine }); const c = computerOf(s.savedOn || s.machine);
+    rows.push({
+      at: s.at, date: localDateStamp(new Date(s.at)), stream: s.scope, machine: s.machine,
+      agentId: a.id, agent: a.name, computer: c.name, computerKey: c.key, here: c.here,
+      model: s.model, headline: s.headline, plan, tasks: s.tasks || [],
+      from: plan !== null ? 'plan' : p && p.currentAt === s.at ? 'latest' : p && p.previousAt === s.at ? 'previous' : backup.texts.has(textKey(s.machine, s.at)) ? 'backup' : 'headline',
+    });
+  }
+  return { ok: true, rows, backup, partial: r.partial === true };
+}
+
+/** The saves of one project with where each text is, newest first. One reading at a time, kept while nothing changed. */
+async function projectRows(domain, project) {
+  touch();
+  const layout = await layoutOf(domain, project);
+  const root = layout.own ? ws.stateRoot(domain) : ws.resolveInsideState(domain, project);
+  const scopes = root ? (() => { try { return readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && ws.isSafeSegment(e.name) && !layout.notMine.has(e.name)).map((e) => e.name); } catch { return []; } })() : [];
+  const look = await lookAt(domain, layout.own ? '' : `${project}/`, scopes);
+  let ctx = null;
+  try { ctx = await laneContext(); } catch { ctx = null; }
+  let lane = null;
+  try { lane = await loadLaneView(); } catch { lane = null; }
+  const fp = [look.fp, ctx && ctx.configured ? historyMark(ctx.gitDir) : 'off', layout.folders.join(','), getDomainsDir()].join('\n');
+  const key = `${domain}/${project}`;
+  const had = cache.get(key);
+  if (had && had.fp === fp && had.lane === lane) return had.value;
+  const value = readProject(domain, project, layout);
+  cache.set(key, { fp, lane, value });
+  const v = await value.catch((err) => { if (cache.get(key) && cache.get(key).value === value) cache.delete(key); throw err; });
+  // What could not be read is asked again next time.
+  if ((!v.ok || v.backup.state === 'failed') && cache.get(key) && cache.get(key).value === value) cache.delete(key);
+  return v;
+}
+
+const iso = (ms) => new Date(ms).toISOString();
+/** A row as the page gets it. */
+const rowOut = (r, latest) => ({
+  at: iso(r.at), stream: r.stream, machine: r.machine, agentId: r.agentId, agent: r.agent, computer: r.computer, here: r.here,
+  model: r.model, headline: r.headline, plan: r.plan, from: r.from, ...(r.tasks.length ? { tasks: r.tasks } : {}), ...(r === latest ? { latest: true } : {}),
+});
+const newestOf = (rows) => rows.find((r) => r.plan === null) || null;
+const hasText = (r) => !['headline', 'plan'].includes(r.from);
+
+/**
+ * The days of a project and the saves of one of them. `o.day` 'YYYY-MM-DD' (none, or one without a save: the newest).
+ *   { ok, domain, project, day, today, days: [{ date, n: handoffs, text: of them with a text, plans }] (oldest first),
+ *     rows: [the day's saves, newest first], backup: 'off'|'ok'|'failed', partial }
+ */
+export async function handoffDays(domain, project, o = {}) {
+  const v = await projectRows(domain, project);
+  if (!v.ok) return v;
+  const by = new Map();
+  for (const r of v.rows) {
+    const d = by.get(r.date) || { date: r.date, n: 0, text: 0, plans: 0 };
+    if (r.plan !== null) d.plans++; else { d.n++; if (hasText(r)) d.text++; }
+    by.set(r.date, d);
+  }
+  const days = [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const latest = newestOf(v.rows);
+  const day = by.has(o.day) ? o.day : days.length ? days[days.length - 1].date : null;
+  return {
+    ok: true, domain, project, day, today: localDateStamp(new Date()), days,
+    rows: v.rows.filter((r) => r.date === day).map((r) => rowOut(r, latest)), total: v.rows.filter((r) => r.plan === null).length,
+    backup: v.backup.state, partial: v.partial,
+  };
+}
+
+const sameSave = (o) => (r) => r.stream === o.stream && r.machine === o.computer && r.at === Date.parse(o.at) && r.plan === null;
+
+/** One save's text: { ok, row, text: string|null, next: the row that replaced it|null }. */
+export async function handoffText(domain, project, o) {
+  const v = await projectRows(domain, project);
+  if (!v.ok) return v;
+  const latest = newestOf(v.rows);
+  const i = v.rows.findIndex(sameSave(o));
+  if (i < 0) return { ok: false, reason: 'save-not-found' };
+  const r = v.rows[i];
+  let text = null;
+  if (r.from === 'backup') text = v.backup.texts.get(textKey(r.machine, r.at)) || null;
+  else if (hasText(r)) {
+    const got = await ws.readHandoffAt(domain, { project, scope: r.stream, machine: r.machine, at: iso(r.at) });
+    if (got && got.ok && typeof got.text === 'string') text = got.text;
+  }
+  let next = null;
+  for (let k = i - 1; k >= 0 && !next; k--) { const x = v.rows[k]; if (x.stream === r.stream && x.machine === r.machine && x.plan === null) next = x; }
+  return { ok: true, row: rowOut(r, latest), text: text === null ? null : bodyOf(text), next: next ? rowOut(next, latest) : null };
+}
+
+const flat = (t) => t.replace(/\s+/g, ' ');
+/** The words around the first place `q` stands in a text: { before, hit, after } or null. */
+export function snippetOf(text, q) {
+  const t = flat(text); const i = t.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return null;
+  const from = Math.max(0, i - 34); const to = i + q.length + 46;
+  return { before: (from > 0 ? '…' : '') + t.slice(from, i), hit: t.slice(i, i + q.length), after: t.slice(i + q.length, to) + (to < t.length ? '…' : '') };
+}
+
+/** Every handoff of the project whose headline or text (where there is one) holds `q`. The newest SEARCH_MAX, and how many there are. */
+export async function searchHandoffs(domain, project, q) {
+  const v = await projectRows(domain, project);
+  if (!v.ok) return v;
+  const latest = newestOf(v.rows);
+  const want = flat(String(q)).trim().toLowerCase();
+  const hits = [];
+  let total = 0;
+  const days = new Set();
+  for (const r of v.rows) {
+    if (r.plan !== null) continue;
+    const inHead = flat(r.headline || '').toLowerCase().includes(want);
+    let snippet = null;
+    if (!inHead && hasText(r)) {
+      const text = r.from === 'backup' ? v.backup.texts.get(textKey(r.machine, r.at)) : ((await ws.readHandoffAt(domain, { project, scope: r.stream, machine: r.machine, at: iso(r.at) })) || {}).text;
+      snippet = text ? snippetOf(bodyOf(text), want) : null;
+    }
+    if (!inHead && !snippet) continue;
+    total++; days.add(r.date);
+    if (hits.length < SEARCH_MAX) hits.push({ ...rowOut(r, latest), ...(snippet ? { snippet } : {}) });
+  }
+  return { ok: true, q: String(q), total, days: days.size, rows: hits };
+}

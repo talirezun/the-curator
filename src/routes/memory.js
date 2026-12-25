@@ -217,6 +217,7 @@ import { saveScopeVerdict, readMarkerLine } from '../brain/setup-check.js';
 import { saveNames, saveNamesFrom } from '../brain/save-names.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
+import { sameSiteOnly } from './setup-connect.js';
 import path from 'path';
 import { statSync, readFileSync } from 'node:fs';
 import { getTrashDir } from '../brain/paths.js';
@@ -4691,6 +4692,38 @@ router.get('/:domain/:project/handoff', async (req, res) => {
     res.status(500).json({ ok: false, error: 'Could not read the save.' });
   }
 });
+
+// ═════════════════════════════════════════════════════════════════════════
+// v4.24.1: THE DAY VIEW, older handoffs for a person to read (brain/handoff-days.js).
+//   GET /:domain/:project/handoff-days?day=YYYY-MM-DD      the days, and one day's saves
+//   GET /:domain/:project/handoff-text?stream&computer&at  one save's text, where there is one
+//   GET /:domain/:project/handoff-search?q                 headlines and texts of the whole project
+// READ-ONLY, asked only by a press. A declared cross-site read is refused: the answers hold handoffs.
+// ═════════════════════════════════════════════════════════════════════════
+const badAsk = (res, reason, error) => res.status(400).json({ ok: false, reason, error });
+const dayRead = (fields, vet, read) => [sameSiteOnly, async (req, res) => {
+  try {
+    const q = req.query;
+    if (Object.keys(q).some((k) => !fields.includes(k) || typeof q[k] !== 'string')) return badAsk(res, 'unexpected_fields', 'This reading takes ' + fields.join(', ') + '.');
+    const no = vet(q);
+    if (no) return badAsk(res, ...no);
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return undefined;
+    const r = await read(await import('../brain/handoff-days.js'), gate.domain, gate.project, q);
+    if (r.ok) return res.json(r);
+    return r.reason === 'save-not-found' ? res.status(404).json({ ok: false, reason: 'save_not_found', error: 'No such handoff.' }) : badAsk(res, r.reason, 'The handoffs of this project could not be read.');
+  } catch (err) {
+    console.error('[memory handoff days]', err && err.message);
+    return res.status(500).json({ ok: false, reason: 'failed', error: 'The Curator could not read the handoffs just now.' });
+  }
+}];
+router.get('/:domain/:project/handoff-days', ...dayRead(['day'], (q) => (q.day !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(q.day) ? ['invalid_day', 'The day is written like 2026-12-22.'] : null),
+  (m, d, p, q) => m.handoffDays(d, p, { day: q.day })));
+router.get('/:domain/:project/handoff-text', ...dayRead(['stream', 'computer', 'at'], (q) => (!ws().isSafeSegment(q.stream) ? ['invalid_stream', 'That name is not usable.'] : !ws().isSafeSegment(q.computer) ? ['invalid_computer', 'That computer name is not usable.']
+  : !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(q.at || '') || !Number.isFinite(Date.parse(q.at)) ? ['invalid_at', 'at is the time of a save.'] : null),
+  (m, d, p, q) => m.handoffText(d, p, q)));
+router.get('/:domain/:project/handoff-search', ...dayRead(['q'], (q) => { const n = (q.q || '').trim().length; return n < 2 || n > 100 ? ['invalid_search', 'A search is 2 to 100 characters.'] : null; },
+  (m, d, p, q) => m.searchHandoffs(d, p, q.q.trim())));
 
 
 router.get('/:domain/:project', async (req, res) => {

@@ -80,6 +80,12 @@ async function claims(domain) {
 
 /** Is `name` a project somebody made (its folder holds a brief)? */
 const isMade = (domain, name) => isFile(resolveInsideState(domain, `${name}/${BRIEF_FILENAME}`) || '\0');
+/** The names this project had and nobody has since: what lies in Backup's history under them is this project's. */
+export async function formerNamesOf(domain, project) {
+  const out = [];
+  for (const [from, to] of await claims(domain)) if (to === project && !(await isMade(domain, from))) out.push(from);
+  return out;
+}
 
 /** The project that was called `name` in `domain` until it was renamed, or null. Only asked when no project has the name. */
 export async function currentNameOf(domain, name) {
