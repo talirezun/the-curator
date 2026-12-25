@@ -252,3 +252,4 @@
 .prj-agent-more { flex: none; margin-inline-start: auto; }
 .prj-notused { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: var(--space-5) 0 0; }
 .prj-notused-a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--text); }
+.prj-notused-said { margin-top: var(--space-5); }

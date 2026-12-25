@@ -83,9 +83,10 @@ export const NOT_USED_WORDS = Object.freeze({
   press: 'Not used in this project',
   lead: 'Not used in this project:',
   back: 'Use it again',
-  done: (name) => name + ' is not used in this project now',
+  // The project by name: the message may still stand when another project is open.
+  done: (name, project) => name + ' is not used in the project ' + project + ' now',
   doneLines: Object.freeze(['Its handoffs stay under Every save. On your other computers after their next backup.']),
-  again: (name) => name + ' is used in this project again',
+  again: (name, project) => name + ' is used in the project ' + project + ' again',
   againLines: Object.freeze(['On your other computers after their next backup.']),
   savedAgain: (name, age) => name + ' saved in this project ' + age,
   all: 'No agent of this project is shown: each is set to “Not used in this project”.',
