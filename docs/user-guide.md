@@ -2873,8 +2873,9 @@ Its **✕** closes it. The conversation narrows to one column, and the list fold
 ```
  ┌ rail ┬──── conversation ───────────┬─────────────────── the map ──────────────────────┐
  │      │ Koji and miso               │ Map · the answer's pages                         │
- │      │  [Save ▾]                   │ 50 pages read, 8 quoted · in ● Fermentation      │
- │      │ …answer with ① ② ③…         │        [Connect two pages] [Clear the map] ⤢ ✕   │
+ │      │  [Save ▾]                   │ Q2 · How does koji… ▾   Connect two pages  ⤢ ✕   │
+ │      │                             │ 50 pages read, 8 quoted · in ● Fermentation      │
+ │      │ …answer with ① ② ③…         │ [ Move │ Select │ Layers · Research │ − + │ … ]  │
  │      │ Cited pages · 8 quoted      │        ③──④     ①                                │
  │      │ ① Notes on Wild Miso        │       ②  ╲     ⑤ (dashed ring: stands alone)     │
  │      │ ⑤ Haloth Field Notes        │   ⑥───⑦                                          │
@@ -2897,9 +2898,9 @@ Behind an answer the rest of your brain **stays faintly lit**, with its links, i
 
 While an answer is written the map holds still. When it is finished it moves once, so that every quoted page fits. At most 12 quoted pages carry a title; the others show theirs when you point at them, and every one is a chip under the answer. Press a number to read the page.
 
-**Answers in this conversation**, in the map's head, lists your earlier answers; **Back to latest** returns to the newest.
+**The question is the title of the map.** From the second answer on, press it: it lists the answers in this conversation. Choose one and the map shows that answer; **Back to latest**, in the line below, returns to the newest.
 
-**Connect two pages** finds how two pages link. Pick both; a list says each step. If the path goes through two domains, it uses a page with the same name in both. This is free and worked out on this computer. Only **Ask about this link** costs something, and its price is on the button.
+**Connect two pages** finds how two pages link. A panel opens at the left: choose **From** and **To** (type a few words, the list narrows), and it says each step. Press a step to read its page. **✕**, **Esc** in the panel or the button again takes you back to the answer. If the path goes through two domains, it uses a page with the same name in both. This is free and worked out on this computer. Only **Ask about this link** costs something, and its price is on the button.
 
 **With no answer lit**, the map shows your whole brain: a dot for each page in its domain's colour, a faint line for each link.
 
@@ -2926,7 +2927,7 @@ Titles appear as you come closer. The line at the top (**Whole brain › Ferment
 
 Ask about exactly the pages you point at, instead of the whole domain.
 
-1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes. A loop around dots that are too small to pick says *Zoom in to pick pages here*, and what was selected before stays selected. The card beside it also offers the answer's pages, the pages read but not quoted, their links, and **Add pages…** by title. Selecting is free.
+1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes (Windows: **Ctrl+Z**). A loop around dots that are too small to pick says *Zoom in to pick pages here*, and what was selected before stays selected. The card at the right says how many are selected, and each of its rows adds pages, with the number at its end: *The answer's pages*, *Read, not quoted*, *Pages they link to*, and **Add pages…**, where you type a few words of the title. **↶** undoes, **Clear** empties. On a small window the card is one line; its arrow unfolds the rest. Selecting is free.
 2. **Read what will be sent.** The question box shows *18 pages from the map* with a suggested question that you can change, and one honest line: *All 18 read in full*, or *31 read in full · 2 in part · 87 by title only*. **Edit** lists the pages. Pages of another domain are named, not read.
 3. **Ask about 18 pages** is the one button that costs money, with its price. At most 200 pages at once.
 
@@ -2934,7 +2935,7 @@ The question reads only the pages you selected, so the answer may say that they 
 
 #### Layers
 
-**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so; **Back to Research** there brings you back (before v4.22.0 it wrongly read *Save to wiki*; it never saved anything).
+**Layers** (or **L**) chooses what the map marks. **Research** is the quiet default: the answer, its links and titles. **Everything** turns all marks on. Your own mix is called **Custom**, and the map's head says so: change any switch and it begins (pressing *Custom* before that changes nothing and says so); **Back to Research** there brings you back (before v4.22.0 it wrongly read *Save to wiki*; it never saved anything).
 
 | Layer | What it marks |
 |---|---|
@@ -2945,7 +2946,7 @@ The question reads only the pages you selected, so the answer may say that they 
 | **Most linked** · **Nothing links here** | the pages others link to most; pages with no link to them |
 | **Added recently** | this week or this month, from the date inside the page |
 
-Quoted pages and your selection are always shown. Your layers are remembered on this computer.
+Quoted pages and your selection are always shown. A number with the lasso sign selects exactly those pages. Your layers are remembered on this computer. In the large map the list of cited pages waits while **Layers** or **Connect** is open and comes back after it. **V**, **S**, **L** and **⌘Z** work while Layers is open.
 
 <a id="save-to-wiki-1"></a>
 **Keeping what you found.** **Save ▾** in Ask's head is the one place: while the map is open it also offers **Save this view** (the selection, the layers and the answer, kept with the conversation; at most 20). A saved page joins the map in a moment, marked *new*; its card offers **Open** and **Show on the map**.

@@ -27,6 +27,18 @@ When there is no map yet the button says why: *add a source first*, *after the f
 
 In Ask, **Show the map** stands at the head of **every** conversation again, in Simple and Pro: before the first question, while an answer runs, and after it. **Save ▾** comes in beside it and never takes its place. **Show on the map** under an answer is still there, for the map of that one answer.
 
+### The Map's own menus and buttons, tidied up
+
+Nothing is gone; everything has the look of the rest of the app and stands on a solid ground, so the map no longer shines through the words.
+
+1. **The question is the title.** From the second answer on, press it to choose another answer of the conversation.
+2. **One bar** under it: **Move**, **Select**, **Layers**, **− +**, and where you are. The chosen one lies on the same gliding plate as the tabs of the app.
+3. **Layers** opens under the bar. In the large map the list of cited pages used to lie over its switches; now one waits for the other. **L** opens and closes it, and **V**, **S** and **⌘Z** work while it is open.
+4. **Select** some pages: the card at the right has one row for each way to add more, with the number at its end. **Add pages…** and Connect's page lists have a search field: type a few words of the title.
+5. **Connect two pages** is one panel: **From**, **To**, and the way between them. **✕** takes you back to the answer.
+
+[Everything about the Map](user-guide.md#the-map-beside-ask-map).
+
 ### Put away an agent you do not use in one project
 
 1. Open the project. Press **Which agent can continue here ›** at the foot (with Pro on: the tab **Agents**).
