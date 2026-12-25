@@ -395,6 +395,8 @@ try {
       await load('dark', 'memory', { 'curator-next-setup-dock': dock });
       await until('the project page', () => !!document.querySelector('#prj-open-agents'), null, 30000).catch(() => null);
       if (await page.evaluate(() => !!document.querySelector('#prj-open-agents'))) {
+        // It stands at the page's foot: since v4.24.1's sentence about kept handoffs that is under a 900 px window's edge, so one scrolls to it.
+        await page.evaluate(() => document.querySelector('#prj-open-agents').scrollIntoView({ block: 'center' })); await delay(200);
         await pressAt('#prj-open-agents');
         await until('the panel', () => !!document.querySelector('#reader-root #prj-agents-reads'), null, 15000).catch(() => null);
         await delay(400);
