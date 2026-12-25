@@ -168,7 +168,7 @@ try {
   step('the day tells each project that saved', (await page.evaluate(() => document.querySelectorAll('.wk-story').length)) === new Set(api.list.saves.map((x) => x.domain + x.project)).size);
 
   // v4.24.1: the bars speak.
-  const barPoint = (off) => page.evaluate((o) => { const b = [...document.querySelectorAll('.wk-project [data-wk-bar]')].find((x) => { const r = x.getBoundingClientRect(); return [...x.closest('.wk-box').querySelectorAll('[data-wk-bar]')].every((q) => q === x || q.getBoundingClientRect().left > r.right + 24 || q.getBoundingClientRect().right < r.left - 1); }); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const box = b.closest('.wk-box').getBoundingClientRect(); return { x: Math.min(r.right + o, box.right - 1), y: r.top + r.height / 2, id: b.id, room: box.right - r.right }; }, off);
+  const barPoint = (off) => page.evaluate((o) => { const b = [...document.querySelectorAll('.wk-project [data-wk-bar]')].find((x) => { const r = x.getBoundingClientRect(); return x.closest('.wk-box').getBoundingClientRect().right - r.right > 9 && [...x.closest('.wk-box').querySelectorAll('[data-wk-bar]')].every((q) => q === x || q.getBoundingClientRect().left > r.right + 24 || q.getBoundingClientRect().right < r.left - 1); }); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const box = b.closest('.wk-box').getBoundingClientRect(); return { x: Math.min(r.right + o, box.right - 1), y: r.top + r.height / 2, id: b.id, room: box.right - r.right }; }, off);
   const near = await barPoint(8);
   if (near && near.room > 9) {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: near.x, y: near.y }); await delay(150);

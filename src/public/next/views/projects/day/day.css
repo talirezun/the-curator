@@ -58,7 +58,8 @@
 .hd-bare p { margin: 4px 0 8px; }
 .hd-whole-p { margin: 12px 0 0; }
 .hd-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
-.hd-del { margin-left: auto; }
+.hd-del { margin-left: auto; min-width: 0; max-width: 100%; }
+.hd-del .btn { max-width: 100%; height: auto; min-height: 32px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .hd-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-height: 46px; padding: 6px 20px; border-top: 1px solid var(--border); font: var(--type-caption); color: var(--text-2); }
 .hd-foot-l { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
 .hd-keys { display: flex; gap: 14px; color: var(--text-3); }

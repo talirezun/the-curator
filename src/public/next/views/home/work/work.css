@@ -64,7 +64,7 @@
 .wk-next { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text); overflow-wrap: anywhere; }
 .wk-next span { color: var(--text-3); }
 .wk-acts { display: flex; align-items: center; gap: var(--space-6); }
-.wk-name .wk-using { display: inline-flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); color: var(--text-2); white-space: nowrap; }
+.wk-name .wk-using { display: inline-flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); color: var(--text-2); flex-wrap: wrap; }
 
 .wk-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-8); margin: 0; padding: var(--space-5) var(--space-7); border-top: 1px solid var(--border-subtle); font-size: var(--text-sm); color: var(--text-3); }
 .wk-key-item { display: inline-flex; align-items: center; gap: var(--space-3); }
