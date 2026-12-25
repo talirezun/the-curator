@@ -52,6 +52,7 @@
 .wk-lt span, .wk-mk span { display: flex; justify-content: center; min-width: 0; }
 .wk-lt b, .wk-key b { font: 600 var(--text-2xs)/1 var(--font-mono); color: var(--text); }
 .wk-mk svg { flex: none; }
+.wk-lt b.is-out { visibility: hidden; }
 /* The shade says how many; a bar with a save of the plan alone has only its edge. */
 .wk-v1 { --wk-shade: 30%; }
 .wk-v2 { --wk-shade: 52%; }

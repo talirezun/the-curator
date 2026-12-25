@@ -31,10 +31,10 @@ export const LETTERS_GAP_PX = 2;
 export function fitLetters(host) {
   for (const line of host.querySelectorAll('.wk-boxes')) {
     const all = [...line.querySelectorAll('.wk-lt b')];
-    for (const b of all) b.style.visibility = '';
+    for (const b of all) b.classList.remove('is-out');
     const at = all.map((b) => b.getBoundingClientRect());
     let left = Infinity;
-    for (let i = all.length - 1; i >= 0; i--) { if (at[i].right > left - LETTERS_GAP_PX) all[i].style.visibility = 'hidden'; else left = at[i].left; }
+    for (let i = all.length - 1; i >= 0; i--) { if (at[i].right > left - LETTERS_GAP_PX) all[i].classList.add('is-out'); else left = at[i].left; }
   }
 }
 
