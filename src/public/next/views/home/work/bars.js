@@ -26,6 +26,18 @@ export function barAt(e) {
   return i < 0 ? null : l[i];
 }
 
+/** Letters that would lie on each other are left out, the newer kept (the bar's hover text says who). Run after every paint and resize. */
+export const LETTERS_GAP_PX = 2;
+export function fitLetters(host) {
+  for (const line of host.querySelectorAll('.wk-boxes')) {
+    const all = [...line.querySelectorAll('.wk-lt b')];
+    for (const b of all) b.style.visibility = '';
+    const at = all.map((b) => b.getBoundingClientRect());
+    let left = Infinity;
+    for (let i = all.length - 1; i >= 0; i--) { if (at[i].right > left - LETTERS_GAP_PX) all[i].style.visibility = 'hidden'; else left = at[i].left; }
+  }
+}
+
 /** What a bar says. b = model.js projectRow().boxes[].bars[]. */
 export function popHtml(b) {
   return '<b class="wk-pop-h">' + esc(b.title) + '</b>'
