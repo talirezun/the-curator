@@ -742,6 +742,7 @@ section('§9 LAYERS (CN-25) — Pro\'s chips leave the band; this computer keeps
   ok(store.get('curator-next-map-display-v1') === undefined || store.get('curator-next-map-display-v1') === null, 'and the old key is let go (mapped once, never again)');
   ok(w.stage.opts.layers && w.stage.opts.layers.on.links === 'all' && typeof w.stage.opts.onLayersChange === 'function' && typeof w.stage.opts.onSelectionChange === 'function',
     '★ the stage is mounted with this computer\'s layers and hears Ask through onLayersChange / onSelectionChange');
+  ok(w.stage.opts.domainLabel(D) === 'Early Computing' && w.stage.opts.domainLabel('gone') === 'gone', '★ v4.24.1: the stage can ask for a domain\'s name before its map is read (a kept selection was announced by its folder)', w.stage.opts.domainLabel(D));
   ok(!('askPrice' in w.stage.opts), '★ askPrice is retired (the card\'s Ask about this page is free, owner Q1)');
   await askOnce(w);
   await askOnce(w);

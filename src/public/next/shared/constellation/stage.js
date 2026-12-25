@@ -253,14 +253,22 @@ async function getJson(fetchFn, url, etag) {
 /** The maps that may take the page's tool keys (newest last); one answers. */
 const LIVE_STAGES = [];
 /** True when a key pressed at `t` is someone else's: typing in a field, or an
- *  open dialog, drawer, menu or listbox that keeps its own keys. */
-export function keysBelongElsewhere(t) {
+ *  open dialog, drawer, menu or listbox that keeps its own keys.
+ *  `own` (v4.24.1): the map's root. Its Layers panel (a dialog by role, not a
+ *  modal one) and the button that opened it are the map's own: with Layers
+ *  open, V, S, L and ⌘Z were dead everywhere but on the map itself. A field, a
+ *  list or a menu inside the panel still keeps its keys. */
+export function keysBelongElsewhere(t, own) {
   if (!t || typeof t.closest !== 'function') return false;
   if (t.isContentEditable) return true;
-  if (t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog')) return true;
+  if (t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"]')) return true;
+  const mine = (e) => !!own && !!e && own.contains(e);
+  const box = t.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog');
+  if (box && !mine(box)) return true;
   // an open modal elsewhere on the page (a drawer or confirm) owns the keys even when the focus fell to the body
   const doc = t.ownerDocument || document;
-  return !!doc.querySelector('dialog[open], [aria-modal="true"]:not([hidden]), [aria-haspopup][aria-expanded="true"]');
+  if (doc.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')) return true;
+  return [...doc.querySelectorAll('[aria-haspopup][aria-expanded="true"]')].some((e) => !(mine(e) && e.getAttribute('aria-haspopup') === 'dialog'));
 }
 export async function mountStage(el, o) {
   const opts = o || {};
@@ -2214,6 +2222,12 @@ export async function mountStage(el, o) {
     }
     return { set, away };
   }
+  /** A domain's name before the map has read its domains (a selection kept while the map was closed): the
+   *  host knows it; the folder's name is no name for a person to hear. */
+  function hostLabel(slug) {
+    let t = ''; try { t = typeof opts.domainLabel === 'function' ? opts.domainLabel(slug) : ''; } catch { t = ''; }
+    return typeof t === 'string' && t ? t : slug;
+  }
   /** [{ domain, label, count, hex }] in domain order (pages not on the map counted with their domain). */
   function byDomainOf() {
     const m = new Map();
@@ -2221,7 +2235,7 @@ export async function mountStage(el, o) {
     const out = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, count]) => ({ domain: D.domains[k].domain, label: D.domains[k].label, count, hex: D.domains[k].hex }));
     for (const r of sel.away.values()) {
       let e = out.find((x) => x.domain === r.domain);
-      if (!e) { const d = domainOf(r.domain); e = { domain: r.domain, label: d ? d.label : r.domain, count: 0, hex: d ? d.hex : '#A8A8BC' }; out.push(e); }
+      if (!e) { const d = domainOf(r.domain); e = { domain: r.domain, label: d ? d.label : hostLabel(r.domain), count: 0, hex: d ? d.hex : '#A8A8BC' }; out.push(e); }
       e.count++;
     }
     return out;
@@ -2612,8 +2626,16 @@ export async function mountStage(el, o) {
     const which = group.getAttribute('data-kit-segmented');
     if (which === 'cstview') { if (id === 'research') applyLayers(RESEARCH, true); else if (id === 'everything') applyLayers(EVERYTHING, true); }
     else if (which === 'cstlinks') applyLayers({ ...layers, links: id === 'all' ? 'all' : 'answer' }, true);
-    // ('custom' is where the switches put you, never a state of its own: its press does nothing)
     else if (which === 'cstrecent') applyLayers({ ...layers, recent: id === 'month' ? 'month' : 'week' }, true);
+  }, {
+    // "Custom" is the person's own mix, where the switches put you: with no mix yet there is nothing to go to.
+    // The mark stays where it is, and the line under the tabs says how a mix begins (until something else is pressed).
+    refuses: (id, btn, group) => {
+      if (group.getAttribute('data-kit-segmented') !== 'cstview' || id !== 'custom') return false;
+      const line = layersEl.querySelector('.cst-ly-tabline'); if (line) line.textContent = W.LAYER_STATE.customHint;
+      layersEl._html = ''; // the next drawing says the state again
+      return true;
+    },
   });
   layersEl.addEventListener('click', (e) => {
     // the panel's ✕: closed, focus back on the Layers button
@@ -3298,7 +3320,7 @@ export async function mountStage(el, o) {
     if (e.defaultPrevented || e.isComposing || pageKeysOwner() !== me) return;
     const t = e.target && e.target.nodeType === 1 ? e.target : document.body;
     if (t === space) return; // the map's own handler
-    if (keysBelongElsewhere(t)) return;
+    if (keysBelongElsewhere(t, root)) return;
     const k = e.key;
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (k === 'z' || k === 'Z')) { if (!undoSel()) return; }

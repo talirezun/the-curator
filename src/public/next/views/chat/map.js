@@ -58,7 +58,7 @@ import * as SM from './selection-model.js';
 import * as KM from './keep-model.js';
 import * as W from '../../shared/constellation/model.js';
 import * as L from '../../shared/constellation/layers.js';
-import { renderListboxHtml, mountListbox } from '../../shared/listbox.js';
+import { renderListboxHtml, mountListbox, isListboxOpen } from '../../shared/listbox.js';
 import { button, costText } from '../../shared/button.js';
 import { wireSegmented } from '../../shared/tabs.js';
 import {
@@ -792,6 +792,7 @@ export function createMapController(deps) {
         // CN-24/CN-25: the selection's changes and this computer's layers
         layers,
         onLayersChange: (next) => onLayersChange(next),
+        domainLabel: (slug) => domLabel(slug),
         onSelectionChange: (s2) => onSelectionChange(s2),
         onNewPlaced: (ref) => onNewPlaced(ref),
         // F23: what is not drawn yet; the stage's card or the band's one line says it, never both
@@ -1535,6 +1536,8 @@ export function createMapController(deps) {
   /** Esc leaves full screen — but never while the reader (or another overlay) is up: it closes first. */
   function onKey(e) {
     if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
+    // an open list takes this Esc itself, wherever its focus is (a search field stands outside the map)
+    if (isListboxOpen()) return;
     if (document.querySelector('.reader-scrim.open, .cur-drawer[open], dialog[open], [aria-modal="true"]')) return;
     // ONE RULE (m3): an ⓘ open in the map takes this Esc — the kit closes it
     // and gives focus back to its ⓘ; the panel, the selection and full screen

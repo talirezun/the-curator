@@ -363,6 +363,8 @@ export const LAYER_STATE = Object.freeze({
   research: 'Research',
   everything: 'Everything',
   custom: 'Custom',
+  /** "Custom" pressed while there is no mix of one's own (v4.24.1) */
+  customHint: 'Change a layer below: your own mix begins.',
   /** "Concepts only" */
   only: (kind) => typeWord(kind).name + ' only',
   /** Fix round R4: the head line's one-click way back when the layers are not Research ("· Custom · Back to Research") */

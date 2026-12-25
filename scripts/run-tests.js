@@ -584,6 +584,7 @@ const OFFLINE = [
   // ── end Constellation package A ──
   // ── Constellation (the Map beside Ask) package B — appended by builder B ──
   'test-constellation-tiers.js',  // T6: the ladder (software → Light; three slow moments, a busy computer left out; sharpness before Light; battery; up again after an hour) and the grey line exactly when lighter
+  'test-map-menus.js', // v4.24.1 (point 6): the Map's menus and buttons: whose keys they are, and every control, count, ⓘ and state of its inventory drawn by the real parts, Simple and Pro
   'test-constellation-overlay.js', // v4.22.0 (E1 finding 1): the words and lines over the map are kept and moved: a second pass over the same or fewer items adds no node, removes none, writes no unchanged value; an unused part loses its class; the measuring order in stage.js proven in e2e-constellation-small §frame
   'test-constellation-navigate.js', // CN-23 moving around the map, the pure rules: zoom toward the cursor keeps the pointed point's pixel (500 seeded perspective cameras, a dumb cross-check), damping and reduced motion, semantic zoom grows with the cloud on screen, nav titles never overlap (300 seeded scenes, brute force), neighbourhood, arrow keys, breadcrumb, the card never under the cursor, first line, words
   'test-constellation-labels.js', // T7: 200 seeded answers + the still drawing, zero label–label/badge/line/landmark intersections, a brute-force cross-check, badges never moved by later quotes
