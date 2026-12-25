@@ -390,12 +390,19 @@ state/[<project>/]handoffs/2026-12-24_claude-code_mac-862f5b.md
   machine share the file; never read, change, write). Then the writer looks whether the file at that path is still the
   one it wrote to, and appends once more when it was replaced or deleted meanwhile. A failure never fails the save; the
   journal line says `"kept": false`. A file ends at 8 MB.
+- **Whoever replaces a day file** (a synchroniser) looks once more afterwards: a save that went into the old file after it
+  was last read belongs into the new one, added by its time, unless it is there. The writer cannot see this by itself, since
+  its second look may come before the replacement.
 - **The person owns these files.** Reading, editing and deleting them is allowed at any time. A reader accepts any line
   ending, words before the first separator, a cut last save, and ignores every other file in the folder. A save whose
   line says `kept: true` and whose text is not there **was deleted**: a reader says so and never fetches it from
-  elsewhere.
+  elsewhere. This holds only where the journal line came the same way as the file; a line that came ahead of it (a fast
+  lane that carries headlines) means *not here yet*, also when an earlier version of that day's file is there.
 - **Merging two versions** (a synchronised tree): each save is one record, merged three ways; a deleted file is a file
-  without records. So a deleted save stays deleted, a save added since stays, and a file without a save goes.
+  without records. So a deleted save stays deleted, a save added since stays, and a file without a save goes. A save
+  changed on one side (a word blacked out) while the other side deleted it stays, in its changed form. What a person takes
+  out while a merge stands stopped counts like any other deletion.
+- **A file of such a name without one save, on any side,** is a person's own text: never merged by this rule, never removed.
 - **Never a handoff to continue from.** An agent is given `current.md`. The reference implementation shows this folder on
   a person's screen only: no MCP tool, no hook, no team branch, no phone index reads it.
 

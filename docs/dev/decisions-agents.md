@@ -99,7 +99,9 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   `keepHandoffs` is this computer's, and a settings file that cannot be read keeps nothing. **Nothing of it reaches an
   agent, the phone, the fast lane or a team** (`test-handoff-files.js` §8 searches a marker word). **The app deletes nothing
   there**: Show in Finder is the way. **After `kept: true` a text is never looked for in Backup's history**: a deleted one
-  would come back on the screen.
+  would come back on the screen. A headline the fast lane brought ahead of its text is "not here yet", also beside an earlier
+  file of that day. **A scope an older version saved as `handoffs`** stands in the same folder: deleting it is refused while
+  day files are there, since the Trash would take them along.
 - **The Handoffs reads** (`listProjectSaves`, `readHandoffAt`; `GET …/saves`,
   `GET …/handoff`) are read-only, every path through `resolveInsideState`; a
   save's full text is served only while kept (its pair's `current.md` stamp, or
