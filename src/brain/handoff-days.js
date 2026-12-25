@@ -225,7 +225,7 @@ async function readProject(domain, project, layout) {
       from: plan !== null ? 'plan' : p && p.currentAt === s.at ? 'latest' : p && p.previousAt === s.at ? 'previous' : s.kept === true ? whereOf(s) : textOfSave(backup.texts.get(textKey(s.machine, s.at)), { stream: s.scope, headline: s.headline }) ? 'backup' : 'headline',
     });
   }
-  return { ok: true, rows, backup, names, prefix, partial: r.partial === true };
+  return { ok: true, rows, backup, names, prefix, arrived, partial: r.partial === true };
 }
 
 /** The saves of one project with where each text is, newest first. One reading at a time, kept while nothing changed. */
@@ -259,8 +259,8 @@ const rowOut = (r, latest) => ({
 });
 const newestOf = (rows) => rows.find((r) => r.plan === null) || null;
 const hasText = (r) => !['headline', 'plan', 'deleted', 'coming'].includes(r.from);
-/** A file is there; is this save still in it? One a person cut out of it was deleted. */
-const seenIn = (v, open) => (r) => (r.from === 'kept' && keptText(r, v.names, open) === null ? { ...r, from: 'deleted' } : r);
+/** A file is there; is this save in it? One a person cut out of it was deleted; one whose headline came by the fast lane alone is not here yet. */
+const seenIn = (v, open) => (r) => (r.from === 'kept' && keptText(r, v.names, open) === null ? { ...r, from: v.arrived({ at: r.at, scope: r.stream, machine: r.machine }) ? 'deleted' : 'coming' } : r);
 
 /**
  * The days of a project and the saves of one of them. `o.day` 'YYYY-MM-DD' (none, or one without a save: the newest).

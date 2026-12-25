@@ -6,9 +6,9 @@ import { notice } from '../../shared/notice.js';
 import { segmented, wireSegmented } from '../../shared/tabs.js';
 
 export const KEEP_TITLE = 'Keep every handoff in full';
-/** s = { keep: true|false|null (the settings file cannot be read), loaded, error } */
+/** s = { keep: true|false|null (the settings file cannot be read), loaded, failed (the reading), error } */
 export function keepRowHtml(s) {
-  const words = !s.loaded ? 'Reading this computer’s setting…' : s.keep === null ? 'The settings file cannot be read, so nothing is kept.' : s.keep
+  const words = s.failed ? 'This computer’s setting could not be read. Open Settings again.' : !s.loaded ? 'Reading this computer’s setting…' : s.keep === null ? 'The settings file cannot be read, so nothing is kept.' : s.keep
     ? 'One file for each day and agent, in your knowledge folder and your backup' : 'An agent’s handoff replaces the one before it. What is kept already stays.';
   return '<div class="kit-set" data-stg-keep>' + row({ title: KEEP_TITLE, meta: words, wrapMeta: true,
     // Not known: no choice is drawn as chosen, so none is drawn.
@@ -32,5 +32,5 @@ export function wireKeepHandoffs(root) {
     busy = false; paint();
     const again = host.querySelector('[data-kit-seg="' + (keepState.keep ? 'on' : 'off') + '"]'); if (again) again.focus({ preventScroll: true });
   });
-  fetch('/api/config/keep-handoffs').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) return; Object.assign(keepState, { keep: typeof j.keep === 'boolean' ? j.keep : null, loaded: true }); paint(); });
+  fetch('/api/config/keep-handoffs').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { Object.assign(keepState, j ? { keep: typeof j.keep === 'boolean' ? j.keep : null, loaded: true, failed: false } : { failed: !keepState.loaded }); paint(); });
 }

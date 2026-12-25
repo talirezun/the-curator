@@ -8,6 +8,8 @@
  *   §4 a stopped merge, a save after the stop, the press that finishes it
  *   §5 a project renamed on one computer, saved into on the other under its old name; the Trash and back
  *   §6 six files ask first, in words; the rule itself: symmetric, nothing invented
+ *   §7 a save while git writes the files of a merge, also when the app stopped in it: in the file, once
+ *   §8 the domain's own days and a project's; a person's own notes named like a day; what was taken out after a stop
  */
 import { rm, readFile, writeFile, appendFile, readdir, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
@@ -238,6 +240,125 @@ try {
     ok('two different edits of one save: both stay', /edit A/.test(m(file([1]), title + S(1, 'edit A'), title + S(1, 'edit B'))) && /edit B/.test(m(file([1]), title + S(1, 'edit A'), title + S(1, 'edit B'))));
     eq('only a day file gets this rule', ['d/state/p/handoffs/2026-12-24_a_b.md', 'd/state/handoffs/2026-12-24_a_b.md', 'd/state/p/handoffs/notes.md', 'd/state/p/handoffs/2026-12-24_a_b.md.kept-x', 'd/wiki/handoffs/2026-12-24_a_b.md', 'd/state/p/q/handoffs/2026-12-24_a_b.md'].map(R.recordKind), ['handoffs', 'handoffs', null, null, null, null]);
   }
+  section('§7 a save while git writes the files');
+  /** Git writes `dom/aaa-slow.md` first and waits there: it has looked at every file and exchanged none of the later ones. */
+  async function slowMerge(A, B, during) {
+    const flag = path.join(W.ROOT, `flag-${Math.random().toString(16).slice(2)}`);
+    await writeFile(P(A, 'aaa-slow.md'), 'slow ' + flag); const a = await press(A); if (!a.ok) throw a.err;
+    await mkdir(path.join(B.gitDir, 'info'), { recursive: true }); await writeFile(path.join(B.gitDir, 'info/attributes'), 'dom/aaa-slow.md filter=slow\n');
+    git(B, 'config', 'filter.slow.smudge', `touch '${flag}.here'; n=0; while [ ! -f '${flag}.go' ] && [ $n -lt 400 ]; do sleep 0.05; n=$((n+1)); done; cat`);
+    const p = press(B); let there = false;
+    for (let i = 0; i < 600 && !(there = existsSync(flag + '.here')); i++) await W.sleep(20);
+    if (there) await during();
+    await writeFile(flag + '.go', ''); const r = await p;
+    return { there, r };
+  }
+  const isKept = async (m, who, project = 'lumina') => (await text(m, `state/${project}/one/${machineOf(m)}/journal.jsonl`)).split('\n').filter((l) => l.includes(`"${who}"`)).map((l) => JSON.parse(l).kept).join();
+  const held = (m) => existsSync(path.join(m.gitDir, 'curator-held'));
+  for (const noLinks of [false, true]) {
+    const { A, B, rel } = await shared(); const K = await import('../src/brain/handoff-files.js'); K.__setHandoffFilesForTest({ noLinks });
+    await writeFile(P(A, rel), (await text(A, rel)).replace(/B1 was here/g, 'XX was here'));
+    const { there, r } = await slowMerge(A, B, () => save('lumina', 'B3 during the merge')); K.__setHandoffFilesForTest();
+    const how = noLinks ? '(a disk without links) ' : '';
+    ok(`${how}(the save fell into the merge and says that it is kept)`, there && r.ok && (await isKept(B, 'B3 during the merge')) === 'true', [there, r.err && r.err.message]);
+    await settled(B, A);
+    eq(`★ ${how}its text is in the file, once, on both; the word blacked out stays out`, [(await heads(B, rel)).slice(-3), (await heads(A, rel)).slice(-3), /B1 was here/.test(await text(B, rel))], [['B1', 'B2', 'B3 during the merge'], ['B1', 'B2', 'B3 during the merge'], false]);
+    ok(`${how}nothing is left beside it`, !held(B) && (await files(B)).every((n) => F.parseDayName(n)), await files(B));
+  }
+  {
+    // Both computers changed it: the settle step joins the file after git, the save in between stays.
+    const { A, B, rel } = await shared();
+    await writeFile(P(A, rel), (await text(A, rel)).replace(/B1 was here/g, 'XX was here')); at(B); await save('lumina', 'B3 before');
+    const { there, r } = await slowMerge(A, B, () => save('lumina', 'B4 during')); await settled(B, A);
+    eq('★ changed on both, and a save during it: all there once', [there && r.ok, (await heads(B, rel)).slice(-4), await text(A, rel) === await text(B, rel), held(B)], [true, ['B1', 'B2', 'B3 before', 'B4 during'], true, false]);
+  }
+  {
+    // Nothing of the file is touched by the merge: no copy, no second look.
+    const { A, B, rel } = await shared();
+    const { r } = await slowMerge(A, B, () => save('lumina', 'B3 beside it')); await settled(B, A);
+    eq('a merge that leaves the file alone: there once', [r.ok, (await heads(A, rel)).slice(-1), held(B)], [true, ['B3 beside it'], false]);
+  }
+  for (const gone of [false, true]) {
+    // The app stopped after git had exchanged the file and before it looked again. (gone: git had only taken the old file away.)
+    const { A, B, rel } = await shared(); const K = await import('../src/brain/handoff-files.js');
+    at(B); const abs = P(B, rel); const before = await readFile(abs);
+    if (K.holdDays) await K.holdDays(B.gitDir, B.domains, [{ file: `dom/${rel}`, to: null }]);
+    await save('lumina', 'B3 and the app stopped');
+    await rm(abs); if (!gone) await writeFile(abs, before);
+    const r = await settled(B, A);
+    ok(`★ the app stopped in the middle${gone ? ', the file gone' : ''}: the next backup puts the text back`, r.ok && (await heads(B, rel) || []).filter((x) => x === 'B3 and the app stopped').length === 1 && (await heads(A, rel) || []).includes('B3 and the app stopped') && !held(B), [r.err && r.err.message, await heads(B, rel)]);
+    const once = await text(B, rel); await settled(B, A); ok('…once, also after the next ones', (await text(B, rel)) === once);
+  }
+
+  section('§8 the second audit');
+  for (const first of ['A', 'B']) {
+    // One agent, one day, in the domain's own project and then in atlas: two files of one name, that read alike.
+    const { A, B } = await world(); at(B); const own = `state/handoffs/${F.dayName(new Date().toISOString(), 'agent', machineOf(B))}`; const atlas = fileOf(B, 'atlas');
+    const body = 'The same long words of one day’s work. '.repeat(300);
+    const add = (o, project, h) => WS.saveWorkingState('dom', { ...(project ? { project } : {}), scope: 'one', headline: h, nowState: body, nextSteps: [h] });
+    await add({}, null, 'own 1'); let r = await settled(B, A); if (!r.ok) throw r.err;
+    await writeFile(P(A, own), (await text(A, own)).replace('own 1', 'own X'));   // a word taken out on A
+    at(B); await rm(P(B, own)); await W.sleep(15); await add({}, 'atlas', 'atlas 1');
+    r = await settled(...(first === 'A' ? [A, B] : [B, A]));
+    eq(`★ (${first} first) a text of the domain’s own project does not land in another project’s day`, [r.ok, await heads(A, atlas), await heads(B, atlas)], [true, ['atlas 1'], ['atlas 1']]);
+  }
+  for (const first of ['A', 'B']) {
+    // A person's own notes, named like a day file.
+    const { A, B } = await shared(); const n = `${dirOf('lumina')}/2026-01-05_meeting_notes.md`;
+    await writeFile(P(A, n), 'Notes\n\nline\n'); await settled(A, B);
+    await writeFile(P(A, n), 'Notes\n\nline of A\n'); await writeFile(P(B, n), 'Notes\n\nline of B, a longer one\n');
+    const r = await settled(...(first === 'A' ? [A, B] : [B, A])); const all = async (m) => (await Promise.all((await files(m)).filter((x) => x.includes('meeting')).map((x) => text(m, `${dirOf('lumina')}/${x}`)))).join('');
+    ok(`★ (${first} first) a person’s own notes changed on both: both texts are there, one beside the other`, r.ok && [await all(A), await all(B)].every((t) => /line of A/.test(t) && /line of B/.test(t)) && (await files(A)).filter((x) => /meeting.*kept-/.test(x)).length === 1, [r.err && r.err.message, await files(A), await all(A)]);
+  }
+  {
+    // The same notes at a first connect: never away.
+    const { B } = await shared(); const n = `${dirOf('lumina')}/2026-01-05_meeting_notes.md`; await writeFile(P(B, n), 'Notes there\n'); await press(B);
+    const remote = JSON.parse(await readFile(B.cfg, 'utf8')).repoUrl; await rm(B.gitDir, { recursive: true }); await rm(B.cfg); await writeFile(P(B, n), 'Notes here, longer\n');
+    at(B); let err = null; try { await sync.setup('file://' + remote, 't', 'merge'); } catch (e) { err = e; }
+    ok('★ at the first connect a person’s notes stay', !err && /Notes here/.test(await text(B, n) || ''), [err && err.message, await text(B, n)]);
+  }
+  {
+    // And where a former project name joins.
+    const { A } = await shared(); const N = await import('../src/brain/project-names.js'); at(A); await WS.renameProject('dom', 'lumina', 'aurora');
+    const n = '2026-01-05_meeting_notes.md'; await mkdir(P(A, dirOf('lumina')), { recursive: true }); await writeFile(P(A, `${dirOf('lumina')}/${n}`), 'Notes old\n'); await writeFile(P(A, `${dirOf('aurora')}/${n}`), 'Notes new, longer\n');
+    await N.settleFormerNames(); const l = (await files(A, 'aurora')).filter((x) => x.includes('meeting')); const t = (await Promise.all(l.map((x) => text(A, `${dirOf('aurora')}/${x}`)))).join('');
+    ok('★ notes of one name under a former project name: both stay', /Notes old/.test(t) && /Notes new/.test(t), [l, t]);
+  }
+  /** B's merge stops half-way: a file deleted on A and changed on B. */
+  async function stoppedOn(aDoes, bDoes = async () => {}) {
+    const { A, B, rel } = await shared(); await aDoes(A, rel); await press(A);
+    at(B); await save('lumina', 'B3'); await bDoes(B); git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'Auto-save before sync'); git(B, 'fetch', '-q', 'origin');
+    let stopped = false; try { git(B, 'merge', '--no-edit', '-X', 'theirs', 'origin/main'); } catch { stopped = true; }
+    ok('(git stops)', stopped && mergeHead(B)); at(B);
+    return { A, B, rel };
+  }
+  {
+    const { A, B, rel } = await stoppedOn((a, r) => rm(P(a, r)));
+    await rm(P(B, rel)); const r = await settled(B, A);
+    eq('★ deleted while a merge stood stopped: stays deleted, on both and on GitHub', [r.ok, await heads(A, rel), await heads(B, rel), inGit(A, 'origin/main', rel)], [true, null, null, null]);
+  }
+  {
+    const { A, B, rel } = await stoppedOn((a, r) => rm(P(a, r)));
+    await writeFile(P(B, rel), (await text(B, rel)).replace(/B3 was here/g, 'YY was here')); await save('lumina', 'B4 after the stop');
+    const r = await settled(B, A); const t = [await text(A, rel), await text(B, rel), show(A, 'origin/main', rel)];
+    ok('★ a word blacked out while a merge stood stopped stays out, on both and in the backup’s file; the save after it is there', r.ok && t.every((x) => /YY was here/.test(x) && !/B3 was here/.test(x) && /B4 after the stop/.test(x) && !/B1 was here/.test(x)), [r.err && r.err.message, await heads(A, rel), await heads(B, rel)]);
+  }
+  for (const [name, record] of [['', true], [' (an older git that wrote no record of the stop)', false]]) {
+    // The stop is on another file: git had joined the day file by itself. Where the two changes touch, git's join has dropped B3.
+    for (const touch of [false, true]) {
+      const { A, B, rel } = await stoppedOn(async (a, r) => {
+        const t = await text(a, r); const at2 = t.lastIndexOf('B2 was here');
+        await writeFile(P(a, r), touch ? t.slice(0, at2) + 'A2 was here' + t.slice(at2 + 11) : t.replace('B1 was here', 'A1 was here'));
+        await rm(P(a, 'wiki/entities/beta.md'));
+      }, (b) => writeFile(P(b, 'wiki/entities/beta.md'), 'changed here\n'));
+      if (!record) await rm(path.join(B.gitDir, 'AUTO_MERGE'), { force: true });
+      if (!touch && record) await writeFile(P(B, rel), (await text(B, rel)).replace(/B3 was here/g, 'YY was here'));
+      await save('lumina', 'B4 after the stop'); const r = await settled(B, A); const t = [await text(A, rel), await text(B, rel)];
+      const h = (await heads(A, rel) || []).slice(-4);
+      ok(`★ stopped on another file, ${touch ? 'the two changes touch: no save is lost' : 'a word taken out since stays out'}, the other computer’s change stays${name}`, r.ok && t[0] === t[1] && h.join() === 'B1,B2,B3,B4 after the stop' && (touch ? /A2 was here/ : /A1 was here/).test(t[0]) && (touch || !record || !/B3 was here/.test(t[0])), [r.err && r.err.message, h]);
+    }
+  }
+
 } catch (e) { W.fail(e); } finally { await W.close(); }
 const c = W.counts();
 console.log(`\ntest-handoff-merge: ${c.passed} passed, ${c.failed} failed`);

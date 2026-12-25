@@ -183,6 +183,8 @@ section('§5 the switch');
   writeFileSync(conf, '{ "keepHandoffs": fal', { mode: 0o600 });
   const u = await save('with settings nobody can read');
   ok(u.ok && journal().pop().kept === false && !existsSync(dir) && u.notes.some((n) => /settings file could not be read/.test(n)), '★ a settings file that cannot be read: not kept, and said', u.notes);
+  const says = (v) => { try { return cfg.setKeepHandoffs(v); } catch (e) { return e.code; } };
+  ok(says(true) === 'config_unreadable' && says(false) === 'config_unreadable' && readFileSync(conf, 'utf8') === '{ "keepHandoffs": fal', '★ and no choice is taken for made, on or off', [says(true), says(false)]);
   rmSync(conf); await save('and on');
   ok(journal().pop().kept === true, 'read at each save: no restart');
 }
@@ -226,6 +228,17 @@ section('§6 what keeps nothing');
   await WS.createProject(D, 'short', {});
   const r = await K.keepHandoff({ resolve: (rel) => WS.resolveInsideState(D, rel), prefix: 'gone-project/', name: path.basename(file()), title: { label: 'x', machine: ME }, savedAt: new Date().toISOString(), doc: 'x' });
   ok(r.kept === false && !existsSync(path.join(DOM, D, 'state', 'gone-project')), '★ a project that is gone is not made again', r);
+}
+
+section('§6b a scope an older version called "handoffs"');
+{
+  const q = 'olden'; await WS.createProject(D, q, {}); await save('kept one', { project: q });
+  const h = path.join(DOM, D, 'state', q, 'handoffs'); const day = path.join(h, path.basename(file())); const was = readFileSync(day, 'utf8');
+  mkdirSync(path.join(h, ME), { recursive: true }); writeFileSync(path.join(h, ME, 'current.md'), '# Working state — handoffs\n\n> an old one\n');
+  const p = await WS.previewWorkStreamDelete(D, q, 'handoffs'); const d = await WS.deleteWorkStream(D, q, 'handoffs', { confirm: 'handoffs' });
+  ok(p.ok === false && d.ok === false && d.reason === 'not-a-scope' && /kept handoffs/.test(d.message) && existsSync(day) && readFileSync(day, 'utf8') === was, '★ deleting it does not take the kept handoffs along', [p, d]);
+  rmSync(day, { force: true });
+  if (existsSync(h)) ok((await WS.deleteWorkStream(D, q, 'handoffs', { confirm: 'handoffs' })).ok && !existsSync(h), 'without a kept handoff in it, it goes to the Trash as before');
 }
 
 section('§7 the day view');
@@ -278,6 +291,17 @@ section('§7 the day view');
   H.__setLocalJournalForTest(() => ''); H.__resetHandoffDays();
   r = await rows(); H.__setLocalJournalForTest(null);
   ok(r['there, deleted'] === 'coming', '★ a headline only the fast lane has brought: its text comes with the next backup', r);
+  {
+    // The same with that computer's file of today here from its backup this morning: newer headlines came by the lane alone.
+    const today = path.join(dir, F.dayName(new Date().toISOString(), 'claude-code', other));
+    const e = (h, m) => JSON.parse(line(h, m, { kept: true })); const l = [e('early', 20), e('lane a', 4), e('lane b', 3), e('lane c', 2), e('lane d', 1)]; const J2 = path.join(od, 'journal.jsonl'); const was = readFileSync(J2, 'utf8');
+    writeFileSync(today, F.dayTitle(new Date().toISOString(), 'Claude Code', other) + F.daySave(l[0].at, '# W\n\n> early\n')); writeFileSync(J2, was + l.map((x) => JSON.stringify(x)).join('\n') + '\n');
+    H.__setLocalJournalForTest((d, rel) => (rel.includes(other) ? was + JSON.stringify(l[0]) + '\n' : readFileSync(path.join(DOM, d, 'state', rel), 'utf8'))); H.__resetHandoffDays();
+    r = await rows(); ok(r.early === 'kept' && ['lane a', 'lane b', 'lane c'].every((h) => r[h] === 'coming'), '★ and with an earlier file of that day here: “coming”, not “deleted”', r);
+    ok((await H.handoffText(D, P, { stream: 'claude-code', computer: other, at: l[1].at })).row.from === 'coming' && (await H.searchHandoffs(D, P, 'lane a')).rows[0].from === 'coming', '★ the same in its panel and in the search');
+    H.__setLocalJournalForTest(null); H.__resetHandoffDays(); r = await rows(); ok(r['lane a'] === 'deleted', 'once its headline came with a backup and the text did not: deleted', r);
+    unlinkSync(today); writeFileSync(J2, was); H.__resetHandoffDays();
+  }
   const M = await import('../src/public/next/views/projects/day/model.js');
   ok(M.fromWords({ from: 'deleted' }) === 'deleted from the folder' && M.fromWords({ from: 'kept' }) === '' && /comes with the next backup of Travel MacBook/.test(M.fromWords({ from: 'coming', computer: 'Travel MacBook' })), 'in words');
 }

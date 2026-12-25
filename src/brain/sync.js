@@ -8,7 +8,7 @@ import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { recordKind, mergeRecordFile, mergeHandoffFile } from './sync-records.js';
 import { dayFileOf, splitDay } from './handoff-format.js';
-import { rewriteDay } from './handoff-files.js';
+import { rewriteDay, holdDays, releaseDays } from './handoff-files.js';
 import { clearStaleLock, isFileLocked } from './write-registry.js';
 import { runSyncJob, SyncBusyError, getSyncJob, noteStep } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
@@ -1221,7 +1221,8 @@ async function undoRenameGuesses(renames, renamer, changer, changed, written, di
     // calls a rename is the other computer's real move: git's carry stands.
     const a = /^([^/]+)\/state\/([^/]+)\//.exec(from); const b = /^([^/]+)\/state\/([^/]+)\//.exec(to);
     if (!(a && b && a[1] === b[1] && a[2] !== b[2])) continue;
-    if (a[2] === 'handoffs' || b[2] === 'handoffs') continue;   // the domain's own day files (settleHandoffs)
+    // The domain's own day files: no project was ever renamed to or from it, so a move there is git's guess (settleHandoffs).
+    if (a[2] === 'handoffs' || b[2] === 'handoffs') { if (dayFileOf(from)) dayGuesses.push(from); continue; }
     if (wholeMove(a[1], a[2], b[2])) continue;
     try {
       const meta = JSON.parse((await showBlob(renamer, `${b[1]}/state/${b[2]}/project.json`, opts)).toString('utf8'));
@@ -1394,6 +1395,7 @@ export function keepFailedMessage(p) {
  */
 async function mergeKeepingUntracked(trees, remote, merge, { gitDir } = {}) {
   if (!trees || trees.baseCommit === remote) return { value: await merge(), kept: [] };
+  const git_ = merge; merge = () => holdingDays(trees, gitDir || currentGitDir(), git_);
   const root = getDomainsDir();
   const abs = (rel) => path.join(root, rel);
   const { base, remote: theirs, index } = trees;
@@ -1498,6 +1500,25 @@ async function mergeKeepingUntracked(trees, remote, merge, { gitDir } = {}) {
   }
   return { value, kept };
 }
+/**
+ * Run `merge` while this computer's own day files that it may exchange are held (handoff-files.js): a save an agent makes
+ * while git writes is added to the file git put there. Nothing is held when no such file is coming in.
+ */
+async function holdingDays({ base, remote, index }, gitDir, merge) {
+  let me = null;
+  try { me = machineId(); } catch { return merge(); }
+  const mine = (p) => { if (!p.includes('/handoffs/')) return null; const d = dayFileOf(p); return d && d.machine === me ? p.slice(p.lastIndexOf('/') + 1) : null; };
+  // By name: the project or the domain may be renamed on either side.
+  const names = new Set(); const added = [];
+  for (const [p, id] of remote) { const n = mine(p); if (n && base.get(p) !== id && index.get(p) !== id) { names.add(n); if (!base.has(p) && !index.has(p)) added.push([n, p]); } }
+  for (const p of base.keys()) { const n = mine(p); if (n && !remote.has(p)) names.add(n); }
+  if (!names.size) return merge();
+  const files = [...index.keys()].map((p) => [mine(p), p]).filter(([n]) => n && names.has(n));
+  const one = (l, n) => { const m = l.filter(([x]) => x === n); return m.length === 1 ? m[0][1] : null; };
+  const leaving = files.filter(([, p]) => !remote.has(p));
+  const held = await holdDays(gitDir, getDomainsDir(), files.map(([n, p]) => ({ file: p, to: one(leaving, n) === p ? one(added, n) : null })));
+  try { return await merge(); } finally { await releaseDays(gitDir, getDomainsDir(), held); }
+}
 function isSameFile(a, b) {
   try {
     const x = lstatSync(a, { bigint: true }); const y = lstatSync(b, { bigint: true });
@@ -1513,9 +1534,12 @@ function isSameFile(a, b) {
  *   · A file git moved keeps its pair only with its own name (a project or a domain that was renamed); `undone`: the
  *     moves the rename step has just found to be guesses.
  *   · A save made after a stopped merge, or while this runs, is in the file and in none of the sides: it stays.
+ *   · After a stopped merge the person's own work since counts too: `stood` is the tree git left at the stop, and what
+ *     was deleted, cut or blacked out between it and the commit is taken out of the answer as well.
+ *   · A file of such a name without a save on any side is a person's own notes: put into `notes`, for the general rule.
  * → the paths written (or removed). Costs nothing while no day file was changed on both sides or renamed.
  */
-async function settleHandoffs({ base, ours, mine, other, renT, renO, undone, baseAll, finished, opts }) {
+async function settleHandoffs({ base, ours, mine, other, renT, renO, undone, baseAll, finished, stood, taken, notes, opts }) {
   const day = (p) => dayFileOf(p) !== null;
   const nameOf = (p) => p.slice(p.lastIndexOf('/') + 1);
   const moves = [...renT].map(([from, to]) => ({ from, to, changer: mine, mover: other, too: renO.get(from) })).concat([...renO].map(([from, to]) => ({ from, to, changer: other, mover: mine, too: renT.get(from) }))).filter((m) => day(m.from) || day(m.to));
@@ -1547,15 +1571,21 @@ async function settleHandoffs({ base, ours, mine, other, renT, renO, undone, bas
     todo.push({ p, b, x, y, want, merge });
   }
   if (!todo.length) return [];
-  const blobs = await readBlobs(todo.flatMap((t) => [t.b, t.x, t.y, headId(t.p)]), opts);
+  let stoodIds = null;
+  if (finished && stood) { try { stoodIds = await blobChanges('', stood, opts); } catch { /* git no longer has it */ } }
+  const blobs = await readBlobs(todo.flatMap((t) => [t.b, t.x, t.y, headId(t.p), stoodIds && stoodIds.get(t.p)]), opts);
   const of = (id) => (id ? blobs.get(id) || null : null);
   const out = [];
   for (const t of todo) {
     const sides = [of(t.b), of(t.x), of(t.y)];
+    if (t.merge && !sides.some((s) => s && splitDay(s.toString('latin1')).blocks.length)) { notes.add(t.p); continue; }
     let want = t.merge ? mergeHandoffFile(...sides) : of(t.want);
     const committed = of(headId(t.p));
-    if (finished && committed) {
-      // Saved after the stop: of a time no side knows. (What git joined out of two texts of one save is nobody's.)
+    const was = (stoodIds && stoodIds.get(t.p)) || null;
+    if (stoodIds && (!was || of(was))) {
+      if (was !== headId(t.p) && !taken.has(t.p)) want = mergeHandoffFile(of(was), want, committed);
+    } else if (finished && committed) {
+      // An older git left no such tree. Saved after the stop: of a time no side knows. (What git joined out of two texts of one save is nobody's.)
       const known = new Set(sides.flatMap((s) => (s ? splitDay(s.toString('latin1')).blocks.map((b) => b.at) : [])));
       const d = splitDay(committed.toString('latin1'));
       const later = d.blocks.filter((b) => !known.has(b.at)).map((b) => b.raw).join('\n');
@@ -1603,7 +1633,9 @@ async function settleMerge(preMergeHead, opts = {}) {
     ];
   }
   // v4.24.1: the day files of kept handoffs have a rule of their own; the rest of this step does not see them.
-  const days = await settleHandoffs({ base, ours, mine, other, renT, renO, undone: dayGuesses, baseAll, finished: opts.finished === true, opts });
+  const notes = new Set();
+  const days = await settleHandoffs({ base, ours, mine, other, renT, renO, undone: dayGuesses, baseAll, finished: opts.finished === true, stood: _settleNotes.stood, taken: _settleNotes.taken || new Set(), notes, opts });
+  const kindOf = (p) => (notes.has(p) ? null : recordKind(p));
   written.push(...days);
   out.records.push(...days);
   // Both sides changed it, to two different texts (identical: nothing to
@@ -1617,7 +1649,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     for (const [from, to] of renT) if (mine.get(from) && other.get(to) && mine.get(from) !== other.get(to)) both.push({ p: to, op: from, tp: to, bp: from });
     for (const [from, to] of renO) if (other.get(from) && mine.get(to) && other.get(from) !== mine.get(to)) both.push({ p: to, op: to, tp: from, bp: from });
   }
-  const todo = both.filter((x) => !dayFileOf(x.p) && !dirty.has(x.p) && !written.includes(x.p) && (recordKind(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
+  const todo = both.filter((x) => (!dayFileOf(x.p) || notes.has(x.p)) && !dirty.has(x.p) && !written.includes(x.p) && (kindOf(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
   if (todo.length) {
     const headIds = await blobChanges(ours, 'HEAD', opts);
     const oursIds = todo.some((x) => !mine.has(x.p)) ? await blobChanges('', ours, opts) : mine;
@@ -1638,7 +1670,7 @@ async function settleMerge(preMergeHead, opts = {}) {
       // ordinary merge git's joined text is always neither side's.
       const third = opts.finished === true && cid !== oid && cid !== tid;
       const abs = path.join(getDomainsDir(), p);
-      const kind = recordKind(p);
+      const kind = kindOf(p);
       const pair = kind ? null : pairFileOf(p);
       const settings = CLOUD_SETTINGS_RE.test(p);
       if (kind || pair || settings) {
@@ -5197,6 +5229,8 @@ export function healedRefusal(err, healedBranch) {
 }
 async function runHealed(opts, core) {
   await assertSyncedFolderUnchanged();
+  // A Backup that was cut off while git exchanged files: what was saved meanwhile, before anything is staged.
+  await releaseDays(currentGitDir(), getDomainsDir());
   const heal = await healLegacyBranch(opts);
   if (heal && heal.refusal) throw heal.refusal;
   const healedBranch = heal && heal.healed ? heal.healed : null;
@@ -5927,7 +5961,7 @@ async function settleUnmerged(lines, { keepLaterWork = false } = {}) {
     if (twice.length && (code === 'AU' || code === 'UA') && !(keepLaterWork && await savedSinceStop(p))) {
       // git wrote ONE joined text, theirs preferred, under both new names: each
       // file gets its own computer's text back. (Not there under that name: another case.)
-      try { await git(['--literal-pathspecs', 'checkout', code === 'AU' ? 'HEAD' : 'MERGE_HEAD', '--', p]); continue; } catch { /* as git put it */ }
+      try { await git(['--literal-pathspecs', 'checkout', code === 'AU' ? 'HEAD' : 'MERGE_HEAD', '--', p]); (_settleNotes.taken ||= new Set()).add(p); continue; } catch { /* as git put it */ }
     }
     if ((code === 'AA' || code === 'UU') && keepLaterWork && await savedSinceStop(p)) {
       // AUDIT420-2 I1: a merge an earlier version left stopped, and a save
@@ -5936,6 +5970,7 @@ async function settleUnmerged(lines, { keepLaterWork = false } = {}) {
     } else if (code === 'AA' || code === 'UU') {
       // Theirs as git's preference had it; the settle step then keeps the
       // later save (pair) or both computers' records (record file).
+      (_settleNotes.taken ||= new Set()).add(p);
       try { await git(['--literal-pathspecs', 'checkout', '--theirs', '--', p]); } catch { await git(['--literal-pathspecs', 'checkout', '--ours', '--', p]); }
     } else if ((code === 'DU' || code === 'UD') && await keepBriefInRenamedProject(p, code === 'DU' ? 'HEAD' : 'MERGE_HEAD')) {
       continue;
@@ -6036,6 +6071,8 @@ function mergeRefusal(paths) {
  */
 async function settleStoppedMerge() {
   if (!mergeInProgress()) return false;
+  // What git had put into the folder when it stopped (git 2.32 and newer): what differs from it is the person's or an agent's since.
+  try { _settleNotes.stood = (await git(['rev-parse', '--verify', '-q', 'AUTO_MERGE'])).stdout.trim() || null; } catch { _settleNotes.stood = null; }
   const lines = await unmergedLines();
   if (lines.length && !lines.every(knownUnmerged)) {
     // Round three R2: a file of the stop written since (a handoff, a page) is

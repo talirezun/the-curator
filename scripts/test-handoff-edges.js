@@ -68,6 +68,27 @@ console.log('\n§2 once');
   ok(got.join() === '1,1,1,1', '★ one that did get in twice is one again after the next merge', got);
 }
 
+{
+  // A handoff may end in a line that reads like a day's title; the second title of two processes stands only in a file that has none at its start.
+  const like = 'the last line\n# Handoffs of 3 May 2026 · Claude · m-1\n';
+  ok(F.savesOfDay(TITLE + F.daySave('2026-12-24T01:00:00Z', like))[0].text === like, '★ a last line that reads like a title stays');
+  ok(F.savesOfDay(S(1, 'one') + TITLE)[0].text === 'one\n', 'the title of a second process does not');
+}
+
+{
+  // What Backup holds while git exchanges files: a file that moved meanwhile, a folder that cannot be written, a text changed since.
+  const root = path.join(TMP, 'held'); const gd = path.join(TMP, 'held-git'); mkdirSync(gd, { recursive: true });
+  const o = `d/state/old/handoffs/${NAME}`; const n = `d/state/new/handoffs/${NAME}`; const at = (r) => path.join(root, r);
+  const start = () => { rmSync(root, { recursive: true, force: true }); for (const r of [o, n]) mkdirSync(path.dirname(at(r)), { recursive: true }); writeFileSync(at(o), TITLE + S(1, 'one')); };
+  const late = () => writeFileSync(at(o), S(2, 'two'), { flag: 'a' });
+  start(); let held = await K.holdDays(gd, root, [{ file: o, to: n }]); late(); renameSync(at(o), at(o) + '.x'); rmSync(at(o) + '.x'); writeFileSync(at(n), TITLE + S(1, 'one'));
+  await K.releaseDays(gd, root, held); ok(texts(at(n)).join() === 'one,two' && !existsSync(at(o)), '★ a save during a merge that moves the file goes where the file went', [texts(at(n)), existsSync(at(o))]);
+  start(); held = await K.holdDays(gd, root, [{ file: o, to: null }]); late(); rmSync(at(o)); writeFileSync(at(o), TITLE + S(1, 'one') + S(2, 'a word ****'));
+  await K.releaseDays(gd, root, held); ok(texts(at(o)).join() === 'one,a word ****', '★ one that is there in other words is not added again', texts(at(o)));
+  start(); writeFileSync(path.join(TMP, 'no-folder'), ''); held = await K.holdDays(path.join(TMP, 'no-folder'), root, [{ file: o, to: null }, { file: 'd/state/x/handoffs/' + NAME, to: null }]).catch((e) => e); late();
+  ok(Array.isArray(held) && await K.releaseDays(path.join(TMP, 'no-folder'), root, held).then(() => true, () => false) && texts(at(o)).join() === 'one,two' && !existsSync(path.join(gd, 'curator-held')), 'nothing of it can stop a Backup, and nothing is left behind');
+}
+
 console.log('\n§3 what a person takes out in that moment stays out');
 {
   const file = path.join(TMP, 'x', NAME); mkdirSync(path.dirname(file), { recursive: true });

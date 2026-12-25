@@ -41,7 +41,7 @@ import {
   isSafeSegment, slugSegment, stateRoot, resolveInsideState, setFormerNames, saveFoundation,
   BRIEF_FILENAME, PROJECT_META_FILENAME, FOUNDATIONS_DIRNAME, JOURNAL_FILENAME, MAX_PROJECT_META_BYTES,
 } from './working-state.js';
-import { HANDOFFS_DIRNAME, parseDayName } from './handoff-format.js';
+import { HANDOFFS_DIRNAME, parseDayName, splitDay } from './handoff-format.js';
 import { rewriteDay } from './handoff-files.js';
 import { mergeHandoffFile } from './sync-records.js';
 import { getProjectRepos, setProjectRepo, getKnownProjectCopies } from './config.js';
@@ -294,6 +294,8 @@ async function joinFoundations(domain, from, to) {
   return joined;
 }
 
+/** Without one it is a person's own text under such a name: kept beside, never joined. */
+const holdsASave = async (f) => splitDay((await readFile(f)).toString('latin1')).blocks.length > 0;
 /** The day files of kept handoffs (v4.24.1): one the project lacks moves, two of one name become one with the saves of both. */
 async function joinDayFiles(domain, from, to) {
   const src = resolveInsideState(domain, `${from}/${HANDOFFS_DIRNAME}`);
@@ -307,7 +309,7 @@ async function joinDayFiles(domain, from, to) {
     const day = e.name.replace(/\.joining$/, ''); const name = parseDayName(day) ? day : e.name;
     const at = path.join(src, e.name); let into = path.join(dst, name);
     await mkdir(dst, { recursive: true });
-    if (parseDayName(name) && existsSync(into)) {
+    if (parseDayName(name) && existsSync(into) && (await holdsASave(at) || await holdsASave(into))) {
       // Set aside first: a save that is just being added to it finds it gone and is written again (handoff-files.js), so
       // nothing goes with the file that was not read.
       const aside = name === e.name ? `${at}.joining` : at;

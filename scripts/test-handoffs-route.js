@@ -199,6 +199,9 @@ section('§3b v4.24.1: keeping, and Show in Finder');
   ok(P.keepingHtml({ since: '25 December', said: true, oldWay: [] }) === '', 'said once');
   const S = await import('../src/public/next/views/settings/keep-handoffs.js'); const row = (x) => S.keepRowHtml({ error: '', ...x });
   ok(/Keep all/.test(row({ loaded: true, keep: true })) && !/Keep all|Latest only/.test(row({ loaded: true, keep: null })) && /nothing is kept/.test(row({ loaded: true, keep: null })), '★ settings that cannot be read: said, and no choice stands there as chosen');
+  ok(/could not be read/.test(row({ loaded: false, failed: true })) && !/Reading/.test(row({ loaded: false, failed: true })) && /Reading/.test(row({ loaded: false })), 'a reading that failed does not go on “reading”');
+  const DM = await import('../src/public/next/views/projects/day/model.js'); const w = DM.oldWayWords({ oldComputers: ['Mini'] }).join();
+  ok(/^Mini /.test(w) && /Update The Curator there/.test(w) && /quit its agent and open it again/.test(w) && !/has an older version/.test(w), 'of another computer nobody knows which of the two it is: both are said', w);
 }
 
 section('§4 v4.15.0 (audit 1): a Claude Code save made in the Claude app\'s Code tab is NAMED "Claude app" (v4.19.1, F38)');

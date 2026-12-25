@@ -1441,7 +1441,7 @@ export function setKeepHandoffs(enabled) {
     throw e;
   }
   const cfg = readRaw();
-  if (enabled) { if (!('keepHandoffs' in cfg)) return true; delete cfg.keepHandoffs; } else cfg.keepHandoffs = false;
+  if (enabled) { if (!('keepHandoffs' in cfg) && getKeepHandoffs() !== null) return true; delete cfg.keepHandoffs; } else cfg.keepHandoffs = false;
   writeRaw(cfg);
   return getKeepHandoffs();
 }
