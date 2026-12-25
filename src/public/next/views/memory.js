@@ -115,7 +115,7 @@ import { FOUNDATIONS_BUDGET_BYTES } from '../shared/foundations-init.js';
 // outcome sentence. A DOM-free module so its suite imports the real builders
 // (scripts/test-work-stream-delete.js); this file owns the state, the two
 // requests and the listeners.
-import { wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteOutcomeText } from './ws-delete.js';
+import { deleteAllPress, wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteOutcomeText } from './ws-delete.js';
 // v3.77.0 — step 5 "Setup": the words live in a DOM-free module (its suite
 // imports the real builders); this view owns the state, the request and the
 // listeners. See views/setup-step.js for the six-rules walk-through.
@@ -3853,7 +3853,7 @@ setDayPage(() => {
   const readonly = !!read.readonly;
   return { domain: state.activeDomain, project: state.activeProject, pro: prjPro(), removeLabel: DELETE_HANDOFF, older: prjOlder(prjSavesResp(read)).total,
     tasksAt: prjTasksResp() && !prjPanel().at ? prjGoTo : null,
-    remove: readonly || prjPanel().at ? null : (scope) => { openWorkStreamDelete(scope, myMountToken).catch((err) => reportAsyncMountFailure(myMountToken, err)); },
+    remove: readonly || prjPanel().at ? null : (scope, all) => { openWorkStreamDelete(scope, myMountToken, all).catch((err) => reportAsyncMountFailure(myMountToken, err)); },
     openOlder: (back) => showPrjDrawer({ kind: 'older', from: 'history', back }, myMountToken) };
 }, (d, p) => { requestProject(d, p); navigate('memory'); });
 
@@ -3878,13 +3878,14 @@ function saveDrawer(w) {
   const readonly = !!(read && read.readonly);
   const all = savesOf(prjSavesResp(read));
   const isLatest = !!all && s.kept === 'full' && !all.saves.some((x) => Date.parse(x.at) > Date.parse(s.at));
+  const wide = isLatest ? null : deleteAllPress(s.stream);
   return drawerContent({
     kicker: 'Agents’ brain · ' + (state.activeProject || '') + ' · a save', brain: 'agents',
     title: m.title,
     infoHtml: kitInfoTip({ id: 'prj-dr-save-info', key: 'context.memory' }),
     body: saveDrawerBody(m),
     footer: {
-      start: m.kept === 'full' && !readonly && s.stream && !prjPanel().at ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
+      start: m.kept === 'full' && !readonly && s.stream && !prjPanel().at ? [{ kind: 'destructive', label: wide ? wide.label : DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, ...(wide ? { 'data-ws-delete-all': '', ...wide.attrs } : { 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' }) } }] : [],
       end: backBtn(w).concat(isLatest ? [{ kind: 'primary', label: 'Continue…', attrs: { 'data-continue': state.activeDomain + '/' + state.activeProject } }]
         : [...(prjTasksResp() && !prjPanel().at ? [{ kind: 'secondary', label: 'See the tasks at that time', attrs: { 'data-prj-act': 'panel-at', 'data-at': s.at } }] : []), { kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }]),
     },
@@ -4019,7 +4020,7 @@ function showPrjDrawer(which, token) {
     const scope = b.getAttribute('data-ws-delete');
     if (!scope) return;
     closeReader();
-    openWorkStreamDelete(scope, token).catch((err) => reportAsyncMountFailure(token, err));
+    openWorkStreamDelete(scope, token, b.hasAttribute('data-ws-delete-all')).catch((err) => reportAsyncMountFailure(token, err));
   }));
   const steps = root.querySelector('[data-fold-key="prj-drawer-steps"]');
   if (steps) steps.addEventListener('toggle', () => { state.prjDrawerSteps = !!steps.open; });
@@ -5444,7 +5445,7 @@ function bindWorkStreamDelete(root, token) {
  * STAMPED: a preview that lands after the owner moved on (another project, or
  * another row's trash) is dropped rather than painted onto a different card.
  */
-async function openWorkStreamDelete(scope, token) {
+async function openWorkStreamDelete(scope, token, all = false) {
   const domain = state.activeDomain;
   const project = state.activeProject;
   if (!domain || !project || !scope) return;
@@ -5453,7 +5454,7 @@ async function openWorkStreamDelete(scope, token) {
   // Re-audit 2 item 3: the card names the notes and, from the preview, who
   // saved them; `thisWord` is the page's word for this computer.
   const del = {
-    domain, project, scope, preview: null, loading: true, loadError: null,
+    domain, project, scope, all: all === true, preview: null, loading: true, loadError: null,
     confirmText: '', busy: false, error: null,
     thisWord: typeof thisMachine === 'function' ? 'this ' + thisMachine() : 'this computer',
   };

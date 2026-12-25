@@ -5,7 +5,7 @@
 
 var pageHooks;   // `var`: the pages import each other in a circle
 var goProject;
-/** hooks() → { domain, project, tasksAt?(at), remove?(stream), removeLabel, older?: how many, openOlder?(back) } or null; `open(domain, project)` goes to a project. */
+/** hooks() → { domain, project, tasksAt?(at), remove?(stream, all: pressed under an older one), removeLabel (the latest one's), older?: how many, openOlder?(back) } or null; `open(domain, project)` goes to a project. */
 export function setDayPage(hooks, open) { pageHooks = hooks; if (open) goProject = open; }
 export function pageOf(domain, project) {
   let p = null;

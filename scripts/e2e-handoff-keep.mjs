@@ -123,6 +123,23 @@ try {
   await shot('keep-delete-info');
   await press('#hd-del-info-btn'); await delay(200);
 
+  // Where no button can open the folder (Linux), the sentence names it.
+  const asLinux = (on) => page.evaluate(async (l) => { const P = await import('/next/shared/platform.js'); P.setPlatform(l ? 'linux' : null); }, on);
+  const second = () => page.evaluate(() => { [...document.querySelectorAll('.hd-item')][1].setAttribute('data-e2e', 'older'); });
+  await asLinux(true); await second(); await press('[data-e2e="older"]'); await until('the older one', () => /The lighthouse page/.test(document.querySelector('.hd-line').textContent) && !!document.querySelector('#hd-delete')); await delay(300);
+  step('★ no button for the folder: the sentence names it', !(await page.evaluate(() => !!document.querySelector('#hd-reveal'))) && /Delete in the project’s folder “handoffs” what you no longer need/.test(await text('.hd-foot')), await text('.hd-foot'));
+  await shot('keep-foot-linux'); await asLinux(false);
+  // Under an older handoff the press takes every handoff of that name, and says so; so does the panel it opens.
+  step('★ an older handoff: its press says that all of that name go', /^Delete all handoffs saved under “claude-code”…$/.test((await text('#hd-delete')).trim()), await text('#hd-delete'));
+  await press('#hd-delete'); await until('the panel', () => !!document.querySelector('#mem-ws-del-title') && !!document.querySelector('.mem-wsdel-list')); await delay(500);
+  step('★ and the panel’s first line too', /^Delete all handoffs saved under “claude-code” in this project, not only the one you opened\?$/.test((await text('#mem-ws-del-title')).trim()), await text('#mem-ws-del-title'));
+  await shot('keep-delete-older'); await press('#mem-ws-del-no'); await until('no panel', () => !document.querySelector('.mem-wsdel-card'));
+  await press('#prj-history-open'); await day(); await until('the latest one', () => !!document.querySelector('#hd-continue')); await delay(300);
+  step('the latest one keeps its words', /^Delete this handoff and its Save history…$/.test((await text('#hd-delete')).trim()), await text('#hd-delete'));
+  await press('#hd-delete'); await until('the panel', () => !!document.querySelector('.mem-wsdel-list'));
+  step('and its panel', /^Delete the handoffs of “claude-code”\?$/.test((await text('#mem-ws-del-title')).trim()), await text('#mem-ws-del-title'));
+  await press('#mem-ws-del-no'); await until('no panel', () => !document.querySelector('.mem-wsdel-card')); await press('#prj-history-open'); await day(); await delay(300);
+
   const [file] = readdirSync(dir); rmSync(path.join(dir, file));
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await until('deleted', () => /deleted from the folder/.test((document.querySelector('.hd-list') || {}).innerText || ''));
@@ -131,11 +148,12 @@ try {
   step('★ deleted on disk: said by itself, the headline stays, the text is gone', !/is written down here/.test(await text('.hd-text')) && /The wall panel/.test(await text('.hd-text')), await text('.hd-text'));
   await shot('keep-deleted');
 
-  const settings = async () => { await page.navigate(origin + '/api/version'); await page.evaluate(() => { localStorage.setItem('curator-next-view', 'settings'); localStorage.setItem('curator-settings-tab-v1', 'general'); }); await page.navigate(origin); await until('the switch', () => /One file for each day|replaces the one before/.test((document.querySelector('#stg-keep') || {}).innerText || ''), null, 30000); };
+  const settings = async () => { await page.navigate(origin + '/api/version'); await page.evaluate(() => { localStorage.setItem('curator-next-view', 'settings'); localStorage.setItem('curator-settings-tab-v1', 'general'); }); await page.navigate(origin); await until('the switch', () => /One file for each day|two handoffs stay in full/.test((document.querySelector('#stg-keep') || {}).innerText || ''), null, 30000); };
   await settings();
   step('★ Settings › General: on from the start', await page.evaluate(() => /Keep all/.test((document.querySelector('#stg-keep [aria-pressed="true"], #stg-keep [aria-selected="true"], #stg-keep [aria-checked="true"], #stg-keep .is-active') || {}).textContent || '')), await page.evaluate(() => document.querySelector('#stg-keep').outerHTML));
   await shot('keep-settings');
   await press('#stg-keep [data-kit-seg="off"]'); await until('off', () => /What is kept already stays/.test(document.querySelector('#stg-keep').innerText));
+  await shot('keep-settings-off');
   step('★ off: written, every other setting stays', JSON.parse(readFileSync(conf, 'utf8')).keepHandoffs === false && JSON.parse(readFileSync(conf, 'utf8')).computerName === 'Studio Mac');
   save('Saved while it was off');
   step('★ …and the next save makes no file', readdirSync(dir).length === 0, readdirSync(dir));

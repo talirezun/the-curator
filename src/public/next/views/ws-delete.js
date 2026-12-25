@@ -46,6 +46,7 @@ import { formatAge } from '../shared/age.js';
 import { errorDetailHtml } from '../shared/net.js';
 // DOM-free too: the short computer names the rest of the page uses.
 import { shortMachineNames } from '../shared/machine-name.js';
+import { clipName } from '../shared/words.js';
 
 // A byte-for-byte copy of app.js's escapeHtml, for the reason
 // views/chat-list.js carries one: this module must import in plain Node.
@@ -57,6 +58,13 @@ function escapeHtml(s) {
 
 function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
+}
+
+/** The press under an OLDER handoff (v4.24.1): the same act takes every handoff of that name, so it says so. */
+export function deleteAllPress(scope) {
+  const n = clipName(scope);
+  const whole = 'Delete all handoffs saved under “' + n.full + '” in this project';
+  return { label: 'Delete all handoffs saved under “' + n.text + '”…', title: n.clipped ? whole : '', attrs: { 'aria-label': whole } };
 }
 
 /** One line: what deleting a work-stream's notes does (e2e M7). */
@@ -72,6 +80,7 @@ export const WS_DELETE_CONSEQUENCE = 'Its latest handoff and its Save history go
  * saved into it (`wsDeleteSavedBy`, from the delete preview).
  */
 export function wsDeleteQuestion(del) {
+  if (del && del.all) return 'Delete all handoffs saved under “' + String(del.scope || '') + '” in this project, not only the one you opened?';
   return 'Delete the handoffs of “' + String((del && del.scope) || '') + '”?';
 }
 

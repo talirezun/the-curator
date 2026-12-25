@@ -115,10 +115,10 @@ export function oldWayWords(d) {
   return arr(d.oldWay).map((a) => a + ' still saves the old way. Quit it and open it again, then its handoffs are kept in full too.')
     .concat(arr(d.oldComputers).map((c) => c + ' still saves the old way, which keeps only headlines. Update The Curator there; if it is up to date, quit its agent and open it again.'));
 }
-/** Beside "Show in Finder": what one may do there, true for the day on screen. */
-export function folderWords(d) {
+/** Beside "Show in Finder": what one may do there, true for the day on screen. `button`: that press is drawn (not on Linux). */
+export function folderWords(d, button = true) {
   const from = new Set(arr(d.rows).map((r) => r.from));
-  return from.has('kept') || !from.has('backup') ? 'Delete there what you no longer need. The headlines stay.' : 'These texts come from your backup’s history, not from this folder.';
+  return from.has('kept') || !from.has('backup') ? 'Delete ' + (button ? 'there' : 'in the project’s folder “handoffs”') + ' what you no longer need. The headlines stay.' : 'These texts come from your backup’s history, not from this folder.';
 }
 
 /** What the view cannot know, said over the list: '' when nothing. */

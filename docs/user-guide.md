@@ -1950,13 +1950,13 @@ Without [Backup](#15-backup-across-computers) there is no history to look in, so
 
 **What this does not delete:** the last handoff and the one before it, until later ones replace them; texts *from your backup*; and what a backup once sent, which stays in the history on GitHub. A password or key in it, blacked out or not: change it where it is used. **Update every computer first:** an older version that joins two versions of a day's file can bring back what you deleted or blacked out, or miss a new save.
 
-**At the foot of a handoff:** **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and **Delete this handoff and its Save history…**. *saved under …* stands there when it was saved under another name than its agent's. **Earlier work (N) ›** at the foot of the panel holds the latest handoff of earlier work, by agent harness.
+**At the foot of a handoff:** **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and the press that deletes ([below](#deleting-a-handoff)). *saved under …* stands there when the name is not its agent's. **Earlier work (N) ›** at the foot of the panel holds the latest handoff of earlier work, by agent harness.
 
 A handoff is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**. To see the work of **all** projects and agents over time, turn on [Pro](#7c-simple-and-pro).
 
 #### Deleting a handoff
 
-**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of a name's last two handoffs. It deletes **everything saved under that name**, of every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full) of their day; delete them in Finder.
+**Delete this handoff and its Save history…** is at the foot of the latest handoff; under an older one it reads **Delete all handoffs saved under “‹name›”…**. Both delete **everything saved under that name**, of every computer. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full) of their day; delete them in Finder.
 
 1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
 2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
@@ -2902,7 +2902,7 @@ Every conversation of every domain is in one list, newest first, under **Today**
 | A domain's page, beside **Ask ‹domain›**; Home (in the ask box; with Pro on, at the top) | **Map** | the whole map of that domain, large; nothing is asked |
 | A Shared Brain's page in Team's brain | **Map** | the whole map of your read-only copy of it |
 
-From the last two, **Back to Home** (*Your brain*, *Team's brain*) returns to the page you came from, and the conversation you had open is there again. A brain with no pages yet says why there is no map (*add a source first* · *after the first Combine* · *after Get updates*); with the map switched off the button reads **Map is off** and leads to its setting.
+From the last two, **Back to Home** (or the brain's name) returns to the page you came from, and the conversation you had open is there again. A brain with no pages yet says why there is no map (*add a source first* · *after the first Combine* · *after Get updates*); with the map switched off the button reads **Map is off** and leads to its setting.
 
 Its **✕** closes it. The conversation narrows to one column, and the list folds away while the map is open. **Full screen** fills the window; **Esc** leaves it. The app remembers on this computer whether you want the map open.
 
