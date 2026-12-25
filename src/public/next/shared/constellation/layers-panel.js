@@ -92,11 +92,12 @@ function switchHtml(o) {
     ' aria-label="' + esc(o.label) + '" data-cst-layer="' + esc(o.key) + '"><span class="cur-switch-knob"></span></button>';
 }
 
-/** A count that SELECTS: always this chip, whether its layer is on or off (MAP-10). Nothing counted: the chip is disabled. */
+/** A count that SELECTS: always the lasso and the number in the accent's ink (v4.24.1: no frame, the row stays calm), whether its
+ *  layer is on or off (MAP-10). Nothing counted: it is disabled. */
 function chip(key, n) {
   if (!Number.isInteger(n) || n < 0) return '';
   const say = W.chipLabel(n);
-  const b = button({ kind: 'secondary', size: 'sm', icon: 'lasso', label: fmtCount(n), disabled: n === 0,
+  const b = button({ kind: 'quiet', size: 'sm', icon: 'lasso', label: fmtCount(n), disabled: n === 0,
     attrs: { 'data-cst-act': 'layer-select', 'data-cst-layer-sel': key, 'aria-label': say } });
   return withTitle(b.replace('class="btn ', 'class="btn cst-ly-chip '), say);
 }
@@ -140,11 +141,11 @@ export function layersPanelHtml(o) {
   const tab = sw.key === 'only' ? 'custom' : sw.key;
   const P = W.LAYER_PANEL;
 
-  const tabs = segmented({ id: 'cstview', label: P.views, active: tab,
+  const tabs = segmented({ id: 'cstview', label: P.views, active: tab, plate: true,
     items: [{ id: 'research', label: W.LAYER_STATE.research }, { id: 'everything', label: W.LAYER_STATE.everything }, { id: 'custom', label: W.LAYER_STATE.custom }] });
   const recentOn = on.recent !== 'off';
   const rc = on.recent === 'month' ? c.recentMonth : c.recentWeek;
-  const linksSeg = segmented({ id: 'cstlinks', label: P.links, active: on.links,
+  const linksSeg = segmented({ id: 'cstlinks', label: P.links, active: on.links, plate: true,
     items: [{ id: 'answer', label: P.linksAnswer }, { id: 'all', label: P.linksAll }] });
 
   let body = '<div class="cst-ly-views" data-cst-row="views">' + tabs + '<p class="cst-ly-tabline" role="status">' + esc(sw.tabLine) + '</p></div>' +

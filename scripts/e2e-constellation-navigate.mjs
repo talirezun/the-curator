@@ -369,9 +369,9 @@ async function selectAndAsk(conn) {
     // one announcement per selection change: every non-empty text the live line takes
     await sp.evaluate(() => { window.__said = []; const l = document.querySelector('.cst-live'); new MutationObserver(() => { const t = l.textContent; if (t) window.__said.push(t); }).observe(l, { childList: true, characterData: true, subtree: true }); });
     const said = () => sp.evaluate(() => window.__said.splice(0));
-    const tb = () => sp.evaluate(() => ({ text: document.querySelector('.cst-tools').innerText.replace(/\s+/g, ' ').trim(), tool: window.__stage.tool, move: (document.querySelector('[data-kit-seg="move"]') || {}).getAttribute?.('aria-checked'), count: (document.querySelector('[data-cst-selcount]') || {}).textContent || null }));
+    const tb = () => sp.evaluate(() => ({ text: document.querySelector('.cst-tools').innerText.replace(/\s+/g, ' ').trim(), signs: [...document.querySelectorAll('.cst-tools [data-kit-btn="icon"]')].map((b) => b.getAttribute('aria-label')).join(), tool: window.__stage.tool, move: (document.querySelector('[data-kit-seg="move"]') || {}).getAttribute?.('aria-checked'), count: (document.querySelector('.cst-selbox:not([hidden]) .cst-sc-count') || {}).textContent || null, clear: !!document.querySelector('.cst-selbox:not([hidden]) [data-cst-act="sel-clear"]') }));
     const t0 = await tb();
-    step('★ the tool bar: Move · Select · Layers · − · +; Move is the tool when the map opens', t0.tool === 'move' && t0.move === 'true' && /Move/.test(t0.text) && /Select/.test(t0.text) && /Layers/.test(t0.text) && /−/.test(t0.text) && /\+/.test(t0.text), t0);
+    step('★ the tool bar: Move · Select · Layers · − · +; Move is the tool when the map opens', t0.tool === 'move' && t0.move === 'true' && /Move/.test(t0.text) && /Select/.test(t0.text) && /Layers/.test(t0.text) && t0.signs === 'Zoom out,Zoom in', t0);
     const picked = async () => (await S.dbg()).nav.picked;
     const quotedG = await sp.evaluate(() => [...document.querySelectorAll('.cst-badge')].map((b) => window.__stage.pageList().findIndex((r) => r.path === b._ref.path && r.domain === b._ref.domain)));
     /** A box around the numbered pages (page coords), its corners on the canvas itself. */
@@ -414,7 +414,9 @@ async function selectAndAsk(conn) {
         const textOn = (el) => { const bg = bgOf(el); return ratio(over(rgba(getComputedStyle(el).color), bg), bg); };
         const on = document.querySelector('.cst-tools [aria-checked="true"]'); const off = document.querySelector('.cst-tools [aria-checked="false"]');
         const btns = [...document.querySelectorAll('.cst-tools button:not([aria-checked])')].filter((b) => b.offsetParent && !b.disabled);
-        return { theme: document.documentElement.dataset.theme, pressedText: textOn(on), unpressedText: textOn(off), indicator: ratio(bgOf(on), bgOf(off)), buttons: btns.map((b) => [b.textContent.trim() || b.getAttribute('aria-label'), textOn(b)]) };
+        // v4.24.1 (owner's yes to the drawing): the pressed one stands on the app's plate, and it is the plate's LINE that stands out from the bar, ≥ 3:1
+        const line = over(rgba(getComputedStyle(on, '::before').borderTopColor), bgOf(off));
+        return { theme: document.documentElement.dataset.theme, pressedText: textOn(on), unpressedText: textOn(off), indicator: ratio(line, bgOf(off)), buttons: btns.map((b) => [b.textContent.trim() || b.getAttribute('aria-label'), textOn(b)]) };
       });
       const dark = await measure();
       await sp.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
@@ -423,7 +425,7 @@ async function selectAndAsk(conn) {
       await sp.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
       await delay(200);
       const good = (m) => m.pressedText >= 4.5 && m.unpressedText >= 4.5 && m.indicator >= 3 && m.buttons.length >= 3 && m.buttons.every((b) => b[1] >= 4.5);
-      step('★ the tool bar reads in the LIGHT theme: pressed ' + light.pressedText + ':1, unpressed ' + light.unpressedText + ':1, the pressed segment ' + light.indicator + ':1 against the other, every button ≥ 4.5:1', light.theme === 'light' && good(light), light);
+      step('★ the tool bar reads in the LIGHT theme: pressed ' + light.pressedText + ':1, unpressed ' + light.unpressedText + ':1, the line of the pressed one ' + light.indicator + ':1 against the bar, every button ≥ 4.5:1', light.theme === 'light' && good(light), light);
       step('★ the tool bar reads in the dark theme the same: pressed ' + dark.pressedText + ':1, unpressed ' + dark.unpressedText + ':1, indicator ' + dark.indicator + ':1', dark.theme === 'dark' && good(dark), dark);
     }
 
@@ -495,7 +497,7 @@ async function selectAndAsk(conn) {
     // the tool: a real press on Select
     await S.pressAt('[data-kit-seg="select"]');
     const t1 = await tb();
-    step('★ Select pressed: the tool is Select and the tool bar says "Nothing selected" (always said in Select)', t1.tool === 'select' && t1.count === 'Nothing selected', t1);
+    step('★ Select pressed: the tool is Select and the card says "Nothing selected" (always said in Select)', t1.tool === 'select' && t1.count === 'Nothing selected' && !/selected/.test(t1.text), t1);
 
     // T8b · a Select drag lassoes; the camera does not move; the live line while drawing
     const bx = await boxAround();
@@ -510,13 +512,15 @@ async function selectAndAsk(conn) {
     step('★ while drawing: the dashed loop and the live line "N pages · all in Fermentation · let go to select"', mid.shown && mid.path && mid.lasso && /\d+ pages? · all in Fermentation/.test(mid.text) && /let go to select/.test(mid.text), mid);
     const n1 = d8b.nav.picked.length;
     const t2 = await tb();
-    step('★ the tool bar says "' + n1 + ' selected" with Clear', t2.count === n1 + ' selected' && /Clear/.test(t2.text), t2);
+    step('★ the card, and only it, says "' + n1 + ' selected" with Clear', t2.count === n1 + ' selected' && t2.clear && !/selected|Clear/.test(t2.text), t2);
     const flags = await sp.evaluate((gs) => gs.every((g) => Math.floor(window.__stage.debug().nav.flags(g) / 2) % 2 === 1), d8b.nav.picked);
     step('the selection is ONE flag attribute: every selected page carries the "selected" bit (its white ring)', flags);
     const s1 = await said();
     step('★ ONE announcement for the change: "' + (s1[0] || '') + '"', s1.length === 1 && new RegExp(n1 + ' pages selected · all in Fermentation').test(s1[0]), s1);
     const card = await sp.evaluate(() => { const c = document.querySelector('.cst-selbox'); return c && !c.hidden ? c.innerText.replace(/\s+/g, ' ') : null; });
-    step('the selection card: "N selected · in Fermentation", the helpers worded as actions, Undo, Clear · Esc (s2)', card && new RegExp(n1 + ' selected').test(card) && /in Fermentation/.test(card) && /\+ Select their links · \d+/.test(card) && /Undo/.test(card) && /Clear · Esc/.test(card), card);
+    const rows = await sp.evaluate(() => ({ links: (document.querySelector('.cst-selbox [data-cst-act="sel-links"]') || {}).title || '', undo: (document.querySelector('.cst-selbox [data-cst-act="sel-undo"]') || { getAttribute() {} }).getAttribute('aria-label') }));
+    // v4.24.1: a helper is a row with its count at the end; its full sentence is the hover text, Undo a sign with its name
+    step('the selection card: "N selected · in Fermentation", the helpers with their counts, Undo, Clear · Esc (s2)', card && new RegExp(n1 + ' selected').test(card) && /in Fermentation/.test(card) && /Pages they link to \d+/.test(card) && /^Select their links · \d+$/.test(rows.links) && rows.undo === 'Undo' && /Clear · Esc/.test(card), { card, rows });
 
     // T8 · an empty click in Select clears nothing
     const e1 = await emptyPage();
@@ -560,7 +564,7 @@ async function selectAndAsk(conn) {
     await S.key('v');
     step('★ T9: V picks Move, S picks Select', (await tb()).tool === 'move' && await (async () => { await S.key('s'); const t = (await tb()).tool; await S.key('v'); return t === 'select'; })());
     const t3 = await tb();
-    step('in Move with a selection, the tool bar still says "' + n1 + ' selected"', t3.count === n1 + ' selected', t3);
+    step('in Move with a selection, the card still says "' + n1 + ' selected"', t3.count === n1 + ' selected', t3);
 
     // a click on a page in Move FOCUSES it; the selection is untouched
     { const a = await aimAt(readPage.g); await S.clickMods(a ? a.x : readPage.x, a ? a.y : readPage.y); }
@@ -633,7 +637,7 @@ async function selectAndAsk(conn) {
     const cleared = await picked(); const s3 = await said();
     step('★ Esc 4: the selection clears, announced with its undo ("' + (s3[0] || '') + '")', cleared.length === 0 && s3.length === 1 && /Selection cleared · (⌘Z|Ctrl\+Z) brings it back/.test(s3[0]), { n: cleared.length, s3 });
     const t4 = await tb();
-    step('in Move with nothing selected, the tool bar says nothing about a selection', t4.count === null, t4);
+    step('in Move with nothing selected, nothing is said about a selection', t4.count === null, t4);
     await S.key('z', 4);
     const back = await picked(); const s4 = await said();
     step('★ ⌘Z brings the selection back (' + back.length + ' pages), announced once', back.length === nNow && s4.length === 1 && /Selection restored/.test(s4[0]), { n: back.length, s4 });
@@ -646,7 +650,7 @@ async function selectAndAsk(conn) {
     // the pin: "N selected · Clear" is said in Select also at 0
     await S.key('s');
     const t5 = await tb();
-    step('★ pin: in Select with nothing selected the tool bar still says "Nothing selected"', t5.count === 'Nothing selected' && await sp.evaluate(() => { const e = document.querySelector('[data-cst-selcount]'); const r = e && e.getBoundingClientRect(); return !!r && r.width > 20 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; }), t5);
+    step('★ pin: in Select with nothing selected the card still says "Nothing selected"', t5.count === 'Nothing selected' && await sp.evaluate(() => { const e = document.querySelector('.cst-selbox:not([hidden]) .cst-sc-count'); const r = e && e.getBoundingClientRect(); return !!r && r.width > 20 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; }), t5);
     const ev = await sp.evaluate(() => window.__events.filter((e) => e[0] === 'sel'));
     step('the host heard every change (onSelectionChange) with its origin and whether Undo can', ev.length >= 8 && ev.some((e) => e[2] === 'map-lasso') && ev.some((e) => e[2] === 'map-click') && ev.some((e) => e[3] === true), ev.slice(-4));
     await S.shot('cn24-s1-select');

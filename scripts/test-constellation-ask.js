@@ -675,8 +675,10 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok(/Connect two pages/.test(band0) && !!w.doc.getElementById('chat-map-connect'), 'the band offers "Connect two pages" on an answer');
   w.doc.getElementById('chat-map-connect').click();
   await flush();
-  const band1 = w.doc.querySelector('.chp-map-headhost').innerHTML;
-  ok(w.ctl.view === 'connect' && /data-kit-segmented="chat-map-view"/.test(band1) && /The answer’s pages/.test(words(band1)), '★ Connect: the switch "The answer\'s pages · Connect two pages"');
+  // v4.24.1: Connect's switch and its two fields stand in Connect's own panel (they pushed the tool bar under the panel)
+  const band1 = w.doc.querySelector('.chp-map-panelhost').innerHTML;
+  ok(/aria-pressed="true"/.test(w.doc.getElementById('chat-map-connect').outerHTML) && !/chat-map-view|chat-map-from/.test(w.doc.querySelector('.chp-map-headhost').innerHTML), 'the head keeps its height: its button is pressed, the switch and the fields are not in it');
+  ok(w.ctl.view === 'connect' && !/data-kit-segmented/.test(band1) && /aria-label="Back to the answer’s pages"/.test(band1), '★ Connect: one panel, its × leads back to the answer\'s pages (the head\'s button and × are the two ways; no switch says them again)');
   ok(/id="chat-map-from"/.test(band1) && /id="chat-map-to"/.test(band1) && /role="combobox"/.test(band1), '★ two page pickers — the kit\'s listbox (combobox triggers)');
   ok(/ENIAC/.test(words(band1)), 'the path starts at the answer\'s first page');
   ok(/Pick two pages/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'before the second note the panel says to pick two');
@@ -709,7 +711,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
   await flush();
   ok(/Ask about this link/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), '★ T12 Connect: a path, and its priced question');
-  w.doc.querySelector('[data-kit-segmented="chat-map-view"] [data-kit-seg="answer"]').click();
+  w.doc.getElementById('chat-map-connect-close').click();
   await flush();
   ok(w.ctl.view === 'answer' && lastSettle(w.stage) && w.doc.querySelector('.chp-map-panelhost').innerHTML === '', '"The answer\'s pages" brings the answer back (settled again, no Connect panel)');
   w.ctl.destroy();
@@ -742,6 +744,7 @@ section('§9 LAYERS (CN-25) — Pro\'s chips leave the band; this computer keeps
   ok(store.get('curator-next-map-display-v1') === undefined || store.get('curator-next-map-display-v1') === null, 'and the old key is let go (mapped once, never again)');
   ok(w.stage.opts.layers && w.stage.opts.layers.on.links === 'all' && typeof w.stage.opts.onLayersChange === 'function' && typeof w.stage.opts.onSelectionChange === 'function',
     '★ the stage is mounted with this computer\'s layers and hears Ask through onLayersChange / onSelectionChange');
+  ok(w.stage.opts.domainLabel(D) === 'Early Computing' && w.stage.opts.domainLabel('gone') === 'gone', '★ v4.24.1: the stage can ask for a domain\'s name before its map is read (a kept selection was announced by its folder)', w.stage.opts.domainLabel(D));
   ok(!('askPrice' in w.stage.opts), '★ askPrice is retired (the card\'s Ask about this page is free, owner Q1)');
   await askOnce(w);
   await askOnce(w);
@@ -1100,8 +1103,9 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     const H = P.mapHeadHtml(base);
     const btn = (html, id) => { const m = new RegExp('<button[^>]*id="' + id + '"[^>]*>[\\s\\S]*?</button>').exec(html); return m ? m[0] : ''; };
     const c = btn(H, 'chat-map-connect'); const k = btn(H, 'chat-map-clear');
-    ok(c && k && !/<svg/.test(c) && !/<svg/.test(k), '★ MAP-13: "Connect two pages" and "Clear the map" are TEXT buttons — no icon', { c: c.slice(0, 120), k: k.slice(0, 120) });
-    ok(/>\s*<span>Connect two pages<\/span>/.test(c) && /<span>Clear the map<\/span>/.test(k), 'MAP-13: the owner\'s words are kept');
+    // v4.24.1 (the drawing the owner approved 2026-12-24): quiet buttons without a frame, Connect with the link sign before its words
+    ok(c && k && /data-kit-btn="quiet"/.test(c) && /data-kit-btn="quiet"/.test(k) && /data-icon="link"/.test(c) && !/<svg/.test(k), '★ MAP-13: "Connect two pages" and "Clear the map" are text buttons, quiet', { c: c.slice(0, 120), k: k.slice(0, 120) });
+    ok(/<span>Connect two pages<\/span>/.test(c) && /<span>Clear the map<\/span>/.test(k), 'MAP-13: the owner\'s words are kept');
     ok(new RegExp('title="' + MM.MAP_WORDS.connectTip + '"').test(c) && new RegExp('aria-description="' + MM.MAP_WORDS.connectTip + '"').test(c)
       && new RegExp('title="' + MM.MAP_WORDS.clearTip + '"').test(k) && new RegExp('aria-description="' + MM.MAP_WORDS.clearTip + '"').test(k),
       '★ MAP-13: each carries its tooltip as title (the pointer) AND aria-description (the keyboard, a title does not show on focus)');

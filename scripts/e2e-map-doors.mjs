@@ -104,7 +104,7 @@ try {
   await shot('home-simple');
   const picked = await ev(() => document.getElementById('hm-map').getAttribute('data-open-map'));
   await press('#hm-map'); await big(); await delay(2500);
-  const head = () => ev(() => ({ line: document.querySelector('.chp-map-line').textContent, back: document.getElementById('chat-map-close').textContent.trim(), crumb: (document.querySelector('#chat-map .cst-crumbs') || {}).textContent || '', here: document.querySelectorAll('#chat-map-close').length }));
+  const head = () => ev(() => ({ line: document.querySelector('.chp-map-titles').textContent, back: document.getElementById('chat-map-close').textContent.trim(), crumb: (document.querySelector('#chat-map .cst-crumbs') || {}).textContent || '', here: document.querySelectorAll('#chat-map-close').length }));
   const h1 = await head();
   step('★ it opens the whole map at once, large, on the domain the box shows', picked === 'fermentation' && /pages/.test(h1.line) && /Fermentation/.test(h1.line) && /Fermentation/i.test(h1.crumb), h1);
   await shot('map-open');

@@ -70,7 +70,7 @@ section('§2 every surface that shows one page\'s type uses it');
 const STAGE = read('src/public/next/shared/constellation/stage.js');
 ok(/'<p class="cst-card-meta">' \+ pageKindTag\(kind\)/.test(STAGE) && !/esc\(W\.cardMeta\(/.test(STAGE),
   '★ the hover card shows the type as the kit tag (SOURCE-LEVEL LINE PIN, said as such: the stage needs WebGL)');
-ok(/'<p class="cst-pcard-meta">' \+ esc\(d\.label\) \+ ' · ' \+ pageKindTag\(D\.kind\[g\]\)/.test(STAGE) && !/esc\(W\.cardFacts\(/.test(STAGE),
+ok(/'<p class="cst-pcard-meta"><i class="cst-dot"><\/i>' \+ esc\(d\.label\) \+ ' · ' \+ pageKindTag\(D\.kind\[g\]\)/.test(STAGE) && !/esc\(W\.cardFacts\(/.test(STAGE),
   '★ the page card shows the type as the kit tag (source pin)');
 ok(/import \{ pageKindTag, pageKindIcon \} from '\.\.\/page-kind\.js';/.test(STAGE), 'stage.js reads both from shared/page-kind.js (source pin)');
 const P = await import('../src/public/next/views/chat/page.js');
@@ -79,8 +79,9 @@ const cx = P.mapConnectPanelHtml({ state: 'ready', domains: 2, steps: [
   { title: 'Umami', domainLabel: 'Fermentation', kind: 'concept', dotClass: '' },
   { title: 'Field notes', domainLabel: 'Ocean Science', kind: 'summary', dotClass: '', bridge: true },
 ] });
-const metas = [...cx.matchAll(/<span class="chp-map-step-meta">([\s\S]*?)<\/span><\/span><\/button>/g)].map((m) => m[1]);
-ok(metas.length === 3 && metas.every((m, i) => m.includes(PK.pageKindTag(['entity', 'concept', 'summary'][i]))) && /<span>Ocean Science<\/span>/.test(metas[2]),
+// v4.24.1: the domain under the title, the type at the row's end
+const metas = [...cx.matchAll(/<span class="chp-map-step-meta">([\s\S]*?)<\/button>/g)].map((m) => m[1]);
+ok(metas.length === 3 && metas.every((m, i) => m.includes(PK.pageKindTag(['entity', 'concept', 'summary'][i]))) && /^Ocean Science<\/span>/.test(metas[2]),
   '★ Connect: each step says its domain and its type as the kit tag', metas);
 ok(/aria-label="Step 1: Koji, Fermentation · entity"/.test(cx), 'a step\'s accessible name still says its type in words');
 const { A, AP } = await loadAnswerModules();

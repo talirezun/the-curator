@@ -18,6 +18,9 @@ function adopt(node, doc) {
 }
 
 function matchCompound(el, sel) {
+  // one level of `:not(…)` (stage.js keysBelongElsewhere)
+  const no = /:not\(([^)]*)\)/.exec(sel);
+  if (no) return matchCompound(el, sel.replace(no[0], '')) && !matchCompound(el, no[1]);
   const m = /^([a-zA-Z][a-zA-Z0-9-]*)?(#[A-Za-z0-9_-]+)?((?:\.[A-Za-z0-9_-]+)*)((?:\[[^\]]+\])*)$/.exec(sel);
   if (!m) throw new Error('map-dom: unsupported selector "' + sel + '"');
   if (!el.tagName) return false;

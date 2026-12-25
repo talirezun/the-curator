@@ -45,6 +45,18 @@
  * five is a menu — use listbox.js). role="radiogroup" > role="radio" buttons,
  * aria-checked, roving tabindex; wireSegmented() moves and selects with the
  * arrow keys, Home and End.
+ *   plate   (v4.24.1) true: the chosen one lies on the tab bar's plate, which
+ *           glides there with the same motion.
+ *   frame   (v4.24.1) false, with `plate`: no box of its own, for a bar that
+ *           holds other controls beside it (the map's tool bar).
+ *   items   may carry `icon` (shared/icons.js), `title` (hover words) and `key`
+ *           (the key that chooses it, drawn as a key and said to a screen reader).
+ * Without these the markup is byte-identical to before.
+ *
+ * wireSegmented(root, onChange, { refuses }): `refuses(id, el, group)` → true:
+ * this press changes nothing. The mark stays where it is, no plate moves.
+ * resumeSegmented(root): after the caller painted the strip again, a plate that
+ * was on its way goes on from where it was.
  *
  * DOM-free at import; the wire functions touch only the root they are given.
  */
@@ -142,9 +154,13 @@ export function nextIndex(count, index, key) {
 }
 
 /** Shared roving wiring for a tablist or a radiogroup. */
-function wireRoving(root, groupSel, itemSel, idAttr, stateAttr, onChange, moved) {
+function wireRoving(root, groupSel, itemSel, idAttr, stateAttr, onChange, moved, refuses) {
   if (!root || typeof root.addEventListener !== 'function') return () => {};
   const select = (group, btn, focus) => {
+    if (typeof refuses === 'function' && refuses(btn.getAttribute(idAttr), btn, group)) {
+      if (focus && btn.isConnected !== false && typeof btn.focus === 'function') btn.focus();
+      return;
+    }
     const all = Array.prototype.slice.call(group.querySelectorAll(itemSel));
     const from = all.find((b) => b.getAttribute(stateAttr) === 'true');
     for (const b of all) {
@@ -183,8 +199,10 @@ function wireRoving(root, groupSel, itemSel, idAttr, stateAttr, onChange, moved)
 // ── the plate on its way ──────────────────────────────────────────────────
 const PLATE_MS = '--dur-slower';
 const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
-/** The glide that runs now: { strip id, tab id, from: { x, w }, at }. */
+/** The glide that runs now, of a tab bar or a segmented control: { kind, strip id, item id, from: { x, w }, at }. */
 let glide = null;
+const TABS = { group: 'data-kit-tabs', item: 'data-kit-tab', state: 'aria-selected', face: 'kit-tabs-bar' };
+const SEGS = { group: 'data-kit-segmented', item: 'data-kit-seg', state: 'aria-checked', face: 'kit-seg-plate' };
 
 const canMove = (el) => !!el && typeof el.animate === 'function' && !reducedMotion();
 /** Let the plate of `tab` go on its way from where it was. */
@@ -200,24 +218,27 @@ function playPlate(tab) {
     run.currentTime = gone;
   } catch { /* an engine without pseudo-element animations: the plate stands at once */ }
 }
-const plate = {
+const plateOf = (kind) => ({
   leave(group, from, btn) {
     glide = null;
-    if (!from || from === btn || !group.classList || !group.classList.contains('kit-tabs-bar') || !Number.isFinite(from.offsetLeft)) return;
-    glide = { strip: group.getAttribute('data-kit-tabs'), tab: btn.getAttribute('data-kit-tab'), from: { x: from.offsetLeft, w: from.offsetWidth }, at: now() };
+    if (!from || from === btn || !group.classList || !group.classList.contains(kind.face) || !Number.isFinite(from.offsetLeft)) return;
+    glide = { kind, strip: group.getAttribute(kind.group), tab: btn.getAttribute(kind.item), from: { x: from.offsetLeft, w: from.offsetWidth }, at: now() };
     playPlate(btn);
   },
   /** The part below comes in softly, once, after the page drew it. */
   arrive(btn) {
-    if (glide && typeof document !== 'undefined' && document.getElementById) softIn(document.getElementById(btn.getAttribute('aria-controls')));
+    if (kind === TABS && glide && typeof document !== 'undefined' && document.getElementById) softIn(document.getElementById(btn.getAttribute('aria-controls')));
   },
   /** A strip that was painted again while its plate was on the way. */
   resume(root) {
-    if (!glide || !root.querySelector) return;
-    const tab = root.querySelector('[data-kit-tabs="' + glide.strip + '"] [data-kit-tab="' + glide.tab + '"][aria-selected="true"]');
+    if (!glide || glide.kind !== kind || !root || !root.querySelector) return;
+    const tab = root.querySelector('[' + kind.group + '="' + glide.strip + '"] [' + kind.item + '="' + glide.tab + '"][' + kind.state + '="true"]');
     if (tab && !(tab.getAnimations && tab.getAnimations({ subtree: true }).length)) playPlate(tab);
   },
-};
+});
+const plate = plateOf(TABS);
+const segPlate = plateOf(SEGS);
+export function resumeSegmented(root) { segPlate.resume(root); }
 
 /** onChange(tabId, tabEl, tablistEl). Returns an unwire function. */
 export function wireTabs(root, onChange) {
@@ -238,13 +259,15 @@ export function segmented(o) {
     const on = tid === sel;
     return '<button type="button" role="radio" class="kit-seg-opt' + (on ? ' is-active' : '') + '"' +
       ' aria-checked="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"' +
-      ' data-kit-seg="' + tid + '">' + escapeHtml(t.label) + '</button>';
+      (t.title ? ' title="' + escapeHtml(t.title) + '"' : '') + (t.key ? ' aria-keyshortcuts="' + escapeHtml(t.key) + '"' : '') +
+      ' data-kit-seg="' + tid + '">' + (t.icon ? icon(t.icon, { size: 15 }) : '') + escapeHtml(t.label) +
+      (t.key ? '<kbd class="kit-seg-key" aria-hidden="true">' + escapeHtml(t.key) + '</kbd>' : '') + '</button>';
   }).join('');
-  return '<div class="kit-seg" role="radiogroup" data-kit-segmented="' + id + '"' +
+  return '<div class="kit-seg' + (opts.plate === true ? ' kit-seg-plate' + (opts.frame === false ? ' kit-seg-bare' : '') : '') + '" role="radiogroup" data-kit-segmented="' + id + '"' +
     (opts.label ? ' aria-label="' + escapeHtml(opts.label) + '"' : '') + '>' + btns + '</div>';
 }
 
 /** onChange(choiceId, buttonEl, groupEl). Returns an unwire function. */
-export function wireSegmented(root, onChange) {
-  return wireRoving(root, '[role="radiogroup"]', '[role="radio"]', 'data-kit-seg', 'aria-checked', onChange);
+export function wireSegmented(root, onChange, o) {
+  return wireRoving(root, '[role="radiogroup"]', '[role="radio"]', 'data-kit-seg', 'aria-checked', onChange, segPlate, o && o.refuses);
 }

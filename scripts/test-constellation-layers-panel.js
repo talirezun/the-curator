@@ -191,9 +191,12 @@ console.log('\n§6 the stylesheet (MAP-14, 15)');
   const only = /\.cst-ly-only\s*\{[^}]*\}/.exec(CSS);
   ok(only && /opacity:\s*0\b/.test(only[0]) && !/display:\s*none|visibility:\s*hidden/.test(only[0]) && /\.cst-ly-row:has\(:focus-visible\) \.cst-ly-only/.test(CSS) && /\.cst-ly-row:hover \.cst-ly-only/.test(CSS), '★ MAP-16: "Only" is hidden by OPACITY (still Tab-reachable), shown on row hover and on keyboard focus anywhere in the row');
   ok(/\.cst-ly-body\s*\{[^}]*overflow-y:\s*auto/.test(CSS) && /\.cst-ly-foot\s*\{[^}]*flex:\s*none/.test(CSS) && /\.cst-ly-head\s*\{[^}]*flex:\s*none/.test(CSS), 'MAP-11: the body scrolls; the head and foot are fixed (flex: none)');
-  ok(/\.cst-tools\s*\{\s*--mat-row-active:\s*var\(--cst-violet-face\)/.test(CSS) && /\.cst-tool-pressed/.test(CSS) && !/--mat-row-active:\s*color-mix\(in srgb, var\(--ink-0\) 37%/.test(CSS), '★ MAP-14: the pressed tool and the open Layers button are VIOLET (never the old grey 37 % white)');
-  const face = /--cst-violet-face:\s*([^;]+);/.exec(CSS);
-  ok(face && /--violet-[3-7]00/.test(face[1]) && !/--ink-|grey|gray/.test(face[1]), '★ MAP-14: the pressed/open face token is made of the violet ramp (not an ink grey)', face && face[1]);
+  // v4.24.1 (owner's yes to the drawing, 2026-12-24): the filled violet face became the tab bar's plate, a pale violet with a violet
+  // LINE. The rule stays: violet, never grey; what stands out ≥ 3:1 is the line (measured in e2e-map-menus §7 and e2e-constellation-navigate).
+  const line = /\.cst-tools, \.cst-layers\s*\{[^}]*--accent-border:\s*([^;]+);/.exec(CSS);
+  ok(line && /var\(--accent\) (8[5-9]|9\d)%/.test(line[1]), '★ MAP-14: the chosen one\'s line is the accent, strong enough over the map', line && line[1]);
+  const lb = /\.cst-tools \[data-cst-act="layers"\]\[aria-expanded="true"\]\s*\{[^}]*\}/.exec(CSS);
+  ok(lb && /--accent-tint/.test(lb[0]) && /--accent-border/.test(lb[0]) && !/--ink-|grey|gray/.test(lb[0]) && ['cstview', 'cstlinks'].every((k) => new RegExp('class="kit-seg kit-seg-plate"[^>]*data-kit-segmented="' + k + '"').test(call(L.RESEARCH, false))), '★ MAP-14: the open Layers button wears the same tint and line, the panel\'s own choices the plate', lb && lb[0]);
   ok(/\.cst-legend:has\(> \.cst-lg-row\)\s*\{[^}]*flex-direction:\s*column/.test(CSS) && /\.cst-lg-row\s*\{[^}]*white-space:\s*nowrap/.test(CSS) && /\.cst-lg-row > \.cst-lg-item\s*\{[^}]*flex:\s*none/.test(CSS), 'the legend is a column of two nowrap lines whose entries are drawn whole (flex: none)');
   ok(/\.cst-lg-faint\b/.test(CSS) && /\.cst-dlabel-filter\b/.test(CSS), 'the classes the stage emits are styled: cst-lg-faint, cst-dlabel-filter');
 }
