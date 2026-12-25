@@ -6,6 +6,7 @@
  *   §2 a save and an exchange in one moment: the save is there once
  *   §3 a person deletes or edits the file while Backup is about to exchange it: what was taken out stays out
  *   §4 a join of a former project name that was cut off, and a save since: both texts arrive
+ *   §5 Slovenian, Cyrillic, Japanese, emoji: the same letters after every path that reads, cuts or joins a day file
  */
 import { mkdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,6 +62,12 @@ console.log('\n§2 once');
   }
 }
 
+{
+  const twice = Buffer.from(TITLE + S(1, 'one') + S(2, 'two') + S(2, 'two')); const more = Buffer.concat([twice, Buffer.from(S(3, 'three'))]); const base = Buffer.from(TITLE + S(1, 'one'));
+  const got = [[base, twice, base], [twice, more, twice], [base, twice, more], [null, twice, twice]].map((x) => F.savesOfDay(R.mergeHandoffFile(...x).toString('utf8')).filter((s) => s.text === 'two\n').length);
+  ok(got.join() === '1,1,1,1', '★ one that did get in twice is one again after the next merge', got);
+}
+
 console.log('\n§3 what a person takes out in that moment stays out');
 {
   const file = path.join(TMP, 'x', NAME); mkdirSync(path.dirname(file), { recursive: true });
@@ -89,6 +96,50 @@ console.log('\n§4 a join that was cut off');
   writeFileSync(path.join(o, NAME), TITLE + S(3, 'saved since'));
   await N.settleFormerNames();
   ok(texts(path.join(n, NAME)).join() === 'one,set aside, then the computer stopped,saved since', '★ both texts are in the project', texts(path.join(n, NAME)));
+  cfg.__setDomainsDirOverride(null);
+}
+
+console.log('\n§5 every path, every letter');
+{
+  const dom = path.join(TMP, 'letters'); mkdirSync(path.join(dom, 'd', 'wiki'), { recursive: true }); writeFileSync(path.join(dom, 'd', 'CLAUDE.md'), '# d\n');
+  cfg.__setDomainsDirOverride(dom); await WS.createProject('d', 'šola'.normalize('NFD').replace(/[^a-z]/g, ''), {}); const P = 'sola'; const ME = WS.machineId();
+  const WORDS = ['Čez cesto gre žaba, končala je s črko Š', 'voilà', 'Привет, мир: конец Р', '最後の文字は漢', 'družina 👩‍👩‍👧 in znak 😠', 'e\u0301 z ločenim naglasom', 'trdi presledek\u00a0'];
+  const said = [];
+  for (const [i, w] of WORDS.entries()) {
+    const r = await WS.saveWorkingState('d', { project: P, scope: 'claude-code', harness: 'Claude Code', headline: 'Predaja ' + i + ': ' + w, nowState: ('Žito že zori. ' + w + '. ').repeat(8) + w, nextSteps: ['Naprej: ' + w] });
+    const doc = readFileSync(path.join(dom, 'd/state', P, 'claude-code', ME, 'current.md'), 'utf8');
+    said.push({ at: Date.parse(r.savedAt), doc, w });
+    await new Promise((x) => setTimeout(x, 5));
+  }
+  const dir = path.join(dom, 'd/state', P, 'handoffs'); const file = path.join(dir, F.dayName(new Date(said[0].at).toISOString(), 'claude-code', ME));
+  const same = (buf, list = said) => { const m = F.readDay(buf.toString('utf8')); return list.every((s) => m.get(s.at) === s.doc) && m.size === list.length && !buf.toString('utf8').includes('\ufffd'); };
+  const all = readFileSync(file); ok(same(all), '★ saved: every text is its current.md, letter for letter');
+  const d = F.splitDay(all.toString('latin1')); const cut = (from, to) => Buffer.from(d.pre + d.blocks.slice(from, to).map((b) => b.raw).join(''), 'latin1');
+  let bad = [];
+  for (let i = 0; i <= WORDS.length; i++) {
+    for (const [b, o, t] of [[cut(0, i), cut(0, i), all], [cut(0, i), all, cut(0, i)], [null, cut(0, i), cut(i, WORDS.length)]]) if (!same(R.mergeHandoffFile(b, o, t))) bad.push(i);
+  }
+  ok(!bad.length, '★ merged three ways, cut after each save', bad);
+  ok(same(R.mergeHandoffFile(all, null, Buffer.concat([all, Buffer.from(F.daySave('2026-12-24T01:00:00Z', 'zadnji Š\n'))])), []) === false && F.savesOfDay(R.mergeHandoffFile(all, null, Buffer.concat([all, Buffer.from(F.daySave('2026-12-24T01:00:00Z', 'zadnji Š\n'))])).toString('utf8')).map((x) => x.text).join() === 'zadnji Š\n', '★ deleted here, saved there: only the later one, whole');
+  bad = [];
+  for (let i = 1; i < WORDS.length; i++) {   // a save lands in the old file while Backup exchanges it: carried over by its place in bytes
+    writeFileSync(file, cut(0, i)); hook('computed', (f) => writeFileSync(f, d.blocks.slice(i).map((b) => Buffer.from(b.raw, 'latin1')).reduce((a, b) => Buffer.concat([a, b])), { flag: 'a' }));
+    await K.rewriteDay(file, (now) => R.mergeHandoffFile(cut(0, i), now, Buffer.concat([cut(0, i), Buffer.from(F.daySave('2026-12-24T02:00:00Z', 'od drugod: Š\n'))])));
+    K.__setHandoffFilesForTest();
+    const m = F.readDay(readFileSync(file, 'utf8')); if (!said.every((s) => m.get(s.at) === s.doc) || m.size !== WORDS.length + 1 || !m.get(Date.parse('2026-12-24T02:00:00Z')).endsWith('Š\n')) bad.push(i);
+  }
+  ok(!bad.length, '★ carried over in the moment of an exchange, cut after each save', bad);
+  writeFileSync(file, '\ufeff' + all.toString('utf8').replace(/\n/g, '\r\n')); ok(said.every((s) => F.readDay(readFileSync(file, 'utf8')).get(s.at) === s.doc), '★ saved again by an editor with other line ends and a mark at its start');
+  writeFileSync(file, all);
+  const H = await import('../src/brain/handoff-days.js'); H.__resetHandoffDays();
+  const rows = (await H.handoffDays('d', P, {})).rows; bad = [];
+  for (const s of said) { const r = rows.find((x) => Date.parse(x.at) === s.at); const t = r && await H.handoffText('d', P, { stream: r.stream, computer: r.machine, at: r.at }); if (!t || !t.text || !t.text.includes('Naprej: ' + s.w.trimEnd()) || !r.headline.includes(s.w.trim().slice(0, 12))) bad.push([s.w, r && r.from]); }
+  ok(!bad.length && rows.some((r) => r.from === 'kept'), '★ read in the day view', bad);
+  const f = await H.searchHandoffs('d', P, 'ŽITO ŽE ZORI'); ok(f.total === WORDS.length && f.rows.every((r) => r.snippet.hit === 'Žito že zori'), '★ found in capitals, and the found words are the text’s own', f.rows.map((r) => r.snippet));
+  ok((await H.searchHandoffs('d', P, 'končala je s črko Š')).total === 1 && (await H.searchHandoffs('d', P, 'конец Р')).total === 1, 'and by its last letters');
+  await WS.renameProject('d', P, 'nova'); const o = path.join(dom, 'd/state', P, 'handoffs'); const n = path.join(dom, 'd/state/nova/handoffs', path.basename(file)); mkdirSync(o, { recursive: true });
+  writeFileSync(n, cut(0, 3)); writeFileSync(path.join(o, path.basename(file)), cut(3, WORDS.length)); await N.settleFormerNames();
+  ok(same(readFileSync(n)), '★ joined after a rename');
   cfg.__setDomainsDirOverride(null);
 }
 

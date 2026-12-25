@@ -124,7 +124,7 @@ export function footHtml(s) {
   const files = say ? (os === 'darwin' || os === 'win32' ? button({ kind: 'secondary', size: 'sm', icon: 'folder', label: os === 'win32' ? SHOW_IN_EXPLORER : SHOW_IN_FINDER, id: 'hd-reveal', attrs: { 'data-hd-act': 'reveal' } }) : '') + '<span>' + esc(s.revealError || say) + '</span>' + infoTip({ id: 'hd-del-info', key: 'projects.kept-folder', detail: NOT_DELETED }) : '';
   return '<footer class="hd-foot"><span class="hd-foot-l">' + files + (all ? '<span class="hd-sum">' + esc(all) + '</span>' : '')
     + (p && p.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(p.older) + ')', attrs: { 'data-hd-act': 'older', id: 'hd-older' } }) : '') + '</span>'
-    + '<span class="hd-keys" aria-hidden="true"><span>' + key('↑') + key('↓') + 'handoff</span><span>' + key('←') + key('→') + 'day</span></span></footer>';
+    + '<span class="hd-keys" aria-hidden="true"><span>' + key('↑') + key('↓') + 'handoff</span>' + (s.q ? '' : '<span>' + key('←') + key('→') + 'day</span>') + '</span></footer>';
 }
 
 /** The whole view, as the reader draws it. */

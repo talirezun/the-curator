@@ -9,7 +9,7 @@
  *   §5 a project renamed on one computer, saved into on the other under its old name; the Trash and back
  *   §6 six files ask first, in words; the rule itself: symmetric, nothing invented
  */
-import { rm, readFile, writeFile, readdir, mkdir } from 'fs/promises';
+import { rm, readFile, writeFile, appendFile, readdir, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
 import { openBackupWorld } from './test-helpers/backup-world.mjs';
@@ -64,6 +64,17 @@ try {
     eq('deleted here, untouched there: gone on both', [await heads(A, rel), await heads(B, rel)], [null, null]);
     at(B); await save('lumina', 'B9'); await settled(B, A);
     eq('and the next save makes a new file with itself alone', await heads(A, rel), ['B9']);
+  }
+
+  for (const first of ['A', 'B']) {
+    // Texts whose last letters end in the byte A0 (à, Š), through a real merge.
+    const { A, B, rel } = await shared();
+    const say = async (m, w, scope) => { at(m); await new Promise((r) => setTimeout(r, 15)); await WS.saveWorkingState('dom', { project: 'lumina', scope, headline: w, nowState: 'Žaba čez cesto. '.repeat(40) + w, nextSteps: [w] }); return readFile(P(m, `state/lumina/${scope}/${machineOf(m)}/current.md`), 'utf8'); };
+    const t = await text(A, rel); await writeFile(P(A, rel), t.replace(/B1 was here/g, 'Š was here'));
+    const one = await say(B, 'konec s črko Š', 'one'); const two = await say(B, 'voilà', 'two');
+    const r = await settled(...(first === 'A' ? [A, B] : [B, A]));
+    const got = [await text(A, rel), await text(B, rel)]; const all = [...F.readDay(got[0]).values()];
+    ok(`★ (${first} first) à and Š at a text’s end survive a merge with an edit from the other computer`, r.ok && got[0] === got[1] && all.includes(one) && all.includes(two) && /Š was here/.test(got[0]) && !/\ufffd/.test(got[0]), [r.err && r.err.message, all.map((x) => x.slice(-30))]);
   }
 
   section('§2 the other shapes');
@@ -136,6 +147,20 @@ try {
     const nw = rel.replace('/lumina/', '/aurora/');
     eq(`★ (${first} first) one project holds every text`, [await heads(A, nw), await heads(B, nw)].map((x) => (x || []).slice(-3)), [['B1', 'B2', 'B3 under the old name'], ['B1', 'B2', 'B3 under the old name']]);
     ok(`(${first} first) and nothing is left under the old name`, !existsSync(P(A, 'state/lumina')) && !existsSync(P(B, 'state/lumina')), [await files(A), await files(B)].join('|'));
+  }
+  {
+    // Eight past days and today's: a rename moves them all, and the other computer, which saved meanwhile, is asked nothing.
+    const { A, B, rel } = await shared();
+    for (let d = 1; d <= 8; d++) await writeFile(P(B, `${dirOf('lumina')}/2026-01-0${d}_agent_${machineOf(B)}.md`), F.dayTitle(`2026-01-0${d}T10:00:00Z`, 'An agent', 'x') + F.daySave(`2026-01-0${d}T10:00:00Z`, 'text ' + d + '\n'));
+    await settled(B, A);
+    at(A); await WS.renameProject('dom', 'lumina', 'aurora'); await press(A);
+    at(B); for (let i = 0; i < 2; i++) await appendFile(P(B, `${dirOf('lumina')}/2026-01-0${i + 1}_agent_${machineOf(B)}.md`), F.daySave(`2026-01-0${i + 1}T11:00:00Z`, 'later ' + i + '\n'));
+    await save('lumina', 'B3 while it was renamed');
+    let asked = null; try { await sync.sync({}); } catch (e) { asked = e; }
+    ok('★ a renamed project with many days asks nothing where one saved on', !asked, asked && asked.message);
+    await settled(B, A);
+    const nw = (r) => r.replace('/lumina/', '/aurora/');
+    ok('…and every day and every later save is there', (await files(A, 'aurora')).length === (await files(B, 'aurora')).length && (await files(B, 'aurora')).length >= 9 && /later 1/.test(await text(A, `state/aurora/handoffs/2026-01-02_agent_${machineOf(B)}.md`)) && (await heads(A, nw(rel))).includes('B3 while it was renamed'), await files(B, 'aurora'));
   }
   for (const first of ['A', 'B']) {
     // The same new name on both computers, a save on each since.

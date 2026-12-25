@@ -228,6 +228,7 @@ section('§7 the page');
   const app = { agent: 'Claude app', computer: 'Studio Mac', here: true, model: 'Opus 5.6', at: iso(mine[4].at), bytes: 2150 };
   ok(M.whoLine(app, now, true) === 'Claude app · Code tab · Studio Mac · this computer · Opus 5.6 · 2 Oct, 10:07 · 2.1 KB' && !/KB/.test(M.whoLine(app, now, false)) && !/this computer|Code tab/.test(M.whoLine({ ...app, agent: 'Codex', here: false }, now, true)), '★ where it ran, on which computer, and (Pro) how large', M.whoLine(app, now, true));
   ok(t4.row.bytes > 0, 'the size comes from the save history', t4.row.bytes);
+  ok(/<kbd>←<\/kbd>/.test(h) && !/<kbd>←<\/kbd>/.test(html({ text: t4, q: 'kiosk', found: { total: 0, days: 0, rows: [] } })), 'the foot shows ← → only where they work: not in a search');
   ok(['7 days', '30 days', 'All'].every((w) => h.includes('>' + w + '</button>')), '★ the three choices stand beside the days');
   const none = await H.handoffText(D, P, { stream: 'claude-code', computer: HERE, at: iso(mine[0].at) });
   const day1 = await H.handoffDays(D, P, { day: '2026-10-01' });

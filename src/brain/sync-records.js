@@ -175,7 +175,9 @@ export function mergeLogBlocks(base, ours, theirs) {
 export function mergeHandoffFile(base, ours, theirs) {
   // Never \s here: the text is read byte by byte, and the last byte of à, Š or an emoji (A0) counts as a space.
   const plain = (raw) => raw.replace(/\r/g, '').replace(/[ \t\n]+$/, '');
-  const read = (x) => { const d = splitDay(asText(x)); return { pre: d.pre, blocks: d.blocks.map((b) => ({ key: plain(b.raw), raw: b.raw, at: b.at })) }; };
+  // A save that stands twice in one file (its writer and a backup carried it over in the same instant) is one.
+  const once = (l) => { const seen = new Set(); return l.filter((b) => !seen.has(b.key) && seen.add(b.key)); };
+  const read = (x) => { const d = splitDay(asText(x)); return { pre: d.pre, blocks: once(d.blocks.map((b) => ({ key: plain(b.raw), raw: b.raw, at: b.at }))) }; };
   const b = read(base); const o = read(ours); const t = read(theirs);
   const blocks = mergeItems(b.blocks, o.blocks, t.blocks);
   // The words before the first save (the title, or a person's own): the side that changed them; both, the longer.

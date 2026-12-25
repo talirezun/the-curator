@@ -113,7 +113,7 @@ export async function keepHandoff({ resolve, prefix, name, title, savedAt, doc }
     const file = resolve(`${rel}/${name}`);   // again, now that the folder is there
     if (!file || path.dirname(realOf(file)) !== realOf(dir)) return { kept: false, reason: 'unsafe-path' };
     const buf = Buffer.from(daySave(savedAt, doc), 'utf8');
-    const ms = Date.parse(savedAt); const mine = savesOfDay(buf.toString('utf8'))[0].text;
+    const ms = Date.parse(savedAt); const mine = savesOfDay(buf.toString('utf8'))[0].text.trimEnd();   // a merge takes the spaces at a text's end away
     for (let i = 0; i < TRIES; i++) {
       await patient(() => makeFile(file, dayTitle(savedAt, title.label, title.machine)));
       await at('made', file);
@@ -125,7 +125,7 @@ export async function keepHandoff({ resolve, prefix, name, title, savedAt, doc }
       let now = null;
       try { now = await stat(file, { bigint: true }); } catch { now = null; }
       if (now && now.ino === went.ino && now.dev === went.dev) return { kept: true, file: name };
-      if (now && savesOfDay(await readFile(file, 'utf8')).some((x) => x.at === ms && x.text === mine)) return { kept: true, file: name };
+      if (now && savesOfDay(await readFile(file, 'utf8')).some((x) => x.at === ms && x.text.trimEnd() === mine)) return { kept: true, file: name };
     }
     return { kept: false, reason: 'replaced' };
   } catch (err) {
