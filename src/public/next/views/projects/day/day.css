@@ -18,6 +18,7 @@
 .hd-days { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; overflow-x: auto; scrollbar-width: none; }
 .hd-range { flex: none; display: grid; justify-items: end; gap: 5px; padding-bottom: 8px; font: var(--type-caption); color: var(--text-2); }
 .hd-day { flex: 1 0 0; min-width: 27px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: 58px; padding: 0 0 5px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2); font: 400 var(--text-xs)/1.2 var(--font-sans); white-space: nowrap; cursor: pointer; }
+.hd-day:first-child { min-width: 42px; }
 .hd-day svg { flex: none; width: 20px; height: 32px; max-width: 80%; fill: var(--border-strong); }
 .hd-day .is-text { fill: var(--brain-agents); opacity: .7; }
 .hd-day:hover:not(:disabled) { color: var(--text); }
@@ -68,7 +69,7 @@
 .hd-keys { display: flex; gap: 14px; color: var(--text-3); }
 .hd-keys > span { display: inline-flex; align-items: center; gap: 4px; }
 .hd-keys kbd { min-width: 18px; padding: 1px 4px; border: 1px solid var(--border-strong); border-radius: 4px; font: 400 var(--text-xs)/1.3 var(--font-sans); text-align: center; }
-@media (max-width: 1000px) { .hd-strip { flex-direction: column-reverse; align-items: stretch; gap: 0; } .hd-days { flex: none; } .hd-range { display: flex; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: var(--space-5); padding: 0; } .hd-cols { grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); } .hd-text { padding-inline: 20px; } }
+@media (max-width: 1000px) { .hd-strip { flex-direction: column-reverse; align-items: stretch; gap: 0; } .hd-days { flex: none; } .hd-range { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-5); padding: 0 0 var(--space-3); } .hd-cols { grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); } .hd-text { padding-inline: 20px; } }
 @media (max-width: 640px) {
   .reader-panel.reader-panel-day { width: 100vw; }
   .hd-bar { flex-wrap: wrap; padding: 12px 56px 8px 12px; }
