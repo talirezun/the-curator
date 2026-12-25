@@ -270,7 +270,7 @@ section('§7 the day view');
     const was = readFileSync(J, 'utf8'); const day = async () => { H.__resetHandoffDays(); return H.handoffDays(D, P, {}); };
     const whole = await day(); writeFileSync(J, was.split('\n').filter((l) => !/kept seven/.test(l)).join('\n'));
     const lost = await day(); const names = (d) => d.rows.map((x) => x.headline + ':' + x.from).join();
-    ok(names(lost) === names(whole) && lost.rows.filter((x) => x.headline === 'kept seven').length === 1 && !lost.oldWay.length, '★ a lost journal line: no handoff twice, each with its own source', [names(whole), names(lost), lost.oldWay]);
+    ok(names(lost) === names(whole) && lost.rows.filter((x) => x.headline === 'kept seven' && x.machine === ME).length === 1 && !lost.oldWay.length, '★ a lost journal line: no handoff twice, each with its own source', [names(whole), names(lost), lost.oldWay]);
     const seven = lost.rows.find((x) => x.headline === 'kept seven');
     ok(/kept seven was written/.test((await H.handoffText(D, P, { stream: seven.stream, computer: seven.machine, at: seven.at })).text), 'and its text opens');
     writeFileSync(J, was);
@@ -288,6 +288,8 @@ section('§7b a year, tidied');
   const jd = path.join(DOM, D, 'state', q, 'claude-code', ME); mkdirSync(jd, { recursive: true });
   const t0 = Date.now() - 366 * 86400e3; const N = 9125;
   writeFileSync(path.join(jd, 'journal.jsonl'), Array.from({ length: N }, (x, i) => JSON.stringify({ at: new Date(t0 + i * 3456e3).toISOString(), scope: 'claude-code', machine: ME, harness: 'claude-code', headline: 'save ' + i, bytes: 900, kept: true })).join('\n') + '\n');
+  // A folder without a current.md is no work stream: the last save's stands there.
+  const lastAt = new Date(t0 + (N - 1) * 3456e3).toISOString(); writeFileSync(path.join(jd, 'current.md'), `# Working state — claude-code\n\n> save ${N - 1}\n\n_Machine: ${ME} · Scope: claude-code · Saved: ${lastAt} · Harness: claude-code_\n`);
   H.__resetHandoffDays(); await H.handoffDays(D, q, {});
   H.__resetHandoffDays(); const t = process.hrtime.bigint(); const r = await H.handoffDays(D, q, {}); const ms = Number(process.hrtime.bigint() - t) / 1e6;
   console.log(`  ${N} saves, every file deleted: ${Math.round(ms)} ms`);

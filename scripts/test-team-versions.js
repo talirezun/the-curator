@@ -40,12 +40,15 @@ const since420 = (s) => s.replace(/^Claude · /, 'Claude Code · ').replace(/,"p
  * What v4.22.0 added for every project, taken out the same way: the handoff before this one
  * (`previous.md`, its field and sentence), a newer save in another scope, `counts.done`, and what
  * the orchestrator is told of a report (`pr`, `note` beside a task's state).
+ *
+ * v4.24.1 keeps every handoff in full, in every project: a day file in `handoffs/`, and `kept: true` on the journal line.
  */
 function since422(v) {
-  if (Array.isArray(v)) return v.filter((x) => !(Array.isArray(x) && typeof x[0] === 'string' && x[0].endsWith('/previous.md'))).map(since422);
+  if (Array.isArray(v)) return v.filter((x) => !(Array.isArray(x) && typeof x[0] === 'string' && (x[0].endsWith('/previous.md') || /\/handoffs\/\d{4}-\d{2}-\d{2}_[^/]+\.md$/.test(x[0])))).map(since422);
   if (!v || typeof v !== 'object') {
     return typeof v !== 'string' ? v : v.replace(/ A NEWER save is in another scope: `[^`]*`(?: \([^)]*\))?, written \S+Z\. Read it too if you continue that work\./g, '')
-      .replace(/ The handoff(?: \S+)*? before this one is kept as previous\.md: when a detail is missing here, read it with get_working_state and `previous: true`\./g, '');
+      .replace(/ The handoff(?: \S+)*? before this one is kept as previous\.md: when a detail is missing here, read it with get_working_state and `previous: true`\./g, '')
+      .replace(/("bytes":\d+),"kept":true/g, '$1');
   }
   const o = {};
   for (const [k, x] of Object.entries(v)) {
