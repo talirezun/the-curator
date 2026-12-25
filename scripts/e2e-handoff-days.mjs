@@ -123,6 +123,8 @@ try {
   let s = await seen();
   step('★ a circle opens its day, on that agent’s newest handoff', /^Part /.test(s.line) && s.rows.length >= 4, s);
   step('the focus is on the chosen row', /hd-item/.test(s.focus), s.focus);
+  await until('the size line', () => !!document.querySelector('.hd-who'));
+  step('★ opened from a project, Pro says the handoff’s size', / · [\d.,]+ (bytes?|KB|MB)$/.test((await page.evaluate(() => document.querySelector('.hd-who').textContent)).trim()), await page.evaluate(() => document.querySelector('.hd-who').textContent));
   await shot('day-pro');
   const first = s.line;
   await key('ArrowDown'); s = await seen();
@@ -184,6 +186,7 @@ try {
     const wide = await page.evaluate(() => { const r = document.querySelector('.reader-panel-day').getBoundingClientRect(); const x = document.elementFromPoint(r.left + 12, r.top + 200); return { w: Math.round(r.width), top: !!(x && x.closest('.reader-panel-day')) }; });
     step('★ it takes the window at ' + w + ', over the list of projects', wide.w === (w === 900 ? 855 : 375) && wide.top, JSON.stringify(wide));
     { const x = await strip(); step('the chosen day and the three choices are in sight at ' + w, x.seen && x.n === 30, x); }
+    if (w === 900) { const cut = await page.evaluate(() => { const b = document.querySelector('.hd-days').getBoundingClientRect(); return [...document.querySelectorAll('.hd-day span:last-child')].map((x) => { const r = x.getBoundingClientRect(); return r.left < b.left - 0.5 && r.right > b.left + 0.5 ? x.textContent : null; }).filter(Boolean); }); step('★ no day is cut at the start of the strip at 900', !cut.length, cut); }
     await shot('day-' + w);
     if (w === 375) {
       await press('.hd-list [role="option"][tabindex="-1"]'); await until('the text', () => { const t = document.querySelector('.hd-text'); return t && getComputedStyle(t).display !== 'none' && !!document.querySelector('.hd-line'); });

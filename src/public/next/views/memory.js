@@ -3851,7 +3851,7 @@ setDayPage(() => {
   const read = state && state.projectRead;
   if (!read || !isCurrentMount(myMountToken) || !document.querySelector('.prj-page')) return null;
   const readonly = !!read.readonly;
-  return { domain: state.activeDomain, project: state.activeProject, pro: prjPro(), removeLabel: DELETE_HANDOFF, older: prjOlder(prjSavesResp(read)).total,
+  return { domain: state.activeDomain, project: state.activeProject, pro: !!prjPro(), removeLabel: DELETE_HANDOFF, older: prjOlder(prjSavesResp(read)).total,
     tasksAt: prjTasksResp() && !prjPanel().at ? prjGoTo : null,
     remove: readonly || prjPanel().at ? null : (scope) => { openWorkStreamDelete(scope, myMountToken).catch((err) => reportAsyncMountFailure(myMountToken, err)); },
     openOlder: (back) => showPrjDrawer({ kind: 'older', from: 'history', back }, myMountToken) };
