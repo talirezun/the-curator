@@ -49,7 +49,8 @@ const PAGES = [
   { page: 'Pro’s Home', view: 'home', pro: true, words: 358, controls: 42 },
   { page: 'Setup', view: 'home', go: [['#rail-setup']], root: '.su-panel', words: 95, controls: 21 },
   // 2026-12-25, raised by the owner's yes to this page (from 16 controls): each of the 30 days is a press.
-  { page: 'A project, All handoffs', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*All handoffs']], root: '#reader-root', words: 240, controls: 45 },
+  // The chosen day's handoffs are not counted (1 to 3 of today's, by the hour the suite runs): 45 with one of them is 44 without.
+  { page: 'A project, All handoffs', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*All handoffs']], root: '#reader-root', words: 240, controls: 44 },
   // 2026-12-25, from 10 controls: each agent has its "···" menu (Not used in this project); the owner was told and it stays.
   { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 205, controls: 11 },
   { page: 'A project, how much they read', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-reading']], root: '#reader-root', words: 95, controls: 8 },
@@ -57,7 +58,7 @@ const PAGES = [
 
 /** → { words, controls } of what is seen in the page, without the needs, the notices and the person's own text. */
 function measure(sel) {
-  const LEFT_OUT = '[data-need], .hm-lvl-red, .hm-lvl-amber, .kit-home-needs, .kit-band-needs, .kit-notice, #model-retirement-banner, .chat-msg-user, .chat-answer, .prj-last-text, .hd-body, .visually-hidden, [aria-hidden="true"], script, style';
+  const LEFT_OUT = '[data-need], .hm-lvl-red, .hm-lvl-amber, .kit-home-needs, .kit-band-needs, .kit-notice, #model-retirement-banner, .chat-msg-user, .chat-answer, .prj-last-text, .hd-body, [id^="hd-item-"], .visually-hidden, [aria-hidden="true"], script, style';
   const root = document.querySelector(sel);
   const seen = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && !e.closest(LEFT_OUT) && !e.closest('.cur-leaving'); };
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0;
