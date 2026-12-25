@@ -168,6 +168,17 @@ section('§7 Who is working where: 4 rows, then one line; 2 computer boxes, then
   ok((h.match(/data-computer="/g) || []).length === 2 && /\+2 more computers · Computer 2, Computer 3/.test(text(h)), '4 computers: 2 boxes and "+2 more computers · …"');
 }
 
+section('the Map button (v4.24.1) and this picture share no name');
+{
+  // The button's listener and its narrow rule find it by its data- names; the folder's own door here had one of them.
+  const { mapDoorHtml } = await import('../src/public/next/shared/map-door.js');
+  const names = (h) => new Set([...h.matchAll(/ (data-[a-z-]+)=/g)].map((m) => m[1]));
+  const own = [true, false].flatMap((off) => [...names(mapDoorHtml({ domain: 'work', view: 'home', id: 'x', brain: 'b', off }))]).filter((n) => !/^data-kit-/.test(n));
+  const src = readFileSync(path.join(ROOT, 'src/public/next/views/home/pictures/map.js'), 'utf8') + readFileSync(path.join(ROOT, 'src/public/next/views/home/pictures/map-wire.js'), 'utf8');
+  const both = own.filter((n) => new RegExp(n + '(?![a-z-])').test(src));
+  ok(own.length >= 3 && both.length === 0, '★ no name of the Map button stands in Home\'s map: a press on “your knowledge folder” is no press on the Map', both);
+}
+
 section('§8 as high as its cards; narrow stacks');
 {
   const css = readFileSync(path.join(ROOT, 'src/public/next/views/home/pictures/pictures.css'), 'utf8');

@@ -102,7 +102,7 @@ try {
   const door = await ev(() => { const b = document.getElementById('hm-map'); return { word: b.textContent.trim(), tip: b.title, sign: b.querySelector('.kit-ic').getAttribute('data-icon') }; });
   step('Simple\'s ask box has it: “Map”, and the hover says Constellation', door.word === 'Map' && /^Constellation:/.test(door.tip) && door.sign === 'you', door);
   await shot('home-simple');
-  const picked = await ev(() => document.getElementById('hm-map').getAttribute('data-map-door'));
+  const picked = await ev(() => document.getElementById('hm-map').getAttribute('data-open-map'));
   await press('#hm-map'); await big(); await delay(2500);
   const head = () => ev(() => ({ line: document.querySelector('.chp-map-line').textContent, back: document.getElementById('chat-map-close').textContent.trim(), crumb: (document.querySelector('#chat-map .cst-crumbs') || {}).textContent || '', here: document.querySelectorAll('#chat-map-close').length }));
   const h1 = await head();
@@ -113,14 +113,14 @@ try {
   step('★ back on Home, focus on the door', await ev(() => document.activeElement && document.activeElement.id === 'hm-map'), await ev(() => document.activeElement && document.activeElement.id));
 
   await goto('domains', '#dm-map-btn'); await shot('domain');
-  const dom = await ev(() => document.getElementById('dm-map-btn').getAttribute('data-map-door')); const title = await ev(() => document.querySelector('.kit-op-title').textContent.trim());
+  const dom = await ev(() => document.getElementById('dm-map-btn').getAttribute('data-open-map')); const title = await ev(() => document.querySelector('.kit-op-title').textContent.trim());
   await press('#dm-map-btn'); await big(); await delay(1500);
   step('★ a domain: its own map, and back to it', (await head()).line.includes(title), { dom, title, h: await head() });
-  await press('#chat-map-close'); await until('the domain again', (d) => (document.getElementById('dm-map-btn') || { getAttribute() {} }).getAttribute('data-map-door') === d, dom);
+  await press('#chat-map-close'); await until('the domain again', (d) => (document.getElementById('dm-map-btn') || { getAttribute() {} }).getAttribute('data-open-map') === d, dom);
 
   await goto('shared', '[id^="tb-open-"]');
   await press('[id^="tb-open-"][id$="' + CIRCLE + '"]'); await until('the Shared Brain', () => !!document.getElementById('tb-map')); await delay(600); await shot('shared-brain');
-  step('★ a Shared Brain: the door leads to its read-only copy here', (await ev(() => document.getElementById('tb-map').getAttribute('data-map-door'))) === MIRROR);
+  step('★ a Shared Brain: the door leads to its read-only copy here', (await ev(() => document.getElementById('tb-map').getAttribute('data-open-map'))) === MIRROR);
   await press('#tb-map'); await big(); await delay(1500);
   step('★ the map of the copy, large', /Cellar Circle/i.test((await head()).line) && (await head()).back === 'Back to Team’s brain', await head()); await shot('shared-map');
   await press('#chat-map-close'); await until('the same Shared Brain again', () => !!document.getElementById('tb-map')); await delay(300);
@@ -163,6 +163,16 @@ try {
   await fetch(origin + '/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json', origin }, body: JSON.stringify({ detail: 'pro', uiDetail: 'pro' }) }).catch(() => {});
   await ev(() => { const s = document.querySelector('.rail [role="switch"], #rail-pro'); if (s && s.getAttribute('aria-checked') === 'false') s.click(); }); await delay(500);
   await goto('home', '#wk-map'); await delay(900); await shot('home-pro');
+  { // Home's own map has a door too, "your knowledge folder" (v4.24.0): it once opened Ask as well, and lost its words at 900 px.
+    const path = '.hm-map-path[role="link"]'; await until('the folder on Home\'s map', (s) => !!document.querySelector(s), path);
+    const seen = () => ev((s) => { const x = document.querySelector(s + ' > span'); const r = x.getBoundingClientRect(); return { text: x.textContent.trim(), w: Math.round(r.width) }; }, path);
+    await page.setViewport(900, 900, 1); await delay(500); const narrow = await seen();
+    step('★ 900 px: “your knowledge folder” keeps its words', narrow.text.length > 5 && narrow.w > 60, narrow); await shot('home-folder-900');
+    await page.setViewport(1440, 900, 1); await delay(500);
+    await press(path); await until('Setup at Start', () => !!document.getElementById('su-folder-change') && !document.getElementById('setup-dock').hidden); await delay(1200);
+    step('★ a press on it opens Setup › Start, and nothing else', await ev(() => !!document.querySelector('.wk-page') && !document.querySelector('.chp-view') && !document.documentElement.hasAttribute('data-chat-map')), await ev(() => document.documentElement.getAttribute('data-chat-map')));
+    await ev(async () => { (await import('/next/views/setup/wire.js')).closeSetup(); }); await delay(400);
+  }
   step('★ at the top, beside Ask, with the same sign and word', await ev(() => { const b = document.getElementById('wk-map'); return b.previousElementSibling.id === 'wk-ask' && b.textContent.trim() === 'Map'; }));
   await press('#wk-map'); await big(); await page.pressKey('Escape'); await delay(600); await page.pressKey('Escape'); await delay(600);
   step('Leave full screen: Ask stands beside the map, so one can ask', await ev(() => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.getElementById('chat-input')));

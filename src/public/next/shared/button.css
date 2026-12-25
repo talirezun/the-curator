@@ -36,7 +36,7 @@
 
 /* The Map button (shared/map-door.js) on a narrow window: its sign alone; the word is for the screen reader. */
 @media (max-width: 900px) {
-  .kit-btn[data-map-door] > span, .kit-btn[data-map-door-off] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .kit-btn[data-open-map] > span, .kit-btn[data-open-map-off] > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* A link only navigates ("Open Sync ›", "GitHub ↗"). */
