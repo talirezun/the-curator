@@ -208,7 +208,7 @@ section('§1  SHAPE');
 
 const keys = Object.keys(EXPLAINERS);
 const REQUIRED = [
-  'context.page', 'context.overview', 'context.documents', 'context.memory', 'context.knowledge',
+  'context.page', 'context.overview', 'projects.kept-folder', 'context.documents', 'context.memory', 'context.knowledge',
   'context.session-start', 'context.drafting-request', 
   'domains.page', 'domains.page-mirror', 'chat.page', 'domains.pages',
   'domains.health', 'shared.page',

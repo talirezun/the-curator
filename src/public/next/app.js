@@ -1571,6 +1571,7 @@ export function readerTypedField() {
     fields = scrim.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="password"]');
   } catch { return null; }
   for (const f of fields) {
+    if (f.hasAttribute && f.hasAttribute('data-passing')) continue;   // a search: nothing is lost with it
     const v = typeof f.value === 'string' ? f.value : '';
     const d = typeof f.defaultValue === 'string' ? f.defaultValue : '';
     if (v.trim() !== '' && v !== d) return f;
@@ -1757,6 +1758,7 @@ function renderReader() {
     if (pnl && pnl.classList) {
       pnl.classList.toggle('kit-drawer-panel', isDrawer);
       pnl.classList.toggle('reader-panel-drawer', isDrawer);
+      pnl.classList.toggle('reader-panel-day', isDrawer && p.drawer.view === 'day');
       pnl.setAttribute('aria-label', isDrawer ? title : 'Page reader');
     }
     // ALREADY OPEN — patch, never replace. See this function's header: a
@@ -1779,7 +1781,7 @@ function renderReader() {
     // state, flushed, then opened. Both halves are required; see the header.
     root.innerHTML =
       '<div class="reader-scrim" id="reader-scrim">' +
-        '<div class="reader-panel' + (isDrawer ? ' kit-drawer-panel reader-panel-drawer' : '') + '" role="dialog" aria-modal="true" aria-label="' + (isDrawer ? escapeHtml(title) : 'Page reader') + '">' +
+        '<div class="reader-panel' + (isDrawer ? ' kit-drawer-panel reader-panel-drawer' + (p.drawer.view === 'day' ? ' reader-panel-day' : '') : '') + '" role="dialog" aria-modal="true" aria-label="' + (isDrawer ? escapeHtml(title) : 'Page reader') + '">' +
           '<div class="reader-header">' +
             icon('book', 14) +
             // A drawer names itself in its own head: the bar shows no slug

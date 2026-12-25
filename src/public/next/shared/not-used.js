@@ -85,7 +85,7 @@ export const NOT_USED_WORDS = Object.freeze({
   back: 'Use it again',
   // The project by name: the message may still stand when another project is open.
   done: (name, project) => name + ' is not used in the project ' + project + ' now',
-  doneLines: Object.freeze(['Its handoffs stay under Every save. On your other computers after their next backup.']),
+  doneLines: Object.freeze(['Its handoffs stay under All handoffs. On your other computers after their next backup.']),
   again: (name, project) => name + ' is used in the project ' + project + ' again',
   againLines: Object.freeze(['On your other computers after their next backup.']),
   savedAgain: (name, age) => name + ' saved in this project ' + age,

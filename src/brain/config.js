@@ -1422,6 +1422,31 @@ export function setAutoBackup(enabled) {
 }
 
 /**
+ * v4.24.1: KEEP EVERY HANDOFF IN FULL (`keepHandoffs` in .curator-config.json): this computer only, ON from the start
+ * (owner, 2026-12-24); only the literal `false` turns it off. `null`: the settings file cannot be read, and nobody keeps
+ * a text against a wish that cannot be read (handoff-files.js). Read at each save, also by an agent's own process.
+ */
+export function getKeepHandoffs() {
+  try {
+    // Not readRaw(): it takes a damaged file for an empty one, and an empty one means "on".
+    const r = inspectSettingsFile(configFile());
+    return r.state === 'ok' ? r.value.keepHandoffs !== false : r.state === 'missing' ? true : null;
+  } catch { return null; }
+}
+export function setKeepHandoffs(enabled) {
+  if (typeof enabled !== 'boolean') {
+    const e = new Error('enabled must be true or false.');
+    e.status = 400;
+    e.code = 'invalid-body';
+    throw e;
+  }
+  const cfg = readRaw();
+  if (enabled) { if (!('keepHandoffs' in cfg)) return true; delete cfg.keepHandoffs; } else cfg.keepHandoffs = false;
+  writeRaw(cfg);
+  return getKeepHandoffs();
+}
+
+/**
  * v4.18.0: THE FAST LANE — opt-in, this computer only, OFF BY DEFAULT
  * (`laneOn` in .curator-config.json, CONTRACT-v4180 §6). Only the literal `true` is on. Never
  * synced. Turned on by one explicit choice per computer (POST /api/sync/lane),

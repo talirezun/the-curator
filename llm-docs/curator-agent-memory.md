@@ -179,7 +179,9 @@ A work-stream (a **scope** in the tools) is a piece of work inside a project: `m
 
 Two conventions, both legitimate: **one name per agent harness** (the default and what the agent instructions say; one rolling handoff each, two tools never share a file), or **one scope per session** (`session-YYYY-MM-DD-topic`; each session's handoff stays readable, `latest` opens the newest).
 
-**How the app shows them.** A project's page shows **The last handoff** as text; **Read it all ›** opens it whole, **Every save ›** lists every save (7 days, 30 days or all) with **Earlier work (N)**, the latest handoff of earlier work, as its first row. The latest handoff of each harness on each computer is kept in full, and so is the one before it; an older one keeps only headline, who, where and when. Delete with **Delete this handoff and its Save history…** in a kept handoff's panel (typed confirm, restorable from the trash); there is no bulk delete. Pro's Home shows the saves of all projects by day.
+**How the app shows them.** A project's page shows **The last handoff** as text; **Read it all ›** opens it whole, **All handoffs ›** (since 4.24.1) has the older ones, day by day, with a search over all of them; **Earlier work (N)**, the latest handoff of earlier work, is at its foot. The latest handoff of each harness on each computer is kept in full, and so is the one before it. An older text can often still be read there: it is then marked **from your backup**, because it was found in Backup's history on this computer. Else it says **only the headline was kept**. Agents get the latest handoff, never the older ones.
+
+**Every handoff is kept in full from 4.24.1 on.** Each save is also added to a readable Markdown file in the project's folder `handoffs`, one per day, agent and computer (`2026-12-24_claude-code_my-mac-a1b2c3.md`). To turn it off: **Settings › General › Keep every handoff in full** (this computer). To delete old ones: **All handoffs › Show in Finder** (Windows: Show in Explorer), then delete the files there; the headlines stay, Backup removes them from the other computers and asks first when there are more than five. Not deleted by it: the last two handoffs, and what GitHub's history already has, so a leaked key must be changed at its provider. An agent that was open during the update saves the old way until it is quit and opened again. Delete with **Delete this handoff and its Save history…** in a kept handoff's panel (typed confirm, restorable from the trash); there is no bulk delete. Pro's Home shows the handoffs of all projects by day; press a bar to read them.
 
 ## How should I set up scopes for the way I work?
 
@@ -385,7 +387,7 @@ The one measurement (Claude Code, 20 September 2026, headless, four runs per arm
 
 ## How do I know whether my agents are actually saving?
 
-Open the project's page: **The last handoff** and **Every save ›** show the saves, and **Which agent can continue here ›** says per harness whether it can. `my-curator doctor` prints what is wired on this computer.
+Open the project's page: **The last handoff** and **All handoffs ›** show them, and **Which agent can continue here ›** says per harness whether it can. `my-curator doctor` prints what is wired on this computer.
 
 What the app counts comes from the MCP server's usage log, which is content-free and on this computer only. A save made with `my-curator save`, or by an agent that never connected, leaves no line there. One connection is one MCP server process (Claude Code starts one per session, while the Claude app keeps one open across many conversations), so connections are not conversations. Nothing here stops or delays an agent.
 
@@ -534,7 +536,7 @@ In **Agents' brain**. One sentence: *a project is a notebook your agent harnesse
 | Header | Name, one line of state, **Continue…**, **Setup for this project**, **···** |
 | **Needs you** | One row per problem, one press (for example **Fix in Setup**); an agent's question in its own words |
 | **Who builds what** | Only while one agent plans: the goal, a box per agent, **Earlier ›** |
-| **The last handoff** | The agent's words; **Read it all ›**, **Every save ›** |
+| **The last handoff** | The agent's words; **Read it all ›**, **All handoffs ›** |
 | **What they know at the start** | Brief, Plan, documents, domains, **Add** |
 | Two lines at the foot | **Which agent can continue here: n of m ›** (grid of harnesses and computers, **Check again**, instruction files and skills) and **How much they read ›** (**Change window or budget…**) |
 
@@ -596,7 +598,7 @@ The index cap limits listing, not reach: a work-stream beyond the newest 60 stil
 
 - **One computer shows up as two.** A git checkout and the installed app run on one computer, or a client still runs an old copy. Restart the client. Both folders stay readable by name; nothing is merged or deleted.
 - **A work-stream I know exists is not in the list.** Its folder name is not safe (a space, an accented character, a leading underscore). The reply names the fix: rename it.
-- **I want the other computer's copy.** Pass its folder name as the computer argument, or open that save in **Every save ›**.
+- **I want the other computer's copy.** Pass its folder name as the computer argument, or open that handoff in **All handoffs ›**.
 - **A backup removed something.** The commit may still be on disk after a reset; a git client can find it (reflog).
 
 Full technical account: https://github.com/talirezun/the-curator/blob/main/docs/working-state.md

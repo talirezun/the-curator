@@ -151,7 +151,7 @@ try {
   await shot('plan-1440-light');
 
   // ── each door opens its panel, and Esc gives the focus back ──────────────
-  const doors = [['#mem-ws-active', 'The plan for the opening week is ready'], ['#prj-history-open', 'Every save'], ['#prj-goal', 'The plan'], ['#prj-open-agents', 'Which agent can continue here'], ['#prj-open-reading', 'How much they read'],
+  const doors = [['#mem-ws-active', 'The plan for the opening week is ready'], ['#prj-history-open', 'Today'], ['#prj-goal', 'The plan'], ['#prj-open-agents', 'Which agent can continue here'], ['#prj-open-reading', 'How much they read'],
     ['#rd-row-brief', 'Brief'], ['#rd-row-plan', 'The plan · version 2'], ['#rd-row-documents', 'oundation'], ['#rd-row-brains', 'rain'], ['#rd-row-add', 'Add']];
   for (const [sel, title] of doors) {
     await press(sel); await opened(title);
@@ -178,16 +178,15 @@ try {
   await press('#prj-now'); await settled();
   step('Back to now brings the page back, focus on Earlier', (await heads()).length === 4 && (await focus()) === 'prj-earlier', await focus());
 
-  // ── every save ───────────────────────────────────────────────────────────
-  await press('#prj-history-open'); await opened('Every save');
-  await until('the saves', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3);
-  await press('#reader-root [data-kit-filter="range-all"]');
-  await until('all saves', () => { const b = document.querySelector('#reader-root [data-kit-filter="range-all"]'); return !!b && b.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3; });
-  step('its range: 7 days, 30 days, All; and where the files are', /early-computing\/state\/exhibit-site\//.test((await panel()).text));
-  await press('#reader-root [data-prj-saves] .kit-row-open'); await until('one save', () => !document.querySelector('#reader-root [data-prj-saves]') && /kept/i.test(document.querySelector('#reader-root .kit-drawer-body').textContent));
-  step('a row opens that save', /Agents’ brain · exhibit-site · a save/.test((await panel()).text), (await panel()).text.slice(0, 120));
+  // ── all handoffs: the day view (v4.24.1; its own suite is e2e-handoff-days.mjs) ──
+  await press('#prj-history-open'); await opened('Today');
+  await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-item').length > 3 && !!document.querySelector('#reader-root .hd-line'));
+  step('all handoffs: how many, and where the files are', /early-computing\/state\/exhibit-site\//.test((await panel()).text), (await panel()).text.slice(-300));
+  const second = await page.evaluate(() => document.querySelectorAll('#reader-root .hd-item b')[1].textContent);
+  await press('#reader-root .hd-item[tabindex="-1"]'); await until('that handoff', (t) => (document.querySelector('#reader-root .hd-line') || {}).textContent === t, second);
+  step('a row shows that handoff beside it', true);
   await esc();
-  step('…and Esc comes back to Every save’s press', (await focus()) === 'prj-history-open', await focus());
+  step('…and Esc comes back to its press', (await focus()) === 'prj-history-open', await focus());
 
   // ── delete asks first ────────────────────────────────────────────────────
   await press('#mem-ws-active'); await opened('The plan for'); await press('#reader-root [data-ws-delete]');
@@ -228,9 +227,9 @@ try {
   step('before the first save: three steps, and no handoff', (await own()) === 'Three steps, then your agent harness remembers · What they know at the start', (await heads()).join(' · '));
   await shot('no-save-1440');
   await open('dozen');
-  step('a dozen agents without a plan: the last one’s words, the others in Every save', /Part 12 is done/.test(await page.evaluate(() => document.querySelector('.prj-last').textContent)));
+  step('a dozen agents without a plan: the last one’s words, the others under All handoffs', /Part 12 is done/.test(await page.evaluate(() => document.querySelector('.prj-last').textContent)));
   await press('#prj-open-agents'); await opened('Which agent'); await shot('panel-agents-dozen'); await esc();
-  await press('#prj-history-open'); await opened('Every save'); await until('the saves', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3);
+  await press('#prj-history-open'); await opened('Today'); await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-item').length > 3);
   for (const w of [375, 900, 1440]) { await page.setViewport(w, 1000, 1); await delay(400); const r = await panelFit(); step(w + ' px: saves under many names fit their panel', r.over <= 1 && r.out.length === 0 && r.lines <= 3, JSON.stringify(r)); await shot('panel-every-save-dozen-' + w); }
   await esc();
   await open(P);
@@ -280,7 +279,7 @@ try {
     // No panel of a project is wider than its frame, and no title of a row breaks into a column of words.
     if (t === 'light') for (const [sel, title] of [[doors[0][0], 'The printer is ordered'], ...doors.slice(1)]) {
       await press(sel); await opened(title); await delay(500);
-      if (sel === '#prj-history-open') await until('the saves', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length > 3);
+      if (sel === '#prj-history-open') await until('the handoffs', () => document.querySelectorAll('#reader-root .hd-item').length > 3);
       const r = await panelFit();
       step(w + ' px: the panel of ' + sel + ' is no wider than its frame', r.over <= 1 && r.out.length === 0 && r.lines <= (w === 375 ? 5 : 3), JSON.stringify(r));
       if (sel === '#prj-history-open') await shot('panel-every-save-' + w);

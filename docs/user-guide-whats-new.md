@@ -8,7 +8,7 @@ Chapters 5c to 5h of the [user guide](user-guide.md). The newest is **5h** ([wha
 
 ## 5h. Step by step: what is new in v4.24.1
 
-**In one line:** the Map is one press away from every place that has a brain on it; an agent you do not use can leave one project; the icon in the menu bar or tray lights its dot only when something really waits for you.
+**In one line:** the Map is one press away from every place that has a brain on it; older handoffs can be read, day by day; an agent you do not use can leave one project; the icon in the menu bar or tray lights its dot only when something really waits for you.
 
 ### Open the Map from anywhere
 
@@ -22,6 +22,28 @@ The Map (its old name *Constellation* is in the hover text) draws your pages as 
 3. **Back to Home** (or *Your brain*, *Team's brain*) returns to where you came from. A conversation you had open in Ask is there again.
 
 When there is no map yet the button says why: *add a source first*, *after the first Combine*, *after Get updates*. Switched off in Settings it reads **Map is off** and leads to the setting. In a narrow window the button is its sign alone.
+
+### Read an older handoff
+
+1. Open a project and press **All handoffs ›** (its old name was *Every save*).
+2. Press a day at the top. Pink means the text is here, grey that only the headline was kept.
+3. Press a handoff at the left and read it at the right. ↑ ↓ go through the day, ← → through the days.
+4. Or type a word in **Search all handoffs**: it looks through every headline and every text of the project.
+
+From now on **every handoff is kept in full**, one readable file for each day, in the project's folder `handoffs`. **Show in Finder** at the foot opens it; that is where you delete what you no longer need. The switch is **Settings › General › Keep every handoff in full**.
+
+> **Quit every agent app once and open it again.** One that was open during the update saves the old way; the project's page names it. **And update every computer.**
+
+*From your backup* beside a handoff means its text was found in your backup's history on this computer. [All of it](user-guide.md#all-handoffs).
+
+### The week of handoffs on Pro's Home
+
+1. Point at a bar: it says when, which agent, on which computer, with which model, and the newest headlines. **Press it** and those handoffs open.
+2. The letters over a bar say who begins there, so you see where the work changed hands (*CA* Claude app, *AG* Antigravity). A green ✓ under a bar: a task was merged or done. An amber ◆: an agent was blocked.
+3. At the end of a line stand the project's next step, **Continue…** and **Open ›**.
+4. Under the week, the chosen day tells its story in a few headlines. **All … of the day ›** opens the rest.
+
+[Step by step](user-guide.md#7c-simple-and-pro).
 
 ### Show the map, Hide the map: always in the same place
 

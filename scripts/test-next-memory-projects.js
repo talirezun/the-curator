@@ -593,6 +593,10 @@ const EXPECTED = [
   ['get', '/:domain/:project/plan-at'],   // v4.20.0: the plan's tasks at an earlier time, read-only
   ['get', '/:domain/:project/saves'],     // v4.13.0 (§1.9): the saves window, read-only
   ['get', '/:domain/:project/handoff'],   // v4.13.0 (§1.10): one save, text only while kept
+  ['get', '/:domain/:project/handoff-days'],
+  ['get', '/:domain/:project/handoff-text'],
+  ['get', '/:domain/:project/handoff-search'],
+  ['post', '/:domain/:project/handoffs/reveal'],
   ['get', '/:domain/:project'],
   ['get', '/:project'],
 ];

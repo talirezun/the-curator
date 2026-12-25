@@ -221,7 +221,7 @@ section('§7 PRO HAS THE PICTURES (v4.24.0, owner 2026-12-23): for all projects,
     presence: { ok: true, thisComputer: { name: 'Studio Mac' }, here: [{ id: 'codex', label: 'Codex', state: 'in-use-now', inUseNow: true, lastUsedAt: now, project: { domain: 'd', project: 'p' } }], others: [{ key: 'x', name: 'Travel MacBook', backupAt: now, saves: [{ harnessId: 'claude-code', label: 'Claude Code', at: now, domain: 'd', project: 'p' }] }], lane: { on: false, backupConnected: true }, cloud: { setUp: false } } };
   const html = workPageHtml({ data: null, range: 'week', needsHtml: '<b id="n">N</b>', home });
   const at = (s) => html.indexOf(s);
-  const order = [ALL_PROJECTS, '>Who is working where<', '>Saves<', 'id="n"', '>How your knowledge moves<'].map(at);
+  const order = [ALL_PROJECTS, '>Who is working where<', '>Handoffs<', 'id="n"', '>How your knowledge moves<'].map(at);
   ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), '★ Pro’s Home, in this order: all your projects · Who is working where · the saves, the needs at their side · How your knowledge moves', order);
   ok(/Codex[\s\S]*in use now[\s\S]*Your backup[\s\S]*Travel MacBook[\s\S]*Claude Code/.test(html) && !/<details|cur-fold/.test(html), 'with the agents, the computers and what is between them, behind nothing');
   const def = homePageHtml({ levels: { red: [], amber: [], grey: [] }, unchecked: {}, missing: [], known: [], carry: [], ask: null, presence: null, folder: '' });

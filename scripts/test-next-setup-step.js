@@ -512,7 +512,7 @@ section('§13 the explainer');
   // v4.13.0 (P3, N-10): retired by name — 'the overview explainer is the relay's now (6.1): the newest
   // note…'. The ⓘ is the saves timeline's; re-pinned: the newest HANDOFF continues, a save under another
   // name sits off the line, never "resumes", never "note".
-  ok(ov.title === 'Every save' && /continues from the newest handoff/.test(ov.lead) && !/resumes|\bnote\b/.test(ov.lead) && /keeps its full text/.test(JSON.stringify(ov.points)) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is Every save’s (v4.23.0): the newest handoff, what is kept in full; no "note"', JSON.stringify(ov));
+  ok(ov.title === 'All handoffs' && /continues from the newest handoff/.test(ov.lead) && !/resumes|\bnote\b/.test(ov.lead) && /each handoff keeps its text/.test(JSON.stringify(ov.points)) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is Every save’s (v4.23.0): the newest handoff, what is kept in full; no "note"', JSON.stringify(ov));
 }
 
 

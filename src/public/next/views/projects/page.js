@@ -9,7 +9,7 @@
 //   An agent can't work · Needs you     what needs this person, one fix per row
 //   (before the first save: the three steps)
 //   Who builds what    only while an agent plans (panel.js); without a plan it is left out
-//   The last handoff   the last agent's own words; the whole of it and Every save open on the right
+//   The last handoff   the last agent's own words; the whole of it and All handoffs open on the right
 //   What they know at the start         tiles (read-wire.js draws them in the slot)
 //   two lines at the foot               which agent can continue · how much they read
 //
@@ -30,9 +30,9 @@ import { needsHome, primaryCount } from '../../shared/bands.js';
 import { objectPage } from '../../shared/object-page.js';
 import { stepsRail } from '../../shared/viz.js';
 import { marker, markerShape, stateDoor, inUseNowMark } from '../../shared/status.js';
-import { WORDS as CW, HANDOFF_RANGES, fileMark } from './model.js';
-import { EARLIER_WORK, EVERY_SAVE, ALREADY_DONE } from '../../shared/words.js';
-import { count, filterChip } from '../../shared/labels.js';
+import { WORDS as CW, fileMark } from './model.js';
+import { EARLIER_WORK, ALL_HANDOFFS, ALREADY_DONE } from '../../shared/words.js';
+import { count } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
 import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerNote } from '../../shared/drawer.js';
 import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
@@ -122,7 +122,7 @@ function nowHtml(m) {
   out.push(flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet), m.waysHtml || '');
   if (m.rail) out.push(railHtml(m.rail, red.length > 0 || !!(m.tasks && m.tasks.on === true)));
   out.push(tasksHtml(m));
-  if (!m.rail) out.push(lastHandoffHtml(m.last));
+  if (!m.rail) out.push(lastHandoffHtml(m.last), keepingHtml(m.keeping));
   out.push(flow(m.deleteHtml, 'deleteHtml'));
   out.push('<section class="prj-know" aria-label="' + esc(KNOW_AT_START) + '">' + eyebrow(KNOW_AT_START, { id: 'prj-know-h' }) + notices(m.knowNotices)
     // read-wire.js owns this slot: a patched paint of the page never touches the tiles, their focus or an open panel's row.
@@ -180,9 +180,22 @@ export function lastWords(text) {
 }
 
 /** m = { by, text (null while it is read), headline, md, targetId } or null: nothing to draw. */
+/**
+ * SAID ONCE ON THIS COMPUTER (v4.24.1): every handoff is kept in full from now on, and where to turn that off. Before it, as
+ * long as it is so, the agents that still save the old way: while one does, "every handoff" would not be true. k = { since, oldWay, said } ; '' when there is nothing to say.
+ */
+export function keepingHtml(k) {
+  if (!k) return '';
+  const out = [];
+  if (k.since && !k.said && !(k.oldWay || []).length) out.push(notice({ tone: 'info', title: 'New: every handoff is now kept in full', line: 'From ' + k.since + ' on. Before, each one replaced the one before it.',
+    actions: [{ label: 'Settings', attrs: { 'data-prj-act': 'keep-settings' } }, { label: 'OK', attrs: { 'data-prj-act': 'keep-ok' } }] }));
+  for (const a of k.oldWay || []) out.push(notice({ tone: 'info', title: a + ' still saves the old way', line: 'Quit it and open it again, then its handoffs are kept in full too.' }));
+  return out.length ? '<div class="prj-keeping">' + out.join('') + '</div>' : '';
+}
+
 export function lastHandoffHtml(m, o = {}) {
   if (!m) return '';
-  const head = eyebrow(LAST_HANDOFF, { id: 'prj-now-h', aside: o.every === false ? '' : linkButton({ label: EVERY_SAVE, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } }) });
+  const head = eyebrow(LAST_HANDOFF, { id: 'prj-now-h', aside: o.every === false ? '' : linkButton({ label: ALL_HANDOFFS, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } }) });
   const waiting = m.text === null || m.text === undefined;
   const w = waiting ? null : lastWords(m.text);
   const md = typeof m.md === 'function' ? m.md : (t) => '<p>' + esc(t) + '</p>';
@@ -263,31 +276,10 @@ export function needSpecs(items, primary) {
  */
 export function noteDrawerBody(m) {
   return handoffBody({ ...m, trailName: 'Earlier handoffs', note: m.text || m.waiting ? '' : 'This handoff is empty.',
-    endHtml: (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
+    endHtml: (m.earlier ? drawerNote(m.earlier, linkButton({ label: ALL_HANDOFFS, attrs: { 'data-prj-act': 'history-open' } })) : '')
       // v4.18.0 (P13): how a complete save was normalised, one quiet line.
       + (isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '') })
     + flow(m.deleteHtml, 'deleteHtml');
-}
-
-/**
- * EVERY SAVE (the panel behind "Every save ›"): the range, the sum, the way to earlier work, one row per save
- * (newest first), each opening that save, and where the files are.
- *   m = { days, sum, older: {total, line}|null, rows: [{key, when, sort, who, computer, headline, kept, name}], words, path }
- */
-export function everySaveDrawerBody(m) {
-  const out = ['<p class="prj-range" role="group" aria-label="Range">' + HANDOFF_RANGES.map((r) => filterChip({ id: 'range-' + r.days, label: r.label, on: r.days === m.days })).join('') + '</p>'];
-  if (m.sum) out.push('<p class="prj-sub">' + esc(m.sum) + '</p>');
-  if (m.older && m.older.total > 0) out.push('<div class="prj-card prj-list">' + row({ id: 'older', icon: 'clock', title: EARLIER_WORK + ' (' + fmtCount(m.older.total) + ')', meta: m.older.line || '', opens: true, targetId: 'prj-older-open' }) + '</div>');
-  const rows = Array.isArray(m.rows) ? m.rows : [];
-  if (rows.length) {
-    // Rows, not a table: six columns are wider than a panel (v4.23.0: 604 of 541 px, a headline in 8 lines).
-    // The headline leads; a save under its agent's own name does not say it.
-    out.push('<div class="prj-card prj-list" data-prj-saves role="group" aria-label="' + esc(EVERY_SAVE) + '">' + rows.map((r) => row({ id: 'save:' + r.key, title: isStr(r.headline) ? r.headline : 'No headline',
-      meta: [r.when, r.who, r.computer, r.kept === 'full' ? 'kept in full' : 'headline only', isStr(r.name) ? 'saved under ' + r.name : ''].filter(isStr).join(' · '), opens: true, wrap: true, wrapMeta: true })).join('') + '</div>');
-  }
-  if (m.words || !rows.length) out.push('<p class="prj-sub">' + esc(m.words || 'No save in this range.') + '</p>');
-  if (m.path) out.push(drawerNote('Plain Markdown in your knowledge folder: ' + m.path));
-  return out.join('');
 }
 
 /**

@@ -626,6 +626,10 @@ const EXPECTED_ROUTES = [
   ['get', '/:domain/:project/plan-at'],   // v4.20.0: the plan's tasks at an earlier time, read-only
   ['get', '/:domain/:project/saves'],
   ['get', '/:domain/:project/handoff'],
+  ['get', '/:domain/:project/handoff-days'],
+  ['get', '/:domain/:project/handoff-text'],
+  ['get', '/:domain/:project/handoff-search'],
+  ['post', '/:domain/:project/handoffs/reveal'],
   ['get', '/:domain/:project'],
   ['get', '/:project'],
 ];

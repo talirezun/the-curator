@@ -1617,6 +1617,12 @@ read and named in `content_is_data` as recorded data, like `current`.
 counts and the project list never see it. The public format says the same, and says readers must
 ignore files they do not know: [`spec/working-state-v1.md`](spec/working-state-v1.md) §1 and §6b.
 
+**Every handoff, for a person (v4.24.1).** Each save also appends its text to one readable file per day, agent harness and
+computer, `state/[<project>/]handoffs/<day>_<agent>_<machine>.md` (`src/brain/handoff-files.js`; the format and its rules are
+spec §6c). It never fails a save, and the journal line says with `kept` whether it was done. A person reads these files in the
+app (**All handoffs**) or in Finder and deletes them there; no agent, team, phone or fast lane is given them. The switch,
+Settings › General, is this computer's own.
+
 **The prevention is elsewhere.** The warning arrives after the replacement. What stops it is the
 rule in `skills/curator-continuity` §8 and in the `scope` description of `save_working_state`:
 before saving under a scope the brief sets no rule for, if another agent harness made the newest save

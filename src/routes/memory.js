@@ -217,6 +217,11 @@ import { saveScopeVerdict, readMarkerLine } from '../brain/setup-check.js';
 import { saveNames, saveNamesFrom } from '../brain/save-names.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
+import { sameSiteOnly } from './setup-connect.js';
+import { getKeepHandoffs } from '../brain/config.js';
+import { execFile } from 'node:child_process';
+import { HANDOFFS_DIRNAME, parseDayName } from '../brain/handoff-format.js';
+import { keepingFacts } from '../brain/handoff-keeping.js';
 import path from 'path';
 import { statSync, readFileSync } from 'node:fs';
 import { getTrashDir } from '../brain/paths.js';
@@ -4541,7 +4546,7 @@ async function savesContext() {
   // A save's name (v4.19.1, F38): the same on every screen; `rowOf` is only the row it is counted on.
   const { nameOf } = await saveNames();
   const labelOf = (save) => nameOf(save, (save && save.harness) || 'An agent harness');
-  return { keyOf, hid, rowOf, labelOf };
+  return { keyOf, hid, rowOf, labelOf, isHere: (m) => here.has(m) };
 }
 
 // v4.20.0 — the plan's tasks at an earlier time (`at`: ISO), with an honest `known`/`complete`. Local, reads only.
@@ -4648,6 +4653,8 @@ router.get('/:domain/:project/saves', async (req, res) => {
       offset, limit, total: inWindow.length,
       streams,
       partial: r.partial === true,
+      // v4.24.1: since when every handoff is kept, whether it is so on this computer now, which agents still save the old way.
+      keeping: { on: getKeepHandoffs() === true, ...keepingFacts(r.saves.filter((s) => s.kind !== 'spec').map((s) => ({ at: s.at, kept: s.kept, here: c.isHere(s.machine), agent: c.labelOf(s), computer: c.keyOf(s.machine) }))) },
     });
   } catch (err) {
     console.error('[memory saves]', err && err.message);
@@ -4689,6 +4696,68 @@ router.get('/:domain/:project/handoff', async (req, res) => {
   } catch (err) {
     console.error('[memory handoff]', err && err.message);
     res.status(500).json({ ok: false, error: 'Could not read the save.' });
+  }
+});
+
+// ═════════════════════════════════════════════════════════════════════════
+// v4.24.1: THE DAY VIEW, older handoffs for a person to read (brain/handoff-days.js).
+//   GET /:domain/:project/handoff-days?day=YYYY-MM-DD      the days, and one day's saves
+//   GET /:domain/:project/handoff-text?stream&computer&at  one save's text, where there is one
+//   GET /:domain/:project/handoff-search?q                 headlines and texts of the whole project
+// READ-ONLY, asked only by a press. A declared cross-site read is refused: the answers hold handoffs.
+// ═════════════════════════════════════════════════════════════════════════
+const badAsk = (res, reason, error) => res.status(400).json({ ok: false, reason, error });
+const dayRead = (fields, vet, read) => [sameSiteOnly, async (req, res) => {
+  try {
+    const q = req.query;
+    if (Object.keys(q).some((k) => !fields.includes(k) || typeof q[k] !== 'string')) return badAsk(res, 'unexpected_fields', 'This reading takes ' + fields.join(', ') + '.');
+    const no = vet(q);
+    if (no) return badAsk(res, ...no);
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return undefined;
+    const r = await read(await import('../brain/handoff-days.js'), gate.domain, gate.project, q);
+    if (r.ok) return res.json(r);
+    return r.reason === 'save-not-found' ? res.status(404).json({ ok: false, reason: 'save_not_found', error: 'No such handoff.' }) : badAsk(res, r.reason, 'The handoffs of this project could not be read.');
+  } catch (err) {
+    console.error('[memory handoff days]', err && err.message);
+    return res.status(500).json({ ok: false, reason: 'failed', error: 'The Curator could not read the handoffs just now.' });
+  }
+}];
+router.get('/:domain/:project/handoff-days', ...dayRead(['day'], (q) => (q.day !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(q.day) ? ['invalid_day', 'The day is written like 2026-12-22.'] : null),
+  (m, d, p, q) => m.handoffDays(d, p, { day: q.day })));
+router.get('/:domain/:project/handoff-text', ...dayRead(['stream', 'computer', 'at'], (q) => (!ws().isSafeSegment(q.stream) ? ['invalid_stream', 'That name is not usable.'] : !ws().isSafeSegment(q.computer) ? ['invalid_computer', 'That computer name is not usable.']
+  : !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(q.at || '') || !Number.isFinite(Date.parse(q.at)) ? ['invalid_at', 'at is the time of a save.'] : null),
+  (m, d, p, q) => m.handoffText(d, p, q)));
+router.get('/:domain/:project/handoff-search', ...dayRead(['q'], (q) => { const n = (q.q || '').trim().length; return n < 2 || n > 100 ? ['invalid_search', 'A search is 2 to 100 characters.'] : null; },
+  (m, d, p, q) => m.searchHandoffs(d, p, q.q.trim())));
+
+// Show in Finder / Explorer: the folder of the kept handoffs, on a Mac with that day's file marked. The body names a day
+// only; the folder is built here and must really lie in the state folder. The app itself deletes nothing there.
+let revealKept = (platform, dir, file) => new Promise((done) => {
+  const [cmd, args] = platform === 'darwin' ? ['open', file ? ['-R', file] : [dir]] : ['explorer.exe', [dir]];
+  execFile(cmd, args, (err) => done(platform === 'win32' ? null : err || null));   // Explorer's exit code says nothing
+});
+let revealOn = () => process.platform;
+/** TEST-ONLY */
+export function __setKeptRevealForTest({ reveal, platform } = {}) { if (reveal) revealKept = reveal; if (platform) revealOn = () => platform; }
+router.post('/:domain/:project/handoffs/reveal', async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (Object.keys(b).some((k) => k !== 'day') || (b.day !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(b.day))) return badAsk(res, 'invalid_day', 'Only a day like 2026-12-22 can be named.');
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return undefined;
+    if (!['darwin', 'win32'].includes(revealOn())) return res.status(501).json({ ok: false, reason: 'reveal_unsupported', error: 'Showing a folder is not available on this system.' });
+    const dir = ws().resolveInsideState(gate.domain, (gate.project === gate.domain ? '' : gate.project + '/') + HANDOFFS_DIRNAME);
+    const { lstat, readdir } = await import('fs/promises');
+    let there = false;
+    try { there = !!dir && (await lstat(dir)).isDirectory(); } catch { there = false; }
+    if (!there) return res.status(404).json({ ok: false, reason: 'no_folder', error: 'No handoff of this project is kept in a file yet.' });
+    const file = b.day ? (await readdir(dir)).find((n) => (parseDayName(n) || {}).day === b.day) : null;
+    if (await revealKept(revealOn(), dir, file ? path.join(dir, file) : null)) return res.status(500).json({ ok: false, reason: 'reveal_failed', error: 'The folder could not be opened.' });
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('[memory handoffs reveal]', err && err.message);
+    return res.status(500).json({ ok: false, reason: 'reveal_failed', error: 'The folder could not be opened.' });
   }
 });
 

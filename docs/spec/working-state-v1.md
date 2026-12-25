@@ -75,6 +75,7 @@ domains/<domain>/state/                     ← the DOMAIN'S OWN project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  handoffs/<day>_<agent>_<machine>.md       ← optional, §6c
   team-answers.<machine>.jsonl              ← Team projects only, §7e
   <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
   foundations/manifest.json
@@ -86,6 +87,7 @@ domains/<domain>/state/<project>/           ← a NAMED project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  handoffs/<day>_<agent>_<machine>.md       ← optional, §6c
   team-answers.<machine>.jsonl              ← Team projects only, §7e
   <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
   foundations/manifest.json
@@ -167,7 +169,8 @@ because the caller will otherwise read back with a name that matches nothing.
 `current.md` or `foundations`, and a domain's own project is addressed by the domain's name (§2).
 A **scope** (work-stream) may not be named `foundations`, `project.md` or `project.json` either: a save with such a
 scope is refused with reason `reserved-scope`, because the directory it would create would collide with the
-project's own file.
+project's own file. Since v4.24.1 a **new** project or scope may not be called `handoffs` (§6c); one that exists under
+that name stays readable and writable, and nothing is kept beside it.
 
 **Foundation slugs** are narrower — see §8: `^[a-z0-9][a-z0-9-]{0,63}\.md$`.
 
@@ -302,6 +305,7 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `place` | string, optional | *(since v4.20.0)* only for a save by Claude Code, which runs in the Claude app and in a terminal under one name: `"app"` or `"terminal"`, where the writer's own process ancestry showed it. Absent when not known and on older lines; a reader then says neither, and treats any other value as absent. A label for a screen: nothing may depend on it |
 | `headline` | string | the handoff's headline at that moment |
 | `bytes` | integer | the size of the `current.md` that was written |
+| `kept` | boolean, optional | *(since v4.24.1)* `true`: the text of this save was added to its day file (§6c); `false`: it was not (turned off, or it could not be written). Absent on a line an older writer wrote. Read with `=== true` |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |
 | `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`, and since v4.22.0 `done` (§7d). Since v4.20.0 also review results, `{id, review, of?, commit?, pr?, note?}` (§7d). Absent when the save reported none |
 | `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes, plan?}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
@@ -356,6 +360,44 @@ applies the same read-side sanitisation (§10). It is never a scope, a machine o
 listing addresses (scope, machine) **folders** and a pair exists only when its `current.md` does.
 The reference implementation reports a summary (`harness`, `writtenAt`, `headline`, `bytes`) on a
 scoped read when the file exists, and returns its text only when asked for it by name.
+
+---
+
+## 6c. `handoffs/` — every handoff in full (v4.24.1)
+
+`current.md` is replaced at every save. So that a person can read what was written weeks ago, a writer MAY also keep each
+handoff in full, in one readable file per **day, agent harness and machine**:
+
+```
+state/[<project>/]handoffs/2026-12-24_claude-code_mac-862f5b.md
+```
+
+- **The name**: the writer's own local day, the harness id (`agent` when the save names none) and the machine segment (§3),
+  with `_` between them (a `_` in the harness id is written `-`). So each file has one writer. The folder holds files only.
+- **The content**: a title line, then for each save a separator line and the bytes of that save's `current.md`:
+
+```markdown
+# Handoffs of 24 December 2026 · Claude Code · mac-862f5b
+
+<!-- handoff 2026-12-24T12:09:37.140Z -->
+# Working state — claude-code
+…
+```
+
+  The time is the save's `Saved:` time. A line of the handoff that begins with `<!-- handoff ` is written
+  `&lt;!-- handoff `, so no text can pass for another save.
+- **The writer rule.** After `current.md`, before the journal line, ONE append in one write (several processes of one
+  machine share the file; never read, change, write). Then the writer looks whether the file at that path is still the
+  one it wrote to, and appends once more when it was replaced or deleted meanwhile. A failure never fails the save; the
+  journal line says `"kept": false`. A file ends at 8 MB.
+- **The person owns these files.** Reading, editing and deleting them is allowed at any time. A reader accepts any line
+  ending, words before the first separator, a cut last save, and ignores every other file in the folder. A save whose
+  line says `kept: true` and whose text is not there **was deleted**: a reader says so and never fetches it from
+  elsewhere.
+- **Merging two versions** (a synchronised tree): each save is one record, merged three ways; a deleted file is a file
+  without records. So a deleted save stays deleted, a save added since stays, and a file without a save goes.
+- **Never a handoff to continue from.** An agent is given `current.md`. The reference implementation shows this folder on
+  a person's screen only: no MCP tool, no hook, no team branch, no phone index reads it.
 
 ---
 
@@ -1062,7 +1104,7 @@ apply to a reading budget of `0`, which is a plan rather than a shortfall.
 - **No locking on tiers 2 and 3.** Per-`(scope, machine)` paths mean the only possible racer is two
   savers on one machine in the same scope, and the last complete write wins. Tier 0 is the exception
   and does take a lock, because it has no machine segment.
-- **No merge of two machines' handoffs.** They are two files. A reader may show both; nothing
+- **No merge of two machines' handoffs.** They are two files (the day files of §6c too). A reader may show both; nothing
   combines them.
 - **No identity for a project beyond its folder name.** There is no id, no UUID and no registry.
 - **No migration.** A legacy tree is read where it lies and written where it lies.
@@ -1088,6 +1130,7 @@ A writer conforms to `working-state/1` when, for every file it writes:
 6. A journal line, if written, carries the eight fields of §6 and is appended, never rewritten.
 6b. `previous.md`, if written, follows the writer rule of §6b — a byte-for-byte copy of the
    replaced `current.md`.
+6c. A day file, if written, follows the writer rule of §6c.
 7. A manifest, if written, is valid per §8 and is written **last**.
 
 The reference implementation's acceptance test for this document is a writer built **only** from

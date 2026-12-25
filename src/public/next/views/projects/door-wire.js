@@ -12,6 +12,7 @@ import { openSetupAt as setupOpenAt } from '../setup/wire.js';
 import { closeReader } from '../../app.js';
 import { wireContinue } from './continue/wire.js';
 import { wireAgentUse } from './agent-use.js';
+import { wireDayDoor } from './day/door.js';
 
 /** Open Setup at a target (the §3.8 door). Never throws. */
 export function openSetupAt(target) {
@@ -32,6 +33,7 @@ export function wireSetupDoors() {
   bound = true;
   wireContinue();
   wireAgentUse();
+  wireDayDoor();
   document.addEventListener('click', (e) => {
     const el = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-setup-door]') : null;
     if (!el) return;

@@ -46,14 +46,14 @@ const PAGES = [
   { page: 'Settings, Trash', view: 'settings', go: [[TAB, 'Trash']], words: 140, controls: 12 },
   { page: 'Pro’s Home', view: 'home', pro: true, words: 330, controls: 32 },
   { page: 'Setup', view: 'home', go: [['#rail-setup']], root: '.su-panel', words: 95, controls: 21 },
-  { page: 'A project, Every save', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*Every save']], root: '#reader-root', words: 240, controls: 16 },
+  { page: 'A project, All handoffs', view: 'memory', go: [[ROW, 'exhibit-site'], ['#main button', '^\\s*All handoffs']], root: '#reader-root', words: 240, controls: 16 },
   { page: 'A project, which agent can continue', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-agents']], root: '#reader-root', words: 205, controls: 10 },
   { page: 'A project, how much they read', view: 'memory', go: [[ROW, 'exhibit-site'], ['#prj-open-reading']], root: '#reader-root', words: 95, controls: 8 },
 ];
 
 /** → { words, controls } of what is seen in the page, without the needs, the notices and the person's own text. */
 function measure(sel) {
-  const LEFT_OUT = '[data-need], .hm-lvl-red, .hm-lvl-amber, .kit-home-needs, .kit-band-needs, .kit-notice, #model-retirement-banner, .chat-msg-user, .chat-answer, .prj-last-text, .visually-hidden, [aria-hidden="true"], script, style';
+  const LEFT_OUT = '[data-need], .hm-lvl-red, .hm-lvl-amber, .kit-home-needs, .kit-band-needs, .kit-notice, #model-retirement-banner, .chat-msg-user, .chat-answer, .prj-last-text, .hd-body, .visually-hidden, [aria-hidden="true"], script, style';
   const root = document.querySelector(sel);
   const seen = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.display !== 'none' && !e.closest(LEFT_OUT) && !e.closest('.cur-leaving'); };
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0;

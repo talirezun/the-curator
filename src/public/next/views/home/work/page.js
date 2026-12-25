@@ -10,7 +10,7 @@
 // GET /api/work, read when the page opens, on a press here, and once when the person comes back or something changed.
 // (or a new day began, seen at one of Home's repaints). No timer, no polling; nothing is read while the window is hidden.
 
-import { button, iconButton, infoTip } from '../../../shared/button.js';
+import { button, infoTip, linkButton } from '../../../shared/button.js';
 import { mapDoorHtml } from '../../../shared/map-door.js';
 import { objectPage } from '../../../shared/object-page.js';
 import { segmented, wireSegmented, tabs, tabPanelAttrs, wireTabs } from '../../../shared/tabs.js';
@@ -19,7 +19,7 @@ import { row } from '../../../shared/row.js';
 import { notice } from '../../../shared/notice.js';
 import { monoTile } from '../../../shared/handoff.js';
 import { skeletonRows } from '../../../shared/skeleton.js';
-import { IN_USE_NOW } from '../../../shared/status.js';
+import { IN_USE_NOW, markerShape } from '../../../shared/status.js';
 import { fmtCount } from '../../../shared/format.js';
 import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { patchInPlace } from '../../../shared/morph.js';
@@ -27,6 +27,9 @@ import { CHANGED } from '../../../shared/changed.js';
 import { isHidden } from '../../../shared/while-visible.js';
 import { picturesHtml, wirePictures, playPictures, motionBusy } from '../pictures/pictures.js';
 import { watchLive, arrive } from '../pictures/live.js';
+import { optionButton } from '../../setup/page.js';
+import { openDayView } from '../../projects/day/door.js';
+import { barAt, wireBars } from './bars.js';
 import * as WM from './model.js';
 
 function esc(s) {
@@ -35,18 +38,27 @@ function esc(s) {
 
 // ── Markup ───────────────────────────────────────────────────────────────
 
-const markHtml = (m) => '<i' + (m ? ' class="wk-v' + m.shade + (m.other ? ' is-' + m.other : '') + '"' : '') + '></i>';
-function boxHtml(b) {
-  return '<span class="wk-box' + (b.on ? ' is-on' : '') + '"' + (b.day ? ' data-wk-day="' + b.day + '"' : '') + (b.tip ? ' title="' + esc(b.tip) + '"' : '') + '>' + b.parts.map(markHtml).join('') + '</span>';
+/** A bar, or the empty place of one. Its id stays its own from paint to paint: the day view gives the focus back to it. */
+const barHtml = (b, key, first) => (!b ? '<i></i>' : optionButton({ cls: 'wk-b wk-v' + b.shade, id: 'wk-b-' + key.replace(/\./g, '-'), extra: ' data-wk-bar="' + key + '" tabindex="' + (first ? 0 : -1) + '" aria-label="' + esc(b.spoken) + '. Read them"' }));
+function boxHtml(b, i, k, last) {
+  const part = (fn) => b.bars.map((x) => '<span>' + (x ? fn(x) : '') + '</span>').join('');
+  return '<div class="wk-box' + (b.on ? ' is-on' : '') + '"' + (b.day ? ' data-wk-day="' + b.day + '"' : '') + '>'
+    + (b.bars.some((x) => x && x.letters) ? '<span class="wk-lt" aria-hidden="true">' + WM.lettersOf(b.bars).map((x) => '<span>' + (x ? '<b>' + esc(x) + '</b>' : '') + '</span>').join('') + '</span>' : '')
+    + '<span class="wk-bars">' + b.bars.map((x, n) => barHtml(x, i + '.' + k + '.' + n, last === k + '.' + n)).join('') + '</span>'
+    + (b.bars.some((x) => x && x.mark) ? '<span class="wk-mk" aria-hidden="true">' + part((x) => (x.mark ? markerShape(x.mark, 11) : '')) + '</span>' : '') + '</div>';
 }
+/** The newest bar of a line: the one Tab comes to. */
+const lastBar = (boxes) => { for (let k = boxes.length - 1; k >= 0; k--) for (let n = boxes[k].bars.length - 1; n >= 0; n--) if (boxes[k].bars[n]) return k + '.' + n; return ''; };
 function projectHtml(r, i) {
   const who = r.using.map((u) => u.name).join(', ');
+  const last = lastBar(r.boxes);
   return '<li class="wk-project" data-wk-project="' + esc(r.key) + '">'
-    + '<div class="wk-name"><strong>' + esc(r.project) + '</strong>' + (r.two ? '<span>domain ' + esc(r.domain) + '</span>' : '') + '<span>' + esc(r.line) + '</span></div>'
-    + '<div class="wk-boxes" role="img" aria-label="' + esc(r.spoken) + '">' + r.boxes.map(boxHtml).join('') + '</div>'
-    + '<div class="wk-end">' + (who ? '<span class="wk-using" title="' + esc(who) + '">' + r.using.slice(0, 2).map((u) => monoTile(u.mono)).join('') + (r.using.length > 2 ? '<span aria-hidden="true">+' + (r.using.length - 2) + '</span>' : '') + '<span class="visually-hidden">' + esc(who) + ' </span>' + IN_USE_NOW + '</span>' : '')
-      + iconButton({ icon: 'handoff', label: 'Continue ' + r.project + '…', id: 'wk-copy-' + i, attrs: { 'data-continue': r.domain + '/' + r.project } })
-      + iconButton({ icon: 'chev', label: 'Open project ' + r.project, id: 'wk-open-' + i, attrs: { 'data-wk-act': 'open', 'data-wk-i': i } }) + '</div></li>';
+    + '<div class="wk-name"><strong>' + esc(r.project) + '</strong>' + (r.two ? '<span>domain ' + esc(r.domain) + '</span>' : '') + '<span>' + esc(r.line) + '</span>'
+      + (who ? '<span class="wk-using" title="' + esc(who) + '">' + r.using.slice(0, 2).map((u) => monoTile(u.mono)).join('') + (r.using.length > 2 ? '<span aria-hidden="true">+' + (r.using.length - 2) + '</span>' : '') + '<span class="visually-hidden">' + esc(who) + ' </span>' + IN_USE_NOW + '</span>' : '') + '</div>'
+    + '<div class="wk-boxes" role="group" aria-label="' + esc('Handoffs of ' + r.project) + '">' + r.boxes.map((b, k) => boxHtml(b, i, k, last)).join('') + '</div>'
+    + '<div class="wk-end"><p class="wk-next"' + (r.next ? ' title="' + esc(r.next) + '"' : '') + '><span>Next:</span> ' + esc(r.next || 'none named') + '</p><span class="wk-acts">'
+      + button({ kind: 'secondary', size: 'sm', label: 'Continue…', id: 'wk-copy-' + i, attrs: { 'data-continue': r.domain + '/' + r.project, 'aria-label': 'Continue ' + r.project + '…' } })
+      + linkButton({ label: 'Open', attrs: { 'data-wk-act': 'open', 'data-wk-i': i, id: 'wk-open-' + i, 'aria-label': 'Open project ' + r.project } }) + '</span></div></li>';
 }
 
 /** The boxes: one line per project, one box per day (an hour, in a day). */
@@ -61,27 +73,41 @@ export function gridHtml(d, { allRows = false, now = Date.now() } = {}) {
   const body = d.rows.length
     ? '<ul class="wk-projects">' + shown.map(projectHtml).join('') + '</ul>'
       + (list.length < d.rows.length ? '<p class="wk-more">' + button({ kind: 'quiet', size: 'sm', label: 'Show all ' + fmtCount(d.rows.length) + ' projects', id: 'wk-all-rows', attrs: { 'data-wk-act': 'all-rows' } }) + '</p>' : '')
-      + '<p class="wk-key"><span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + [1, 2, 3, 4].map((n) => markHtml({ shade: n })).join('') + '</span>' + WM.SHADES[d.range].words + '</span>'
-      + '<span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + markHtml({ shade: 1, other: 'all' }) + '</span>another agent or computer</span></p>'
+      + keyHtml(shown, d)
     : '<p class="wk-empty">' + (d.projectsHere ? 'No agent saved a handoff here in this time.' : 'Each project gets a line here after an agent’s first save.') + '</p>';
-  return '<section class="wk-card wk-grid" data-range="' + d.range + '"' + (shown.some((r) => r.using.length > 2) ? ' data-using="many"' : '') + ' aria-label="Saves by project">' + (d.rows.length ? head : '') + body
+  return '<section class="wk-card wk-grid" data-range="' + d.range + '"' + ' aria-label="Handoffs by project">' + (d.rows.length ? head : '') + body
     + (others ? '<p class="wk-others">' + esc(others) + '</p>' : '') + (d.rows.length ? dayHtml(d) : '') + '</section>';
 }
 
-function dayLineHtml(x, i) {
-  return '<li class="wk-line' + (x.other ? ' is-other' : '') + '"><strong title="' + esc(x.project) + '">' + esc(x.project) + (x.two ? ' <span>domain ' + esc(x.domain) + '</span>' : '') + '</strong>'
-    + '<span class="wk-who" title="' + esc(x.who + (x.computer ? ' on ' + x.computer : '')) + '">' + (x.at ? monoTile(x.mono) + '<span>' + esc(x.who + (x.computer ? ' · ' + x.computer : '')) + '</span>' : '') + '</span><time>' + x.time + '</time>'
-    + row({ title: x.title, opens: true, targetId: 'wk-last-' + i, openAttrs: { 'data-wk-act': 'last', 'data-wk-i': i, 'aria-label': 'Project ' + x.project + ', the last handoff: ' + x.title },
-      control: button({ kind: 'quiet', size: 'sm', label: WM.saves(x.n) + ' ›', id: 'wk-saves-' + i, attrs: { 'data-wk-act': 'saves', 'data-wk-i': i, 'aria-label': WM.saves(x.n) + ' on this day: Every save of project ' + x.project } }) }) + '</li>';
+/** What the shades, the letters and the marks mean, and the projects without a line. */
+function keyHtml(rows, d) {
+  const k = WM.keyOf(rows); const q = WM.quietLine(d);
+  const mark = (kind, words) => '<span class="wk-key-item">' + markerShape(kind, 12) + words + '</span>';
+  return '<div class="wk-key"><span class="wk-key-item"><span class="wk-swatch" aria-hidden="true">' + [1, 2, 3, 4].map((n) => '<i class="wk-v' + n + '"></i>').join('') + '</span>' + WM.SHADES[d.range].words + '</span>'
+    + k.agents.map((a) => '<span class="wk-key-item"><b>' + esc(a.mono) + '</b>' + esc(a.name) + '</span>').join('')
+    + (k.merged ? mark('ready', 'a task merged') : '') + (k.done ? mark('ready', 'a task done') : '') + (k.blocked ? mark('needs-you', 'an agent was blocked') : '')
+    + (q ? '<span class="wk-quiet" title="' + esc(q.names) + '">' + linkButton({ label: q.label, attrs: { 'data-wk-act': 'quiet', id: 'wk-quiet' } }) + '</span>' : '') + '</div>';
 }
-/** The chosen day under the boxes, in their card: one line per project that saved, the newest first. */
+
+/** How the letters and "changed hands" agree (the ⓘ of the page). */
+const LETTERS = 'Letters over a bar: the agent that begins there. Several changes of hands in one bar, or in bars side by side, are drawn as one; point at the bar to see them.';
+/** One project's part of the day: its telling headlines in full, and the way to all of them. */
+function storyHtml(x, i) {
+  const all = x.n + x.p;
+  return '<li class="wk-story"><div class="wk-story-h"><h3>' + linkButton({ label: x.project, attrs: { 'data-wk-act': 'last', 'data-wk-i': i, id: 'wk-project-' + i, 'aria-label': 'Project ' + x.project + ', at its last handoff' } }) + (x.two ? ' <span>domain ' + esc(x.domain) + '</span>' : '') + '</h3>'
+    + linkButton({ label: all === 1 ? 'Open the day' : 'All ' + fmtCount(all) + ' of the day', attrs: { 'data-wk-act': 'saves', 'data-wk-i': i, id: 'wk-saves-' + i, 'aria-label': WM.counted(x.n, x.p) + ' of project ' + x.project + ' on this day: read them' } }) + '</div>'
+    + (x.rows.length ? '<ul class="wk-lines">' + x.rows.map((s, k) => '<li class="wk-line" title="' + esc(s.who + (s.computer ? ' on ' + s.computer : '')) + '">' + monoTile(s.mono) + '<time>' + s.time + '</time>'
+      + row({ title: s.title, meta: s.who + (s.computer ? ' · ' + s.computer : ''), wrapMeta: true, opens: true, wrap: true, targetId: k ? 'wk-tell-' + i + '-' + k : 'wk-last-' + i, openAttrs: { 'data-wk-act': 'read', 'data-wk-i': i, 'data-wk-k': k, 'aria-label': s.time + ', ' + s.who + (s.computer ? ' on ' + s.computer : '') + ', project ' + x.project + ': ' + s.title } })
+      + (s.marks.length ? '<span class="wk-line-mk">' + s.marks.map((m) => '<span>' + markerShape(m.kind, 13) + esc(m.words) + '</span>').join('') + '</span>' : '') + '</li>').join('') + '</ul>' : '') + '</li>';
+}
+/** The chosen day under the boxes, in their card: each project that saved, the newest first (v4.24.1: what tells the day). */
 export function dayHtml(d) {
-  const lines = WM.dayLines(d);
+  const lines = WM.dayStory(d);
   const step = (by, face, name, off) => button({ kind: 'quiet', size: 'sm', label: face, id: 'wk-step' + (by < 0 ? '-back' : '-on'), disabled: off, attrs: { 'data-wk-act': 'step', 'data-wk-by': by, 'aria-label': name } });
   const first = d.range === 'day' ? d.firstDay : d.days[0];
   return '<div class="wk-day" id="wk-day-panel"' + (d.range === 'day' ? ' role="group" aria-labelledby="wk-day-h"' : tabPanelAttrs('wk-day', d.day).replace(/ id="[^"]*"/, '')) + '>'
     + '<header class="wk-list-head"><h2 id="wk-day-h" tabindex="-1">' + esc((d.day === d.today ? 'Today, ' : '') + WM.dayWords(d.day)) + '</h2>' + step(-1, '‹', 'The day before', d.day <= first) + step(1, '›', 'The day after', d.day >= d.today) + '</header>'
-    + (lines.length ? '<ul class="wk-lines">' + lines.map(dayLineHtml).join('') + '</ul>' : '<p class="wk-empty">No saves on this day.</p>') + '</div>';
+    + (lines.length ? '<ul class="wk-stories">' + lines.map(storyHtml).join('') + '</ul>' : '<p class="wk-empty">No handoff on this day.</p>') + '</div>';
 }
 
 /** SINCE YOU LAST LOOKED (owner, 2026-12-23): at most five lines, each opening its project; '' when nothing happened. */
@@ -107,13 +133,13 @@ export const ALL_PROJECTS = 'All your projects, on all your computers.';
 export function workPageHtml(m) {
   const d = m.data;
   const bar = '<div class="wk-bar">' + segmented({ id: 'wk-range', label: 'Time shown', items: WM.RANGES, active: m.range }) + '<span class="wk-picks">' + pickHtml('agent', d) + pickHtml('computer', d) + '</span></div>';
-  const failed = m.error ? notice({ tone: 'error', title: 'The save history could not be read', line: d ? 'What you see is from the last reading.' : m.error, actions: [{ label: CHECK_AGAIN, attrs: { 'data-wk-act': 'again' } }] }) : '';
+  const failed = m.error ? notice({ tone: 'error', title: 'The handoffs could not be read', line: d ? 'What you see is from the last reading.' : m.error, actions: [{ label: CHECK_AGAIN, attrs: { 'data-wk-act': 'again' } }] }) : '';
   const pic = 'home' in m ? picturesHtml(m.home, { ...m, backUp: !/data-hm-act="back-up-now"/.test(m.needsHtml || '') }) : { who: '', map: '', said: '' };
-  const said = '<div class="wk-saves-head"><h2 class="hm-sec-head">Saves</h2><p class="wk-said">' + esc((d ? WM.sentence(d) : 'What your agents saved') + '.') + '</p></div>';
+  const said = '<div class="wk-saves-head"><h2 class="hm-sec-head">Handoffs</h2><p class="wk-said">' + esc(d ? WM.sentence(d) : 'What your agents saved') + '</p></div>';
   const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m)
-    : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the save history…</span></section>');
+    : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the handoffs…</span></section>');
   return objectPage({
-    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS + (pic.said ? ' ' + pic.said : ''),
+    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work', detail: LETTERS }), statusSentence: ALL_PROJECTS + (pic.said ? ' ' + pic.said : ''),
     primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + (m.map ? mapDoorHtml({ domain: m.map.slug, view: 'home', id: 'wk-map', not: m.map.pages === 0 ? 'add a source first' : '' }) : '') + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
     body: '<div class="wk-cols' + ('home' in m && !m.home ? ' is-reading' : '') + '">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + sinceHtml(d, m.now) + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
   });
@@ -146,6 +172,7 @@ let dayAsked = '';   // the new day already read for
 let held = false;    // a repaint asked for while a task travels waits until it has landed
 let live = null;     // ../pictures/live.js: a backup that goes, while the page is open
 let savesSeen = '';  // the newest saves the last look at the agents knew
+let bars = null;     // ./bars.js: what a bar says when one points at it
 let played = null;   // the reading whose events were played
 
 function paint() {
@@ -158,6 +185,7 @@ function paint() {
   const was = host.firstElementChild;
   if (!was || !was.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
   else patchInPlace(was, next.firstElementChild);
+  if (bars) bars.refresh();
   for (const kind of ['agent', 'computer']) mountPick(kind);
   wirePictures(host, live && live.view());
   if (ctx && ctx.home && ctx.home.presence !== played) { played = ctx.home.presence; playPictures(host, ctx.home, live, () => { if (held) { held = false; paint(); } }); }
@@ -206,11 +234,11 @@ function showNew(was, now) {
   for (const r of now.rows) {
     const o = old.get(r.domain + '/' + r.project);
     const li = host.querySelector('[data-wk-project="' + CSS.escape(r.domain + '/' + r.project) + '"]');
-    if (!li || (o && o.saves >= r.saves)) continue;
+    if (!li || (o && o.saves + o.plans >= r.saves + r.plans)) continue;
     if (!o) { arrive(li); continue; }
-    li.querySelectorAll('.wk-box').forEach((box, i) => (r.boxes[i].parts || [r.boxes[i]]).forEach((p, k) => { if (p.n > ((o.boxes[i] || {}).parts || [o.boxes[i] || { n: 0 }])[k].n) arrive(box.children[k], { slide: false }); }));
-    const n = WM.dayLines(now).findIndex((x) => x.domain === r.domain && x.project === r.project);
-    if (n >= 0) arrive(host.querySelectorAll('.wk-line .kit-row-title')[n]);
+    li.querySelectorAll('.wk-box').forEach((box, i) => (r.boxes[i].parts || [r.boxes[i]]).forEach((p, k) => { const e = ((o.boxes[i] || {}).parts || [o.boxes[i] || {}])[k] || {}; if (p.n + p.p > (e.n || 0) + (e.p || 0)) arrive(box.querySelector('.wk-bars').children[k], { slide: false }); }));
+    const n = WM.dayStory(now).findIndex((x) => x.domain === r.domain && x.project === r.project);
+    const line = n >= 0 && host.querySelector('#wk-last-' + n); if (line) arrive(line);
   }
 }
 function lookAgain() {
@@ -220,6 +248,9 @@ function lookAgain() {
 }
 
 function press(e) {
+  // The bar one means opens its handoffs; a key's press is on the bar itself.
+  const bar = e.detail === 0 ? e.target.closest('[data-wk-bar]') : barAt(e);
+  if (bar && host.contains(bar)) { const x = barOf(bar); if (x) { bars.hide(); read(x.r, x.b.day, x.b.last, bar.id); } return; }
   const box = e.target.closest('[data-wk-day]');
   // A press on a box is the pointer's short way to its day; the keyboard has the days above.
   if (box) { const t = host.querySelector('[data-kit-tab="' + box.getAttribute('data-wk-day') + '"]'); if (t) t.click(); return; }
@@ -230,8 +261,11 @@ function press(e) {
     case 'ask': ctx.go('ask'); return;
     case 'add': ctx.go('add'); return;
     case 'open': { const r = data.rows[i]; if (r) ctx.go('open', { domain: r.domain, project: r.project }); return; }
-    // Both open the project in Agents' brain: at its last handoff, or at Every save, on this day.
-    case 'last': case 'saves': { const x = WM.dayLines(data)[i]; if (x) ctx.go(btn.getAttribute('data-wk-act'), { domain: x.domain, project: x.project, day: data.day }); return; }
+    // v4.24.1: they open over this page, day by day; × comes back to the press.
+    case 'last': { const x = WM.dayStory(data)[i]; if (x) ctx.go('last', { domain: x.domain, project: x.project, day: data.day }); return; }
+    case 'saves': { const x = WM.dayStory(data)[i]; if (x) read(x, data.day, {}, btn.id); return; }
+    case 'read': { const x = WM.dayStory(data)[i]; const s = x && x.rows[Number(btn.getAttribute('data-wk-k'))]; if (s) read(x, data.day, s, btn.id); return; }
+    case 'quiet': ctx.go('all'); return;
     case 'since': { const x = WM.sinceLines(data)[i]; if (x) ctx.go('last', { domain: x.domain, project: x.project }); return; }
     case 'step': pickDay(WM.dayPlus(data.day, Number(btn.getAttribute('data-wk-by')))); return;
     case 'all-rows': { view.allRows = true; paint(); focusOn(host.querySelector('#wk-open-' + WM.ROWS_FIRST)); return; }
@@ -239,6 +273,14 @@ function press(e) {
     default:
   }
 }
+/** The model of a bar on screen: its project and what it says. */
+function barOf(el) {
+  const [i, k, n] = String(el.getAttribute('data-wk-bar') || '').split('.').map(Number);
+  const r = data && data.rows[i]; const row1 = r && WM.projectRow(r, data);
+  const b = row1 && row1.boxes[k] && row1.boxes[k].bars[n];
+  return b ? { r, b } : null;
+}
+const read = (p, day, s, back) => openDayView(p.domain, p.project, { day, at: s.at, stream: s.stream, machine: s.machine, back });
 function focusOn(el) { if (!el) return; if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); }
 function pickDay(day) { view.day = day; load(); }
 
@@ -267,6 +309,8 @@ export function renderWork(el, c) {
   view.day = ''; view.allRows = false;   // every visit starts at the newest day
   const on = (t, name, fn) => { t.addEventListener(name, fn); off.push(() => t.removeEventListener(name, fn)); };
   on(host, 'click', press);
+  bars = wireBars(host, (el) => (barOf(el) || {}).b);
+  off.push(() => { bars.off(); bars = null; });
   off.push(wireSegmented(host, (id, b, group) => { if (group.getAttribute('data-kit-segmented') === 'wk-range') { view.range = id; load(); } }));
   off.push(wireTabs(host, (id, b, group) => { if (group.getAttribute('data-kit-tabs') === 'wk-day') pickDay(id); }));
   on(window, 'focus', lookAgain);

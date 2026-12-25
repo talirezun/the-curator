@@ -193,7 +193,9 @@ console.log('\nprocesses a suite leaves running (v4.19.1)');
 if (WIN) console.log('  (not on Windows: a process\'s environment cannot be read there)');
 else {
   const helper = await import(pathToFileURL(REAL_HELPER).href);
-  const alive = (pid) => helper.pidAlive(pid);
+  // Linux: a process that ended stays listed (state Z) until its parent collects it, which some containers do late.
+  const ended = (pid) => { try { return /^\d+ \(.*\) Z /s.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; } };
+  const alive = (pid) => helper.pidAlive(pid) && !ended(pid);
   const base = newBase();
   const runFake = (body, mutate = null) => {
     const fake = path.join(HERE, `test-ttr-proc-${process.pid}.js`);

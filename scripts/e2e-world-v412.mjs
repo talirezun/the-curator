@@ -160,7 +160,7 @@ try {
   const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 #syn-line');
   const panel = async (sel, ready) => { await pressAt(sel); await until('the panel behind ' + sel, ready, null, 20000); await delay(700); };
   const agentsPanel = () => panel('#prj-open-agents', () => !!document.querySelector('#reader-root .prj-grid [data-harness]'));
-  const everySave = () => panel('#prj-history-open', () => document.querySelectorAll('#reader-root [data-prj-saves] .kit-row').length >= 1);
+  const everySave = () => panel('#prj-history-open', () => !!document.querySelector('#reader-root .hd-item') && !!document.querySelector('#reader-root .hd-line'));
   const NOT_SIMPLE = /\bdated ahead\b|\bbranch\b|Sync complete|\bpushed\b|\bdemo-mac\b|\bsams-macbook\b|\bearly-computing\b|\bnight-sky\b/;
 
   // ═══ Home (h1, h2, p1) ════════════════════════════════════════════════════
@@ -416,23 +416,20 @@ try {
     await pressAt('#setup-dock [data-su-close]'); await esc(); }
   // k3: every save, one save: an old one keeps its headline only; the latest and the one before it their text.
   await everySave();
-  const k2 = { text: await words('#reader-root'), chips: await page.evaluate(() => [...document.querySelectorAll('#reader-root [data-kit-filter^="range-"]')].map((c) => c.textContent.trim())) };
-  step('k2: Every save: 7 days · 30 days · All, for everyone', k2.chips.join('|') === '7 days|30 days|All', JSON.stringify(k2.chips));
+  const k2 = await words('#reader-root');
+  step('k2: All handoffs: the days, the search, how many there are', /in the last 30 days = \d+ in full \+ \d+ headline only/.test(k2) && (await page.evaluate(() => document.querySelectorAll('#reader-root .hd-day').length)) >= 10, k2.slice(0, 300));
   await shot('k2-every-save', { keepScroll: true });
-  const openSave = async (re) => {
-    const id = await page.evaluate((x) => { const r = [...document.querySelectorAll('#reader-root [data-prj-saves] .kit-row')].find((t) => new RegExp(x).test(t.textContent)); const b = r && r.querySelector('[data-kit-row-open]'); return b ? b.getAttribute('data-kit-row-open') : null; }, re);
-    if (!id) return '';
-    await pressAt('#reader-root [data-kit-row-open="' + id + '"]');
-    await until('one save', () => /kept in full|headline is kept/.test(document.querySelector('#reader-root').textContent) && !document.querySelector('#reader-root [data-prj-saves]'), null, 10000).catch(() => null);
-    await delay(400); const t = await words('#reader-root');
-    await pressAt('#reader-root [data-prj-act="panel-back"]'); await until('every save again', () => !!document.querySelector('#reader-root [data-prj-saves]'), null, 8000).catch(() => null);
-    return t;
+  // v4.24.1: through the search, on whichever day it stands.
+  const openSave = async (q) => {
+    await pressAt('#hd-q'); await page.evaluate(() => { document.getElementById('hd-q').select(); }); await page.send('Input.insertText', { text: q });
+    await until('found: ' + q, (x) => new RegExp(x).test((document.querySelector('#reader-root .hd-list [aria-selected="true"]') || {}).textContent || '') && !!document.querySelector('#reader-root .hd-line'), q, 10000).catch(() => null);
+    await delay(500); return words('#reader-root .hd-text');
   };
   const k3 = await openSave('first pass at the floor plan');
-  step('k3: a replaced save says that only its headline is kept, and shows no text', /only its headline is kept/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
+  step('k3: a replaced handoff says that only its headline was kept, and shows no text', /Only the headline was kept/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
   const k3p = await openSave('doors marked');
-  step('k3: the save before the latest is kept in full', /kept in full/.test(k3p) && /The doors are marked\./.test(k3p), k3p.slice(0, 400));
-  await pressAt('#reader-root [data-kit-row-open="older"]');
+  step('k3: the one before the latest has its text', /The doors are marked\./.test(k3p), k3p.slice(0, 400));
+  await pressAt('#hd-older');
   await until('Earlier work', () => /Claude · \d+/.test(document.querySelector('#reader-root').textContent), null, 10000).catch(() => null);
   const k4 = await words('#reader-root');
   step('k4: Earlier work groups by agent harness and lists the earlier work, never another computer’s latest handoff', /Earlier work/.test(k4) && /Claude · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/Labels sent to the printer/.test(k4), k4.slice(0, 500));

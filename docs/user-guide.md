@@ -77,7 +77,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 5e. [**Step by step: what is new in v4.22.0**](#5e-step-by-step-what-is-new-in-v4220) (exact figures and names, PDF tables, the full text of a source, the handoff before this one, Team's brain)
 5f. [**Step by step: what is new in v4.23.0**](#5f-step-by-step-what-is-new-in-v4230) (two levels, the new Home, one page per project, **Where did it go?**)
 5g. [**Step by step: what is new in v4.24.0**](#5g-step-by-step-what-is-new-in-v4240) (live pictures in Pro, All projects, Continue…, choosing a model, **where things are now**)
-5h. [**Step by step: what is new in v4.24.1**](#5h-step-by-step-what-is-new-in-v4241) (the Map from every brain, *Not used in this project*, what the icon's dot means)
+5h. [**Step by step: what is new in v4.24.1**](#5h-step-by-step-what-is-new-in-v4241) (the Map from every brain, older handoffs day by day, *Not used in this project*, what the icon's dot means)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -1395,7 +1395,7 @@ Live pictures in Pro (Home, **All projects**, each project's three tabs), **Cont
 
 ## 5h. Step by step: what is new in v4.24.1
 
-**Map** opens from Home, a domain and a Shared Brain, and keeps its place in every conversation; an agent can be *Not used in this project*; the dot on the menu bar or tray icon lights only for what waits for you now; **Setup › Start** leads straight to your keys. The walk-throughs are in [what is new, step by step](user-guide-whats-new.md#5h-step-by-step-what-is-new-in-v4241).
+**Map** opens from Home, a domain and a Shared Brain, and keeps its place in every conversation; an agent can be *Not used in this project*; the dot on the menu bar or tray icon lights only for what waits for you now; **Setup › Start** leads straight to your keys; older handoffs can be read day by day, and the week on Pro's Home opens them. The walk-throughs are in [what is new, step by step](user-guide-whats-new.md#5h-step-by-step-what-is-new-in-v4241).
 
 ---
 
@@ -1528,7 +1528,7 @@ NEEDS YOU ◆1
 WHO BUILDS WHAT                                                      Earlier ›
   [ goal · 1 of 5 done ▰▰▱▱▱ ] ──► [ Antigravity · Asks you ] [ Codex · In progress ]
 
-THE LAST HANDOFF                                                 Every save ›
+THE LAST HANDOFF                                               All handoffs ›
   Claude · Studio Mac · 03:31
   The printer is ordered. It comes on Friday.
   Next: hang the wall panel                                        Read it all ›
@@ -1546,12 +1546,12 @@ Which agent can continue here: 2 of 2 ›  ·  How much they read: 2.1% of their
 1. **Read the sentence under the name.** It says whose handoff is the newest and who can continue, or that one agent plans and others build.
 2. **Look at Needs you.** One row per problem, each with one press. An agent that cannot work stands above, in red, under **An agent can't work**. An agent's question stands there in its own words: press **Copy a reply for ‹planner›**, add your answer, and paste it into the agent that plans.
 3. **Look at Who builds what** (only while [one agent plans](multi-harness-guide.md#let-one-agent-plan-orchestrate)). The goal box says who plans and how much is done; the bar has one part per task (press a part to open the task). Each agent has a box with its task and the next one. **Earlier ›** (from the second plan on) shows the plan as it was. With several people, or more than 12 tasks, you see a table with one row per person or agent instead.
-4. **Read The last handoff.** The last agent's own words: where the work stands and what comes next. *Only the beginning is shown.* means there is more: **Read it all ›** opens the whole handoff in the panel on the right, word for word, with **Copy** and **Delete**. **Every save ›** lists all saves.
+4. **Read The last handoff.** The last agent's own words: where the work stands and what comes next. *Only the beginning is shown.* means there is more: **Read it all ›** opens the whole handoff in the panel on the right, word for word, with **Copy** and **Delete**. **All handoffs ›** has the older ones, day by day ([how](#all-handoffs)).
 5. **Look at What they know at the start:** the **Brief**, the **Plan**, your **documents**, your **domains**, and **Add** for a document or a brain. Press a tile to read or change it.
 6. **Press a line at the foot.** **Which agent can continue here: n of m ›** opens the list of agent harnesses on this computer and on your other computers, with **Check again**, the instruction files and the skills. **How much they read: …% of their memory ›** opens the figures, with **Change window or budget…**.
 7. **At the top, Continue…** asks what should happen and with whom, and copies the words for your agent ([how](multi-harness-guide.md#continue-pick-up-where-an-agent-stopped)); **Setup for this project** opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) at this project; **···** holds **Rename…**, **Delete…** and the other project actions.
 
-**Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full, and so is the one before it (the app calls it *The handoff before the latest*); an older save keeps only its headline.
+**Three words.** A **save** is one write by an agent. A **handoff** is what a save leaves for the next agent. The **latest handoff** of each agent harness on each computer is kept in full, and so is the one before it (the app calls it *The handoff before the latest*); an older one keeps only its headline, unless [your backup's history](#all-handoffs) still has its text.
 
 **The page shows; it does not write for your agents.** Yours to change here are the **brief**, the **documents** and when they are read, the **brains** a project searches, and the window and reading budget. Agents write the handoffs. You can delete a handoff but not edit it.
 
@@ -1598,7 +1598,7 @@ Details open in a panel on the right, the same one that opens a wiki page. It ha
 | **Which agent can continue here ›** | Every agent harness on this computer (connected, when it last read or saved, **Can continue here**), what a save on each other computer proves, the **instruction files** and **skills** folders, **Check again** |
 | An agent harness's name there | **Connection**, **Skills**, **Instructions**, **Last read or save**, and **Fix in Setup** when something is missing; else **Open this project in ‹harness›** or **Show the file** |
 | **Read it all ›** | The whole handoff: **Continue…**, **Delete this handoff and its Save history…** |
-| **Every save ›** | **Earlier work (N)**, then every save (**7 days · 30 days · All**), where the files are |
+| **All handoffs ›** | Every handoff of the project, [day by day](#all-handoffs), with a search; **Earlier work (N)** and where the files are at its foot |
 | A task, a part of the bar | The task: its pull request, its handoffs, its reply |
 | **Brief**, **Plan**, **documents**, **domains**, **Add** | See [What they know at the start](#what-they-read--what-every-agent-reads-first) |
 | **How much they read ›** | The picture of the start, and **Change window or budget…** |
@@ -1608,7 +1608,7 @@ Details open in a panel on the right, the same one that opens a wiki page. It ha
 1. Open **Which agent can continue here ›** (with Pro on: the tab **Agents**).
 2. Press **···** beside the agent, then **Not used in this project**.
 
-It leaves this project's lists and pictures, its needs (on Home too), **Continue…**, **Orchestrate** and **All projects**, on this computer at once and on your others after their next backup. Nothing is deleted: its handoffs stay under **Every save ›**, and if it saved the last handoff, that is still said. Your other projects do not change.
+It leaves this project's lists and pictures, its needs (on Home too), **Continue…**, **Orchestrate** and **All projects**, on this computer at once and on your others after their next backup. Nothing is deleted: its handoffs stay under **All handoffs ›**, and if it saved the last handoff, that is still said. Your other projects do not change.
 
 Under the agents one quiet line keeps it in reach: *Not used in this project: OpenCode · **Use it again***. If it saves here anyway, its save is taken as always and the line says so (*OpenCode saved in this project 5 min ago*); only your press brings it back.
 
@@ -1697,7 +1697,7 @@ The names on disk and in the MCP tools never change when a word on screen does. 
 | **Project** | `domains/<domain>/state/<project>/` | the `project` argument |
 | **Handoff** · **The last handoff** | `<project>/<scope>/<machine>/current.md` | the `current` field |
 | **Saved under**; older texts say *work-stream* | the `<scope>/` folder | the `scope` argument |
-| **Save** · **Save history** · **Every save** | one line in, or all of, `journal.jsonl` | one `save_working_state` call · the `journal` field |
+| **Save** · **Save history** · **All handoffs** | one line in, or all of, `journal.jsonl` | one `save_working_state` call · the `journal` field |
 | **Agent harness** | the `harness` field of a save | the `harness` argument |
 | **Brief** | `<project>/project.md` | `save_project_brief`, the `brief` field |
 | **Foundations** | the `foundations/` folder and its `manifest.json` | `save_foundation` |
@@ -1774,8 +1774,8 @@ One project can hold documents from up to 8 sources at once. A file over 512 KB 
 | Word | What it is | Where you see it |
 |---|---|---|
 | **Brief** | Your standing instructions. Agents read it on every start and write it only when you ask | The **Brief** tile |
-| **Handoff** | What one agent leaves for the next | **The last handoff** and **Every save ›** |
-| **Save history** | One line for every save. It only grows, so read an old line as history | **Every save ›** |
+| **Handoff** | What one agent leaves for the next | **The last handoff** and **All handoffs ›** |
+| **Save history** | One line for every save. It only grows, so read an old line as history | **All handoffs ›** |
 
 - **Each computer keeps its own handoff.** That is what makes two computers safe: no two of them ever write one file. A handoff written on another computer says so, and its next steps are worth reading against your own
   checkout before you act on them.
@@ -1784,7 +1784,7 @@ One project can hold documents from up to 8 sources at once. A file over 512 KB 
 
 ##### How to organise your work-streams (scopes)
 
-**A scope is the name a handoff is saved under. Your agent chooses it, and you can tell it how.** On screen you see it in **Every save**, as *saved under …*, only when a save stands under another name than its agent's. Without a rule of yours, each agent harness saves under its own name (`claude-code`, `antigravity`, `opencode`), and that is right for most projects. Read on only if you want more than one handoff per agent.
+**A scope is the name a handoff is saved under. Your agent chooses it, and you can tell it how.** On screen you see it under a handoff in **All handoffs**, as *saved under …*, only when a save stands under another name than its agent's. Without a rule of yours, each agent harness saves under its own name (`claude-code`, `antigravity`, `opencode`), and that is right for most projects. Read on only if you want more than one handoff per agent.
 
 > **Two agents or two computers for the first time?** Start with [One project, several AI agents](multi-harness-guide.md). If one agent plans and others build, each task has its own handoff and you need no scope rule at all.
 
@@ -1841,14 +1841,14 @@ Pick one per project and write it into the brief, where every agent reads it.
 
 **Several computers.** Back up before you start and after your last save, or turn on the fast lane. The brief has no computer in its path, so edit it on one computer and back up before you edit it on the other. The whole picture, and what travels by git: [Situation 2](multi-harness-guide.md#situation-2-one-person-two-or-three-computers).
 
-<a id="several-agent-tools-on-one-computer"></a>**Several agent harnesses on one computer.** The instructions your agents get tell each one to save under its own name, and a save that names its agent harness but no scope goes to that name too. Nothing refuses a save under a shared name; the app notices it afterwards, when the two have taken turns, with a red notice: *"Two agents are writing the same handoff."* Measured in September 2026 in Claude Code: Sonnet 5 used its own name in 8 of 8 runs, the small Haiku 4.5 in 3 of its 5 saves. So look once at **Every save** (Pro shows the names) after each agent's first save.
+<a id="several-agent-tools-on-one-computer"></a>**Several agent harnesses on one computer.** The instructions your agents get tell each one to save under its own name, and a save that names its agent harness but no scope goes to that name too. Nothing refuses a save under a shared name; the app notices it afterwards, when the two have taken turns, with a red notice: *"Two agents are writing the same handoff."* Measured in September 2026 in Claude Code: Sonnet 5 used its own name in 8 of 8 runs, the small Haiku 4.5 in 3 of its 5 saves. So look once at **All handoffs** after each agent's first save.
 
 - **An open conversation does not see another agent's saves by itself.** Say `continue`, and it reads the project again; if it does not, start a new conversation.
 - **Working in parallel, let each agent open its own handoff by name** (*"resume `claude-code-ui`"*), because `latest` opens whoever saved last. To hand one piece of work over, `latest` is right.
 - **Reading another agent's handoff is always safe**; only saving into it is not.
 - **Hooks** ([§13c](#hooks-what-they-can-do-on-your-harness-and-what-they-cannot)) hand over the newest handoff at the start and ask for a save under the agent's own name. To pin another name, add `--scope <name>` to their commands.
 
-**The handoff before this one is kept.** Every save replaces the handoff. The one it replaced stays beside it as `previous.md`, one copy, never more. When one session saves several times, the copy stays the one the session found, not its own save of ten minutes ago. If a detail is missing, ask your agent: *"read the previous handoff"*. The Save history still has every line.
+**The handoff before this one is kept.** Every save replaces the handoff. The one before stays beside it as `previous.md`, one copy, never more. When one session saves several times, the copy stays the one the session found, not its own save of ten minutes ago. If a detail is missing, ask your agent: *"read the previous handoff"*. You yourself can read [every one of them](#kept-in-full).
 
 **A newer save elsewhere is mentioned.** When your agent opens a handoff by name and a later save exists under another name or computer, it is told.
 
@@ -1912,15 +1912,51 @@ The **domain** tile under **What they know at the start** lists the brains this 
 Ask does not widen because of this: it still reads **one** domain, the one you picked ([§9](#pin-a-project-and-the-answer-reads-its-context-too)).
 
 <a id="history--every-saved-note-pro"></a><a id="older-handoffs-and-every-save"></a>
-#### Earlier work and Every save
+<a id="all-handoffs"></a>
+#### All handoffs: read what was written weeks ago *(v4.24.1)*
 
-**Every save ›** opens a panel with every save, newest first, under one line that says how many can still be opened in full. Choose **7 days · 30 days · All**. Each row is the headline, and under it when it was saved, the agent harness, the computer, *kept in full* or *headline only*, and *saved under …* when a save stands under another name. A row opens that save; one that was replaced says which later handoff replaced it. **Earlier work (N)**, its first row, holds every handoff that is still kept in full but is not the newest, grouped by agent harness. The foot of the panel says where the project's folder is in your knowledge folder.
+An agent saves many times a day, and each save replaces the one before it. **All handoffs** is the way back to the older ones.
 
-A save is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**. To see the work of **all** projects and agents over time, turn on [Pro](#7c-simple-and-pro).
+1. **Open it.** On a project's page press **All handoffs ›**. With Pro on you can also press a circle in **Handoffs, last 7 days**, or a bar on Home; then you stand on that day at once.
+2. **Choose a day** at the top. **7 days**, **30 days** and **All** say how many you see (their sum: at the foot). Each day has a bar: the higher, the more handoffs. **Pink** means their text is here, **grey** means only the headline was kept. **‹** and **›** beside the day's name go to the day before and the next one.
+3. **Press a handoff** at the left. Its text stands at the right: *Where it stands*, *What comes next*, *What to watch for* and the rest. **The whole handoff, word for word** shows it as the agent wrote it.
+4. **Search.** Type a word in **Search all handoffs**. It looks through all headlines and texts of this project that are here and marks what it found (the newest 60).
+5. **With the keyboard:** ↑ ↓ go from handoff to handoff, ← → from day to day, **/** goes to the search, **Esc** empties the search and then closes.
+
+*For example:* type *printer* to find the evening an agent found out why it stopped.
+
+**Where a text comes from** is said at its row:
+
+| It says | It means |
+|---|---|
+| nothing | The text is kept in full |
+| **from your backup** | A text from before v4.24.1, found in your backup's history **on this computer** (or in what was sent to keep your computers in step). The Curator asks GitHub nothing for it |
+| **only the headline was kept** | No copy of the text is left on this computer. **Read the next one ›** opens the handoff that replaced it |
+| **deleted from the folder** | Somebody deleted its text (see below) |
+| **its text comes with the next backup of …** | Another computer's headline came in two minutes; its text comes with that computer's next backup |
+
+Without [Backup](#15-backup-across-computers) there is no history to look in, so handoffs from before v4.24.1 have only their headline. An agent that starts is given the latest handoff, never these.
+
+<a id="kept-in-full"></a>**Every handoff is kept in full** *(from v4.24.1 on)*. Each save is also added to a file: one for each day, agent and computer, in the project's folder `handoffs`, such as `2026-12-24_claude-code_my-mac-a1b2c3.md`. It is plain Markdown and goes along with Backup (a year of 25 handoffs a day: about 28 MB).
+
+- **An agent you had open during the update saves the old way** until you quit it and open it again. The project's page names it. A computer with an older version keeps only headlines.
+- **To turn it off:** **Settings › General › Keep every handoff in full** (this computer). What is kept stays.
+
+**To delete old handoffs:**
+
+1. In **All handoffs**, stand on the day and press **Show in Finder** (Windows: **Show in Explorer**). The folder opens; on a Mac that day's file is marked.
+2. Delete there what you no longer need. Or cut a part out of a file.
+3. The texts are gone here at once; the headlines stay, marked *deleted from the folder*. Your next backup removes the files there and then on your other computers. For more than five files it asks first, on each computer.
+
+**What this does not delete:** the last handoff and the one before it, until later ones replace them; texts *from your backup*; and what a backup once sent, which stays in the history on GitHub. A password or key an agent wrote down: change it at its provider. **Update every computer first:** delete today's file while an agent elsewhere writes into it, and an older version there can bring the whole file back.
+
+**At the foot of a handoff:** **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and **Delete this handoff and its Save history…**. *saved under …* stands there when it was saved under another name than its agent's. **Earlier work (N) ›** at the foot of the panel holds every handoff that is still kept in full but is not the newest, grouped by agent harness.
+
+A handoff is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**. To see the work of **all** projects and agents over time, turn on [Pro](#7c-simple-and-pro).
 
 #### Deleting a handoff
 
-**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, from every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay.
+**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, from every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts in the folder of [kept handoffs](#kept-in-full), where they stand among others of their day; delete them in Finder.
 
 1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
 2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
@@ -1931,7 +1967,7 @@ Only you can do this. Agents have no tool to delete a handoff.
 
 #### Reading a handoff
 
-**Read it all ›**, a row in **Earlier work** or in **Every save** opens it in the panel on the right: the headline as the title, who saved it, where and when, then the text in its own parts. In **Your brain**, the [Foundations list](#the-pages-tab--wiki--foundations--all) of a domain's Table opens handoffs too. The file itself is `state/<project>/<scope>/<machine>/current.md`, plain Markdown that you can also open in Obsidian.
+**Read it all ›**, a row in **Earlier work** opens it in the panel on the right: the headline as the title, who saved it, where and when, then the text in its own parts. In **Your brain**, the [Foundations list](#the-pages-tab--wiki--foundations--all) of a domain's Table opens handoffs too. The file itself is `state/<project>/<scope>/<machine>/current.md`, plain Markdown that you can also open in Obsidian.
 
 #### Editing the brief
 
@@ -1971,7 +2007,7 @@ Everything that qualifies the last save is a notice on the project's page, never
 | **The last handoff's summary or a label was shortened.** | Usually a headline over 200 characters | Nothing |
 | **The last save replaced a larger handoff.** | The agent chose to replace a much longer one | Nothing it sent was lost; the longer text cannot be recovered |
 | **Two agents are writing the same handoff.** | Two agent harnesses save under one name | Give each its own ([how](#several-agent-tools-on-one-computer)) |
-| **There is newer state in this project.** | A newer handoff stands under another name | Look in **Every save › Earlier work** |
+| **There is newer state in this project.** | A newer handoff stands under another name | Look in **All handoffs › Earlier work** |
 | **‹computer› saved after this computer.** | Another computer saved more recently | **Back up now** before you continue |
 | **An agent saved here since you opened this page.** | What you see may not be the latest | **Reload** |
 | **Some state here is on disk but is not being read.** | A file could not be read by name | The notice says which |
@@ -2158,7 +2194,7 @@ Nothing is locked behind Pro: a warning, a cost, a refusal, a question and the r
 
 1. **One sentence** says who is working.
 2. **Who is working where**: your computers side by side, the agents on each, and your backup between them. *In use now* means it asked The Curator here in the last ten minutes; *open now* means connected and not asking. For another computer you see its state as of its newest save. **Back up now** stands in the box **Your backup** while changes wait, and you see it run there.
-3. **Saves** (below), with what needs you beside them.
+3. **Handoffs** (below), with what needs you beside them.
 4. **How your knowledge moves**: agents, The Curator's small program, your knowledge folder, GitHub, your other computers, the phone. A solid line travels now, a dashed one is not set up. Point at a place to read what goes there, press it to go there.
 5. **Since you last looked**: at most five lines of what changed. It appears once something has changed since your last visit, and is remembered in this browser only.
 
@@ -2166,14 +2202,14 @@ Press an agent to open its project; press a computer to open Backup's **Connecti
 
 **Read Pro's Home, step by step.**
 
-1. **One line per project**, the one with most saves first: *154 saves · changed hands 6×*. (Changed hands means two saves of a project after each other by another agent or on another computer.)
-2. **Choose Day, Week or Month.** In Week and Month there is **one box per day**; inside, a mark for each two hours with a save (Month: one mark per day). **Day** shows the 24 hours of one day. The stronger the colour, the more saves (1 to 8 or more; for Month, 1 to 20 or more).
-3. **A mark without colour** (black in the light theme, white in the dark one) means another agent or computer than the one that saves this project most (counted over 30 days). Point at a box to read the numbers.
-4. **Press a day** (its name, or any box). Its headlines stand below, newest first. **‹** and **›** go one day back and on, up to 30 days. **Show all …** shows the rest.
-5. **Read it** opens the full handoff in the panel on the right. The full text is kept only for the newest handoff of each agent on each computer and the one before it; older saves say *headline only*.
-6. **All agents** and **All computers** filter the page; they appear when there is more than one. While one is chosen, *changed hands* is not said.
-7. **At the end of a line:** who uses the project now (**in use now**), **Continue…**, and **›** opens the project.
-8. **What needs you** stands beside the saves, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask**, **Map** and **Add a source** are at the top.
+1. **One line per project**, the one with most handoffs first: *74 handoffs and 3 plans · changed hands 6×*. (A save of the plan is no handoff, so it is counted apart. Changed hands means two saves of a project after each other by another agent or on another computer.)
+2. **Choose Day, Week or Month.** In Week and Month there is **one box per day**; inside, a bar for each two hours with a handoff (Month: one bar per day). **Day** shows the 24 hours of one day. The stronger the colour, the more handoffs (1 to 8 or more; for Month, 1 to 20 or more). A bar with only an edge is a save of the plan alone.
+3. **Point at a bar** *(v4.24.1)*. It says when, how many, which agent, on which computer, with which model, and the newest headlines. The nearest bar answers. **Press it** and those handoffs open, [day by day](#all-handoffs), over Home; **×** brings you back.
+4. **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. The same letters twice mean another computer; pointing at the bar names it.
+5. **Under a bar** a green ✓ means a task was merged or done there, an amber ◆ that an agent was blocked and asked. They come only from what agents reported in a [plan](multi-harness-guide.md#let-one-agent-plan-orchestrate); without one, none.
+6. **At the end of a line** stand the project's next step, from its last handoff (point at it to read all of it), **Continue…**, and **Open ›**. An agent that uses the project now stands under its name (**in use now**).
+7. **Press a day** (its name, or its box beside a bar). Below, the day tells its story: for each project its last handoff, those in which something happened to a task, and the last one before each longer pause, three together. Press one to read it; **All … of the day ›** opens the rest, the project's name the project. **‹** and **›** go one day back and on, up to 30 days. **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. **… projects without a handoff this week ›** opens All projects.
+8. **What needs you** stands beside the handoffs, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask**, **Map** and **Add a source** are at the top.
 
 **What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
 
@@ -4024,7 +4060,7 @@ A hook is a small command that an agent harness runs at a fixed moment. They dif
 
 ### The meter: did the session read, and did it save?
 
-In the app you see it directly: **Every save ›** on a project's page lists each save, **Pro**'s Home shows them for all projects, and **Which agent can continue here ›** says which agent harness read or saved, and when. `my-curator doctor` adds the counts:
+In the app you see it directly: **All handoffs ›** on a project's page has each of them, **Pro**'s Home shows them for all projects, and **Which agent can continue here ›** says which agent harness read or saved, and when. `my-curator doctor` adds the counts:
 
 | | |
 |---|---|
@@ -4353,6 +4389,7 @@ If you worked on Computer A without backing up, then worked on Computer B withou
   - **A domain or folder renamed on one computer**: what the other computer changed or added follows into the renamed one.
   - **The same project renamed differently on two computers**: Backup stops before changing anything and tells you to give it the other computer's name here (`sync-rename-clash`).
   - **Anything git cannot merge** (a file here, a folder of that name there): Backup puts everything back as it was, sends nothing, and names the file to rename or move (`sync-merge-refused`).
+  - **[Kept handoffs](#kept-in-full)**: save by save. What you deleted on one computer stays deleted, what an agent wrote since stays.
 - **Two new versions of the same source** *(v4.22.0)*: the full text of the one added last is kept, and the other stays in your backup's history on GitHub. The result says so.
 - Full details and the recovery commands: [sync.md → When both computers changed the same file](sync.md#when-both-computers-changed-the-same-file-v4200). The reliable habit is still to **Back up now at the start *and* end of every session.**
 

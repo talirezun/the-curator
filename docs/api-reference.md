@@ -6684,10 +6684,12 @@ Pro's pick of the model that chooses Ask's pages (plan-then-read) on one provide
 
 **Query** (all optional): `range` = `day` | `week` (default) | `month`; `day` = `YYYY-MM-DD` (the day listed; default the newest with a save); `agent` = an id from `agents`; `computer` = a key from `computers`. A filter that names nothing in these days is ignored and the answer says which are in force.
 
-**`200`**: `{ ok, now, range, today, days, day, firstDay, agent, computer, agents[{id,n,name}], computers[{id,n,name,here}], totals{saves,projects}, rows[], list{total,saves[]}, others[{name,newest}], ahead, unread[], cut[], projectsHere }`.
+**`200`**: `{ ok, now, range, today, days, day, firstDay, agent, computer, agents[{id,n,name}], computers[{id,n,name,here}], totals{saves,plans,projects}, rows[], quiet[], list{total,saves[]}, others[{name,newest}], ahead, unread[], cut[], projectsHere }`.
 
-- `rows[]`: `{ domain, project, saves, by{agent,computer,here}|null, changes (null while filtered), boxes[], now[] }`. A box is `{ n, o }` (`o` of the `n` were by another agent or computer than `by`, counted over 30 days); a week's boxes also carry `parts` (12 two-hour parts). `day` has 24 boxes (hours).
-- `list.saves[]` (newest first, at most 300): `{ at, domain, project, agentId, agent, computer, here, other, headline, plan (version of a plan save, else null), full (the text is still kept), stream, machine }`.
+- `rows[]`: `{ domain, project, saves (handoffs), plans (saves of the plan, counted apart since v4.24.1), next (the first next step of the project's last handoff, at most 600 characters), by{agent,computer,here}|null, changes (null while filtered), boxes[], now[] }`. A box is `{ n, p, o }` (`n` handoffs, `o` of them by another agent or computer than `by`, counted over 30 days; `p` plans); a week's boxes also carry `parts` (12 two-hour parts). `day` has 24 boxes (hours).
+- A bar (v4.24.1: a week's part, else the box) with a save also carries `last{at,stream,machine}`, `who[{id,agent,computer}]` (at most the last 3 hands) and `hands`, `models[]`, `top[{at,headline}]` (the newest 3), `marks{merged[],done[],blocked[]}` (task ids, from the record alone) and `hand{id,name}` where the work begins or changed hands.
+- `quiet[]`: the names of the projects without a row; empty while a filter is on.
+- `list.saves[]` (newest first, at most 300): `{ at, domain, project, agentId, agent, computer, here, other, headline, plan (version of a plan save, else null), full (the text is still kept), marks? ([{kind,ids}]), stream, machine }`.
 - `ahead` counts saves dated later than now plus 5 minutes (another computer's clock); `partial` is true when a project has more agents and computers than the store reads, so not every save is counted; `unread` are projects that could not be read; `cut` is `{domain,project,from}` for a journal longer than the store reads; `others` says how new other computers' newest saves are.
 - Days are this computer's local days; 30 days are kept.
 
@@ -8595,6 +8597,36 @@ what changed (`state`, `by`, `review`, `pr`; `null`: taken out; `title: true`).
 is one computer), not install ids. `rowId` only for a save made on this
 computer. `limit` ≤ 500. 400 `invalid_project` | `invalid_days`; 404
 `project_not_found`.
+
+### GET /api/memory/:domain/:project/handoff-days?day=YYYY-MM-DD (v4.24.1)
+The day view, for a person's screen only (`src/brain/handoff-days.js`). Read-only; refused from another
+site. `{ ok, domain, project, day, today, days: [{ date, n, text, plans }], rows: [{ at, stream, machine,
+agentId, agent, computer, here, model, headline, plan, from, tasks?, latest? }], total, backup:
+"off" | "ok" | "failed", partial }`. `days` are this computer's local days, the oldest first; `rows` are
+the chosen day's saves, the newest first (no `day`, or one without a save: the newest day). `from` says
+where the text is: `latest`, `previous`, `backup` (Backup's history on this computer, or what the fast
+lane sent and received), `headline` (nowhere), `plan`. Two git processes that only read, kept while
+nothing changed. 400 `invalid_day` | `unexpected_fields`.
+
+Since keeping (v4.24.1) `from` is also `kept` (in the project's `handoffs/` folder), `deleted` or `coming`, and the
+answer carries `folder` (is there one), `keptSince`, `oldWay` (agents here that still save the old way), `oldComputers`.
+`GET …/saves` has the same facts as `keeping { on, keptSince, oldWay, oldComputers }` (`on`: kept on this computer now).
+
+### POST /api/memory/:domain/:project/handoffs/reveal (v4.24.1)
+Opens the project's `handoffs/` folder in Finder or Explorer. Body `{}` or `{ day }`: on a Mac that day's file is
+marked. The folder is built by the server. 400 `invalid_day`; 404 `no_folder`; 501 `reveal_unsupported` (Linux).
+
+### GET · POST /api/config/keep-handoffs (v4.24.1)
+`{ keep: true | false | null }` (`null`: the settings file cannot be read, and nothing is kept). POST `{ keep: true |
+false }`. This computer only; on by default. 400 `invalid-body`; 409 `config_unreadable`.
+
+### GET /api/memory/:domain/:project/handoff-text?stream&computer&at (v4.24.1)
+One handoff's text: `{ ok, row, text | null, next: row | null }` (`next`: the one that replaced it).
+Cleaned like every other read. 400 `invalid_stream` | `invalid_computer` | `invalid_at`; 404 `save_not_found`.
+
+### GET /api/memory/:domain/:project/handoff-search?q (v4.24.1)
+2 to 100 characters, over every headline and every text that is here: `{ ok, q, total, days, rows }`,
+the newest 60; a row found in its text carries `snippet { before, hit, after }`. 400 `invalid_search`.
 
 ### GET /api/memory/projects/needs-summary (v4.14.1)
 Read-only. `{ ok, computing, projects: [{ slug, domain, needs: [{ key,

@@ -178,11 +178,7 @@ section('§5 what they know, and the two lines at the foot');
 
 section('§6 the panels');
 {
-  const b = P.everySaveDrawerBody({ days: 7, sum: '3 saves', older: { total: 2, line: 'Claude Code · Codex' }, rows: [{ key: 'e0', when: 'today', who: 'Codex', computer: 'Studio Mac', headline: 'x', kept: 'full', name: 'codex' }], path: 'd/state/p/' });
-  ok(['range-7', 'range-30', 'range-all'].every((r) => b.includes('data-kit-filter="' + r + '"')) && /data-kit-filter="range-7" aria-pressed="true"/.test(b), 'every save: 7 days, 30 days, all, for everyone');
-  ok(/data-kit-row-open="older"/.test(b) && /Earlier work \(2\)/.test(b) && /d\/state\/p\//.test(b) && /headline only|kept in full · saved under codex/.test(b) && !/<table/.test(b), 'earlier work, the name a save stands under, and where the files are');
-  ok(!/saved under/.test(P.everySaveDrawerBody({ days: 7, rows: [{ key: 'e0', when: 'today', who: 'Codex', computer: 'x', headline: 'x', kept: 'full', name: '' }] })), 'saves under their agents’ own names do not say it');
-  ok(/could not be read/.test(P.everySaveDrawerBody({ days: 7, rows: [], words: 'The saves could not be read.' })), 'a refusal is said in its place');
+  // v4.24.1: “Every save” is the day view now (views/projects/day): test-handoff-days.js §7.
   ok(/data-setup-act="check"/.test(P.agentsPanel({ state: 'ok', grid: { computers: [{ id: 'here', name: 'Studio Mac', here: true }], rows: [{ id: 'codex', name: 'Codex', mono: 'CX', cells: { here: { kind: 'ready', text: 'Can continue' } } }] }, files: [], skills: [] })), 'which agent can continue: the grid, with Check again');
   const ss = { meter: { layers: [{ key: 'brief', tokens: 1000 }, { key: 'handoff', tokens: 3000 }] }, window: { tokens: 200000 } };
   const f = RP.figuresBody(RM.pictureModel({ ss, receivedAt: Date.now(), now: Date.now() }), { quiet: 'An agent that builds also gets its own tasks.' });

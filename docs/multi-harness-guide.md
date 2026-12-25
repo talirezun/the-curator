@@ -116,7 +116,7 @@ How to find your way:
 | A person | Everything of theirs; the others fold to one line. Press again, or **Show all**, to let go |
 | A number, such as **14 Merged** | Those tasks; the finished ones by day |
 | **Find a task** | Type a number (*17*) or words of the title. Esc clears it |
-| A save in **Every save ›** | That save. Its pop-up can also show the tasks at that time |
+| A handoff in **All handoffs ›** | That handoff. Its pop-up can also show the tasks at that time |
 | **Earlier ›** (from the second plan on) | The page as an earlier plan had it, plan by plan. Nothing can be answered there. **Back to now** returns |
 
 Amber always means **you**. With the keyboard, Tab goes from row to row and the arrow keys from task to task.

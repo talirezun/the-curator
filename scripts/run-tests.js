@@ -77,6 +77,10 @@ const OFFLINE = [
   'test-agent-proof.js',         // v4.24.0: "See that it works": the usage log's records become nothing, called, refused or read, never another agent's call, never the self-test, never before `since`; the words claim nothing without a reading.
   'test-first-ten.js',           // v4.24.0: the first ten minutes: new people only, key told by its prefix, one open step, the price on the press, pages from the server's list, escaped.
   'test-orchestrate-start.js',   // v4.24.0: Orchestrate begins with the situation: three pictures, only the steps that case needs, an orchestrated project unchanged; and the folder prepared in one press (the installer's plan and apply, no writer of its own).
+  'test-handoff-files.js',       // v4.24.1 — every handoff kept in full: one append per save, three processes at once, nothing stops a save, the switch, what never leaves
+  'test-handoff-merge.js',       // v4.24.1 — the kept handoffs and Backup: two computers, real git, deleted here and saved there, both orders
+  'test-handoff-edges.js',       // v4.24.1 — the kept handoffs at their edges: no letter lost at a text's end, a save once, a person's deletion in the moment of an exchange, a join that was cut off
+  'test-handoff-days.js',        // v4.24.1 — older handoffs: a text from the store, Backup's history or the fast lane, never another's; no git before a press; the day view
   'test-work-history.js',        // v4.23.0 — Pro's Home: every project's saves counted into local days (a 25-hour day too), boxes = lines = sentence = headlines, names from the records and never from a folder, another agent or computer marked, what is not known said, no git and unchanged files not opened again; the route's refusals; "Read it" only where the text is kept.
   'test-glance.js',              // v4.19.0 (§13) — the widget's one reading: every title and detail equals Home's; no request, no write, no check started.
   'test-team-authorship.js',     // v4.19.0 (§7, Amendment O1) — who pushed: each row of the rule, a push over somebody's branch, a branch moved back, a new branch in somebody's name, GitHub late / without an account / refusing: the last confirmed copy stays in use, however long.
@@ -846,6 +850,10 @@ const LIVE_LOCAL = [
   'e2e-map-doors.mjs',
   // e2e-not-used.mjs (v4.24.1): "Not used in this project" pressed with a real pointer, Pro and Simple, 1440 to 375 px.
   'e2e-not-used.mjs',
+  // e2e-handoff-days.mjs (v4.24.1): older handoffs, day by day, with a real pointer and keyboard: circles, days, search, Backup's texts, Simple and Pro, 1440 to 375 px.
+  'e2e-handoff-days.mjs',
+  // e2e-handoff-keep.mjs (v4.24.1): every handoff kept in full: said once, an old agent app named, Show in Finder, a file deleted on disk, the switch.
+  'e2e-handoff-keep.mjs',
   // e2e-constellation.mjs (Constellation package C, 2026-12-05): the Map beside Ask in a real browser, real pointer presses — split view folding the list, T2 badges↔Sources in every state, T4 settle to the final Sources, T14 a badge pressed at its coordinates opens the reader and Esc returns focus, full screen and Esc, Map remembered, Settings › Off. Uses package B's stage and A's routes when served, else stand-ins inside the harness only (CDP Fetch).
   'e2e-constellation.mjs',
   // e2e-constellation-navigate.mjs (CN-23): moving around the map in a real browser, real pointer and key events — zoom toward the cursor (±2 px), semantic zoom without overlaps, a TRUE hover card (linksIn, first line from disk), select lights exactly the 1-step neighbours, keys, double-click, numbering untouched, reduced motion, idle 0 frames, frame times at ~20,000 pages Full and Light. Self-skips with no browser.

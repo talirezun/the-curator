@@ -222,6 +222,9 @@ import {
 import { planLines, planFieldFor, foldPlan, planChanges } from './plan-history.js';
 // v4.20.0 — which Claude made a save: one optional word on its line.
 import { notePlace, placeField } from './save-place.js';
+import { getKeepHandoffs } from './config.js';
+import { HANDOFFS_DIRNAME, dayName, parseDayName } from './handoff-format.js';
+import { keepHandoff, holdsHandoffsOfItsOwn, marksAProject, notKeptWords } from './handoff-files.js';
 // v4.19.0 — Team projects: the pure rules (no imports with I/O, no stdout), and
 // the fixed sentences that frame another person's text.
 import {
@@ -1926,11 +1929,14 @@ export async function scanStateLayout(domain) {
     if (name === FOUNDATIONS_DIRNAME) continue;
     const dirAbs = resolveInsideState(domain, name);
     if (!dirAbs) continue;                       // symlink out of state/ — refused
+    // v4.24.1: the kept handoffs of the domain's own project; a project or a scope somebody called so stays one.
+    if (name === HANDOFFS_DIRNAME && !(await holdsHandoffsOfItsOwn(dirAbs))) continue;
     const hasBrief = await isFile(path.join(dirAbs, BRIEF_FILENAME));
     const { safe: children } = await safeDirNames(dirAbs);
 
     let scopeShape = false;                      // name/<machine>/current.md
-    let projectShape = hasBrief;                 // name/project.md
+    // name/project.md; a project named like the folder of the kept handoffs is one also by its project.json or documents.
+    let projectShape = hasBrief || (name === HANDOFFS_DIRNAME && await marksAProject(dirAbs));
     for (const child of children) {
       const childAbs = resolveInsideState(domain, `${name}/${child}`);
       if (!childAbs) continue;
@@ -3091,6 +3097,9 @@ async function checkNewProjectName(domain, project, layout) {
         + 'only letters, digits, dot, hyphen or underscore, and stay within 64 characters.',
     };
   }
+  if (project.toLowerCase() === HANDOFFS_DIRNAME) {
+    return { ok: false, reason: 'reserved-project', message: `"${project}" is the name of the folder that keeps the handoffs of this domain's own project in full. Choose a different name.` };
+  }
   if (project === domain) {
     return {
       ok: false, reason: 'reserved-project',
@@ -3363,6 +3372,10 @@ async function resolveDeletableScope(domain, project, scope) {
   // the folder it names or nothing.
   let st;
   try { st = await lstat(abs); } catch { st = null; }
+  // v4.24.1: the kept handoffs are the person's own files (Finder); only a scope somebody made under that name goes this way.
+  if (raw.toLowerCase() === HANDOFFS_DIRNAME && st && !(await holdsHandoffsOfItsOwn(abs))) {
+    return { ok: false, reason: 'not-a-scope', message: `"${raw}" is the folder of this project's kept handoffs, not a scope. Nothing was deleted. Delete its files in Finder or Explorer.` };
+  }
   if (!st || !st.isDirectory()) {
     return {
       ok: false, reason: 'unknown-scope',
@@ -3450,6 +3463,8 @@ export async function previewWorkStreamDelete(domain, project, scope) {
     total: safe.length,
     truncated: safe.length > machines.length,
     unlistedMachines: unlisted,
+    // v4.24.1: does this project keep full texts in its day files (they are not deleted with a scope)?
+    ...((await keptDayFiles(domain, r.prefix)) ? { keptTexts: true } : {}),
     otherMachines: machines.filter((m) => !m.isThisMachine).length,
   };
 }
@@ -3781,6 +3796,10 @@ export async function saveWorkingState(project, input = {}) {
   if (!scope) {
     return { ok: false, reason: 'invalid-scope', message: `"${input.scope}" is not a usable scope name.` };
   }
+  // v4.24.1 — `handoffs` is the folder of the kept handoffs. Refused only for a NEW scope: one that is there goes on.
+  if (scope === HANDOFFS_DIRNAME && !(await holdsHandoffsOfItsOwn(resolveInsideState(project, `${prefix}${scope}`) || '\0'))) {
+    return { ok: false, reason: 'reserved-scope', message: `"${scope}" is reserved: it is the name of the folder that keeps every handoff of this project in full. Choose another scope name.` };
+  }
   if (RESERVED_SCOPE_NAMES.has(scope)) {
     const isFile = scope === BRIEF_FILENAME || scope === PROJECT_META_FILENAME;
     return {
@@ -4040,6 +4059,11 @@ export async function saveWorkingState(project, input = {}) {
     }
   }
 
+  // v4.24.1 — KEEP IT IN FULL, before the headline is written: a backup in between may hold a text without its
+  // headline, never a headline that promises a text. It never fails the save.
+  const kept = await keepInFull({ domain: project, prefix, machine, harness: harness.text, savedAt, doc });
+  if (kept.note) finalNotes.push(kept.note);
+
   // Journal append is BEST-EFFORT and never fails the save: the handoff is
   // already on disk, and a missing index line is a cosmetic loss. Same
   // contract as the raw-source manifest and the MCP audit log.
@@ -4054,6 +4078,8 @@ export async function saveWorkingState(project, input = {}) {
       ...placeField(input.place),
       headline: hl.text,
       bytes: Buffer.byteLength(doc, 'utf8'),
+      // v4.24.1 — is its text in the project's `handoffs/` folder? Absent on a line an older version wrote.
+      kept: kept.kept,
       // v4.18.0 — the task records this save tags (absent when none, so every
       // other journal line keeps its bytes).
       ...(tk.records.length ? { tasks: tk.records.map(reportWire) } : {}),
@@ -4152,6 +4178,22 @@ export function scopeChoiceSentence(result) {
   }
   return '';
 }
+
+/**
+ * v4.24.1 — one save into the day file (handoff-files.js). → { kept, note }. The note is for the save's own record; a
+ * switch turned off is the person's wish and no note.
+ */
+async function keepInFull({ domain, prefix, machine, harness, savedAt, doc }) {
+  const want = getKeepHandoffs();
+  if (want === false) return { kept: false, note: null };
+  const id = slugSegment(harnessId(harness || null) || '') || 'agent';
+  const n = harness ? normaliseHarness(harness) : null;
+  const r = want === null ? { kept: false, reason: 'settings-unreadable' }
+    : await keepHandoff({ resolve: (rel) => resolveInsideState(domain, rel), prefix, name: dayName(savedAt, id, machine), title: { label: (n && n.label) || harness || 'An agent', machine }, savedAt, doc });
+  return r.kept ? { kept: true, note: null } : { kept: false, note: `handoff: its text could not be added to the kept handoffs (${notKeptWords(r.reason)}); it is the latest handoff all the same` };
+}
+
+const keptDayFiles = async (domain, prefix) => { try { return (await readdir(resolveInsideState(domain, `${prefix}${HANDOFFS_DIRNAME}`))).some((n) => parseDayName(n)); } catch { return false; } };
 
 /** What THIS process last wrote, per current.md: { current, previous } as sha256. Bounded by the scopes one session saves to. */
 const ownHandoffs = new Map();
@@ -10680,7 +10722,7 @@ function savesRoot(domain, opts) {
  *   { ok, project, domain,
  *     pairs: [{ scope, machine, currentAt, currentHeadline, currentBytes,
  *               currentHarness, previousAt }],
- *     saves: [{ at, scope, machine, harness, headline, bytes }],   // ms, newest first
+ *     saves: [{ at, scope, machine, harness, headline, bytes, model }],   // ms, newest first
  *     partial }   // a journal tail was cut, or pairs past SAVES_MAX_PAIRS
  * `opts.tailBytes`: how much of each journal's end is read (default SAVES_JOURNAL_TAIL_BYTES).
  */
@@ -10711,6 +10753,10 @@ export async function listProjectSaves(domain, opts = {}) {
         harness: typeof e.harness === 'string' ? e.harness.slice(0, MAX_META_CHARS) : null,
         headline: typeof e.headline === 'string' ? neutraliseProtocol(e.headline).slice(0, MAX_HEADLINE_CHARS) : null,
         bytes: Number.isInteger(e.bytes) && e.bytes >= 0 ? e.bytes : null,
+        // v4.24.1 — is its text in the day file: true, false (not kept), null (an older version saved it).
+        kept: typeof e.kept === 'boolean' ? e.kept : null, curator: typeof e.curator === 'string' ? e.curator.slice(0, 20) : null,
+        // v4.24.1 — the model, in the agent's own word (not checked).
+        model: typeof e.model === 'string' && e.model.trim() ? neutraliseProtocol(e.model).trim().slice(0, MAX_META_CHARS) : null,
         // v4.18.0 — a Spec save (save_spec) in the orchestrator's own journal:
         // Save history shows Spec changes with no new file (§3.1).
         ...(e.kind === 'spec' ? { kind: 'spec', version: Number.isInteger(e.version) ? e.version : null } : {}),

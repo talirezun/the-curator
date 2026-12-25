@@ -91,6 +91,15 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   call (±2 s) → that row; else the row whose bridge was seen most recently
   before the save; else the row connected here (both → the Claude app; neither →
   Claude Code). Never both. Display only — the journal is unchanged.
+- **Every handoff is kept in full, for a person (v4.24.1, owner 2026-12-24).** `state/[<project>/]handoffs/<day>_<agent>_
+  <machine>.md` (`handoff-format.js`, pure; `handoff-files.js`, the writer; spec §6c). The store's save appends ONCE after
+  `current.md` and before the journal line, whose `kept` is true or false; no `kept` means an older version saved, and the
+  screen says "still saves the old way" (`handoff-keeping.js`). It never fails a save, never makes a project's folder, and
+  after its write looks whether the file is still the one at that path (Finder, a backup). On from the start; the switch
+  `keepHandoffs` is this computer's, and a settings file that cannot be read keeps nothing. **Nothing of it reaches an
+  agent, the phone, the fast lane or a team** (`test-handoff-files.js` §8 searches a marker word). **The app deletes nothing
+  there**: Show in Finder is the way. **After `kept: true` a text is never looked for in Backup's history**: a deleted one
+  would come back on the screen.
 - **The Handoffs reads** (`listProjectSaves`, `readHandoffAt`; `GET …/saves`,
   `GET …/handoff`) are read-only, every path through `resolveInsideState`; a
   save's full text is served only while kept (its pair's `current.md` stamp, or
