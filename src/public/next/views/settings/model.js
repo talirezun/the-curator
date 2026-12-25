@@ -34,7 +34,7 @@ export const SETTINGS_TABS_ID = 'stt';
  *  person returns to it), and `views/settings.js` SETTINGS_SECTIONS is built
  *  from it, so `SETTINGS_SECTIONS[0]` still decides the landing tab. */
 export const SETTINGS_TABS = Object.freeze([
-  Object.freeze({ id: 'general', icon: 'gear', label: 'General', hint: 'Updates, appearance, system check' }),
+  Object.freeze({ id: 'general', icon: 'sliders', label: 'General', hint: 'Updates, appearance, system check' }),
   Object.freeze({ id: 'providers', icon: 'spark', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
   Object.freeze({ id: 'trash', icon: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
 ]);

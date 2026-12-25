@@ -67,6 +67,7 @@ section('§1 the four tabs, and SETTINGS_SECTIONS agreeing with them');
   ok(M.SETTINGS_TAB_IDS.join(',') === 'general,providers,trash', 'three tabs, in the old sidebar order, keeping the old ids (no Agents tab)', M.SETTINGS_TAB_IDS.join(','));
   ok(M.SETTINGS_TABS.map((t) => t.label).join(' · ') === 'General · AI model & keys · Trash',
     'their labels are P5-D1\'s', M.SETTINGS_TABS.map((t) => t.label).join(' · '));
+  ok(M.SETTINGS_TABS.map((t) => t.icon).join() === 'sliders,spark,trash', '★ General’s sign is two sliders (v4.24.1): no sun, and not the gear, which is Settings as a whole', M.SETTINGS_TABS.map((t) => t.icon).join());
   const src = /const SETTINGS_SECTIONS = \[[\s\S]*?\n\];/.exec(SETTINGS);
   ok(!!src, 'SETTINGS_SECTIONS is found in views/settings.js');
   const SS = src ? new Function(src[0] + '\nreturn SETTINGS_SECTIONS;')() : [];

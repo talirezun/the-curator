@@ -467,7 +467,7 @@ section('§7  ICONS — one set, closed');
     server: 'your server', storage: 'storage', globe: 'web address', ask: 'a question', tick: 'an answer',   // v4.22.0: what stands in your cloud, and what travels there (shared/live-steps.js)
     handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
     sync: 'sync', markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock', send: 'send', pull: 'pull',
-    chat: 'chat', home: 'home', trash: 'trash', gear: 'settings', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
+    chat: 'chat', home: 'home', trash: 'trash', gear: 'settings', sliders: 'preferences', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
     more: 'more', x: 'close', plus: 'add', copy: 'copy', ext: 'external', clock: 'time', search: 'search',
     lasso: 'select pages',   // Amendment 7 (owner Q2, 2026-12-06): the ONE added entry
     // v4.17.0 (§3.6, package K): `curator` — the route mark for "through The Curator" — sits after `harness`.
@@ -482,6 +482,12 @@ section('§7  ICONS — one set, closed');
   for (const n of ICON_NAMES) {
     const s = icon(n, { size: 20 });
     ok(/viewBox="0 0 24 24"/.test(s) && /stroke-width="1.6"/.test(s) && /aria-hidden="true"/.test(s) && s.includes('data-icon="' + n + '"'), n + ': 24 grid, 1.6 stroke, decorative, tagged');
+  }
+  {
+    // v4.24.1 (owner): Settings' General wore a sun, which means the light theme. A sun: rays that stand free of its disc.
+    const APP = readFileSync(path.join(ROOT, 'src/public/next/app.js'), 'utf8');
+    const cog = /\n  settings: '([^']+)'/.exec(APP)[1];
+    ok(iconBody('gear') === cog, '★ `gear` is the rail’s cog, one drawing in both tables: never a second sun', iconBody('gear'));
   }
   ok(/role="img" aria-label="Your brain"/.test(icon('you', { label: 'Your brain' })), 'a labelled icon is an image with a name');
   throws(() => icon('rocket'), 'an unknown icon THROWS');
