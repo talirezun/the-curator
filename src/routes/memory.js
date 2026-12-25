@@ -2568,6 +2568,34 @@ const ORCHESTRATION_STATUS = new Map([
   ['readonly', 403], ['locked', 409], ['backup_failed', 500], ['io', 500],
 ]);
 
+// POST /api/memory/:domain/:project/not-used { harness, notUsed } — v4.24.1: "Not used in this project" (shared/not-used.js).
+// The store decides whether the agent may leave (409 `plans` · `has-task` with the task ids); bringing one back always may.
+router.post('/:domain/:project/not-used', async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    if (await refuseMirror(res, domain)) return;
+    if (!validProjectName(ws(), project)) return res.status(400).json({ ok: false, reason: 'invalid_project', error: 'That is not a usable project name.' });
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (Object.keys(body).some((k) => !['harness', 'notUsed'].includes(k)) || typeof body.harness !== 'string' || typeof body.notUsed !== 'boolean') {
+      return res.status(400).json({ ok: false, reason: 'unexpected_fields', error: 'This route takes `harness` and `notUsed`, and nothing else.' });
+    }
+    const { setAgentNotUsed } = await import('../brain/not-used.js');
+    const out = await setAgentNotUsed(domain, project, body.harness, body.notUsed);
+    if (!out || out.ok === false) {
+      const reason = (out && out.reason) || 'io';
+      const status = { plans: 409, 'has-task': 409, 'invalid-harness': 400, 'too-many': 409, config_unreadable: 409 }[reason] ?? statusForStoreRefusal({ reason });
+      return res.status(status).json({ ok: false, reason, error: (out && out.message) || reason, ...(out && Array.isArray(out.tasks) ? { tasks: out.tasks } : {}) });
+    }
+    res.json(out);
+    // Home, Setup and the menu bar read the project's needs from its last check: made again now.
+    import('../brain/needs-summary.js').then((m) => m.sharedNeedsSummary().refresh(domain, project, { press: true })).catch(() => {});
+  } catch (err) {
+    console.error('Memory not-used error:', (err && err.code) || 'failed');
+    res.status(500).json({ ok: false, error: 'That could not be saved just now. Nothing was changed.' });
+  }
+});
+
 router.post('/:domain/:project/orchestration', async (req, res) => {
   try {
     const { domain, project } = req.params;

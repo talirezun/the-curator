@@ -23,7 +23,7 @@ export const TELL_MS = 40;
 const COUNTS = [
   '/config/api-keys', '/config/api-keys/disconnect', '/config/api-keys/build-model', '/models/agree-price', '/config/domains-path', '/config/pick-folder', '/config/settings-files/set-aside',
   '/domains', '/domains/+', '/trash/+/+/restore', '/computers/this',
-  '/memory/+/projects', '/memory/+/projects/+', '/memory/+/+/scopes/+', '/memory/+/+/orchestration',
+  '/memory/+/projects', '/memory/+/projects/+', '/memory/+/+/scopes/+', '/memory/+/+/orchestration', '/memory/+/+/not-used',
   '/setup/tools', '/setup/projects/+/+/repo', '/setup/projects/+/+/recheck', '/setup/instructions-all/apply', '/setup/instructions-all/team-left',
   '/setup/connect/hide', '/setup/connect/apply', '/setup/connect/undo', '/setup/connect/remove', '/setup/connect/instructions/apply', '/setup/connect/extension/apply',
   '/sync/auto', '/sync/lane', '/sync/lane/restart', '/sync/set-aside-foreign', '/sync/setup', '/sync/push', '/sync/pull', '/sync/sync', '/sync/disconnect', '/sync/token',

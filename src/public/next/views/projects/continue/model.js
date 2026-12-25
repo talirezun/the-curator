@@ -82,7 +82,8 @@ const t = (a) => Date.parse((a && a.usedAt) || '') || 0;
  */
 export function whoRows(f, what = 'go') {
   const l = (f && f.last) || null;
-  const rows = ((f && f.agents) || []).map((a) => ({ ...a, other: l && l.lab && a.lab ? a.lab !== l.lab : null }));
+  // v4.24.1: one this project does not use is not offered (busyNow still sees it at work: a warning is never put away).
+  const rows = ((f && f.agents) || []).filter((a) => !a.notUsed).map((a) => ({ ...a, other: l && l.lab && a.lab ? a.lab !== l.lab : null }));
   const same = (a) => (l && a.name === l.name ? 1 : 0);
   return rows.sort((a, b) => (what === 'check' ? (b.other === true) - (a.other === true) : same(b) - same(a)) || t(b) - t(a));
 }

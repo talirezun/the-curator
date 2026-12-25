@@ -2682,7 +2682,7 @@ export function harnessGrid(data, o = {}) {
           // another name"; Pro (and the session drawer) name the scope.
           : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + (o.pro === true && isStr(c.scope) ? ' under the name “' + c.scope + '”' : ' under another name'), quiet: WORDS.setupNotKnown, at: c.at };
     });
-    return { id: t.id, name: rowLabelOf(t), sub: isStr(t.place) ? t.place : '', mono: monogram(t.id, rowLabelOf(t)), later: inUse === false, cells,
+    return { id: t.id, name: rowLabelOf(t), sub: isStr(t.place) ? t.place : '', mono: monogram(t.id, rowLabelOf(t)), later: inUse === false, cells, ...(t.notUsedKept === true ? { notUsedKept: true } : {}),
       lastUsed: use && isStr(use.lastUsedAt) ? 'used ' + (fmtAge(use.lastUsedAt, now) || 'earlier') : '' };
   });
   // In use first, then Set up later (a2 draws a divider there).

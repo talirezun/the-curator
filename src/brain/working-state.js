@@ -212,6 +212,7 @@ import { FOUNDATION_SKELETONS } from './foundation-skeletons.js';
 // v3.74.0 (D1) — pure, no imports, no stdout: safe on the MCP import graph.
 // The harness label an agent types is free text; comparisons go by tool id.
 import { harnessId, normaliseHarness, KNOWN_HARNESS_IDS } from './harness-names.js';
+import { cleanNotUsed, neededNow, notUsedNow, isNotUsed, HARNESS_ID_RE, NOT_USED_MAX } from '../public/next/shared/not-used.js';
 // v4.18.0 — the Spec and the task rule: pure, no imports, no stdout.
 import {
   SPEC_FILENAME, SPEC_MAX_BYTES, SPEC_MAX_TASKS, parseSpec, serialiseSpec, taskBoard, isAgent,
@@ -5824,6 +5825,31 @@ export async function setReadingBudget(domain, project, bytes) {
   });
 }
 
+/**
+ * v4.24.1 — THE AGENT HARNESSES THIS PROJECT DOES NOT USE (the owner's press, on all their computers): project.json
+ * `notUsedHarnesses` { "<id>": { since } }. For the screens; no save, read or report of an agent is refused for it.
+ * Unreadable reads as none. Not part of readProjectMeta: what an agent reads is unchanged.
+ */
+export async function readNotUsed(domain, project) {
+  const meta = await readMetaExact(domain, project !== undefined && project !== null && project !== '' ? String(project) : domain);
+  return meta.state === 'ok' ? cleanNotUsed(meta.obj.notUsedHarnesses) : {};
+}
+export async function setNotUsed(domain, project, harness, notUsed) {
+  const target = await checkProjectTarget(domain, project);
+  if (!target.ok) return target;
+  if (typeof harness !== 'string' || !HARNESS_ID_RE.test(harness) || typeof notUsed !== 'boolean') return { ok: false, reason: 'invalid-harness', message: 'Name one agent harness, and true or false.' };
+  const abs = projectMetaPath(domain, target.project);
+  if (!abs) return { ok: false, reason: 'unsafe-path', message: 'That project resolves outside the state folder.' };
+  let full = false;
+  const out = await writeProjectMetaField(domain, target, abs, 'set-not-used', (next) => {
+    const list = cleanNotUsed(next.notUsedHarnesses);
+    if (!notUsed) delete list[harness];
+    else if (!list[harness]) { if (Object.keys(list).length >= NOT_USED_MAX) full = true; else list[harness] = { since: new Date().toISOString() }; }
+    if (Object.keys(list).length) next.notUsedHarnesses = list; else delete next.notUsedHarnesses;
+  }, async () => ({ ok: true, domain, project: target.project, notUsed: Object.keys(await readNotUsed(domain, target.project)) }));
+  return full ? { ok: false, reason: 'too-many', message: `At most ${NOT_USED_MAX} agent harnesses can be put away.` } : out;
+}
+
 /** The owner's budget or the default, and which. Pure over a meta read. */
 function effectiveOwnerBudget(meta) {
   const owner = meta && Number.isInteger(meta.readingBudgetBytes) && isValidReadingBudget(meta.readingBudgetBytes)
@@ -11039,6 +11065,18 @@ export async function collectTaskReports(domain, project, { tailBytes = 128 * 10
 }
 
 /**
+ * v4.24.1: who the one who plans gets as `excluded` besides the owner's own list: agents of a harness this project does
+ * not use, unless needed now. By the store's words: a Claude save may be either row, so both must be put away. Refuses nothing.
+ */
+async function notUsedAgents(domain, project, tb) {
+  const stored = await readNotUsed(domain, project);
+  if (!Object.keys(stored).length) return new Set();
+  const rowOf = (agent) => { const a = tb.agents.find((x) => x.agent === agent); const n = normaliseHarness((a && a.harness) || String(agent || '').split('/')[0]); return n ? { harness: n.id } : null; };
+  const away = notUsedNow(stored, neededNow({ orch: tb.orch, tasks: tb.board ? tb.board.tasks : [], rowOf }));
+  return new Set(tb.agents.filter((a) => isNotUsed(away, rowOf(a.agent))).map((a) => a.agent));
+}
+
+/**
  * The project's task board: orchestration, the Spec, the agents and §2.4's
  * rule applied. `null` board when off or when there is no Spec yet.
  */
@@ -12050,8 +12088,9 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   }));
   field.held_back = v.held.length;
   if (role === 'orchestrator') {
+    const away = await notUsedAgents(domain, project, tb);
     field.agents = tb.agents.map((a) => ({
-      agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) ? 'excluded' : 'worker',
+      agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) || away.has(a.agent) ? 'excluded' : 'worker',
       ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
       tasks: v.tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...(unchanged || !open(t) ? {} : rv(t)) })),
     }));
@@ -12142,8 +12181,9 @@ async function orchestrationContext(domain, project, { callerScope, include, see
   };
   if (you) out.your_tasks = yourTasks;
   if (role === 'orchestrator') {
+    const away = await notUsedAgents(domain, project, tb);
     out.agents = tb.agents.map((a) => ({
-      agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) ? 'excluded' : 'worker',
+      agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) || away.has(a.agent) ? 'excluded' : 'worker',
       ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
       tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...saidBy(t), ...rv(t) })),
     }));

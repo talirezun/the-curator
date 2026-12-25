@@ -19,7 +19,7 @@
  *            dismissals, working-state journals, a person's answers to a team.
  *   'project' project.json: key by key (v4.20.0): a setting only one computer
  *            changed keeps that change, one both changed keeps git's (theirs),
- *            `formerNames` is merged as a set; its `team` (a person's presses in a
+ *            `formerNames` is merged as a set, `notUsedHarnesses` agent by agent (v4.24.1); its `team` (a person's presses in a
  *            Team project) is decided by team-merge.js.
  *   'log'    each `## ` heading outside a code fence starts one entry block,
  *            kept whole. log.md.
@@ -171,6 +171,21 @@ export function mergeRecordFile(kind, base, ours, theirs, committed) {
 
 const parseJson = (b) => { try { const v = JSON.parse(Buffer.isBuffer(b) ? b.toString('utf8') : String(b ?? '')); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/**
+ * v4.24.1: `notUsedHarnesses`, agent by agent, so what two computers set of two agents both stays. Of one agent: what one
+ * side changed; changed on both, "used" wins (nobody is put away against a press), and of two times the later. The
+ * answer never depends on which computer merges.
+ */
+function mergeNotUsed(b, o, t) {
+  const out = {};
+  for (const id of [...new Set([...Object.keys(o), ...Object.keys(t)])].sort()) {
+    const v = same(o[id], b[id]) ? t[id] : same(t[id], b[id]) || same(o[id], t[id]) ? o[id]
+      : !o[id] || !t[id] ? undefined : String(o[id].since || '') > String(t[id].since || '') ? o[id] : t[id];
+    if (v !== undefined) out[id] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 /**
  * project.json, key by key (v4.20.0, AUDIT420-NORENAME N5): before, a reading
  * budget set on one computer and the knowledge domains on the other lost one
@@ -190,6 +205,7 @@ export function mergeProjectKeys(base, ours, theirs, committed) {
       const gone = new Set(b.filter((n) => !O[k].includes(n) || !T[k].includes(n)));
       v = [...new Set([...T[k], ...O[k]])].filter((n) => !gone.has(n));
     }
+    else if (k === 'notUsedHarnesses') v = mergeNotUsed(...[B[k], O[k], T[k]].map((x) => (isMap(x) ? x : {})));
     else if (same(O[k], B[k])) v = T[k];
     else if (same(T[k], B[k])) v = O[k];
     else v = T[k];

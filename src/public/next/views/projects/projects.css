@@ -247,3 +247,8 @@
 .reader-body .su-pick .su-ph { margin: 0; color: var(--text-3); font: var(--type-eyebrow); }
 .reader-body .prj-team-lead p { margin: 0; }
 .reader-body .prj-quote-text p { margin: 0; color: var(--text); }
+
+/* v4.24.1: an agent's ··· menu, and the quiet line under the agents of who is not used in this project. */
+.prj-agent-more { flex: none; margin-inline-start: auto; }
+.prj-notused { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: var(--space-5) 0 0; }
+.prj-notused-a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--text); }

@@ -19,7 +19,8 @@ import { agentNames, knownComputerFiles } from './computers.js';
 import { saveNames } from './save-names.js';
 import { normaliseHarness } from './harness-names.js';
 import { agentName } from '../public/next/shared/agent-name.js';
-import { agentRows } from '../public/next/shared/agent-rows.js';
+import { agentRows, namesOf } from '../public/next/shared/agent-rows.js';
+import { isNotUsed, neededNow, notUsedNow } from '../public/next/shared/not-used.js';
 import { askedOf } from './task-asker.js';
 import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
@@ -164,10 +165,17 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
       lab: n.lab || null, presence: presenceOf(a.lastSaved, now), lastSaved: a.lastSaved || null,
     };
   };
+  // v4.24.1: an agent this project does not use is on no list of agents; `notUsed` keeps its save names, so Orchestrate leaves them out when it is saved.
+  const stored = await ws.readNotUsed(domain, project);
+  const away = Object.keys(stored).length ? notUsedNow(stored, neededNow({ orch, tasks: tb.board ? tb.board.tasks : [], rowOf: nm })) : new Set();
+  const every = agentRows(tb.agents.map(agentRow), orch.on ? orch : null);
+  const put = every.filter((a) => isNotUsed(away, a));
+  const used = put.length ? every.filter((a) => !put.includes(a)) : every;
+  const notUsed = put.length ? { notUsed: put.flatMap(namesOf) } : {};
   if (!orch.on) {
-    const agents = agentRows(tb.agents.map(agentRow));
+    const agents = used;
     return {
-      ok: true, on: false, eligible: agents.length >= 2, agents,
+      ok: true, on: false, eligible: agents.length >= 2, agents, ...notUsed,
       // The record's version (0 when never set): Setup sends it back as `expect`.
       version: orch.version || 0,
       ...(orch.error ? { error: orch.error, notice: orch.notice } : {}),
@@ -224,8 +232,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     ok: true, on: true,
     orchestration: {
       orchestrator: { agent: orch.orchestrator, name: o.name || orch.orchestrator, here: !!o.here },
-      agents: agentRows(tb.agents.map(agentRow), orch),
-      excluded: orch.excluded,
+      agents: used,
+      excluded: orch.excluded, ...notUsed,
       version: orch.version,
       source: orch.source,
       ...(orch.notice ? { notice: orch.notice } : {}),

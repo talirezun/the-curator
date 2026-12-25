@@ -52,6 +52,8 @@ import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUD
 import { arrivals } from '../public/next/shared/arrivals.js';
 import { laneInput, laneFacts, teamSeats } from '../brain/orchestration-view.js';
 import { agentRows } from '../public/next/shared/agent-rows.js';
+import { isNotUsed } from '../public/next/shared/not-used.js';
+import { notUsedIn } from '../brain/not-used.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow, testAppsDirs } from './setup-connect.js';
 import { placesHere } from '../brain/harness-detect.js';
@@ -1060,7 +1062,8 @@ export async function orchestrateItems(all = null) {
     let names = new Map();
     try { names = await view.namesFor(r.agents); } catch { /* keep */ }
     // v4.24.0: one row per real agent and computer; a project whose many save names are one agent has nothing to orchestrate.
-    const rows = agentRows(r.agents.map((a) => ({ ...a, ...(names.get(a.agent) || {}) })), r.on ? r.orch : null);
+    const away = (await notUsedIn(r.domain, r.project)).hidden;
+    const rows = agentRows(r.agents.map((a) => ({ ...a, ...(names.get(a.agent) || {}) })), r.on ? r.orch : null).filter((a) => !isNotUsed(away, a));
     if (!r.on && rows.length < 2) continue;
     const workers = rows.filter((a) => a.role === 'worker').length;
     if (r.on) {
@@ -1266,7 +1269,9 @@ async function projectItem(p, now) {
   // agent harnesses on this computer
   const { home } = target();
   const cf = await connectFacts(machineRowsFor(home, repo || ''), now, savesOf(facts), new Set(), facts);
+  const away = (await notUsedIn(p.domain, p.project)).hidden;
   for (const h of cf.items) {
+    if (away.has(String(h.id).replace(/^harness:/, ''))) continue;
     out.push(mkRow({ id: h.id, state: h.state, words: W(h.title.simple + ' · ' + h.summary.simple, h.summary.pro), route: h.route, act: h.act }));
   }
   // first handoff (route The Curator)

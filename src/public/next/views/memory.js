@@ -139,6 +139,7 @@ import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { CHANGED } from '../shared/changed.js';
+import { AGENT_USE } from './projects/agent-use.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
 import { routeOf } from '../shared/route.js';
@@ -838,6 +839,14 @@ registerView('memory', {
     changedHandler = () => { if (isCurrentMount(mountToken)) { askWaits(mountToken); if (allPage) allPage.look(true); } };
     offPro = onProChange(() => { if (!isCurrentMount(mountToken)) return; if (allWanted && !isPro()) { closeAll(); const x = arrivalPick(null); if (x) selectProject(x.domain, x.project, mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); else render(mountToken); } else render(mountToken); });
     if (typeof document !== 'undefined') document.addEventListener(CHANGED, changedHandler);
+    // v4.24.1: an agent was put away or brought back (the check and the tasks are read again), or could not be (it is said).
+    useHandler = (e) => {
+      if (!isCurrentMount(mountToken)) return;
+      const d = state.activeDomain; const p = state.activeProject;
+      if (e.detail && e.detail.done && d && p) { loadSetup(d, p, mountToken, true).catch((err) => reportAsyncMountFailure(mountToken, err)); tasksStore.refresh(d, p); }
+      render(mountToken, 'idle');
+    };
+    if (typeof document !== 'undefined') document.addEventListener(AGENT_USE, useHandler);
     schedulePoll(mountToken);
     // v4.17.1 (UI2): Setup's one answer changed — the sidebar's words and the page follow it.
     leftSig = '';
@@ -880,7 +889,7 @@ registerView('memory', {
         wakeHandler = null;
       }
       if (changedHandler) {
-        if (typeof document !== 'undefined') document.removeEventListener(CHANGED, changedHandler);
+        if (typeof document !== 'undefined') { document.removeEventListener(CHANGED, changedHandler); document.removeEventListener(AGENT_USE, useHandler); }
         changedHandler = null;
       }
       // v4.16.1: leaving Agents' brain — an open Setup panel re-reads (viewedProject).
@@ -2537,6 +2546,7 @@ let prjNeedsSummaryAt = 0;
  *  not ask it: it is read on arrival, when the person comes back, after a change here, and when the needs-summary changed. */
 let prjWaitsDue = true;
 let changedHandler = null;
+let useHandler = null;
 function askWaits(token) { prjWaitsDue = true; seedNeedsSummary(token); }
 function seedNeedsSummary(token) {
   if (typeof fetch !== 'function' || Date.now() - prjNeedsSummaryAt < 5000) return;
@@ -3102,11 +3112,14 @@ function prjFoot(data, s) {
   const ss = sessionStartFor();
   const pic = ss && ss.data ? rdPictureModel({ ss: ss.data, settings: state.ctxSettings || null }) : null;
   return {
-    canContinue: 'Which agent can continue here: ' + (!data ? (s && s.error ? 'not checked' : 'checking…') : s && s.keptAt && s.loading ? 'checking…' : picks.length ? fmtCount(can) + ' of ' + fmtCount(picks.length) : 'none yet'),
+    canContinue: 'Which agent can continue here: ' + (!data ? (s && s.error ? 'not checked' : 'checking…') : s && s.keptAt && s.loading ? 'checking…' : picks.length ? fmtCount(can) + ' of ' + fmtCount(picks.length) : prjNotUsed().length ? 'none used' : 'none yet'),
     howMuch: 'How much they read: ' + (pic ? pic.share.replace('.0%', '%') + ' of their memory' : ss && ss.error ? 'not measured' : 'measuring…'),
   };
 }
 
+
+/** v4.24.1: the agent harnesses this project does not use (shared/not-used.js), as its check says: [{ id, name, savedAt }]. */
+function prjNotUsed() { const s = setupFor(); return (s && s.data && Array.isArray(s.data.notUsed) && s.data.notUsed) || []; }
 
 /** WHICH AGENT CAN CONTINUE HERE — the model for agentsPanel, the panel behind the foot's first line. */
 function prjAgentsModel() {
@@ -3132,6 +3145,9 @@ function prjAgentsModel() {
   return {
     machineWord: word,
     hereName: prjHereName(),
+    notUsed: prjNotUsed(),
+    // Who may be put away: not on a read-only copy of a Shared Brain.
+    use: /^shared-/.test(String(domain || '')) || (state.detail && state.detail.readonly) ? null : { domain, project },
     grid,
     pro: isPro(),
     routes: !!routes,
@@ -3482,10 +3498,10 @@ function prjOverTime(read, panel) {
     state.handoffDays = days = PRJ_WIDER[days];
     return prjOverTime(read, panel);
   }
-  const model = r ? prjPictures.overTimeModel(panel, { saves: resp, days, asked, now: Math.floor(Date.now() / 60000) * 60000, machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName() }) : null;
+  const model = r ? prjPictures.overTimeModel(panel, { saves: resp, days, asked, now: Math.floor(Date.now() / 60000) * 60000, machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), notUsed: prjNotUsed().map((x) => x.id) }) : null;
   prjTimeKeys = model ? model.byKey : new Map();
   if (!prjDrawerOpen) prjIndexSaves(resp, null);
-  return { model, days, error: prjSavesError(read), reading: !resp };
+  return { model, days, error: prjSavesError(read), reading: !resp, away: !!(r && r.saves.length && prjNotUsed().length) };
 }
 let prjTimeKeys = new Map();
 

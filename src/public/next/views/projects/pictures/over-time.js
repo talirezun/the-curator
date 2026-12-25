@@ -11,6 +11,7 @@
 import { infoTip } from '../../../shared/button.js';
 import { segmented } from '../../../shared/tabs.js';
 import { agentRows } from '../../../shared/agent-rows.js';
+import { isNotUsed } from '../../../shared/not-used.js';
 import { fmtCount } from '../../../shared/format.js';
 import { markerShape } from '../../../shared/status.js';
 import { optionButton } from '../../setup/page.js';
@@ -56,7 +57,7 @@ const NO_PLAN = (now) => ({ now, m: { orchestrator: null, all: [] }, held: {}, r
 /**
  * THE TIME LINE. `p` = the panel of a project with a plan (panel.js panelModel), null without one.
  *   o = { saves: GET …/saves (null while it is read), days: 7|30|'all', asked: what the person chose (the note says when
- *         more is shown), machineName, isHere, hereName }
+ *         more is shown), machineName, isHere, hereName, notUsed: the harnesses this project does not use (v4.24.1: no line of their own) }
  * → { days, note, total, partial, columns, lanes: [{ id, name, sub, cells: [cell|null] }], byKey } or null without a lane.
  *   cell = { key, mono, count, numbers, latest, done, title }. A key "t:T-017" is a task (another person's report, a merge):
  *   its press opens the task. Any other is that stretch's saves (byKey).
@@ -67,7 +68,10 @@ export function overTimeModel(p0, o = {}) {
   const r = savesOf(o.saves);
   const nameOf = typeof o.machineName === 'function' ? o.machineName : (x) => x;
   const isHere = typeof o.isHere === 'function' ? o.isHere : () => false;
-  const own = (r ? r.saves : []).filter((s) => s && Number.isFinite(Date.parse(s.at))).map((s) => ({ ...s, ms: Math.min(Date.parse(s.at), now) }));
+  const every = (r ? r.saves : []).filter((s) => s && Number.isFinite(Date.parse(s.at))).map((s) => ({ ...s, ms: Math.min(Date.parse(s.at), now) }));
+  // In a Team project a line is a person: all of their agents stand on it.
+  const own = p.tm || !arr(o.notUsed).length ? every : every.filter((s) => !isNotUsed(o.notUsed, { harness: s.harnessId, name: saveWho(s) }));
+  const last = own.length === every.length ? null : Math.max(...every.map((s) => s.ms));   // the newest save is not on a line shown: none is marked as it
   const orch = p.m.orchestrator;
   const agentOfSave = (s) => str(s.stream) + '/' + str(s.machine);
   const lanes = []; const all = [];
@@ -121,7 +125,7 @@ export function overTimeModel(p0, o = {}) {
   const oldest = all.reduce((a, x) => Math.min(a, x.at), now);
   const columns = columnsOf(days, oldest, now);
   const shown = all.filter((x) => x.at >= columns[0].from);
-  const newest = shown.filter((x) => x.s).sort((a, b) => b.at - a.at)[0] || null;
+  const newest = shown.filter((x) => x.s && (last === null || x.at === last)).sort((a, b) => b.at - a.at)[0] || null;
   const byKey = new Map();
   const cellOf = (lane, c, i) => {
     const g = shown.filter((x) => x.lane === lane.id && x.at >= c.from && x.at < c.to).sort((a, b) => b.at - a.at);
@@ -153,7 +157,7 @@ export function overTimeHtml(m) {
   const head = '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-over-time-h">' + esc(NAME(t)) + '</h2>' + infoTip({ id: 'prj-relay-info', key: 'projects.over-time' })
     + (t ? '<span class="prj-sub">' + esc(t.note || (t.partial ? 'at least ' : '') + fmtCount(t.total) + (t.total === 1 ? ' save' : ' saves')) + '</span>' : '')
     + '<span class="prj-eyebrow-aside">' + segmented({ id: 'prj-range', label: 'Time shown', items: RANGES, active: String(t ? t.days : m.days || 7) }) + '</span></div>';
-  if (!t) return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes is-empty"><p class="prj-sub">' + esc(m.error ? 'The saves could not be read.' : m.reading ? 'Reading the saves…' : 'No save yet.') + '</p>' + (m.footHtml ? '<p class="pp-foot">' + m.footHtml + '</p>' : '') + '</div></section>';
+  if (!t) return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes is-empty"><p class="prj-sub">' + esc(m.error ? 'The saves could not be read.' : m.reading ? 'Reading the saves…' : m.away ? 'No save by the agents this project uses.' : 'No save yet.') + '</p>' + (m.footHtml ? '<p class="pp-foot">' + m.footHtml + '</p>' : '') + '</div></section>';
   const cell = (c) => (!c ? '<span class="pp-cell"></span>' : '<span class="pp-cell">' + optionButton({ cls: 'pp-dot' + (c.latest ? ' is-latest' : '') + (c.done ? ' is-done' : ''), id: 'prj-save-' + c.key.replace(/[^A-Za-z0-9_-]/g, '-'), extra: ' data-save-key="' + esc(c.key) + '" title="' + esc(c.title) + '" aria-label="' + esc(c.title) + '"', inner: c.mono ? esc(c.mono) : markerShape('ready', 14) }) + '<small aria-hidden="true">' + (c.count ? fmtCount(c.count) : '') + (c.numbers.length ? '<b>' + esc(c.numbers[0] + (c.numbers.length > 1 ? ' +' + (c.numbers.length - 1) : '')) + '</b>' : '') + '</small></span>');
   return '<section class="pp-time" aria-labelledby="prj-over-time-h">' + head + '<div class="prj-card pp-lanes"><div class="pp-lane pp-lane-h" aria-hidden="true"><span></span>' + t.columns.map((c, i) => '<span' + (i === t.columns.length - 1 ? ' class="is-now"' : '') + '>' + esc(c.label) + '</span>').join('') + '</div>'
     + '<ul>' + t.lanes.map((l) => '<li class="pp-lane"><span class="pp-lane-n"><strong>' + esc(l.name) + '</strong><small>' + esc(l.sub) + '</small></span>' + l.cells.map(cell).join('') + '</li>').join('') + '</ul>'

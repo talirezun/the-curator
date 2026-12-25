@@ -17,6 +17,7 @@ import { fmtAgeSkew, fmtCount } from '../../../shared/format.js';
 import { EARLIER_WORK, EVERY_SAVE } from '../../../shared/words.js';
 import { errorHtml, notices, needsSections, needsOf, railHtml, tasksHtml, lastHandoffHtml, folderQuietHtml, flow } from '../page.js';
 import { isFinished } from '../tasks.js';
+import { NOT_USED_WORDS } from '../../../shared/not-used.js';
 import { whoBuildsHtml } from './builds.js';
 import { whoCanContinueHtml } from './continue.js';
 import { overTimeHtml } from './over-time.js';
@@ -64,7 +65,7 @@ export function tabItems(m, x) {
   const needsNow = (m.red || []).length + p.nowOnly.length + (p.plan ? t.needs.length : 0);
   return [
     { id: 'now', label: p.plan ? 'Tasks and handoffs' : 'Handoffs', icon: p.plan ? 'project' : 'handoff', stateHtml: (x.mono && !m.rail ? sign(x.mono, x.lastLive) : '') + '<span>' + esc(nowWords) + '</span>', need: needsNow, needWord: needsWord(needsNow, 'thing') },
-    { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },
+    { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : x.agents && (x.agents.notUsed || []).length ? NOT_USED_WORDS.none : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },
     { id: 'read', label: 'What they read', icon: 'page', stateHtml: pic ? '<svg class="pp-gauge" viewBox="0 0 64 6" aria-hidden="true" focusable="false"><rect width="64" height="6" rx="3"/><rect class="is-on" width="' + Math.max(3, Math.min(64, (pic.total / pic.windowTokens) * 64)).toFixed(1) + '" height="6" rx="3"/></svg><span>' + esc(pic.share.replace('.0%', '%')) + ' of their memory</span>' : '<span>' + (x.reading && x.reading.error ? 'Not measured' : 'Measuring…') + '</span>', need: p.read.length, needWord: needsWord(p.read.length, 'thing') },
   ];
 }

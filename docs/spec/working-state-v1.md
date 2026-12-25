@@ -398,7 +398,8 @@ project that are neither state nor a document — metadata the app writes on the
 {
   "version": 1,
   "knowledgeDomains": ["research", "business"],
-  "readingBudgetBytes": 65536
+  "readingBudgetBytes": 65536,
+  "notUsedHarnesses": { "opencode": { "since": "2026-12-25T09:12:00.000Z" } }
 }
 ```
 
@@ -408,6 +409,7 @@ project that are neither state nor a document — metadata the app writes on the
 | `knowledgeDomains` | array of names or absent | which **wikis** this project's knowledge lives in, in the owner's order. Each entry is a domain name (§4). Duplicates collapse to their first position; at most `12` |
 | `readingBudgetBytes` | integer or absent (v3.67.0) | the owner's **reading budget**: how much document text an agent is handed at session start (§11). `0` (index only) or an integer from `8192` to `819200` (v3.70.0 raised the ceiling from `204800`; every value valid before stays valid) |
 | `formerNames` | array of names or absent (v4.20.0) | the names this project had before it was **renamed**, oldest first, at most `12`. A rename moves `state/<old>/` to `state/<new>/` and adds `<old>` here |
+| `notUsedHarnesses` | object or absent (v4.24.1) | the agent harnesses this project **does not use**, on all the owner's computers: harness id (`a-z`, `0-9`, `-`; at most 40 characters) → `{ "since": <ISO time of the press> }`; at most `40` entries. An entry of another shape is ignored |
 
 **A former name is only a pointer.** A reader that is asked for a project nobody has may open the
 one project of that domain that lists the name; an existing project of that name always wins (a
@@ -415,6 +417,15 @@ folder with a `project.md` is a project). A name two projects list belongs to ne
 `<scope>/<machine>/` folders another computer saved under the old name may be moved into the renamed
 project; a writer that does so never drops one of two journals that went apart (the reference
 implementation keeps the second as the scope `<scope>-from-<old>`).
+
+**A harness that is not used is a wish about screens, never a permission.** A reader may leave such an
+agent out of its lists and pictures; it must not hide an agent that plans or has an open task, must
+keep every file of it, and must never refuse it a save, a read or a report. To the agent that plans,
+the reference implementation lists it with the role `excluded`. A save newer than `since` does not
+bring it back; only the owner does, by removing the entry. **Two computers' changes are merged entry
+by entry:** what one side changed stands; changed on both, a missing entry (used) wins, and of two
+times the later. (Versions 4.20.0 to 4.24.0 keep the field but take the other side's whole value when
+both sides changed it.)
 
 **The reading budget is a second, independent field.** A reader must parse it whether or not
 `knowledgeDomains` is present — a file holding only `readingBudgetBytes` carries a budget. Absent

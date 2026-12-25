@@ -1596,6 +1596,17 @@ Details open in a panel on the right, the same one that opens a wiki page. It ha
 | **Brief**, **Plan**, **documents**, **domains**, **Add** | See [What they know at the start](#what-they-read--what-every-agent-reads-first) |
 | **How much they read ›** | The picture of the start, and **Change window or budget…** |
 
+<a id="not-used-in-this-project"></a>**An agent you do not use in this project** *(v4.24.1)*. Perhaps two of your five agents work on this project, and the others only fill its lists.
+
+1. Open **Which agent can continue here ›** (with Pro on: the tab **Agents**).
+2. Press **···** beside the agent, then **Not used in this project**.
+
+It leaves this project's lists and pictures, its needs (on Home too), **Continue…**, **Orchestrate** and **All projects**, on this computer at once and on your others after their next backup. Nothing is deleted: its handoffs stay under **Every save ›**, and if it saved the last handoff, that is still said. Your other projects do not change.
+
+Under the agents one quiet line keeps it in reach: *Not used in this project: OpenCode · **Use it again***. If it saves here anyway, its save is taken as always and the line says so (*OpenCode saved in this project 5 min ago*); only your press brings it back.
+
+An agent that **plans** this project, or has an **open task** or a question for you, cannot be put away: the page says which task, and **Open Orchestrate** leads to where you give the work to another. Given a task later, it stands in sight again until that task is over.
+
 If your own edits in an instruction file say "not" or "never", one line says so outside the fold, with **Show your edits**: an edit such as "never save" would be obeyed.
 
 <a id="connect-an-agent--one-flow"></a>

@@ -506,7 +506,8 @@ the-curator/
 │       │   └── <project>/
 │       │       ├── project.md            Tier 1 — the brief
 │       │       ├── project.json           Curator metadata about the project (v3.65.0) — currently
-│       │       │                          just knowledgeDomains, which wikis the project's Context
+│       │       │                          knowledgeDomains, reading budget, former names, orchestration,
+│       │       │                          team, notUsedHarnesses (v4.24.1); knowledgeDomains: which wikis the project's Context
 │       │       │                          step draws on. Written by the app ONLY, never by an agent —
 │       │       │                          distinct from the agent-writable tiers 2/3 below
 │       │       ├── foundations/           Tier 0 (v3.59.0) — canonical documents

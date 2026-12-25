@@ -20,6 +20,8 @@
 //   · ONE primary: the first fix (red before amber), else the pending step or the panel's own text.
 //   · An earlier moment (panel.js band) is alone on the page: one screen shows one moment.
 
+import { agentMenuHtml, notUsedHtml } from './agent-use.js';
+import { NOT_USED_WORDS } from '../../shared/not-used.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { fmtCount } from '../../shared/format.js';
@@ -349,7 +351,7 @@ function gridCell(c, rowId, colId, colName, about) {
 /** g = model.js harnessGrid(). Columns: this computer first, then each
  *  other computer with "as of its last backup, ‹age›". Set up later rows
  *  come last, dimmed, never with a ◆ (C-3). */
-export function harnessGridHtml(g) {
+export function harnessGridHtml(g, use = null) {
   if (!g || !Array.isArray(g.rows) || !g.rows.length) return '';
   const cols = g.computers || [];
   // Another computer: The Curator's mark, and WHEN its facts came in (model.js otherAsOf), the words Home says too.
@@ -360,7 +362,7 @@ export function harnessGridHtml(g) {
   const rows = g.rows.map((r) => '<div class="prj-grid-tr' + (r.later ? ' is-later' : '') + '" role="row" data-harness="' + esc(r.id) + '">'
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
     + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'
-    + (r.sub ? '<span class="prj-grid-rsub">' + esc(r.sub) + '</span>' : '') + '</span></span>'
+    + (r.sub ? '<span class="prj-grid-rsub">' + esc(r.sub) + '</span>' : '') + '</span>' + agentMenuHtml(use, r) + '</span>'
     + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name, r.name)).join('') + '</div>').join('');
   // The legend names the states the grid draws — never an amber key on a
   // grid where nothing needs you (amber is needs-you only).
@@ -392,16 +394,18 @@ export function harnessGridHtml(g) {
 export function agentsPanel(m) {
   const out = [];
   const word = m.machineWord || 'computer';
-  const grid = harnessGridHtml(m.grid);
+  const grid = harnessGridHtml(m.grid, m.use);
+  const away = notUsedHtml(m);
   const tools = (m.checkedWords ? '<span class="prj-sub">' + esc(m.checkedWords) + '</span>' : '')
     + btn(m.checking ? 'Checking…' : CHECK_AGAIN, { 'data-setup-act': 'check' }, 'secondary', 'prj-check-again');
   if (grid) out.push('<div class="prj-panel-tools">' + tools + '</div>');
   // Route marks (r1): where each fact comes from, said once as a legend.
   if (grid && m.routes === true) out.push(routeLegendHtml());
   if (m.recheckError) out.push(notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }));
-  if (grid) { const reads = readsSectionHtml(m); out.push('<div>' + grid + '</div>', reads ? '<section>' + reads + '</section>' : ''); }
+  if (grid) { const reads = readsSectionHtml(m); out.push('<div>' + grid + '</div>', away, reads ? '<section>' + reads + '</section>' : ''); }
   else if (m.state === 'loading') out.push(skeletonBlock(skeletonTable(5, 3), 'Checking this ' + word + '…'));
   else if (m.state === 'error') out.push(notice({ tone: 'error', title: 'Could not check this ' + word + '.', line: m.error || '' }));
+  else if (Array.isArray(m.notUsed) && m.notUsed.length) out.push(card('<div class="prj-empty"><p>' + esc(NOT_USED_WORDS.all) + '</p></div>', 'Agent harnesses'), away);
   // A8: an empty project says where it is set up — Setup — through the header's door.
   else out.push(card('<div class="prj-empty"><p>No agent harness on this project yet. An agent harness is the app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity. Setup for this project connects one.</p></div>', 'Agent harnesses'));
   out.push(notices(m.notices));

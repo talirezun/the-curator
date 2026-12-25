@@ -58,6 +58,9 @@ export function agentsOf(data) {
   return agentRows(list);
 }
 
+/** v4.24.1: the save names of agents this project does not use: on no list here, and left out when it is saved. Pure. */
+const awayOf = (data) => arr(data && data.notUsed).filter((x) => typeof x === 'string');
+
 /** Is this row left out? Only when every one of its save names is. Pure. */
 export const isOut = (out, a) => namesOf(a).every((n) => out.has(n));
 
@@ -78,7 +81,7 @@ export function firstOut(list, planner, now = Date.now()) {
 /** Who plans was changed before the first save: the first ticks follow, a tick the person set stays. */
 function firstTicks(st) {
   const list = agentsOf(st.data);
-  st.out = firstOut(list, st.planner, st.now);
+  st.out = new Set([...firstOut(list, st.planner, st.now), ...awayOf(st.data)]);
   for (const [agent, on] of st.set) { const a = rowOfAgent(list, agent); if (a) for (const n of namesOf(a)) { if (on) st.out.delete(n); else st.out.add(n); } }
 }
 
@@ -147,7 +150,7 @@ export const flow = {
     if (st.data.on === true && st.data.orchestration) {
       const list = agentsOf(st.data);
       const kept = Array.isArray(st.data.orchestration.excluded) ? st.data.orchestration.excluded : list.filter((a) => a.role === 'excluded').flatMap(namesOf);
-      st.out = new Set(kept.filter((x) => rowOfAgent(list, x)));
+      st.out = new Set([...kept.filter((x) => rowOfAgent(list, x)), ...awayOf(st.data)]);
     } else { st.now = Date.now(); firstTicks(st); }
     st.now = Date.now();
     api.render();

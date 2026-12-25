@@ -33,7 +33,7 @@ function whoHtml(s, now) {
   const f = s.facts; const waits = f.waiting.length > 0 && !s.older;
   const rows = whoRows(f, s.what);
   if (!rows.length) {
-    return '<p class="ct-foot">No agent was used on this computer yet.</p><p>' + button({ kind: 'primary', size: 'sm', label: 'Connect an agent', id: 'ct-connect', attrs: { 'data-setup-door': JSON.stringify({ section: 'connect' }) } }) + '</p>';
+    return '<p class="ct-foot">' + (f.agents.some((a) => a.notUsed) ? 'No other agent was used on this computer yet. Those that were are set to “Not used in this project”; the project’s agents bring one back.' : 'No agent was used on this computer yet.') + '</p><p>' + button({ kind: 'primary', size: 'sm', label: 'Connect an agent', id: 'ct-connect', attrs: { 'data-setup-door': JSON.stringify({ section: 'connect' }) } }) + '</p>';
   }
   const mute = waits || (s.what === 'own' && !s.own.trim());
   return '<div class="ct-who" role="list">' + rows.map((a, i) => '<div class="ct-agent" role="listitem">' + monoTile(monogram(a.id, a.name))

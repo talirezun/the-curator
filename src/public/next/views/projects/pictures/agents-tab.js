@@ -11,16 +11,17 @@ import { notice } from '../../../shared/notice.js';
 import { CHECK_AGAIN } from '../../../shared/verbs.js';
 import { optionButton } from '../../setup/page.js';
 import { agentsPanel, readsSectionHtml } from '../page.js';
+import { agentMenuHtml, notUsedHtml } from '../agent-use.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** What it can do here: a set-up agent that is not in use on this project is not "Set up later". */
 const canOf = (r) => { const h = (r.cells && r.cells.here) || { kind: 'off', text: '—' }; return h.fact || h; };
 
-function rowHtml(r, cols) {
+function rowHtml(r, cols, use) {
   const here = (r.cells && r.cells.here) || { kind: 'off', text: '—' };
   const conn = here.connected === true ? marker('ready', { word: 'Connected', solo: true }) : marker('off', { word: 'Not connected', solo: true });
   const cell = (c) => { const x = (r.cells && r.cells[c.id]) || {}; return '<td data-label="' + esc(c.name) + '">' + (c.here ? (x.live ? inUseNowMark() : esc(x.quiet || 'not yet')) : esc(x.quiet || x.text || '—')) + '</td>'; };
-  return '<tr data-harness="' + esc(r.id) + '"' + (r.later ? ' class="is-later"' : '') + '><th scope="row"><span class="pp-ag">' + monoTile(r.mono) + '<span>' + optionButton({ cls: 'pp-ag-n', id: 'prj-agent-' + r.id.replace(/[^A-Za-z0-9_-]/g, '-'), extra: ' data-kit-row-open="harness:' + esc(r.id) + '"', inner: esc(r.name) }) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span></span></th>'
+  return '<tr data-harness="' + esc(r.id) + '"' + (r.later ? ' class="is-later"' : '') + '><th scope="row"><span class="pp-ag">' + monoTile(r.mono) + '<span>' + optionButton({ cls: 'pp-ag-n', id: 'prj-agent-' + r.id.replace(/[^A-Za-z0-9_-]/g, '-'), extra: ' data-kit-row-open="harness:' + esc(r.id) + '"', inner: esc(r.name) }) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span>' + agentMenuHtml(use, r) + '</span></th>'
     + '<td data-label="Connected">' + conn + '</td>' + cols.map(cell).join('')
     + '<td data-label="On this project, here">' + stateDoor(marker(canOf(r).kind, { word: canOf(r).text }), here.door || null, { word: canOf(r).text, about: r.name, id: 'prj-grid-door-' + r.id }) + '</td></tr>';
 }
@@ -34,7 +35,7 @@ export function agentsTabHtml(m) {
   return (m.recheckError ? notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }) : '')
     + '<section aria-labelledby="prj-agents-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-agents-h">Which agent can continue here</h2><span class="prj-eyebrow-aside">' + tools + '</span></div>'
     + '<div class="prj-card pp-agents"><table><thead><tr><th scope="col">Agent</th><th scope="col">Connected</th>' + g.computers.map((c) => '<th scope="col">' + esc(c.name) + '<small>' + esc(c.here ? 'last read or save here' : c.sub || '') + '</small></th>').join('') + '<th scope="col">On this project, here</th></tr></thead><tbody>'
-    + g.rows.map((r) => rowHtml(r, g.computers)).join('') + '</tbody></table>' + (g.computers.length > 1 && g.honesty ? '<p class="prj-sub">' + esc(g.honesty) + '</p>' : '') + '</div></section>'
+    + g.rows.map((r) => rowHtml(r, g.computers, m.use)).join('') + '</tbody></table>' + (g.computers.length > 1 && g.honesty ? '<p class="prj-sub">' + esc(g.honesty) + '</p>' : '') + '</div>' + notUsedHtml(m) + '</section>'
     + (two.length ? '<section aria-labelledby="prj-follow-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-follow-h">What they follow</h2><span class="prj-sub">One file or folder can serve several agents.</span></div><div class="pp-two">' + two.join('') + '</div></section>' : '')
     + (Array.isArray(m.notices) ? m.notices : []).map((n) => notice(n)).join('');
 }

@@ -61,6 +61,7 @@ import { saveNamesFrom } from '../brain/save-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
+import { notUsedIn } from '../brain/not-used.js';
 import { pendingCommitOf } from '../brain/setup-commit.js';
 import { nameStanding } from '../brain/project-names.js';
 import { keptReadingNeeds, harnessState } from '../public/next/views/projects/model.js';
@@ -699,6 +700,14 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     // (in-use.js), served on each tool and each fix. Display only; additive.
     await attachInUse({ domain, project, pairs, machineIds: mf.ids, result, facts });
     await dropHidden({ domain, project, pairs, machineIds: mf.ids, result, facts });
+    // v4.24.1: what this project does not use leaves its page, its needs, Home and Setup here, once. A newer handoff
+    // that waits in the backup stays: it is a fact about the backup.
+    const put = await notUsedIn(domain, project);
+    if (put.hidden.size) {
+      result.tools = result.tools.filter((t) => !(t && put.hidden.has(t.id)));
+      result.toFix = (result.toFix || []).filter((f) => !(f && put.hidden.has(f.tool) && f.kind !== 'sync-incoming'));
+    }
+    for (const t of result.tools) if (put.kept.includes(t.id)) t.notUsedKept = true;
     // Copyable entries and skill links on each row (v3.78.0).
     const launch = launchLine();
     const zips = skillsDir() ? SKILL_NAMES.map((n) => ({ name: n, href: `/api/setup/skills/${n}.zip` })) : [];
@@ -741,6 +750,7 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     try { assignedTools = assignedToolIds(await workingState.readOrchestration(domain, project)); } catch { assignedTools = []; }
     return withDisplay({
       assignedTools,
+      ...(put.line.length ? { notUsed: put.line } : {}),
       ok: true,
       checkedAt: new Date().toISOString(),
       ...result,

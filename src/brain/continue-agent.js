@@ -11,6 +11,7 @@ import { KNOWN_HARNESS_IDS, normaliseHarness } from './harness-names.js';
 import { labOf } from './computers.js';
 import { installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { openable } from './agent-links.js';
+import { notUsedIn } from './not-used.js';
 
 const iso = (t) => { const x = typeof t === 'number' ? t : Date.parse(t || ''); return Number.isFinite(x) ? new Date(x).toISOString() : null; };
 
@@ -58,12 +59,13 @@ export async function continueFacts(domain, project, { now = Date.now(), presenc
   try { if (repo && statSync(repo).isDirectory()) folderPath = repo; } catch { folderPath = null; }
   const rows = ((p && p.here) || []).filter((r) => r && r.id && r.state !== 'chat');
   const opens = folderPath ? await openable(rows.map((r) => r.id)) : new Set();
+  const away = (await notUsedIn(domain, project)).hidden;
   const [last, waiting] = await Promise.all([lastOf(domain, project, here).catch(() => undefined), waitingOf(domain, project, comp || {}, now).catch(() => null)]);
   return {
     ok: true, domain, project, last: last || null, ...(last === undefined ? { lastUnread: true } : {}), waiting: waiting || [], ...(waiting ? {} : { waitingUnknown: true }),
     folder: folderPath ? path.basename(folderPath) : null, folderSet: !!repo, git: !!folderPath && existsSync(path.join(folderPath, '.git')), folderPath,
     agents: rows.map((r) => ({
-      id: r.id, name: r.label, lab: labOf({ harness: r.id }), live: r.inUseNow === true, usedAt: r.lastUsedAt || r.lastReadAt || r.lastSavedAt || null,
+      id: r.id, name: r.label, ...(away.has(r.id) ? { notUsed: true } : {}), lab: labOf({ harness: r.id }), live: r.inUseNow === true, usedAt: r.lastUsedAt || r.lastReadAt || r.lastSavedAt || null,
       onThis: !!(r.project && r.project.project === project && (!r.project.domain || r.project.domain === domain)), opens: opens.has(r.id),
     })),
   };

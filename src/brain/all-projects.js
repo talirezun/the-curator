@@ -12,6 +12,7 @@ import { tasksPayload, namesFor } from './orchestration-view.js';
 import { workFacts, CLOCK_MARGIN_MS } from './work-history.js';
 import { registerIdleCache } from './idle-caches.js';
 import { CLAUDE } from '../public/next/shared/agent-name.js';
+import { isNotUsed } from '../public/next/shared/not-used.js';
 import { handoffSections } from '../public/next/views/projects/handoff-view.js';
 
 /** A finished plan keeps its lines this long; then its project is a row like the others. */
@@ -141,12 +142,14 @@ export async function allProjects(o = {}, now = Date.now()) {
       const end = planEnd(a.tasks);
       return end.over && now - end.at > FINISHED_MS ? null : planOf(p.domain, p.project, a);
     }, null);
+    // v4.24.1: an agent not used in this project leaves its row, except as the one that had it last: that is what happened.
+    const away = Object.keys(await part('the settings of ' + p.project, () => ws.readNotUsed(p.domain, p.project), {}));
     const count = Number.isFinite(o.since) ? saves.filter((s) => s.at > o.since).length : 0;
     if (plan) { plans.push(plan); continue; }
     if (!p.writtenAt && !saves.length) continue;   // nothing was ever saved: its own page says how to begin
     rows.push({
       domain: p.domain, project: p.project, at: p.writtenAt || null, saves: count,
-      hands: named(saves.length ? handsOf(saves) : await part('who had ' + p.project, () => oldHand(p), [])),
+      hands: named(saves.length ? handsOf(away.length ? saves.filter((s, i) => i === saves.length - 1 || !isNotUsed(away, { harness: s.agent.id, name: s.agent.name })) : saves) : await part('who had ' + p.project, () => oldHand(p), [])),
       next: await part('the last handoff of ' + p.project, () => nextOf(p), ''),
     });
   }

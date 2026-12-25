@@ -448,6 +448,7 @@ const OFFLINE = [
   'test-old-save-names.js', // v4.24.0 GUARD: a project with 30 old save names through the store, the Tasks answer, Setup's Orchestrate and Who builds what
   'test-agent-place.js',                    // v4.24.0. Where an agent lives: one function, three signs.
   'test-short-list.js',                     // v4.24.0. The newest few, equal ones as one line, All n with search.
+  'test-not-used.js', // v4.24.1 GUARD: "Not used in this project": every place it leaves, who cannot leave, the merge of two computers, no agent refused
   'test-agent-rows.js', // v4.24.0 GUARD: one row per real agent and computer, never one per old save name
   'test-agent-name.js', // v4.19.1 GUARD (F38, F46): one agent, one name on every screen; 'Claude' where a save does not say which
   'test-reading-plan.js',                    // v3.67.0 H. "Suggest a reading plan" (src/brain/reading-plan.js + /api/reading-plan): the free arm's rules in order (a curator-shaped project proposes the acceptance picture's plan at Standard 64 KB; brief-named and skeleton documents stay on request; placeholders ignored); the AI arm through a fake generateText (JSON mode, openings only, data-framed; unknown/invalid/duplicate proposals dropped and named; spent === spentFromUsage; unpriced runs); needs_key 400; nothing written (fingerprint); zero network.
@@ -843,6 +844,8 @@ const LIVE_LOCAL = [
   'e2e-constellation-focus.mjs',
   // e2e-map-doors.mjs (v4.24.1): the Map button keeps its place in every conversation, and the doors to it on a domain, a Shared Brain and both Homes.
   'e2e-map-doors.mjs',
+  // e2e-not-used.mjs (v4.24.1): "Not used in this project" pressed with a real pointer, Pro and Simple, 1440 to 375 px.
+  'e2e-not-used.mjs',
   // e2e-constellation.mjs (Constellation package C, 2026-12-05): the Map beside Ask in a real browser, real pointer presses — split view folding the list, T2 badges↔Sources in every state, T4 settle to the final Sources, T14 a badge pressed at its coordinates opens the reader and Esc returns focus, full screen and Esc, Map remembered, Settings › Off. Uses package B's stage and A's routes when served, else stand-ins inside the harness only (CDP Fetch).
   'e2e-constellation.mjs',
   // e2e-constellation-navigate.mjs (CN-23): moving around the map in a real browser, real pointer and key events — zoom toward the cursor (±2 px), semantic zoom without overlaps, a TRUE hover card (linksIn, first line from disk), select lights exactly the 1-step neighbours, keys, double-click, numbering untouched, reduced motion, idle 0 frames, frame times at ~20,000 pages Full and Light. Self-skips with no browser.
