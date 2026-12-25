@@ -11,7 +11,7 @@
 export function pageDoorOf(flowId, args) {
   const a = args || {};
   switch (flowId) {
-    case 'api-key': return { page: 'settings', section: 'providers' };
+    case 'api-key': return { page: 'settings', section: 'keys' };
     case 'new-domain': return { page: 'domains', create: true };
     case 'first-source': return { page: 'domains', domain: a.domain || null, add: true };
     case 'new-project': return { page: 'new-project', domain: a.domain || null };

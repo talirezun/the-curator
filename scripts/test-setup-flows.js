@@ -264,6 +264,7 @@ section('§5 the folder (A12)');
 section('§7 page doors (Tier 2, A24)');
 {
   for (const f of PAGE_DOOR_FLOWS) ok(pageDoorOf(f, { domain: 'exhibit', project: 'x', id: 'y' }) && typeof pageDoorOf(f, {}).page === 'string', f + ' → its page');
+  ok(pageDoorOf('api-key', {}).section === 'keys', '★ the API key: at the keys themselves (v4.24.1)');
   ok(pageDoorOf('first-source', { domain: 'exhibit' }).add === true, 'first-source opens the domain\'s own Add tab (the existing ingest, A24)');
   // review m3: every Settings door names a section Settings resolves to a tab (never the remembered tab by accident).
   const SM = await import('../src/public/next/views/settings/model.js');

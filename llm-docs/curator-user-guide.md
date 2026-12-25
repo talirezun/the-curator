@@ -172,7 +172,7 @@ The app checks the knowledge folder and says in words what is wrong, changing no
 | Anthropic | No, paid | https://console.anthropic.com/settings/keys | Claude Haiku 5.5 is the cheapest there and kept the most facts in our test |
 | OpenRouter | Some free models for Ask only | https://openrouter.ai/settings/keys | One key for many makers' models |
 
-**Put it in:** **Settings → AI model & keys**, **Add key** on the provider's row, paste, **Save**. The row turns to **Connected**. To check it: **Verify AI connection** on the same tab, **Settings → AI model & keys** (one tiny paid request).
+**Put it in:** **Settings → AI model & keys**, **Add key** on the provider's row, paste, **Save**. The row turns to **Connected**. Later the same place is one press away in **Setup › Start**: **Open in Settings ›** in the row **API key** goes straight to your keys (**Change** on a provider's row), and **‹ Back to Setup** above them returns to Start. To check it: **Verify AI connection** on the same tab, **Settings → AI model & keys** (one tiny paid request).
 
 **Cost:** the app is free; the provider bills you. One heavy month on a Gemini Flash Lite model (about 50 long articles and daily questions) came to about 5 euros; most people pay 1 to 3. The app shows the price before you add a source. Prices per model are in the overview file.
 

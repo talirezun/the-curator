@@ -48,6 +48,7 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  *   general · updates                  → General (updates: the Software update block, #stg-updates)
  *   providers · ai                     → AI model & keys
  *   model · keys                       → AI model & keys › Your AI model (#stg-model) · Providers (#stg-keys)
+ *   keys-from-setup                    → the same keys, marked once, with "‹ Back to Setup" above them (v4.24.1)
  *   health · limits                    → AI model & keys › Spending limits (P5-D2)
  *   storage · folder                   → General, and Setup › Start opens (v4.24.0)
  *   github-token                       → General, and Setup › GitHub access opens (v4.20.0)
@@ -63,6 +64,7 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   ai: Object.freeze({ tab: 'providers', anchor: null }),
   model: Object.freeze({ tab: 'providers', anchor: 'stg-model' }),
   keys: Object.freeze({ tab: 'providers', anchor: 'stg-keys' }),
+  'keys-from-setup': Object.freeze({ tab: 'providers', anchor: 'stg-keys', fromSetup: true }),
   health: Object.freeze({ tab: 'providers', anchor: 'stg-spending' }),
   limits: Object.freeze({ tab: 'providers', anchor: 'stg-spending' }),
   // v4.24.0: the knowledge folder's one home is Setup › Start.
@@ -89,7 +91,7 @@ export function resolveSettingsSection(id) {
  *  device remembers, then the first tab (SETTINGS_SECTIONS[0]). */
 export function landingTab(asked, remembered) {
   const a = resolveSettingsSection(asked);
-  if (a) return a.setup ? { tab: a.tab, anchor: a.anchor, setup: a.setup } : { tab: a.tab, anchor: a.anchor };
+  if (a) return { tab: a.tab, anchor: a.anchor, ...(a.setup ? { setup: a.setup } : {}), ...(a.fromSetup ? { fromSetup: true } : {}) };
   if (typeof remembered === 'string' && SETTINGS_TAB_IDS.includes(remembered)) return { tab: remembered, anchor: null };
   return { tab: SETTINGS_TAB_IDS[0], anchor: null };
 }

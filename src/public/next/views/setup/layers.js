@@ -29,7 +29,7 @@ import { browserPlatform } from '../../shared/platform.js';
 import { node, wire } from './net.js';
 
 export const LAYER_WORDS = Object.freeze({
-  agentsOnly: 'I only use agents', agentsOnlyLine: 'No API key needed then.', agentsOnlyUndo: 'I want to add sources too',
+  keyDoor: 'Open in Settings ›', agentsOnly: 'I only use agents', agentsOnlyLine: 'No API key needed then.', agentsOnlyUndo: 'I want to add sources too',
   access: 'GitHub access', needsRepo: 'Needs a free private repository.', createRepo: 'Create one',
   onlyHere: 'Your brain is only here', step2: 'When you add a second computer', another: 'Add another computer…',
 });
@@ -64,6 +64,10 @@ function folderPart(where, f) {
       (can ? b({ kind: 'quiet', label: FOLDER_WORDS.show, id: 'su-folder-show', attrs: { 'data-su-act': 'folder-show' } }) : '') + '</span>' };
 }
 
+/** v4.24.1 (owner): a key is changed in one place, Settings, at the keys themselves; this row's door leads there. */
+const keyDoor = () => ({ html: '<span class="su-part-acts">' + namedButton({ kind: 'secondary', size: 'sm', label: LAYER_WORDS.keyDoor, id: 'su-start-key-open', attrs: { 'data-su-act': 'target', 'data-su-target': targetAttr(target('get-started', 'api-key', {}, 'api-key')) } }, 'API key')
+  .replace(' ›<span', ' <span aria-hidden="true">›</span><span') + '</span>' });
+
 /** `x` = { keyWhere: is the list of where to get a key open, folder: what "Change…" answered }. */
 export function startHtml(m, ov, x) {
   const need = (id) => m.items.find((i) => i.key === 'start:' + id);
@@ -78,7 +82,7 @@ export function startHtml(m, ov, x) {
   return partsHtml([
     key ? { kind: 'needs-you', title: 'API key', sub: key.why || 'Lets The Curator read your sources and answer you', act: act(key, 'su-start-key') }
       : { kind: only ? 'off' : 'ready', title: 'API key', sub: only ? 'Not needed: you only use agents' : (kit && Array.isArray(kit.names) && kit.names.length ? joinList(kit.names) : 'Set on this computer'),
-        act: only ? { id: 'su-agents-only', label: LAYER_WORDS.agentsOnlyUndo, kind: 'secondary', attrs: { 'data-su-act': 'agents-only', 'aria-pressed': 'true' } } : null },
+        act: only ? { id: 'su-agents-only', label: LAYER_WORDS.agentsOnlyUndo, kind: 'secondary', attrs: { 'data-su-act': 'agents-only', 'aria-pressed': 'true' } } : null, ...(only ? {} : keyDoor()) },
     dom ? { kind: 'needs-you', title: doms.length ? 'First source' : 'First domain', sub: dom.detail, act: act(dom, 'su-start-domain') }
       : null,   // how many there are is Your brain's (v4.24.0)
     folder ? { kind: 'needs-you', title: FOLDER_WORDS.title, sub: folder.detail, act: act(folder, 'su-start-folder') } : folderPart((fold && fold.place) || 'Chosen', x && x.folder),

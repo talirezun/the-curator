@@ -173,6 +173,16 @@ for (const [door, tab, el] of [['general', 'general', null], ['updates', 'genera
       'door "' + door + '" (' + (pro ? 'Pro' : 'Simple') + ') → ' + tab + (el ? ', #' + el + ' on screen' : ''), selectedTab(html));
   }
 }
+// v4.24.1: Setup's door to the keys carries the way back; no other door does, and it goes with the visit.
+for (const pro of [false, true]) {
+  answers();
+  await setPro(pro);
+  const back = (h) => (h.match(/data-stg-back-setup/g) || []).length;
+  const own = await mount({ section: 'keys' });
+  const from = await mount({ section: 'keys-from-setup' });
+  ok(back(from) === 1 && from.indexOf('data-stg-back-setup') > from.indexOf('id="stg-keys"') && from.indexOf('data-stg-back-setup') < from.indexOf('data-stg-providers'), '★ from Setup: “‹ Back to Setup” stands above the keys (' + (pro ? 'Pro' : 'Simple') + ')', back(from));
+  ok(back(own) === 0 && back(await mount({ section: 'keys' })) === 0, '…and only then');
+}
 // Every alias the model declares, read from the model itself: its anchor is
 // an element the REAL page draws on that tab, in both modes (a door whose
 // anchor is missing lands at the top of the tab, silently).

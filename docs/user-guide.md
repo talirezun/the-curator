@@ -854,7 +854,7 @@ Setup is **one place to do, many places to see**. Home, Your brain, Team's brain
 
 ### The blocks, one by one
 
-**Start.** Three parts. **API key** says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key:** press **I only use agents**, and the key is not asked for (**I want to add sources too** takes that back). The second part is your **first domain** (then your **first source**), and the third is your **knowledge folder**.
+**Start.** Three parts. **API key** says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages; you paste the key in Settings › AI model & keys. **Only using agents? You don't need an API key:** press **I only use agents**, and the key is not asked for (**I want to add sources too** takes that back). Once a key is there, the row says whose it is, and **Open in Settings ›** at its right leads to the keys themselves (Settings › AI model & keys › Your keys), the one place to change them; **‹ Back to Setup** above the keys brings you back to Start. In a wide window Setup stays open beside Settings meanwhile; in a narrower one it makes room for the keys. The second part is your **first domain** (then your **first source**), and the third is your **knowledge folder**.
 
 **GitHub and your computers.** The drawing shows this computer, your repository on GitHub with when it was last backed up, and each of your other computers. On a first day:
 

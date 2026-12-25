@@ -681,6 +681,7 @@ const OFFLINE = [
   // ── v4.17.0 F ──  (package Setup panel appends its suites ONLY inside this block; a disjoint region, no merge conflict)
   'test-setup-target.js',            // v4.17.0 F: the door's pure normaliser setupTarget (contract §3.8) — every flow id and its args, unknown → section, malformed → section, gone, every fixture target valid
   'test-changed.js',                 // v4.22.0 (instant): every writing route tells the app that something changed or says why not; the one event (once, never for a refusal or a stream); Setup reads again on it; a kept answer never outlives a write
+  'test-setup-key-door.js',          // v4.24.1: Setup › Start's row API key leads to the keys in Settings and back, wide, docked and where there is no room beside them
   'test-setup-layers.js',            // v4.22.0: Setup in layers (owner's pictures of 2026-12-22): one fixed order whatever needs something, a mark and its word agree, the number is what needs the person, the pages of the three people of the pictures, never Pro-only, every door valid (replaces test-setup-panel-v2.js)
   'test-setup-blocked.js',           // v4.21.1 (P14): every code that withholds Connect for the Claude app, read out of the planner's source, has its reason, its steps and a control on screen; installed and never opened on Windows and macOS
   'test-setup-flows.js',             // v4.17.0 F: every hosted flow (≤ 3 steps, strict), setup-changed once per completed step, the Backup token never stored, A6 two directions → one checklist, A12 folder, A10/A13 instructions, page doors

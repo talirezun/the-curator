@@ -155,6 +155,9 @@ function paintForm() {
     leaveHistory();
   }
 }
+/** Does the narrow panel stand beside a page without a list, or over it, on its buttons? shell.css's own number. */
+const BESIDE_MEDIA = '(min-width: 1132px)';
+function roomBeside() { try { return typeof window.matchMedia !== 'function' || window.matchMedia(BESIDE_MEDIA).matches; } catch { return true; } }
 const isOne = (id) => /^(project|harness):/.test(String(id || ''));
 
 // BACK. The app has no history of its own, so Back would leave it (a browser tab). While Setup is wide it holds
@@ -443,6 +446,7 @@ export function openSetup(o) {
  * Close the panel; focus goes back to the control that opened it; the page keeps its scroll.
  * `land` (× and Escape, v4.20.0): a project chosen in the wide form's tree is where the person is now, so its
  * page opens; with none chosen, or that page open already, the page is there as it was.
+ * `keep`: Setup made room by itself, so a new person's first Setup is not "dismissed".
  */
 export function closeSetup(o) {
   const opts = o || {};
@@ -463,7 +467,7 @@ export function closeSetup(o) {
   document.body.classList.remove(DOCK_CLASS);
   stopOverviewPoll();
   paintToggles();
-  if (!S.ui.dismissed) saveSetupState({ dismissed: true });
+  if (!S.ui.dismissed && opts.keep !== true) saveSetupState({ dismissed: true });
   if (hadFocus || opts.focus === true) {
     // The page that opens takes the focus when it is there; until then the rail's Setup holds it.
     const back = (!land && S.returnFocusTo && document.getElementById(S.returnFocusTo)) || document.getElementById('rail-setup');
@@ -597,6 +601,8 @@ export async function openSetupAt(raw) {
     return;
   }
   const t = setupTarget(raw);
+  // "‹ Back to Setup" (Settings): it stepped aside for that page, so it stands again as it stood.
+  if (raw && raw.back === true && S.open && S.aside) { S.aside = false; paintForm(); }
   openSetup({ focus: true, from: t.from || undefined });
   if (!S.overview) await refreshSetup().catch(() => null);
   if (mine !== openSeq) return;   // a later door, or a project chosen meanwhile, has the panel
@@ -905,12 +911,14 @@ async function openItem(id, o) {
 
 // ── Page doors (Tier 2 and A24: Setup guides, the page does) ───────────
 
-function pageDoor(door) {
+function pageDoor(door, t) {
   if (!door) return;
   switch (door.page) {
     case 'settings':
-      requestSettingsSection(door.section || 'providers');
+      // v4.24.1: from Start itself (`t`; a step of a flow stays open and needs no way back) the keys carry "‹ Back to Setup".
+      requestSettingsSection(t && door.section === 'keys' ? 'keys-from-setup' : door.section || 'providers');
       navigate('settings');
+      if (t && !roomBeside()) closeSetup({ keep: true });
       if (door.section === 'providers') afterViewMount(() => { const t = document.getElementById('stt-tab-providers'); if (t) t.click(); });
       return;
     case 'domains':

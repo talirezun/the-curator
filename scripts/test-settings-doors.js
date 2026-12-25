@@ -177,6 +177,30 @@ section('§8 a door\'s landing focus (final round 2: O5, O8, the update door fro
     const at = doc.activeElement.id;
     ok(at === (anchor || 'stt-tab-general'), 'the shell refocusing the unselected Trash tab after the paint: the door takes focus back (' + (anchor ? 'anchor' : 'no anchor') + ')', at);
   }
+  // v4.24.1: from Setup the pressed button lives on in the panel; the keys take the focus, and are marked once.
+  {
+    const doc = make(['stg-keys', 'su-start-key-open']); doc.activeElement = doc.els.get('su-start-key-open');
+    const marks = []; let clock = 1000;
+    const draw = () => { doc.els.get('stg-keys').animate = (frames, o) => { const a = { frames, o, currentTime: 0 }; marks.push(a); return a; }; };
+    draw();
+    const st = { section: 'providers', landAnchor: 'stg-keys', fromSetup: true, landFocusPending: true, landTries: 0 };
+    const src = ['landDoor', 'markLanding', 'arrivalFocusFree', 'isUnshownSettingsTab', 'focusSettingsEl'].map((n) => fn(SET, n)).join('\n');
+    let still = false;
+    const paint = new Function('document', 'state', 'SETTINGS_TABS_ID', 'myMountToken', 'isCurrentMount', 'window', 'setTimeout', 'tokenMs', 'tokenEase', 'reducedMotion', 'Date', src + '\nreturn landDoor;')(
+      doc, st, 'stt', 1, () => true, {}, undefined, (n, d) => d, () => 'ease', () => still, { now: () => clock });
+    paint();
+    ok(doc.activeElement.id === 'stg-keys', '★ from Setup: the keys take the focus from the button in the panel', doc.activeElement.id);
+    ok(marks.length === 1 && marks[0].currentTime === 0 && marks[0].o.duration === 1600, '★ …and are marked', marks.length);
+    clock += 500; draw(); paint();
+    ok(marks.length === 2 && marks[1].currentTime === 500, 'a paint in between goes on with the same mark, it does not begin again', marks.map((m) => m.currentTime));
+    clock += 1200; paint(); clock += 60000; paint();
+    ok(marks.length === 2 && st.landMark === null, 'after that it is over: once', marks.length);
+    still = true; st.landMark = { id: 'stg-keys', at: clock }; paint();
+    ok(new Set(marks[2].frames.map((f) => JSON.stringify(f))).size === 1, 'reduced motion: it stands still, and goes');
+    doc.activeElement = doc.els.get('su-start-key-open');
+    const at = run(doc, { section: 'providers', landAnchor: 'stg-keys', landFocusPending: true, landTries: 0 });
+    ok(at === 'su-start-key-open', 'CONTROL: any other door leaves a control that holds the focus alone', at);
+  }
   { const doc = make(['stt-tab-general']); doc.activeElement = doc.els.get('stt-tab-general');
     const at = run(doc, { section: 'general', landAnchor: 'nope', landFocusPending: true, landTries: 0 });
     ok(at === 'stt-tab-general', 'CONTROL: the SHOWN tab holding focus keeps it', at); }

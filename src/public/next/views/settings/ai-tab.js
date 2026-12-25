@@ -80,6 +80,8 @@ export function aiTab(h) {
       status: on ? marker('ready', { word: 'Connected' }) : marker('off', { word: 'Not connected' }),
       action: { label: on ? 'Change' : 'Add key', attrs: { 'data-stg-change': 'key:' + p.id, 'aria-label': (on ? 'Change the ' : 'Add a ') + p.name + ' key' } } });
   }
+  /** Only after Setup's door to the keys: the way back to Setup › Start (v4.24.1). */
+  const backLine = () => (S().fromSetup ? '<p class="mdl-back">' + button({ kind: 'quiet', size: 'sm', label: '‹ Back to Setup', attrs: { 'data-stg-back-setup': '1', 'aria-label': 'Back to Setup' } }) + '</p>' : '');
   const errorLine = (e) => (e ? kitNotice({ tone: 'error', title: 'That did not work', line: String(e) }) + errorDetailHtml(e) : '');
   /** A saved key that did not start building is said, never swallowed. */
   function activationHtml() {
@@ -112,7 +114,7 @@ export function aiTab(h) {
     const cross = h.crossBusy();
     const lock = h.windows() ? 'Keys stay in a file in your user folder on this computer, and go only to the provider you call.'
       : 'Keys stay in a file only you can read on this computer, and go only to the provider you call.';
-    const group = (id, title, body) => '<section class="stg-ai-group stg-anchor" id="' + id + '" tabindex="-1" aria-label="' + title + '"><h2 class="stg-ai-h">' + title + '</h2>' + body + '</section>';
+    const group = (id, title, body) => '<section class="stg-ai-group stg-anchor" id="' + id + '" tabindex="-1" aria-label="' + title + '">' + (id === 'stg-keys' ? backLine() : '') + '<h2 class="stg-ai-h">' + title + '</h2>' + body + '</section>';
     const spending = spendingHtml();
     return h.crossBanner('wait for it to finish before changing keys or the model that builds your knowledge — it may be mid-call.') +
       errorLine(s.keysActionError) + fallbackHtml(k.fallback) +
@@ -220,6 +222,7 @@ export function aiTab(h) {
     const on = (sel, fn) => root.querySelectorAll(sel).forEach((el) => el.addEventListener('click', () => fn(el)));
     const by = (id) => KEY_ROWS.find((p) => p.id === id);
     on('[data-stg-change]', (el) => { const what = el.getAttribute('data-stg-change'); if (what.startsWith('key:')) openKey(what.slice(4)); else choose(what, el.id); }); // one kind of press on every row: Change
+    on('[data-stg-back-setup]', () => h.backToSetup());
     on('[data-stg-suggest]', async (el) => {
       const [provider, model] = el.getAttribute('data-stg-suggest').split('|');
       const token = h.token(); el.disabled = true;

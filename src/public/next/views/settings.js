@@ -225,6 +225,7 @@ import { statusChip, marker } from '../shared/status.js';
 // and Chat's range is Chat's own function over the same pricer formula.
 
 
+import { reducedMotion, tokenMs, tokenEase } from '../shared/row-motion.js';
 import { withDatedPrices } from '../shared/answer-price.js';
 // (v3.71.1: no direct docs-links import any more — every "Read more" on this
 // screen is the guide card inside an explainer, keyed in shared/explainers.js.)
@@ -799,6 +800,7 @@ registerView('settings', {
     if (landing.setup) { try { openSetupAt({ section: landing.setup }); } catch { /* Setup unavailable: General stands */ } }
     if (Object.prototype.hasOwnProperty.call(SECTION_TITLES, landing.tab)) state.section = landing.tab;
     state.landAnchor = landing.anchor;
+    state.fromSetup = landing.fromSetup === true;
     // Spending limits are inside the fold: a door that names them opens it.
     state.landTries = 0;
     // Focus on arrival goes to the door's element or the shown tab, never
@@ -1716,6 +1718,7 @@ function ai() {
     loadKeys, keysChanged: markSystemCheckStale, askPick: () => { const p = readAskModel(); return p ? p.provider + '|' + p.id : ''; },
     crossBusy: crossWriteBusy, crossTitle: crossWriteTitle, crossBanner: renderCrossWriteBanner,
     listbox: (cfg) => pendingListboxes.push(cfg), loader: (words) => gatedLoader(loadGate, words),
+    backToSetup: () => openSetupAt({ section: 'get-started', back: true }),
     verifyHtml: renderVerifyBlock, windows: () => typeof browserPlatform === 'function' && browserPlatform() === 'win32',
   });
   return aiPart;
@@ -1919,6 +1922,23 @@ function wireSettingsPage() {
 }
 
 /**
+ * v4.24.1: WHERE SETUP'S DOOR LANDED, marked softly, once. A paint replaces the element, so the mark goes on from
+ * where it was instead of beginning again; with reduced motion it stands still and goes.
+ */
+function markLanding() {
+  const m = state.landMark;
+  const el = document.getElementById(m.id);
+  const ms = 4 * tokenMs('--dur-slower', 400);
+  const gone = Date.now() - m.at;
+  if (gone >= ms) { state.landMark = null; return; }
+  if (!el || typeof el.animate !== 'function') return;
+  const on = { backgroundColor: 'var(--accent-tint)', boxShadow: '0 0 0 8px var(--accent-tint)' };
+  const off = { backgroundColor: 'transparent', boxShadow: '0 0 0 8px transparent' };
+  const a = el.animate(reducedMotion() ? [on, on] : [off, { ...on, offset: 0.2 }, { ...on, offset: 0.6 }, off], { duration: ms, easing: tokenEase() });
+  a.currentTime = gone;
+}
+
+/**
  * A DOOR'S LANDING, after a paint (split out of wireSettingsPage in final
  * round 2 so scripts/test-settings-doors.js §8 can run it).
  */
@@ -1945,6 +1965,7 @@ function landDoor() {
       }
     }
   }
+  if (state.landMark) markLanding();
   if (state.landAnchor) {
     const el = document.getElementById(state.landAnchor);
     if (el) {
@@ -1964,7 +1985,8 @@ function landDoor() {
       };
       bring();
       const a = document.activeElement;
-      if (state.landFocusPending && arrivalFocusFree(a)) {
+      // From Setup the pressed button lives on in the panel: the keys take the focus from it.
+      if (state.landFocusPending && (state.fromSetup || arrivalFocusFree(a))) {
         try { el.focus({ preventScroll: true }); } catch { el.focus(); }
       }
       state.landFocusPending = false;
@@ -1978,6 +2000,7 @@ function landDoor() {
         setTimeout(bring, 1000);
         setTimeout(() => { for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.removeEventListener(ev, stop, opts); }, 1100);
       }
+      if (state.fromSetup) { state.landMark = { id, at: Date.now() }; markLanding(); }
       state.landAnchor = null;
     } else if (++state.landTries > 40) { state.landAnchor = null; state.landFocusPending = false; }
   }
