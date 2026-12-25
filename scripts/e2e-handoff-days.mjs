@@ -175,6 +175,8 @@ try {
     await page.setViewport(w, h, 1); await delay(250);
     await press('#prj-history-open'); await until('open', () => !!document.querySelector('.hd-item')); await delay(300);
     await fits('nothing sticks out at ' + w);
+    const wide = await page.evaluate(() => { const r = document.querySelector('.reader-panel-day').getBoundingClientRect(); const x = document.elementFromPoint(r.left + 12, r.top + 200); return { w: Math.round(r.width), top: !!(x && x.closest('.reader-panel-day')) }; });
+    step('★ it takes the window at ' + w + ', over the list of projects', wide.w === (w === 900 ? 855 : 375) && wide.top, JSON.stringify(wide));
     await shot('day-' + w);
     if (w === 375) {
       await press('.hd-list [role="option"][tabindex="-1"]'); await until('the text', () => { const t = document.querySelector('.hd-text'); return t && getComputedStyle(t).display !== 'none' && !!document.querySelector('.hd-line'); });
