@@ -2417,7 +2417,7 @@ export async function mountStage(el, o) {
     if (!key || el.contains(document.activeElement)) return;
     const sel2 = key.startsWith('seg:') ? '[data-kit-seg="' + key.slice(4) + '"]' : key.startsWith('ly:') ? '[data-cst-layer="' + key.slice(3) + '"]' : key.startsWith('only:') ? '[data-cst-only="' + key.slice(5) + '"]' : key.startsWith('lsel:') ? '[data-cst-layer-sel="' + key.slice(5) + '"]' : key.startsWith('#') ? '#' + CSS.escape(key.slice(1)) : '[data-cst-act="' + key + '"]';
     const f = el.querySelector(sel2);
-    (f || space).focus({ preventScroll: true });
+    (f && !f.disabled ? f : space).focus({ preventScroll: true }); // off now (Undo at its end) or gone: the map has it
   }
   /** A narrow map: when its tools leave the place no room (or run past the bar), the bar takes two rows — nothing is
    *  cut off and nothing goes (375 px with a selection or a layer view of one's own). Measured only when it changed. */
@@ -2485,6 +2485,7 @@ export async function mountStage(el, o) {
   let tight = false; let cardOpen = false;
   function drawSelBox() {
     const show = !!G && tier !== 'still' && !useStillView() && (selCount() > 0 || tool === 'select');
+    if (!show && selBoxEl.contains(document.activeElement)) space.focus({ preventScroll: true }); // Clear in Move: the card goes, the map has the focus
     selBoxEl.hidden = !show;
     if (!show) { placePanels(); return; }
     if (!pageOptions) pageOptions = pageList().map((r) => ({ value: refKey(r.domain, r.path), label: r.title, detail: r.label }));

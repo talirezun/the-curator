@@ -100,7 +100,10 @@ try {
   await page.navigate(origin);
   await until('Ask', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-map-btn'), null, 40000);
   await ev(() => { const st = document.createElement('style'); st.textContent = '#model-retirement-banner { display: none !important; }'; document.head.appendChild(st); });
-  const ask = async (t) => { const n = await ev(() => document.querySelectorAll('.chat-msg-assistant [data-ans-map]').length); await press('#chat-input'); await page.send('Input.insertText', { text: t }); await press('#chat-send-btn');
+  const ask = async (t) => { const n = await ev(() => document.querySelectorAll('.chat-msg-assistant [data-ans-map]').length); 
+    // Ask's first paint may still replace the field under the press: typed only once the field holds the focus and the words
+    for (let i = 0; i < 20; i++) { await press('#chat-input'); await delay(250); if (await ev(() => document.activeElement && document.activeElement.id === 'chat-input')) { await page.send('Input.insertText', { text: t }); await delay(120); if (await ev((x) => document.getElementById('chat-input').value === x, t)) break; } }
+    await press('#chat-send-btn');
     await until('the answer', (k) => !document.querySelector('#chat-send-btn[data-send-stop]') && document.querySelectorAll('.chat-msg-assistant [data-ans-map]').length > k, n, 40000); await delay(600); };
   await ask('What do my notes say about wild koji and miso?'); await ask('What do my notes say about wild koji and miso?');
   await press('#chat-map-btn');
@@ -165,6 +168,10 @@ try {
   await key('Enter'); s = await now(); step('…Enter adds it; now two domains', s.n === nAns + 1 && /in 2 domains/.test(s.card) && s.focus !== 'BODY', s);
   await press(M + '.cst-sc-list .lb-btn'); await key('Escape'); s = await now(); step('Esc closes the list only', s.n === nAns + 1 && await ev(() => !document.querySelector('.lb-menu')), s.n);
   await act('sel-clear'); s = await now(); step('Clear on the card', s.n === 0 && s.focus !== 'BODY', s.focus);
+  await act('sel-answer'); for (let i = 0; i < 60 && await ev(() => { const u = document.querySelector('#chat-map [data-cst-act="sel-undo"]'); return !!u && !u.disabled; }); i++) await act('sel-undo');
+  s = await now(); step('★ Undo pressed to its end: the focus stays on the map', s.focus !== 'BODY', s.focus);
+  await act('sel-answer'); await press(M + '[data-kit-seg="move"]'); await act('sel-clear'); s = await now();
+  step('★ Clear in Move: the card goes, the focus stays on the map', s.n === 0 && s.card === null && s.focus !== 'BODY', { n: s.n, card: s.card, focus: s.focus });
   await press(M + '[data-kit-seg="move"]'); s = await now(); step('nothing selected, Move: no card', s.card === null, s.card);
 
   console.log('\n§4 Connect');
