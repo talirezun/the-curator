@@ -107,7 +107,7 @@ had a broken signature ("is damaged"); v3.31.0 and later do not.
 
 ## The menu bar icon (packaged app only)
 
-The app can put a small icon in the macOS menu bar that answers three questions without you opening the window: **what needs you**, **who is working where**, and **when your other computers and your team were last heard from**. Click it and you get one native menu, one level, one press per row: **Needs you** (Home's own rows, at most three), **Who is working where** (at most five), **Last heard from**, then **Open The Curator** and **Quit The Curator**. A dot on the icon means something needs you.
+The app can put a small icon in the macOS menu bar that answers three questions without you opening the window: **what needs you**, **who is working where**, and **when your other computers and your team were last heard from**. Click it and you get one native menu, one level, one press per row: **Needs you** (Home's own rows, at most three), **Who is working where** (at most five), **Last heard from**, then **Open The Curator** and **Quit The Curator**. A dot on the icon means something waits for you now ([what lights it](user-guide.md#the-icon-itself)); point at the icon and it says what.
 
 **It is off by default.** Turn it on in **Settings › General › Menu bar icon**; it applies at once, nothing restarts. *Hide the Dock icon while it is showing* is remembered but hides nothing yet: the macOS call that would is not safe to use untested. The browser install has no menu bar presence, and the setting says so there.
 

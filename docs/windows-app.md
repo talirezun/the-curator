@@ -202,7 +202,7 @@ The app can show an icon in the notification area (by the clock) that answers th
 | | |
 |---|---|
 | Turn it on | **Settings › General → Tray icon → Show the tray icon**. It is off by default. |
-| The icon | A ring, white on a dark taskbar and black on a light one, with a **dot in the centre** while something needs you. No count, no animation. |
+| The icon | A ring, white on a dark taskbar and black on a light one, with a **dot in the centre** while something waits for you now ([what lights it](user-guide.md#the-icon-itself)); point at it and it says what. No count, no animation. |
 | **Left-click** the icon | Opens the **popover**: a small panel above the clock with the three sections, each row with its second line under it and a small mark (◆ needs you, ✓ done, a ring for work in progress, ● waiting, ○ nothing). Pressing a row opens The Curator at that row's place (Home, a project, Setup). It paints the last reading at once and refreshes in place; the window is created on first use and removed again after a minute hidden |
 | Keyboard | **Win+B** then the arrow keys reach the icon; **Enter** opens the popover. **↑ ↓**, **Home** and **End** move, **Enter** presses a row, **Esc** closes. |
 | **Right-click** the icon | Opens the classic Windows menu with the same rows. Windows menus cannot show a second line or a section header, so a second line follows the label after " — " and a section header is a greyed line. |

@@ -84,7 +84,7 @@ export function githubNeeds(rows, now = Date.now()) {
   return (Array.isArray(rows) ? rows : []).filter((r) => r && r.level).map((r) => {
     const t = troubleOf(r, now);
     const miss = missingOf(r);
-    return { id: r.id, level: r.level, word: r.level === 'amber' ? 'Needs you' : 'When you have time', markKind: r.level === 'amber' ? 'needs-you' : 'update', title: rowName(r) + ' · GitHub token', name: rowName(r),
+    return { id: r.id, level: r.level, ...(r.stopped === true ? { stopped: true } : {}), word: r.level === 'amber' ? 'Needs you' : 'When you have time', markKind: r.level === 'amber' ? 'needs-you' : 'update', title: rowName(r) + ' · GitHub token', name: rowName(r),
       // What is left says it in one short line; its row on GitHub and your computers says the rest.
       short: r.state === 'refused' ? 'GitHub refused its token' + (r.refusedAt ? ' ' + (fmtAge(r.refusedAt, now) || '') : '') : t ? 'Its token: ' + t.word.charAt(0).toLowerCase() + t.word.slice(1) : r.state === 'ends' ? 'Its token ' + lifeOf(r.endsAt, now, true).words.toLowerCase() : 'Not in its token yet: ' + miss.map((x) => x.name).join(', '),
       detail: t ? t.why : r.state === 'ends' ? lifeOf(r.endsAt, now, true).words + '. Replace it before that day, and nothing stops.' : miss.map((x) => x.name).join(', ') + (miss.length === 1 ? ' is' : ' are') + ' not in this token, so The Curator does not see changes merged there.', verb: verbOf(r) };

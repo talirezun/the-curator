@@ -20,9 +20,10 @@ const ago = (min) => new Date(NOW - min * 60000).toISOString();
 const { LIGHTS_THE_DOT, needKind, waitsForYou } = await import('../src/public/next/shared/waits-for-you.js');
 const HM = await import('../src/public/next/views/home/model.js');
 const { needsOf } = await import('../src/brain/glance.js');
-const { BACKUP_NEED_RULES } = await import('../src/brain/backup-needs.js');
+const { BACKUP_NEED_RULES, backupNeeds } = await import('../src/brain/backup-needs.js');
 const { NEED_CLASSES } = await import('../src/public/next/shared/project-mark.js');
 const { taskNeedsRows } = await import('../src/brain/needs-summary.js');
+const { tokenState } = await import('../src/brain/github-access.js');
 const T = await import('../desktop/lib/tray-glance.js');
 const { keepKnown } = await import('../desktop/lib/tray-reader.js');
 const words = await import('../src/public/next/shared/words.js');
@@ -60,8 +61,8 @@ const CASES = [
   ['the backup\'s token is refused', backup('token-refused'), true],
   ['a backup stopped in the middle', backup('merge-stopped'), true],
   ['nothing backed up yet', backup('never-backed-up'), false],
-  ['changes of some days are not backed up', backup('stale-changes'), false],
-  ['a secret is in the backup', backup('secret-in-repo'), false],
+  ['changes not backed up for 3 days', backup('stale-changes'), true],
+  ['a password or key is in the backup', backup('secret-in-repo'), true],
   ['a folder with its own git history', backup('nested-repo'), false],
   ['somebody\'s part was changed by another account', { rows: team('held-back') }, false],
   ['a handoff was not sent', { rows: team('not-sent') }, false],
@@ -79,8 +80,31 @@ for (const [say, f, light] of CASES) {
 const lv = (item) => HM.homeLevels([], { known: true, items: [item] }).amber[0];
 ok(waitsForYou(lv({ key: 'commit', kind: 'commit', level: 'amber', title: 'garden has notes to send', detail: '', projects: [P] })) === false, '★ no dot · notes to send (the owner\'s picture)');
 ok(waitsForYou(lv({ key: 'harness:codex', kind: 'agent', level: 'amber', title: 'Codex', detail: '' })) === false, 'no dot · skills to add');
-ok(waitsForYou(lv({ key: 'github:backup', kind: 'github', level: 'amber', title: 'Backup', detail: '' })) === true, 'dot    · the backup\'s token refused, as Setup lists it');
-ok(waitsForYou({ key: 'left:github:backup', brain: 'setup', level: 'grey' }) === false, 'no dot · the same token that only ends soon');
+// The backup's token as the app makes its row: GitHub's facts → the token's state → Setup's list → Home.
+{
+  const REPO = 'ana/brain';
+  const seen = (x) => ({ endsAt: null, checkedAt: ago(5), repos: { [REPO]: { opens: true, push: true } }, ...x });
+  const inDays = (d) => new Date(NOW + d * 86400000).toISOString();
+  const overview = (x) => { const st = tokenState({ token: true, writes: true, code: false, repos: [REPO], now: NOW, ...x });
+    return { ok: true, v: 2, sections: [{ id: 'github', items: [], rows: [{ id: 'backup', kind: 'backup', name: 'Backup', owner: 'ana', can: 'rw', saved: true, ...st, stopped: st.stopped === true, endsAt: x.seen.endsAt, repos: [{ repo: REPO, name: 'brain', opens: x.seen.repos[REPO].opens }] }] }] }; };
+  for (const [say, x, state, light] of [
+    ['still works and ends in 10 days', { seen: seen({ endsAt: inDays(10) }) }, 'ends', false],
+    ['is refused', { refused: true, seen: seen() }, 'refused', true],
+    ['has ended', { seen: seen({ endsAt: inDays(-1) }) }, 'ended', true],
+    ['opens its repository no more', { seen: seen({ repos: { [REPO]: { opens: false, push: false } } }) }, 'no-access', true],
+    ['may only read', { seen: seen({ repos: { [REPO]: { opens: true, push: false } } }) }, 'read-only', true],
+  ]) {
+    const ov = overview(x);
+    const rows = needsOf(facts({ overview: ov })).filter((r) => r.key === 'left:github:backup');
+    ok(ov.sections[0].rows[0].state === state && rows.length === 1 && rows[0].level === 'amber' && rows[0].waits === light, `★ ${light ? 'dot   ' : 'no dot'} · the backup's token ${say} (amber, and in the list)`, [ov.sections[0].rows[0].state, rows]);
+  }
+}
+{
+  const s = { lastBackupAt: ago(9000), pending: 3, oldestPendingAt: ago(4 * 1440), now: NOW, report: { secretsInRepo: 1, nestedRepos: [] } };
+  const lit = (configured) => { const needs = backupNeeds({ ...s, configured }); return needsOf(facts({ sync: { configured, needs } })).filter((r) => r.waits).map((r) => r.key).join(); };
+  ok(lit(true) === 'backup:stale-changes,backup:secret-in-repo', 'the rules themselves: changes 4 days old and a key in the backup light it', lit(true));
+  ok(lit(false) === '', '★ Backup never set up: dark', lit(false));
+}
 ok(waitsForYou({ key: 'you:cars', brain: 'you', level: 'grey' }) === false, 'no dot · choices in Health');
 
 section('§3 the icon');

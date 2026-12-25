@@ -19,14 +19,15 @@ export const LIGHTS_THE_DOT = Object.freeze({
   'backup:last-run-failed': true,
   'backup:token-refused': true,
   'backup:merge-stopped': true,
+  // the owner's own two (2026-12-24)
+  'backup:secret-in-repo': true,       // a password or key is in the backup
+  'backup:stale-changes': true,        // changes not backed up for 3 days (Backup never set up: no such need)
 
   // ── quiet: in the menu, never the dot ──
   'held-back': false,                  // somebody's part was changed by another account
   'not-sent': false,                   // a handoff with a password in it stayed here
   'team-stopped': false,
   'backup:never-backed-up': false,
-  'backup:stale-changes': false,
-  'backup:secret-in-repo': false,
   'backup:nested-repo': false,
   'backup:lane': false,                // the fast connection between computers; Backup itself goes on
   incoming: false,                     // another computer's newer handoffs wait in the backup
@@ -40,7 +41,7 @@ export const LIGHTS_THE_DOT = Object.freeze({
   'setup:project': false,
   'setup:harness': false,
   'setup:commit': false,               // notes to send
-  'setup:github': false,               // a token that a Shared Brain or a private document needs
+  'setup:github': false,               // a token that a Shared Brain or a private document needs, or Backup's that still works and ends soon
   'setup:section': false,
   'setup:start': false,
 });
@@ -53,7 +54,7 @@ export function needKind(it) {
   const key = typeof it.key === 'string' ? it.key : '';
   const known = (k) => (has(k) ? k : null);
   if (it.cls === 'tasks') return it.question ? 'question' : 'merge';
-  if (/^left:/.test(key)) return key === 'left:github:backup' ? 'backup:token-refused' : known('setup:' + key.split(':')[1]);
+  if (/^left:/.test(key)) return key === 'left:github:backup' && it.stopped === true ? 'backup:token-refused' : known('setup:' + key.split(':')[1]);
   if (/^backup:/.test(key)) return known(key);
   if (it.brain === 'agents') {
     if (key === 'agents:folders') return 'folders';

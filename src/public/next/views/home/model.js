@@ -930,7 +930,7 @@ export function leftRow(item) {
     : item.kind === 'commit' ? (item.projects.length === 1 ? projectTarget(item.projects[0].domain, item.projects[0].project) : { section: 'agents-brain', left: 'commit' })
       : { section: item.kind === 'agent' ? 'connect' : 'agents-brain', item: item.key };
   return {
-    key: 'left:' + item.key, brain: item.kind === 'section' || item.kind === 'github' ? 'setup' : 'agents', level: item.level, setup: true,
+    key: 'left:' + item.key, brain: item.kind === 'section' || item.kind === 'github' ? 'setup' : 'agents', level: item.level, setup: true, ...(item.stopped === true ? { stopped: true } : {}),
     // second review 16: a project is named as one ("Project engine-sim"), as the sidebar and the needs list already do
     title: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title, detail: item.detail, short: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title,
     fix: { kind: 'door', label: FIX_IN_SETUP, door },

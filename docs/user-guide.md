@@ -1359,11 +1359,22 @@ flowchart LR
     A["Your agents save,<br/>the app's own check<br/>brings or sends something"] --> B["The widget reads once<br/>(at most every 30 seconds)"]
     H["You open Home"] --> B
     B --> C["Three answers<br/>Needs you · Who is working where · Last heard from"]
-    C --> D["A dot on the icon<br/>when something needs you"]
+    C --> D["A dot on the icon<br/>when something waits for you now"]
 ```
 
 - <a id="turning-it-on"></a>**Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**), in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
-- <a id="the-icon-itself"></a>**The icon.** A small mark; a dot on it means something needs you. There is no count, no animation and no text beside it.
+- <a id="the-icon-itself"></a>**The icon.** A small mark. A dot on it means something **waits for you now**; point at the icon and it says what. There is no count, no animation and no text beside it.
+
+  | The dot lights | The dot stays dark; the menu still lists it under **Needs you** |
+  |---|---|
+  | An agent asks you something, or its task is blocked | Notes to send, skills to add or update, an app update |
+  | A task waits for your merge | Choices in Health, pages ready for a Shared Brain |
+  | A person asks you to take or check a task, or to plan | A newer handoff from another computer that waits in your backup |
+  | The last backup failed or stopped part-way, or GitHub refuses its token | A backup token that still works and ends within 14 days |
+  | A password or key is in your backup | Nothing was ever backed up (no Backup, no dot) |
+  | Changes have not been backed up for 3 days | A model that is gone or gets dearer |
+
+  The Curator knows of a password in the backup from the last backup made since it was started.
 - <a id="what-it-costs-to-leave-on"></a>**What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer, no file watch and no request of its own. It reads when you open it, when you have just read Home, and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
 - **What can be late.** A question from an agent on this computer while **Keep your computers in step** is off, and things that are not about tasks, such as a failed backup, can wait until you open the widget or the app. A reading that could not be completed says so, with its time, instead of saying *Nothing needs you*.
 - **Windows.** A left click opens a small panel above the clock (the popover) with the same rows; a right click shows the same rows as a native menu. Arrow keys and Enter move through it (Win+B reaches the icon); Esc closes it. If the panel cannot open, the click opens the native menu.
