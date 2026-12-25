@@ -43,7 +43,7 @@ const barHtml = (b, key, first) => (!b ? '<i></i>' : optionButton({ cls: 'wk-b w
 function boxHtml(b, i, k, last) {
   const part = (fn) => b.bars.map((x) => '<span>' + (x ? fn(x) : '') + '</span>').join('');
   return '<div class="wk-box' + (b.on ? ' is-on' : '') + '"' + (b.day ? ' data-wk-day="' + b.day + '"' : '') + '>'
-    + (b.bars.some((x) => x && x.letters) ? '<span class="wk-lt" aria-hidden="true">' + part((x) => (x.letters ? '<b>' + esc(x.letters) + '</b>' : '')) + '</span>' : '')
+    + (b.bars.some((x) => x && x.letters) ? '<span class="wk-lt" aria-hidden="true">' + WM.lettersOf(b.bars).map((x) => '<span>' + (x ? '<b>' + esc(x) + '</b>' : '') + '</span>').join('') + '</span>' : '')
     + '<span class="wk-bars">' + b.bars.map((x, n) => barHtml(x, i + '.' + k + '.' + n, last === k + '.' + n)).join('') + '</span>'
     + (b.bars.some((x) => x && x.mark) ? '<span class="wk-mk" aria-hidden="true">' + part((x) => (x.mark ? markerShape(x.mark, 11) : '')) + '</span>' : '') + '</div>';
 }

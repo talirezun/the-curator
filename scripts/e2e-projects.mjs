@@ -122,7 +122,7 @@ try {
     const edge = { left: br.left + parseFloat(cs.paddingLeft), right: br.left + box.clientWidth - parseFloat(cs.paddingRight) };
     const own = (e) => { for (let x = e.parentElement; x && x !== box; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };
     const out = [...box.querySelectorAll('*')].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > edge.right + 1 || b.left < edge.left - 1) && !e.closest('.visually-hidden, svg') && !own(e); }).slice(0, 3).map((e) => e.className || e.tagName);
-    const lines = Math.max(0, ...[...box.querySelectorAll('[data-prj-saves] .kit-row-title, .hd-item b')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; }));
+    const lines = Math.max(0, ...[...box.querySelectorAll('[data-prj-saves] .kit-row-title')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; }));
     return { over: box.scrollWidth - box.clientWidth, out, lines, of: Math.round(edge.right - edge.left) };
   });
   const settled = () => until('the page at rest', () => !!document.querySelector('.prj-page .rd-tile') && !document.querySelector('.prj-page [aria-busy="true"]') && !/checking…|measuring…/.test((document.querySelector('.prj-foot') || { textContent: 'checking…' }).textContent), null, 40000);

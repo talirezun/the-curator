@@ -95,6 +95,16 @@ export function projectRow(r, d, now = Date.now()) {
     boxes, using, next: typeof r.next === 'string' ? r.next : '',
   };
 }
+/** Letters nearer than this many bars would stand on each other. */
+const LETTERS_APART = 3;
+/** The letters over one box's bars, one text per bar. Hands that change within a few hours stand as one: "CA→AG". Pure. */
+export function lettersOf(bars) {
+  const out = bars.map((b) => (b && b.letters) || '');
+  if (out.length < 2) return out;
+  let at = -1; let last = -1;
+  out.forEach((l, i) => { if (!l) return; if (at >= 0 && i - last < LETTERS_APART) { out[at] = out[at].split('→')[0] + '→' + l; out[i] = ''; } else at = i; last = i; });
+  return out;
+}
 /** What the letters over the bars mean, the marks only when there is one: { agents: [{ mono, name }], merged, done, blocked } */
 export function keyOf(rows) {
   const bars = rows.flatMap((r) => r.boxes.flatMap((b) => b.bars)).filter(Boolean);

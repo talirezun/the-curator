@@ -35,7 +35,7 @@
 .wk-project { border-top: 1px solid var(--border-subtle); padding: var(--space-6) 0; min-height: 3.5rem; }
 .wk-name { padding: 0 var(--space-6) 0 var(--space-7); min-width: 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-3); }
 .wk-name strong { display: block; font-size: var(--text-base); font-weight: var(--weight-semibold); color: var(--text); overflow-wrap: anywhere; }
-.wk-name span { display: block; }
+.wk-name > span { display: block; }
 .wk-box { position: relative; height: 30px; border-radius: var(--radius-sm); background: var(--surface-hover); }
 .wk-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; height: 100%; padding: 3px; box-sizing: border-box; }
 .wk-grid[data-range="month"] .wk-bars, .wk-grid[data-range="day"] .wk-bars { padding: 2px; }

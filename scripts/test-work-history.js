@@ -206,6 +206,8 @@ section('§5b the week says more (v4.24.1)');
   const day = (l, o = {}) => W.workView(facts(l), { range: 'week', ...o });
   const letters = (d) => WM.projectRow(d.rows[0], d).boxes.flatMap((b) => b.bars).filter(Boolean).map((b) => b.letters).join('|');
   ok(letters(day([{ at: at(26, 9) }, { at: at(26, 11) }, { at: at(26, 13), agent: AG }, { at: at(26, 15), agent: AG, computer: TB }, { at: at(26, 17), agent: A(null, 'An agent harness'), computer: TB }, { at: at(26, 19), agent: AG, computer: TB }])) === 'CA||AG|AG||', '★ letters where the work begins, changes the agent, or changes the computer; a save that names nobody changes nothing', letters(day([{ at: at(26, 9) }, { at: at(26, 11) }, { at: at(26, 13), agent: AG }, { at: at(26, 15), agent: AG, computer: TB }])));
+  const LT = (l) => WM.lettersOf(l.map((x) => (x ? { letters: x } : null))).join('|');
+  ok(LT(['CA', '', '', 'AG', '']) === 'CA|||AG|' && LT(['CA', 'AG', '', 'CX', '', '', 'CA']) === 'CA→CX||||||CA' && LT(['AG']) === 'AG', 'letters too near each other stand as one: who began → who has it', LT(['CA', 'AG', '', 'CX', '', '', 'CA']));
   const p = day([{ at: at(28, 9), headline: 'h1' }, { at: at(28, 9, 5), headline: 'plan', plan: 3, marks: [{ kind: 'merged', ids: ['T-004'] }] }, { at: at(28, 13), plan: 4 }]);
   const row = WM.projectRow(p.rows[0], p); const bars = row.boxes[6].bars.filter(Boolean);
   ok(p.totals.saves === 1 && p.totals.plans === 2 && row.line === '1 handoff and 2 plans' && WM.sentence(p) === '1 and 2 plans on 1 project in the last 7 days', '★ saves of the plan are counted apart, everywhere', [p.totals, row.line, WM.sentence(p)]);

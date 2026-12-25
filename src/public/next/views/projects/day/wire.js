@@ -78,6 +78,14 @@ function choose(s, r, { focus = true, open = false } = {}) {
   paint(s);
   if (focus) focusRow(s);
   readText(s);
+  if (s.q) dayOfFound(s);
+}
+/** A found handoff stands on its own day: the head and the days follow it, the list stays what was found. */
+async function dayOfFound(s) {
+  const day = localDay(s.row.at); const mine = ++s.seq;
+  if (!s.data || s.data.day === day) return;
+  const d = await ask(url(s, 'handoff-days', { day }), '');
+  if (live(s) && mine === s.seq && s.q && !d.error) { s.data = d; paint(s); }
 }
 /** Read a day (none: the newest) and stand on a row of it. */
 async function goDay(s, day, want, { focus = true, quiet = false } = {}) {
