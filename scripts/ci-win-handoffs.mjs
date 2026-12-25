@@ -123,10 +123,11 @@ try {
   {
     // The installed app gives its own git core.longpaths; a browser install's git has it only when the person set it.
     for (const own of [true, false]) {
-      const deep = path.join(W.ROOT, own ? 'a' : 'b', 'x'.repeat(90), 'y'.repeat(90)); await mkdir(deep, { recursive: true });
+      // The knowledge folder itself stays short enough (201) for git to stand in; its day files are over the limit.
+      const deep = path.join(W.ROOT, own ? 'a' : 'b', 'x'.repeat(100), 'y'.repeat(181 - W.ROOT.length - 100)); await mkdir(deep, { recursive: true });
       const go = async (B) => { await moveTo(deep)(B); if (own) git(B, 'config', 'core.longpaths', 'true'); };
       let err = null; const w = await shared(go).catch((e) => { err = e; return null; });
-      if (!own) { fact('without core.longpaths: Backup', err ? 'refused: ' + String(err.message).split('\n').slice(1).join(' ').slice(0, 300) : 'ok'); continue; }
+      if (!own) { fact('without core.longpaths: Backup', err ? 'refused: ' + (String(err.message).match(/(error|fatal|warning)[^\n]*/g) || [err.message]).join(' | ').slice(0, 500) : 'ok'); continue; }
       ok('★ over 260 characters, git as the installed app runs it: saved, backed up, on the other computer', !!w && P(w.B, w.rel).length > 260 && (await heads(w.A, w.rel)).slice(-2).join() === 'B1,B2', err ? err.message : w && await heads(w.A, w.rel));
     }
   }
