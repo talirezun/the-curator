@@ -588,6 +588,7 @@ const EXPECTED_ROUTES = [
   ['get', '/:domain/:project/tasks'],
   ['get', '/:domain/:project/plan'],   // v4.21.1 (P9): the plan's whole text, to read; writes nothing
   ['post', '/:domain/:project/tasks/github'],   // v4.20.0 (F58): asks GitHub, read-only, whether a pull request was merged
+  ['post', '/:domain/:project/not-used'],   // v4.24.1: an agent harness this project does not use
   ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],
@@ -2306,7 +2307,7 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     'const patchSessionStart = () => {}; const patchSetup = () => {};\n' +
     // v4.13.0: teardown destroys the mounted What they read (read-wire.js) — counted, and asserted below.
     // v4.23.0: who waits for the person is asked on arrival, on coming back and after a change here.
-    'let prjWaitsDue, changedHandler = null; const CHANGED = \'curator:changed\'; const askWaits = (t) => { (__proLog.waits ||= []).push(t); };\n' +
+    'let prjWaitsDue, changedHandler = null; const CHANGED = \'curator:changed\'; let useHandler = null; const AGENT_USE = \'curator:agent-use\'; const askWaits = (t) => { (__proLog.waits ||= []).push(t); };\n' +
     // v4.24.0: leaving the view closes All projects (views/projects/all/).
     'let allPage = null; const closeAll = () => { __proLog.allClosed = (__proLog.allClosed || 0) + 1; };\n' +
     'const prjStopLive = () => { __proLog.liveStopped = (__proLog.liveStopped || 0) + 1; };\n' +

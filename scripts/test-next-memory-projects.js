@@ -552,6 +552,7 @@ const EXPECTED = [
   ['get', '/:domain/:project/tasks'],
   ['get', '/:domain/:project/plan'],   // v4.21.1 (P9): the plan's whole text, to read; writes nothing
   ['post', '/:domain/:project/tasks/github'],   // v4.20.0 (F58): GitHub is asked about the waiting pull requests, when a person looks
+  ['post', '/:domain/:project/not-used'],   // v4.24.1: an agent harness this project does not use
   ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],
