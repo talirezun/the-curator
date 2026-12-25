@@ -1940,7 +1940,7 @@ Without [Backup](#15-backup-across-computers) there is no history to look in, so
 <a id="kept-in-full"></a>**Every handoff is kept in full** *(from v4.24.1 on)*. Each save is also added to a file: one for each day, agent and computer, in the project's folder `handoffs`, such as `2026-12-24_claude-code_my-mac-a1b2c3.md`. It is plain Markdown and goes along with Backup (a year of 25 handoffs a day: about 28 MB).
 
 - **An agent you had open during the update saves the old way** until you quit it and open it again. The project's page names it. A computer with an older version keeps only headlines.
-- **To turn it off:** **Settings › General › Keep every handoff in full** (this computer). What is kept stays.
+- **To turn it off:** **Settings › General › Keep every handoff in full › Latest only** (this computer). Kept files stay.
 
 **To delete old handoffs:**
 

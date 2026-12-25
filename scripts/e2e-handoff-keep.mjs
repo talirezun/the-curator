@@ -133,7 +133,7 @@ try {
 
   const settings = async () => { await page.navigate(origin + '/api/version'); await page.evaluate(() => { localStorage.setItem('curator-next-view', 'settings'); localStorage.setItem('curator-settings-tab-v1', 'general'); }); await page.navigate(origin); await until('the switch', () => /One file for each day|replaces the one before/.test((document.querySelector('#stg-keep') || {}).innerText || ''), null, 30000); };
   await settings();
-  step('★ Settings › General: on from the start', await page.evaluate(() => /On/.test((document.querySelector('#stg-keep [aria-pressed="true"], #stg-keep [aria-selected="true"], #stg-keep [aria-checked="true"], #stg-keep .is-active') || {}).textContent || '')), await page.evaluate(() => document.querySelector('#stg-keep').outerHTML));
+  step('★ Settings › General: on from the start', await page.evaluate(() => /Keep all/.test((document.querySelector('#stg-keep [aria-pressed="true"], #stg-keep [aria-selected="true"], #stg-keep [aria-checked="true"], #stg-keep .is-active') || {}).textContent || '')), await page.evaluate(() => document.querySelector('#stg-keep').outerHTML));
   await shot('keep-settings');
   await press('#stg-keep [data-kit-seg="off"]'); await until('off', () => /What is kept already stays/.test(document.querySelector('#stg-keep').innerText));
   step('★ off: written, every other setting stays', JSON.parse(readFileSync(conf, 'utf8')).keepHandoffs === false && JSON.parse(readFileSync(conf, 'utf8')).computerName === 'Studio Mac');
