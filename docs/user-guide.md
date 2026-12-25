@@ -1956,7 +1956,7 @@ A handoff is named after the agent harness that wrote it. Different spellings (`
 
 #### Deleting a handoff
 
-**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, of every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full); delete them in Finder.
+**Delete this handoff and its Save history…** is at the foot of the **Read it all** panel and of any handoff that is kept in full. It deletes **everything saved under that name**, of every computer that saved it, not only the one you opened. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full) of their day; delete them in Finder.
 
 1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
 2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
@@ -2962,7 +2962,7 @@ Titles appear as you come closer. The line at the top (**Whole brain › Ferment
 
 Ask about exactly the pages you point at, instead of the whole domain.
 
-1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes (Windows: **Ctrl+Z**). A loop around dots too small to pick says *Zoom in to pick pages here* and keeps your selection. The card at the right says how many are selected; each of its rows adds pages, with the number at its end: *The answer's pages*, *Read, not quoted*, *Pages they link to*, and **Add pages…** by a few words of the title. **↶** undoes, **Clear** empties. In a small window the card is one line; its arrow unfolds it. Selecting is free.
+1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes (Windows: **Ctrl+Z**). A loop around dots too small to pick says *Zoom in to pick pages here* and keeps your selection. The card at the right says how many are selected (said there only); each of its rows adds pages, with the number at its end: *The answer's pages*, *Read, not quoted*, *Pages they link to*, and **Add pages…** by a few words of the title. **↶** undoes, **Clear** empties. In a small window the card is one line; its arrow unfolds it. Selecting is free.
 2. **Read what will be sent.** The question box shows *18 pages from the map* with a suggested question that you can change, and one honest line: *All 18 read in full*, or *31 read in full · 2 in part · 87 by title only*. **Edit** lists the pages. Pages of another domain are named, not read.
 3. **Ask about 18 pages** is the one button that costs money, with its price. At most 200 pages at once.
 
@@ -2981,7 +2981,7 @@ The question reads only the pages you selected, so the answer may say that they 
 | **Most linked** · **Nothing links here** | the pages others link to most; pages with no link to them |
 | **Added recently** | this week or this month, from the date inside the page |
 
-Quoted pages and your selection are always shown. A number with the lasso sign selects exactly those pages. Your layers are remembered on this computer. In the large map the list of cited pages waits while **Layers** or **Connect** is open. **V**, **S**, **L** and **⌘Z** work while Layers is open.
+Quoted pages and your selection are always shown. A number with the lasso sign selects exactly those pages. Your layers are remembered on this computer. In the large map the list of cited pages waits while **Layers** or **Connect** is open, then comes back. **V**, **S**, **L** and **⌘Z** work while Layers is open.
 
 <a id="save-to-wiki-1"></a>
 **Keeping what you found.** **Save ▾** in Ask's head is the one place: while the map is open it also offers **Save this view** (the selection, the layers and the answer, kept with the conversation; at most 20). A saved page joins the map in a moment, marked *new*; its card offers **Open** and **Show on the map**.
