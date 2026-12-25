@@ -8,7 +8,7 @@
  *   §4 a join of a former project name that was cut off, and a save since: both texts arrive
  *   §5 Slovenian, Cyrillic, Japanese, emoji: the same letters after every path that reads, cuts or joins a day file
  */
-import { mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync, mkdtempSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { removeOnExit } from './test-helpers/own-temp.cjs';
@@ -92,6 +92,16 @@ console.log('\n§2 once');
     const beside = readdirSync(path.dirname(at(o))).filter((x) => x !== NAME); rmSync(at(o)); writeFileSync(at(moved ? n : o), TITLE + S(1, 'one'));
     await K.releaseDays(gd, root, crash ? null : held); K.__setHandoffFilesForTest();
     ok(beside.length === 1 && isMachineLocal(beside[0]) && texts(at(moved ? n : o)).join() === 'one,two' && readdirSync(path.dirname(at(moved ? n : o))).join() === NAME && existsSync(path.dirname(path.dirname(at(o)))) === !moved && !existsSync(path.join(gd, 'curator-held')), `★ two disks on Windows${moved ? ', the project renamed' : ''}${crash ? ', the app stopped in it' : ''}: the save is in the file, nothing is left beside it`, [beside, texts(at(moved ? n : o))]);
+  }
+  // The second name has the day file's own times. A save takes old half-written copies away first: never this one, also hours after a stop.
+  for (const crash of [false, true]) {
+    const old = () => { const t = new Date(Date.now() - 2 * 3600e3); for (const x of readdirSync(path.dirname(at(o)))) utimesSync(path.join(path.dirname(at(o)), x), t, t); };
+    const save = (h) => K.keepHandoff({ resolve: (r) => path.join(root, 'd/state', r), prefix: 'old/', name: NAME, title: { label: 'Claude', machine: 'm-1' }, savedAt: `2026-12-24T0${h}:00:00.000Z`, doc: `save ${h}\n` });
+    K.__setHandoffFilesForTest({ platform: 'win32', noLinks: 'far' }); start(); old(); held = await K.holdDays(gd, root, [{ file: o, to: null }]);
+    const two = await save(2); rmSync(at(o)); writeFileSync(at(o), TITLE + S(1, 'one'));
+    if (crash) { old(); await save(3); }
+    await K.releaseDays(gd, root, crash ? null : held); K.__setHandoffFilesForTest();
+    ok(two.kept && texts(at(o)).sort().join() === (crash ? 'one,save 2,save 3' : 'one,save 2') && readdirSync(path.dirname(at(o))).join() === NAME, `★ two disks on Windows, a day file two hours old${crash ? ', the app stopped, and a save two hours later' : ''}: no save is lost`, [two, texts(at(o)), readdirSync(path.dirname(at(o)))]);
   }
   start(); writeFileSync(path.join(TMP, 'no-folder'), ''); held = await K.holdDays(path.join(TMP, 'no-folder'), root, [{ file: o, to: null }, { file: 'd/state/x/handoffs/' + NAME, to: null }]).catch((e) => e); late();
   ok(Array.isArray(held) && await K.releaseDays(path.join(TMP, 'no-folder'), root, held).then(() => true, () => false) && texts(at(o)).join() === 'one,two' && !existsSync(path.join(gd, 'curator-held')), 'nothing of it can stop a Backup, and nothing is left behind');

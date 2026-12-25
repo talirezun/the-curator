@@ -12,7 +12,7 @@
  *   §7 the same on an exFAT disk (no links): there a save in that moment is known to be missing from the file
  */
 import { rm, readFile, writeFile, mkdir, cp, symlink } from 'node:fs/promises';
-import { realpathSync, existsSync, readdirSync, statSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { utimesSync, realpathSync, existsSync, readdirSync, statSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -65,7 +65,11 @@ async function duringMerge(root) {
   let linked = 'a link works'; const probe = path.join(B.gitDir, 'probe'); try { const { link } = await import('node:fs/promises'); await link(P(B, rel), probe); await rm(probe); } catch (e) { linked = e.code; }
   fact('a link from the git folder to a day file', linked);
   await writeFile(P(A, rel), (await text(A, rel)).replace(/B1 was here/g, 'XX was here'));
-  const { there, r } = await slowMerge(A, B, () => save('lumina', 'B3 during the merge'));
+  const { there, r } = await slowMerge(A, B, () => {
+    // The day's last save was two hours ago, and with it the time of the name Backup holds it by.
+    const t = new Date(Date.now() - 2 * 3600e3); utimesSync(P(B, rel), t, t);
+    return save('lumina', 'B3 during the merge');
+  });
   const kept = (await lastLine(B)).kept; const now = await heads(B, rel); const last = await settled(B, A);
   fact('the save says kept', kept); fact('the file after the merge', now); fact('the merge', said(r)); fact('after two rounds', said(last));
   ok('(the save fell into the merge)', there && r.ok, said(r));
