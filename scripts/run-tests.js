@@ -79,6 +79,7 @@ const OFFLINE = [
   'test-orchestrate-start.js',   // v4.24.0: Orchestrate begins with the situation: three pictures, only the steps that case needs, an orchestrated project unchanged; and the folder prepared in one press (the installer's plan and apply, no writer of its own).
   'test-handoff-files.js',       // v4.24.1 — every handoff kept in full: one append per save, three processes at once, nothing stops a save, the switch, what never leaves
   'test-handoff-merge.js',       // v4.24.1 — the kept handoffs and Backup: two computers, real git, deleted here and saved there, both orders
+  'test-handoff-edges.js',       // v4.24.1 — the kept handoffs at their edges: no letter lost at a text's end, a save once, a person's deletion in the moment of an exchange, a join that was cut off
   'test-handoff-days.js',        // v4.24.1 — older handoffs: a text from the store, Backup's history or the fast lane, never another's; no git before a press; the day view
   'test-work-history.js',        // v4.23.0 — Pro's Home: every project's saves counted into local days (a 25-hour day too), boxes = lines = sentence = headlines, names from the records and never from a folder, another agent or computer marked, what is not known said, no git and unchanged files not opened again; the route's refusals; "Read it" only where the text is kept.
   'test-glance.js',              // v4.19.0 (§13) — the widget's one reading: every title and detail equals Home's; no request, no write, no check started.

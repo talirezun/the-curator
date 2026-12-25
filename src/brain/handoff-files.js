@@ -10,7 +10,7 @@ import path from 'node:path';
 import { constants as C, realpathSync } from 'node:fs';
 import { open, lstat, stat, mkdir, link, rename, unlink, writeFile, readFile, readdir } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { dayTitle, daySave, savesOfDay, HANDOFFS_DIRNAME } from './handoff-format.js';
+import { dayTitle, daySave, savesOfDay, splitDay, HANDOFFS_DIRNAME } from './handoff-format.js';
 
 /** A day file ends here (GitHub refuses a file over 100 MB, and with it the whole backup): then only headlines are kept. */
 export const MAX_DAY_BYTES = 8 * 1024 * 1024;
@@ -145,10 +145,26 @@ export const NOT_KEPT_WORDS = Object.freeze({
 });
 export const notKeptWords = (reason) => NOT_KEPT_WORDS[reason] || 'the file could not be written';
 
+/** Is the file still the one that was read, with at most saves added at its end? */
+async function onlyGrew(file, fh, had) {
+  try {
+    const now = await stat(file, { bigint: true }); const st = await fh.stat({ bigint: true });
+    return now.ino === st.ino && now.dev === st.dev && (await readFile(file)).subarray(0, had.length).equals(had);
+  } catch (err) { if (err.code === 'ENOENT') return false; throw err; }
+}
+/** Of the saves in `tail`, those the file does not hold. */
+async function notYetIn(file, tail) {
+  let there = ''; try { there = (await readFile(file)).toString('latin1'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  const key = (b) => b.raw.replace(/[\r\n]+$/, '');
+  const have = new Set(splitDay(there).blocks.map(key)); const d = splitDay(tail.toString('latin1'));
+  const more = d.blocks.filter((b) => !have.has(key(b)));
+  return more.length || d.pre.trim() ? Buffer.from(d.pre + more.map((b) => b.raw).join(''), 'latin1') : null;
+}
 /**
  * Rewrite one day file while an agent may be adding to it (Backup's settle step, sync.js). `compute(bytes|null)` → the
  * new bytes, or null: the file goes. The old file stays open: what arrived in it between the reading and the exchange is
- * added to the new one; what arrives later its writer adds itself (keepHandoff looks again after its write). → changed?
+ * added to the new one, unless its writer has done so already; what arrives later its writer adds itself (keepHandoff
+ * looks again after its write). A file a person changed or deleted since the reading is read again. → changed?
  */
 export async function rewriteDay(file, compute) {
   await sweepHalfWritten(path.dirname(file));
@@ -160,6 +176,7 @@ export async function rewriteDay(file, compute) {
       const next = await compute(had);
       if (had === null ? next === null : next !== null && next.equals(had)) return false;
       await at('computed', file);
+      if (had !== null && !(await onlyGrew(file, fh, had))) continue;
       if (next !== null) {
         const tmp = path.join(path.dirname(file), `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`);
         await mkdir(path.dirname(file), { recursive: true });
@@ -183,8 +200,11 @@ export async function rewriteDay(file, compute) {
         if (size > had.length) {
           const tail = Buffer.alloc(size - had.length);
           const { bytesRead } = await fh.read(tail, 0, tail.length, had.length);
-          const out = await open(file, C.O_WRONLY | C.O_APPEND | C.O_CREAT | (C.O_NOFOLLOW || 0), 0o644);
-          try { await out.write(tail, 0, bytesRead, null); } finally { await out.close(); }
+          const more = await notYetIn(file, tail.subarray(0, bytesRead));
+          if (more) {
+            const out = await open(file, C.O_WRONLY | C.O_APPEND | C.O_CREAT | (C.O_NOFOLLOW || 0), 0o644);
+            try { await out.write(more, 0, more.length, null); } finally { await out.close(); }
+          }
         }
       }
       return true;

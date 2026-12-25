@@ -173,7 +173,8 @@ export function mergeLogBlocks(base, ours, theirs) {
  * both computers come to the same bytes, in the order of time. → Buffer, or null: no save is left.
  */
 export function mergeHandoffFile(base, ours, theirs) {
-  const plain = (raw) => raw.replace(/\r/g, '').replace(/\s+$/, '');
+  // Never \s here: the text is read byte by byte, and the last byte of à, Š or an emoji (A0) counts as a space.
+  const plain = (raw) => raw.replace(/\r/g, '').replace(/[ \t\n]+$/, '');
   const read = (x) => { const d = splitDay(asText(x)); return { pre: d.pre, blocks: d.blocks.map((b) => ({ key: plain(b.raw), raw: b.raw, at: b.at })) }; };
   const b = read(base); const o = read(ours); const t = read(theirs);
   const blocks = mergeItems(b.blocks, o.blocks, t.blocks);
@@ -183,7 +184,7 @@ export function mergeHandoffFile(base, ours, theirs) {
   const pre = pres.length ? pres.sort((x, y) => y.length - x.length || (x < y ? -1 : 1))[0] : (ours != null ? o.pre : t.pre);
   if (!blocks.length && !edited) return null;
   blocks.sort((x, y) => x.at - y.at || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
-  const end = (raw) => raw.replace(/\s+$/, '') + '\n';
+  const end = (raw) => raw.replace(/[ \t\r\n]+$/, '') + '\n';
   return Buffer.from((plain(pre) ? end(pre) : '') + blocks.map((x) => '\n' + end(x.raw)).join(''), 'latin1');
 }
 

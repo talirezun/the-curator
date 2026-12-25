@@ -300,9 +300,10 @@ async function joinDayFiles(domain, from, to) {
   const dst = resolveInsideState(domain, `${to}/${HANDOFFS_DIRNAME}`);
   if (!src || !dst) return 0;
   let n = 0;
-  for (const e of await readdir(src, { withFileTypes: true }).catch(() => [])) {
+  // `.joining`: one this step had set aside when it was cut off. Those first: setting the next one aside would replace it.
+  const late = (e) => (e.name.endsWith('.joining') ? 0 : 1);
+  for (const e of (await readdir(src, { withFileTypes: true }).catch(() => [])).sort((a, b) => late(a) - late(b))) {
     if (!e.isFile()) continue;
-    // `.joining`: one this step had set aside when it was cut off.
     const day = e.name.replace(/\.joining$/, ''); const name = parseDayName(day) ? day : e.name;
     const at = path.join(src, e.name); let into = path.join(dst, name);
     await mkdir(dst, { recursive: true });
