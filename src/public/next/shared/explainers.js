@@ -749,11 +749,11 @@ const E = {
   'home.work': {
     label: 'About this page',
     title: 'What your agents did',
-    lead: 'Your agents\u2019 saves. A mark without colour is another agent or computer; agents that never save are not seen.',
+    lead: 'Your agents\u2019 handoffs, a bar for each stretch of time. Agents that never save are not seen.',
     points: [
-      { icon: 'agent', text: 'Without colour: not the one that saves this project most.' },
-      { icon: 'computer', text: 'Another computer\u2019s saves arrive with its backup.' },
-      { icon: 'file', text: 'A day\u2019s line opens the last handoff; its number, every save.' },
+      { icon: 'search', text: 'Point at a bar: who, when, what. Press it to read.' },
+      { icon: 'agent', text: 'Letters over a bar: this agent begins here.' },
+      { icon: 'computer', text: 'Another computer\u2019s handoffs arrive with its backup.' },
     ],
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },
