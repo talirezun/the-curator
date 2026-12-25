@@ -236,6 +236,12 @@ section('§5b the week says more (v4.24.1)');
   for (const [what, re] of [['Day / Week / Month', /data-kit-segmented="wk-range"/], ['agents', /data-wk-pick="agent"/], ['computers', /data-wk-pick="computer"/], ['the days', /data-kit-tabs="wk-day"/], ['the day before', /data-wk-by="-1"/], ['the day after', /data-wk-by="1"/], ['the chosen day', /wk-box is-on/], ['the shades', /1 to 8 or more in 2 hours/], ['changed hands', /changed\u00a0hands\u00a03×/], ['the domain of equal names', /domain articles/], ['other computers', /Other computers’ handoffs arrive with their backups/], ['Ask', /id="wk-ask"/], ['Map', /id="wk-map"/], ['Add a source', /id="wk-add"/], ['Continue…', /data-continue="projects\/exhibit-site"/], ['Open', /id="wk-open-0"/], ['whose work', /All your projects, on all your computers\./]]) ok(re.test(all), '★ still on the page: ' + what);
 }
 
+{
+  const l = (...x) => WM.lettersOf(x.map((letters) => ({ letters }))).filter(Boolean).join();
+  ok(l('CC', 'AG') === 'CC→AG' && l('CC', 'AG', 'CX') === 'CC→CX', 'hands that change close together stand as one');
+  ok(l('CC', 'AG', 'CC') === 'CC→AG' && l('CC', 'CC') === 'CC' && l('CC', 'AG', 'CX', 'CC') === 'CC→CX', '★ never the same letters on both sides', [l('CC', 'AG', 'CC'), l('CC', 'CC')]);
+}
+
 section('§6 the page');
 {
   const d = await see({ range: 'week' });

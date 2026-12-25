@@ -221,6 +221,55 @@ try {
   }
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light')); await page.setViewport(1440, 960, 1); await delay(300);
 
+  // v4.24.1: the strip at every width, with and without Setup docked beside the page. Bars stay bars, no letters lie on
+  // each other, no day touches the next, a box is at least as wide as v4.24.0's; Month's thirty days say their whole
+  // day to a screen reader, and from about 900 px every figure stands there.
+  await page.send('Accessibility.enable');
+  const strip = () => page.evaluate(() => {
+    const grid = document.querySelector('.wk-grid'); const G = grid.getBoundingClientRect().width;
+    const tabs = [...grid.querySelectorAll('.wk-heads .kit-tab')];
+    const text = (el) => { const q = document.createRange(); q.selectNodeContents(el); return q.getBoundingClientRect(); };
+    const shown = tabs.map((t, i) => { const l = t.querySelector('.kit-tab-label'); const c = getComputedStyle(l); return c.visibility !== 'visible' || c.opacity === '0' ? null : { i, ...text(l).toJSON() }; }).filter(Boolean);
+    const gaps = shown.slice(1).map((x, k) => x.left - shown[k].right);
+    const bars = [...grid.querySelectorAll('[data-wk-bar]')];
+    let overlaps = 0;
+    for (const line of grid.querySelectorAll('.wk-boxes')) { const l = [...line.querySelectorAll('.wk-lt b')].filter((b) => getComputedStyle(b).visibility === 'visible').map((b) => b.getBoundingClientRect()); overlaps += l.slice(1).filter((r, k) => r.left < l[k].right + 1).length; }
+    const same = [...grid.querySelectorAll('.wk-lt b')].filter((b) => { const [x, y] = b.textContent.split('→'); return x === y; }).length;
+    const out = [...grid.querySelectorAll('.wk-next, .wk-acts button, .wk-acts a')].filter((e) => { const r = e.getBoundingClientRect(); return !(r.width > 0 && r.right <= grid.getBoundingClientRect().right + 1); }).length;
+    const bar = bars.length ? Math.min(...bars.map((b) => b.getBoundingClientRect().width)) : 0;
+    return { G: Math.round(G), box: Math.round(grid.querySelector('.wk-box').getBoundingClientRect().width * 10) / 10, bar: Math.round(bar * 10) / 10, overlaps, same, out,
+      n: tabs.length, shown: shown.map((x) => x.i), on: tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'), least: Math.round(Math.min(...gaps) * 10) / 10 };
+  });
+  const measured = [];
+  for (const docked of [false, true]) {
+    if (docked) { await page.setViewport(1440, 900, 1); await pressAt('#rail-setup'); await until('Setup beside the page', () => document.body.classList.contains('setup-docked'), null, 8000); }
+    for (const w of [1440, 1280, 1100, 1000, 900, 700]) {
+      await page.setViewport(w, 900, 1); await delay(500);
+      if (docked && !(await page.evaluate(() => document.body.classList.contains('setup-docked')))) continue;   // narrower, Setup lies over the page
+      for (const range of ['week', 'month']) {
+        const at = w + (docked ? ' with Setup' : '') + ', ' + range;
+        await pressAt('[data-kit-seg="' + range + '"]'); await until(range, (r) => document.querySelector('.wk-grid').getAttribute('data-range') === r, range); await delay(350);
+        const m = await strip(); measured.push(at + ': card ' + m.G + ', box ' + m.box + ', bar ' + m.bar + ', least day gap ' + m.least);
+        step(at + ': every bar is a bar (' + m.bar + ' px), no letters on each other, none with the same on both sides, Next and its presses inside', m.bar >= 2.5 && m.overlaps === 0 && m.same === 0 && m.out === 0 && (await wide()), m);
+        // v4.24.0's box: name 10.5rem, end 13rem, the same gaps.
+        if (range === 'week' && m.G < 800) step(at + ': a box at least as wide as v4.24.0’s (' + m.box + ' px)', m.box >= (m.G - 168 - 208 - 36) / 7, m);
+        if (range === 'week') step(at + ': the week days do not touch', m.shown.length === 7 && m.least >= 2, m);
+        else {
+          const all = Array.from({ length: 30 }, (_, i) => i);
+          const want = w >= 900 ? all : null;
+          step(at + ': ' + (want ? 'all thirty day numbers' : 'every seventh day number') + ', none touching (least gap ' + m.least + ')', m.n === 30 && m.least >= 2 && (want ? m.shown.join() === want.join() : m.shown.join() === all.filter((i) => i % 7 === 0 || i === m.on).join()), m);
+          const { nodes } = await page.send('Accessibility.getFullAXTree');
+          const names = nodes.filter((x) => !x.ignored && x.role?.value === 'tab' && /, (\d|None)/.test(x.name?.value || '')).map((x) => x.name.value);
+          step(at + ': a screen reader hears each day with its number', names.length === 30 && names.every((x) => /^\d{1,2} \S+, /.test(x)), [names.length, names.slice(0, 3)]);
+        }
+        if (w === 1440 || w <= 1100) { await shot('strip-' + w + (docked ? '-setup' : '') + '-' + range); await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await delay(200); await shot('strip-' + w + (docked ? '-setup' : '') + '-' + range + '-dark'); await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light')); await delay(100); }
+      }
+    }
+  }
+  console.log(measured.join('\n'));
+  await page.setViewport(1440, 960, 1); await delay(300); await pressAt('#rail-setup'); await delay(600);
+  await pressAt('[data-kit-seg="week"]'); await delay(500);
+
   // When it reads.
   const asked = () => page.evaluate(() => window.__asked.length);
   let a0 = await asked();

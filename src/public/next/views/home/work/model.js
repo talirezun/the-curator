@@ -101,8 +101,9 @@ const LETTERS_APART = 3;
 export function lettersOf(bars) {
   const out = bars.map((b) => (b && b.letters) || '');
   if (out.length < 2) return out;
-  let at = -1; let last = -1;
-  out.forEach((l, i) => { if (!l) return; if (at >= 0 && i - last < LETTERS_APART) { out[at] = out[at].split('→')[0] + '→' + l; out[i] = ''; } else at = i; last = i; });
+  let at = -1; let last = -1; let first = '';
+  // Never the same letters on both sides: the first hand, then the latest OTHER one; a change of computer alone says them once.
+  out.forEach((l, i) => { if (!l) return; if (at >= 0 && i - last < LETTERS_APART) { if (l !== first) out[at] = first + '→' + l; out[i] = ''; } else { at = i; first = l; } last = i; });
   return out;
 }
 /** What the letters over the bars mean, the marks only when there is one: { agents: [{ mono, name }], merged, done, blocked } */

@@ -29,7 +29,7 @@ import { picturesHtml, wirePictures, playPictures, motionBusy } from '../picture
 import { watchLive, arrive } from '../pictures/live.js';
 import { optionButton } from '../../setup/page.js';
 import { openDayView } from '../../projects/day/door.js';
-import { barAt, wireBars } from './bars.js';
+import { barAt, fitLetters, wireBars } from './bars.js';
 import * as WM from './model.js';
 
 function esc(s) {
@@ -186,6 +186,7 @@ function paint() {
   if (!was || !was.classList.contains('wk-page')) host.replaceChildren(next.firstElementChild);
   else patchInPlace(was, next.firstElementChild);
   if (bars) bars.refresh();
+  fitLetters(host);
   for (const kind of ['agent', 'computer']) mountPick(kind);
   wirePictures(host, live && live.view());
   if (ctx && ctx.home && ctx.home.presence !== played) { played = ctx.home.presence; playPictures(host, ctx.home, live, () => { if (held) { held = false; paint(); } }); }
@@ -311,6 +312,7 @@ export function renderWork(el, c) {
   on(host, 'click', press);
   bars = wireBars(host, (el) => (barOf(el) || {}).b);
   off.push(() => { bars.off(); bars = null; });
+  if (typeof ResizeObserver === 'function') { const seen = new ResizeObserver(() => fitLetters(el)); seen.observe(el); off.push(() => seen.disconnect()); }
   off.push(wireSegmented(host, (id, b, group) => { if (group.getAttribute('data-kit-segmented') === 'wk-range') { view.range = id; load(); } }));
   off.push(wireTabs(host, (id, b, group) => { if (group.getAttribute('data-kit-tabs') === 'wk-day') pickDay(id); }));
   on(window, 'focus', lookAgain);
