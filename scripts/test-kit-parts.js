@@ -35,11 +35,12 @@ import { parse } from './test-helpers/kit-dom.js';
 import { statusChip, STATUS_KINDS, STATUS_WORDS } from '../src/public/next/shared/status.js';
 import { notice, NOTICE_TONES, __resetNoticeWarnings } from '../src/public/next/shared/notice.js';
 import { row, wireRows } from '../src/public/next/shared/row.js';
-import { tabs, segmented, wireTabs, patchTabs, wireSegmented, tabPanelAttrs, nextIndex } from '../src/public/next/shared/tabs.js';
+import { tabs, segmented, wireTabs, patchTabs, wireSegmented, resumeSegmented, tabPanelAttrs, nextIndex } from '../src/public/next/shared/tabs.js';
 import { table, wireTable, sortRows, nextSort } from '../src/public/next/shared/table.js';
 import { objectPage } from '../src/public/next/shared/object-page.js';
 import { checklist, CHECKLIST_STATES, CHECKLIST_LEADS, CHECKLIST_PAIR, ROUTE_KEYS } from '../src/public/next/shared/checklist.js';
 import * as VERBS from '../src/public/next/shared/verbs.js';
+import { iconButton } from '../src/public/next/shared/button.js';
 import { explainerHtml } from '../src/public/next/shared/explainer.js';
 import { kitPageAllowed } from '../src/routes/kit-page.js';
 
@@ -293,6 +294,24 @@ section('§5  TABS and SEGMENTED');
   wireSegmented(seg, (id) => segChanges.push(id));
   rs[1].focus(); key(rs[1], 'ArrowRight');
   ok(seg.doc.activeElement === rs[2] && rs[2].getAttribute('aria-checked') === 'true' && segChanges[0] === '1m', 'arrows move and select');
+  // v4.24.1: the plate, a sign, a key, a press the page refuses
+  const TOOLS = [{ id: 'move', label: 'Move', icon: 'move', key: 'V', title: 'Drag turns' }, { id: 'select', label: 'Select' }];
+  ok(segmented({ id: 's', label: 'L', items: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], active: 'a' })
+    === '<div class="kit-seg" role="radiogroup" data-kit-segmented="s" aria-label="L"><button type="button" role="radio" class="kit-seg-opt is-active" aria-checked="true" tabindex="0" data-kit-seg="a">A</button><button type="button" role="radio" class="kit-seg-opt" aria-checked="false" tabindex="-1" data-kit-seg="b">B</button></div>',
+  'without the new options a segmented control is byte for byte what it was');
+  const pl = segmented({ id: 't', plate: true, frame: false, items: TOOLS, active: 'move' });
+  ok(/class="kit-seg kit-seg-plate kit-seg-bare"/.test(pl) && /title="Drag turns" aria-keyshortcuts="V" data-kit-seg="move"><svg[^>]*data-icon="move"/.test(pl) && /<kbd class="kit-seg-key" aria-hidden="true">V<\/kbd>/.test(pl), 'plate, no frame, a sign, hover words and a key');
+  const made = (o) => { const el = parse(segmented({ id: 't', plate: true, ...o, items: TOOLS, active: 'move' })); const bs = el.querySelectorAll('[role="radio"]'); const runs = [];
+    bs.forEach((b, i) => { b.offsetLeft = i * 60; b.offsetWidth = 60; b.animate = (f, t) => { runs.push([b.getAttribute('data-kit-seg'), f[0].transform, t.pseudoElement]); return {}; }; }); return { el, bs, runs }; };
+  const g = made({}); wireSegmented(g.el, () => {}); g.bs[1].click();
+  ok(g.runs.length === 1 && g.runs[0].join() === 'select,translateX(-60px),::before', 'a press lets the plate glide once, from where it was', JSON.stringify(g.runs));
+  const g2 = made({}); g2.bs[0].setAttribute('aria-checked', 'false'); g2.bs[1].setAttribute('aria-checked', 'true'); resumeSegmented(g2.el);
+  ok(g2.runs.length === 1 && g2.runs[0][0] === 'select', 'painted again on the way: it goes on');
+  const no = made({}); const said = []; wireSegmented(no.el, (id) => said.push(id), { refuses: (id) => id === 'select' }); no.bs[1].click(); key(no.bs[0], 'ArrowRight');
+  ok(!said.length && !no.runs.length && no.bs[0].getAttribute('aria-checked') === 'true' && no.bs[1].getAttribute('aria-checked') === 'false' && no.el.doc.activeElement === no.bs[1], 'a refused press: the mark stays, nothing moves, the keyboard still walks on');
+  const old = parse(segmented({ id: 'o', items: TOOLS, active: 'move' })); const om = []; old.querySelectorAll('[role="radio"]').forEach((b, i) => { b.offsetLeft = i; b.offsetWidth = 1; b.animate = () => om.push(1); }); wireSegmented(old, () => {}); old.querySelectorAll('[role="radio"]')[1].click();
+  ok(!om.length, 'a segmented control without a plate does not move');
+  ok(/ disabled aria-disabled="true"/.test(iconButton({ icon: 'undo', label: 'Undo', disabled: true })) && !/disabled/.test(iconButton({ icon: 'undo', label: 'Undo' })), 'iconButton: the real disabled attribute, only when asked');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

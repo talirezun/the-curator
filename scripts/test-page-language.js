@@ -473,6 +473,7 @@ section('§7  ICONS — one set, closed');
     // v4.17.0 (§3.6, package K): `curator` — the route mark for "through The Curator" — sits after `harness`.
     // v4.21.0 (owner H4): `folder` — a skills folder on the Agent harnesses tab — sits after `curator`.
     widen: 'make wider', narrow: 'make narrower',   // A33 (v4.17.1): the Setup panel's one width toggle
+    move: 'move the map', layers: 'map layers', minus: 'zoom out', full: 'full screen',   // v4.24.1: the map's own bar
   };
   ok(JSON.stringify(ICON_NAMES) === JSON.stringify(Object.keys(ICON_SET)), 'the icon set is EXACTLY the listed ' + Object.keys(ICON_SET).length + ' names, in order', ICON_NAMES.join(','));
   ok(JSON.stringify(ICON_MEANS) === JSON.stringify(ICON_SET), 'and each means exactly what the list says');
