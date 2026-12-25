@@ -197,7 +197,7 @@ export function mapHeadHtml(o) {
   const line = (typeof x.selHeadline === 'string' && x.selHeadline && !x.streaming) ? x.selHeadline
     : mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast, answers: x.answers, backTo: x.backTo, pages: x.pages });
   const where = (x.hasAnswer || x.streaming || x.backTo) && x.domainName
-    ? '<span class="chp-map-in">' + (x.historyHtml || x.question ? '<span aria-hidden="true">·</span> ' : '') +
+    ? '<span class="chp-map-in">' + (x.historyHtml || x.question ? '<span aria-hidden="true">·</span> in ' : 'in ') +
       (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
       '<span>' + escapeHtml(x.domainName) + '</span></span>'
     : '';
@@ -247,7 +247,7 @@ export function mapHeadHtml(o) {
       '<div class="chp-map-band-top">' +
         '<div class="chp-map-titles">' +
           (title || '<p class="chp-map-q" title="' + escapeHtml(hover) + '">' + escapeHtml(line) + '</p>') +
-          '<p class="chp-map-line is-under">' + (title ? '<span>' + escapeHtml(line) + '</span>' : '') + where + saidHtml + (x.latestHtml ? '<span class="chp-map-latest"><span aria-hidden="true">· </span>' + x.latestHtml + '</span>' : '') + '</p>' +
+          '<p class="chp-map-line chp-map-under">' + (title ? '<span>' + escapeHtml(line) + '</span>' : '') + where + saidHtml + (x.latestHtml ? '<span class="chp-map-latest"><span aria-hidden="true">· </span>' + x.latestHtml + '</span>' : '') + '</p>' +
           arranging + tier +
         '</div>' +
         '<div class="chp-map-acts">' +
@@ -277,11 +277,12 @@ export function mapConnectPanelHtml(o) {
   const x = o || {};
   const C = W.CONNECT;
   // v4.24.1: ONE panel under the bar: its name, × back to the answer, the two pages, the way
-  const top = '<div class="chp-map-ch"><p class="chp-map-ct" title="' + escapeHtml(C.panelKicker) + '">' + escapeHtml(C.connect) + '</p>' +
+  const top = '<div class="chp-map-ch"><p class="chp-map-ct">' + escapeHtml(C.connect) + '</p>' +
       iconButton({ icon: 'x', size: 'sm', label: x.hasAnswer === false ? C.close : C.back, id: 'chat-map-connect-close' }) + '</div>' +
     (x.pickersHtml ? '<div class="chp-map-fields">' + x.pickersHtml + '</div>' : '');
   const open = '<aside class="chp-map-panel chp-map-connect" aria-label="' + escapeHtml(C.panelKicker) + '">' + top;
-  const say = (t) => open + '<p class="chp-map-connect-say" data-never-pro>' + escapeHtml(t) + '</p></aside>';
+  const head = '<p class="chp-map-kicker">' + escapeHtml(C.panelKicker) + '</p>';
+  const say = (t) => open + head + '<p class="chp-map-connect-say" data-never-pro>' + escapeHtml(t) + '</p></aside>';
   if (x.state === 'pick' || !x.state) return say(C.pickBoth);
   if (x.state === 'same') return say(C.same);
   if (x.state === 'working') return say(C.working);
@@ -301,7 +302,7 @@ export function mapConnectPanelHtml(o) {
       '<span class="chp-map-step-text"><span class="chp-map-step-title">' + escapeHtml(s.title) + '</span>' +
       '<span class="chp-map-step-meta">' + escapeHtml(String(s.domainLabel || '')) + '</span></span>' + pageKindTag(s.kind) + '</button></li>';
   });
-  return open +
+  return open + head +
     '<p class="chp-map-connect-hl" data-never-pro>' + escapeHtml(hl) + '</p>' +
     '<ol class="chp-map-steps">' + list + '</ol>' +
     // the kit's ⓘ (pre-release consistency pass: it was a hand-built ⓘ whose panel pushed the list down)

@@ -398,8 +398,6 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-nav.is-two .cst-tools > .cst-part:last-child { display: none; }
 .cst-nav.is-two .cst-crumbs { flex: 1 1 100%; padding-left: var(--space-2); }
 .cst.is-tight .cst-tools [data-kit-seg], .cst.is-tight .cst-tools [data-cst-act="layers"], .cst.is-tight .cst-tools [data-cst-act="layers-research"] { padding: 0 var(--space-3); }
-.cst-selwrap { display: inline-flex; align-items: center; gap: 4px; padding-left: var(--space-2); }
-.cst-selcount { font-size: var(--text-sm); color: var(--cst-ink); white-space: nowrap; }
 .cst[data-tool="select"] .cst-canvas { cursor: crosshair; }
 .cst[data-tool="select"] .cst-canvas:active { cursor: crosshair; }
 /* a lasso being drawn (Select, or Shift/⌥ in Move): the map holds the pointer, so both say crosshair */

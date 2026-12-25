@@ -382,7 +382,7 @@ try {
   step('mid-answer reading taken while the answer still streams', await page.evaluate(() => !!document.querySelector('#chat-send-btn[data-send-stop]')));
   const movesMid = await page.evaluate(() => Number(document.querySelector('#chat-map .cst').getAttribute('data-moves') || 0));
   const midBand = await band();
-  step('mid-answer: the band says "writing the answer" and counts "so far"', /WRITING THE ANSWER/i.test(midBand) && /quoted so far/.test(midBand), midBand);
+  step('mid-answer: the band\'s title is the question being answered, the line counts "so far"', /^What do my notes say/.test(midBand) && /quoted so far/.test(midBand), midBand);
   step('★ T2 mid-answer: every provisional badge has its live Sources row with the same title', badgesMatchRows(mid), JSON.stringify(mid).slice(0, 500));
   const draftMid = await page.evaluate(() => { const d = document.getElementById('chat-stream-answer'); return d ? d.textContent : ''; });
   step('★ gate 3: the streaming answer shows no raw "[source: …]" marker', draftMid.length > 0 && !/\[source:|\[sou/.test(draftMid), draftMid.slice(0, 160));
@@ -401,8 +401,8 @@ try {
   step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /stands alone/.test(row5) && !/not linked/.test(row5), row5);
   const settledBand = await band();
   // retired pin (fix round 4, owner (b)): the band's "Whole brain" button — it is "Clear the map" now
-  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two pages · Clear the map | Full screen (an icon, Amendment 7 MAP-13)',
-    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two pages/.test(settledBand) && /Clear the map/.test(settledBand) && !/Whole brain/.test(settledBand) && (await page.evaluate(() => { const f = document.getElementById('chat-map-full'); return !!f && f.getAttribute('aria-label') === 'Full screen' && f.getAttribute('data-kit-btn') === 'icon'; })), settledBand);
+  step('the band: the question, "… read, 8 quoted · in Fermentation", Connect two pages · Clear the map | Full screen (an icon, Amendment 7 MAP-13)',
+    /^What do my notes say/.test(settledBand) && !/Map ·/.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two pages/.test(settledBand) && /Clear the map/.test(settledBand) && !/Whole brain/.test(settledBand) && (await page.evaluate(() => { const f = document.getElementById('chat-map-full'); return !!f && f.getAttribute('aria-label') === 'Full screen' && f.getAttribute('data-kit-btn') === 'icon'; })), settledBand);
   step('the stage\'s canvas is hidden from assistive technology', await page.evaluate(() => [...document.querySelectorAll('#chat-map canvas')].every((c) => c.getAttribute('aria-hidden') === 'true')));
   step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Cited pages/.test(r.getAttribute('aria-label')); }));
   // Amendment 6 (ASK-18): retired by name — "★ gate c: "Show on the map" is not
@@ -487,13 +487,14 @@ try {
   p = await pairs();
   step('★ T2 full screen: the answer\'s pages float on the stage with the same numbers and titles', panel.length === p.rows.length && p.rows.every((r) => panel.includes(r.n + ':' + r.title)), JSON.stringify(panel));
   step('focus moves to "Leave full screen" with its Esc key hint', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full' && /Leave full screen\s*Esc/.test(document.activeElement.textContent) && document.activeElement.getAttribute('aria-keyshortcuts') === 'Escape'));
-  const fullBand = await band();
-  step('full screen\'s kicker: "Full screen · Opened from Ask · ‹the chat› · All ' + st0.length + ' domains" (the ONE world: six and the read-only copy)', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && new RegExp('ALL ' + st0.length + ' DOMAINS', 'i').test(fullBand), fullBand.slice(0, 160));
+  // v4.24.1 (the owner chose "each thing once"): the small words over the title are its hover text
+  const fullBand = await page.evaluate(() => (document.querySelector('#chat-map .chp-map-head [title*="Opened from Ask"]') || { title: '' }).title);
+  step('full screen\'s hover text on the title: "Full screen · Opened from Ask · ‹the chat› · All ' + st0.length + ' domains" (the ONE world: six and the read-only copy)', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && new RegExp('ALL ' + st0.length + ' DOMAINS', 'i').test(fullBand), fullBand.slice(0, 160));
 
   await press('#chat-map-connect');
-  await until('the Connect switch', () => !!document.querySelector('[data-kit-segmented="chat-map-view"]') && !!document.getElementById('chat-map-to'), null, 8000);
-  step('Connect: the switch "The answer\'s pages · Connect two pages" and two page pickers', await page.evaluate(() =>
-    /The answer’s pages/.test(document.querySelector('[data-kit-segmented="chat-map-view"]').innerText) && !!document.getElementById('chat-map-from') && !!document.getElementById('chat-map-to')));
+  await until('the Connect panel', () => !!document.getElementById('chat-map-connect-close') && !!document.getElementById('chat-map-to'), null, 8000);
+  step('Connect: one panel, × back to the answer\'s pages, and two page pickers', await page.evaluate(() =>
+    document.getElementById('chat-map-connect-close').getAttribute('aria-label') === 'Back to the answer’s pages' && document.getElementById('chat-map-connect').getAttribute('aria-pressed') === 'true' && !!document.getElementById('chat-map-from') && !!document.getElementById('chat-map-to')));
   step('the path starts at the answer\'s first page', await page.evaluate(() => /Notes on Wild Miso/.test(document.getElementById('chat-map-from').textContent)));
   step('before the second note: the panel says to pick two notes', await page.evaluate(() => /Pick two pages/.test((document.querySelector('.chp-map-connect') || {}).innerText || '')));
   await pickOption('#chat-map-to', 'Deep Plankton');
@@ -535,10 +536,10 @@ try {
     await key('Escape', 'Escape', 27);
     await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
   }
-  await press('[data-kit-segmented="chat-map-view"] [data-kit-seg="answer"]');
+  await press('#chat-map-connect-close');
   await until('the answer again', (B) => [...document.querySelectorAll(B)].some((b) => /^Source /.test(b.getAttribute('aria-label') || '')), BADGE, 8000);
   p = await pairs();
-  step('"The answer\'s pages" brings the answer back: badges = Sources again', badgesMatchRows(p) && p.badges.length === p.rows.length, JSON.stringify(p.badges.map((b) => b.n)));
+  step('× brings the answer back: badges = Sources again', badgesMatchRows(p) && p.badges.length === p.rows.length, JSON.stringify(p.badges.map((b) => b.n)));
   await key('Escape', 'Escape', 27);
   await until('split again', () => document.documentElement.getAttribute('data-chat-map') === 'split', null, 5000);
   step('★ Esc leaves full screen; focus on Full screen', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full'));
@@ -553,7 +554,7 @@ try {
     await waitAnswer(n0, 'Ask about this link');
     const q = await page.evaluate(() => { const u = [...document.querySelectorAll('.chat-msg-user')].pop(); return u ? u.innerText : ''; });
     step('★ "Ask about this link" sends ONE ordinary Ask naming the two notes and the path', calls() === c0 + 1 && /Notes on Wild Miso/.test(q) && /Deep Plankton/.test(q), q.slice(0, 160));
-    step('a new answer takes the map back to the answer\'s pages', await page.evaluate(() => !document.querySelector('[data-kit-segmented="chat-map-view"]')));
+    step('a new answer takes the map back to the answer\'s pages', await page.evaluate(() => !document.querySelector('.chp-map-connect')));
   }
 
   // ── 5. The still drawing (c5): the grey line and its ⓘ ─────────────────
@@ -573,7 +574,7 @@ try {
   await until('the still drawing', () => document.querySelector('#chat-map .cst') && document.querySelector('#chat-map .cst').getAttribute('data-tier') === 'still' && !!document.querySelector('#chat-map .cst-still figure'), null, 15000);
   await delay(800);
   const stillBand = await band();
-  step('★ the band says "Map · Light · still drawing" and the grey "Running lighter on this computer"', /LIGHT · STILL DRAWING/i.test(stillBand) && /Running lighter on this computer/.test(stillBand), stillBand);
+  step('★ the grey line says "Running lighter on this computer · still drawing"', /Running lighter on this computer · still drawing/.test(stillBand), stillBand);
   step('the line is the grey ○, never amber (CN-17)', await page.evaluate(() => !!document.querySelector('.chp-map-tier .kit-mk-off') && !document.querySelector('.chp-map-tier .kit-mk-needs-you')));
   await press('#chat-map-tier-info');
   step('its ⓘ opens why, with Open Settings', await page.evaluate(() => !document.getElementById('chat-map-tier-panel').hidden && !!document.getElementById('chat-map-open-settings')));
@@ -836,7 +837,7 @@ try {
     await until('the answer settled on the map', (B) => document.querySelectorAll(B).length >= 6, BADGE, 20000);
     await delay(1500);
     const chipText = () => page.evaluate(() => { const c = document.getElementById('chat-sel'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
-    const selCount = () => page.evaluate(() => ((document.querySelector('#chat-map [data-cst-selcount]') || {}).innerText || '').trim());
+    const selCount = () => page.evaluate(() => ((document.querySelector('#chat-map .cst-selbox:not([hidden]) .cst-sc-count') || {}).innerText || '').trim());
     // Select (S) with a real press, then a real lasso around the answer's numbers
     await press('#chat-map [data-kit-segmented="csttool"] [data-kit-seg="select"]');
     const box = await page.evaluate((B) => {

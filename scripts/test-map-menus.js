@@ -75,7 +75,7 @@ console.log('\n§2 the inventory');
   has('a map that waits, and one that failed with Try again', mapHeadHtml({ ...base, waiting: { state: 'arranging' } }) + mapHeadHtml({ ...base, waiting: { state: 'failed' } }), ['Arranging your map of this domain', 'could not be prepared', 'data-map-again', 'Try again']);
   has('★ the lighter drawing: the line, its ⓘ, Draw the full map, Open Settings', mapHeadHtml({ ...base, tier: 'light', tierReason: 'slow', tipOpen: true }), ['Running lighter on this computer', 'id="chat-map-tier-info"', 'aria-expanded="true"', 'id="chat-map-full-tier"', 'Draw the full map', 'id="chat-map-open-settings"', 'Open Settings', 'data-icon="gear"']);
   has('the still drawing says so', mapHeadHtml({ ...base, tier: 'still' }), ['Running lighter on this computer · still drawing']);
-  ok(!/chp-map-kicker/.test(mapHeadHtml(base)) && !/data-kit-segmented/.test(mapConnectPanelHtml({ state: 'pick' })) , 'each thing once: no small words over the title, no switch beside the button and the ×');
+  ok(!/chp-map-kicker/.test(mapHeadHtml(base)) && /in <span class="cur-sb-dot/.test(mapHeadHtml(base)) && !/data-kit-segmented/.test(mapConnectPanelHtml({ state: 'pick' })) , 'each thing once: no small words over the title, no switch beside the button and the ×');
   // ── Connect ──
   const steps = [{ title: 'Koji', domainLabel: 'Fermentation', kind: 'concept', dotClass: 'cur-sb-dot-7' }, { title: 'Culture', domainLabel: 'Fermentation', kind: 'entity' }, { title: 'Culture', domainLabel: 'Urban Design', kind: 'entity', bridge: true }];
   const cn = (o) => mapConnectPanelHtml({ pickersHtml: '<i id="chat-map-from"></i><i id="chat-map-to"></i>', hasAnswer: true, ...o });

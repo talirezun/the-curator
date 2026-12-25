@@ -689,7 +689,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok(conn && conn[1].steps.length === 4 && JSON.stringify(conn[1].bridgeAt) === '[2]', '★ the stage draws the path (stage.connect with the steps and where it crosses)', JSON.stringify(conn));
   const panel = w.doc.querySelector('.chp-map-panelhost');
   const pw = words(panel.innerHTML);
-  ok(/title="How they link in your pages"/.test(panel.innerHTML) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your pages", "3 steps · 4 pages · 2 domains"', pw);
+  ok(/How they link in your pages/.test(pw) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your pages", "3 steps · 4 pages · 2 domains"', pw);
   const labels = panel.querySelectorAll('[data-map-step]').map((b) => b.getAttribute('aria-label'));
   ok(labels.length === 4 && labels[0] === 'Step 1: ENIAC, Early Computing · entity' && labels[3] === 'Step 4: Orbit, night-sky · concept', '★ every step numbered as on the map, with its domain and kind', JSON.stringify(labels));
   ok((pw.match(/two pages with the same name, one in each domain/g) || []).length === 1, 'the crossing is said once, where A says the path crossed (bridgeAt), as two pages with the same name (never a link)');

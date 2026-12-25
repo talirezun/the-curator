@@ -195,7 +195,7 @@
   font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans);
   color: var(--chp-ink);
 }
-.chp-map-line.is-under { margin-top: 2px; font-weight: var(--weight-regular); font-size: var(--text-sm); color: var(--chp-ink-2); align-items: center; }
+.chp-map-under { margin-top: 2px; font-weight: var(--weight-regular); font-size: var(--text-sm); color: var(--chp-ink-2); align-items: center; }
 .chp-map-in { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-regular); color: var(--chp-ink-2); }
 .chp-map-said { font-weight: var(--weight-regular); color: var(--chp-ink-2); }
 .chp-map-tier {

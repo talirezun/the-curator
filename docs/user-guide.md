@@ -2872,9 +2872,8 @@ Its **✕** closes it. The conversation narrows to one column, and the list fold
 
 ```
  ┌ rail ┬──── conversation ───────────┬─────────────────── the map ──────────────────────┐
- │      │ Koji and miso               │ Map · the answer's pages                         │
- │      │  [Save ▾]                   │ Q2 · How does koji… ▾   Connect two pages  ⤢ ✕   │
- │      │                             │ 50 pages read, 8 quoted · in ● Fermentation      │
+ │      │ Koji and miso               │ Q2 · How does koji… ▾   Connect two pages  ⤢ ✕   │
+ │      │  [Save ▾]                   │ 50 pages read, 8 quoted · in ● Fermentation      │
  │      │ …answer with ① ② ③…         │ [ Move │ Select │ Layers · Research │ − + │ … ]  │
  │      │ Cited pages · 8 quoted      │        ③──④     ①                                │
  │      │ ① Notes on Wild Miso        │       ②  ╲     ⑤ (dashed ring: stands alone)     │
@@ -2898,7 +2897,7 @@ Behind an answer the rest of your brain **stays faintly lit**, with its links, i
 
 While an answer is written the map holds still. When it is finished it moves once, so that every quoted page fits. At most 12 quoted pages carry a title; the others show theirs when you point at them, and every one is a chip under the answer. Press a number to read the page.
 
-**The question is the title of the map.** From the second answer on, press it: it lists the answers in this conversation. Choose one and the map shows that answer; **Back to latest**, in the line below, returns to the newest.
+**The question is the title of the map.** From the second answer on, press it: it lists the answers in this conversation. Choose one and the map shows that answer; **Back to latest**, in the line below, returns to the newest. In the large map, point at the title: it says which conversation the map was opened from and how many domains it shows.
 
 **Connect two pages** finds how two pages link. A panel opens at the left: choose **From** and **To** (type a few words, the list narrows), and it says each step. Press a step to read its page. **✕**, **Esc** in the panel or the button again takes you back to the answer. If the path goes through two domains, it uses a page with the same name in both. This is free and worked out on this computer. Only **Ask about this link** costs something, and its price is on the button.
 
@@ -2927,7 +2926,7 @@ Titles appear as you come closer. The line at the top (**Whole brain › Ferment
 
 Ask about exactly the pages you point at, instead of the whole domain.
 
-1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes (Windows: **Ctrl+Z**). A loop around dots that are too small to pick says *Zoom in to pick pages here*, and what was selected before stays selected. The card at the right says how many are selected, and each of its rows adds pages, with the number at its end: *The answer's pages*, *Read, not quoted*, *Pages they link to*, and **Add pages…**, where you type a few words of the title. **↶** undoes, **Clear** empties. On a small window the card is one line; its arrow unfolds the rest. Selecting is free.
+1. **Select.** Press **Select** (or **S**) and drag around pages, or **Shift-click** single ones. Shift adds, ⌥ removes, **⌘Z** undoes (Windows: **Ctrl+Z**). A loop around dots that are too small to pick says *Zoom in to pick pages here*, and what was selected before stays selected. The card at the right says how many are selected, (it is said there only), and each of its rows adds pages, with the number at its end: *The answer's pages*, *Read, not quoted*, *Pages they link to*, and **Add pages…**, where you type a few words of the title. **↶** undoes, **Clear** empties. On a small window the card is one line; its arrow unfolds the rest. Selecting is free.
 2. **Read what will be sent.** The question box shows *18 pages from the map* with a suggested question that you can change, and one honest line: *All 18 read in full*, or *31 read in full · 2 in part · 87 by title only*. **Edit** lists the pages. Pages of another domain are named, not read.
 3. **Ask about 18 pages** is the one button that costs money, with its price. At most 200 pages at once.
 

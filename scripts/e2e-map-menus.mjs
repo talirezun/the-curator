@@ -85,7 +85,7 @@ try {
   const steady = () => delay(500);
   /** The boxes that must not lie on each other. */
   const overlaps = () => ev(() => { const B = {}; const add = (k, s) => { const e = document.querySelector('#chat-map ' + s); if (!e || e.hidden) return; const r = e.getBoundingClientRect(); if (r.width && r.height) B[k] = r; };
-    add('kicker', '.chp-map-kicker'); add('line', '.chp-map-line'); add('buttons', '.chp-map-acts'); add('bar', '.cst-nav'); add('layers', '.cst-layers'); add('card', '.cst-selbox'); add('left', '.chp-map-panel'); add('legend', '.cst-legend');
+    add('title', '.chp-map-titles'); add('buttons', '.chp-map-acts'); add('bar', '.cst-nav'); add('layers', '.cst-layers'); add('card', '.cst-selbox'); add('left', '.chp-map-panel'); add('legend', '.cst-legend');
     const ks = Object.keys(B); const bad = []; const m = document.getElementById('chat-map').getBoundingClientRect();
     for (let a = 0; a < ks.length; a++) { const p = B[ks[a]]; if (p.left < m.left - 0.5 || p.right > m.right + 0.5 || p.bottom > m.bottom + 0.5) bad.push(ks[a] + ' outside');
       for (let b = a + 1; b < ks.length; b++) { const q = B[ks[b]]; const w = Math.min(p.right, q.right) - Math.max(p.left, q.left); const h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (w > 1 && h > 1) bad.push(ks[a] + ' × ' + ks[b] + ' ' + Math.round(w) + '×' + Math.round(h)); } }

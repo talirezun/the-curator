@@ -369,7 +369,7 @@ async function selectAndAsk(conn) {
     // one announcement per selection change: every non-empty text the live line takes
     await sp.evaluate(() => { window.__said = []; const l = document.querySelector('.cst-live'); new MutationObserver(() => { const t = l.textContent; if (t) window.__said.push(t); }).observe(l, { childList: true, characterData: true, subtree: true }); });
     const said = () => sp.evaluate(() => window.__said.splice(0));
-    const tb = () => sp.evaluate(() => ({ text: document.querySelector('.cst-tools').innerText.replace(/\s+/g, ' ').trim(), signs: [...document.querySelectorAll('.cst-tools [data-kit-btn="icon"]')].map((b) => b.getAttribute('aria-label')).join(), tool: window.__stage.tool, move: (document.querySelector('[data-kit-seg="move"]') || {}).getAttribute?.('aria-checked'), count: (document.querySelector('[data-cst-selcount]') || {}).textContent || null }));
+    const tb = () => sp.evaluate(() => ({ text: document.querySelector('.cst-tools').innerText.replace(/\s+/g, ' ').trim(), signs: [...document.querySelectorAll('.cst-tools [data-kit-btn="icon"]')].map((b) => b.getAttribute('aria-label')).join(), tool: window.__stage.tool, move: (document.querySelector('[data-kit-seg="move"]') || {}).getAttribute?.('aria-checked'), count: (document.querySelector('.cst-selbox:not([hidden]) .cst-sc-count') || {}).textContent || null, clear: !!document.querySelector('.cst-selbox:not([hidden]) [data-cst-act="sel-clear"]') }));
     const t0 = await tb();
     step('★ the tool bar: Move · Select · Layers · − · +; Move is the tool when the map opens', t0.tool === 'move' && t0.move === 'true' && /Move/.test(t0.text) && /Select/.test(t0.text) && /Layers/.test(t0.text) && t0.signs === 'Zoom out,Zoom in', t0);
     const picked = async () => (await S.dbg()).nav.picked;
@@ -497,7 +497,7 @@ async function selectAndAsk(conn) {
     // the tool: a real press on Select
     await S.pressAt('[data-kit-seg="select"]');
     const t1 = await tb();
-    step('★ Select pressed: the tool is Select and the tool bar says "Nothing selected" (always said in Select)', t1.tool === 'select' && t1.count === 'Nothing selected', t1);
+    step('★ Select pressed: the tool is Select and the card says "Nothing selected" (always said in Select)', t1.tool === 'select' && t1.count === 'Nothing selected' && !/selected/.test(t1.text), t1);
 
     // T8b · a Select drag lassoes; the camera does not move; the live line while drawing
     const bx = await boxAround();
@@ -512,7 +512,7 @@ async function selectAndAsk(conn) {
     step('★ while drawing: the dashed loop and the live line "N pages · all in Fermentation · let go to select"', mid.shown && mid.path && mid.lasso && /\d+ pages? · all in Fermentation/.test(mid.text) && /let go to select/.test(mid.text), mid);
     const n1 = d8b.nav.picked.length;
     const t2 = await tb();
-    step('★ the tool bar says "' + n1 + ' selected" with Clear', t2.count === n1 + ' selected' && /Clear/.test(t2.text), t2);
+    step('★ the card, and only it, says "' + n1 + ' selected" with Clear', t2.count === n1 + ' selected' && t2.clear && !/selected|Clear/.test(t2.text), t2);
     const flags = await sp.evaluate((gs) => gs.every((g) => Math.floor(window.__stage.debug().nav.flags(g) / 2) % 2 === 1), d8b.nav.picked);
     step('the selection is ONE flag attribute: every selected page carries the "selected" bit (its white ring)', flags);
     const s1 = await said();
@@ -564,7 +564,7 @@ async function selectAndAsk(conn) {
     await S.key('v');
     step('★ T9: V picks Move, S picks Select', (await tb()).tool === 'move' && await (async () => { await S.key('s'); const t = (await tb()).tool; await S.key('v'); return t === 'select'; })());
     const t3 = await tb();
-    step('in Move with a selection, the tool bar still says "' + n1 + ' selected"', t3.count === n1 + ' selected', t3);
+    step('in Move with a selection, the card still says "' + n1 + ' selected"', t3.count === n1 + ' selected', t3);
 
     // a click on a page in Move FOCUSES it; the selection is untouched
     { const a = await aimAt(readPage.g); await S.clickMods(a ? a.x : readPage.x, a ? a.y : readPage.y); }
@@ -637,7 +637,7 @@ async function selectAndAsk(conn) {
     const cleared = await picked(); const s3 = await said();
     step('★ Esc 4: the selection clears, announced with its undo ("' + (s3[0] || '') + '")', cleared.length === 0 && s3.length === 1 && /Selection cleared · (⌘Z|Ctrl\+Z) brings it back/.test(s3[0]), { n: cleared.length, s3 });
     const t4 = await tb();
-    step('in Move with nothing selected, the tool bar says nothing about a selection', t4.count === null, t4);
+    step('in Move with nothing selected, nothing is said about a selection', t4.count === null, t4);
     await S.key('z', 4);
     const back = await picked(); const s4 = await said();
     step('★ ⌘Z brings the selection back (' + back.length + ' pages), announced once', back.length === nNow && s4.length === 1 && /Selection restored/.test(s4[0]), { n: back.length, s4 });
@@ -650,7 +650,7 @@ async function selectAndAsk(conn) {
     // the pin: "N selected · Clear" is said in Select also at 0
     await S.key('s');
     const t5 = await tb();
-    step('★ pin: in Select with nothing selected the tool bar still says "Nothing selected"', t5.count === 'Nothing selected' && await sp.evaluate(() => { const e = document.querySelector('[data-cst-selcount]'); const r = e && e.getBoundingClientRect(); return !!r && r.width > 20 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; }), t5);
+    step('★ pin: in Select with nothing selected the card still says "Nothing selected"', t5.count === 'Nothing selected' && await sp.evaluate(() => { const e = document.querySelector('.cst-selbox:not([hidden]) .cst-sc-count'); const r = e && e.getBoundingClientRect(); return !!r && r.width > 20 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; }), t5);
     const ev = await sp.evaluate(() => window.__events.filter((e) => e[0] === 'sel'));
     step('the host heard every change (onSelectionChange) with its origin and whether Undo can', ev.length >= 8 && ev.some((e) => e[2] === 'map-lasso') && ev.some((e) => e[2] === 'map-click') && ev.some((e) => e[3] === true), ev.slice(-4));
     await S.shot('cn24-s1-select');
