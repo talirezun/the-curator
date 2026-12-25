@@ -52,7 +52,7 @@ Later updates arrive inside the app, without these warnings.
 
 Turn on **Pro** and the same app draws it: who is working where, what got saved this week, and how your knowledge moves.
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-pro-home-dark.png"><img src="docs/images/curator-pro-home.png" alt="Pro's Home: the computers and agents at work, the week of saves, and how your knowledge moves" width="860"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-pro-home-dark.png"><img src="docs/images/curator-pro-home.png" alt="Pro's Home: the computers and agents at work, the week of handoffs, and how your knowledge moves" width="860"></picture></p>
 
 ## How it fits together
 

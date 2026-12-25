@@ -152,15 +152,15 @@ These are status messages during the adding itself (not part of the report banne
 
 **Settings has three tabs: General · AI model & keys · Trash.** It holds preferences only. Nothing is connected here; [Setup](#5-first-run--the-setup-panel) does that, and the [knowledge folder](#knowledge-folder--where-your-domains-live) is in Setup too.
 
-<a id="every-section-is-the-same-shape"></a><a id="the-page-is-four-numbered-steps"></a>
+<a id="every-section-is-the-same-shape"></a><a id="the-page-is-four-numbered-steps"></a><a id="the-page--one-sentence-and-four-tabs"></a>
 
-### The page — one sentence and four tabs
+### The page — one sentence and three tabs
 
 **Settings** is the gear at the bottom of the rail (**⌘,** in the Mac app). Each tab says its state under its name. A line under the title appears only when something needs you: an update that is ready, a missing API key, a model that does not answer.
 
 | Tab | What you find there |
 |---|---|
-| **General** | **This app** (update, system check), text size, the menu bar icon, the map, the default domain |
+| **General** | **This app** (update, system check), text size, the menu bar icon, the map, the default domain, keeping every handoff in full |
 | **AI model & keys** | Your keys, the model that builds your wiki and the one that answers, spending |
 | **Trash** | What you deleted, until you restore it or delete it forever |
 
@@ -170,10 +170,11 @@ The ⓘ beside a heading or row explains that part. The page opens on the tab yo
 
 | Row | What it does |
 |---|---|
-| **This app › Software update** | *You have v4.24.0*, with **Check for updates**; a state appears only after a check. Its ⓘ is **Going back to an earlier version** |
+| **This app › Software update** | *You have v4.24.1*, with **Check for updates**; a state appears only after a check. Its ⓘ is **Going back to an earlier version** |
 | **This app › System check** | **Run the check**, with its result under the row |
 | **Appearance** | **Text size**, **Map beside Ask** ([§9](#how-much-the-map-draws-on-this-computer)), **Menu bar icon** (**Tray icon** on Windows) and **Hide the Dock icon** |
 | **Default domain** | [Below](#default-domain-for-writes) |
+| **Keep every handoff in full** | **Keep all** (at the start) or **Latest only**, for this computer. Turning it off deletes nothing ([how](user-guide.md#kept-in-full)) |
 
 **Map beside Ask** choices: **Auto** (the full map, a simpler one while this computer is slow), **Full** (moves in 3D, uses the graphics card), **Light** (simpler, without glow), **Off** (no map).
 

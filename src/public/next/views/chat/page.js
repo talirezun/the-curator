@@ -255,7 +255,7 @@ export function mapHeadHtml(o) {
           '<span class="chp-map-sep" aria-hidden="true"></span>' +
           // Opened from another page (shared/map-door.js): one way back, by its name; on a narrow window it is the only way out
           (x.full ? (x.backTo && x.narrow ? '' : leave) : fullIcon) +
-          (x.backTo ? button({ kind: 'secondary', size: 'sm', label: x.backTo, id: 'chat-map-close' }) : x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, id: 'chat-map-close', attrs: { 'data-map-close': '' } })) +
+          (x.backTo ? button({ kind: 'secondary', size: 'sm', label: x.backTo, title: x.backTitle || undefined, id: 'chat-map-close' }) : x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, id: 'chat-map-close', attrs: { 'data-map-close': '' } })) +
         '</div>' +
       '</div>' +
     '</header>';

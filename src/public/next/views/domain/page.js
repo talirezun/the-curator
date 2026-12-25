@@ -166,7 +166,7 @@ export function renderDomainHeader(m) {
     // Literal keys, one call each (scripts/test-explainer-adoption.js reads them).
     info: m.readonly ? infoTip({ id: 'dm-page-info', key: 'domains.page-mirror' }) : infoTip({ id: 'dm-page-info', key: 'domains.page' }),
     sentence: m.stateLine || '',
-    actions: button({ kind: 'secondary', label: 'Ask ' + title, icon: 'chat', id: 'dm-ask-btn' }) + (m.slug ? mapDoorHtml({ domain: m.slug, view: 'domains', id: 'dm-map-btn', not: m.pages === 0 ? 'add a source first' : '' }) : ''),
+    actions: button({ kind: 'secondary', label: 'Ask ' + title, icon: 'chat', id: 'dm-ask-btn' }) + (m.slug ? mapDoorHtml({ domain: m.slug, view: 'domains', id: 'dm-map-btn', name: title, not: m.pages === 0 ? 'add a source first' : '' }) : ''),
     more: m.menuHtml || '',
   });
   return '<div class="dmp-head">' + page

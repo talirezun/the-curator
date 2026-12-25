@@ -290,9 +290,14 @@
 .chp-map[data-layers] .chp-map-panelhost { display: none; }
 
 /* The header's Map button and its neutral "new" word (CN-3). */
-.chp-map-entry { display: inline-flex; align-items: center; }
+/* the word lies on the button's upper edge: it takes no room, so nothing beside it moves when it goes (v4.24.1) */
+.chp-map-entry { position: relative; display: inline-flex; align-items: center; }
 .chp-map-new {
-  margin-right: var(--space-2);
+  position: absolute;
+  right: var(--space-1);
+  bottom: calc(100% - var(--space-2));
+  background: var(--canvas);
+  pointer-events: none;
   padding: 0 var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

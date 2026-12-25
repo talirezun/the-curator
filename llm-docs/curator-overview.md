@@ -135,4 +135,4 @@ Do not add what your provider may not see. The server listens on `127.0.0.1` onl
 
 ## What version is it, and is the project active?
 
-Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases . These files describe version 4.24.0; the newest one is shown there. The official website, with this assistant, is https://mycurator.xyz.
+Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases . These files describe version 4.24.1; the newest one is shown there. The official website, with this assistant, is https://mycurator.xyz.

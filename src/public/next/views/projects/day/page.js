@@ -18,6 +18,7 @@ import { EARLIER_WORK } from '../../../shared/words.js';
 import { SHOW_IN_FINDER, SHOW_IN_EXPLORER } from '../../../shared/verbs.js';
 import { browserPlatform } from '../../../shared/platform.js';
 import { optionButton } from '../../setup/page.js';
+import { deleteAllPress } from '../../ws-delete.js';
 import { monogram } from '../model.js';
 import { clockOf, dayHead } from '../moments.js';
 import { textCards, PARTS_LABEL, WHOLE_LABEL } from '../handoff-view.js';
@@ -87,7 +88,10 @@ function actsHtml(t, s) {
   else out.push(button({ kind: 'secondary', label: 'Open the latest handoff', id: 'hd-latest', attrs: { 'data-hd-act': 'latest' } }));
   if (p && p.tasksAt && !r.latest) out.push(button({ kind: 'secondary', label: 'See the tasks at that time', id: 'hd-tasks', attrs: { 'data-hd-act': 'tasks' } }));
   if (!p) out.push(button({ kind: 'secondary', label: 'Open the project', id: 'hd-project', attrs: { 'data-hd-act': 'project' } }));
-  if (p && p.remove && (r.from === 'latest' || r.from === 'previous') && r.plan === null) out.push('<span class="hd-del">' + button({ kind: 'destructive', label: p.removeLabel, asks: true, id: 'hd-delete', attrs: { 'data-hd-act': 'delete', 'aria-label': p.removeLabel + ' (handoffs of “' + r.stream + '”)' } }) + '</span>');
+  if (p && p.remove && (r.from === 'latest' || r.from === 'previous') && r.plan === null) {
+    const all = r.latest ? null : deleteAllPress(r.stream);   // an older one: the words say that every handoff of that name goes
+    out.push('<span class="hd-del">' + button({ kind: 'destructive', label: all ? all.label : p.removeLabel, title: all ? all.title : '', asks: true, id: 'hd-delete', attrs: { 'data-hd-act': 'delete', ...(all ? all.attrs : { 'aria-label': p.removeLabel + ' (handoffs of “' + r.stream + '”)' }) } }) + '</span>');
+  }
   return '<div class="hd-acts">' + out.join('') + '</div>';
 }
 
@@ -120,7 +124,7 @@ export function footHtml(s) {
   const key = (k) => '<kbd>' + k + '</kbd>';
   const os = browserPlatform();
   // Deleting is Finder's, never the app's: the way to the folder, what one may do there, and (ⓘ) what that does not delete.
-  const say = d && d.folder ? M.folderWords(d) : '';
+  const say = d && d.folder ? M.folderWords(d, os === 'darwin' || os === 'win32') : '';
   const files = say ? (os === 'darwin' || os === 'win32' ? button({ kind: 'secondary', size: 'sm', icon: 'folder', label: os === 'win32' ? SHOW_IN_EXPLORER : SHOW_IN_FINDER, id: 'hd-reveal', attrs: { 'data-hd-act': 'reveal' } }) : '') + '<span>' + esc(s.revealError || say) + '</span>' + infoTip({ id: 'hd-del-info', key: 'projects.kept-folder', detail: NOT_DELETED }) : '';
   return '<footer class="hd-foot"><span class="hd-foot-l">' + files + (all ? '<span class="hd-sum">' + esc(all) + '</span>' : '')
     + (p && p.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(p.older) + ')', attrs: { 'data-hd-act': 'older', id: 'hd-older' } }) : '') + '</span>'

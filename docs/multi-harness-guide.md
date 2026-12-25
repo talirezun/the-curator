@@ -88,7 +88,7 @@ Start by taking turns. Turn planning on when you notice that you are the one who
 
 ### Let one agent plan (orchestrate)
 
-The agent that plans is called the **orchestrator**. It writes the tasks, gives each one to an agent and reviews the results. Planning is offered once two or more agents have saved on the project.
+The agent that plans is called the **orchestrator**. It writes the tasks, gives each one to an agent and reviews the results. Planning is offered once two or more agents have saved on the project. An agent you set to [Not used in this project](user-guide.md#not-used-in-this-project) is not offered as a builder.
 
 1. On the project's page press **Setup for this project**, then **Orchestrate this project**. You first see three pictures of your situation: several agents on **this computer**, on **several computers**, or in a **team**. Pick yours; only the steps it needs follow.
 2. **Who plans:** pick one agent. Press **Continue**.

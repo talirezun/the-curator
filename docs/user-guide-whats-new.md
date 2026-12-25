@@ -19,7 +19,7 @@ The Map (its old name *Constellation* is in the hover text) draws your pages as 
    - **Your brain › a domain**: at the head, beside **Ask ‹domain›**.
    - **Team's brain › a Shared Brain**: at its head. It shows your read-only copy.
 2. The whole map of **that** brain opens, large. Nothing is asked and nothing is paid. Point at a dot, press it, or ask about pages as before.
-3. **Back to Home** (or *Your brain*, *Team's brain*) returns to where you came from. A conversation you had open in Ask is there again.
+3. **Back to Home** (or the name of the domain or Shared Brain) returns to where you came from. A conversation you had open in Ask is there again.
 
 When there is no map yet the button says why: *add a source first*, *after the first Combine*, *after Get updates*. Switched off in Settings it reads **Map is off** and leads to the setting. In a narrow window the button is its sign alone.
 
@@ -30,9 +30,9 @@ When there is no map yet the button says why: *add a source first*, *after the f
 3. Press a handoff at the left and read it at the right. ↑ ↓ go through the day, ← → through the days.
 4. Or type a word in **Search all handoffs**: it looks through every headline and every text of the project.
 
-From now on **every handoff is kept in full**, one readable file for each day, in the project's folder `handoffs`. **Show in Finder** at the foot opens it; that is where you delete what you no longer need. The switch is **Settings › General › Keep every handoff in full**: **Keep all** or **Latest only**.
+From now on **every handoff is kept in full**, one readable file for each day, agent and computer, in the project's folder `handoffs`. **Show in Finder** at the foot opens it; that is where you delete what you no longer need. The switch is **Settings › General › Keep every handoff in full**: **Keep all** or **Latest only**.
 
-> **Quit every agent app once and open it again.** One that was open during the update saves the old way; the project's page names it. **And update every computer.**
+> **Quit every agent app once and open it again.** One that was open during the update saves the old way; the project's page names it. **And update all your computers soon after each other.** While one still has an older version, a day file you deleted or a word you blacked out there can come back, and a handoff saved there in that moment can be missing from its day file (the latest one still stands on the page).
 
 *From your backup* beside a handoff means its text was found in your backup's history on this computer. [All of it](user-guide.md#all-handoffs).
 
@@ -733,7 +733,7 @@ Read the walk-through for what you use:
 | Home: "changes since your last backup" line | **Backup**; the number on the rail |
 | Home: activity of the last 24 hours (Pro) | Pro's Home |
 | Project tabs **Handoffs**, **Agent harnesses**, **What they read** | One page; panels at its foot |
-| The time line of handoffs, **How it travels** | **Every save ›**; Pro's Home. A broken way is still said on the page |
+| The time line of handoffs, **How it travels** | **All handoffs ›** (until v4.24.0: *Every save*); Pro's Home. A broken way is still said on the page |
 | The page **Agent harnesses, this computer** | **Setup › Agents** |
 | Ask: model, length and project (Pro) | **Options** under the box, for everyone |
 | Ask: the cited pages' table (type, links) | Numbered chips; press one to open the page |
