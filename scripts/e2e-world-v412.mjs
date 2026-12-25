@@ -417,7 +417,7 @@ try {
   // k3: every save, one save: an old one keeps its headline only; the latest and the one before it their text.
   await everySave();
   const k2 = await words('#reader-root');
-  step('k2: All handoffs: the days, the search, how many there are', /in the last 30 days = \d+ in full \+ \d+ replaced/.test(k2) && (await page.evaluate(() => document.querySelectorAll('#reader-root .hd-day').length)) >= 10, k2.slice(0, 300));
+  step('k2: All handoffs: the days, the search, how many there are', /in the last 30 days = \d+ in full \+ \d+ headline only/.test(k2) && (await page.evaluate(() => document.querySelectorAll('#reader-root .hd-day').length)) >= 10, k2.slice(0, 300));
   await shot('k2-every-save', { keepScroll: true });
   // v4.24.1: through the search, on whichever day it stands.
   const openSave = async (q) => {

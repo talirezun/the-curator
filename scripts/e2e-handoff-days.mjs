@@ -139,7 +139,7 @@ try {
   await fits('nothing sticks out at 1440');
 
   const strip = () => page.evaluate(() => { const b = document.querySelector('.hd-days'); const on = b.querySelector('.is-current').getBoundingClientRect(); const a = b.getBoundingClientRect(); return { n: b.children.length, said: document.querySelector('.hd-foot').innerText, on: (document.querySelector('.hd-range [aria-checked="true"]') || {}).textContent, seen: on.left >= a.left - 1 && on.right <= a.right + 1 }; });
-  let r = await strip(); step('★ 7 days, 30 days, All stand beside the days, 30 days chosen', r.n === 30 && r.on === '30 days' && r.seen && /44 handoffs in the last 30 days = \d+ in full \+ \d+ replaced \(headline only\)/.test(r.said), r);
+  let r = await strip(); step('★ 7 days, 30 days, All stand beside the days, 30 days chosen', r.n === 30 && r.on === '30 days' && r.seen && /44 handoffs in the last 30 days = \d+ in full \+ \d+ headline only/.test(r.said), r);
   const dayNow = (await seen()).day;
   await press('.hd-range [data-kit-seg="7"]'); await delay(120); r = await strip(); step('★ 7 days, and the sum at the foot follows', r.n === 7 && / days = \d+ in full/.test(r.said) && /(last|these) 7 days/.test(r.said) && r.on === '7 days' && r.seen && (await seen()).day === dayNow, r);
   await key('ArrowRight'); await key('ArrowRight'); r = await strip(); step('★ by its own arrows to All: only days with a handoff, the day stays', r.on === 'All' && r.n >= 10 && r.n < 30 && r.seen && (await seen()).day === dayNow, r);

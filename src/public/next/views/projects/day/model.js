@@ -68,12 +68,12 @@ export function stripOf(d, count, now) {
 }
 /** The three choices of how many days the strip shows, as the old list had them. */
 export const RANGES = Object.freeze([{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: 'all', label: 'All' }]);
-/** The sum of the days on the strip: "77 in the last 7 days = 61 in full + 16 replaced (headline only)". `l` of stripOf. */
+/** The sum of the days on the strip: "77 in the last 7 days = 61 in full + 16 headline only". `l` of stripOf. */
 export function sumWords(l, range, today) {
   const sum = (k) => l.reduce((n, x) => n + x[k], 0); const n = sum('n'); const t = sum('text'); const p = sum('plans');
   const last = l.length ? l[l.length - 1].date : today;
   const days = range === 'all' ? 'in all' : 'in ' + (last >= today ? 'the last ' : 'these ') + l.length + ' days';
-  return counted(n, p) + ' ' + days + (n ? ' = ' + fmtCount(t) + ' in full + ' + fmtCount(n - t) + ' replaced (headline only)' : '');
+  return counted(n, p) + ' ' + days + (n ? ' = ' + fmtCount(t) + ' in full + ' + fmtCount(n - t) + ' headline only' : '');
 }
 /** Where a handoff was made, of which model, when and how large: one line. `size`: a Pro fact. */
 export function whoLine(r, now, size) {
