@@ -114,6 +114,7 @@ for (const range of ['day', 'week', 'month']) {
   const rows = d.rows.reduce((n, r) => n + r.saves, 0);
   const boxes = d.rows.reduce((n, r) => n + r.boxes.reduce((m, b) => m + b.n, 0), 0);
   const parts = d.rows.every((r) => r.boxes.every((b) => !b.parts || b.parts.reduce((m, x) => m + x.n, 0) === b.n));
+  // v4.24.1: saves of the plan are counted apart; this world has none here.
   ok(rows === d.totals.saves && boxes === rows && parts, `${range}: the sentence, the lines and the boxes have one number`, [d.totals, rows, boxes]);
   const col = range === 'day' ? boxes : d.rows.reduce((n, r) => n + r.boxes[d.days.indexOf(d.day)].n, 0);
   ok(col === d.list.total && d.list.saves.length === d.list.total, `${range}: the headlines of the day are the saves of its boxes`, [col, d.list.total]);
@@ -172,7 +173,7 @@ section('§4 what is not known is said');
 {
   const empty = W.workView({ now: NOW, working: [], projects: [] }, { range: 'week' });
   const html = WP.workPageHtml({ data: empty, range: 'week', needsHtml: '<p>needs</p>' });
-  ok(/No saves in the last 7 days\./.test(html) && /Each project gets a line here/.test(html) && html.includes('<p>needs</p>'), 'a computer without a save: said, and the needs stand', html.slice(0, 300));
+  ok(/None in the last 7 days/.test(html) && /Each project gets a line here/.test(html) && html.includes('<p>needs</p>'), 'a computer without a save: said, and the needs stand', html.slice(0, 300));
 }
 
 section('§5 the route');
@@ -191,19 +192,59 @@ section('§5 the route');
   await new Promise((r) => server.close(r));
 }
 
+section('§5b the week says more (v4.24.1)');
+{
+  const A = (id, name) => ({ id, name }); const C = (key, name) => ({ key, name, here: key === 'here' });
+  const CC = A('claude-code', 'Claude app'); const AG = A('antigravity', 'Antigravity'); const MAC = C('here', 'Studio Mac'); const TB = C('t', 'Travel MacBook');
+  const v = (o) => ({ at: 0, scope: 's', machine: 'm', headline: '', plan: null, marks: [], model: null, agent: CC, computer: MAC, ...o });
+  const facts = (saves, more = {}) => ({ now: NOW, working: [], projects: [{ domain: 'd', project: 'p', saves: saves.map(v).sort((a, b) => a.at - b.at), next: 'the first step', ...more }, { domain: 'd', project: 'still', saves: [] }] });
+  const T = (id, s) => ({ id, ...s });
+  // The record alone says what happened to a task.
+  ok(JSON.stringify(W.marksOf({ kind: 'spec', tasks: [T('T-1', { change: { state: 'merged' } }), T('T-2', { change: { title: true } }), T('T-3', {}), T('T-4', { change: { new: true, state: 'merged' } })] })) === JSON.stringify([{ kind: 'merged', ids: ['T-1'] }]), '★ a tick only where a plan save says “merged”: not for another change, not for a task that came merged');
+  ok(JSON.stringify(W.marksOf({ tasks: [T('T-1', { state: 'done' }), T('T-2', { state: 'blocked' }), T('T-3', { state: 'in-review' })] })) === JSON.stringify([{ kind: 'done', ids: ['T-1'] }, { kind: 'blocked', ids: ['T-2'] }]) && !W.marksOf({ headline: 'blocked, merged and done' }).length, '★ done and blocked from a report, never from words in a headline');
+  const day = (l, o = {}) => W.workView(facts(l), { range: 'week', ...o });
+  const letters = (d) => WM.projectRow(d.rows[0], d).boxes.flatMap((b) => b.bars).filter(Boolean).map((b) => b.letters).join('|');
+  ok(letters(day([{ at: at(26, 9) }, { at: at(26, 11) }, { at: at(26, 13), agent: AG }, { at: at(26, 15), agent: AG, computer: TB }, { at: at(26, 17), agent: A(null, 'An agent harness'), computer: TB }, { at: at(26, 19), agent: AG, computer: TB }])) === 'CA||AG|AG||', '★ letters where the work begins, changes the agent, or changes the computer; a save that names nobody changes nothing', letters(day([{ at: at(26, 9) }, { at: at(26, 11) }, { at: at(26, 13), agent: AG }, { at: at(26, 15), agent: AG, computer: TB }])));
+  const p = day([{ at: at(28, 9), headline: 'h1' }, { at: at(28, 9, 5), headline: 'plan', plan: 3, marks: [{ kind: 'merged', ids: ['T-004'] }] }, { at: at(28, 13), plan: 4 }]);
+  const row = WM.projectRow(p.rows[0], p); const bars = row.boxes[6].bars.filter(Boolean);
+  ok(p.totals.saves === 1 && p.totals.plans === 2 && row.line === '1 handoff and 2 plans' && WM.sentence(p) === '1 and 2 plans on 1 project in the last 7 days', '★ saves of the plan are counted apart, everywhere', [p.totals, row.line, WM.sentence(p)]);
+  ok(bars.length === 2 && bars[0].shade === 1 && bars[0].mark === 'ready' && bars[1].shade === 0 && bars[0].last.at === new Date(at(28, 9)).toISOString() && /T-004 merged/.test(bars[0].spoken), 'a bar opens its newest handoff, not the plan; a plan alone has only its edge', bars.map((b) => [b.shade, b.mark, b.last]));
+  ok(JSON.stringify(p.quiet) === '["still"]' && WM.quietLine(p).label === '1 project without a handoff this week' && !day([{ at: at(28, 9) }], { agent: 'claude-code' }).quiet.length, 'projects without a handoff in one line, not while a filter is on', p.quiet);
+  ok(p.rows[0].next === 'the first step' && more.rows.find((r) => r.project === 'exhibit-site').next !== undefined, 'and what comes next');
+  // The telling headlines.
+  const L = (h, m, o = {}) => ({ at: new Date(at(28, h, m)).toISOString(), headline: h + ':' + m, plan: null, ...o });
+  const dayOf = [L(16, 0), L(12, 40), L(12, 20), L(12, 0), L(8, 10), L(8, 0)];   // newest first: a stretch of 2, one of 3, one of 1
+  ok(WM.telling(dayOf, 3).map((s) => s.headline).join() === '16:0,12:40,8:10', '★ the day’s last, then the last before each pause', WM.telling(dayOf, 3).map((s) => s.headline));
+  ok(WM.telling(dayOf, 2).map((s) => s.headline).join() === '16:0,12:40', '★ …the longest stretch of work first');
+  ok(WM.telling(dayOf.map((s) => (s.headline === '8:0' ? { ...s, marks: [{ kind: 'blocked', ids: ['T-1'] }] } : s)), 2).map((s) => s.headline).join() === '16:0,8:0', '★ …and before those, where something happened to a task');
+  const three = { range: 'week', days: more.days, day: more.day, rows: ['a', 'b', 'c', 'd'].map((x) => ({ domain: 'd', project: x, saves: 5, plans: 0, boxes: more.days.map((q) => ({ n: q === more.day ? 5 : 0, p: 0 })) })), list: { saves: ['a', 'b', 'c', 'd'].flatMap((x) => dayOf.map((s) => ({ ...s, domain: 'd', project: x, agent: 'Codex', computer: 'x' }))) } };
+  ok(WM.dayStory(three).length === 4 && WM.dayStory(three).every((x) => x.rows.length === 1), 'several projects: each at least one');
+  const BR = await import('../src/public/next/views/home/work/bars.js');
+  const at2 = (l) => l.map((left) => ({ left, right: left + 5 }));
+  ok(BR.nearest(at2([10, 40]), 22) === 0 && BR.nearest(at2([10, 40]), 24) === 0 && BR.nearest(at2([10, 40]), 25) === -1 && BR.nearest(at2([10, 40]), 33) === 1, '★ the nearest bar answers within 9 px, beyond that the day does');
+  ok(!/<img/.test(BR.popHtml({ ...bars[0], title: '<img>', who: [{ mono: 'CA', words: '<img>' }], models: '<img>', top: [{ time: '09:00', title: '<img>' }] })) && /T-004 merged/.test(BR.popHtml(bars[0])) && /Press to read/.test(BR.popHtml(bars[0])), 'what a bar says is text');
+  // Ten busy projects for a month.
+  const busy = { now: NOW, working: [], projects: Array.from({ length: 10 }, (x, i) => ({ domain: 'd', project: 'p' + i, next: 'n'.repeat(500), saves: Array.from({ length: 30 * 25 }, (y, k) => v({ at: NOW - k * 57 * 60e3, headline: 'A headline of the usual length, as agents write them, about what was done and what waits '.repeat(2) })).reverse() })) };
+  const size = JSON.stringify(W.workView(busy, { range: 'month' })).length;
+  ok(size < 400 * 1024, 'ten busy projects for a month stay a small answer', size);
+  ok(JSON.stringify(W.workView(busy, { range: 'week' })).length < 700 * 1024, 'and a week of two-hour bars', JSON.stringify(W.workView(busy, { range: 'week' })).length);
+  const all = WP.workPageHtml({ data: more, range: 'week', needsHtml: '<section id="n">N</section>', now: NOW, map: { slug: 'x', pages: 3 } });
+  for (const [what, re] of [['Day / Week / Month', /data-kit-segmented="wk-range"/], ['agents', /data-wk-pick="agent"/], ['computers', /data-wk-pick="computer"/], ['the days', /data-kit-tabs="wk-day"/], ['the day before', /data-wk-by="-1"/], ['the day after', /data-wk-by="1"/], ['the chosen day', /wk-box is-on/], ['the shades', /1 to 8 or more in 2 hours/], ['changed hands', /changed\u00a0hands\u00a03×/], ['the domain of equal names', /domain articles/], ['other computers', /Other computers’ handoffs arrive with their backups/], ['Ask', /id="wk-ask"/], ['Map', /id="wk-map"/], ['Add a source', /id="wk-add"/], ['Continue…', /data-continue="projects\/exhibit-site"/], ['Open', /id="wk-open-0"/], ['whose work', /All your projects, on all your computers\./]]) ok(re.test(all), '★ still on the page: ' + what);
+}
+
 section('§6 the page');
 {
   const d = await see({ range: 'week' });
   d.rows = d.rows.filter((r) => r.project !== 'kiosk');
   const html = WP.workPageHtml({ data: d, range: 'week', needsHtml: '<section id="n">N</section>', now: NOW });
-  // v4.24.0 (owner): the chosen day is ONE line per project, its newest save, how many, and the way to all of them.
-  const lines = WM.dayLines(d); const list = WP.dayHtml(d);
+  // v4.24.1 (owner, WEEK.png): the chosen day tells its story: project by project, its telling headlines, and the way to all.
+  const story = WM.dayStory(d); const list = WP.dayHtml(d);
   const byProject = new Map(); for (const x of d.list.saves) if (d.rows.some((r) => r.domain === x.domain && r.project === x.project)) { const k = x.domain + '/' + x.project; byProject.set(k, (byProject.get(k) || []).concat(x)); }
-  ok(lines.length === byProject.size && lines.length > 0 && lines.some((x) => x.n > 1) && lines.every((x) => { const l = byProject.get(x.domain + '/' + x.project); return x.n === l.length && x.at === l[0].at; }), '★ one line per project that saved on the day: its newest save, and all of them counted', lines);
-  ok((list.match(/data-wk-act="last"/g) || []).length === lines.length && (list.match(/data-wk-act="saves"/g) || []).length === lines.length && lines.every((x) => list.includes('>' + WM.saves(x.n) + ' ›<')) && !/headline only|Show all|data-wk-act="read"/.test(list), '★ each line leads to the last handoff, its number to Every save; no list of headlines');
+  ok(story.length === byProject.size && story.length > 0 && story.some((x) => x.n > 1) && story.every((x) => { const l = byProject.get(x.domain + '/' + x.project); return x.n + x.p === l.length && x.rows.some((s) => s.at === l[0].at); }), '★ every project that saved on the day: its last handoff among the headlines, and all of them counted', story);
+  ok((list.match(/data-wk-act="read"/g) || []).length === story.reduce((n, x) => n + x.rows.length, 0) && (list.match(/data-wk-act="saves"/g) || []).length === story.length, '★ each headline opens its handoff, each project all of its day');
   ok(html.indexOf('id="wk-day-panel"') < html.indexOf('</section>', html.indexOf('wk-grid')), 'they stand in the card of the week');
-  ok(WM.dayLines({ ...d, list: { ...d.list, saves: [] } }).length === lines.length, 'a day with more headlines than the answer carries still names every project');
-  const of = async (range) => WM.dayLines(await see({ range, day: d.day })).map((x) => x.domain + x.project + x.n).join();
+  ok(WM.dayStory({ ...d, list: { ...d.list, saves: [] } }).length === story.length, 'a day with more headlines than the answer carries still names every project');
+  const of = async (range) => WM.dayStory(await see({ range, day: d.day })).map((x) => x.domain + x.project + x.n + x.rows.map((s) => s.at)).join();
   // Since you last looked (v4.24.0): one line per project, at most five, only what came after.
   const newest = (await see({ range: 'week', since: 1 })).since.rows[0];
   const t0 = Date.parse(newest.at) - 1;
@@ -212,11 +253,11 @@ section('§6 the page');
   ok(WP.sinceHtml(await see({ range: 'week', since: NOW }), NOW) === '' && WP.sinceHtml(d, NOW) === '' && d.since === undefined, 'nothing happened, or never looked before: nothing shown');
   { const many = await see({ range: 'month', since: 0 }); ok(many.since.rows.length === Math.min(W.SINCE_MAX, many.since.rows.length + many.since.more) && new Set(many.since.rows.map((r) => r.domain + '/' + r.project)).size === many.since.rows.length, 'at most five lines, one per project, the rest counted', many.since); }
   ok(await of('day') === await of('week') && await of('month') === await of('week'), 'day, week and month: the same day has the same lines');
-  ok(/is-part/.test(html) && /another agent or computer/.test(html), 'the dark mark and what it means');
+  ok(!/is-part|is-all/.test(html) && !/another agent or computer/.test(html) && /<b>CA<\/b>|<b>CC<\/b>/.test(html) && /<b>CX<\/b>/.test(html), '★ who begins stands over the bar in letters; no mark without colour any more');
   ok(/domain articles/.test(html) && /domain projects/.test(html), 'two projects of one name say their domain');
   ok((html.match(/<h1/g) || []).length === 1 && html.indexOf('id="n"') > 0, 'one heading, and Home’s needs as given');
   ok(!/btn-primary/.test(html), 'no primary of its own: the first need has it');
-  ok(/role="img" aria-label="Saves: [^"]*Wednesday 28 October 6 \(2 by another agent or computer\)/.test(html), 'the boxes in words', (html.match(/aria-label="Saves:[^"]*"/) || [])[0]);
+  ok(/data-wk-bar="[^"]*"[^>]*aria-label="Wednesday 28 October, 8–10 h: 3 handoffs, [^"]*, then [^"]*Newest: ten past nine\. Read them"/.test(html), '★ a bar in words: when, how many, who and then who, the newest', (html.match(/aria-label="Wednesday 28 October, 8[^"]*"/) || [])[0]);
   for (const range of ['day', 'week', 'month']) {
     const h = WP.workPageHtml({ data: await see({ range }), range, needsHtml: '', now: NOW });
     ok(controlsOf(h).length > 6 && !screenFaults(h).length, `${range}: one control for one action`, screenFaults(h));
@@ -226,7 +267,7 @@ section('§6 the page');
   const h2 = WP.workPageHtml({ data: hostile, range: 'week', needsHtml: '' });
   ok(!/<img|<script|"><b>|<i>,/.test(h2), '★ names and headlines are text');
   const lots = { ...d, rows: Array.from({ length: 30 }, (x, i) => ({ ...d.rows[0], project: 'p' + i })) };
-  ok(/Show all 30 projects/.test(WP.gridHtml(lots)) && (WP.gridHtml(lots, { allRows: true }).match(/wk-project"/g) || []).length === 30, 'thirty projects: twelve, and the press to all');
+  ok(/Show all 30 projects/.test(WP.gridHtml(lots)) && (WP.gridHtml(lots, { allRows: true }).match(/class="wk-project"/g) || []).length === 30, 'thirty projects: twelve, and the press to all');
   ok(!/Pro\b/.test(html.replace(/<[^>]+>/g, ' ')), 'the page does not speak of itself as a mode');
 }
 {

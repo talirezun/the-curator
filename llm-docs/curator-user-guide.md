@@ -283,7 +283,7 @@ While the brain is new, **Home** shows **Your first ten minutes**: your key (**U
 
 ## How do I read a project's page?
 
-With Pro off: one page, top to bottom: **Needs you**; **Who builds what** (with a plan); **The last handoff** (**Read it all ›**, **Every save ›**); **What they know at the start** (Brief, Plan, documents, domains, **Add**); **Which agent can continue here ›** and **How much they read ›**. At the top: **Continue…**, **Setup for this project**, **···**.
+With Pro off: one page, top to bottom: **Needs you**; **Who builds what** (with a plan); **The last handoff** (**Read it all ›**, **All handoffs ›**); **What they know at the start** (Brief, Plan, documents, domains, **Add**); **Which agent can continue here ›** and **How much they read ›**. At the top: **Continue…**, **Setup for this project**, **···**.
 
 With Pro on: three tabs, each with its state: **Handoffs** (with a plan **Tasks and handoffs**: who builds what, handoffs over time per agent and computer, **7 days, 30 days, All**, how it travels, the last handoff), **Agents** (which agent can continue on which computer), **What they read** (a coloured bar of the start with tokens, and the tiles). A project without a plan shows first the last handoff and which agents can continue as one picture.
 
@@ -442,11 +442,20 @@ Home has a box to ask in and **Add a source**; **Add**, **Pages** and **Health**
 3. **Carry on**: the last conversation, the last project, the last source added.
 4. **When you have time**: updates and Health choices. The last line says where your knowledge lives, plus **only on this computer · Back up…** or **automatic backup paused · Open Backup**. When something could not be read, Home names it with **Check again** and never says that nothing needs you. Pro's Home shows the same needs, warnings and last line at its side.
 
+## How do I read an older handoff? (4.24.1)
+
+1. Open the project and press **All handoffs ›** (with Pro on, a circle in **Handoffs, last 7 days** or a bar on Home also opens it).
+2. Press a day at the top. Pink: the text is here. Grey: only the headline was kept.
+3. Press a handoff at the left; its text stands at the right.
+4. Or type a word in **Search all handoffs**: it searches every headline and every text that is here, over all days.
+
+Keys: ↑ ↓ handoff, ← → day, / search, Esc back. **from your backup** means the text was found in Backup's history on this computer. Without Backup, only the latest two texts of each agent on each computer are there.
+
 ## What does Pro's Home show?
 
-Top to bottom: one sentence on who is working; **Who is working where** (your computers, their agents, your backup between them; **Back up now** stands there while changes wait); **the saves**, **Day · Week · Month**, one line per project, with what needs you beside them; **How your knowledge moves** (agents, your folder, GitHub, other computers, phone); **Since you last looked** (at most five lines, kept in this browser).
+Top to bottom: one sentence on who is working; **Who is working where** (your computers, their agents, your backup between them; **Back up now** stands there while changes wait); **Handoffs**, **Day · Week · Month**, one line per project, with what needs you beside them; **How your knowledge moves** (agents, your folder, GitHub, other computers, phone); **Since you last looked** (at most five lines, kept in this browser).
 
-In the saves: a mark per two hours with a save, stronger colour = more saves, a mark without colour = another agent or computer than usual; press a day for its headlines, **Read it** opens a handoff. **All agents** and **All computers** filter; **Continue…** and **›** end a line. Press an agent for its project, a computer for Backup's Connection, a place on the map for the thing; point at it to see what travels. Things move only while something happens; "reduce motion" stills them. It cannot show agents that do not save, or another computer's saves before its backup arrives.
+In Handoffs (4.24.1): a bar per two hours, stronger colour = more handoffs. Point at a bar: when, which agent, computer and model, the newest headlines; press it to read those handoffs. Letters over a bar say which agent begins there (CA = Claude app, AG = Antigravity), so you see where work changed hands. A green ✓ under a bar: a task was merged or done; an amber ◆: an agent was blocked (both only from reports in a plan). At the end of a line: the next step, **Continue…**, **Open ›**. Press a day: its most telling headlines stand below, **All … of the day ›** opens the rest. **All agents** and **All computers** filter. Press an agent for its project, a computer for Backup's Connection, a place on the map for the thing; point at it to see what travels. Things move only while something happens; "reduce motion" stills them. It cannot show agents that do not save, or another computer's saves before its backup arrives.
 
 ## Where did it go? (changes in 4.24.0)
 

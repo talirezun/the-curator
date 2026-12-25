@@ -13,13 +13,13 @@ import { workFacts, CLOCK_MARGIN_MS } from './work-history.js';
 import { registerIdleCache } from './idle-caches.js';
 import { CLAUDE } from '../public/next/shared/agent-name.js';
 import { isNotUsed } from '../public/next/shared/not-used.js';
-import { handoffSections } from '../public/next/views/projects/handoff-view.js';
+import { firstStep } from './first-step.js';
+export { firstStep };
 
 /** A finished plan keeps its lines this long; then its project is a row like the others. */
 export const FINISHED_MS = 14 * 24 * 60 * 60 * 1000;
 /** So many hands of a project are shown, the newest last. */
 export const HANDS = 3;
-const NEXT_CHARS = 220;
 /** The later of two ISO times, or null: an agent that saved here is heard of, also when the log of its calls is gone. */
 const newest = (a, b) => [a, b].filter((x) => Number.isFinite(Date.parse(x || ''))).sort((x, y) => Date.parse(y) - Date.parse(x))[0] || null;
 
@@ -27,16 +27,6 @@ const steps = new Map();   // "domain/project" → { at, next }
 const touch = registerIdleCache('all-projects', { size: () => steps.size, clear: () => { steps.clear(); } });
 /** TEST-ONLY */
 export function __resetAllProjects() { steps.clear(); }
-
-/** The first of the next steps, as one plain line. '' when the handoff names none. Pure. */
-export function firstStep(text) {
-  const part = handoffSections(text).find((s) => s.id === 'next');
-  const line = part ? part.body.split('\n').map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ x]\]\s+)?/i, '').trim()).find(Boolean) || '' : '';
-  const plain = line.replace(/`([^`]*)`/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => b || a).replace(/\s+/g, ' ');
-  if (plain.length <= NEXT_CHARS) return plain;
-  const cut = plain.slice(0, NEXT_CHARS);
-  return cut.slice(0, Math.max(cut.lastIndexOf(' '), NEXT_CHARS - 40)).replace(/[\s,;:(]+$/, '') + '…';
-}
 
 /**
  * Whose hands a project went through, the newest last: [{ id, name, computer, here }], at most HANDS. `saves` oldest first.

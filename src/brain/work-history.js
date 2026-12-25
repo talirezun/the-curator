@@ -20,7 +20,7 @@
 import path from 'node:path';
 import { readdir, stat } from 'node:fs/promises';
 import {
-  scanStateLayout, listProjectSaves, stateRoot, resolveInsideState, isSafeSegment, machineId, installId,
+  scanStateLayout, listProjectSaves, readHandoffAt, stateRoot, resolveInsideState, isSafeSegment, machineId, installId,
   CURRENT_FILENAME, PREVIOUS_FILENAME, JOURNAL_FILENAME,
 } from './working-state.js';
 import { listDomains } from './files.js';
@@ -34,6 +34,7 @@ import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import { sessionsFromUsage, projectUseByDomain, harnessOfSession } from './in-use.js';
 import { localDateStamp } from './local-date.js';
 import { registerIdleCache } from './idle-caches.js';
+import { firstStep } from './first-step.js';
 
 export const RANGES = Object.freeze({ day: 1, week: 7, month: 30 });
 /** The days one can look back: the longest range. */
@@ -48,6 +49,12 @@ const QUIET_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
 /** Two computers' clocks differ a little: only a save dated later than this from now is dated in the future. */
 export const CLOCK_MARGIN_MS = 5 * 60 * 1000;
 
+/** The next step of a project's last handoff is told up to here (its row shows two lines, pointing at it all of it). */
+export const NEXT_MAX = 600;
+/** The headlines a bar tells when one points at it, and how much of each. */
+export const BAR_TOP = 3;
+const BAR_HEADLINE = 120;
+
 /** Local midnight, `back` days before the day of `now`. */
 export function dayStart(now, back = 0) {
   const d = new Date(now);
@@ -55,6 +62,15 @@ export function dayStart(now, back = 0) {
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────
+
+/** What a save says happened to a task, from the record alone: a plan that sets it to merged, a report of done or blocked. [{ kind, ids }] */
+export function marksOf(s) {
+  const by = { merged: [], done: [], blocked: [] };
+  for (const t of s.tasks || []) {
+    if (s.kind === 'spec') { if (t.change && !t.change.new && t.change.state === 'merged') by.merged.push(t.id); } else if (t.state === 'done' || t.state === 'blocked') by[t.state].push(t.id);
+  }
+  return Object.keys(by).filter((k) => by[k].length).map((kind) => ({ kind, ids: by[kind] }));
+}
 
 const cache = new Map();   // `<domain>/<project>` → { fp, value }
 let laneSeen = null;       // the lane's view as it was read last (the same object while nothing arrived)
@@ -101,14 +117,18 @@ async function readProject(domain, project, from, long) {
     if (s.at < from) continue;
     const p = pairs.get(k);
     saves.push({
-      at: s.at, scope: s.scope, machine: s.machine, on: s.savedOn || s.machine, harness: s.harness, headline: s.headline,
+      at: s.at, scope: s.scope, machine: s.machine, on: s.savedOn || s.machine, harness: s.harness, headline: s.headline, model: s.model, marks: marksOf(s),
       full: !!p && s.kind !== 'spec' && (p.currentAt === s.at || p.previousAt === s.at), plan: s.kind === 'spec' ? s.version || 0 : null,
     });
   }
   // Only the end of a very long journal is read: the days before its first line read here are not known.
   let cutFrom = null;
   for (const k of long) { const o = oldest.get(k); if (o > from && !(cutFrom >= o)) cutFrom = o; }
-  return { unread: false, saves, cutFrom, partial: r.foldersLeftOut === true };
+  // What comes next, in the words of the project's last handoff (one file, already known to be there).
+  const last = r.pairs.filter((p) => Number.isFinite(p.currentAt)).sort((a, b) => b.currentAt - a.currentAt)[0];
+  let next = '';
+  if (last && saves.length) { const h = await readHandoffAt(domain, { project, scope: last.scope, machine: last.machine, at: new Date(last.currentAt).toISOString() }); next = h && h.ok && h.text ? firstStep(h.text, NEXT_MAX) : ''; }
+  return { unread: false, saves, cutFrom, partial: r.foldersLeftOut === true, next };
 }
 
 /** Every save since `from` of every project on this computer: [{ domain, project, saves, unread, cutFrom }]. Never throws. */
@@ -205,7 +225,7 @@ export function workFacts(now = Date.now()) {
     return {
       now, working,
       projects: read.map((p) => ({
-        domain: p.domain, project: p.project, unread: p.unread, cutFrom: p.cutFrom, partial: p.partial === true,
+        domain: p.domain, project: p.project, unread: p.unread, cutFrom: p.cutFrom, partial: p.partial === true, next: p.next || '',
         saves: p.saves.map((s) => ({ ...s, agent: agentOf(s), computer: computerOf(s.on) })).sort((a, b) => a.at - b.at),
       })),
     };
@@ -266,11 +286,35 @@ function sinceView(all, since) {
   return { from: new Date(since).toISOString(), rows: rows.slice(0, SINCE_MAX).map((x) => x.row), more: Math.max(0, rows.length - SINCE_MAX) };
 }
 
+const cutWords = (t, n) => { const s = String(t || ''); return s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') + '…'; };
+/**
+ * One bar in words, from its saves (oldest first): `last` the handoff a press opens, `who` the hands in their order,
+ * `models`, `top` the newest headlines, `marks` what happened to tasks. `hand`: the agent that begins here, when the
+ * work changed hands (or begins) in it.
+ */
+function barOf(list, hand) {
+  const h = list.filter((s) => s.plan === null);
+  const last = h[h.length - 1] || list[list.length - 1];
+  const who = [];
+  for (const s of list) if (!who.length || otherHand(who[who.length - 1], s)) who.push(s);
+  const marks = {};
+  for (const s of list) for (const m of s.marks || []) marks[m.kind] = [...new Set([...(marks[m.kind] || []), ...m.ids])];
+  return {
+    last: { at: new Date(last.at).toISOString(), stream: last.scope, machine: last.machine },
+    who: who.slice(-3).map((s) => ({ id: s.agent.id, agent: s.agent.name, computer: s.computer.name })), hands: who.length,
+    models: [...new Set(h.map((s) => s.model).filter(Boolean))].slice(0, 3),
+    top: h.slice(-BAR_TOP).reverse().map((s) => ({ at: new Date(s.at).toISOString(), headline: cutWords(s.headline, BAR_HEADLINE) })),
+    ...(Object.keys(marks).length ? { marks } : {}), ...(hand ? { hand } : {}),
+  };
+}
+
 /**
  * The page's answer over the facts. Pure.
  *   o = { range: 'day'|'week'|'month', day?: 'YYYY-MM-DD', agent?: id, computer?: key, since?: ms (what was saved after it, one line per project: `since`) }
  * A filter that names nothing in these days is no filter, and the answer says which are in force.
- *   boxes  a day: 24 hours, each `n`; a week: 7 days of 12 two-hour parts; a month: 30 days. `o` of the `n` are by another hand.
+ *   boxes  a day: 24 hours; a week: 7 days of 12 two-hour parts; a month: 30 days. Each `n` handoffs (`o` of them by
+ *          another hand) and, apart, `p` saves of the plan. A bar (a part; in a day and a month the box) also says what
+ *          one reads when pointing at it (v4.24.1): barOf().
  */
 export function workView(facts, o = {}) {
   const { now } = facts;
@@ -314,15 +358,25 @@ export function workView(facts, o = {}) {
     const mine = inRange.filter(passes);
     const now1 = !computer || computer === 'here' ? (working.get(p) || []).filter((a) => !agent || a.id === agent) : [];
     if (!mine.length && !now1.length) continue;
-    const boxes = (range === 'day' ? Array.from({ length: 24 }) : days).map(() => ({ n: 0, o: 0 }));
-    if (range === 'week') for (const b of boxes) b.parts = Array.from({ length: 12 }, () => ({ n: 0, o: 0 }));
+    const boxes = (range === 'day' ? Array.from({ length: 24 }) : days).map(() => ({ n: 0, p: 0, o: 0 }));
+    if (range === 'week') for (const b of boxes) b.parts = Array.from({ length: 12 }, () => ({ n: 0, p: 0, o: 0 }));
+    const bars = new Map();   // the box or part one points at → its saves, and the hand that begins in it
+    let before = null;
     for (const s of mine) {
       const hour = new Date(s.at).getHours();
       const box = boxes[range === 'day' ? hour : at.get(s.date)];
-      for (const b of box.parts ? [box, box.parts[hour >> 1]] : [box]) { b.n++; if (s.other) b.o++; }
+      const bar = box.parts ? box.parts[hour >> 1] : box;
+      for (const b of box.parts ? [box, bar] : [box]) { if (s.plan === null) { b.n++; if (s.other) b.o++; } else b.p++; }
+      if (!bars.has(bar)) bars.set(bar, { list: [], hand: null });
+      const e = bars.get(bar);
+      e.list.push(s);
+      if (s.agent.name && (!before || otherHand(before, s))) e.hand = { id: s.agent.id, name: s.agent.name };
+      before = s.agent.id || !before || before.computer.key !== s.computer.key ? s : before;
     }
+    for (const [bar, e] of bars) Object.assign(bar, barOf(e.list, e.hand));
+    const handoffs = mine.filter((s) => s.plan === null).length;
     rows.push({
-      domain: p.domain, project: p.project, saves: mine.length, by: p.main ? { agent: p.main.agent.name, computer: p.main.computer.name, here: p.main.computer.here } : null,
+      domain: p.domain, project: p.project, saves: handoffs, plans: mine.length - handoffs, next: p.next || '', by: p.main ? { agent: p.main.agent.name, computer: p.main.computer.name, here: p.main.computer.here } : null,
       // Changes of hand are a fact about the whole project, so with a filter on they are not said.
       changes: agent || computer ? null : handChanges(inRange), boxes, newest: mine.length ? mine[mine.length - 1].at : 0, now: now1,
     });
@@ -334,13 +388,15 @@ export function workView(facts, o = {}) {
   const others = computers.filter((c) => !c.here).map((c) => ({ name: c.name, newest: iso(every.reduce((m, s) => (s.computer.key === c.id && s.at > m ? s.at : m), 0)) }));
   return {
     ok: true, now: iso(now), range, today: kept[kept.length - 1], days, day, firstDay: kept[0], agent, computer, agents, computers,
-    totals: { saves: rows.reduce((n, r) => n + r.saves, 0), projects: rows.filter((r) => r.saves).length },
+    totals: { saves: rows.reduce((n, r) => n + r.saves, 0), plans: rows.reduce((n, r) => n + r.plans, 0), projects: rows.filter((r) => r.saves + r.plans).length },
+    // Projects without a line above; with a filter on they are not told, as the changes of hand are not.
+    quiet: agent || computer ? [] : all.filter((p) => !p.unread && !rows.some((r) => r.domain === p.domain && r.project === p.project)).map((p) => p.project),
     rows: rows.map(({ newest: n, ...r }) => r),
     list: {
       total: onDay.length,
       saves: onDay.slice(0, LIST_MAX).map(({ p, s }) => ({
         at: iso(s.at), domain: p.domain, project: p.project, agentId: s.agent.id, agent: s.agent.name, computer: s.computer.name, here: s.computer.here,
-        other: s.other, headline: s.headline, plan: s.plan, full: s.full, stream: s.scope, machine: s.machine,
+        other: s.other, headline: s.headline, plan: s.plan, full: s.full, ...((s.marks || []).length ? { marks: s.marks } : {}), stream: s.scope, machine: s.machine,
       })),
     },
     others, ahead,

@@ -126,8 +126,8 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Reading budget | The limit on what is read at the start | — |
 | Context window | The model's window. The field term. | "Window" alone |
 | Handoff | One saved state that the next agent continues from. In a Team project, "a short handoff for each task" is what the next person needs to know; your agent writes it for the team. | "note"; "Latest note"; "journal" (on screen); "checkpoint" |
-| Save | One act of writing a handoff. "Save history" is the list. | "Journal" (on screen) |
-| Scope | The name a handoff is saved under. A technical word: the MCP, the skills and *saved under* in Every save only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
+| Save | One act of writing a handoff. On screen the list is **All handoffs**; "Save history" is its file. | "Journal" (on screen) |
+| Scope | The name a handoff is saved under. A technical word: the MCP, the skills and *saved under* in All handoffs only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
 | Session | One run of an agent in a harness. Only this meaning. | "Recent sessions"; "Next session"; "Session start" (for a handoff or a list) |
 | Continue | A harness carrying on from a handoff: "Can continue", "Continue in Codex" | "Resumes"; "Ready to resume"; "picks it up" |
 | Continue… | The button that asks what should happen and with whom, then types the words or copies them. You press Enter in the agent; The Curator never starts one | "Copy continue"; "Launch" |
@@ -146,7 +146,9 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Pro · Simple | **Pro** is one switch: it shows how everything is connected and what is happening, in live pictures you can press (Home, All projects, a project's three tabs, the model and thoughts in Ask). Off has no name on screen ("Simple" in docs: what needs you, a box to ask, carry on). A warning, a cost or a need is in both | "Pro mode"; "Turn on Pro"; "More in Pro" |
 | Carry on | Home's three ways back: the last conversation, the last project, the last source added | — |
 | Changed hands | Two saves of a project, one after the other, by another agent or on another computer (Pro's Home) | — |
-| Headline only | A save whose full text has been replaced by newer ones; its one line stays | — |
+| Only the headline was kept | A handoff whose text is nowhere on this computer any more; its one line stays | "Headline only" |
+| From your backup | An older handoff's text, found in Backup's history on this computer | — |
+| All handoffs | Every handoff of a project, day by day, with a search. Plans are counted apart: "74 handoffs and 3 plans" | "Every save"; "Saves" (for the list) |
 | Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md). On screen it is **the plan** (the **Plan** tile under What they know at the start, **Read the whole plan** on the goal); the word Spec is not on screen. Its changes are the orchestrator's saves, shown under Save history. | "Spec" (on screen in Simple); "Brief" (for the Spec); "Activity" (for the Spec's changes) |
 | Tasks | The units of work the orchestrator plans for a project, one line each | "stories"; "items" (for tasks) |
 | Board | The table of tasks, one column per state, on a project's page (several people, or more than 12 tasks) | "Task board"; "Kanban board" |

@@ -106,7 +106,7 @@ export function textHtml(s) {
 export function footHtml(s) {
   const d = s.data; const p = s.page;
   const texts = d ? d.days.reduce((n, x) => n + x.text, 0) : 0;
-  const all = d && d.total ? M.handoffs(d.total) + ' of this project, ' + (texts === d.total ? 'all' : fmtCount(texts)) + ' with text' : '';
+  const all = d && d.total ? M.handoffs(d.total) + ' of this project, ' + (texts === d.total ? 'all' : fmtCount(texts)) + ' with text · ' + s.domain + '/state/' + (s.project === s.domain ? '' : s.project + '/') : '';
   const key = (k) => '<kbd>' + k + '</kbd>';
   return '<footer class="hd-foot"><span class="hd-foot-l">' + (all ? '<span class="hd-sum">' + esc(all) + '</span>' : '')
     + (p && p.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(p.older) + ')', attrs: { 'data-hd-act': 'older', id: 'hd-older' } }) : '') + '</span>'

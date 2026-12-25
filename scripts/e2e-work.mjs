@@ -103,7 +103,7 @@ try {
     await page.click(h.x, h.y);
   };
   const seen = () => page.evaluate(() => ({
-    day: (document.getElementById('wk-day-h') || {}).textContent, n: [...document.querySelectorAll('.wk-line [data-wk-act="saves"]')].reduce((t, b) => t + parseInt(b.textContent.replace(/,/g, ''), 10), 0), status: document.querySelector('.wk-said').textContent,
+    day: (document.getElementById('wk-day-h') || {}).textContent, n: [...document.querySelectorAll('.wk-story [data-wk-act="saves"]')].reduce((t, b) => t + parseInt((/\d[\d,]*/.exec(b.textContent) || ['1'])[0].replace(/,/g, ''), 10), 0), status: document.querySelector('.wk-said').textContent,
     rows: document.querySelectorAll('.wk-project').length, focus: document.activeElement === document.body ? 'BODY' : document.activeElement.id || document.activeElement.className,
   }));
   const wide = () => page.evaluate(() => { const m = document.getElementById('main'); return document.scrollingElement.scrollWidth <= innerWidth + 1 && m.scrollWidth <= m.clientWidth + 1; });
@@ -115,7 +115,7 @@ try {
   await open(N.origin);
   const api = await (await fetch(N.origin + '/api/work?range=week')).json();
   let s = await seen();
-  step('the sentence, the lines and the day are the reading’s', s.status.startsWith(api.totals.saves + ' saves on ' + api.totals.projects + ' projects in the last 7 days') && s.rows === api.rows.length && s.n === api.list.total, [s, api.totals]);
+  step('the sentence, the lines and the day are the reading’s', s.status === api.totals.saves + ' on ' + api.totals.projects + ' projects in the last 7 days' && s.rows === api.rows.length && s.n === api.list.total, [s, api.totals]);
   step('one reading when the page opens', (await page.evaluate(() => window.__asked.length)) === 1, await page.evaluate(() => window.__asked));
   step('nothing moves when the reading arrives (layout shift ≤ 0.1)', (await page.evaluate(() => window.__shift)) <= 0.1, await page.evaluate(() => window.__shift));
   step('who works now stands on its project', await page.evaluate(() => /exhibit-site/.test(document.querySelector('.wk-using')?.closest('.wk-project').textContent || '')));
@@ -134,9 +134,10 @@ try {
         await pressAt('[data-kit-segmented="wk-range"] [data-kit-seg="' + range + '"]');
         await until(range + ' with ' + n, (q) => document.querySelector('.wk-grid').getAttribute('data-range') === q[0] && (document.querySelector('.wk-using')?.title || '').split(', ').length === q[1], [range, n]);
         await delay(200);
-        const m = await page.evaluate(() => { const li = document.querySelector('.wk-using').closest('.wk-project'); const at = (x) => li.querySelector(x).getBoundingClientRect(); const u = at('.wk-using'), b = at('.wk-boxes'), nm = at('.wk-name'), c = document.querySelector('.wk-grid').getBoundingClientRect();
-          const beside = u.top < b.bottom && u.bottom > b.top; const over = [...li.querySelectorAll('.wk-name > *')].some((x) => { const g = document.createRange(); g.selectNodeContents(x); const r = g.getBoundingClientRect(); return r.right > u.left && r.left < u.right && r.bottom > u.top && r.top < u.bottom; }); return { over, gap: Math.round(beside ? u.left - b.right : Math.min(Math.abs(u.top - nm.bottom), Math.abs(b.top - u.bottom))), inside: li.querySelector('.wk-end').lastElementChild.getBoundingClientRect().right <= c.right, face: li.querySelector('.wk-using').innerText.replace(/\s+/g, ' '), beside }; });
-        said.push(w + ' ' + range + ' ' + m.gap); if (m.gap < 4 || m.over || m.beside === (w === 375) || !m.inside || !(await wide())) bad.push([w, range, m]);
+        // v4.24.1: who works now stands under the project's name, never over its days.
+        const m = await page.evaluate(() => { const li = document.querySelector('.wk-using').closest('.wk-project'); const at = (x) => li.querySelector(x).getBoundingClientRect(); const u = at('.wk-using'), b = at('.wk-boxes'), c = document.querySelector('.wk-grid').getBoundingClientRect(); const beside = u.top < b.bottom && u.bottom > b.top;
+          return { gap: Math.round(beside ? b.left - u.right : b.top - u.bottom), inside: li.querySelector('.wk-end').getBoundingClientRect().right <= c.right + 1, face: li.querySelector('.wk-using').innerText.replace(/\s+/g, ' ') }; });
+        said.push(w + ' ' + range + ' ' + m.gap); if (m.gap < 0 || !m.inside || !(await wide())) bad.push([w, range, m]);
         if (n > 2 && !m.face.includes('+' + (n - 2))) bad.push([w, range, 'no +' + (n - 2), m.face]);
       }
       if (n === 3 && (w === 1280 || w === 375)) await shot('three-in-use-' + w);
@@ -148,7 +149,8 @@ try {
   await pressAt('[data-kit-segmented="wk-range"] [data-kit-seg="week"]'); await until('the week again', () => document.querySelector('.wk-grid').getAttribute('data-range') === 'week'); await delay(300);
 
   const other = api.days[3];
-  await pressAt('.wk-project .wk-box[data-wk-day="' + other + '"]');
+  // The day's box where no bar is near: a press there chooses the day.
+  { const p = await page.evaluate((d) => { for (const b of document.querySelectorAll('.wk-box[data-wk-day="' + d + '"]')) { const r = b.getBoundingClientRect(); const l = [...b.querySelectorAll('[data-wk-bar]')].map((x) => x.getBoundingClientRect()); for (let x = r.left + 3; x < r.right - 2; x++) if (l.every((q) => Math.max(q.left - x, x - q.right) > 10)) return { x, y: r.top + r.height / 2 }; } return null; }, other); if (!p) throw new Error('no free place in a box'); await page.click(p.x, p.y); }
   await until('the pressed day', (d) => document.querySelector('[data-kit-tab="' + d + '"]').getAttribute('aria-selected') === 'true' && document.querySelectorAll('.wk-box.is-on[data-wk-day="' + d + '"]').length > 0, other);
   const listed = await (await fetch(N.origin + '/api/work?range=week&day=' + other)).json();
   await delay(200); s = await seen();
@@ -163,13 +165,38 @@ try {
   step('› to the last day: its button is off and the focus is on the day’s name, not the body', s.focus === 'wk-day-h', s);
 
   await pressAt('[data-kit-tab="' + api.day + '"]'); await delay(400);
-  const line0 = await page.evaluate(() => ({ p: document.querySelector('.wk-line strong').textContent.trim(), n: document.querySelectorAll('.wk-line').length }));
-  step('the day is one line per project', line0.n === new Set(api.list.saves.map((x) => x.domain + x.project)).size, line0);
-  if (!ALONE) {
-    await pressAt('.wk-line .kit-row-open'); await until('the project', (n) => (document.querySelector('.prj-page h1') || {}).textContent === n, line0.p);
-    step('a line opens its project in Agents’ brain', true);
-    await open(N.origin);
-  }
+  step('the day tells each project that saved', (await page.evaluate(() => document.querySelectorAll('.wk-story').length)) === new Set(api.list.saves.map((x) => x.domain + x.project)).size);
+
+  // v4.24.1: the bars speak.
+  const barPoint = (off) => page.evaluate((o) => { const b = [...document.querySelectorAll('.wk-project [data-wk-bar]')].find((x) => { const r = x.getBoundingClientRect(); return [...x.closest('.wk-box').querySelectorAll('[data-wk-bar]')].every((q) => q === x || q.getBoundingClientRect().left > r.right + 24 || q.getBoundingClientRect().right < r.left - 1); }); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const box = b.closest('.wk-box').getBoundingClientRect(); return { x: Math.min(r.right + o, box.right - 1), y: r.top + r.height / 2, id: b.id, room: box.right - r.right }; }, off);
+  const near = await barPoint(8);
+  if (near && near.room > 9) {
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: near.x, y: near.y }); await delay(150);
+    const pop = await page.evaluate(() => { const p = document.getElementById('wk-pop'); return p && !p.hidden ? { text: p.innerText, r: p.getBoundingClientRect().toJSON(), on: (document.querySelector('.wk-b.is-pointed') || {}).id } : null; });
+    step('★ pointing 8 px beside a bar: it says when, who and what', !!pop && pop.on === near.id && / h · /.test(pop.text) && /Press to read/.test(pop.text) && pop.r.left >= 0 && pop.r.right <= 1440, pop);
+    await shot('bar-speaks');
+    await page.click(near.x, near.y);
+    await until('the day view', () => !!document.querySelector('.reader-panel-day .hd-line'));
+    step('★ …and a press opens that handoff, over Home', await page.evaluate(() => !!document.querySelector('.wk-page') && !document.querySelector('#wk-pop:not([hidden])')));
+    await shot('bar-opened');
+    await pressAt('#reader-close-btn'); await until('closed', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)')); await delay(100);
+    step('× comes back to the bar', (await page.evaluate(() => document.activeElement.id)) === near.id, await page.evaluate(() => document.activeElement.id));
+  } else step('a bar with room beside it', false, near);
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+  const keyed = async (k, c, n) => { for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: k, code: c, windowsVirtualKeyCode: n, ...(k === 'Enter' && type === 'rawKeyDown' ? { type: 'keyDown', text: '\r' } : {}) }); await delay(120); };
+  const tab0 = await page.evaluate(() => { const b = document.querySelector('.wk-project [data-wk-bar][tabindex="0"]'); b.focus(); return b.id; });
+  await keyed('ArrowLeft', 'ArrowLeft', 37);
+  const k1 = await page.evaluate(() => ({ id: document.activeElement.id, pop: !document.getElementById('wk-pop').hidden }));
+  step('★ the keyboard: one stop per line, ← to the bar before, and it speaks', k1.id !== tab0 && /^wk-b-/.test(k1.id) && k1.pop, [tab0, k1]);
+  await keyed('Enter', 'Enter', 13); await until('the day view by key', () => !!document.querySelector('.reader-panel-day .hd-line')); await keyed('Escape', 'Escape', 27);
+  await until('closed again', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)')); await delay(100);
+  step('Enter opens it, Esc comes back to the bar', (await page.evaluate(() => document.activeElement.id)) === k1.id, await page.evaluate(() => document.activeElement.id));
+  const story = await page.evaluate(() => document.querySelector('.wk-line .kit-row-title').textContent);
+  await pressAt('.wk-line .kit-row-open'); await until('that handoff', (t) => (document.querySelector('.reader-panel-day .hd-line') || {}).textContent === t, story);
+  step('★ a headline of the day opens its handoff', true);
+  await keyed('Escape', 'Escape', 27); await until('closed', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'));
+  await pressAt('#wk-saves-0'); await until('all of the day', () => !!document.querySelector('.reader-panel-day .hd-row')); step('and “All n of the day” all of them', true);
+  await keyed('Escape', 'Escape', 27); await until('closed', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'));
 
   await pressAt('#wk-computer'); await delay(200);
   await pressAt('.lb-opt:last-child'); await delay(500);
@@ -182,7 +209,7 @@ try {
     await delay(500);
     const want = await (await fetch(N.origin + '/api/work?range=' + r + '&day=' + api.day)).json();
     s = await seen();
-    step(r + ': the page is that reading', s.status.startsWith(want.totals.saves + ' save'), [s, want.totals]);
+    step(r + ': the page is that reading', s.status.startsWith(want.totals.saves + ' on '), [s, want.totals]);
     await shot((i + 1) + '-' + r);
   }
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await delay(200); await shot('month-dark');
@@ -203,7 +230,7 @@ try {
   step('none while the window is hidden', (await asked()) === a0);
   appendFileSync(path.join(N.domains, 'projects/state/star-atlas/claude-code', HERE, 'journal.jsonl'), JSON.stringify({ at: new Date().toISOString(), scope: 'claude-code', machine: HERE, harness: 'claude-code', headline: 'Saved while nobody looked', bytes: 9 }) + '\n');
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }); await delay(900);
-  step('one when it is seen again, with the save made meanwhile', (await asked()) === a0 + 1 && (await page.evaluate(() => document.querySelector('.wk-said').textContent)).startsWith((api.totals.saves + 1) + ' saves'), [a0, await asked()]);
+  step('one when it is seen again, with the save made meanwhile', (await asked()) === a0 + 1 && (await page.evaluate(() => document.querySelector('.wk-said').textContent)).startsWith((api.totals.saves + 1) + ' on '), [a0, await asked()]);
   a0 = await asked(); await delay(4000);
   step('left alone it asks nothing', (await asked()) === a0);
 

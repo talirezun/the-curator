@@ -294,7 +294,8 @@ src/
     next/views/home.js + next/views/home/ — Home (rebuilt v4.23.0): home.js gathers the local reads and draws;
                     model.js decides the needs; page.js draws Default Home; ask-box.js (the ask box's price and
                     domain, PURE), carry.js ("Carry on", PURE); home.css (layout only, `hm-*`).
-                    work/{page,model}.js + work.css — PRO'S HOME (one row per project, one box per day; GET /api/work).
+                    work/{page,model,bars}.js + work.css — PRO'S HOME (one row per project, one box per day, bars that
+                    speak: bars.js; GET /api/work).
     next/views/shared-brain/ — phase 5 release 2 (v4.7.0, CONTRACT-sharedbrain-v470): the Domain
                     page's SHARED BRAIN TAB on the kit. model.js — pure, DOM-free: the role, the ONE
                     status sentence, the "Next steps" checklist (ticked from last_push_at /
@@ -533,6 +534,8 @@ src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" f
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
 src/routes/work.js + src/brain/work-history.js : v4.23.0: GET /api/work, Pro Home's counts over listProjectSaves (no git, no timer, nothing written)
+src/brain/handoff-days.js + src/public/next/views/projects/day/ : v4.24.1: older handoffs, day by day: the texts Backup's history still has, the search, the day view (door.js opens it from any page)
+src/brain/first-step.js : the first next step of a handoff, one line (All projects, Pro's Home)
 src/routes/continue.js + src/brain/continue-agent.js + src/brain/agent-links.js : v4.24.0: "Continue…": the panel's facts and ticket, and the ONE press that opens Claude or Codex with the words typed (closed link table, `open -b`, macOS)
 src/routes/agent-proof.js + src/brain/agent-proof.js : v4.24.0: did the agent that was just connected read the brain? From the usage log; nothing written
 scripts/e2e-page-size.mjs : v4.23.0: every page under its ceiling of words and controls, in the browser (needs and the person's own text never count)
