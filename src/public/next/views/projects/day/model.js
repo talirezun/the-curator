@@ -52,7 +52,7 @@ export function stripOf(d, count, now) {
   const by = new Map(arr(d.days).map((x) => [x.date, x]));
   const all = count === 'all'; const list = arr(d.days).map((x) => x.date);
   const back = Math.round((noonOf(d.today) - noonOf(d.day)) / 86400e3);
-  const end = back >= count ? plusDays(d.day, Math.floor(count / 2)) : d.today;
+  const end = back >= count ? plusDays(d.day, Math.floor(count / 2)) : back < 0 ? d.day : d.today;   // back < 0: saved by a clock that was ahead
   const dates = all ? list : Array.from({ length: count }, (x, i) => plusDays(end, i + 1 - count));
   const max = Math.max(1, ...dates.map((x) => (by.get(x) || { n: 0 }).n));
   return dates.map((date, i) => {

@@ -18,7 +18,7 @@
  * (scripts/test-handoff-days.js holds that): an agent is given the latest handoff and nothing of this.
  */
 import path from 'node:path';
-import { statSync, readdirSync } from 'node:fs';
+import { statSync, readdirSync, readFileSync } from 'node:fs';
 import * as ws from './working-state.js';
 import { laneGit, laneContext, savedTimeOf } from './sync.js';
 import { lookAt, readNames } from './work-history.js';
@@ -63,6 +63,13 @@ function historyMark(gitDir) {
   return parts.join('|');
 }
 
+/** Has this history no commit yet (Backup is connected and has not run)? */
+function noBackupYet(gitDir) {
+  const read = (f) => { try { return readFileSync(path.join(gitDir, f), 'utf8'); } catch { return ''; } };
+  const m = /^ref: (refs\/heads\/\S+)/.exec(read('HEAD'));
+  return !!m && !read(m[1]) && !read('packed-refs').split('\n').some((l) => l.endsWith(' ' + m[1]));
+}
+
 /** The computer whose `current.md` or `previous.md` this is, when it lies in one of `folders`; else null. */
 export function pairComputerOf(p, folders) {
   const s = String(p).split('/');
@@ -84,7 +91,7 @@ async function readBackupTexts(folders) {
   if (!ctx || !ctx.configured || !ctx.gitDir) return { state: 'off', texts };
   try {
     const { stdout } = await laneGit(['--literal-pathspecs', '--no-optional-locks', 'log', '--format=', '--raw', '-z', '--no-renames', '--no-abbrev',
-      'HEAD', '--glob=refs/curator-lane/*', '--glob=refs/curator-lane-sent/*', '--', ...folders]);
+      ...(noBackupYet(ctx.gitDir) ? [] : ['HEAD']), '--glob=refs/curator-lane/*', '--glob=refs/curator-lane-sent/*', '--', ...folders]);
     const want = new Map();   // blob → computer, the newest first
     const f = String(stdout).split('\0');
     for (let i = 0; i + 1 < f.length; i++) {
@@ -241,10 +248,11 @@ export async function handoffText(domain, project, o) {
 const flat = (t) => t.replace(/\s+/g, ' ');
 /** The words around the first place `q` stands in a text: { before, hit, after } or null. */
 export function snippetOf(text, q) {
-  const t = flat(text); const i = t.toLowerCase().indexOf(q.toLowerCase());
-  if (i < 0) return null;
-  const from = Math.max(0, i - 34); const to = i + q.length + 46;
-  return { before: (from > 0 ? '…' : '') + t.slice(from, i), hit: t.slice(i, i + q.length), after: t.slice(i + q.length, to) + (to < t.length ? '…' : '') };
+  const t = flat(text); const m = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(t);   // never over a lower-cased copy: some letters grow in it
+  if (!m) return null;
+  const i = m.index; const end = i + m[0].length;
+  const from = Math.max(0, i - 34); const to = end + 46;
+  return { before: (from > 0 ? '…' : '') + t.slice(from, i), hit: m[0], after: t.slice(end, to) + (to < t.length ? '…' : '') };
 }
 
 /** Every handoff of the project whose headline or text (where there is one) holds `q`. The newest SEARCH_MAX, and how many there are. */

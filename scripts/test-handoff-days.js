@@ -239,6 +239,21 @@ section('§7 the page');
   ok(M.cutAt('İstanbul test', 'test').map((x) => x.text).join('') === 'İstanbul test', 'a letter that grows in lower case never cuts a word wrongly');
 }
 
+section('§8 at the edges (a second reader)');
+{
+  const M = await import('../src/public/next/views/projects/day/model.js'); const PG = await import('../src/public/next/views/projects/day/page.js');
+  const days = [{ date: '2026-10-10', n: 2, text: 1, plans: 0 }, { date: '2026-10-14', n: 1, text: 1, plans: 0 }];
+  for (const n of [7, 30]) { const l = M.stripOf({ today: '2026-10-12', day: '2026-10-14', days }, n, at(12, 12)); ok(l.length === n && l.some((x) => x.on && x.date === '2026-10-14'), `★ a clock that was ahead: the chosen day stands among the ${n}`, l.map((x) => x.date).join()); }
+  const r = (d, h) => ({ at: iso(at(d, h)), stream: 'a', machine: 'm', agentId: 'codex', agent: 'Codex', computer: 'Mac', plan: null, headline: 'x', from: 'headline' });
+  const s = (now) => PG.textHtml({ domain: D, project: P, data: { backup: 'off' }, sel: 'x', q: '', page: null, now, text: { ok: true, row: r(11, 9), text: null, next: r(12, 9) } });
+  ok(/The next handoff, today, 09:00, replaced it/.test(s(at(12, 12))) && /The next handoff, yesterday, 09:00, replaced it/.test(s(at(13, 12))) && /The next handoff, on 12 Oct, 09:00, replaced it/.test(s(at(20, 12))), '★ the next one’s day is said as one says it', s(at(12, 12)).match(/The next handoff[^.]*/));
+  ok(H.snippetOf('İİİ needle here', 'needle').hit === 'needle' && H.snippetOf('a (b.c) d', '(B.C)').hit === '(b.c)' && H.snippetOf('abc', 'b.') === null, '★ letters that grow in lower case do not shift the found word');
+  const E = path.join(TMP, 'never-backed-up'); execFileSync('git', ['init', '-q', '-b', 'main', '--bare', E]);
+  writeFileSync(path.join(UD, '.sync-config.json'), JSON.stringify({ repoUrl: 'https://github.com/example/brain.git', token: '', gitDir: E })); H.__resetHandoffDays();
+  const d = await H.handoffDays(D, P, {});
+  ok(d.ok && d.backup === 'ok' && d.rows.length > 0, '★ Backup connected and not run yet is no history that could not be read', d.backup);
+}
+
 rmSync(TMP, { recursive: true, force: true });
 console.log(`\n${fail ? '✗' : '✓'} test-handoff-days: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

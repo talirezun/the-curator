@@ -33,7 +33,7 @@ const stripHtml = (l, day, range) => '<div class="hd-strip"><div class="hd-days"
 export function headHtml(s) {
   const d = s.data;
   const step = (by, name, id) => { const to = d ? M.dayBeside(d, by) : null; return button({ kind: 'quiet', size: 'sm', label: by < 0 ? '‹' : '›', id, disabled: !to, attrs: { 'data-hd-day': to || '', 'aria-label': name } }); };
-  const day = (x) => optionButton({ cls: 'hd-day' + (x.on ? ' is-current' : ''), extra: (x.any ? ' data-hd-day="' + x.date + '"' : ' disabled') + (x.on ? ' aria-current="date"' : '') + ' title="' + esc(x.title) + '" aria-label="' + esc(x.title) + '"',
+  const day = (x) => optionButton({ cls: 'hd-day' + (x.on ? ' is-current' : ''), id: 'hd-day-' + x.date, extra: (x.any ? ' data-hd-day="' + x.date + '"' : ' disabled') + (x.on ? ' aria-current="date"' : '') + ' title="' + esc(x.title) + '" aria-label="' + esc(x.title) + '"',
     inner: (x.any ? barSvg(x) : '') + '<span aria-hidden="true">' + esc(x.label) + '</span>' });
   return '<header class="hd-head"><div class="hd-bar">' + step(-1, 'The day before', 'hd-back') + '<h2 class="hd-title" id="kit-drawer-title" tabindex="-1">' + esc(d ? M.dayTitle(d.day, s.now) : 'Handoffs') + '</h2>' + step(1, 'The next day', 'hd-on')
     + infoTip({ id: 'hd-info', key: 'context.overview' })
@@ -73,7 +73,7 @@ export function listHtml(s) {
 function bareHtml(t, s) {
   const r = t.row; const n = t.next;
   const sameDay = n && dayHead(n.at, s.now) === dayHead(r.at, s.now);
-  return '<div class="hd-bare"><b>Only the headline was kept.</b><p>' + (n ? 'The next handoff, ' + esc(sameDay ? 'at ' + clockOf(n.at) : 'on ' + M.whenOf(n, s.now)) + ', replaced it' + (s.data.backup === 'ok' ? ', and your backup on this computer has no copy of its text.' : '.') : 'Its text is not on this computer.')
+  return '<div class="hd-bare"><b>Only the headline was kept.</b><p>' + (n ? 'The next handoff, ' + esc(sameDay ? 'at ' + clockOf(n.at) : M.whenOf(n, s.now).replace(/^(?=\d)/, 'on ')) + ', replaced it' + (s.data.backup === 'ok' ? ', and your backup on this computer has no copy of its text.' : '.') : 'Its text is not on this computer.')
     + '</p>' + (n ? linkButton({ label: 'Read the next one', attrs: { 'data-hd-item': M.keyOf(n), id: 'hd-next' } }) : '') + '</div>';
 }
 
