@@ -130,6 +130,13 @@ console.log('\n§5 every path, every letter');
   }
   ok(!bad.length, '★ carried over in the moment of an exchange, cut after each save', bad);
   writeFileSync(file, '\ufeff' + all.toString('utf8').replace(/\n/g, '\r\n')); ok(said.every((s) => F.readDay(readFileSync(file, 'utf8')).get(s.at) === s.doc), '★ saved again by an editor with other line ends and a mark at its start');
+  {
+    // The title taken out as well: the mark stands right before the first save's line.
+    const bare = Buffer.concat([Buffer.from('\ufeff'), Buffer.from(d.blocks.map((b) => b.raw).join(''), 'latin1')]);
+    ok(same(bare), '★ the mark right before the first save, its title taken out: the first save is still one', F.readDay(bare.toString('utf8')).size);
+    const m = R.mergeHandoffFile(all, bare, Buffer.concat([all, Buffer.from(F.daySave('2026-12-24T03:00:00Z', 'še ena: Š\n'))])); const r = F.readDay(m.toString('utf8'));
+    ok(said.every((s) => r.get(s.at) === s.doc) && r.size === said.length + 1, '★ and after a merge', r.size);
+  }
   writeFileSync(file, all);
   const H = await import('../src/brain/handoff-days.js'); H.__resetHandoffDays();
   const rows = (await H.handoffDays('d', P, {})).rows; bad = [];

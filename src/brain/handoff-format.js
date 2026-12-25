@@ -55,8 +55,11 @@ export function daySave(savedAt, doc) {
 
 /** The text before the first save, then one block per save: { pre, blocks: [{ at (ms), raw }] }. `raw` holds the separator. */
 export function splitDay(text) {
-  const pre = []; const blocks = []; let cur = null;
-  for (const raw of String(text || '').match(/[^\n]*\n|[^\n]+$/g) || []) {
+  const all = String(text || '');
+  // An editor's mark at the file's start (also as its three bytes, sync-records.js) is no part of the first line.
+  const mark = (/^(?:\ufeff|\u00ef\u00bb\u00bf)/.exec(all) || [''])[0];
+  const pre = mark ? [mark] : []; const blocks = []; let cur = null;
+  for (const raw of all.slice(mark.length).match(/[^\n]*\n|[^\n]+$/g) || []) {
     const m = SEPARATOR_RE.exec(raw.replace(/\n$/, ''));
     if (m) { cur = { at: Date.parse(m[1]), lines: [raw] }; blocks.push(cur); } else (cur ? cur.lines : pre).push(raw);
   }
