@@ -845,6 +845,8 @@ const LIVE_LOCAL = [
   'e2e-constellation-focus.mjs',
   // e2e-map-doors.mjs (v4.24.1): the Map button keeps its place in every conversation, and the doors to it on a domain, a Shared Brain and both Homes.
   'e2e-map-doors.mjs',
+  // e2e-map-menus.mjs (v4.24.1): every menu and button of the Map pressed, its effect read; no two parts lie on each other, split and large, down to 375 px, both themes.
+  'e2e-map-menus.mjs',
   // e2e-not-used.mjs (v4.24.1): "Not used in this project" pressed with a real pointer, Pro and Simple, 1440 to 375 px.
   'e2e-not-used.mjs',
   // e2e-constellation.mjs (Constellation package C, 2026-12-05): the Map beside Ask in a real browser, real pointer presses — split view folding the list, T2 badges↔Sources in every state, T4 settle to the final Sources, T14 a badge pressed at its coordinates opens the reader and Esc returns focus, full screen and Esc, Map remembered, Settings › Off. Uses package B's stage and A's routes when served, else stand-ins inside the harness only (CDP Fetch).
