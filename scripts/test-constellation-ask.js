@@ -675,7 +675,9 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok(/Connect two pages/.test(band0) && !!w.doc.getElementById('chat-map-connect'), 'the band offers "Connect two pages" on an answer');
   w.doc.getElementById('chat-map-connect').click();
   await flush();
-  const band1 = w.doc.querySelector('.chp-map-headhost').innerHTML;
+  // v4.24.1: Connect's switch and its two fields stand in Connect's own panel (they pushed the tool bar under the panel)
+  const band1 = w.doc.querySelector('.chp-map-panelhost').innerHTML;
+  ok(/aria-pressed="true"/.test(w.doc.getElementById('chat-map-connect').outerHTML) && !/chat-map-view|chat-map-from/.test(w.doc.querySelector('.chp-map-headhost').innerHTML), 'the head keeps its height: its button is pressed, the switch and the fields are not in it');
   ok(w.ctl.view === 'connect' && /data-kit-segmented="chat-map-view"/.test(band1) && /The answer’s pages/.test(words(band1)), '★ Connect: the switch "The answer\'s pages · Connect two pages"');
   ok(/id="chat-map-from"/.test(band1) && /id="chat-map-to"/.test(band1) && /role="combobox"/.test(band1), '★ two page pickers — the kit\'s listbox (combobox triggers)');
   ok(/ENIAC/.test(words(band1)), 'the path starts at the answer\'s first page');
@@ -1101,8 +1103,9 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     const H = P.mapHeadHtml(base);
     const btn = (html, id) => { const m = new RegExp('<button[^>]*id="' + id + '"[^>]*>[\\s\\S]*?</button>').exec(html); return m ? m[0] : ''; };
     const c = btn(H, 'chat-map-connect'); const k = btn(H, 'chat-map-clear');
-    ok(c && k && !/<svg/.test(c) && !/<svg/.test(k), '★ MAP-13: "Connect two pages" and "Clear the map" are TEXT buttons — no icon', { c: c.slice(0, 120), k: k.slice(0, 120) });
-    ok(/>\s*<span>Connect two pages<\/span>/.test(c) && /<span>Clear the map<\/span>/.test(k), 'MAP-13: the owner\'s words are kept');
+    // v4.24.1 (the drawing the owner approved 2026-12-24): quiet buttons without a frame, Connect with the link sign before its words
+    ok(c && k && /data-kit-btn="quiet"/.test(c) && /data-kit-btn="quiet"/.test(k) && /data-icon="link"/.test(c) && !/<svg/.test(k), '★ MAP-13: "Connect two pages" and "Clear the map" are text buttons, quiet', { c: c.slice(0, 120), k: k.slice(0, 120) });
+    ok(/<span>Connect two pages<\/span>/.test(c) && /<span>Clear the map<\/span>/.test(k), 'MAP-13: the owner\'s words are kept');
     ok(new RegExp('title="' + MM.MAP_WORDS.connectTip + '"').test(c) && new RegExp('aria-description="' + MM.MAP_WORDS.connectTip + '"').test(c)
       && new RegExp('title="' + MM.MAP_WORDS.clearTip + '"').test(k) && new RegExp('aria-description="' + MM.MAP_WORDS.clearTip + '"').test(k),
       '★ MAP-13: each carries its tooltip as title (the pointer) AND aria-description (the keyboard, a title does not show on focus)');

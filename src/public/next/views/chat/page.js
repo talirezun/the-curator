@@ -179,13 +179,14 @@ export function mapButtonHtml(o) {
  * off/unknown ○, never amber) with its ⓘ, and the buttons — Keep ▾ (CN-26,
  * its menu under it), Connect two notes, Clear the map, Full screen (or Leave
  * full screen · Esc), Close. The old chips moved into the stage's Layers panel
- * (CN-25.1). In Connect the switch "The answer's pages · Connect two notes"
- * and the two page pickers (the kit's listbox, `pickersHtml`) take the head
- * line's place (c4).
+ * (CN-25.1). v4.24.1: the question the map's answer answers is the title and,
+ * from two answers on, the list of them; Connect's switch and its two page
+ * pickers stand in Connect's own panel (mapConnectPanelHtml), so the band keeps
+ * its height and never pushes the tool bar under a panel.
  *   o = { view: 'answer'|'connect', streaming, hasAnswer, read, quoted,
  *         domainName, dotClass, tier, tierReason, mode, full, fullScreen,
  *         tipOpen, selectedSaid, stateSaid, selHeadline, keep, keepOpen,
- *         keepMenuHtml (TRUSTED), pickersHtml }
+ *         keepMenuHtml (TRUSTED), question, historyHtml (TRUSTED: the title as the list of answers), latestHtml (TRUSTED) }
  * Every word is shared/constellation/model.js's (or keep-model.js's). Nothing
  * in the band is behind a mode.
  */
@@ -229,43 +230,32 @@ export function mapHeadHtml(o) {
         button({ kind: 'secondary', size: 'sm', icon: 'gear', label: ex.action, id: 'chat-map-open-settings' }) +
       '</div>'
     : '';
-  const sw = connect
-    ? '<div class="chp-map-connect-bar">' +
-        segmented({ id: 'chat-map-view', label: W.CONNECT.switchLabel, active: 'connect',
-          items: [{ id: 'answer', label: W.CONNECT.answerPages }, { id: 'connect', label: W.CONNECT.connect }] }) +
-        (x.pickersHtml || '') +
-      '</div>'
-    : '';
-  // Amendment 6: every control on the band is the kit's; Keep left the band
-  // (Save ▾ in Ask's head is the one door, ASK-2); "Leave full screen" carries
-  // its key as a key hint.
-  // Amendment 7 (MAP-13): the owner's words "Connect two notes" and "Clear the map"
-  // are TEXT buttons (no icon) with a tooltip — `title` for the pointer,
-  // `aria-description` for everyone (a title does not show on keyboard focus);
-  // a divider; Full screen and Close are icon buttons. No primary.
-  const textBtn = (id, label, tip) => button({ kind: 'secondary', size: 'sm', label, id, attrs: { 'aria-description': tip } }).replace(/^<(\w+) /, '<$1 title="' + escapeHtml(tip) + '" ');
-  const leave = button({ kind: 'secondary', size: 'sm', label: String(MAP_WORDS.leaveFull).replace(/\s*·\s*Esc$/, ''), id: 'chat-map-full', attrs: { 'aria-keyshortcuts': 'Escape' } })
+  // Amendment 6: every control on the band is the kit's; Keep left the band (Save ▾ in Ask's head is the one door, ASK-2);
+  // "Leave full screen" carries its key as a key hint. v4.24.1: they are quiet buttons (no frame over the moving map),
+  // "Connect two pages" is pressed while its panel is there; hover words as before (title and aria-description). No primary.
+  const connectBtn = button({ kind: 'quiet', size: 'sm', icon: 'link', label: MAP_WORDS.connect, title: MAP_WORDS.connectTip, id: 'chat-map-connect', attrs: { 'aria-pressed': connect ? 'true' : 'false' } });
+  const clearBtn = button({ kind: 'quiet', size: 'sm', label: MAP_WORDS.clearMap, title: MAP_WORDS.clearTip, id: 'chat-map-clear' });
+  const leave = button({ kind: 'quiet', size: 'sm', label: String(MAP_WORDS.leaveFull).replace(/\s*·\s*Esc$/, ''), id: 'chat-map-full', attrs: { 'aria-keyshortcuts': 'Escape' } })
     .replace(/<\/button>$/, '<kbd class="chp-kbd" aria-hidden="true">Esc</kbd></button>');
-  const fullIcon = iconButton({ icon: 'ext', size: 'sm', label: MAP_WORDS.fullScreen }).replace(/^<(\w+) /, '<$1 id="chat-map-full" ');
-  // The band is three rows (ASK, map chrome): the kicker and headline with the
-  // buttons, then the question picker; the stage's tool bar is the third.
+  const fullIcon = iconButton({ icon: 'full', size: 'sm', label: MAP_WORDS.fullScreen, id: 'chat-map-full' });
+  // The question is the title (v4.24.1), and from two answers on it opens the list of them; the line under it says what the map shows
+  const title = x.historyHtml ? '<div class="chp-map-history-bar">' + x.historyHtml + '</div>'
+    : x.question ? '<p class="chp-map-q" title="' + escapeHtml(x.question) + '">' + escapeHtml(x.question) + '</p>' : '';
   return '<header class="chp-map-head">' +
       '<div class="chp-map-band-top">' +
         '<div class="chp-map-titles">' +
-          '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
-          (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
+          '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' + title +
+          '<p class="chp-map-line' + (title ? ' is-under' : '') + '"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + (x.latestHtml ? '<span class="chp-map-latest"><span aria-hidden="true">· </span>' + x.latestHtml + '</span>' : '') + '</p>' +
           arranging + tier +
         '</div>' +
         '<div class="chp-map-acts">' +
-          (connect ? '' : textBtn('chat-map-connect', MAP_WORDS.connect, MAP_WORDS.connectTip)) +
-          (x.nothingShown === true ? '' : textBtn('chat-map-clear', MAP_WORDS.clearMap, MAP_WORDS.clearTip)) +
+          connectBtn + (x.nothingShown === true ? '' : clearBtn) +
           '<span class="chp-map-sep" aria-hidden="true"></span>' +
           // Opened from another page (shared/map-door.js): one way back, by its name; on a narrow window it is the only way out
           (x.full ? (x.backTo && x.narrow ? '' : leave) : fullIcon) +
-          (x.backTo ? button({ kind: 'secondary', size: 'sm', label: x.backTo, id: 'chat-map-close' }) : x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, attrs: { 'data-map-close': '' } }).replace('<button ', '<button id="chat-map-close" ')) +
+          (x.backTo ? button({ kind: 'secondary', size: 'sm', label: x.backTo, id: 'chat-map-close' }) : x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, id: 'chat-map-close', attrs: { 'data-map-close': '' } })) +
         '</div>' +
       '</div>' +
-      (x.historyHtml ? '<div class="chp-map-history-bar">' + x.historyHtml + '</div>' : '') +
     '</header>';
 }
 
@@ -278,15 +268,20 @@ export function mapHeadHtml(o) {
  * ordinary Ask; `askHtml` is the kit's paid button, built by the caller).
  *   o = { state: 'pick'|'same'|'working'|'found'|'none'|'not-ready'|'failed',
  *         steps: [{ title, domainLabel, kind, dotClass, bridge }], domains,
- *         askHtml }
+ *         pickersHtml (TRUSTED: From and To), hasAnswer, askHtml }
  * Every state says something in words.
  */
 export function mapConnectPanelHtml(o) {
   const x = o || {};
   const C = W.CONNECT;
+  // v4.24.1: ONE panel under the bar: what the map shows (the switch, and × back to the answer), the two pages, the way
+  const top = '<div class="chp-map-ch">' + segmented({ id: 'chat-map-view', label: C.switchLabel, active: 'connect', plate: true,
+      items: [{ id: 'answer', label: C.answerPages }, { id: 'connect', label: C.connect }] }) +
+      iconButton({ icon: 'x', size: 'sm', label: x.hasAnswer === false ? C.close : C.back, id: 'chat-map-connect-close' }) + '</div>' +
+    (x.pickersHtml ? '<div class="chp-map-fields">' + x.pickersHtml + '</div>' : '');
+  const open = '<aside class="chp-map-panel chp-map-connect" aria-label="' + escapeHtml(C.panelKicker) + '">' + top;
   const head = '<p class="chp-map-kicker">' + escapeHtml(C.panelKicker) + '</p>';
-  const say = (t) => '<aside class="chp-map-panel chp-map-connect" aria-label="' + escapeHtml(C.panelKicker) + '">' + head +
-    '<p class="chp-map-connect-say" data-never-pro>' + escapeHtml(t) + '</p></aside>';
+  const say = (t) => open + head + '<p class="chp-map-connect-say" data-never-pro>' + escapeHtml(t) + '</p></aside>';
   if (x.state === 'pick' || !x.state) return say(C.pickBoth);
   if (x.state === 'same') return say(C.same);
   if (x.state === 'working') return say(C.working);
@@ -304,9 +299,9 @@ export function mapConnectPanelHtml(o) {
         escapeHtml(W.badgeName(i + 1, s.title, { step: true }) + ', ' + W.stepMeta(s.domainLabel, s.kind)) + '">' +
       '<span class="chp-map-step-n ' + escapeHtml(s.dotClass || '') + '" aria-hidden="true">' + (i + 1) + '</span>' +
       '<span class="chp-map-step-text"><span class="chp-map-step-title">' + escapeHtml(s.title) + '</span>' +
-      '<span class="chp-map-step-meta"><span>' + escapeHtml(String(s.domainLabel || '')) + '</span>' + pageKindTag(s.kind) + '</span></span></button></li>';
+      '<span class="chp-map-step-meta">' + escapeHtml(String(s.domainLabel || '')) + '</span></span>' + pageKindTag(s.kind) + '</button></li>';
   });
-  return '<aside class="chp-map-panel chp-map-connect" aria-label="' + escapeHtml(C.panelKicker) + '">' + head +
+  return open + head +
     '<p class="chp-map-connect-hl" data-never-pro>' + escapeHtml(hl) + '</p>' +
     '<ol class="chp-map-steps">' + list + '</ol>' +
     // the kit's ⓘ (pre-release consistency pass: it was a hand-built ⓘ whose panel pushed the list down)
