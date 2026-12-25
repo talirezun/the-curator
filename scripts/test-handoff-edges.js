@@ -8,7 +8,7 @@
  *   §4 a join of a former project name that was cut off, and a save since: both texts arrive
  *   §5 Slovenian, Cyrillic, Japanese, emoji: the same letters after every path that reads, cuts or joins a day file
  */
-import { mkdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { removeOnExit } from './test-helpers/own-temp.cjs';
@@ -20,6 +20,7 @@ mkdirSync(path.join(TMP, 'data'), { recursive: true });
 const F = await import('../src/brain/handoff-format.js');
 const K = await import('../src/brain/handoff-files.js');
 const R = await import('../src/brain/sync-records.js');
+const { isMachineLocal } = await import('../src/brain/sync-safety.js');
 const cfg = await import('../src/brain/config.js');
 const WS = await import('../src/brain/working-state.js');
 const N = await import('../src/brain/project-names.js');
@@ -85,6 +86,13 @@ console.log('\n§2 once');
   await K.releaseDays(gd, root, held); ok(texts(at(n)).join() === 'one,two' && !existsSync(at(o)), '★ a save during a merge that moves the file goes where the file went', [texts(at(n)), existsSync(at(o))]);
   start(); held = await K.holdDays(gd, root, [{ file: o, to: null }]); late(); rmSync(at(o)); writeFileSync(at(o), TITLE + S(1, 'one') + S(2, 'a word ****'));
   await K.releaseDays(gd, root, held); ok(texts(at(o)).join() === 'one,a word ****', '★ one that is there in other words is not added again', texts(at(o)));
+  // Windows, the knowledge folder on another disk than the app's data: the second name stands beside the file. Also after a crash.
+  for (const crash of [false, true]) for (const moved of [false, true]) {
+    K.__setHandoffFilesForTest({ platform: 'win32', noLinks: 'far' }); start(); held = await K.holdDays(gd, root, [{ file: o, to: moved ? n : null }]); late();
+    const beside = readdirSync(path.dirname(at(o))).filter((x) => x !== NAME); rmSync(at(o)); writeFileSync(at(moved ? n : o), TITLE + S(1, 'one'));
+    await K.releaseDays(gd, root, crash ? null : held); K.__setHandoffFilesForTest();
+    ok(beside.length === 1 && isMachineLocal(beside[0]) && texts(at(moved ? n : o)).join() === 'one,two' && readdirSync(path.dirname(at(moved ? n : o))).join() === NAME && existsSync(path.dirname(path.dirname(at(o)))) === !moved && !existsSync(path.join(gd, 'curator-held')), `★ two disks on Windows${moved ? ', the project renamed' : ''}${crash ? ', the app stopped in it' : ''}: the save is in the file, nothing is left beside it`, [beside, texts(at(moved ? n : o))]);
+  }
   start(); writeFileSync(path.join(TMP, 'no-folder'), ''); held = await K.holdDays(path.join(TMP, 'no-folder'), root, [{ file: o, to: null }, { file: 'd/state/x/handoffs/' + NAME, to: null }]).catch((e) => e); late();
   ok(Array.isArray(held) && await K.releaseDays(path.join(TMP, 'no-folder'), root, held).then(() => true, () => false) && texts(at(o)).join() === 'one,two' && !existsSync(path.join(gd, 'curator-held')), 'nothing of it can stop a Backup, and nothing is left behind');
 }

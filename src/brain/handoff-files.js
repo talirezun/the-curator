@@ -8,7 +8,7 @@
  */
 import path from 'node:path';
 import { constants as C, realpathSync } from 'node:fs';
-import { open, lstat, stat, mkdir, link, rename, unlink, rm, writeFile, readFile, readdir } from 'node:fs/promises';
+import { open, lstat, stat, mkdir, link, rename, unlink, rm, rmdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { dayTitle, daySave, savesOfDay, splitDay, dayFileOf, TITLE_RE, HANDOFFS_DIRNAME } from './handoff-format.js';
 
@@ -22,8 +22,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Test seams only.
 let _platform = process.platform;
 let _hook = null;   // async (step, file) => void, called between the steps
-let _noLinks = false; // as on a disk without links, or another disk
-export function __setHandoffFilesForTest({ platform, hook, noLinks } = {}) { _platform = platform || process.platform; _hook = hook || null; _noLinks = noLinks === true; }
+let _noLinks = false; // true: as on a disk without links; 'far': only from another disk
+export function __setHandoffFilesForTest({ platform, hook, noLinks } = {}) { _platform = platform || process.platform; _hook = hook || null; _noLinks = noLinks || false; }
 const at = async (step, file) => { if (_hook) await _hook(step, file); };
 
 /** On Windows a file another program holds open answers with a lock for a moment. */
@@ -179,21 +179,28 @@ export async function rewriteDay(file, compute) {
       await at('computed', file);
       if (had !== null && !(await onlyGrew(file, fh, had))) continue;
       if (next !== null) {
-        const tmp = path.join(path.dirname(file), `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`);
+        const [tmp, aside] = [0, 1].map(() => path.join(path.dirname(file), `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`));
         await mkdir(path.dirname(file), { recursive: true });
         try {
           await writeFile(tmp, next, { flag: 'wx' });
           // Not there a moment ago: a save that has made it meanwhile is not overwritten, its text is read again.
           if (had === null) { try { await link(tmp, file); } catch (err) { if (err.code === 'EEXIST') continue; await writeFile(file, next, { flag: 'wx' }); } } else {
             try { await rename(tmp, file); } catch (err) {
-              // Windows does not exchange a file that is open: then without looking back into the old one.
+              // Windows does not exchange a file that is open, not even by us: a second name keeps the old one readable.
+              // Looked at again before every try: while we waited, an agent may have added its save and found the file in its place.
               if (_platform !== 'win32' || !LOCKED.has(err.code)) throw err;
               await fh.close(); fh = null;
-              if ((await stat(file)).size !== had.length) continue;
-              await patient(() => rename(tmp, file));
+              await link(file, aside).catch(() => {});   // a disk without links: only the look before each try
+              let same = true;
+              await patient(async () => {
+                same = await readFile(file).then((b) => b.equals(had), (e) => { if (e.code === 'ENOENT') return false; throw e; });
+                if (same) await rename(tmp, file);
+              });
+              if (!same) continue;
+              fh = await open(aside, C.O_RDONLY).catch(() => null);
             }
           }
-        } finally { await unlink(tmp).catch(() => {}); }
+        } finally { for (const f of [tmp, aside]) await unlink(f).catch(() => {}); }
       } else await patient(() => unlink(file));
       await at('exchanged', file);
       if (fh && had) {
@@ -227,7 +234,7 @@ const HELD_LIST = 'list.json';
 const said = (what, err) => console.error(`[handoff-files] ${what}:`, String((err && (err.keep || err.code || err.message)) || err).slice(0, 200));
 
 async function heldList(dir) {
-  try { const l = JSON.parse(await readFile(path.join(dir, HELD_LIST), 'utf8')); return Array.isArray(l) ? l.filter((e) => e && dayFileOf(e.file) && /^[0-9a-f]{16}$/.test(e.held) && Number.isFinite(e.size)) : []; } catch { return []; }
+  try { const l = JSON.parse(await readFile(path.join(dir, HELD_LIST), 'utf8')); return Array.isArray(l) ? l.filter((e) => e && dayFileOf(e.file) && /^[0-9a-f]{16}$/.test(e.held) && Number.isFinite(e.size) && (!e.beside || HALF_RE.test(e.beside))) : []; } catch { return []; }
 }
 /** Hold the day files `files` = [{ file, to }] (`file` under `root`; `to`: where the merge moves it, or null). → for releaseDays. */
 export async function holdDays(gitDir, root, files) {
@@ -242,8 +249,13 @@ export async function holdDays(gitDir, root, files) {
         await mkdir(dir, { recursive: true }); await link(abs, path.join(dir, e.held)); list.push(e);
       } catch (err) {
         // The knowledge folder on another disk, or one without links: the open file instead (it does not outlive a crash).
-        // Not on Windows, where an open file can stop git from exchanging it.
-        if (_platform === 'win32') throw err;
+        // Not on Windows, where an open file can stop git from exchanging it: there the second name stands beside the file,
+        // under a half-written copy's name, which Backup never sends. A disk without links: not held.
+        if (_platform === 'win32') {
+          if (_noLinks === true) throw err;
+          e.beside = `.tmp-${process.pid}-${Date.now()}-${e.held.slice(0, 8)}`;
+          await link(abs, path.join(path.dirname(abs), e.beside)); list.push(e); continue;
+        }
         open_.push({ ...e, fh: await open(abs, C.O_RDONLY | (C.O_NOFOLLOW || 0)) });
       }
     } catch (err) { if (err.code !== 'ENOENT') said('a day file could not be held during the merge', err); }
@@ -256,9 +268,14 @@ export async function releaseDays(gitDir, root, held = null) {
   const dir = path.join(gitDir, HELD_DIRNAME); const left = [];
   for (const e of held || await heldList(dir)) {
     try {
-      const at = path.join(dir, e.held);
+      const at = e.beside ? path.join(root, path.dirname(e.file), e.beside) : path.join(dir, e.held);
       const old = e.fh ? await e.fh.stat({ bigint: true }) : await stat(at, { bigint: true });
       if (Number(old.size) > e.size) await addSince(root, e, old, e.fh ? await e.fh.readFile() : await readFile(at));
+      if (e.beside) {
+        await unlink(at);
+        // Git could not take a renamed project's old folder away while this stood in it: gone when empty.
+        try { await rmdir(path.dirname(at)); await rmdir(path.dirname(path.dirname(at))); } catch { /* not empty */ }
+      }
     } catch (err) {
       if (err.code !== 'ENOENT') { said('a save made during the merge could not be added yet', err); if (!e.fh) left.push(e); }
     } finally { if (e.fh) await e.fh.close().catch(() => {}); }

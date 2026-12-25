@@ -162,6 +162,8 @@ jobs:
         run: node scripts/ci-win-handoffs.mjs
       - name: Windows app, kept handoffs, Backup between two computers
         if: ${{ !cancelled() }}
+        env:
+          TEMP: ${{ runner.temp }}
         run: node scripts/test-handoff-merge.js
       # The bundled git, for real: the pinned MinGit (re-checked against its
       # size and SHA-256 even when it comes from the cache) laid out where an
