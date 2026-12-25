@@ -110,7 +110,7 @@ try {
     await until('the project', () => /exhibit-site/.test((document.querySelector('.prj-page h1') || {}).textContent || '') && !!document.querySelector('#prj-history-open'), null, 30000);
     await delay(600);
   };
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__asked = []; const f0 = window.fetch; window.fetch = function (u) { window.__asked.push(String((u && u.url) || u)); return f0.apply(this, arguments); };' });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__asked = []; const f0 = window.fetch; window.fetch = function (u) { const w = String((u && u.url) || u); window.__asked.push(w); const s = window.__slow; return s && w.includes(s[0]) ? new Promise((r) => setTimeout(r, s[1])).then(() => f0.apply(this, arguments)) : f0.apply(this, arguments); };' });
 
   await page.setViewport(1440, 900, 1);
   await openProject(true);
@@ -205,6 +205,51 @@ try {
   await shot('day-simple-light');
   await key('Escape'); await closed();
   step('and the focus is back on All handoffs', (await focusId()) === 'prj-history-open', await focusId());
+
+  // What comes late, or while something changes, never undoes a press (v4.24.1, second reader).
+  const title = () => page.evaluate(() => document.querySelector('.hd-title').textContent);
+  const slow = (v) => page.evaluate((x) => { window.__slow = x; }, v);
+  const other = '.hd-day[data-hd-day]:not(.is-current)';
+  const find = async (t) => { await key('/'); await page.evaluate(() => { document.getElementById('hd-q').select(); }); await typeIn(t); };
+  await press('#prj-history-open'); await row();
+  await find('Part'); await until('found', () => !!document.querySelector('.hd-count'));
+  await press(other); await until('the day', () => !document.querySelector('.hd-count')); await delay(200);
+  await key('Escape'); await delay(400);
+  step('★ after a search and a day, one Esc closes', (await seen()) === null);
+  if (await seen()) { await key('Escape'); await closed(); }
+  await press('#prj-history-open'); await row();
+  await slow(['handoff-search', 900]); await find('Part'); await delay(450);
+  await press(other); await delay(1300); await slow(null);
+  step('★ a search that answers after a day was pressed does not come back', await page.evaluate(() => !document.querySelector('.hd-count')));
+  await key('Escape'); await delay(400); if (await seen()) { await key('Escape'); } await closed();
+  await press('#prj-history-open'); await row(); await delay(200);
+  const was = await title();
+  await slow(['handoff-days', 500]); await press('#hd-back'); await delay(100);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('curator:changed', { detail: {} }))); await delay(1400); await slow(null);
+  step('★ something changed while a day was being read: the day that was pressed opens', (await title()) !== was, await title());
+  { const id = await page.evaluate((x) => { const l = [...document.querySelectorAll(x)]; const b = l[l.length - 2]; b.focus(); b.click(); return b.getAttribute('data-hd-day'); }, other); await until('that day', (d) => (document.querySelector('.hd-day.is-current') || { getAttribute() {} }).getAttribute('data-hd-day') === d, id); await delay(100);
+    step('★ a day pressed keeps the focus', (await page.evaluate(() => document.activeElement.getAttribute('data-hd-day'))) === id, await focusId()); }
+  await key('Escape'); await closed();
+  await page.setViewport(700, 740, 1); await delay(250);
+  await press('#prj-history-open'); await row(); await delay(200);
+  { const o = await page.evaluate(() => { const b = document.querySelector('.hd-days'); const max = b.scrollWidth - b.clientWidth; b.scrollLeft = 0; return max; });
+    await key('ArrowDown'); await delay(200);
+    step('★ the days one scrolled to stay when another handoff is chosen', o > 40 && (await page.evaluate(() => document.querySelector('.hd-days').scrollLeft)) === 0, o); }
+  await key('Escape'); await closed();
+  await page.setViewport(1440, 420, 1); await delay(250);
+  await press('#prj-history-open'); await row(); await press('#hd-latest').catch(() => null); await until('the latest', () => !!document.querySelector('#hd-continue'));
+  await key('ArrowDown'); await key('ArrowUp'); await key('ArrowDown'); await delay(150);
+  writePair(domains, { domain: D, project: P, scope: 'codex', machine: HERE, saves: [3, 2, 1].map((b) => ({ at: noon(b) + 5 * HOUR, headline: 'Codex checked the page of day ' + b, body: 'Checked ' + b })).concat({ at: Date.now() - 1000, headline: 'Codex saved again', body: 'Again. '.repeat(400) }) });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await until('the new save', () => /45 handoffs/.test(document.querySelector('.hd-foot').textContent));
+  await key('ArrowUp'); await until('its text', () => !!document.querySelector('.hd-who'));
+  step('★ a newer handoff came: the one read before is no more “the latest”', await page.evaluate(() => !document.querySelector('#hd-continue') && !/the latest/.test(document.querySelector('.hd-who').textContent)), (await seen()).text.slice(0, 200));
+  await press('#hd-latest'); await until('the latest', () => !!document.querySelector('#hd-continue')); await delay(100);
+  await page.evaluate(() => { document.querySelector('.hd-text').scrollTop = 60; });
+  mine.push({ at: Date.now() - 500, headline: 'One more', body: 'x' }); writePair(domains, { domain: D, project: P, scope: 'claude-code', machine: HERE, saves: mine });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await until('the new save', () => /46 handoffs/.test(document.querySelector('.hd-foot').textContent)); await until('its text again', () => !!document.querySelector('.hd-who') && !document.querySelector('#hd-continue')); await delay(100);
+  // The line over the text changes its height, and the browser keeps the words in place: a few pixels, never the top.
+  step('★ …and the text one is reading stays where it is', Math.abs((await page.evaluate(() => document.querySelector('.hd-text').scrollTop)) - 60) <= 15, await page.evaluate(() => document.querySelector('.hd-text').scrollTop));
+  await key('Escape'); await closed();
   step('no error on the server', !/Error|error:/.test(log), log.slice(-400));
 } catch (e) { step('the run', false, e.stack || String(e)); console.log(log.slice(-600)); } finally {
   try { if (conn) conn.close(); } catch { /* gone */ }

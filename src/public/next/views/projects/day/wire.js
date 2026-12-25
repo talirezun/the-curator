@@ -39,15 +39,15 @@ function paint(s) {
   box.innerHTML = view(s);
   const text = was.querySelector('#hd-text'); const shown = text && text.getAttribute('data-shown');
   patchInPlace(was, box.firstElementChild);
-  keepDayInSight(was);
+  keepDayInSight(s, was);
   // Another handoff starts at its first line; the same one, read again, stays where it is.
   if (text) { if (shown !== s.sel + s.whole) text.scrollTop = 0; text.setAttribute('data-shown', s.sel + s.whole); if (s.q) markText(text.querySelector('.hd-body'), s.q); }
 }
 /** Where the days are wider than their place, the chosen one is moved into sight when it, or the choice of days, changed. */
-function keepDayInSight(h) {
+function keepDayInSight(s, h) {
   const box = h.querySelector('.hd-days'); const on = box && box.querySelector('.hd-day.is-current'); if (!on) return;
-  const k = on.getAttribute('data-hd-day') + box.childElementCount; if (box.getAttribute('data-at') === k) return;
-  box.setAttribute('data-at', k);
+  const k = on.getAttribute('data-hd-day') + box.childElementCount; if (s.inSight === k) return;   // kept here: a patch takes an attribute of ours away
+  s.inSight = k;
   const a = box.getBoundingClientRect(); const b = on.getBoundingClientRect();
   if (b.left < a.left + 20 || b.right > a.right - 20) box.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
 }
@@ -72,9 +72,9 @@ function focusRow(s) {
   if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); }
 }
 
-async function readText(s) {
+async function readText(s, again) {
   const r = rowsOf(s).find((x) => keyOf(x) === s.sel) || s.row; const k = s.sel;
-  if (!r || s.texts.has(k)) return;
+  if (!r || (s.texts.has(k) && !again)) return;
   if (r.plan !== null) { s.texts.set(k, { row: r, text: null, next: null }); paint(s); return; }
   const got = await ask(url(s, 'handoff-text', { stream: r.stream, computer: r.machine, at: r.at }), 'The Curator could not read this handoff just now.');
   if (!live(s)) return;
@@ -98,21 +98,28 @@ async function dayOfFound(s) {
 }
 /** Read a day (none: the newest) and stand on a row of it. */
 async function goDay(s, day, want, { focus = true, quiet = false } = {}) {
-  const mine = ++s.seq;
+  const mine = ++s.seq; if (!quiet) s.going = mine;
   const d = await ask(url(s, 'handoff-days', day ? { day } : {}), 'The Curator could not read the handoffs just now.');
   if (!live(s) || mine !== s.seq) return;
+  if (!quiet) s.going = 0;
   if (d.error) { if (!quiet || !s.data) s.error = d.error; paint(s); return; }
   s.error = null; s.data = d;
   if (quiet) {
     // Read again: what is chosen stays chosen while it is there; a text that went or came is asked for anew.
     const now = d.rows.find((r) => keyOf(r) === s.sel);
-    if (!s.q) { if (!now) { choose(s, pickRow(d.rows), { focus: false }); return; } if (s.row && (now.from !== s.row.from || now.latest !== s.row.latest)) s.texts.delete(s.sel); s.row = now; }
+    for (const k of [...s.texts.keys()]) if (k !== s.sel) s.texts.delete(k);   // the others are asked for when one comes to them
+    if (!s.q) {
+      if (!now) { choose(s, pickRow(d.rows), { focus: false }); return; }
+      const moved = s.row && (now.from !== s.row.from || now.latest !== s.row.latest); s.row = now;
+      if (moved) { readText(s, true); return; }   // drawn when its text is here: until then what one reads stays
+    }
     paint(s); readText(s); return;
   }
   choose(s, pickRow(d.rows, want), { focus });
   if (!d.rows.length) paint(s);
+  if (s.again) { s.again = false; look(); }
 }
-function clearSearch(s) { s.q = ''; s.found = null; const q = document.getElementById('hd-q'); if (q) q.value = ''; clearTimeout(s.wait); s.asked = ''; }
+function clearSearch(s) { s.q = ''; s.typed = ''; s.found = null; const q = document.getElementById('hd-q'); if (q) q.value = ''; clearTimeout(s.wait); s.asked = ''; }
 async function find(s) {
   const q = s.typed;
   const got = await ask(url(s, 'handoff-search', { q }), 'The Curator could not search just now.');
@@ -182,7 +189,7 @@ function key(e) {
   if (el && el !== document.body && !h.contains(el) && !(root() && root().contains(el))) return;
   if (el && !field && /^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
   const stop = () => { e.preventDefault(); e.stopPropagation(); };
-  if (e.key === 'Escape' && (s.q || s.typed)) { stop(); clearSearch(s); s.typed = ''; goDay(s, s.row ? localDay(s.row.at) : undefined, s.row); return; }
+  if (e.key === 'Escape' && (s.q || s.typed)) { stop(); clearSearch(s); goDay(s, s.row ? localDay(s.row.at) : undefined, s.row); return; }
   if (e.key === '/' && !field) { stop(); document.getElementById('hd-q').focus(); return; }
   // The text scrolls by its own keys once it has the focus; the choice of days has its own arrows.
   if (el && (el.id === 'hd-text' || (el.closest && el.closest('[role="radiogroup"]')))) return;
@@ -200,7 +207,7 @@ function typed(e) {
   if (s.typed.length < 2) { if (s.q) { s.q = ''; s.found = null; goDay(s, s.row ? localDay(s.row.at) : undefined, s.row, { focus: false }); } return; }
   s.wait = setTimeout(() => find(s), FIND_MS);
 }
-function look() { const s = S; if (s && live(s) && !isHidden() && s.data) goDay(s, s.data.day, null, { focus: false, quiet: true }); }
+function look() { const s = S; if (s && live(s) && !isHidden() && s.data) { if (s.going === s.seq) s.again = true; else goDay(s, s.data.day, null, { focus: false, quiet: true }); } }
 function bind() {
   if (bound) return;
   bound = true;
