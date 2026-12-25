@@ -115,14 +115,14 @@ try {
   await goto('domains', '#dm-map-btn'); await shot('domain');
   const dom = await ev(() => document.getElementById('dm-map-btn').getAttribute('data-open-map')); const title = await ev(() => document.querySelector('.kit-op-title').textContent.trim());
   await press('#dm-map-btn'); await big(); await delay(1500);
-  step('★ a domain: its own map, and back to it', (await head()).line.includes(title), { dom, title, h: await head() });
+  step('★ a domain: its own map, and back to it', (await head()).line.includes(title) && (await head()).back === 'Back to ' + title, { dom, title, h: await head() });
   await press('#chat-map-close'); await until('the domain again', (d) => (document.getElementById('dm-map-btn') || { getAttribute() {} }).getAttribute('data-open-map') === d, dom);
 
   await goto('shared', '[id^="tb-open-"]');
   await press('[id^="tb-open-"][id$="' + CIRCLE + '"]'); await until('the Shared Brain', () => !!document.getElementById('tb-map')); await delay(600); await shot('shared-brain');
   step('★ a Shared Brain: the door leads to its read-only copy here', (await ev(() => document.getElementById('tb-map').getAttribute('data-open-map'))) === MIRROR);
   await press('#tb-map'); await big(); await delay(1500);
-  step('★ the map of the copy, large', /Cellar Circle/i.test((await head()).line) && (await head()).back === 'Back to Team’s brain', await head()); await shot('shared-map');
+  step('★ the map of the copy, large', /Cellar Circle/i.test((await head()).line) && (await head()).back === 'Back to Cellar Circle', await head()); await shot('shared-map');
   await press('#chat-map-close'); await until('the same Shared Brain again', () => !!document.getElementById('tb-map')); await delay(300);
   step('back on the same Shared Brain', await ev(() => /Cellar Circle/.test(document.querySelector('.kit-op-title').textContent)));
   await press('#tb-crumb-list').catch(() => {}); await until('the list', (id) => !!document.querySelector('[id^="tb-open-"][id$="' + id + '"]'), FRESH);
@@ -149,6 +149,20 @@ try {
     step(`★ ${w} px: the same place before, during and after the answer, and in the old conversation`, same(before, during) && same(before, after) && same(before, old), { before, during, after, old });
     step(`${w} px: Save stands beside it, on its row, and does not take its place`, !before.save && !!after.save && after.save.r <= after.l && Math.abs(after.save.t - after.t) <= 2, after);
     if (w === 375) step('★ 375 px: its sign alone, and the word is still its name', after.w < 60 && /Map/.test(after.text), after);
+  }
+
+  { // the word NEW on the Map button goes when the map was opened once: Save and the button stay where they are
+    await page.setViewport(1440, 900, 1);
+    await ev(() => localStorage.removeItem('curator-next-map-seen-v1'));
+    await ev(() => { document.querySelector('.rail-btn[data-view="home"]').click(); }); await delay(600);
+    await page.evaluate(async () => { const { navigate } = await import('/next/app.js'); navigate('chat'); }); await until('the word', () => !!document.querySelector('.chp-map-new')); await delay(900);
+    const was = await place(); await shot('ask-new');
+    const word = await ev(() => { const w = document.querySelector('.chp-map-new').getBoundingClientRect(); const b = document.querySelector('#chat-map-btn > span').getBoundingClientRect(); return { h: w.height, over: w.bottom > b.top && w.left < b.right }; });
+    await press('#chat-map-btn'); await until('the map', () => document.documentElement.hasAttribute('data-chat-map')); await delay(800);
+    await press('#chat-map-btn'); await until('no map, no word', () => !document.documentElement.hasAttribute('data-chat-map') && !document.querySelector('.chp-map-new')); await delay(800);
+    const now = await place(); await shot('ask-new-gone');
+    step('★ when NEW goes, neither Save nor the Map button moves', same(was, now) && !!was.save && was.save.l === now.save.l && was.save.t === now.save.t, { was, now });
+    step('the word covers nothing of the button’s name', word.h > 8 && !word.over, word);
   }
 
   console.log('\n§2 the open conversation is there again');
