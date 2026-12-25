@@ -3,14 +3,14 @@
  * current.md is written and before the journal line, by the MCP, the app and the CLI alike.
  *
  * A SAVE IS ONE APPEND, never read-change-write: several processes of one computer may save in the same moment. A
- * failure never fails the save; the caller writes `kept: false` and one note. Nothing here deletes or changes a file
- * that is there. Reachable from mcp/: never writes to stdout.
+ * failure never fails the save; the caller writes `kept: false` and one note. Nothing a save does deletes or changes a
+ * file that is there. Backup uses the second half: rewriteDay (its settle step), holdDays and releaseDays (git's own merge). Reachable from mcp/: never writes to stdout.
  */
 import path from 'node:path';
 import { constants as C, realpathSync } from 'node:fs';
-import { open, lstat, stat, mkdir, link, rename, unlink, writeFile, readFile, readdir } from 'node:fs/promises';
+import { open, lstat, stat, mkdir, link, rename, unlink, rm, writeFile, readFile, readdir } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { dayTitle, daySave, savesOfDay, splitDay, HANDOFFS_DIRNAME } from './handoff-format.js';
+import { dayTitle, daySave, savesOfDay, splitDay, dayFileOf, TITLE_RE, HANDOFFS_DIRNAME } from './handoff-format.js';
 
 /** A day file ends here (GitHub refuses a file over 100 MB, and with it the whole backup): then only headlines are kept. */
 export const MAX_DAY_BYTES = 8 * 1024 * 1024;
@@ -22,7 +22,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Test seams only.
 let _platform = process.platform;
 let _hook = null;   // async (step, file) => void, called between the steps
-export function __setHandoffFilesForTest({ platform, hook } = {}) { _platform = platform || process.platform; _hook = hook || null; }
+let _noLinks = false; // as on a disk without links, or another disk
+export function __setHandoffFilesForTest({ platform, hook, noLinks } = {}) { _platform = platform || process.platform; _hook = hook || null; _noLinks = noLinks === true; }
 const at = async (step, file) => { if (_hook) await _hook(step, file); };
 
 /** On Windows a file another program holds open answers with a lock for a moment. */
@@ -84,12 +85,12 @@ async function makeFile(file, title) {
 }
 
 /** Append `buf` in one write. → the identity of the file it went into. */
-async function append(file, buf) {
+async function append(file, buf, max = MAX_DAY_BYTES) {
   const fh = await open(file, C.O_WRONLY | C.O_APPEND | (C.O_NOFOLLOW || 0));
   try {
     const st = await fh.stat({ bigint: true });
     if (!st.isFile()) throw refuse('not-a-file');
-    if (Number(st.size) + buf.length > MAX_DAY_BYTES) throw refuse('too-large');
+    if (Number(st.size) + buf.length > max) throw refuse('too-large');
     const { bytesWritten } = await fh.write(buf, 0, buf.length, null);
     if (bytesWritten !== buf.length) throw refuse('disk-full');
     return st;
@@ -211,4 +212,77 @@ export async function rewriteDay(file, compute) {
     } finally { if (fh) await fh.close().catch(() => {}); }
   }
   return false;
+}
+
+// ── While git exchanges the files of a merge ─────────────────────────────
+//
+// Git looks whether a day file is unchanged, writes every file of the merge, and only then exchanges this one. A save in
+// between goes into the old file, its writer still finds that file in its place and says `kept: true`, and then the file
+// is gone. So Backup holds the old file by a second name (a link in the sync git folder: nothing is copied, nothing new
+// stands in the knowledge folder) and adds what arrived in it since to the file that stands there after the merge. A link
+// outlives a crash: the next press finishes it. No save ever waits for this, and nothing here fails a Backup.
+
+const HELD_DIRNAME = 'curator-held';
+const HELD_LIST = 'list.json';
+const said = (what, err) => console.error(`[handoff-files] ${what}:`, String((err && (err.keep || err.code || err.message)) || err).slice(0, 200));
+
+async function heldList(dir) {
+  try { const l = JSON.parse(await readFile(path.join(dir, HELD_LIST), 'utf8')); return Array.isArray(l) ? l.filter((e) => e && dayFileOf(e.file) && /^[0-9a-f]{16}$/.test(e.held) && Number.isFinite(e.size)) : []; } catch { return []; }
+}
+/** Hold the day files `files` = [{ file, to }] (`file` under `root`; `to`: where the merge moves it, or null). → for releaseDays. */
+export async function holdDays(gitDir, root, files) {
+  const dir = path.join(gitDir, HELD_DIRNAME); const list = await heldList(dir); const open_ = [];
+  for (const { file, to } of files) {
+    const abs = path.join(root, file);
+    try {
+      const st = await lstat(abs); if (!st.isFile()) continue;
+      const e = { file, to: to || null, size: st.size, held: randomBytes(8).toString('hex') };
+      try {
+        if (_noLinks) throw refuse('no-links');
+        await mkdir(dir, { recursive: true }); await link(abs, path.join(dir, e.held)); list.push(e);
+      } catch (err) {
+        // The knowledge folder on another disk, or one without links: the open file instead (it does not outlive a crash).
+        // Not on Windows, where an open file can stop git from exchanging it.
+        if (_platform === 'win32') throw err;
+        open_.push({ ...e, fh: await open(abs, C.O_RDONLY | (C.O_NOFOLLOW || 0)) });
+      }
+    } catch (err) { if (err.code !== 'ENOENT') said('a day file could not be held during the merge', err); }
+  }
+  if (list.length) await writeFile(path.join(dir, HELD_LIST), JSON.stringify(list)).catch((err) => said('the list of held day files could not be written', err));
+  return [...list, ...open_];
+}
+/** After the merge (or, without `held`, after a crash in one): what was saved into a held file since goes into the one that stands there now. */
+export async function releaseDays(gitDir, root, held = null) {
+  const dir = path.join(gitDir, HELD_DIRNAME); const left = [];
+  for (const e of held || await heldList(dir)) {
+    try {
+      const at = path.join(dir, e.held);
+      const old = e.fh ? await e.fh.stat({ bigint: true }) : await stat(at, { bigint: true });
+      if (Number(old.size) > e.size) await addSince(root, e, old, e.fh ? await e.fh.readFile() : await readFile(at));
+    } catch (err) {
+      if (err.code !== 'ENOENT') { said('a save made during the merge could not be added yet', err); if (!e.fh) left.push(e); }
+    } finally { if (e.fh) await e.fh.close().catch(() => {}); }
+  }
+  try {
+    if (left.length) await writeFile(path.join(dir, HELD_LIST), JSON.stringify(left)); else await rm(dir, { recursive: true, force: true });
+  } catch (err) { said('the held day files could not be put away', err); }
+}
+async function addSince(root, e, old, bytes) {
+  const since = splitDay(bytes.subarray(e.size).toString('latin1')).blocks;
+  if (!since.length) return;
+  let file = null;
+  for (const p of [e.file, e.to]) {
+    if (file || !p || !dayFileOf(p)) continue;
+    try { const st = await lstat(path.join(root, p), { bigint: true }); if (st.isFile()) { if (st.ino === old.ino && st.dev === old.dev) return; file = path.join(root, p); } } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  }
+  if (!file) {
+    // Deleted on the other computer: as in every merge, what was saved since stays, alone.
+    file = path.join(root, e.file); await mkdir(path.dirname(file), { recursive: true });
+    const title = splitDay(bytes.toString('latin1')).pre.split('\n').find((l) => TITLE_RE.test(l));
+    await makeFile(file, Buffer.from(title ? title + '\n' : '', 'latin1'));
+  }
+  // By its time: one that is there in other words was changed by a person since.
+  const have = new Set(splitDay((await readFile(file)).toString('latin1')).blocks.map((b) => b.at));
+  const more = since.filter((b) => !have.has(b.at));
+  if (more.length) await patient(() => append(file, Buffer.from('\n' + more.map((b) => b.raw).join(''), 'latin1'), Infinity));
 }
