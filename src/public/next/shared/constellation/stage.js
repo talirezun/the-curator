@@ -2393,7 +2393,7 @@ export async function mountStage(el, o) {
   }, true);
   space.addEventListener('pointercancel', () => { cancelLasso(); }, true);
 
-  // ── the tool bar: Move · Select | Layers | − + | "N selected · Clear" | the place ──
+  // ── the tool bar: Move · Select | Layers | − + | the place ("N selected · Clear" is the selection card's) ──
   // One bar (v4.24.1): the tab bar's plate lies under the chosen tool, thin lines part the groups.
   const PART = '<span class="cst-part" aria-hidden="true"></span>';
   function toolsHtml() {
@@ -2401,11 +2401,6 @@ export async function mountStage(el, o) {
     const seg = segmented({ id: 'csttool', label: W.TOOLS.tool, plate: true, frame: false, active: tool, items: [
       { id: 'move', label: W.TOOLS.move, icon: 'move', title: W.TOOLS.moveTip, key: W.TOOLS.moveKey },
       { id: 'select', label: W.TOOLS.select, icon: 'lasso', title: W.TOOLS.selectTip, key: W.TOOLS.selectKey }] });
-    const n = selCount();
-    // "N selected · Clear": ALWAYS said in Select (also "Nothing selected"); in Move while something is selected
-    const count = tool === 'select' || n > 0
-      ? '<span class="cst-selcount" data-cst-selcount role="status">' + esc(W.selectedCount(n)) + '</span>' + (n > 0 ? button({ kind: 'quiet', size: 'sm', label: W.TOOLS.clear, attrs: { 'data-cst-act': 'tool-clear', 'aria-label': W.TOOLS.clearLabel } }) : '')
-      : '';
     const state = stateWords(layers, { hasOthers: hasOthers() });
     return '<span class="cst-toolseg">' + seg + '</span>' + PART +
       // MAP-14: the Layers button NAMES the state in words ("Layers · Concepts only"), no number (layers.js stateWords); open: the plate's tint
@@ -2413,8 +2408,7 @@ export async function mountStage(el, o) {
       // fix round R4: a state that is not Research is one press from it (the head line says the state; this is the way back)
       (state.key !== 'research'
         ? button({ kind: 'quiet', size: 'sm', label: W.LAYER_STATE.toResearch, title: W.LAYER_STATE.toResearchTip, attrs: { 'data-cst-act': 'layers-research' } }) : '') +
-      PART + '<span class="cst-zoom">' + iconButton({ icon: 'minus', size: 'sm', label: W.NAV.zoomOut, attrs: { 'data-cst-act': 'zoom-out' } }) + iconButton({ icon: 'plus', size: 'sm', label: W.NAV.zoomIn, attrs: { 'data-cst-act': 'zoom-in' } }) + '</span>' +
-      (count ? PART + '<span class="cst-selwrap">' + count + '</span>' : '') + PART;
+      PART + '<span class="cst-zoom">' + iconButton({ icon: 'minus', size: 'sm', label: W.NAV.zoomOut, attrs: { 'data-cst-act': 'zoom-out' } }) + iconButton({ icon: 'plus', size: 'sm', label: W.NAV.zoomIn, attrs: { 'data-cst-act': 'zoom-in' } }) + '</span>' + PART;
   }
   function keepFocusIn(el, fn) {
     const a = el.contains(document.activeElement) ? document.activeElement : null;
@@ -2451,7 +2445,6 @@ export async function mountStage(el, o) {
     if (a === 'layers') openPanel(!panelOpen);
     // fix round R4: "Show Research" beside a non-Research Layers button — one press, kept as the person's choice (onLayersChange)
     else if (a === 'layers-research') { applyLayers(RESEARCH, true); const lb = toolsEl.querySelector('[data-cst-act="layers"]'); if (lb) lb.focus({ preventScroll: true }); }
-    else if (a === 'tool-clear') clearSel();
     else if ((a === 'zoom-in' || a === 'zoom-out') && G) zoomBy(a === 'zoom-in' ? -0.35 : 0.35);
   });
 
@@ -3428,6 +3421,8 @@ export async function mountStage(el, o) {
     /** Layers open or closed, by the host (Connect takes the left side back from it). */
     setLayersOpen: (on) => openPanel(!!on),
     get layersOpen() { return panelOpen; },
+    /** The selection card is drawn: it says "N selected", so the host need not. */
+    get cardShown() { return !selBoxEl.hidden; },
     setLayers: (state) => applyLayers(state, false),
     get layers() { return layersState(layers); },
     /** Amendment 7: the loaded layouts hold a page outside the three folders (kind 'other'): the panel draws "Other pages", stateWords counts `others`. */

@@ -1160,7 +1160,7 @@ export function createMapController(deps) {
       view, tierReason,
       fullScreen: { title: conversationTitle(), domains: (state.domains || []).length },
       // CN-24/CN-25: "· 18 selected" and a Layers view that is not Research, in both modes
-      selectedSaid: W.selectedSaid(pinnedNow().count + pinnedNow().outside.reduce((a, o) => a + o.count, 0)),
+      selectedSaid: stage && stage.cardShown ? '' : W.selectedSaid(pinnedNow().count + pinnedNow().outside.reduce((a, o) => a + o.count, 0)),
       stateSaid: stateNow(),
       selHeadline: !streaming && m && m.pinned && typeof m.pinned === 'object' ? SM.selectedHeadline(m.pinned, sources.length) : '',
 
@@ -1177,7 +1177,7 @@ export function createMapController(deps) {
   function historyCfg(idx) {
     const all = answerIndexes();
     return {
-      id: 'chat-map-history', rootClass: 'chp-map-history', title: idx === null ? undefined : questionFor(state.thread, idx),
+      id: 'chat-map-history', rootClass: 'chp-map-history', title: [full ? W.kicker({ fullScreen: { title: conversationTitle(), domains: (state.domains || []).length } }) : '', idx === null ? '' : questionFor(state.thread, idx)].filter(Boolean).join(' · ') || undefined,
       ariaLabel: W.HISTORY.label,
       options: all.map((i, k) => ({ value: String(i), label: W.historyItem(k + 1, questionFor(state.thread, i)), typeahead: questionFor(state.thread, i) })),
       value: idx === null ? undefined : String(idx), placeholder: W.HISTORY.label,
@@ -1285,7 +1285,7 @@ export function createMapController(deps) {
     paintPanel();
     if (cx.result && cx.result.found) call('connect', { steps: cx.result.steps, bridgeAt: cx.result.bridgeAt });
     else findPath();
-    const f = document.querySelector('[data-kit-segmented="chat-map-view"] [data-kit-seg="connect"]');
+    const f = document.getElementById('chat-map-from');
     if (f) f.focus({ preventScroll: true });
   }
   /** Back to the answer's pages (or the whole brain): the switch, the panel's ×, Esc in it, the head's button again. */

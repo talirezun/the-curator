@@ -112,7 +112,7 @@ try {
   step('★ one bar: Move, Select, Layers · Research, zoom, the place', /^Move ?V ?Select ?S ?Layers · Research$/.test(s.bar) && /Whole brain/.test(s.place) && await ev(() => !!document.querySelector('#chat-map .cst-nav [aria-label="Zoom out"] svg') && !!document.querySelector('#chat-map .cst-nav [aria-label="Zoom in"] svg')), s);
   await press(M + '[data-kit-seg="select"]'); const glide = await ev(() => document.getAnimations().filter((a) => a.effect && a.effect.pseudoElement === '::before' && a.effect.target.closest('[data-kit-segmented="csttool"]')).length); s = await now();
   step('★ Select: a drag selects now, and the plate glides there once', s.tool === 'select' && glide === 1, { tool: s.tool, glide });
-  step('Select with nothing selected: said in the bar and on the card', /Nothing selected/.test(s.bar) && /Nothing selected.*Drag around pages/.test(s.card || ''), s.card);
+  step('Select with nothing selected: said once, on the card', !/selected/.test(s.bar) && /Nothing selected.*Drag around pages/.test(s.card || ''), s.card);
   await delay(600); step('at rest nothing of the bar moves', (await ev(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest('.cst-nav')).length)) === 0);
   await press(M + '[data-kit-seg="move"]'); step('Move', (await now()).tool === 'move');
   const dist = (c) => Math.hypot(...c); const c0 = (await now()).cam; await act('zoom-in'); await steady(); const c1 = (await now()).cam; await act('zoom-out'); await steady(); const c2 = (await now()).cam;
@@ -155,7 +155,7 @@ try {
 
   console.log('\n§3 the selection card');
   await press(M + '[data-kit-seg="select"]');
-  await act('sel-answer'); s = await now(); const nAns = s.n; step('The answer\'s pages', nAns > 1 && new RegExp('^' + nAns + ' selected').test(s.card) && new RegExp(nAns + ' selected').test(s.head) && new RegExp(nAns + ' selected').test(s.bar), s);
+  await act('sel-answer'); s = await now(); const nAns = s.n; step('The answer\'s pages', nAns > 1 && new RegExp('^' + nAns + ' selected').test(s.card) && !/selected/.test(s.head) && !/selected/.test(s.bar), s);
   await act('sel-links'); s = await now(); step('Pages they link to', s.n > nAns, s.n); const more = s.n;
   await act('sel-undo'); step('Undo', (await now()).n === nAns);
   await press(M + '.cst-sc-list .lb-btn'); await until('the search field', () => document.activeElement && document.activeElement.closest('.cst-add-menu'), null, 4000).catch(async (e) => { console.log(JSON.stringify(await ev(() => ({ a: document.activeElement.outerHTML.slice(0, 300), menu: (document.querySelector('.lb-menu') || { outerHTML: '' }).outerHTML.slice(0, 500), n: document.querySelectorAll('.lb-menu').length, t: (document.querySelector('.cst-sc-list') || { outerHTML: '' }).outerHTML }))), page.consoleErrors.slice(0, 3)); throw e; });
@@ -164,7 +164,7 @@ try {
   step('★ Add pages: every page is there, a few words find one, the list is as wide as its field', rowsAll > 500 && list.n >= 1 && list.n < 20 && /Deep Plankton/.test(list.first) && Math.abs(list.w) <= 1 && list.active, { rowsAll, ...list });
   await key('Enter'); s = await now(); step('…Enter adds it; now two domains', s.n === nAns + 1 && /in 2 domains/.test(s.card) && s.focus !== 'BODY', s);
   await press(M + '.cst-sc-list .lb-btn'); await key('Escape'); s = await now(); step('Esc closes the list only', s.n === nAns + 1 && await ev(() => !document.querySelector('.lb-menu')), s.n);
-  await act('tool-clear'); step('Clear in the bar', (await now()).n === 0); await act('sel-undo'); await act('sel-clear'); s = await now(); step('Clear on the card', s.n === 0 && s.focus !== 'BODY', s.focus);
+  await act('sel-clear'); s = await now(); step('Clear on the card', s.n === 0 && s.focus !== 'BODY', s.focus);
   await press(M + '[data-kit-seg="move"]'); s = await now(); step('nothing selected, Move: no card', s.card === null, s.card);
 
   console.log('\n§4 Connect');
@@ -186,7 +186,6 @@ try {
   await press('#chat-map-connect-close'); await delay(400); s = await now(); step('★ × : back to the answer\'s pages, the focus on the button', !s.connect && s.pressed === 'false' && s.focus === 'chat-map-connect' && /quoted/.test(s.head), s);
   await press('#chat-map-connect'); await delay(300); await press('#chat-map-from'); await key('Escape'); await key('Escape'); s = await now(); step('★ Esc in the panel does the same', !s.connect && s.focus === 'chat-map-connect', s);
   await press('#chat-map-connect'); await delay(300); await press('#chat-map-connect'); step('…and so does the button pressed again', !(await now()).connect);
-  await press('#chat-map-connect'); await delay(300); await press('[data-kit-segmented="chat-map-view"] [data-kit-seg="answer"]'); s = await now(); step('…and the switch', !s.connect && s.focus === 'chat-map-connect', s.focus);
 
   console.log('\n§5 large');
   await press('#chat-map-full'); await delay(1500); s = await now(); step('large, with the cited pages', s.full === 'full' && s.cited, s);

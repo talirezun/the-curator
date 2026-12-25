@@ -678,7 +678,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   // v4.24.1: Connect's switch and its two fields stand in Connect's own panel (they pushed the tool bar under the panel)
   const band1 = w.doc.querySelector('.chp-map-panelhost').innerHTML;
   ok(/aria-pressed="true"/.test(w.doc.getElementById('chat-map-connect').outerHTML) && !/chat-map-view|chat-map-from/.test(w.doc.querySelector('.chp-map-headhost').innerHTML), 'the head keeps its height: its button is pressed, the switch and the fields are not in it');
-  ok(w.ctl.view === 'connect' && /data-kit-segmented="chat-map-view"/.test(band1) && /The answer’s pages/.test(words(band1)), '★ Connect: the switch "The answer\'s pages · Connect two pages"');
+  ok(w.ctl.view === 'connect' && !/data-kit-segmented/.test(band1) && /aria-label="Back to the answer’s pages"/.test(band1), '★ Connect: one panel, its × leads back to the answer\'s pages (the head\'s button and × are the two ways; no switch says them again)');
   ok(/id="chat-map-from"/.test(band1) && /id="chat-map-to"/.test(band1) && /role="combobox"/.test(band1), '★ two page pickers — the kit\'s listbox (combobox triggers)');
   ok(/ENIAC/.test(words(band1)), 'the path starts at the answer\'s first page');
   ok(/Pick two pages/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'before the second note the panel says to pick two');
@@ -689,7 +689,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok(conn && conn[1].steps.length === 4 && JSON.stringify(conn[1].bridgeAt) === '[2]', '★ the stage draws the path (stage.connect with the steps and where it crosses)', JSON.stringify(conn));
   const panel = w.doc.querySelector('.chp-map-panelhost');
   const pw = words(panel.innerHTML);
-  ok(/How they link in your pages/.test(pw) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your pages", "3 steps · 4 pages · 2 domains"', pw);
+  ok(/title="How they link in your pages"/.test(panel.innerHTML) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your pages", "3 steps · 4 pages · 2 domains"', pw);
   const labels = panel.querySelectorAll('[data-map-step]').map((b) => b.getAttribute('aria-label'));
   ok(labels.length === 4 && labels[0] === 'Step 1: ENIAC, Early Computing · entity' && labels[3] === 'Step 4: Orbit, night-sky · concept', '★ every step numbered as on the map, with its domain and kind', JSON.stringify(labels));
   ok((pw.match(/two pages with the same name, one in each domain/g) || []).length === 1, 'the crossing is said once, where A says the path crossed (bridgeAt), as two pages with the same name (never a link)');
@@ -711,7 +711,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
   await flush();
   ok(/Ask about this link/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), '★ T12 Connect: a path, and its priced question');
-  w.doc.querySelector('[data-kit-segmented="chat-map-view"] [data-kit-seg="answer"]').click();
+  w.doc.getElementById('chat-map-connect-close').click();
   await flush();
   ok(w.ctl.view === 'answer' && lastSettle(w.stage) && w.doc.querySelector('.chp-map-panelhost').innerHTML === '', '"The answer\'s pages" brings the answer back (settled again, no Connect panel)');
   w.ctl.destroy();
