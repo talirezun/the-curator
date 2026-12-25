@@ -138,10 +138,10 @@ try {
   step('★ a day of the strip opens it', s.day !== day && !/undefined|NaN/.test(s.sub + s.day), [s.day, s.sub]);
   await fits('nothing sticks out at 1440');
 
-  const strip = () => page.evaluate(() => { const b = document.querySelector('.hd-days'); const on = b.querySelector('.is-current').getBoundingClientRect(); const a = b.getBoundingClientRect(); return { n: b.children.length, said: document.querySelector('.hd-range > span').textContent, on: (document.querySelector('.hd-range [aria-checked="true"]') || {}).textContent, seen: on.left >= a.left - 1 && on.right <= a.right + 1 }; });
-  let r = await strip(); step('★ 7 days, 30 days, All stand beside the days, 30 days chosen', r.n === 30 && r.on === '30 days' && r.seen && /handoffs?, \d+ with text/.test(r.said), r);
+  const strip = () => page.evaluate(() => { const b = document.querySelector('.hd-days'); const on = b.querySelector('.is-current').getBoundingClientRect(); const a = b.getBoundingClientRect(); return { n: b.children.length, said: document.querySelector('.hd-foot').innerText, on: (document.querySelector('.hd-range [aria-checked="true"]') || {}).textContent, seen: on.left >= a.left - 1 && on.right <= a.right + 1 }; });
+  let r = await strip(); step('★ 7 days, 30 days, All stand beside the days, 30 days chosen', r.n === 30 && r.on === '30 days' && r.seen && /44 handoffs in the last 30 days = \d+ in full \+ \d+ replaced \(headline only\)/.test(r.said), r);
   const dayNow = (await seen()).day;
-  await press('.hd-range [data-kit-seg="7"]'); await delay(120); r = await strip(); step('★ 7 days', r.n === 7 && r.on === '7 days' && r.seen && (await seen()).day === dayNow, r);
+  await press('.hd-range [data-kit-seg="7"]'); await delay(120); r = await strip(); step('★ 7 days, and the sum at the foot follows', r.n === 7 && / days = \d+ in full/.test(r.said) && /(last|these) 7 days/.test(r.said) && r.on === '7 days' && r.seen && (await seen()).day === dayNow, r);
   await key('ArrowRight'); await key('ArrowRight'); r = await strip(); step('★ by its own arrows to All: only days with a handoff, the day stays', r.on === 'All' && r.n >= 10 && r.n < 30 && r.seen && (await seen()).day === dayNow, r);
   await shot('day-all'); await press('.hd-range [data-kit-seg="30"]'); await delay(100);
   await key('/'); step('/ goes to the search', (await focusId()) === 'hd-q');
@@ -201,7 +201,7 @@ try {
   await press('#prj-history-open'); await row();
   await until('earlier work', () => !!document.querySelector('#hd-older')).catch(() => null);
   s = await seen();
-  step('★ Simple: the same view, with how many there are and Earlier work at its foot', /44 handoffs of this project/.test(s.foot) && /Earlier work \(1\)/.test(s.foot), s.foot);
+  step('★ Simple: the same view, with how many there are and Earlier work at its foot', /44 handoffs in the last 30 days/.test(s.foot) && /Earlier work \(1\)/.test(s.foot), s.foot);
   await shot('day-simple-light');
   await key('Escape'); await closed();
   step('and the focus is back on All handoffs', (await focusId()) === 'prj-history-open', await focusId());

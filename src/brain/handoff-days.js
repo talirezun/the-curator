@@ -150,7 +150,7 @@ async function readProject(domain, project, layout) {
   const pairs = new Map(r.pairs.map((p) => [`${p.scope}/${p.machine}`, p]));
   // A handoff whose journal lost its line (a damaged or missing file) is there all the same.
   const told = new Set(r.saves.filter((s) => s.kind !== 'spec').map((s) => `${s.scope}/${s.machine}/${s.at}`));
-  for (const p of r.pairs) if (Number.isFinite(p.currentAt) && !told.has(`${p.scope}/${p.machine}/${p.currentAt}`)) r.saves.push({ at: p.currentAt, scope: p.scope, machine: p.machine, harness: p.currentHarness, headline: p.currentHeadline, model: null });
+  for (const p of r.pairs) if (Number.isFinite(p.currentAt) && !told.has(`${p.scope}/${p.machine}/${p.currentAt}`)) r.saves.push({ at: p.currentAt, scope: p.scope, machine: p.machine, harness: p.currentHarness, headline: p.currentHeadline, bytes: p.currentBytes, model: null });
   r.saves.sort((a, b) => b.at - a.at);
   const seen = new Set();
   const rows = [];
@@ -165,7 +165,7 @@ async function readProject(domain, project, layout) {
     rows.push({
       at: s.at, date: localDateStamp(new Date(s.at)), stream: s.scope, machine: s.machine,
       agentId: a.id, agent: a.name, computer: c.name, computerKey: c.key, here: c.here,
-      model: s.model, headline: s.headline, plan, tasks: s.tasks || [],
+      model: s.model, bytes: s.bytes, headline: s.headline, plan, tasks: s.tasks || [],
       from: plan !== null ? 'plan' : p && p.currentAt === s.at ? 'latest' : p && p.previousAt === s.at ? 'previous' : textOfSave(backup.texts.get(textKey(s.machine, s.at)), { stream: s.scope, headline: s.headline }) ? 'backup' : 'headline',
     });
   }
@@ -199,7 +199,7 @@ const iso = (ms) => new Date(ms).toISOString();
 /** A row as the page gets it. */
 const rowOut = (r, latest) => ({
   at: iso(r.at), stream: r.stream, machine: r.machine, agentId: r.agentId, agent: r.agent, computer: r.computer, here: r.here,
-  model: r.model, headline: r.headline, plan: r.plan, from: r.from, ...(r.tasks.length ? { tasks: r.tasks } : {}), ...(r === latest ? { latest: true } : {}),
+  model: r.model, bytes: r.bytes, headline: r.headline, plan: r.plan, from: r.from, ...(r.tasks.length ? { tasks: r.tasks } : {}), ...(r === latest ? { latest: true } : {}),
 });
 const newestOf = (rows) => rows.find((r) => r.plan === null) || null;
 const hasText = (r) => !['headline', 'plan'].includes(r.from);

@@ -1918,7 +1918,7 @@ Ask does not widen because of this: it still reads **one** domain, the one you p
 An agent saves many times a day, and each save replaces the one before it. **All handoffs** is the way back to the older ones.
 
 1. **Open it.** On a project's page press **All handoffs ›**. With Pro on you can also press a circle in **Handoffs, last 7 days**, or a bar on Home; then you stand on that day at once.
-2. **Choose a day** at the top. **7 days**, **30 days** and **All** beside them say how many days you see. Each day has a bar: the higher, the more handoffs. **Pink** means their text is here, **grey** means only the headline was kept. **‹** and **›** beside the day's name go to the day before and the next one.
+2. **Choose a day** at the top. **7 days**, **30 days** and **All** beside them say how many days you see; the sum of these days is at the foot. Each day has a bar: the higher, the more handoffs. **Pink** means their text is here, **grey** means only the headline was kept. **‹** and **›** beside the day's name go to the day before and the next one.
 3. **Press a handoff** at the left. Its text stands at the right: *Where it stands*, *What comes next*, *What to watch for* and the rest. **The whole handoff, word for word** shows it as the agent wrote it.
 4. **Search.** Type a word in **Search all handoffs**. It looks through every headline and every text of this project that is here, over all days, and marks what it found. The newest 60 are shown.
 5. **With the keyboard:** ↑ ↓ go from handoff to handoff, ← → from day to day, **/** goes to the search, **Esc** empties the search and then closes.
@@ -1935,7 +1935,7 @@ An agent saves many times a day, and each save replaces the one before it. **All
 
 Without [Backup](#15-backup-across-computers) there is no history to look in, so older handoffs have only their headline. An agent that starts is given the latest handoff, never these.
 
-**At the foot of a handoff** are its presses: **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and **Delete this handoff and its Save history…**. *saved under …* stands there when it was saved under another name than its agent's. **Earlier work (N) ›** at the foot of the panel holds every handoff that is still kept in full but is not the newest, grouped by agent harness. Beside it stand how many handoffs the project has and where its folder is.
+**At the foot of a handoff** are its presses: **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and **Delete this handoff and its Save history…**. *saved under …* stands there when it was saved under another name than its agent's. **Earlier work (N) ›** at the foot of the panel holds every handoff that is still kept in full but is not the newest, grouped by agent harness. Beside it stand the sum of the days shown and where the folder is.
 
 A handoff is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**. To see the work of **all** projects and agents over time, turn on [Pro](#7c-simple-and-pro).
 

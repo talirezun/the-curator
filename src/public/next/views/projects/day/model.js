@@ -2,7 +2,9 @@
 //
 // The server says which saves there are and where each text is from (src/brain/handoff-days.js); this file only names.
 
-import { fmtCount } from '../../../shared/format.js';
+import { fmtCount, fmtSize } from '../../../shared/format.js';
+import { CLAUDE_APP } from '../../../shared/agent-name.js';
+import { CLAUDE_APP_PLACE } from '../model.js';
 import { clockOf, dayHead, dayOf } from '../moments.js';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -66,10 +68,16 @@ export function stripOf(d, count, now) {
 }
 /** The three choices of how many days the strip shows, as the old list had them. */
 export const RANGES = Object.freeze([{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: 'all', label: 'All' }]);
-/** "442 handoffs, 61 with text": the days on the strip. */
-export function stripWords(l) {
-  const sum = (k) => l.reduce((n, x) => n + x[k], 0); const n = sum('n'); const t = sum('text');
-  return counted(n, sum('plans')) + (n ? ', ' + (t === n ? 'all' : fmtCount(t)) + ' with text' : '');
+/** The sum of the days on the strip: "77 in the last 7 days = 61 in full + 16 replaced (headline only)". `l` of stripOf. */
+export function sumWords(l, range, today) {
+  const sum = (k) => l.reduce((n, x) => n + x[k], 0); const n = sum('n'); const t = sum('text'); const p = sum('plans');
+  const last = l.length ? l[l.length - 1].date : today;
+  const days = range === 'all' ? 'in all' : 'in ' + (last >= today ? 'the last ' : 'these ') + l.length + ' days';
+  return counted(n, p) + ' ' + days + (n ? ' = ' + fmtCount(t) + ' in full + ' + fmtCount(n - t) + ' replaced (headline only)' : '');
+}
+/** Where a handoff was made, of which model, when and how large: one line. `size`: a Pro fact. */
+export function whoLine(r, now, size) {
+  return [r.agent, r.agent === CLAUDE_APP ? CLAUDE_APP_PLACE : '', r.computer, r.here ? 'this computer' : '', r.model, whenOf(r, now), size && Number.isFinite(r.bytes) ? fmtSize(r.bytes) : ''].filter(Boolean).join(' · ');
 }
 /** The day with a save before (-1) or after (+1) this one, or null. */
 export function dayBeside(d, by) {

@@ -89,13 +89,15 @@ function keyHtml(rows, d) {
     + (q ? '<span class="wk-quiet" title="' + esc(q.names) + '">' + linkButton({ label: q.label, attrs: { 'data-wk-act': 'quiet', id: 'wk-quiet' } }) + '</span>' : '') + '</div>';
 }
 
+/** How the letters and "changed hands" agree (the ⓘ of the page). */
+const LETTERS = 'Letters over a bar: the agent that begins there. Several changes of hands in one bar, or in bars side by side, are drawn as one; point at the bar to see them.';
 /** One project's part of the day: its telling headlines in full, and the way to all of them. */
 function storyHtml(x, i) {
   const all = x.n + x.p;
   return '<li class="wk-story"><div class="wk-story-h"><h3>' + linkButton({ label: x.project, attrs: { 'data-wk-act': 'last', 'data-wk-i': i, id: 'wk-project-' + i, 'aria-label': 'Project ' + x.project + ', at its last handoff' } }) + (x.two ? ' <span>domain ' + esc(x.domain) + '</span>' : '') + '</h3>'
     + linkButton({ label: all === 1 ? 'Open the day' : 'All ' + fmtCount(all) + ' of the day', attrs: { 'data-wk-act': 'saves', 'data-wk-i': i, id: 'wk-saves-' + i, 'aria-label': WM.counted(x.n, x.p) + ' of project ' + x.project + ' on this day: read them' } }) + '</div>'
     + (x.rows.length ? '<ul class="wk-lines">' + x.rows.map((s, k) => '<li class="wk-line" title="' + esc(s.who + (s.computer ? ' on ' + s.computer : '')) + '">' + monoTile(s.mono) + '<time>' + s.time + '</time>'
-      + row({ title: s.title, opens: true, wrap: true, targetId: k ? 'wk-tell-' + i + '-' + k : 'wk-last-' + i, openAttrs: { 'data-wk-act': 'read', 'data-wk-i': i, 'data-wk-k': k, 'aria-label': s.time + ', ' + s.who + (s.computer ? ' on ' + s.computer : '') + ', project ' + x.project + ': ' + s.title } })
+      + row({ title: s.title, meta: s.who + (s.computer ? ' · ' + s.computer : ''), wrapMeta: true, opens: true, wrap: true, targetId: k ? 'wk-tell-' + i + '-' + k : 'wk-last-' + i, openAttrs: { 'data-wk-act': 'read', 'data-wk-i': i, 'data-wk-k': k, 'aria-label': s.time + ', ' + s.who + (s.computer ? ' on ' + s.computer : '') + ', project ' + x.project + ': ' + s.title } })
       + (s.marks.length ? '<span class="wk-line-mk">' + s.marks.map((m) => '<span>' + markerShape(m.kind, 13) + esc(m.words) + '</span>').join('') + '</span>' : '') + '</li>').join('') + '</ul>' : '') + '</li>';
 }
 /** The chosen day under the boxes, in their card: each project that saved, the newest first (v4.24.1: what tells the day). */
@@ -137,7 +139,7 @@ export function workPageHtml(m) {
   const main = failed + (d ? WM.limits(d).map(notice).join('') + gridHtml(d, m)
     : m.error ? '' : '<section class="wk-card" aria-busy="true">' + skeletonRows(4) + '<span class="visually-hidden">Reading the handoffs…</span></section>');
   return objectPage({
-    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work' }), statusSentence: ALL_PROJECTS + (pic.said ? ' ' + pic.said : ''),
+    title: 'Home', titleInfo: infoTip({ id: 'wk-info', key: 'home.work', detail: LETTERS }), statusSentence: ALL_PROJECTS + (pic.said ? ' ' + pic.said : ''),
     primaryAction: button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'wk-ask', attrs: { 'data-wk-act': 'ask' } }) + (m.map ? mapDoorHtml({ domain: m.map.slug, view: 'home', id: 'wk-map', not: m.map.pages === 0 ? 'add a source first' : '' }) : '') + button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'wk-add', attrs: { 'data-wk-act': 'add' } }),
     body: '<div class="wk-cols' + ('home' in m && !m.home ? ' is-reading' : '') + '">' + (pic.who ? '<div class="wk-who-where">' + pic.who + '</div>' : '') + '<div class="wk-main">' + said + bar + main + '</div><aside class="wk-side" aria-label="What needs you">' + (m.needsHtml || '') + '</aside>' + sinceHtml(d, m.now) + (pic.map ? '<div class="wk-moves">' + pic.map + '</div>' : '') + '</div>',
   });

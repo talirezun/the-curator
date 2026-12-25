@@ -29,7 +29,7 @@ const marked = (text, q) => M.cutAt(text, q).map((x) => (x.hit ? '<mark>' + esc(
 /** A day's bar: as high as its handoffs, pink as far as their text is here. */
 const barSvg = (x) => { const t = Math.round((x.height * x.part) / 100); return '<svg viewBox="0 0 20 32" aria-hidden="true" focusable="false"><rect y="' + (32 - x.height) + '" width="20" height="' + x.height + '" rx="2"/>' + (t ? '<rect class="is-text" y="' + (32 - t) + '" width="20" height="' + t + '" rx="2"/>' : '') + '</svg>'; };
 const stripHtml = (l, day, range) => '<div class="hd-strip"><div class="hd-days" role="group" aria-label="Days">' + l.map(day).join('') + '</div><div class="hd-range">'
-  + segmented({ id: 'hd-range', label: 'Days on top', active: range || '30', items: M.RANGES }) + '<span>' + esc(M.stripWords(l)) + '</span></div></div>';
+  + segmented({ id: 'hd-range', label: 'Days on top', active: range || '30', items: M.RANGES }) + '</div></div>';
 export function headHtml(s) {
   const d = s.data;
   const step = (by, name, id) => { const to = d ? M.dayBeside(d, by) : null; return button({ kind: 'quiet', size: 'sm', label: by < 0 ? '‹' : '›', id, disabled: !to, attrs: { 'data-hd-day': to || '', 'aria-label': name } }); };
@@ -101,7 +101,7 @@ export function textHtml(s) {
   const body = r.plan !== null ? '<div class="hd-bare"><b>This save changed the plan.</b><p>' + (about.length ? 'It was about ' + esc(about.join(', ')) + '. ' : '') + 'The plan as it is now stands on the project’s page.</p></div>'
     : t.text === null ? bareHtml(t, s)
       : s.whole ? '<div class="hd-whole kit-drawer-prose">' + renderMarkdown(t.text) + '</div>' : textCards(t.text, { md: renderMarkdown, uncut: true });
-  return back + '<p class="hd-who">' + monoTile(mono) + '<span>' + esc([r.agent, r.computer, r.model, M.whenOf(r, s.now)].filter(Boolean).join(' · ')) + '</span>' + (tag ? '<span class="hd-tag">' + (r.from === 'backup' ? icon('sync', { size: 13 }) : '') + esc(tag) + '</span>' : '') + '</p>'
+  return back + '<p class="hd-who">' + monoTile(mono) + '<span>' + esc(M.whoLine(r, s.now, !s.page || s.page.pro === true)) + '</span>' + (tag ? '<span class="hd-tag">' + (r.from === 'backup' ? icon('sync', { size: 13 }) : '') + esc(tag) + '</span>' : '') + '</p>'
     + '<h3 class="hd-line" id="hd-line">' + marked(M.titleOf(r), s.q) + '</h3>' + own
     + (about.length && r.plan === null ? '<p class="hd-named">about ' + esc(about.join(', ')) + '</p>' : '')
     + '<div class="hd-body">' + body + '</div>'
@@ -110,8 +110,7 @@ export function textHtml(s) {
 
 export function footHtml(s) {
   const d = s.data; const p = s.page;
-  const texts = d ? d.days.reduce((n, x) => n + x.text, 0) : 0;
-  const all = d && d.total ? M.handoffs(d.total) + ' of this project, ' + (texts === d.total ? 'all' : fmtCount(texts)) + ' with text · ' + s.domain + '/state/' + (s.project === s.domain ? '' : s.project + '/') : '';
+  const all = d && d.total ? M.sumWords(M.stripOf(d, s.range === 'all' ? 'all' : Number(s.range) || 30, s.now), s.range, d.today) + ' · ' + s.domain + '/state/' + (s.project === s.domain ? '' : s.project + '/') : '';
   const key = (k) => '<kbd>' + k + '</kbd>';
   return '<footer class="hd-foot"><span class="hd-foot-l">' + (all ? '<span class="hd-sum">' + esc(all) + '</span>' : '')
     + (p && p.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(p.older) + ')', attrs: { 'data-hd-act': 'older', id: 'hd-older' } }) : '') + '</span>'

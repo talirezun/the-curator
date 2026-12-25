@@ -20,7 +20,7 @@
 .wk-grid { --wk-name: 9.5rem; --wk-end: 15.5rem; --wk-gap: 6px; }
 .wk-heads, .wk-project { display: grid; grid-template-columns: var(--wk-name) minmax(0, 1fr) var(--wk-end); align-items: center; }
 .wk-heads .kit-tabs, .wk-boxes { grid-column: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--wk-gap); min-width: 0; }
-.wk-grid[data-range="month"] { --wk-gap: 2px; }
+.wk-grid[data-range="month"] { --wk-gap: 2px; --wk-name: 8.5rem; --wk-end: 13rem; }
 .wk-grid[data-range="day"] { --wk-gap: 2px; }
 .wk-heads .kit-tabs { border-bottom: 0; overflow: visible; }
 .wk-heads .kit-tab { justify-content: center; gap: 0; padding: var(--space-4) 0; font-size: var(--text-sm); font-variant-numeric: var(--numeric-tabular); white-space: nowrap; }
@@ -124,6 +124,10 @@
   .wk-side { order: -1; }
   /* What needs you comes first and grows when it is read: until then nothing stands under it that it would push down. */
   .wk-cols.is-reading > :not(.wk-side) { display: none; }
+}
+/* Thirty figures side by side would touch: every second day has its own, and the chosen one. */
+@container work (min-width: 600px) and (max-width: 819px) {
+  .wk-grid[data-range="month"] .kit-tab:nth-child(2n):not([aria-selected="true"]) .kit-tab-label, .wk-grid[data-range="month"] .kit-tab[aria-selected="true"] + .kit-tab .kit-tab-label, .wk-grid[data-range="month"] .kit-tab:has(+ [aria-selected="true"]) .kit-tab-label { visibility: hidden; }
 }
 @container work (max-width: 599px) {
   .wk-heads, .wk-project { grid-template-columns: minmax(0, 1fr) auto auto; }
