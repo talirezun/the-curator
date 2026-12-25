@@ -55,6 +55,17 @@
 // repositions it whenever the trigger's rect moves. One loop covers scroll,
 // resize, layout shift and detachment; there is no second mechanism to forget.
 //
+// ── TWO OPTIONS FOR A LIST OF THOUSANDS (v4.24.1; without them nothing changes) ──
+//
+//   fit: true        the menu is exactly as wide as its trigger (or `minWidth`);
+//                    a long name is cut with an ellipsis and whole on hover.
+//   search: 'words'  a search field stands at the menu's top and has the focus
+//                    while the menu is open: it is the combobox then (the
+//                    active row is ITS aria-activedescendant). It narrows the
+//                    rows to those that hold every word typed; empty, every row
+//                    is there. Arrows, PageUp/PageDown, Enter, Escape and Tab
+//                    do what they do on the trigger; the rest is typing.
+//
 // ── NOT ENFORCED (stated rather than implied away) ───────────────────────
 //
 //   • Type-ahead matches on an option's `typeahead` text (its label by
@@ -175,6 +186,18 @@ function findOption(options, value) {
   return null;
 }
 
+/** The rows a search keeps: the indexes of the options whose words hold every word of `q`; null = all of them. */
+export function matchingOptions(options, q) {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return null;
+  const out = new Set();
+  options.forEach((o, i) => {
+    const t = (o.label + ' ' + o.detail + ' ' + o.group).toLowerCase();
+    if (words.every((w) => t.includes(w))) out.add(i);
+  });
+  return out;
+}
+
 /** The text the closed trigger shows. */
 function triggerLabelFor(cfg, options) {
   if (typeof cfg.triggerText === 'string') return cfg.triggerText;
@@ -269,10 +292,11 @@ function optionRowHtml(id, opt, index, selectedValue) {
   );
 }
 
-function menuHtml(id, options, selectedValue, footHtml) {
+function menuHtml(id, options, selectedValue, footHtml, shown) {
   let html = '';
   let lastGroup = null;
   options.forEach((opt, i) => {
+    if (shown && !shown.has(i)) return;
     if (opt.group && opt.group !== lastGroup) {
       html += '<div class="lb-group">' + escapeHtml(opt.group) + '</div>';
       lastGroup = opt.group;
@@ -316,11 +340,22 @@ export function mountListbox(cfg) {
     typeBuf: '',
     typeAt: 0,
     instanceId: ++uid,
+    shown: null,   // `search`: the indexes that match, null = all
+    input: null,
+    list: null,    // where the rows are drawn: the menu itself, or the part under its search field
   };
+  const searching = typeof cfg.search === 'string' && cfg.search !== '';
+  /** The element that has the focus and names the active row while the menu is open. */
+  const holder = () => state.input || state.trigger;
+  function drawRows() {
+    state.list.innerHTML = menuHtml(id, state.options, state.value, cfg.footHtml || '', state.shown) +
+      (state.shown && !state.shown.size ? '<div class="lb-none" role="presentation">Nothing found</div>' : '');
+    if (cfg.fit === true) for (const el of state.list.querySelectorAll('.lb-opt-label')) el.title = el.textContent;
+  }
 
   function enabledIndexes() {
     const out = [];
-    state.options.forEach((o, i) => { if (!o.disabled) out.push(i); });
+    state.options.forEach((o, i) => { if (!o.disabled && (!state.shown || state.shown.has(i))) out.push(i); });
     return out;
   }
 
@@ -329,11 +364,11 @@ export function mountListbox(cfg) {
     const prev = state.menu.querySelector('.lb-opt.is-active');
     if (prev) prev.classList.remove('is-active');
     state.active = i;
-    if (i < 0) { state.trigger.removeAttribute('aria-activedescendant'); return; }
+    if (i < 0) { holder().removeAttribute('aria-activedescendant'); return; }
     const el = state.menu.querySelector('#' + CSS.escape(id + '-opt-' + i));
-    if (!el) { state.trigger.removeAttribute('aria-activedescendant'); return; }
+    if (!el) { holder().removeAttribute('aria-activedescendant'); return; }
     el.classList.add('is-active');
-    state.trigger.setAttribute('aria-activedescendant', el.id);
+    holder().setAttribute('aria-activedescendant', el.id);
     if (scroll) scrollRowIntoView(el);
   }
 
@@ -357,8 +392,8 @@ export function mountListbox(cfg) {
     const menu = state.menu;
     if (!menu) return;
     const PAD = 4;
-    const top = el.offsetTop;
-    const bottom = top + el.offsetHeight;
+    const top = el.offsetTop - (state.input ? state.input.parentNode.offsetHeight : 0); // the search field stays at the top, over the rows
+    const bottom = el.offsetTop + el.offsetHeight;
     if (top < menu.scrollTop + PAD) menu.scrollTop = Math.max(0, top - PAD);
     else if (bottom > menu.scrollTop + menu.clientHeight - PAD) {
       menu.scrollTop = bottom - menu.clientHeight + PAD;
@@ -441,10 +476,21 @@ export function mountListbox(cfg) {
     const menu = document.createElement('div');
     menu.className = 'lb-menu' + (cfg.menuClass ? ' ' + cfg.menuClass : '');
     menu.id = id + '-menu';
-    menu.setAttribute('role', 'listbox');
+    if (cfg.fit === true) menu.setAttribute('data-lb-fit', '');
     menu.tabIndex = -1;
-    if (cfg.ariaLabel) menu.setAttribute('aria-label', String(cfg.ariaLabel));
-    menu.innerHTML = menuHtml(id, state.options, state.value, cfg.footHtml || '');
+    let list = menu;
+    if (searching) {
+      menu.id = id + '-box';
+      menu.innerHTML = '<div class="lb-search"><input type="text" id="' + escapeHtml(id) + '-search" role="combobox" aria-haspopup="listbox" aria-expanded="true"' +
+        ' aria-controls="' + escapeHtml(id) + '-menu" aria-autocomplete="list" autocomplete="off" spellcheck="false"' +
+        ' placeholder="' + escapeHtml(cfg.search) + '" aria-label="' + escapeHtml(cfg.search) + '"></div><div class="lb-list" id="' + escapeHtml(id) + '-menu"></div>';
+      list = menu.querySelector('.lb-list');
+      state.input = menu.querySelector('input');
+    }
+    list.setAttribute('role', 'listbox');
+    if (cfg.ariaLabel) list.setAttribute('aria-label', String(cfg.ariaLabel));
+    state.list = list; state.shown = null;
+    drawRows();
     document.body.appendChild(menu);
     state.menu = menu;
 
@@ -472,6 +518,7 @@ export function mountListbox(cfg) {
       // Keep focus on the trigger. Without this the mousedown blurs the
       // button, the blur handler closes the menu, and the click never lands
       // on a row — the classic "the menu closes before my click" defect.
+      if (e.target === state.input) return; // the search field is a field: the pointer places its cursor
       e.preventDefault();
     });
     menu.addEventListener('click', (e) => {
@@ -492,14 +539,38 @@ export function mountListbox(cfg) {
 
     document.addEventListener('pointerdown', onDocPointer, true);
     openInstance = api;
+    if (state.input) {
+      state.input.addEventListener('input', onSearch);
+      state.input.addEventListener('keydown', onSearchKey);
+      state.input.addEventListener('blur', (e) => { if (state.menu && e.relatedTarget !== state.trigger) close({ focusTrigger: false }); });
+      state.input.focus({ preventScroll: true });
+    }
+  }
+
+  function onSearch() {
+    state.shown = matchingOptions(state.options, state.input.value);
+    drawRows();
+    state.menu.scrollTop = 0;
+    const cur = state.shown ? -1 : state.options.findIndex((o) => o.value === state.value && !o.disabled);
+    const first = enabledIndexes()[0];
+    position();
+    setActive(cur >= 0 ? cur : first === undefined ? -1 : first);
+  }
+  /** What moves, picks or leaves goes the trigger's way; every other key is typing. */
+  function onSearchKey(e) {
+    if (e.isComposing) return;
+    if (e.key === 'Tab') { close(); return; } // the focus is back on the trigger, and Tab goes on from there
+    if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Enter', 'Escape'].indexOf(e.key) !== -1) onKeyDown(e);
   }
 
   function close({ focusTrigger = true } = {}) {
     if (!state.menu) return;
     document.removeEventListener('pointerdown', onDocPointer, true);
     if (state.raf) { cancelAnimationFrame(state.raf); state.raf = 0; }
-    state.menu.remove();
-    state.menu = null;
+    const menu = state.menu;
+    state.menu = null; // first: taking the search field away blurs it, and that must find the menu closed
+    menu.remove();
+    state.input = null; state.list = null; state.shown = null;
     state.active = -1;
     state.typeBuf = '';
     state.trigger.setAttribute('aria-expanded', 'false');
@@ -733,6 +804,7 @@ export function mountListbox(cfg) {
       // network load on change; committing a row the user never saw is a
       // worse trade than one extra keystroke.
       if (!isOpen) { open(); }
+      if (state.input) { state.input.value += e.key; onSearch(); return; }
       typeAhead(e.key.toLowerCase());
     }
   }
@@ -745,8 +817,8 @@ export function mountListbox(cfg) {
   trigger.addEventListener('blur', () => {
     // Focus genuinely left the control (Tab, or a click elsewhere). The menu
     // keeps focus on the trigger by preventing its own pointerdown default,
-    // so reaching here while open means the user has moved on.
-    if (state.menu) close({ focusTrigger: false });
+    // so reaching here while open means the user has moved on (or into the menu's own search field).
+    if (state.menu && !state.input) close({ focusTrigger: false });
   });
 
   const api = {
@@ -766,7 +838,8 @@ export function mountListbox(cfg) {
       if (textEl) textEl.textContent = opt ? opt.label : triggerLabelFor(cfg, state.options);
       state.trigger.classList.toggle('is-placeholder', !opt);
       if (state.menu) {
-        state.menu.innerHTML = menuHtml(id, state.options, state.value, cfg.footHtml || '');
+        if (state.input) state.shown = matchingOptions(state.options, state.input.value);
+        drawRows();
         setActive(state.options.findIndex(o => o.value === state.value && !o.disabled));
         position();
       }

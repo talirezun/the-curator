@@ -427,7 +427,7 @@ async function layersRender(conn) {
   await lp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ring[ring.length - 1][0], y: ring[ring.length - 1][1], button: 'left', clickCount: 1, buttons: 0 });
   await H.asleep();
   const s2 = await lp.evaluate(() => ({ n: window.__stage.getSelection().count, card: document.querySelector('.cst-selbox').innerText.replace(/\s+/g, ' '), tools: document.querySelector('.cst-tools').innerText.replace(/\s+/g, ' ') }));
-  step('s2: the pages ring white, the card says "N selected · in Fermentation" with its helpers, the tool bar "N selected · Clear"', s2.n >= 8 && new RegExp(s2.n + ' selected').test(s2.card) && /in Fermentation/.test(s2.card) && /Select their links/.test(s2.card) && new RegExp(s2.n + ' selected').test(s2.tools), s2);
+  step('s2: the pages ring white, the card says "N selected · in Fermentation" with its helpers and Clear; the tool bar does not say it again', s2.n >= 8 && new RegExp(s2.n + ' selected').test(s2.card) && /in Fermentation/.test(s2.card) && /Pages they link to/.test(s2.card) && /Clear/.test(s2.card) && !/selected/.test(s2.tools), s2);
   await H.shot('cn24-s2-selection-map');
   // the free card Ask (owner Q1): a real press on a page, then on "Ask about this page ›"
   await lp.evaluate(() => window.__stage.clearSelection());

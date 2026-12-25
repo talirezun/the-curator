@@ -58,9 +58,9 @@ import * as SM from './selection-model.js';
 import * as KM from './keep-model.js';
 import * as W from '../../shared/constellation/model.js';
 import * as L from '../../shared/constellation/layers.js';
-import { renderListboxHtml, mountListbox } from '../../shared/listbox.js';
+import { renderListboxHtml, mountListbox, isListboxOpen } from '../../shared/listbox.js';
 import { button, costText } from '../../shared/button.js';
-import { wireSegmented } from '../../shared/tabs.js';
+import { wireSegmented, resumeSegmented } from '../../shared/tabs.js';
 import {
   MAP_WORDS, normalizeMapSetting, mapAvailable, provisionalSources, settleList, citeDiff,
   unlinkedPaths, sourcesHeadWords, showNewTag, layoutFor, answerIndexFor, questionFor, readCountOf, SOURCES_WORDS,
@@ -672,8 +672,9 @@ export function createMapController(deps) {
     el.addEventListener('click', onMapClick);
     // the full-screen panel's rows and read row: the SAME wiring as the thread's
     if (typeof d.wireBody === 'function') { try { d.wireBody(el); } catch { /* the panel still draws */ } }
-    // the Connect switch (the kit's segmented control: click and arrow keys)
-    unwireSeg = wireSegmented(el, (choice, b, group) => {
+    // the Connect switch (the kit's segmented control: click and arrow keys). Only in Ask's own panel: wired on the whole
+    // map it also marked the stage's choices, a refused one (Custom) included
+    unwireSeg = wireSegmented(el.querySelector('.chp-map-panelhost'), (choice, b, group) => {
       if (!group || group.getAttribute('data-kit-segmented') !== 'chat-map-view') return;
       if (choice === 'answer') leaveConnect(); else if (choice === 'connect' && view !== 'connect') enterConnect();
     });
@@ -792,6 +793,14 @@ export function createMapController(deps) {
         // CN-24/CN-25: the selection's changes and this computer's layers
         layers,
         onLayersChange: (next) => onLayersChange(next),
+        domainLabel: (slug) => domLabel(slug),
+        // v4.24.1: the stage says where a left panel hangs (under its bar, above its legend) and that Layers is open:
+        // one left panel at a time — Layers, else Connect, else Cited pages, each back when the one over it closes
+        onPlace: (p) => {
+          if (!el) return;
+          if (p.layers) el.setAttribute('data-layers', ''); else el.removeAttribute('data-layers');
+          setVars({ '--chp-left-top': p.top + 'px', '--chp-left-h': p.height + 'px' });
+        },
         onSelectionChange: (s2) => onSelectionChange(s2),
         onNewPlaced: (ref) => onNewPlaced(ref),
         // F23: what is not drawn yet; the stage's card or the band's one line says it, never both
@@ -812,7 +821,7 @@ export function createMapController(deps) {
           paintHead();
         },
         // the pickers list every page the stage holds: drawn once it has them
-        onReady: () => { lastHeadHtml = ''; paintHead(); },
+        onReady: () => { lastHeadHtml = ''; paintHead(); paintPanel(); },
       }))
       .then((st) => {
         if (mine !== stagePromise || !open) { try { st.destroy(); } catch { /* gone */ } return; }
@@ -1151,12 +1160,12 @@ export function createMapController(deps) {
       view, tierReason,
       fullScreen: { title: conversationTitle(), domains: (state.domains || []).length },
       // CN-24/CN-25: "· 18 selected" and a Layers view that is not Research, in both modes
-      selectedSaid: W.selectedSaid(pinnedNow().count + pinnedNow().outside.reduce((a, o) => a + o.count, 0)),
+      selectedSaid: stage && stage.cardShown ? '' : W.selectedSaid(pinnedNow().count + pinnedNow().outside.reduce((a, o) => a + o.count, 0)),
       stateSaid: stateNow(),
       selHeadline: !streaming && m && m.pinned && typeof m.pinned === 'object' ? SM.selectedHeadline(m.pinned, sources.length) : '',
 
-      pickersHtml: view === 'connect' ? pickersHtml() : '',
-      historyHtml: view === 'connect' ? '' : historyHtml(idx),
+      question: streaming ? String(feed.question || '') : idx === null ? '' : questionFor(state.thread, idx),
+      historyHtml: streaming ? '' : historyHtml(idx), latestHtml: streaming ? '' : latestHtml(idx),
     };
   }
   // ── GO BACK (CN-21): every answer in this chat is one choice away ─────────
@@ -1168,7 +1177,7 @@ export function createMapController(deps) {
   function historyCfg(idx) {
     const all = answerIndexes();
     return {
-      id: 'chat-map-history', rootClass: 'chp-map-history',
+      id: 'chat-map-history', rootClass: 'chp-map-history', title: [full ? W.kicker({ fullScreen: { title: conversationTitle(), domains: (state.domains || []).length } }) : '', idx === null ? '' : questionFor(state.thread, idx)].filter(Boolean).join(' · ') || undefined,
       ariaLabel: W.HISTORY.label,
       options: all.map((i, k) => ({ value: String(i), label: W.historyItem(k + 1, questionFor(state.thread, i)), typeahead: questionFor(state.thread, i) })),
       value: idx === null ? undefined : String(idx), placeholder: W.HISTORY.label,
@@ -1179,9 +1188,12 @@ export function createMapController(deps) {
     const all = answerIndexes();
     // after Clear the map the list stays, with nothing picked, so any answer is one choice away
     if (!all.length || (idx === null && !cleared) || (all.length < 2 && !cleared)) return '';
-    const latest = all[all.length - 1];
-    return renderListboxHtml(historyCfg(idx)) +
-      (idx !== latest ? button({ kind: 'secondary', size: 'sm', label: W.HISTORY.latest, id: 'chat-map-latest' }) : '');
+    return renderListboxHtml(historyCfg(idx));
+  }
+  /** The way back to the newest answer, at the end of the line under the title. */
+  function latestHtml(idx) {
+    const all = answerIndexes();
+    return historyHtml(idx) && idx !== all[all.length - 1] ? button({ kind: 'quiet', size: 'sm', label: W.HISTORY.latest, id: 'chat-map-latest' }) : '';
   }
   /** Show answer `i` on the map: its pages, numbers and fitted view (one move). */
   function goTo(i, o) {
@@ -1245,23 +1257,23 @@ export function createMapController(deps) {
       id: which === 'from' ? 'chat-map-from' : 'chat-map-to',
       options, value: value || undefined, placeholder: W.CONNECT.pick,
       ariaLabel: which === 'from' ? W.CONNECT.fromLabel : W.CONNECT.toLabel,
-      rootClass: 'chp-map-pick',
+      rootClass: 'chp-map-pick', triggerClass: 'lb-field', fit: true, search: W.searchPages(options.length),
       onChange: (v) => { if (which === 'from') cx.from = v; else cx.to = v; findPath(); },
     };
   }
   function pickersHtml() {
     const dot = (v) => { const r = v ? refOf(v) : null; const row = r ? domainRow(r.domain) : null; return row ? identitySlotClass(row.identitySlot) : ''; };
     const one = (which) => { const v = which === 'from' ? cx.from : cx.to; const c = dot(v);
-      return '<span class="chp-map-pickwrap">' + (c ? '<span class="cur-sb-dot ' + c + '" aria-hidden="true"></span>' : '') + renderListboxHtml(pickerCfg(which)) + '</span>'; };
-    return one('from') + '<span class="chp-map-goes" aria-hidden="true">→</span>' + one('to');
+      return '<div class="chp-map-pickwrap"><span class="chp-map-goes" aria-hidden="true">' + escText(which === 'from' ? W.CONNECT.from : W.CONNECT.to) + '</span>' +
+        (c ? '<span class="cur-sb-dot ' + c + '" aria-hidden="true"></span>' : '') + renderListboxHtml(pickerCfg(which)) + '</div>'; };
+    return one('from') + one('to');
   }
-  function mountPickers() {
-    if (view !== 'connect') { try { mountListbox(historyCfg(shownIndex())); } catch { /* inert trigger */ } return; }
-    // a picker that cannot wire never breaks the map (the band still says the path)
-    for (const which of ['from', 'to']) { try { mountListbox(pickerCfg(which)); } catch { /* inert trigger */ } }
-  }
+  function mountHistory() { try { mountListbox(historyCfg(shownIndex())); } catch { /* inert trigger */ } }
+  // a picker that cannot wire never breaks the map (the panel still says the path)
+  function mountPickers() { for (const which of ['from', 'to']) { try { mountListbox(pickerCfg(which)); } catch { /* inert trigger */ } } }
   function enterConnect() {
     view = 'connect';
+    call('setLayersOpen', false); // the left side is Connect's now
     // the answer's first page starts the path when there is one
     if (!cx.from) {
       const idx = shownIndex();
@@ -1273,14 +1285,16 @@ export function createMapController(deps) {
     paintPanel();
     if (cx.result && cx.result.found) call('connect', { steps: cx.result.steps, bridgeAt: cx.result.bridgeAt });
     else findPath();
-    const f = document.querySelector('#chat-map-view [data-kit-seg="connect"]') || document.querySelector('[data-kit-segmented="chat-map-view"] [data-kit-seg="connect"]');
+    const f = document.getElementById('chat-map-from');
     if (f) f.focus({ preventScroll: true });
   }
+  /** Back to the answer's pages (or the whole brain): the switch, the panel's ×, Esc in it, the head's button again. */
   function leaveConnect() {
     view = 'answer';
     settledKey = null;
     lastHeadHtml = '';
     sync();
+    const b = document.getElementById('chat-map-connect'); if (b) b.focus({ preventScroll: true });
   }
   function findPath() {
     lastHeadHtml = '';
@@ -1325,7 +1339,11 @@ export function createMapController(deps) {
           : '';
       } catch { askHtml = ''; }
     }
-    return mapConnectPanelHtml({ state: cx.state, steps, domains: new Set(steps.map((s2) => s2.domainLabel)).size, askHtml });
+    return mapConnectPanelHtml({ pickersHtml: pickersHtml(), hasAnswer: shownIndex() !== null, state: cx.state, steps, domains: new Set(steps.map((s2) => s2.domainLabel)).size, askHtml });
+  }
+  function setVars(o) {
+    if (!el || !el.style || typeof el.style.setProperty !== 'function') return;
+    for (const k of Object.keys(o)) el.style.setProperty(k, o[k]);
   }
   function paintHead() {
     if (!el) return;
@@ -1342,13 +1360,13 @@ export function createMapController(deps) {
     const focusSel = act && host.contains(act) && !act.id && act.getAttribute ? (act.getAttribute('data-map-chip') ? '[data-map-chip="' + act.getAttribute('data-map-chip') + '"]' : act.getAttribute('data-kit-seg') ? '[data-kit-seg="' + act.getAttribute('data-kit-seg') + '"]' : null) : null;
     const hBefore = host.offsetHeight;
     host.innerHTML = html;
-    mountPickers();
+    mountHistory();
     // integration (CN-24): the band grows a line ("· 23 selected", the
     // answers picker); the stage's tool bar sits under it, so it is placed
     // again — else the band covers Move · Select (s3)
     if (host.offsetHeight !== hBefore) call('resize');
     // ASK-13: the full-screen panel sits below the band and the tool bar row
-    if (el && el.style && typeof el.style.setProperty === 'function') el.style.setProperty('--chp-band-h', host.offsetHeight + 'px');
+    setVars({ '--chp-band-h': host.offsetHeight + 'px' });
     if (focusId) { const f = document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
     else if (focusSel) { const f = host.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
   }
@@ -1364,7 +1382,16 @@ export function createMapController(deps) {
     if (!el) return;
     const host = el.querySelector('.chp-map-panelhost');
     if (!host) return;
-    if (view === 'connect') { host.innerHTML = connectPanelHtml(); return; }
+    if (view === 'connect') {
+      const html = connectPanelHtml();
+      if (host._html === html) return; // unchanged: an open list, a focused step stays put
+      const act = document.activeElement; const back = act && host.contains(act) ? act.id : null;
+      host._html = html; host.innerHTML = html;
+      mountPickers(); resumeSegmented(host);
+      const f = back ? document.getElementById(back) : null; if (f) f.focus({ preventScroll: true });
+      return;
+    }
+    host._html = null;
     if (!full) { host.innerHTML = ''; return; }
     const list = panelSources();
     const hm = headModel();
@@ -1441,7 +1468,12 @@ export function createMapController(deps) {
       const b = document.getElementById('chat-map-latest') || document.getElementById('chat-map-full'); if (b) b.focus({ preventScroll: true });
       return;
     }
-    if (t.closest('#chat-map-connect')) { enterConnect(); return; }
+    if (t.closest('#chat-map-connect')) {
+      // pressed again it goes back; under the open Layers panel it comes forward instead
+      if (view !== 'connect') enterConnect(); else if (stage && stage.layersOpen) call('setLayersOpen', false); else leaveConnect();
+      return;
+    }
+    if (t.closest('#chat-map-connect-close')) { leaveConnect(); return; }
     if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
     if (t.closest('#chat-map-list-hide')) { listHidden = true; paintPanel(); const b = document.getElementById('chat-map-list-show'); if (b) b.focus({ preventScroll: true }); return; }
     if (t.closest('#chat-map-list-show')) { listHidden = false; paintPanel(); const b = document.getElementById('chat-map-list-hide'); if (b) b.focus({ preventScroll: true }); return; }
@@ -1535,11 +1567,16 @@ export function createMapController(deps) {
   /** Esc leaves full screen — but never while the reader (or another overlay) is up: it closes first. */
   function onKey(e) {
     if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
+    // an open list takes this Esc itself, wherever its focus is (a search field stands outside the map)
+    if (isListboxOpen()) return;
     if (document.querySelector('.reader-scrim.open, .cur-drawer[open], dialog[open], [aria-modal="true"]')) return;
     // ONE RULE (m3): an ⓘ open in the map takes this Esc — the kit closes it
     // and gives focus back to its ⓘ; the panel, the selection and full screen
     // wait for the next Esc (stage.openTip)
     if (stage && typeof stage.openTip === 'function' && stage.openTip()) return;
+    if (el && el.querySelector('.chp-map-panelhost [data-tx-info][aria-expanded="true"]')) return;
+    // Esc in Connect's own panel is its × (v4.24.1), as in Layers
+    if (view === 'connect' && e.target && e.target.closest && e.target.closest('.chp-map-connect')) { e.preventDefault(); e.stopPropagation(); leaveConnect(); return; }
     // CN-23: on the map, Esc steps back first (the selection, then one level
     // out); only at the top does it leave full screen
     if (stage && el && el.contains(e.target) && typeof stage.stepOut === 'function') {

@@ -91,7 +91,9 @@ function pickers(theme) {
   return H('5 · Tabs and Segmented — shared/tabs.js', 'Roving focus: ←/→, Home, End.') +
     card(tabs({ id: 'kit-t-s-' + theme, label: 'Project', items: TAB_ITEMS, active: 'now' }) +
       '<p class="kit-demo-cap">Segmented (2–4 choices)</p>' +
-      segmented({ id: 'kit-seg-' + theme, label: 'Context window', items: [{ id: 'auto', label: 'Automatic' }, { id: '200k', label: '200k' }, { id: '1m', label: '1M' }], active: 'auto' }));
+      segmented({ id: 'kit-seg-' + theme, label: 'Context window', items: [{ id: 'auto', label: 'Automatic' }, { id: '200k', label: '200k' }, { id: '1m', label: '1M' }], active: 'auto' }) +
+      '<p class="kit-demo-cap">Segmented on the plate</p>' +
+      segmented({ id: 'kit-segp-' + theme, plate: true, label: 'Tool', items: [{ id: 'move', label: 'Move', icon: 'move', key: 'V' }, { id: 'select', label: 'Select', icon: 'lasso', key: 'S' }], active: 'move' }));
 }
 
 const SAVES = [

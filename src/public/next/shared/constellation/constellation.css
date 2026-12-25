@@ -16,7 +16,7 @@
   --cst-ink: var(--ink-50);
   --cst-ink-2: var(--ink-200);
   --cst-ink-3: var(--ink-300);
-  --cst-veil: color-mix(in srgb, var(--space-bg) 82%, transparent);
+  --cst-veil: color-mix(in srgb, var(--space-bg) 82%, transparent); /* under a WORD on the map; a card or a panel stands on --surface-raised (v4.24.1) */
   --cst-name-plate: color-mix(in srgb, var(--space-bg) 94%, transparent); /* B8: a domain name's plate */
   --cst-line: var(--ink-100);
   --cst-c: var(--ink-200);   /* a page's domain colour, set per element from the identity palette */
@@ -93,13 +93,12 @@
   --type-entity: var(--entity-500);
   --type-concept: var(--concept-500);
   --type-summary: var(--summary-500);
-  /* MAP-14: the face of a pressed or open control — Your brain's violet; white text on it ≥ 5:1, the face ≥ 3:1 against the unpressed one */
-  --cst-violet-face: color-mix(in srgb, var(--violet-600) 55%, var(--violet-500));
   color-scheme: dark;
   position: relative;
   height: 100%;
   min-height: 320px;
   overflow: hidden;
+  overflow: clip; /* never scrolled, also not by a control in a panel coming into view: the bar and the cards left the window upwards */
   background: var(--space-bg);
   color: var(--cst-ink);
   font-family: var(--font-sans);
@@ -128,7 +127,7 @@
 .cst-wait {
   pointer-events: auto; box-sizing: border-box; max-width: min(380px, calc(100% - 2 * var(--space-4))); padding: var(--space-4) var(--space-6);
   display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center;
-  border-radius: var(--radius-md); background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 12%, transparent);
+  border-radius: var(--radius-md); background: var(--surface-raised); border: 1px solid var(--border-strong);
   font-family: var(--font-sans); color: var(--cst-ink-2);
 }
 .cst-wait p { margin: 0; }
@@ -225,7 +224,7 @@
   position: absolute; left: var(--space-4); bottom: var(--space-3); max-width: calc(100% - 2 * var(--space-4));
   display: flex; flex-wrap: nowrap; align-items: center; gap: 0; white-space: nowrap; overflow: hidden;
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
-  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 9%, transparent);
+  background: var(--surface-raised); border: 1px solid var(--border-strong);
   font-size: var(--text-sm); line-height: 18px; color: var(--cst-ink-2);
 }
 .cst-legend:has(> .cst-lg-row) { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -249,7 +248,7 @@
 .cst-inset {
   position: absolute; right: var(--space-4); bottom: var(--space-3); width: 196px;
   border-radius: var(--radius-md); overflow: hidden;
-  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 12%, transparent);
+  background: var(--surface-raised); border: 1px solid var(--border-strong);
 }
 .cst-inset[hidden] { display: none; }
 .cst-inset-svg { display: block; }
@@ -288,7 +287,7 @@
 .cst-card {
   position: absolute; left: 0; top: 0; z-index: 3; width: 250px;
   padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
-  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 16%, transparent);
+  background: var(--surface-raised); border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-pop); color: var(--cst-ink); font-size: var(--text-sm); line-height: 1.5;
 }
 .cst-card[hidden] { display: none; }
@@ -333,8 +332,9 @@
 .cst-nav {
   position: absolute; left: var(--space-4); top: 12px; z-index: 2; max-width: calc(100% - 2 * var(--space-4));
   display: flex; align-items: center; gap: var(--space-2);
-  padding: 2px 4px 2px var(--space-2); border-radius: var(--radius-md);
-  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 10%, transparent);
+  /* v4.24.1: one bar, the ground and the corners of the app's tab bar */
+  padding: 3px var(--space-3) 3px 3px; border-radius: var(--radius-xl); box-sizing: border-box;
+  background: var(--surface-inset); border: 1px solid var(--border);
 }
 .cst-nav[hidden], .cst-tools[hidden] { display: none; }
 /* the breadcrumb NEVER wraps (Ask redesign): one line; short of room every
@@ -349,16 +349,16 @@
 button.cst-crumb { cursor: pointer; color: var(--cst-ink-2); }
 button.cst-crumb:hover { color: var(--cst-ink); background: color-mix(in srgb, var(--cst-ink) 8%, transparent); }
 button.cst-crumb:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
-.cst-crumb[style*="--cst-c"] { box-shadow: inset 3px 0 0 var(--cst-c); padding-left: 8px; }
 span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
-.cst-zoom { display: inline-flex; gap: 4px; }
+.cst-zoom { display: inline-flex; gap: 0; }
+/* the thin line between two groups of the bar */
+.cst-part { flex: none; width: 1px; height: 18px; background: var(--border-strong); }
 
 /* the page card (hover: facts only; selection: Open · Ask about this page) */
 .cst-pcard {
   position: absolute; left: 0; top: 0; z-index: 3; width: 268px;
   padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
-  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 16%, transparent);
-  border-left: 3px solid var(--cst-c, var(--ink-200));
+  background: var(--surface-raised); border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-pop); color: var(--cst-ink); font-size: var(--text-sm); line-height: 1.5;
 }
 .cst-hovcard { pointer-events: none; }
@@ -387,21 +387,17 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
    breadcrumb after them shortens — it never drops to a second line */
 .cst-nav { flex-wrap: nowrap; white-space: nowrap; }
 .cst-tools { display: inline-flex; flex: none; flex-wrap: nowrap; align-items: center; gap: var(--space-2); }
-/* the pressed tool: violet (MAP-14), its face ≥ 3:1 against the other (owner 2026-12-06, measured) — set with the panel's rules below */
-/* the label and its key inside the kit's segmented option (a cst- span: no other sheet styles a kit- class) */
-.cst-segin { display: inline-flex; align-items: center; gap: 6px; }
-/* a phone (375 px): the tool bar never runs past its own box — the key hints (V, S) are for a keyboard, so they go, and the gaps tighten */
-@media (max-width: 600px) {
-  .cst-tools .cst-kbd { display: none; }
-  .cst-tools { gap: var(--space-1); }
-}
-.cst-kbd {
-  display: inline-block; min-width: 14px; padding: 0 3px; border-radius: var(--radius-xs);
-  border: 1px solid color-mix(in srgb, var(--cst-ink) 25%, transparent); color: var(--cst-ink-3);
-  font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 14px; text-align: center;
-}
-.cst-selwrap { display: inline-flex; align-items: center; gap: 4px; padding-left: var(--space-2); border-left: 1px solid color-mix(in srgb, var(--cst-ink) 14%, transparent); }
-.cst-selcount { font-size: var(--text-sm); color: var(--cst-ink); white-space: nowrap; }
+.cst-tools [data-kit-seg] { min-height: var(--control-sm); padding: 0 var(--space-4); font-size: var(--text-sm); }
+/* a narrow map: the bar never runs past its own box. The key hints (V, S) are for a keyboard and the signs repeat
+   their words: they go first, then the place shortens; no control goes. */
+.cst.is-tight .cst-tools [data-kit-seg] kbd, .cst.is-tight .cst-tools [data-kit-seg] svg, .cst.is-tight .cst-tools [data-cst-act="layers"] svg { display: none; }
+.cst.is-tight .cst-tools { gap: var(--space-1); }
+/* …and when even so there is no room (stage.js fitBar): two rows, the place under the tools */
+.cst-nav.is-two { flex-wrap: wrap; row-gap: 2px; }
+.cst-nav.is-two .cst-tools { flex: 1 1 100%; flex-wrap: wrap; }
+.cst-nav.is-two .cst-tools > .cst-part:last-child { display: none; }
+.cst-nav.is-two .cst-crumbs { flex: 1 1 100%; padding-left: var(--space-2); }
+.cst.is-tight .cst-tools [data-kit-seg], .cst.is-tight .cst-tools [data-cst-act="layers"], .cst.is-tight .cst-tools [data-cst-act="layers-research"] { padding: 0 var(--space-3); }
 .cst[data-tool="select"] .cst-canvas { cursor: crosshair; }
 .cst[data-tool="select"] .cst-canvas:active { cursor: crosshair; }
 /* a lasso being drawn (Select, or Shift/⌥ in Move): the map holds the pointer, so both say crosshair */
@@ -414,26 +410,36 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-lasso-label {
   position: absolute; left: 0; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 2px;
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
-  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 18%, transparent);
+  background: var(--surface-raised); border: 1px solid var(--border-strong);
   pointer-events: none; white-space: nowrap;
 }
 .cst-lasso-label[hidden] { display: none; }
 .cst-lasso-count { font-size: var(--text-sm); color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-lasso-hint { font-size: var(--text-xs); color: var(--cst-ink-2); }
 
-/* the selection card (s2): top right, under the head band */
+/* the selection card (s2): right, under the bar (stage.js placePanels). Rows with their count at the end. */
 .cst-selbox {
-  position: absolute; right: var(--space-4); top: 12px; z-index: 3; width: 280px;
-  padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
-  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 16%, transparent);
-  box-shadow: var(--shadow-pop); color: var(--cst-ink); font-size: var(--text-sm); line-height: 1.5;
+  position: absolute; right: var(--space-4); top: 60px; z-index: 3; width: 320px; box-sizing: border-box;
+  padding: var(--space-3) 0; border-radius: var(--radius-lg);
+  background: var(--surface-raised); border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-pop); color: var(--text); font-size: var(--text-sm); line-height: 1.5;
 }
 .cst-selbox[hidden] { display: none; }
-.cst-sc-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2); }
-.cst-sc-count { font-weight: var(--weight-semibold); }
-.cst-sc-where { color: var(--cst-ink-2); white-space: nowrap; }
-.cst-sc-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
-.cst-sc-add .lb-btn { min-height: var(--control-sm); }
+.cst.is-tight .cst-selbox { left: var(--space-4); width: auto; padding: var(--space-1) 0; }
+.cst-sc-head { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) 0 var(--space-6); min-height: var(--control-sm); }
+.cst-sc-count { font-weight: var(--weight-semibold); white-space: nowrap; }
+.cst-sc-where { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cst-sc-acts { display: inline-flex; flex: none; align-items: center; margin-left: auto; }
+.cst-sc-acts [aria-expanded="true"] svg { transform: rotate(180deg); }
+.cst-selbox p.cst-sc-empty { margin: var(--space-1) var(--space-6) 0; color: var(--text-2); }
+.cst-sc-rows { margin-top: var(--space-2); padding: var(--space-2) var(--space-2) 0; border-top: 1px solid var(--border); }
+.cst-sc-rows [data-cst-line] { display: flex; width: 100%; height: 32px; justify-content: flex-start; padding: 0 var(--space-4); font-size: var(--text-sm); }
+.cst-sc-n { margin-left: auto; color: var(--text-2); font-variant-numeric: var(--numeric-tabular); }
+.cst-sc-add { position: relative; display: flex; align-items: center; }
+.cst-sc-add > svg { position: absolute; left: var(--space-4); color: var(--text-3); pointer-events: none; }
+.cst-sc-list { flex: 1 1 auto; }
+.cst-sc-list .lb-btn { width: 100%; height: 32px; padding-left: calc(var(--space-4) + 15px + var(--space-3)); border-color: transparent; background: none; box-shadow: none; color: var(--text); }
+.cst-sc-list .lb-btn:hover { background: var(--surface-hover); }
 
 /* ── the Layers panel (Amendment 7, MAP-7…12, 15, 16) ──────────────────────
    Under the tool bar. A pinned head and foot, a body that scrolls, ONE-LINE
@@ -445,7 +451,7 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
    and a bright knob (outline ≥ 3:1 against the panel, knob ≥ 3:1 against its
    track): clearly OFF, never the faded look of a disabled control. */
 .cst-layers {
-  --cst-ly-bg: color-mix(in srgb, var(--space-bg) 93%, var(--ink-0));
+  --cst-ly-bg: var(--surface-raised);
   --cst-ly-line: var(--ink-700);
   --surface-overlay: var(--ink-800);       /* the ⓘ's bubble, a step above the panel */
   --surface-sunken: var(--ink-1000);       /* an off switch's track */
@@ -481,9 +487,8 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 }
 .cst-ly-views { padding-top: var(--space-2); }
 /* the three fixed tabs share the panel's width (the kit's segmented, laid out here by its data attributes) */
-.cst-ly-views [data-kit-segmented] { display: flex; width: 100%; }
+.cst-ly-views [data-kit-segmented] { display: flex; width: 100%; box-sizing: border-box; }
 .cst-ly-views [data-kit-seg] { flex: 1 1 0; justify-content: center; min-height: 30px; padding: 0 var(--space-3); font-size: var(--text-sm); }
-.cst-ly-views [data-kit-seg][aria-checked="true"] { background: var(--cst-violet-face); color: var(--ink-0); box-shadow: inset 0 -2px 0 var(--violet-300); }
 .cst-ly-tabline { margin-top: var(--space-3) !important; color: var(--text-2); font-size: var(--text-xs); line-height: 1.4; }
 .cst-ly-fact { display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-3) !important; color: var(--text-2); font-size: var(--text-xs); line-height: 1.4; }
 .cst-ly-fact svg { flex: none; margin-top: 1px; }
@@ -505,14 +510,12 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-ly-ctl { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-3); white-space: nowrap; }
 .cst-ly-ctl.is-wide { grid-column: 3 / 5; }
 .cst-ly-ct { min-width: 24px; text-align: right; font-variant-numeric: var(--numeric-tabular); color: var(--text-2); font-size: var(--text-sm); }
-/* a count that SELECTS: the same chip on every row, the lasso and the number */
-.cst-layers .cst-ly-chip.btn { height: 22px; min-height: 22px; padding: 0 var(--space-3); gap: 4px; font-size: var(--text-xs); font-variant-numeric: var(--numeric-tabular); }
+/* a count that SELECTS: the lasso and the number in the accent's ink on every row, no frame */
+.cst-layers .cst-ly-chip.btn { height: 22px; min-height: 22px; margin-right: calc(-1 * var(--space-3)); padding: 0 var(--space-3); color: var(--accent-text); gap: 4px; font-size: var(--text-xs); font-variant-numeric: var(--numeric-tabular); }
 .cst-ly-chip svg { width: 12px; height: 12px; }
 .cst-ly-recent { display: inline-flex; align-items: center; }
 .cst-ly-recent .lb-btn { height: 22px; min-height: 22px; padding: 0 var(--space-3); font-size: var(--text-xs); }
 .cst-ly-recent [data-kit-seg], .cst-ly-row[data-cst-row="links"] [data-kit-seg] { min-height: 22px; padding: 0 var(--space-3); font-size: var(--text-xs); }
-.cst-ly-row[data-cst-row="links"] [data-kit-seg][aria-checked="true"] { background: var(--cst-violet-face); color: var(--ink-0); box-shadow: inset 0 -2px 0 var(--violet-300); }
-.cst-ly-recent [data-kit-seg][aria-checked="true"] { background: var(--cst-violet-face); color: var(--ink-0); }
 /* "Only" (MAP-16): a real button, Tab-reachable at all times, SHOWN on hover, on keyboard focus anywhere in the row, and where there is no hover */
 /* "Only" is the kit's secondary sm button (pre-release consistency pass); only its place and its reveal are the panel's */
 .cst-ly-only {
@@ -527,12 +530,11 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-ly-foot { flex: none; padding: var(--space-3) var(--space-6) var(--space-4); border-top: 1px solid var(--cst-ly-line); color: var(--text-3); font-size: var(--text-xs); line-height: 1.4; }
 .cst-ly-note { margin-top: 2px !important; color: var(--text-2); }
 
-/* MAP-14 (owner, 2026-12-06): a pressed or open control is VIOLET (Your brain's family), never grey; its text ≥ 4.5:1. */
-.cst-tools { --mat-row-active: var(--cst-violet-face); }
-.cst-tools [data-kit-seg][aria-checked="true"] { color: var(--ink-0); box-shadow: inset 0 -2px 0 var(--violet-300); }
-.cst-tools [aria-checked="true"] .cst-kbd { color: var(--violet-100); border-color: color-mix(in srgb, var(--violet-200) 60%, transparent); }
-.cst-tools .btn.cst-tool-pressed { background-color: var(--cst-violet-face); border-color: var(--violet-300); color: var(--ink-0); box-shadow: inset 0 -2px 0 var(--violet-300); }
-.cst-tools .btn.cst-tool-pressed:hover { background-color: var(--violet-500); }
+/* MAP-14 (owner, 2026-12-06): a pressed or open control is VIOLET, never grey; its text ≥ 4.5:1. v4.24.1 (the drawing he
+   approved): the app's plate, a pale violet with a line, and it is the LINE that stands out from the bar, ≥ 3:1 in both
+   themes (measured in e2e-constellation-navigate): over a moving picture the app's own 42 % line is too weak. */
+.cst-tools, .cst-layers { --accent-border: color-mix(in srgb, var(--accent) 88%, transparent); }
+.cst-tools [data-cst-act="layers"][aria-expanded="true"] { background-color: var(--accent-tint); box-shadow: inset 0 0 0 1px var(--accent-border); color: var(--text); }
 
 /* a domain's name and its counts (the wide view, or Added recently) */
 .cst-name.has-count { height: 34px; display: flex; flex-direction: column; align-items: center; }

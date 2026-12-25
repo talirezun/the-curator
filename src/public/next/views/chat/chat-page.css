@@ -125,12 +125,15 @@
   --chp-ink: var(--ink-50);
   --chp-ink-2: var(--ink-200);
   --chp-ink-3: var(--ink-300);
+  /* where a left panel hangs and how tall it may be: the stage says it (map.js onPlace); before it stands, under the band */
+  --chp-left-top: calc(var(--chp-band-h) + 52px);
+  --chp-left-h: calc(100% - var(--chp-band-h) - 80px);
 }
 :root[data-chat-map="full"] .chp-map { left: 0; z-index: 30; border-left: 0; }
 /* full screen covers the window inside the app, the banner included (the
    banner keeps its place above the SPLIT only, ASK-17) */
 :root[data-chat-map="full"] .chp-map { top: 0; }
-.chp-map-headhost { position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none; }
+.chp-map-headhost { position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none; container: maphead / inline-size; }
 .chp-map-head {
   display: flex;
   align-items: flex-start;
@@ -192,6 +195,7 @@
   font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans);
   color: var(--chp-ink);
 }
+.chp-map-under { margin-top: 2px; font-weight: var(--weight-regular); font-size: var(--text-sm); color: var(--chp-ink-2); align-items: center; }
 .chp-map-in { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-regular); color: var(--chp-ink-2); }
 .chp-map-said { font-weight: var(--weight-regular); color: var(--chp-ink-2); }
 .chp-map-tier {
@@ -232,15 +236,19 @@
 /* Amendment 7 (MAP-13): two text buttons, a divider, then the two icon buttons — one row of one weight, no primary */
 .chp-map-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3); flex: none; max-width: 100%; min-width: 0; }
 .chp-map-sep { align-self: center; flex: none; width: 1px; height: 20px; background: var(--ink-600); margin: 0 var(--space-1); }
-.chp-map-stage { position: absolute; inset: 0; overflow: hidden; }
+.chp-map-stage { position: absolute; inset: 0; overflow: hidden; overflow: clip; }
 .chp-map-tip-left { left: var(--space-8); right: auto; }
 
-/* Connect (CN-6, c4): the switch and two pickers in the band, the steps panel */
-.chp-map-connect-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
-.chp-map-pickwrap { display: inline-flex; align-items: center; gap: var(--space-2); }
-.chp-map-pick .lb-btn { max-width: 240px; }
-.chp-map-goes { color: var(--chp-ink-3); }
-.chp-map-panel.chp-map-connect { top: 128px; }
+/* Connect (CN-6, c4; v4.24.1): one panel — the switch, the two pages, the way between them */
+.chp-map-ch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.chp-map-ct { margin: 0; color: var(--text); font: var(--weight-semibold) var(--text-md)/1.35 var(--font-sans); }
+.chp-map-fields { margin: var(--space-4) 0 var(--space-6); }
+.chp-map-pickwrap { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.chp-map-pick { flex: 1 1 auto; min-width: 0; }
+.chp-map-pick .lb-btn { max-width: 100%; }
+.chp-map-goes { flex: none; width: 34px; color: var(--text-3); font-size: var(--text-sm); }
+.chp-map-panel.chp-map-connect { width: 344px; max-width: calc(100% - 2 * var(--space-4)); }
+.chp-map-panel .chp-map-kicker { margin: 0 0 var(--space-3); color: var(--text-3); }
 .chp-map-connect-say { margin: var(--space-3) 0 0; color: var(--text-2); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .chp-map-connect-hl { margin: 0 0 var(--space-3); color: var(--text); font-size: var(--text-sm); }
 .chp-map-steps { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
@@ -254,27 +262,32 @@
   flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: var(--radius-full);
   color: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-2xs); line-height: 18px; text-align: center;
 }
-.chp-map-step-text { display: flex; flex-direction: column; min-width: 0; }
+.chp-map-step-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 .chp-map-step-title { font-size: var(--text-sm); }
-.chp-map-step-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: 2px; color: var(--text-3); font-size: var(--text-xs); }
+.chp-map-step-meta { margin-top: 2px; color: var(--text-3); font-size: var(--text-xs); }
 .chp-map-step-bridge { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-7); color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .chp-map-free { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); color: var(--text-3); font-size: var(--text-sm); }
 .chp-map-failed { padding: var(--space-8); max-width: 520px; }
 .chp-map-panel {
   position: absolute;
   z-index: 2;
-  left: var(--space-8);
-  top: 92px;
-  width: 320px;
-  max-height: calc(100% - 140px);
+  left: var(--space-4); /* the stage's own edge: the bar, Layers and this panel stand on one line */
+  top: var(--chp-left-top);
+  width: 346px;
+  max-height: var(--chp-left-h);
+  box-sizing: border-box;
   overflow: auto;
   padding: var(--space-6);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--surface-overlay);
   box-shadow: var(--shadow-pop);
 }
-.chp-map-panel .answer-sources { margin-top: var(--space-3); }
+/* the list IS the panel: one frame, not one in another */
+.chp-map-panel:has(> .answer-sources) { padding: 0; }
+.chp-map-panel .answer-sources { margin: 0; border: 0; background: none; }
+/* one left panel at a time: while Layers is open the other one waits under it, as it was */
+.chp-map[data-layers] .chp-map-panelhost { display: none; }
 
 /* The header's Map button and its neutral "new" word (CN-3). */
 .chp-map-entry { display: inline-flex; align-items: center; }
@@ -296,8 +309,14 @@
 
 /* CN-21: the answer the map shows is marked in the thread; the answers list in the band */
 .answer-sources.is-on-map { box-shadow: inset 3px 0 0 var(--accent-border); padding-left: var(--space-4); }
-.chp-map-history-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
-.chp-map-history .lb-btn { max-width: 340px; }
+.chp-map-history-bar { display: flex; min-width: 0; }
+.chp-map-history { min-width: 0; }
+/* the question is the band's title; from two answers on it opens their list */
+.chp-map-q, .chp-map-history .lb-btn { margin: 0; font: var(--weight-semibold) var(--text-lg)/1.35 var(--font-sans); color: var(--chp-ink); }
+.chp-map-q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chp-map-history .lb-btn { height: auto; max-width: 100%; margin-left: calc(-1 * var(--space-3)); padding: 0 var(--space-3); border-color: transparent; background: none; box-shadow: none; }
+.chp-map-history .lb-btn:hover { background: var(--surface-hover); }
+.chp-map-latest .btn { height: 22px; padding: 0 var(--space-2); color: var(--accent-text); }
 /* CN-20: a long Sources list folds after its first rows */
 /* the "and N more" fold is the kit's cur-fold (fix round 4, F7), by its host
    class; here only its place under the list */
@@ -511,22 +530,23 @@
    shorter than beside the split (answer.css: there a title takes up to
    min(52ch, the column − 220 px), 280 px at the default column). The card is
    400 px and its titles take its room (answer.css's 22ch cap was 170 px). */
-:root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { width: 400px; max-width: calc(100% - 2 * var(--space-8)); }
+:root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { width: 402px; max-width: calc(100% - 2 * var(--space-4)); }
 :root[data-chat-map="full"] .chp-map-panel .answer-sources.is-panel .answer-src-title { max-width: 300px; }
 
-/* The map band (Amendment 6, map chrome): three rows in the app's normal
-   heading style — the headline with its buttons, the question picker, then
-   the stage's tool bar; "Leave full screen" carries Esc as a key hint. */
+/* The map band (Amendment 6, map chrome; v4.24.1): in the app's normal heading
+   style — the question with the buttons, the line under it, then the stage's tool bar; "Leave full screen" carries Esc as a key hint. */
 .chp-map-head { flex-direction: column; align-items: stretch; }
 .chp-map-band-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
-.chp-map-band-top > .chp-map-titles { flex: 1 1 auto; }
+.chp-map-band-top > .chp-map-titles { flex: 1 1 0; }
+.chp-map-acts [aria-pressed="true"] { background-color: var(--accent-tint); box-shadow: inset 0 0 0 1px var(--accent-border); color: var(--text); }
 /* a phone's map band (seen on the light map's phone check, both themes): the
    buttons go under the titles instead of squeezing them to one word a line */
-@media (max-width: 600px) {
-  .chp-map-band-top { flex-wrap: wrap; }
+/* v4.24.1: by the MAP's width, not the window's: beside the answer in a 1000 px window the map is narrow too */
+@container maphead (max-width: 620px) {
+  .chp-map-band-top { flex-wrap: wrap; row-gap: var(--space-3); }
   .chp-map-band-top > .chp-map-titles { flex-basis: 100%; }
   /* the buttons never run past the window (375 px, both themes): they wrap inside it, left-aligned under the titles */
-  .chp-map-band-top > .chp-map-acts { flex: 1 1 100%; justify-content: flex-start; }
+  .chp-map-band-top > .chp-map-acts { flex: 1 1 100%; justify-content: flex-start; margin-left: calc(-1 * var(--space-4)); gap: 0; }
 }
 .chp-map-head .chp-map-kicker {
   font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
@@ -542,13 +562,11 @@
   font: var(--weight-medium) var(--text-2xs)/1.4 var(--font-mono);
   opacity: 0.8;
 }
-.chp-map-history .lb-btn { max-width: min(900px, 100%); }
 
 /* ASK-13: the full-screen panel sits BELOW the tool bar row, never over the
    breadcrumb; "Hide list" leaves a tab; the cost at its foot */
-:root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { top: calc(var(--chp-band-h) + 52px); max-height: calc(100% - var(--chp-band-h) - 80px); }
 .chp-map-panel-hide { display: flex; justify-content: flex-end; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0 0; float: right; }
-.chp-map-panel-min { width: auto; padding: var(--space-3); }
+:root[data-chat-map] .chp-map-panel.chp-map-panel-min { width: auto; padding: var(--space-3); }
 .chp-map-panel-foot {
   display: flex;
   flex-wrap: wrap;

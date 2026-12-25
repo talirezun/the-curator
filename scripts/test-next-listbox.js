@@ -802,6 +802,19 @@ section('§8  ACTION ROWS — a row that DOES something, not one that IS the val
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+section('§8b  FIT AND SEARCH (v4.24.1) — a list of thousands');
+{
+  const match = new Function(extractFunction(lbJs, 'matchingOptions', 'listbox.js').replace(/^export /, '') + '\nreturn matchingOptions;')();
+  const list = render.normaliseOptions([{ value: 'a:x/zz.md', label: 'Wild Miso', detail: 'Fermentation' }, { value: 'a:miso.md', label: 'Koji', detail: 'Fermentation' }, { value: 'b', label: 'Orbit', detail: 'Night sky' }]);
+  ok(match(list, '') === null && match(list, '   ') === null, 'nothing typed: every row');
+  ok([...match(list, 'miso')].join() === '0', 'a search reads the NAME a person sees, never the hidden value');
+  ok([...match(list, 'FERM miso')].join() === '0' && [...match(list, 'ferm')].join() === '0,1' && match(list, 'nope').size === 0, 'every word must be there, in any order and case; none found is an empty set');
+  const some = render.menuHtml('zz', list, '', '', new Set([2]));
+  ok(/id="zz-opt-2"/.test(some) && !/zz-opt-0|zz-opt-1/.test(some), 'a narrowed row keeps its own number, so the active row stays the right one');
+  const openBody = nestedFunctionBody(lbCode, 'function open(opts) {', 'listbox.js');
+  ok(/if \(searching\) \{/.test(openBody) && /if \(state\.input\) \{[\s\S]*state\.input\.focus/.test(openBody), 'the search field exists, and takes the focus, only when a list asks for it');
+}
+
 section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
 // ═══════════════════════════════════════════════════════════════════════
 //

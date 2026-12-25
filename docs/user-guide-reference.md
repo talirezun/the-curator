@@ -1,6 +1,6 @@
 # User guide: reference
 
-The long reference parts of the [user guide](user-guide.md), moved here unchanged: the adding report (from chapter 8), Settings (16), choosing your AI model (16b), Wiki health (17) and Troubleshooting (18). Chapter numbers are kept.
+The long reference parts of the [user guide](user-guide.md), moved here unchanged: the adding report (from chapter 8), Settings (16, with how the map beside Ask turns itself down), choosing your AI model (16b), Wiki health (17) and Troubleshooting (18). Chapter numbers are kept.
 
 ---
 
@@ -302,6 +302,18 @@ How to change it, what the price means and what happens when a price rises: [§1
 #### Ask — what an answer costs
 
 The line says the price of one answer. Ask's own list changes it for your questions only, never what an add costs.
+
+#### When the map turns itself down
+
+The map draws only while something moves, and not at all while the window is hidden. It also takes much less of the computer's work since v4.22.0, so a long conversation beside it no longer makes it stutter. The pages and numbers are the same on every level.
+
+**When the map turns itself down** (only with **Auto**): it steps down **one level** only when the map itself was slow at **three moments at least 10 seconds apart**. If the computer is only busy with something else (a backup, an answer being written, a hidden window), nothing changes. The levels, one at a time:
+
+1. the full map, a little less sharp (only on a sharp screen);
+2. **Light**: no glow;
+3. a still drawing.
+
+A grey line under the map says so (*Running lighter on this computer*) and offers **Draw the full map**, which brings the full map back at once and keeps it. After an hour, the next opening tries one level higher by itself. Running on battery is no reason of its own any more.
 
 <a id="4--all-models"></a>
 #### All models (Pro)
