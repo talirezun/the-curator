@@ -113,7 +113,7 @@ try {
   for (const w of [900, 375]) {
     await page.setViewport(w, 900, 1); await delay(500);
     const fit = await ev(() => { const v = document.documentElement.clientWidth; const card = document.querySelector('.pp-agents'); return { out: [...document.querySelectorAll('[data-agent-use], [data-prj-notused] button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > v || r.left < 0 || r.width < 20; }).length, over: card.scrollWidth - card.clientWidth }; });
-    step('at ' + w + ' px every menu and the line stand in the window', fit.out === 0, fit); await shot('pro-line-' + w);
+    step('at ' + w + ' px every menu and the line stand in the window', fit.out === 0, fit); await ev(() => document.querySelector('[data-prj-notused]').scrollIntoView({ block: 'center' })); await shot('pro-line-' + w);
   }
   await page.setViewport(1440, 900, 1); await delay(500);
   await press('#prj-use-opencode'); await until('it is back', () => !!document.querySelector('[data-agent-use="opencode"]'), null, 30000); await delay(400);

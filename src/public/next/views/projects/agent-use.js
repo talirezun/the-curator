@@ -25,7 +25,7 @@ export function notUsedHtml(m, now = Date.now()) {
   const list = Array.isArray(m && m.notUsed) ? m.notUsed : [];
   const use = m && m.use;
   const s = use ? saidFor(use.domain, use.project) : null;
-  const said = s ? notice({ tone: 'attention', title: s.title, line: s.line, ...(s.door ? { actions: [{ label: W.door, attrs: { 'data-setup-door': JSON.stringify(s.door) } }] } : {}) }) : '';
+  const said = s ? '<div class="prj-notused-said">' + notice({ tone: 'attention', title: s.title, line: s.line, ...(s.door ? { actions: [{ label: W.door, attrs: { 'data-setup-door': JSON.stringify(s.door) } }] } : {}) }) + '</div>' : '';
   if (!list.length) return said;
   const back = (x) => (use ? button({ kind: 'quiet', size: 'sm', label: W.back, id: 'prj-use-' + idOf(x.id), attrs: { 'data-agent-back': x.id, 'data-agent-name': x.name, 'data-agent-project': use.domain + '/' + use.project, 'aria-label': W.back + ': ' + x.name } }) : '');
   const one = (x) => '<span class="prj-notused-a">' + esc(x.savedAt ? W.savedAgain(x.name, fmtAgeSkew(x.savedAt, now) || 'just now') : x.name) + back(x) + '</span>';
@@ -45,14 +45,20 @@ export function refusalOf(j, name, domain, project) {
 }
 
 const tell = (done) => document.dispatchEvent(new CustomEvent(AGENT_USE, { detail: { done } }));
-/** Focus never lands on nothing: the element, when the page has drawn it (its check may take some seconds). */
+/**
+ * The focus follows the agent: from its menu to "Use it again", and back. The page draws it when its check has answered
+ * (some seconds) and meanwhile puts the focus somewhere of its own; a key or a press of the person's ends the wait.
+ */
 function focusLater(find) {
-  let n = 0;
+  let n = 0; let theirs = false;
+  const stop = () => { theirs = true; };
+  const events = ['pointerdown', 'keydown'];
+  for (const e of events) window.addEventListener(e, stop, { capture: true, once: true });
   const go = () => {
-    const a = document.activeElement;
-    if (a && a !== document.body && a.isConnected && n) return;   // the person is somewhere else by now
-    const el = find();
-    if (el) el.focus({ preventScroll: true }); else if (++n < 80) setTimeout(go, 100);
+    const el = theirs ? null : find();
+    if (el) el.focus({ preventScroll: true });
+    if (el || theirs || ++n > 80) { for (const e of events) window.removeEventListener(e, stop, { capture: true }); return; }
+    setTimeout(go, 100);
   };
   go();
 }
@@ -67,7 +73,7 @@ export async function setAgentUse({ domain, project, harness, name, notUsed }) {
   } catch { j = null; }
   if (!j || j.ok !== true) { said = refusalOf(j, name, domain, project); tell(false); return false; }
   const { showToast } = await import('../../shared/toast.js');
-  showToast({ key: 'agent-use', tone: 'success', title: notUsed ? W.done(name) : W.again(name), lines: [...(notUsed ? W.doneLines : W.againLines)] });
+  showToast({ key: 'agent-use', tone: 'success', title: notUsed ? W.done(name, project) : W.again(name, project), lines: [...(notUsed ? W.doneLines : W.againLines)] });
   tell(true);   // the page; Setup and Home hear the request itself (shared/changed.js)
   focusLater(() => document.getElementById((notUsed ? 'prj-use-' : 'prj-agent-more-') + idOf(harness)));
   return true;

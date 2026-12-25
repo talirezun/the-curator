@@ -29,9 +29,9 @@ export async function leaveMap(back) {
 /** One listener for every door (a page's repaint needs no wiring). */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener('click', (e) => {
-    const b = e.target && e.target.closest ? e.target.closest('[data-map-door],[data-map-door-off]') : null;
+    const b = e.target && e.target.closest ? e.target.closest('[data-open-map],[data-open-map-off]') : null;
     if (!b || b.disabled) return;
-    if (b.hasAttribute('data-map-door-off')) { shell.requestSettingsSection('map'); shell.navigate('settings'); return; }
-    goToMap(b.getAttribute('data-map-door'), { view: b.getAttribute('data-map-from'), id: b.id, brain: b.getAttribute('data-map-brain') });
+    if (b.hasAttribute('data-open-map-off')) { shell.requestSettingsSection('map'); shell.navigate('settings'); return; }
+    goToMap(b.getAttribute('data-open-map'), { view: b.getAttribute('data-map-from'), id: b.id, brain: b.getAttribute('data-map-brain') });
   });
 }

@@ -25,5 +25,5 @@ export function mapDoorHtml({ domain, view, id, brain = '', not = '', off = mapI
   const no = !off && not;
   return button({ kind: 'secondary', icon: 'you', id, label: off ? OFF_LINE : no ? MAP + ' · ' + not : MAP, disabled: !!no,
     title: off ? OFF_ACTION : no ? MAP_TIP + ' · ' + not : MAP_TIP,
-    attrs: off ? { 'data-map-door-off': '' } : { 'data-map-door': domain, 'data-map-from': view, ...(brain ? { 'data-map-brain': brain } : {}) } });
+    attrs: off ? { 'data-open-map-off': '' } : { 'data-open-map': domain, 'data-map-from': view, ...(brain ? { 'data-map-brain': brain } : {}) } });
 }
