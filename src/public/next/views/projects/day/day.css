@@ -69,6 +69,8 @@
 .hd-keys { display: flex; gap: 14px; color: var(--text-3); }
 .hd-keys > span { display: inline-flex; align-items: center; gap: 4px; }
 .hd-keys kbd { min-width: 18px; padding: 1px 4px; border: 1px solid var(--border-strong); border-radius: 4px; font: 400 var(--text-xs)/1.3 var(--font-sans); text-align: center; }
+/* The foot is the window's last line: its ⓘ opens upwards. */
+.hd-foot .kit-tip > [role="group"] { top: auto; bottom: calc(100% + 6px); }
 @media (max-width: 1000px) { .hd-strip { flex-direction: column-reverse; align-items: stretch; gap: 0; } .hd-days { flex: none; } .hd-range { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-5); padding: 0 0 var(--space-3); } .hd-cols { grid-template-columns: minmax(200px, 290px) minmax(0, 1fr); } .hd-text { padding-inline: 20px; } }
 @media (max-width: 640px) {
   .reader-panel.reader-panel-day { width: 100vw; }

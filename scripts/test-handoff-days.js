@@ -117,7 +117,7 @@ section('§2 never another’s text');
   const o = own.rows.find((r) => r.headline === 'own project');
   ok(o && o.from === 'headline' && own.rows.length === 1, '★ the domain’s own project never shows a text of a project beside it', own.rows);
   ok(!(await H.handoffText(D, P, { stream: 'codex', computer: HERE, at: iso(mine[4].at) })).ok, 'a stream that did not save then: no such handoff');
-  ok(H.pairComputerOf('projects/state/exhibit-site/handoffs/2026-10-01 claude-code x.md', ['projects/state/exhibit-site']) === null, '★ a kept day file is never taken from the history');
+  ok(H.pairComputerOf('projects/state/exhibit-site/handoffs/2026-10-01_claude-code_x.md', ['projects/state/exhibit-site']) === null, '★ a kept day file is never taken from the history');
 }
 
 section('§3 days and search');

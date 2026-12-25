@@ -37,6 +37,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { dayFileOf } from './handoff-format.js';
 
 export const DELETION_LIMITS = Object.freeze({ files: 5, shareMinFiles: 3, share: 0.10 });
 
@@ -168,6 +169,9 @@ export function summarizeDeletions(direction, entries, before, otherSide, isJunk
     count: kept.length,
     pages,
     sourceTexts: paths.filter(isSourceTextPath).length,
+    // v4.24.1: day files of kept handoffs, and how many days they are.
+    handoffFiles: paths.filter(dayFileOf).length,
+    handoffDays: new Set(paths.map((p) => (dayFileOf(p) || {}).day).filter(Boolean)).size,
     total,
     byDomain,
     wholeDomains,
@@ -182,11 +186,12 @@ export function summarizeDeletions(direction, entries, before, otherSide, isJunk
 // One wording, used by the refusal's sentence (what the API, the rail's notice
 // and the Context page show) and by the Sync page's confirm card.
 
-/** "41 pages", "3 source texts", "41 files", or "41 files (38 of them pages)". */
+/** "41 pages", "3 source texts", "7 files with handoffs (5 days)", "41 files", or "41 files (38 of them pages)". */
 export function deletionWhat(s) {
   const n = s.count;
   if (s.pages === n) return `${n} page${n === 1 ? '' : 's'}`;
   if (s.sourceTexts === n) return `${n} source text${n === 1 ? '' : 's'}`;
+  if (s.handoffFiles === n) return `${n} file${n === 1 ? '' : 's'} with handoffs (${s.handoffDays} day${s.handoffDays === 1 ? '' : 's'})`;
   if (!s.pages) return `${n} file${n === 1 ? '' : 's'}`;
   return `${n} files (${s.pages} of them page${s.pages === 1 ? '' : 's'})`;
 }

@@ -8608,6 +8608,18 @@ where the text is: `latest`, `previous`, `backup` (Backup's history on this comp
 lane sent and received), `headline` (nowhere), `plan`. Two git processes that only read, kept while
 nothing changed. 400 `invalid_day` | `unexpected_fields`.
 
+Since keeping (v4.24.1) `from` is also `kept` (in the project's `handoffs/` folder), `deleted` or `coming`, and the
+answer carries `folder` (is there one), `keptSince`, `oldWay` (agents here that still save the old way), `oldComputers`.
+`GET …/saves` has the same facts as `keeping { on, keptSince, oldWay, oldComputers }` (`on`: kept on this computer now).
+
+### POST /api/memory/:domain/:project/handoffs/reveal (v4.24.1)
+Opens the project's `handoffs/` folder in Finder or Explorer. Body `{}` or `{ day }`: on a Mac that day's file is
+marked. The folder is built by the server. 400 `invalid_day`; 404 `no_folder`; 501 `reveal_unsupported` (Linux).
+
+### GET · POST /api/config/keep-handoffs (v4.24.1)
+`{ keep: true | false | null }` (`null`: the settings file cannot be read, and nothing is kept). POST `{ keep: true |
+false }`. This computer only; on by default. 400 `invalid-body`; 409 `config_unreadable`.
+
 ### GET /api/memory/:domain/:project/handoff-text?stream&computer&at (v4.24.1)
 One handoff's text: `{ ok, row, text | null, next: row | null }` (`next`: the one that replaced it).
 Cleaned like every other read. 400 `invalid_stream` | `invalid_computer` | `invalid_at`; 404 `save_not_found`.

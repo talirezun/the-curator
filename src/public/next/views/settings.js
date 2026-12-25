@@ -244,6 +244,7 @@ import { formatAge } from '../shared/age.js';
 import { progressRingHtml } from '../shared/progress-ring.js';
 // Constellation (CN-10): General's "Map beside Ask" section, this computer only.
 import { mapSettingBodyHtml, wireMapSetting } from './settings/map-setting.js';
+import { keepRowHtml, keepState, wireKeepHandoffs } from './settings/keep-handoffs.js';
 // The update's phase vocabulary, ring mapping and byte formatting. Shared with
 // `views/update-window.js` — the small window the menu-bar update path opens —
 // so the two surfaces cannot word one operation differently. See that module's
@@ -1666,6 +1667,7 @@ function renderGeneralTab() {
   state.mapSettingHtml = '<div id="stg-map" class="stg-anchor" tabindex="-1"><div id="stg-map-host">'
     + mapSettingBodyHtml(mapSettingCache.setting, { loaded: mapSettingCache.loaded }) + '</div></div>';
   state.defaultDomainHtml = renderDefaultDomainBlock();
+  state.keepHtml = '<div id="stg-keep" class="stg-anchor" tabindex="-1"><div id="stg-keep-host">' + keepRowHtml(keepState) + '</div></div>';
   return renderGeneral();
 }
 
@@ -2083,9 +2085,9 @@ function renderGeneral() {
       renderBackgroundMode() +
     '</div>';
 
-  // ── Agents: the default domain.
-  const agents = (typeof state !== 'undefined' && state && state.defaultDomainHtml)
-    ? '<div class="stg-card">' + state.defaultDomainHtml + '</div>' : '';
+  // ── Agents: the default domain, and (v4.24.1) whether every handoff is kept.
+  const own = typeof state !== 'undefined' && state ? (state.defaultDomainHtml || '') + (state.keepHtml || '') : '';
+  const agents = own ? '<div class="stg-card">' + own + '</div>' : '';
 
   return (
     '<div id="stg-updates" class="stg-anchor" tabindex="-1">' +
@@ -3069,6 +3071,7 @@ function wireVerifyListeners() {
 function wireGeneralListeners() {
   // Constellation: "Map beside Ask" reads its setting once and saves a press.
   wireMapSetting(document.getElementById('view-root') || document, mapSettingCache);
+  wireKeepHandoffs(document.getElementById('view-root') || document);
   // Text size. setFontScale applies AND persists, and normalises anything
   // it does not recognise, so a hand-edited data attribute cannot get a
   // junk value into the CSS custom property. render() afterwards re-marks

@@ -253,3 +253,6 @@
 .prj-notused { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: var(--space-5) 0 0; }
 .prj-notused-a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--text); }
 .prj-notused-said { margin-top: var(--space-5); }
+/* v4.24.1: what is said about keeping every handoff, under the last one or over the time line. */
+.prj-keeping { display: grid; gap: var(--space-4); }
+.pp-lanes > .prj-keeping { margin-bottom: var(--space-4); }

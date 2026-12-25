@@ -30,6 +30,10 @@ When there is no map yet the button says why: *add a source first*, *after the f
 3. Press a handoff at the left and read it at the right. ↑ ↓ go through the day, ← → through the days.
 4. Or type a word in **Search all handoffs**: it looks through every headline and every text of the project.
 
+From now on **every handoff is kept in full**, one readable file for each day, in the project's folder `handoffs`. **Show in Finder** at the foot opens it; that is where you delete what you no longer need. The switch is **Settings › General › Keep every handoff in full**: **Keep all** or **Latest only**.
+
+> **Quit every agent app once and open it again.** One that was open during the update saves the old way; the project's page names it. **And update every computer.**
+
 *From your backup* beside a handoff means its text was found in your backup's history on this computer. [All of it](user-guide.md#all-handoffs).
 
 ### The week of handoffs on Pro's Home

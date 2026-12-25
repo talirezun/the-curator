@@ -208,6 +208,7 @@ llm-docs/            — self-contained markdown written for language models (th
 - State SUPERSEDES, knowledge ACCUMULATES: `state/` never goes through `writePage`.
 - The `<machine>` path segment is load-bearing for sync safety; one writer per FILE, with matching provenance. The app never writes tiers 2–3; the brief (tier 1), curator-owned documents (tier 0), `readFirst` and `knowledgeDomains` are the app's legitimate writes.
 - Saves are complete, overwrite, and are trimmed-and-disclosed rather than refused. A hook never composes a handoff.
+- **Every handoff is also kept in full, for a person only (v4.24.1):** one append per save into `handoffs/<day>_<agent>_<computer>.md` (`handoff-files.js`), never failing the save; the app deletes nothing there; a text a person deleted comes back from nowhere (`settleHandoffs`, no look into Backup's history after `kept: true`); no agent, phone, team or fast lane gets it. → [full](docs/dev/decisions-agents.md#memory-layer-working-state)
 - A GitHub read token is read from a FILE the caller names, never from a request body; freshness is never compared over the network on a read.
 
 ---

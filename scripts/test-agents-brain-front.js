@@ -165,7 +165,7 @@ section('§8 polish — said once');
   ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · on ‹computer›" row', (none.match(/Project folder/g) || []).length === 1 && /Project folder\s*on this Mac/.test(none) && /Folder not set/.test(none), none.slice(0, 300));
   const EX = await import(path.join(NEXT, 'shared/explainers.js'));
   const e = (EX.EXPLAINERS || EX.default || {})['context.overview'];
-  ok('Every save’s ⓘ says what a save keeps', e && /full text/.test(JSON.stringify(e)), e && JSON.stringify(e.points));
+  ok('Every save’s ⓘ says what a save keeps', e && /each handoff keeps its text/.test(JSON.stringify(e)), e && JSON.stringify(e.points));
 }
 
 console.log('\n' + '─'.repeat(60));

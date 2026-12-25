@@ -15,6 +15,8 @@ import { renderMarkdown } from '../../../shared/markdown.js';
 import { skeletonRows, skeletonBlock } from '../../../shared/skeleton.js';
 import { fmtCount } from '../../../shared/format.js';
 import { EARLIER_WORK } from '../../../shared/words.js';
+import { SHOW_IN_FINDER, SHOW_IN_EXPLORER } from '../../../shared/verbs.js';
+import { browserPlatform } from '../../../shared/platform.js';
 import { optionButton } from '../../setup/page.js';
 import { monogram } from '../model.js';
 import { clockOf, dayHead } from '../moments.js';
@@ -65,13 +67,14 @@ export function listHtml(s) {
   }
   if (!d.rows.length) return '<p class="hd-none">No agent has saved a handoff in this project yet.</p>';
   const two = new Set(d.rows.map((r) => r.agent + r.computer)).size > 1;
-  const limit = M.limitWords(d);
-  return (limit ? '<p class="hd-none">' + esc(limit) + '</p>' : '') + '<div role="listbox" aria-label="Handoffs of this day">' + d.rows.map((r) => rowHtml(r, s, two)).join('') + '</div>';
+  return [M.limitWords(d), ...M.oldWayWords(d)].filter(Boolean).map((x) => '<p class="hd-none">' + esc(x) + '</p>').join('') + '<div role="listbox" aria-label="Handoffs of this day">' + d.rows.map((r) => rowHtml(r, s, two)).join('') + '</div>';
 }
 
 /** Why there is no text, and the way to the next one. */
 function bareHtml(t, s) {
   const r = t.row; const n = t.next;
+  if (r.from === 'deleted') return '<div class="hd-bare"><b>Its text was deleted from the folder.</b><p>The headline stays, so you still see what was done.</p></div>';
+  if (r.from === 'coming') return '<div class="hd-bare"><b>Its text is not here yet.</b><p>It comes with the next backup of ' + esc(r.computer || 'that computer') + '.</p></div>';
   const sameDay = n && dayHead(n.at, s.now) === dayHead(r.at, s.now);
   return '<div class="hd-bare"><b>Only the headline was kept.</b><p>' + (n ? 'The next handoff, ' + esc(sameDay ? 'at ' + clockOf(n.at) : M.whenOf(n, s.now).replace(/^(?=\d)/, 'on ')) + ', replaced it' + (s.data.backup === 'ok' ? ', and your backup on this computer has no copy of its text.' : '.') : 'Its text is not on this computer.')
     + '</p>' + (n ? linkButton({ label: 'Read the next one', attrs: { 'data-hd-item': M.keyOf(n), id: 'hd-next' } }) : '') + '</div>';
@@ -108,11 +111,18 @@ export function textHtml(s) {
     + (t.text !== null && r.plan === null ? '<p class="hd-whole-p">' + linkButton({ label: s.whole ? PARTS_LABEL : WHOLE_LABEL, attrs: { 'data-hd-act': 'whole', id: 'hd-whole' } }) + '</p>' : '') + actsHtml(t, s);
 }
 
+/** What deleting there leaves behind (the ⓘ shows its explainer's first words and this). */
+export const NOT_DELETED = 'The last two handoffs stay until newer ones replace them. GitHub’s history keeps what a backup once sent, so change a leaked key at its provider.';
+
 export function footHtml(s) {
   const d = s.data; const p = s.page;
-  const all = d && d.total ? M.sumWords(M.stripOf(d, s.range === 'all' ? 'all' : Number(s.range) || 30, s.now), s.range, d.today) + ' · ' + s.domain + '/state/' + (s.project === s.domain ? '' : s.project + '/') : '';
+  const all = d && d.total ? M.sumWords(M.stripOf(d, s.range === 'all' ? 'all' : Number(s.range) || 30, s.now), s.range, d.today) + ' · ' + s.domain + '/state/' + (s.project === s.domain ? '' : s.project + '/') + (d.folder ? 'handoffs/' : '') : '';
   const key = (k) => '<kbd>' + k + '</kbd>';
-  return '<footer class="hd-foot"><span class="hd-foot-l">' + (all ? '<span class="hd-sum">' + esc(all) + '</span>' : '')
+  const os = browserPlatform();
+  // Deleting is Finder's, never the app's: the way to the folder, what one may do there, and (ⓘ) what that does not delete.
+  const say = d && d.folder ? M.folderWords(d) : '';
+  const files = say ? (os === 'darwin' || os === 'win32' ? button({ kind: 'secondary', size: 'sm', icon: 'folder', label: os === 'win32' ? SHOW_IN_EXPLORER : SHOW_IN_FINDER, id: 'hd-reveal', attrs: { 'data-hd-act': 'reveal' } }) : '') + '<span>' + esc(s.revealError || say) + '</span>' + infoTip({ id: 'hd-del-info', key: 'projects.kept-folder', detail: NOT_DELETED }) : '';
+  return '<footer class="hd-foot"><span class="hd-foot-l">' + files + (all ? '<span class="hd-sum">' + esc(all) + '</span>' : '')
     + (p && p.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(p.older) + ')', attrs: { 'data-hd-act': 'older', id: 'hd-older' } }) : '') + '</span>'
     + '<span class="hd-keys" aria-hidden="true"><span>' + key('↑') + key('↓') + 'handoff</span>' + (s.q ? '' : '<span>' + key('←') + key('→') + 'day</span>') + '</span></footer>';
 }

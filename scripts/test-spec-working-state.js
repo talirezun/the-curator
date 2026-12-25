@@ -479,7 +479,8 @@ try {
     const rec = JSON.parse(jl[0]);
     // v3.77.0: `curator` (the writer's version) — optional, present when known.
     // v4.18.0: `tasks` — optional, present when the save reported tasks (this fixture does).
-    const SPEC_JOURNAL_KEYS = ['at', 'scope', 'machine', 'harness', 'model', 'curator', 'headline', 'bytes', 'tasks', 'rejections'];
+    // v4.24.1: `kept` — is its text in the day file (§6c).
+    const SPEC_JOURNAL_KEYS = ['at', 'scope', 'machine', 'harness', 'model', 'curator', 'headline', 'bytes', 'kept', 'tasks', 'rejections'];
     ok(Object.keys(rec).join(',') === SPEC_JOURNAL_KEYS.join(','),
       `the journal line's keys are ${Object.keys(rec).join(', ')} and the spec lists ${SPEC_JOURNAL_KEYS.join(', ')}`);
     for (const key of SPEC_JOURNAL_KEYS) {

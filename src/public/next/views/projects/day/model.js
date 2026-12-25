@@ -24,9 +24,9 @@ export const counted = (n, p) => (n || !p ? handoffs(n) : '') + (p ? (n ? ' and 
 export const keyOf = (r) => (r ? [r.at, r.stream, r.machine, r.plan === null ? 'h' : 'p'].join('|') : '');
 
 /** Where a text is from, said beside its headline. '' when there is nothing to say. */
-export const FROM_WORDS = Object.freeze({ backup: 'from your backup', headline: 'only the headline was kept' });
-export const fromWords = (r) => (r ? FROM_WORDS[r.from] || '' : '');
-export const hasText = (r) => !!r && (r.from === 'latest' || r.from === 'previous' || r.from === 'backup');
+export const FROM_WORDS = Object.freeze({ backup: 'from your backup', headline: 'only the headline was kept', deleted: 'deleted from the folder' });
+export const fromWords = (r) => (!r ? '' : r.from === 'coming' ? 'its text comes with the next backup of ' + (r.computer || 'that computer') : FROM_WORDS[r.from] || '');
+export const hasText = (r) => !!r && ['latest', 'previous', 'kept', 'backup'].includes(r.from);
 
 /** "Plan 3", or the headline. */
 export function titleOf(r) {
@@ -108,6 +108,17 @@ export function cutAt(text, q) {
   for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, at)) { if (i > at) out.push({ text: s.slice(at, i), hit: false }); out.push({ text: s.slice(i, i + w.length), hit: true }); at = i + w.length; }
   if (at < s.length || !out.length) out.push({ text: s.slice(at), hit: false });
   return out;
+}
+
+/** Agents and computers that still save the old way: one plain line each. [] when none does. */
+export function oldWayWords(d) {
+  return arr(d.oldWay).map((a) => a + ' still saves the old way. Quit it and open it again, then its handoffs are kept in full too.')
+    .concat(arr(d.oldComputers).map((c) => c + ' has an older version of The Curator, which keeps only headlines. Update it there.'));
+}
+/** Beside "Show in Finder": what one may do there, true for the day on screen. */
+export function folderWords(d) {
+  const from = new Set(arr(d.rows).map((r) => r.from));
+  return from.has('kept') || !from.has('backup') ? 'Delete there what you no longer need. The headlines stay.' : 'These texts come from your backup’s history, not from this folder.';
 }
 
 /** What the view cannot know, said over the list: '' when nothing. */

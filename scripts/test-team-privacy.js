@@ -10,7 +10,7 @@
  * (positive control). Every file is on the closed list, every JSON object has
  * exactly the allowed fields, and the same state gives the same bytes.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { counter } from './test-helpers/orchestration-world.mjs';
 import { anaAndBen } from './test-helpers/team-world.mjs';
@@ -54,6 +54,12 @@ ok(r1.ok && r1.sent && r2.ok && r2.sent, 'both send', [r1.reason, r2.reason]);
 W.receive(ana); W.receive(ben);
 
 section('no private word, name, path or number is in the pushed bytes');
+{
+  // v4.24.1: the same words stand in the day file of the kept handoffs too.
+  const dir = path.join(ana.dom, A.d, 'state', A.p, 'handoffs'); const names = readdirSync(dir);
+  ok(names.some((n) => readFileSync(path.join(dir, n), 'utf8').includes('ANANOWSTATE')), '(her words are in the kept handoffs)', names);
+  ok(!Object.values(W.hub.branches).some((x) => Object.keys(x.files).some((p) => names.some((n) => p.endsWith(n)))), 'no file of the kept handoffs is sent');
+}
 const all = Object.entries(W.hub.branches).flatMap(([b, x]) => Object.entries(x.files).map(([p, t]) => ({ b, p, t })));
 const bytes = all.map((f) => `${f.p}\n${f.t}`).join('\n');
 const PRIVATE = ['BRIEF', 'FOUNDATION', 'WIKI', 'otherproject', 'MODEL', 'HEADLINE', 'NOWSTATE', 'NEXT', 'DECISION', 'TRAP', 'QUESTION', 'OBSERVATION', 'PRHOST', 'USER', 'FOLDER', 'HOMEDIR', 'WIN'];
