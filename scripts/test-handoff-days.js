@@ -240,7 +240,18 @@ section('§7 the page');
   ok(/could not be read just now/.test(html({ data: { ...data, backup: 'failed' } })) && !/could not be read/.test(html({})), '★ a history that could not be read is said over the list');
   ok(!/Continue…/.test(h) && /Open the latest handoff/.test(h) && /Open the project/.test(h) && !/See the tasks|Delete/.test(h), 'over another page: only what works there');
   const own = html({ text: { ...t4, row: { ...t4.row, from: 'previous' } }, page: { domain: D, project: P, tasksAt() {}, remove() {}, removeLabel: 'Delete this handoff and its Save history…', older: 3, openOlder() {} } });
-  ok(/See the tasks at that time/.test(own) && /Delete this handoff/.test(own) && /Earlier work \(3\)/.test(own) && !/Open the project/.test(own), '★ on the project’s page every press of the old list is still here');
+  ok(/See the tasks at that time/.test(own) && /id="hd-delete"/.test(own) && /Earlier work \(3\)/.test(own) && !/Open the project/.test(own), '★ on the project’s page every press of the old list is still here');
+  const del = (o) => (html({ text: { ...t4, row: { ...t4.row, from: 'previous', ...o } }, page: { domain: D, project: P, remove() {}, removeLabel: 'Delete this handoff and its Save history…' } }).match(/<button[^>]*id="hd-delete"[^>]*>.*?<\/button>/) || [''])[0];
+  ok(/>Delete all handoffs saved under “claude-code”…</.test(del({})) && /aria-label="Delete all handoffs saved under “claude-code” in this project"/.test(del({})) && !/this handoff/.test(del({})), '★ under an older handoff the press says that every handoff of that name goes', del({}));
+  ok(/>Delete this handoff and its Save history…</.test(del({ from: 'latest', latest: true })) && !/Delete all/.test(del({ from: 'latest', latest: true })), 'under the latest one its words stay', del({ from: 'latest', latest: true }));
+  const long = 'exhibit-site-orchestrator-of-the-autumn-round';
+  ok(/title="Delete all handoffs saved under “exhibit-site-orchestrator-of-the-autumn-round” in this project"/.test(del({ stream: long })) && !del({ stream: long }).includes('>Delete all handoffs saved under “' + long), 'a long name is shortened, whole in the hover text', del({ stream: long }));
+  {
+    const PF = await import('../src/public/next/shared/platform.js'); const kept = { ...data, folder: true, rows: data.rows.map((r) => ({ ...r, from: 'kept' })) };
+    const foot = (p) => { PF.setPlatform(p); try { return PG.footHtml({ domain: D, project: P, data: kept, q: '', page: null, range: '30', now }); } finally { PF.setPlatform(null); } };
+    ok(/id="hd-reveal"/.test(foot('darwin')) && /Delete there what you no longer need\. The headlines stay\./.test(foot('darwin')) && /Delete there/.test(foot('win32')), 'beside the button: “there” is the button', foot('darwin'));
+    ok(['linux', ''].every((p) => !/id="hd-reveal"/.test(foot(p)) && !/Delete there/.test(foot(p)) && /Delete in the project’s folder “handoffs” what you no longer need\. The headlines stay\./.test(foot(p))), '★ without the button (Linux) the sentence names the folder', foot('linux'));
+  }
   ok(/id="hd-continue"[^>]*data-continue="projects\/exhibit-site"|data-continue="projects\/exhibit-site"/.test(html({ text: { ...t4, row: { ...t4.row, latest: true } } })), 'the latest one goes on with Continue…');
   ok(M.cutAt('İstanbul test', 'test').map((x) => x.text).join('') === 'İstanbul test', 'a letter that grows in lower case never cuts a word wrongly');
 }

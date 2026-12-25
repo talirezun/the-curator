@@ -163,7 +163,7 @@ function press(e) {
     case 'list': s.read = false; paint(s); focusRow(s); return;
     case 'latest': clearSearch(s); s.read = true; goLatest(s); return;
     case 'tasks': closeReader(); page.tasksAt(r.at); return;
-    case 'delete': closeReader(); page.remove(r.stream); return;
+    case 'delete': closeReader(); page.remove(r.stream, !r.latest); return;
     case 'older': page.openOlder(s.back); return;
     case 'reveal': reveal(s); return;
     case 'project': closeReader(); openProjectAt(s.domain, s.project); return;

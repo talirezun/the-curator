@@ -19,7 +19,7 @@ The Map (its old name *Constellation* is in the hover text) draws your pages as 
    - **Your brain › a domain**: at the head, beside **Ask ‹domain›**.
    - **Team's brain › a Shared Brain**: at its head. It shows your read-only copy.
 2. The whole map of **that** brain opens, large. Nothing is asked and nothing is paid. Point at a dot, press it, or ask about pages as before.
-3. **Back to Home** (or *Your brain*, *Team's brain*) returns to where you came from. A conversation you had open in Ask is there again.
+3. **Back to Home** (or the name of the domain or Shared Brain) returns to where you came from. A conversation you had open in Ask is there again.
 
 When there is no map yet the button says why: *add a source first*, *after the first Combine*, *after Get updates*. Switched off in Settings it reads **Map is off** and leads to the setting. In a narrow window the button is its sign alone.
 

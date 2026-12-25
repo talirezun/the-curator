@@ -17,13 +17,14 @@ export function mapIsOff() {
 }
 
 /**
- * @param {{ domain: string, view: string, id: string, brain?: string, not?: string }} o
+ * @param {{ domain: string, view: string, id: string, name?: string, brain?: string, not?: string }} o
  *   `view`: the page it stands on, where "Back to …" returns (`brain`: which Shared Brain's page, by its connection);
+ *   `name`: what that page calls the brain, for the words "Back to …" (Home has none: "Back to Home");
  *   `not`: why there is no map yet ("add a source first"): the door stands, says it, and cannot be pressed.
  */
-export function mapDoorHtml({ domain, view, id, brain = '', not = '', off = mapIsOff() }) {
+export function mapDoorHtml({ domain, view, id, name = '', brain = '', not = '', off = mapIsOff() }) {
   const no = !off && not;
   return button({ kind: 'secondary', icon: 'you', id, label: off ? OFF_LINE : no ? MAP + ' · ' + not : MAP, disabled: !!no,
     title: off ? OFF_ACTION : no ? MAP_TIP + ' · ' + not : MAP_TIP,
-    attrs: off ? { 'data-open-map-off': '' } : { 'data-open-map': domain, 'data-map-from': view, ...(brain ? { 'data-map-brain': brain } : {}) } });
+    attrs: off ? { 'data-open-map-off': '' } : { 'data-open-map': domain, 'data-map-from': view, ...(name ? { 'data-map-name': name } : {}), ...(brain ? { 'data-map-brain': brain } : {}) } });
 }

@@ -408,6 +408,8 @@ try {
       const titleLine = (/<div class="mem-wsdel-title"[^>]*>([\s\S]*?)<\/div>/.exec(hostileScope) || [])[1] || '';
       ok('a hostile work-stream name is ESCAPED in the question line', titleLine.includes('&lt;img src=x onerror=alert(1)&gt;') && !/<img/.test(titleLine), titleLine);
     }
+    ok('★ opened under an older handoff: the first line says all of that name go, not only that one',
+      V.wsDeleteCardHtml(del({ all: true }), NOW).includes('>Delete all handoffs saved under “main” in this project, not only the one you opened?</div>'));
     ok('...says the consequence in one line', html.includes(V.WS_DELETE_CONSEQUENCE));
     ok('...shows the name to type as visible text', /These handoffs are saved under the name <code class="mem-wsdel-name[^"]*">main<\/code>\. Type it to confirm:/.test(html), html);
     ok('...and the confirm button says what it does', /id="mem-ws-del-go"[^>]*>Delete these handoffs</.test(html));
@@ -514,7 +516,7 @@ try {
         /\.kit-drawer-foot \.kit-drawer-foot-start > \.kit-btn \{[^}]*white-space: normal[^}]*\}/.test(dcss) && /\.kit-drawer-foot-start \{[^}]*min-width: 0/.test(dcss)); }
     const bindSrc = viewSrc.slice(viewSrc.indexOf('function showPrjDrawer('), viewSrc.indexOf('function refreshPrjDrawer('));
     ok('the drawer’s press closes the drawer and opens the confirm on the page (the same openWorkStreamDelete)',
-      /querySelectorAll\('\[data-ws-delete\]'\)[\s\S]*?closeReader\(\);\s*openWorkStreamDelete\(scope, token\)/.test(bindSrc));
+      /querySelectorAll\('\[data-ws-delete\]'\)[\s\S]*?closeReader\(\);\s*openWorkStreamDelete\(scope, token, b\.hasAttribute\('data-ws-delete-all'\)\)/.test(bindSrc));
     const w0 = P.projectPage({ title: 'p', domain: 'd', project: 'p', sentence: 's.', needs: [], last: { by: 'Claude Code · this Mac', text: 'LASTTEXT' }, deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
     ok('the confirm card stands on the page, under the last handoff', w0.indexOf('CARD') > w0.indexOf('LASTTEXT') && w0.indexOf('CARD') < w0.indexOf('What they know at the start'));
   }
