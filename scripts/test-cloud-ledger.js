@@ -53,7 +53,7 @@ section('§2 a line');
   ok(M.readLedger(L({ n: 2, why: 'a\nb\u2028c' })).lines[0].why === 'a\nb\u2028c', 'a reason with line breaks stays one line');
   const wrong = [{ n: 0 }, { n: 1.5 }, { n: '1' }, { n: 2 ** 60 }, { sha: '' }, { sha: 'abc' }, { sha: undefined }, { server: '' }, { state: 'done' }, { state: undefined }, { kept: -1 }, { kept: '2' }, { files: 'x' }, { files: ['a', ''] }, { at: null }, { made: undefined }, { brain: '' }];
   ok(wrong.every((o) => throws(() => M.ledgerLine({ ...rec(1), ...o }))), 'a line that is not complete is never made', wrong.filter((o) => !throws(() => M.ledgerLine({ ...rec(1), ...o }))));
-  // Until issue 22, point 5, a line without any place counted in every state. The server then let a text go that stood nowhere.
+  // Before this check, a line without any place counted in every state. The server then let a text go that stood nowhere.
   const whole = [KL({ server: S, n: 1 }, left(2))];
   ok(['made', 'left', 'waits', 'by-setting'].every((state) => T({ ledgers: [L({ n: 1, state, files: [], kept: 2 })], kept: whole }) === 1) && T({ ledgers: [L({ n: 1, state: 'deleted', files: [] })] }) === 1, 'the five ways a save can end, each of them counts when its text stands somewhere or the owner deleted it');
 }

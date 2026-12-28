@@ -21,7 +21,7 @@ function chapter(text, heading) {
   return lines.slice(at, end).join('\n');
 }
 // What no reader outside may meet, and what is not built: no promise, no name of a piece, no place in a file that moves.
-const NEVER = [/coming soon|will be able|in a later version|a future version|planned for|not yet built|v4\.2[6-9]/i, /\b(Fable|Antigravity|Gemini Neon|order writer|orchestrator)\b/i, /curator-(workshop|factory)|CONTRACT(-\d)?\b|AUDIT-|ORDERS?\.md/, /\b(issue|pull request) #?\d+|\bT-[A-Z]\d|\b(piece|stage) [A-Z]?\d/i, /\.m?js:\d+/, /Setup ›[^.\n]{0,90}\brecord/i];
+const NEVER = [/coming soon|will be able|in a later version|a future version|planned for|not yet built|v4\.2[6-9]/i, /\b(Fable|Antigravity|Gemini Neon|order writer|orchestrator)\b/i, /curator-[wf]\w*(shop|tory)\b|CONTRACT(-\d)?\b|AUDIT-|ORDERS?\.md/, /\b(issue|pull request) #?\d+|\bT-[A-Z]\d|\b(piece|stage) [A-Z]?\d/i, /\.m?js:\d+/, /Setup ›[^.\n]{0,90}\brecord/i];
 const clean = (name, text) => { const hits = NEVER.map((re) => re.exec(text)?.[0]).filter(Boolean); ok(text.length > 0 && !hits.length, `${name}: nothing that is not there, nothing internal`, text ? hits : 'the chapter is missing'); };
 const names = (name, text, list) => { const missing = list.filter((x) => !text.includes(x)); ok(!missing.length, `${name} (${list.length})`, missing); };
 const number = (file, re) => { const m = re.exec(read(file)); if (!m) throw new Error(`${file}: ${re} is not there any more`); return Number(m[1]); };

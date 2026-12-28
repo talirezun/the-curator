@@ -239,7 +239,7 @@ section('§5 files of an app of v4.24');
     ok(goneAgain.every((g) => eq(g, [true, false, ['work'], ['work']])), 'and deleted a second time instead of unticked: closed on the server too', goneAgain);
   }
   {
-    // The reading of pull request 213. B's clock (or the older app's) runs an hour ahead, or all are right and the older app writes twice within a second.
+    // B's clock (or the older app's) runs an hour ahead, or all are right and the older app writes twice within a second.
     const restored = (a, b, srv) => { srv.publish(a); a.clock = T0 + 4000; a.rename('acme', null); backup(a, b); for (const pc of [a, b]) if (!existsSync(pc.at('acme'))) pc.make('acme', A); };
     for (const [what, ahead, gap] of [['the clock of B an hour ahead', 36e5, 50000], ['every clock right, two lists within a second', 0, 400]]) {
       const got = pairs({ acme: A, work: null }, ['acme', 'work'], (a, b) => {
