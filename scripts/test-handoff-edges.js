@@ -3,12 +3,14 @@
  * test-handoff-edges.js — OFFLINE (v4.24.1): the kept handoffs at their edges (handoff-files.js, sync-records.js, project-names.js).
  *
  *   §1 a merge changes no letter: a text that ends in à, Š or an emoji
- *   §2 a save and an exchange in one moment: the save is there once
+ *   §2 a save and an exchange, or two, in one moment: the save is there once
  *   §3 a person deletes or edits the file while Backup is about to exchange it: what was taken out stays out
  *   §4 a join of a former project name that was cut off, and a save since: both texts arrive
  *   §5 Slovenian, Cyrillic, Japanese, emoji: the same letters after every path that reads, cuts or joins a day file
  */
-import { mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync, mkdtempSync, utimesSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync, readFileSync, rmSync, renameSync, existsSync, mkdtempSync, utimesSync, statSync, fstatSync } from 'node:fs';
+import fsp from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { removeOnExit } from './test-helpers/own-temp.cjs';
@@ -61,6 +63,35 @@ console.log('\n§2 once');
     const kept = await writer; K.__setHandoffFilesForTest();
     ok(kept.kept && texts(file).filter((x) => x === 'two').length === 1, `★ a save during an exchange (${goes ? 'the file goes' : 'the file stays'}) is there once`, [kept, texts(file)]);
   }
+}
+
+{
+  // Two exchanges inside one save, on a disk that gives the number of a file that is gone, and open nowhere, to the next new
+  // one (ext4 does; a Mac's disk never, so here `stat` answers for it). The order is forced:
+  //   the agent opens the file · exchange 1, which finds nothing to carry over · the agent writes, into the file that is gone ·
+  //   exchange 2, whose new file gets that number · the agent looks whether its file is still there.
+  // Not on Windows, where exchange 1 is refused while the agent has the file open.
+  const { writeRecorder } = await import('../src/brain/atomic-write.js');
+  const isOpen = (ino) => { for (let fd = 0; fd < 1024; fd++) try { if (fstatSync(fd, { bigint: true }).ino === ino) return true; } catch { /* no such one */ } return false; };
+  const dir = path.join(TMP, 'q', 'handoffs'); mkdirSync(dir, { recursive: true }); const file = path.join(dir, NAME);
+  const real = fsp.stat; const order = []; let gone = null; let second = null;
+  const exchange = async (x) => { await K.rewriteDay(file, (had) => Buffer.concat([had, Buffer.from(S(x, 'from GitHub ' + x))])); order.push('exchange'); };
+  if (process.platform !== 'win32') try {
+    writeFileSync(file, TITLE + S(1, 'one'));
+    fsp.stat = async (f, o) => { const st = await real(f, o); if (gone && st.ino === second && !isOpen(gone)) st.ino = gone; return st; };
+    syncBuiltinESMExports();
+    K.__setHandoffFilesForTest({ hook: async (s) => {
+      if (s !== 'appended') return;
+      order.push('written'); if (second) return;
+      const was = statSync(file, { bigint: true }).ino; await exchange(5); second = statSync(file, { bigint: true }).ino; gone = first; if (was === first) throw new Error('exchange 1 did not happen');
+    } });
+    const first = statSync(file, { bigint: true }).ino; let once = false;
+    const kept = await writeRecorder.run({ beforeWrite: async () => { if (!once) { once = true; order.push('opened'); await exchange(4); } } },
+      () => K.keepHandoff({ resolve: (r) => path.join(TMP, r), prefix: 'q/', name: NAME, title: { label: 'Claude', machine: 'm-1' }, savedAt: '2026-12-24T02:00:00.000Z', doc: 'two\n' }));
+    ok(order.slice(0, 4).join() === 'opened,exchange,written,exchange', '(the order was the one that loses it)', order);
+    ok(kept.kept === true && texts(file).join() === 'one,from GitHub 4,from GitHub 5,two', '★ two exchanges inside one save, the second file with the number of the first: called kept, and there once', [kept, texts(file)]);
+    ok(!isOpen(first), 'and nothing stays open after it');
+  } finally { fsp.stat = real; syncBuiltinESMExports(); K.__setHandoffFilesForTest(); }
 }
 
 {

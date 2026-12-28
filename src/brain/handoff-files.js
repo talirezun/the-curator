@@ -89,9 +89,9 @@ async function makeFile(file, title) {
   } finally { await unlink(tmp).catch(() => {}); }
 }
 
-/** Append `buf` in one write. → the identity of the file it went into. */
-async function append(file, buf, max = MAX_DAY_BYTES) {
-  const fh = await open(file, C.O_WRONLY | C.O_APPEND | (C.O_NOFOLLOW || 0));
+/** Append `buf` in one write. → the identity of the file it went into; `hold`: with the file still open (`fh`), for the caller to close. */
+async function append(file, buf, max = MAX_DAY_BYTES, hold = false) {
+  const fh = await open(file, C.O_WRONLY | C.O_APPEND | (C.O_NOFOLLOW || 0)); let held = false;
   try {
     const st = await fh.stat({ bigint: true });
     if (!st.isFile()) throw refuse('not-a-file');
@@ -99,8 +99,9 @@ async function append(file, buf, max = MAX_DAY_BYTES) {
     await beforeAppend(file, buf);
     const { bytesWritten } = await fh.write(buf, 0, buf.length, null);
     if (bytesWritten !== buf.length) throw refuse('disk-full');
-    return st;
-  } finally { await fh.close(); }
+    held = hold;
+    return { ino: st.ino, dev: st.dev, fh: held ? fh : null };
+  } finally { if (!held) await fh.close(); }
 }
 
 /**
@@ -133,15 +134,21 @@ export async function keepHandoff({ resolve, prefix, name, title, savedAt, doc, 
     for (let i = 0; i < TRIES; i++) {
       await patient(() => makeFile(file, dayTitle(title.at || savedAt, title.label, title.machine)));
       await at('made', file);
+      // The file stays open until its number was compared: a disk (ext4) gives the number of a file that is gone, and open
+      // nowhere, to the next new one, so after two exchanges a file without this save could pass for the one written to.
+      // Not on Windows: an open file cannot be replaced there. It can be deleted (NTFS; FAT and exFAT refuse it), but NTFS
+      // does not give the number of a deleted file again, so the comparison below still sees it.
       let went;
-      try { went = await patient(() => append(file, buf)); } catch (err) { if (err.code === 'ENOENT') continue; throw err; }
-      await at('appended', file);
-      // Was the file replaced (a backup joined two versions) or deleted (Finder) while this was written? Then the save is
-      // in the old one: it goes into the new one too, unless whoever replaced it carried it over.
-      let now = null;
-      try { now = await stat(file, { bigint: true }); } catch { now = null; }
-      if (now && now.ino === went.ino && now.dev === went.dev) return { kept: true, file: name };
-      if (now && savesOfDay(await readFile(file, 'utf8')).some((x) => x.at === ms && x.text.trimEnd() === mine)) return { kept: true, file: name };
+      try { went = await patient(() => append(file, buf, MAX_DAY_BYTES, _platform !== 'win32')); } catch (err) { if (err.code === 'ENOENT') continue; throw err; }
+      try {
+        await at('appended', file);
+        // Was the file replaced (a backup joined two versions) or deleted (Finder) while this was written? Then the save is
+        // in the old one: it goes into the new one too, unless whoever replaced it carried it over.
+        let now = null;
+        try { now = await stat(file, { bigint: true }); } catch { now = null; }
+        if (now && now.ino === went.ino && now.dev === went.dev) return { kept: true, file: name };
+        if (now && savesOfDay(await readFile(file, 'utf8')).some((x) => x.at === ms && x.text.trimEnd() === mine)) return { kept: true, file: name };
+      } finally { if (went.fh) await went.fh.close(); }
     }
     return { kept: false, reason: 'replaced' };
   } catch (err) {

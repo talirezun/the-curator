@@ -21,7 +21,7 @@
  *   5. sizes: get_index replies ≤ 60 KB, chunks and shards near their targets,
  *      a typical search opens few files.
  */
-import { mkdtemp, mkdir, writeFile, rm } from 'fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, realpath } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { createRequire as __cr } from 'node:module';
@@ -40,7 +40,8 @@ const firstDiff = (a, b) => {
   return `local …${x.slice(Math.max(0, i - 40), i + 60)}… / index …${y.slice(Math.max(0, i - 40), i + 60)}…`;
 };
 
-const TMP = removeOnExit(await mkdtemp(path.join(os.tmpdir(), 'curator-cloud-index-')));
+// The real path: on a Mac /tmp is a link to /private/tmp, and the app answers with the real one.
+const TMP = removeOnExit(await realpath(await mkdtemp(path.join(os.tmpdir(), 'curator-cloud-index-'))));
 delete process.env.CURATOR_TEST_DOMAINS_DIR;
 process.env.CURATOR_TEST_USER_DATA_DIR = path.join(TMP, 'user-data');
 process.env.CURATOR_NO_OPEN = '1';

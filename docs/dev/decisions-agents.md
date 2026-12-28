@@ -95,7 +95,11 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   <machine>.md` (`handoff-format.js`, pure; `handoff-files.js`, the writer; spec §6c). The store's save appends ONCE after
   `current.md` and before the journal line, whose `kept` is true or false; no `kept` means an older version saved, and the
   screen says "still saves the old way" (`handoff-keeping.js`). It never fails a save, never makes a project's folder, and
-  after its write looks whether the file is still the one at that path (Finder, a backup). On from the start; the switch
+  after its write looks whether the file is still the one at that path (Finder, a backup). **It holds the file open until it has looked (v4.25.0):** ext4 gives the number of a file that is
+  gone, and open nowhere, to the next new one, so after two exchanges inside one save a file without the save passed for
+  its own, and it was called kept (`test-handoff-edges.js` §2 forces that order). Not held on Windows: an open
+  file cannot be replaced there; it can be deleted (NTFS; FAT and exFAT refuse it), but NTFS does not give its number again.
+  On a network folder (NFS) an open file does not hold the number against a deletion from another computer. On from the start; the switch
   `keepHandoffs` is this computer's, and a settings file that cannot be read keeps nothing. **Nothing of it reaches an
   agent, the phone, the fast lane or a team** (`test-handoff-files.js` §8 searches a marker word). **The app deletes nothing
   there**: Show in Finder is the way. **After `kept: true` a text is never looked for in Backup's history**: a deleted one

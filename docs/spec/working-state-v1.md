@@ -405,7 +405,9 @@ state/[<project>/]handoffs/2026-12-24_claude-code_mac-862f5b.md
   `&lt;!-- handoff `, so no text can pass for another save.
 - **The writer rule.** After `current.md`, before the journal line, ONE append in one write (several processes of one
   machine share the file; never read, change, write). Then the writer looks whether the file at that path is still the
-  one it wrote to, and appends once more when it was replaced or deleted meanwhile. A failure never fails the save; the
+  one it wrote to, and appends once more when it was replaced or deleted meanwhile. It compares while it still holds the
+  file open: a disk may give the number of a file that is gone to the next new one. (Not on Windows: an open file cannot be
+  replaced there, and NTFS does not give the number of a deleted file again.) A failure never fails the save; the
   journal line says `"kept": false`. A file ends at 8 MB.
 - **Whoever replaces a day file** (a synchroniser) looks once more afterwards: a save that went into the old file after it
   was last read belongs into the new one, added by its time, unless it is there. The writer cannot see this by itself, since
