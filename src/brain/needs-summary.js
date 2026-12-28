@@ -436,7 +436,7 @@ export function teamNeedsRows(teams, now = Date.now()) {
 }
 
 /** GET /api/needs' rows, the one list for Home's route and the widget. */
-export async function readNeedsRows(now = Date.now()) {
+export async function readNeedsRows(at, now = at ?? Date.now()) {
   const { orchestrationOverview, teamsOf, askerNames } = await import('./orchestration-view.js');
   const projects = await orchestrationOverview({ withBoards: true, onlyOn: true });
   const rows = taskNeedsRows(projects);
@@ -448,5 +448,9 @@ export async function readNeedsRows(now = Date.now()) {
     const names = await askerNames(p, asks.map((t) => t.asker.agent));
     for (const t of asks) { const n = names.get(t.asker.agent); if (n) t.asker = { label: n.label, where: n.where, id: n.id, title: t.asker.title }; else delete t.asker; }
   }
-  return [...rows, ...teamNeedsRows(await teamsOf(projects), now)];
+  // Not switched on: one look at the settings, and cloud-home.js is not even loaded.
+  const { readCloudSettings } = await import('./cloud-config.js'); let settings = null;
+  try { settings = readCloudSettings(); } catch { /* as in cloud-home.js: no rows */ }
+  const cloud = settings?.on ? await (await import('./cloud-home.js')).cloudRows(projects, { settings, keepLast: at !== undefined }) : [];
+  return [...rows, ...teamNeedsRows(await teamsOf(projects), now), ...cloud];
 }

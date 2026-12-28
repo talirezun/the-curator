@@ -60,11 +60,11 @@ function computerOf(c, now, laneOn) {
   const name = cleanName(o.name) || UNNAMED_COMPUTER;
   // Lane off: a computer's facts arrive only with a backup — "as of its backup 20 hr ago". Lane on: its last change,
   // and while that is not known yet the time it IS known by (second review 6: turning the lane on made a known time disappear).
-  const useLane = laneOn && has(o.sentAt);
-  const at = useLane ? o.sentAt : has(o.backupAt) ? o.backupAt : laneOn ? o.sentAt : o.backupAt;
+  const useLane = laneOn && !o.cloud && has(o.sentAt);
+  const at = useLane ? o.sentAt : has(o.backupAt) ? o.backupAt : laneOn && !o.cloud ? o.sentAt : o.backupAt;
   const age = has(at) ? fmtAge(at, now) : null;
-  const words = useLane || (laneOn && !has(at)) ? LAST_CHANGE(age || 'not known') : (o.backupKind === 'save' ? asOfWords('save', age || 'a time not known') : AS_OF_BACKUP(age || 'a time not known'));
-  return { kind: 'computer', name, changeAt: has(at) ? at : null, age, words };
+  const words = useLane || (laneOn && !o.cloud && !has(at)) ? LAST_CHANGE(age || 'not known') : (o.cloud || o.backupKind === 'save' ? asOfWords('save', age || 'a time not known') : AS_OF_BACKUP(age || 'a time not known'));
+  return { kind: 'computer', name, changeAt: has(at) ? at : null, age, words, ...(o.cloud ? { cloud: true } : {}) };
 }
 
 function personOf(p, now) {
@@ -98,7 +98,7 @@ export function arrivals({ lane, computers, people, now } = {}) {
 
   const conn = { state: 'off', checkedAt: null, words: HOME_WORDS.backupOff, node: HOME_WORDS.backupOff, mark: null };
   if (!on) {
-    if (l.backupConnected === true && Array.isArray(computers) && computers.length > 0) conn.door = LANE_DOOR;
+    if (l.backupConnected === true && Array.isArray(computers) && computers.some((c) => c && !c.cloud)) conn.door = LANE_DOOR;
   } else if (trouble || (noGoodCheck && openFor > STOPPED_MS && (sent || arrived))) {
     const k = trouble || 'refused';
     // ◆ lives in Needs you only: the connection itself carries no mark.

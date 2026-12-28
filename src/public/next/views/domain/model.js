@@ -21,7 +21,7 @@
 //            quiet "‹ Back to ‹tab›" line.
 
 import { fmtCount, fmtPages, fmtAge, fmtSize } from '../../shared/format.js';
-import { ENTITIES, CONCEPTS, SUMMARIES } from '../../shared/words.js';
+import { ENTITIES, CONCEPTS, SUMMARIES, PHONE_AND_WEB } from '../../shared/words.js';
 
 /** The tab strip's id prefix (DOM ids `dmt-tab-<id>`, `dmt-panel-<id>`). */
 export const DOMAIN_TABS_ID = 'dmt';
@@ -191,7 +191,9 @@ export function goesToModel(o) {
   // v4.11.1 (gate #12): "read by 2 projects" read backwards beside "Goes to";
   // the chip says the count and its › ("Goes to · 2 projects ›").
   if (p !== null && p > 0) items.push({ kind: 'projects', n: p, word: plural(p, 'project', 'projects') });
-  return items.length ? { dir: 'to', label: 'Goes to', items } : null;
+  const cloud = g.cloud && typeof g.cloud === 'object' ? { name: PHONE_AND_WEB, reads: typeof g.cloud.reads === 'boolean' ? g.cloud.reads : null } : null;
+  if (!items.length && !cloud) return null;
+  return { dir: items.length ? 'to' : 'from', label: items.length ? 'Goes to' : 'Started from', items, ...(cloud ? { cloud } : {}) };
 }
 
 /** A Shared Brain chip's state words, only from data the app has. */

@@ -2,13 +2,19 @@
 /**
  * scripts/test-guide-size.js — OFFLINE
  *
- * GitHub stops rendering a Markdown file at about 512 KB: the page shows as raw
- * text and every #anchor does nothing. docs/user-guide.md passed that in
- * v4.21.0 (580,125 bytes in v4.21.1) and most of the app's help links land in
- * it. v4.22.0 moved the history and the long reference parts to their own
- * pages. This suite keeps it that way:
+ * The limit was 450,000 bytes until 2026-12-26, because GitHub was said to stop
+ * rendering a Markdown file at about 512 KB. Measured that day, signed out:
+ *   - a browser shows a bigger page whole, and its #anchors work: the guide of
+ *     v4.21.1 (580,125 bytes), even CHANGELOG-ARCHIVE.md (1.8 MB). GitHub's own
+ *     words: it renders files "generally less than 2 MB";
+ *   - but the page GitHub sends holds the file's text only up to 512,000 bytes
+ *     (500 KiB): at 509,999 it is there, at 512,652 it is not. Whoever reads the
+ *     page without running its scripts (many AI assistants) gets no text then.
+ * So the limit stays under that line: 500,000. v4.22.0 moved the history and the
+ * long reference parts of the user guide to their own pages, and most of the
+ * app's help links land in it. This suite keeps it that way:
  *
- *   §1  no page a person is sent to is over 450,000 bytes;
+ *   §1  no page a person is sent to is over 500,000 bytes;
  *   §2  every help link, README link and llm-docs link names a heading (or an
  *       <a id>) that exists, under GitHub's anchor rule;
  *   §3  the anchors installed apps already link to still exist in
@@ -26,11 +32,11 @@ import { fileURLToPath } from 'node:url';
 import { DOCS_LINKS } from '../src/public/next/shared/docs-links.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LIMIT = 450_000;
+const LIMIT = 500_000;
 
-// Developer references, already over the line before this suite existed and not
+// A developer reference, already over the line before this suite existed and not
 // reached by any help link. The list only shrinks: split the file, remove it.
-const DEVELOPER_PAGES_OVER = ['docs/api-reference.md', 'docs/architecture.md'];
+const DEVELOPER_PAGES_OVER = ['docs/api-reference.md'];
 
 let pass = 0;
 let fail = 0;

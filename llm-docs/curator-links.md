@@ -50,13 +50,14 @@ Each row links straight to that section.
 | 5d. What is new in v4.21.0 | Claude & ChatGPT, Claude Code in the terminal, Home's map, the Agent harnesses tab, the action chip, Settings | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5d-step-by-step-what-is-new-in-v4210 |
 | 5g. What is new in v4.24.0 | Live pictures in Pro, All projects, Continue…, where things are now | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5g-step-by-step-what-is-new-in-v4240 |
 | 5h. What is new in v4.24.1 | The Map from every brain, older handoffs day by day, Not used in this project, what the icon's dot means | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5h-step-by-step-what-is-new-in-v4241 |
+| 5i. What is new in v4.25.0 | Saving from Claude and ChatGPT on your phone or the web, Back up now, Look, Orchestrate it, Remove while saves wait | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5i-step-by-step-what-is-new-in-v4250 |
 | 5f. What is new in v4.23.0 | Two levels, the new Home, one page per project, Where did it go | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5f-step-by-step-what-is-new-in-v4230 |
-| 15c. Your brain on your phone (Claude & ChatGPT) | Every step with pictures: the two tokens, claude.ai and chatgpt.com, the pairing code, refusals, Update, Remove | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt |
+| 15c. Your brain on your phone (Claude & ChatGPT) | Every step with pictures: the two tokens, claude.ai and chatgpt.com, the pairing code, saving (4.25.0), Look, refusals, Update, Remove | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt |
 | 6. Starting and quitting | Launching, closing, restarting the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6-starting-and-quitting |
 | 6b. The menu bar icon (Mac app) | The optional macOS menu bar readout | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6b-the-menu-bar-icon-mac-app |
 | 7. Finding your way around | The left rail and screens | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7-finding-your-way-around |
 | 7. Projects: what the screen shows | A project's page: needs, last handoff, what agents know at the start | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows |
-| 7c. Pro | The Pro switch changes Home only: all agents' work over time | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro |
+| 7c. Pro | What the Pro switch changes: live pictures on Home, projects, Ask and more | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro |
 | 8. Add a source | Adding a PDF or article | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#8-add-a-source |
 | 8. What add keeps from a document full of numbers or technical detail | Key Facts, the one-time re-reading, model choice, limits, domain or Foundations | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail |
 | 9. Ask your brain | Asking questions of your wiki | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#9-ask-your-brain |
@@ -119,7 +120,7 @@ The setup steps alone are at https://github.com/talirezun/the-curator/blob/main/
 
 ## Where do I read about using my brain from my phone or the web?
 
-Claude & ChatGPT, every step with pictures: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt . What differs from the local MCP server: https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md#from-your-phone-and-the-web-claude--chatgpt-v4210 . How it is built: https://github.com/talirezun/the-curator/blob/main/docs/architecture.md#claude--chatgpt-the-cloud-connector-v4210
+Claude & ChatGPT, every step with pictures: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt . Saving from the phone (4.25.0): https://github.com/talirezun/the-curator/blob/main/docs/user-guide-phone.md#saving-from-your-phone . What differs from the local MCP server: https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md#from-your-phone-and-the-web-claude--chatgpt-v4210 . How it is built: https://github.com/talirezun/the-curator/blob/main/docs/architecture.md#claude--chatgpt-the-cloud-connector-v4210
 
 ## Where are the skills?
 
@@ -209,7 +210,7 @@ Everything below is in the repository and is public.
 | System check | Confirming the app is set up | https://github.com/talirezun/the-curator/blob/main/docs/system-check.md |
 | Mac app | Both Mac shapes and their updates | https://github.com/talirezun/the-curator/blob/main/docs/mac-app.md |
 | AI Health | Broken links, pages nothing links to, duplicate pages | https://github.com/talirezun/the-curator/blob/main/docs/ai-health.md |
-| Claude & ChatGPT | Claude and ChatGPT on a phone and the web, read only, through your own Cloudflare server | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt |
+| Claude & ChatGPT | Claude and ChatGPT on a phone and the web, through your own Cloudflare server (reads by default; saves once switched on) | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt |
 | My Curator MCP guide | Connecting a local MCP client | https://github.com/talirezun/the-curator/blob/main/docs/mcp-user-guide.md |
 | Shared Brain user guide | Member and admin setup steps | https://github.com/talirezun/the-curator/blob/main/docs/shared-brain-user-guide.md |
 | Shared Brain architecture | Concept, decisions and the roadmap | https://github.com/talirezun/the-curator/blob/main/docs/shared-brain.md |

@@ -9,11 +9,13 @@ import { getProjectRepo } from './config.js';
 import * as workingState from './working-state.js';
 import { KNOWN_HARNESS_IDS, normaliseHarness } from './harness-names.js';
 import { labOf } from './computers.js';
-import { installIdOfMachine } from '../public/next/shared/machine-name.js';
+import { installIdOfMachine, isCloudMachine } from '../public/next/shared/machine-name.js';
+import { PHONE_AND_WEB } from '../public/next/shared/words.js';
 import { openable } from './agent-links.js';
 import { notUsedIn } from './not-used.js';
 
 const iso = (t) => { const x = typeof t === 'number' ? t : Date.parse(t || ''); return Number.isFinite(x) ? new Date(x).toISOString() : null; };
+const CLOUD_APPS = { claude: 'Claude', chatgpt: 'ChatGPT' };
 
 /** The newest save of the project, named as every screen names it; null before the first. */
 async function lastOf(domain, project, here) {
@@ -23,11 +25,12 @@ async function lastOf(domain, project, here) {
   const p = pairs.slice().sort((a, b) => at(b) - at(a))[0];
   if (!p || !at(p)) return null;
   const agent = p.scope + '/' + p.machine;
-  const h = normaliseHarness(p.harness || '');
-  const known = h && KNOWN_HARNESS_IDS.includes(h.id) ? h : null;   // a free name an agent typed is never repeated to another agent
+  const h = normaliseHarness(p.harness || (isCloudMachine(p.machine) ? p.scope : '') || '');
+  const cloud = isCloudMachine(p.machine) && h && Object.hasOwn(CLOUD_APPS, h.id) && CLOUD_APPS[h.id];
+  const known = h && (KNOWN_HARNESS_IDS.includes(h.id) || cloud) ? h : null;   // a free name an agent typed is never repeated to another agent
   const n = (await (await import('./orchestration-view.js')).namesFor([{ agent, harness: p.harness, lastSaved: iso(at(p)) }])).get(agent) || {};
   const isHere = here.machineIds.includes(p.machine) || here.installIds.includes(installIdOfMachine(p.machine));
-  return { name: known ? n.harnessLabel || h.label : null, lab: labOf({ harness: known ? h.id : null, model: p.model }), at: iso(at(p)), here: isHere, computer: isHere ? null : n.computer || null };
+  return { name: known ? cloud || n.harnessLabel || h.label : null, lab: labOf({ harness: known ? h.id : null, model: p.model }), at: iso(at(p)), here: isHere, computer: isHere ? null : n.computer || null };
 }
 
 /** The other computers whose newer handoffs of THIS project GitHub holds and nobody brought in yet, by name.
@@ -44,7 +47,7 @@ async function waitingOf(domain, project, comp, now) {
   if (Number.isFinite(last) && last > Date.parse(inc.checkedAt || '')) return [];   // read before the last backup: it is here by now
   const arrived = await (await import('./lane-arrived.js')).arrivedByLane(inc.files);
   const machines = [...new Set(inc.files.filter((f) => !arrived.has(f)).map((f) => incomingMachine(f, domain, project)).filter(Boolean))];
-  const names = machines.map((m) => ((comp.others || []).find((o) => (o.machineIds || []).includes(m) || (o.installIds || []).includes(installIdOfMachine(m))) || {}).name || '');
+  const names = machines.map((m) => (isCloudMachine(m) ? PHONE_AND_WEB : ((comp.others || []).find((o) => (o.machineIds || []).includes(m) || (o.installIds || []).includes(installIdOfMachine(m))) || {}).name || ''));
   return [...new Set(names)];
 }
 

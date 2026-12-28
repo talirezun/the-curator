@@ -50,6 +50,7 @@ function stub() {
     const said = { ok: false, code: 'no-bundle', words: 'This copy of The Curator is incomplete: the server it should send is missing.', fix: 'Download The Curator again from github.com/talirezun/the-curator/releases/latest and install it over this copy. Your pages, keys and settings stay. Then press again.' };
     if (p === '/api/cloud/status') return J({ ok: true, setUp: X.setUp, before: { backup: true, onGitHub: true, backedUp: true }, readToken: false, domainsHere: ['early-computing'], domains: ['early-computing'], adminHere: true, updateAvailable: true, address: 'https://curator-abcdef.demo.workers.dev/mcp', ...(X.running ? { running: { steps: steps(3, 'doing') } } : {}) });
     if (p === '/api/cloud/check') return J({ ok: true, version: '4' });
+    if (p === '/api/cloud/saves') return J({ ok: true, waiting: 0, recording: { claude: false, chatgpt: false } });
     if (/^\/api\/cloud\/(deploy|update|remove)$/.test(p)) { X.running = true; await new Promise((r) => { X.hold = r; }); X.running = false; return J({ ...said, steps: steps(3, 'failed') }, 500); }
     if (p === '/api/github-access/refresh') return J({ ok: true, rows: [row] });
     if (p === '/api/github-access/check') return J({ ok: true, reached: true, known: true, enough: true, writes: false, account: 'demo', repos: [{ repo: 'demo/my-knowledge', name: 'demo/my-knowledge', opens: true, push: false }], endsAt: new Date(Date.now() + 3e10).toISOString() });

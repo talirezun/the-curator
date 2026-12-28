@@ -6,6 +6,9 @@
  *   curator:cfg    { epoch, timeZone, token: {iv, data} | absent, tokenSetAt }
  *   curator:asked  { at }   the time of the last question, kept by versions 1 to 4; read, never written (v4.22.0)
  *
+ *   curator:saves  '1' while an app may record (v4.25.0). Read only when the kept saves do not answer: to a person who has
+ *                  not switched recording on nothing is missing then, and nothing may be said about it
+ *
  *   PairingGate    'pair': { salt, hash, issuedAt, expiresAt }
  *                  'pages': { <hash of a sign-in page's handle>: { at, tries } }
  *                  'opens': { day, n }   sign-ins started today, by anyone
@@ -42,7 +45,9 @@
  * THE GITHUB TOKEN. The deploy may set it as the Worker secret GITHUB_TOKEN;
  * a replacement sent later through the admin channel is kept here, encrypted
  * with AES-GCM under a key derived from ADMIN_SECRET (so a copy of the KV alone
- * does not reveal it), and wins over the secret.
+ * does not reveal it), and wins over the secret. Since v4.25.0 a computer that
+ * takes the codes over gets a key of its own (ADMIN_KEY, index.js) and
+ * ADMIN_SECRET stays as it was: replaced, it left this token unreadable.
  *
  * SIGN OUT EVERY APP. `epoch` is written into every grant's props when the
  * person signs in; a call whose grant carries an older epoch is refused, and
@@ -51,6 +56,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { eightDigits, randomHex, sha256Hex, sameSecret } from './util.js';
+import { openRecords } from './records.js';
 
 export const PAIR_TTL_MS = 10 * 60 * 1000;
 export const MAX_TRIES = 5;
@@ -61,6 +67,7 @@ const ASKED_EVERY_MS = 60 * 1000;
 const K_CFG = 'curator:cfg';
 const K_PAIR = 'curator:pair';
 const K_ASKED = 'curator:asked';
+const K_SAVES = 'curator:saves';
 
 async function getJson(kv, key) {
   const v = await kv.get(key);
@@ -104,7 +111,7 @@ export async function githubToken(env, cfg) {
     try {
       const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(cfg.token.iv) }, await tokenKey(env.ADMIN_SECRET), unb64(cfg.token.data));
       return { token: new TextDecoder().decode(plain), source: 'admin' };
-    } catch { /* a changed ADMIN_SECRET: fall back to the secret */ }
+    } catch { /* an ADMIN_SECRET that an app before v4.25.0 replaced: fall back to the secret */ }
   }
   return typeof env.GITHUB_TOKEN === 'string' && env.GITHUB_TOKEN ? { token: env.GITHUB_TOKEN, source: 'secret' } : { token: null, source: null };
 }
@@ -228,6 +235,14 @@ export class PairingGate extends DurableObject {
       return true;
     });
   }
+  /**
+   * The kept saves (records.js). Only the object named `saves` is ever asked for them (askSaves), so the one with the
+   * pairing code never gets their tables. No queue and no `async`: nothing in there waits, so no call can come between.
+   */
+  records(server, what, asked) {
+    if (!this.kept) this.kept = openRecords(this.ctx.storage);
+    return this.kept(server, what, asked);
+  }
 }
 
 const gate = (env) => env.PAIRING.get(env.PAIRING.idFromName('pairing'));
@@ -249,6 +264,17 @@ export async function openSignIn(env, now = Date.now()) { return gate(env).open(
 
 /** Forget the code (sign out every app). */
 export async function dropPairingCode(env) { await gate(env).drop(); }
+
+// ── what Claude and ChatGPT saved here ───────────────────────────────────────
+
+/** Ask the kept saves. Throws when they do not answer; what it throws is never for a reader. */
+export async function askSaves(env, server, what, asked = {}) { return env.PAIRING.get(env.PAIRING.idFromName('saves')).records(server, what, asked); }
+/** Does any app record? Kept beside the store, for the time when the store cannot say it. Written only when it changes. */
+export async function savesOn(env) { return await env.OAUTH_KV.get(K_SAVES) !== null; }
+export async function noteSavesOn(env, on) {
+  if (on === await savesOn(env)) return;
+  await (on ? env.OAUTH_KV.put(K_SAVES, '1') : env.OAUTH_KV.delete(K_SAVES));
+}
 
 // ── which app signed in, and the last question ───────────────────────────────
 

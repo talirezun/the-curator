@@ -7,10 +7,11 @@ import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { acquireFileLock } from './write-registry.js';
 import { moveToTrash, countFiles } from './trash.js';
-import { composeMergedPage, composeReusedPage, findLostLines } from './page-merge.js';
+import { composeMergedPage, composeReusedPage, findLostLines, hasLeadingFrontmatter } from './page-merge.js';
 import { isWindowsReservedName } from './reserved-names.js';
 import { PUBLISHED_VALUE_RE } from './published-date.js';
 import { relPathOf, readSavedAnswer } from './page-path.js';
+import { cloudMark, withCloudMark } from './cloud-brain.js';
 
 // v3.0.1-beta.8: every wiki write goes through writeFileAtomic so a
 // process-kill mid-write (e.g. /api/restart killing the old process while
@@ -343,23 +344,30 @@ function injectBulletsIntoSection(content, sectionName, extraBullets) {
   if (!extraBullets.length) return content;
   const re = new RegExp(`^##\\s+${sectionName}\\s*$`, 'i');
   const lines = content.split('\n');
+  // Fenced lines are code, not headings or links: without this, a `##` in code splits the section,
+  // a link in code suppresses the real backlink, and open code swallows lines written below it.
+  const block = blockLineFlags(content);
+  const blocks = [];
+  fenceRuns(content, blocks);
+  const openMarker = blocks.at(-1)?.end === null ? blocks.at(-1).marker : null;
 
-  // Collect dedup keys for bullets already present
+  // Collect dedup keys for bullets already present outside code, and check whether the section exists.
   const seen = new Set();
   let inSection = false;
-  for (const line of lines) {
-    if (re.test(line))                 { inSection = true;  continue; }
-    if (inSection && /^##/.test(line)) { inSection = false; }
-    if (inSection && line.startsWith('- ')) seen.add(sectionDedupKey(sectionName, line));
+  let sectionExists = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!block[i] && re.test(line))                 { inSection = true; sectionExists = true; continue; }
+    if (inSection && !block[i] && /^##/.test(line)) { inSection = false; }
+    if (inSection && !block[i] && line.startsWith('- ')) seen.add(sectionDedupKey(sectionName, line));
   }
   const newBullets = extraBullets.filter(b => !seen.has(sectionDedupKey(sectionName, b)));
   if (!newBullets.length) return content;
 
-  // If section doesn't exist at all, append it so backlinks are never silently dropped.
-  // Use the 'm' (multiline) flag so ^ and $ match line boundaries in the full content.
-  const sectionExistsRe = new RegExp('^##\\s+' + sectionName + '\\s*$', 'im');
-  if (!sectionExistsRe.test(content)) {
-    return content.trimEnd() + `\n\n## ${sectionName}\n` + newBullets.join('\n') + '\n';
+  // If section doesn't exist outside code, close any unclosed fence first so the new section is not swallowed.
+  if (!sectionExists) {
+    const base = openMarker ? `${content.trimEnd()}\n${openMarker}` : content.trimEnd();
+    return base + `\n\n## ${sectionName}\n` + newBullets.join('\n') + '\n';
   }
 
   // Re-scan and inject at end of section, before any trailing blank lines
@@ -370,14 +378,14 @@ function injectBulletsIntoSection(content, sectionName, extraBullets) {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (re.test(line)) { inSection = true; result.push(line); continue; }
+    if (!block[i] && re.test(line)) { inSection = true; result.push(line); continue; }
 
     if (inSection) {
       if (line.trim() === '') {
         pendingBlanks.push(line); // defer — inject bullets before blank lines
         continue;
       }
-      if (/^##/.test(line) && !injected) {
+      if (!block[i] && /^##/.test(line) && !injected) {
         // Flush: bullets first, then the deferred blanks, then the new heading
         result.push(...newBullets);
         result.push(...pendingBlanks);
@@ -394,8 +402,9 @@ function injectBulletsIntoSection(content, sectionName, extraBullets) {
     result.push(line);
   }
 
-  // Section was the last section — flush any deferred blanks then inject
+  // Section was the last section — close unclosed code here (not in later sections) so bullets land outside it.
   if (inSection && !injected) {
+    if (openMarker) result.push(openMarker);
     result.push(...newBullets);
     result.push(...pendingBlanks);
   } else if (pendingBlanks.length) {
@@ -466,18 +475,20 @@ function diffBulletSections(existing, final) {
  * example, not a link: the scan does not count it and a repair does not edit it. An
  * unclosed fence runs to the end of the page, as a markdown reader treats it.
  * Shared by Health (health.js) and the ingest/compile link tidy (tidyWrittenLinks).
+ * `blocks` receives each fence by its lines (`end`: the line after it, null when nobody closed it) for page-merge.js. It has no
+ * reader of its own: text it placed "after" the code was code for the list tidy here, and came once more at every save.
  */
-export function fenceRuns(content) {
+export function fenceRuns(content, blocks = []) {
   const runs = [];
   let open = null;
-  for (const line of content.split(/(?<=\n)/)) {
+  for (const [i, line] of content.split(/(?<=\n)/).entries()) {
     const t = line.trimEnd();
     let fenced = open !== null;
     if (open !== null) {
-      if (t.trim().length >= open.length && new RegExp(`^ {0,3}\\${open[0]}+$`).test(t)) open = null;
+      if (t.trim().length >= open.length && new RegExp(`^ {0,3}\\${open[0]}+$`).test(t)) { open = null; blocks.at(-1).end = i + 1; }
     } else {
       const m = t.match(/^ {0,3}(\x60{3,}|~{3,})/);
-      if (m) { open = m[1]; fenced = true; }
+      if (m) { open = m[1]; fenced = true; blocks.push({ start: i, end: null, marker: open }); }
     }
     const last = runs[runs.length - 1];
     if (last && last.fenced === fenced) last.text += line;
@@ -557,14 +568,14 @@ export function outsideCode(fn) {
   }).join('');
 }
 
-// A leading YAML block, as repairSummaryLayout reads it. A page opening with a rule
-// and a later `---` also matches: for the link tidy that only means fewer links
-// tidied, the safe direction.
-const LEADING_FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+// A leading YAML block, as repairSummaryLayout reads it. Lazy `(?:...)?` stops at the
+// nearest closing `---`, including empty `---\n---` (otherwise it spans to a later rule).
+const LEADING_FRONTMATTER_RE = /^---\r?\n(?:[\s\S]*?\r?\n)??---[ \t]*(?:\r?\n|$)/;
 
 /** One flag per `text.split('\n')` line: true for frontmatter and fenced lines. */
 function blockLineFlags(text) {
-  const fm = text.match(LEADING_FRONTMATTER_RE);
+  // Ask splitPage before masking the head: a leading `---` rule is body text, or a `## Related` above the next rule is missed.
+  const fm = hasLeadingFrontmatter(text) ? text.match(LEADING_FRONTMATTER_RE) : null;
   const head = fm ? fm[0] : '';
   const flags = head ? head.replace(/\n$/, '').split('\n').map(() => true) : [];
   for (const run of fenceRuns(text.slice(head.length))) {
@@ -572,6 +583,24 @@ function blockLineFlags(text) {
     for (const _ of lines) flags.push(run.fenced);
   }
   return flags;
+}
+
+/** True when `re` matches a line of `text` outside frontmatter and fenced code. */
+export function hasFieldOutsideCode(text, re) {
+  const s = String(text ?? '');
+  const code = blockLineFlags(s);
+  return s.split('\n').some((line, i) => !code[i] && re.test(line));
+}
+
+/**
+ * A summary the model wrote without a `Source:` line gets one: at the end, or above
+ * the page where the end is inside a code block nobody closed (it would stay there).
+ */
+export function withSourceLine(content, name) {
+  const re = /^source:.*\S/i;
+  if (hasFieldOutsideCode(content, re)) return content;
+  const atEnd = content.replace(/\s*$/, '\n') + `Source: ${name}\n`;
+  return hasFieldOutsideCode(atEnd, re) ? atEnd : `Source: ${name}\n${content}`;
 }
 
 /**
@@ -872,11 +901,20 @@ function stripBlanksInBulletSections(content) {
     'Concepts Introduced or Referenced', 'Applications', 'Examples',
   ]);
   const lines = content.split('\n');
+  const block = blockLineFlags(content);
   const result = [];
   let inSection = false;
   let pendingBlanks = [];
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (block[i]) {
+      // Inside code, copy verbatim (blanks and `##` alike) so fences stay whole
+      // and never start/end a list section; flush blanks waiting before the fence.
+      if (pendingBlanks.length) { result.push(...pendingBlanks); pendingBlanks = []; }
+      result.push(line);
+      continue;
+    }
     const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
     if (headingMatch && headingMatch[1] === '##') {
       if (inSection && pendingBlanks.length) {
@@ -971,28 +1009,30 @@ export async function syncSummaryEntities(domain, summaryPath, writtenPaths) {
 
   if (!pages.length) return;
 
-  // Ensure the summary has the section to inject into. If it's missing
-  // entirely (fully truncated summary), add it before Notes or at end. The
-  // concepts section goes above Entities Mentioned (the template's order).
+  // Ignore headings inside code fences (`blockLineFlags`) so `## Notes` in code is never spliced into;
+  // when no anchor exists outside code, injectBulletsIntoSection appends the section (closing open code first).
+  const findHeading = (text, heading) => {
+    const block = blockLineFlags(text), re = new RegExp(`^##\\s+${heading}\\s*$`, 'i');
+    return text.split('\n').findIndex((l, i) => !block[i] && re.test(l));
+  };
   const ensureSection = (heading, before) => {
-    if (new RegExp(`^##\\s+${heading}\\s*$`, 'im').test(summaryContent)) return;
+    if (findHeading(summaryContent, heading) >= 0) return;
     console.warn(`[syncSummaryEntities] Summary has no "${heading}" section — adding it.`);
-    const anchor = new RegExp(`^##\\s+${before}\\s*$`, 'im');
-    if (anchor.test(summaryContent)) {
-      summaryContent = summaryContent.replace(anchor, (m) => `## ${heading}\n\n${m}`);
-    } else {
-      summaryContent = summaryContent.trimEnd() + `\n\n## ${heading}\n`;
-    }
+    const at = findHeading(summaryContent, before);
+    if (at < 0) return;
+    const lines = summaryContent.split('\n');
+    lines.splice(at, 0, `## ${heading}`, '');
+    summaryContent = lines.join('\n');
   };
   if (entityBullets.length) ensureSection(SUMMARY_ENTITIES_HEADING, 'Notes');
   if (conceptBullets.length) {
-    const hasEntities = new RegExp(`^##\\s+${SUMMARY_ENTITIES_HEADING}\\s*$`, 'im').test(summaryContent);
+    const hasEntities = findHeading(summaryContent, SUMMARY_ENTITIES_HEADING) >= 0;
     ensureSection(SUMMARY_CONCEPTS_HEADING, hasEntities ? SUMMARY_ENTITIES_HEADING : 'Notes');
   }
 
-  // Inject missing bullets (dedup logic inside injectBulletsIntoSection)
-  let updated = injectBulletsIntoSection(summaryContent, SUMMARY_ENTITIES_HEADING, entityBullets);
-  updated = injectBulletsIntoSection(updated, SUMMARY_CONCEPTS_HEADING, conceptBullets);
+  // Inject missing bullets (concepts first so appended sections keep concepts above entities)
+  let updated = injectBulletsIntoSection(summaryContent, SUMMARY_CONCEPTS_HEADING, conceptBullets);
+  updated = injectBulletsIntoSection(updated, SUMMARY_ENTITIES_HEADING, entityBullets);
   const stripped = stripBlanksInBulletSections(updated);
   let cleaned = dedupBulletsKeepingText(stripped);
 
@@ -1264,14 +1304,17 @@ function injectFrontmatter(content, relativePath, today, published = null) {
   // purple). Surfaced by the deep-test harness on a real ingest where the
   // source MD had its own frontmatter but no type/summary in tags.
   const typeTag = `type/${type}`;
-  if (content.trimStart().startsWith('---')) {
-    // Match the existing frontmatter block — we'll either patch the tags
-    // line in place or inject a new one before the closing `---`.
-    const fmMatch = content.match(/^(---\r?\n)([\s\S]*?)(\r?\n---)/);
+  // Ask splitPage whether the opening `---` is real frontmatter; a leading horizontal rule must stay body text,
+  // or its lines would be edited as YAML and gain a stray `tags: [...]` line.
+  if (hasLeadingFrontmatter(content)) {
+    // Match the existing frontmatter block — including empty `---\n---` (lazy `(?:...)?` stops
+    // at the nearest closing rule instead of spanning to a later `---` or failing to match).
+    const fmMatch = content.match(/^(---\r?\n)(?:([\s\S]*?)(\r?\n))??(---[ \t]*(?=\r?\n|$))/);
     if (!fmMatch) {
       // Defensive: looks like FM but doesn't parse — fall through to rebuild
     } else {
-      const [, opening, body, closing] = fmMatch;
+      const [, opening, body = '', sep, closing] = fmMatch;
+      const eol = sep ?? (opening.endsWith('\r\n') ? '\r\n' : '\n');
       const tagsLineRe = /^(tags:\s*\[)(.*?)(\])/m;
       const tagsMatch = body.match(tagsLineRe);
       let patchedBody;
@@ -1282,66 +1325,74 @@ function injectFrontmatter(content, relativePath, today, published = null) {
         if (!fixed.includes(typeTag)) fixed.push(typeTag);
         patchedBody = body.replace(tagsLineRe, (_, open, _inner, close) => open + fixed.join(', ') + close);
       } else {
-        // No tags line — inject one with at least the type tag
+        // No tags line — inject one with at least the type tag (for empty FM this leaves one blank line above it)
         patchedBody = body + (body.endsWith('\n') ? '' : '\n') + `tags: [${typeTag}]`;
       }
-      return opening + patchedBody + closing + content.slice(fmMatch[0].length);
+      return opening + patchedBody + eol + closing + content.slice(fmMatch[0].length);
     }
   }
 
-  // Extract inline Tags: field → YAML tags array
-  const tagsMatch = content.match(/^Tags:\s*(.+)$/m);
-  const existing = tagsMatch
-    ? tagsMatch[1].split(',').map(slugTag).filter(Boolean)
-    : [];
+  // Extract inline fields outside fenced code (by line index, never whole-text regex).
+  const lines = content.split('\n');
+  const code = blockLineFlags(content);
+  // The whole line or nothing (no `m`): behind a lone CR or a U+2028 the field would take the text before it along.
+  // The blanks: every kind that is no line end, a no-break space before the colon too.
+  const bare = lines.map((line) => line.replace(/\r$/, ''));
+  const find = (re) => bare.findIndex((line, i) => !code[i] && re.test(line));
 
-  // Extract inline Source: and Date Ingested: for summary pages.
-  // v3.84.0: case-insensitive, and the bold forms models also emit
-  // (`**Source:** x`, `**Source**: x`) — the case-sensitive `^Source:` missed
-  // `source: x` and `**Source:** x`, so those summaries got no `source:`
-  // frontmatter and kept the label in the body. Summaries only: on other pages
-  // the historical case-sensitive strip below is unchanged. Never a bullet
-  // (`- **Source control:** …` is a fact, not a field).
-  const SOURCE_RE = /^\*{0,2}source\*{0,2}\s*:\s*(?:\*{2}\s*)?(.+)$/im;
-  const DATE_RE   = /^\*{0,2}date ingested\*{0,2}\s*:\s*(?:\*{2}\s*)?(.+)$/im;
-  const sourceMatch = type === 'summary' ? content.match(SOURCE_RE) : content.match(/^Source:\s*(.+)$/m);
-  const dateMatch   = type === 'summary' ? content.match(DATE_RE)   : content.match(/^Date Ingested:\s*(.+)$/m);
+  const TAGS_RE   = /^Tags:[^\S\r\n\u2028\u2029]*(.+)$/;
+  const TYPE_RE   = /^Type:[^\S\r\n\u2028\u2029]*.+$/;
+  const SOURCE_RE = /^\*{0,2}source\*{0,2}[^\S\r\n\u2028\u2029]*:[^\S\r\n\u2028\u2029]*(?:\*{2}[^\S\r\n\u2028\u2029]*)?(.+)$/i;
+  const DATE_RE   = /^\*{0,2}date ingested\*{0,2}[^\S\r\n\u2028\u2029]*:[^\S\r\n\u2028\u2029]*(?:\*{2}[^\S\r\n\u2028\u2029]*)?(.+)$/i;
+
+  const tagsIdx   = find(TAGS_RE);
+  const typeIdx   = find(TYPE_RE);
+  const sourceIdx = type === 'summary' ? find(SOURCE_RE) : -1;
+  const dateIdx   = type === 'summary' ? find(DATE_RE)   : -1;
+
+  const existing = tagsIdx >= 0
+    ? bare[tagsIdx].match(TAGS_RE)[1].split(',').map(slugTag).filter(Boolean)
+    : [];
 
   // Merge extracted tags with the mandatory type tag, deduplicate
   const tags = [...new Set([...existing, `type/${type}`])];
 
   // Build YAML block
   const yamlLines = ['---', `type: ${type}`];
-  if (type === 'summary' && sourceMatch) {
+  if (sourceIdx >= 0) {
     // Sanitise value: strip surrounding quotes the LLM may have added
-    const src = sourceMatch[1].trim().replace(/\*+$/, '').trim().replace(/^["']|["']$/g, '');
+    const src = bare[sourceIdx].match(SOURCE_RE)[1].trim().replace(/\*+$/, '').trim().replace(/^["']|["']$/g, '');
     yamlLines.push(`source: ${src}`);
   }
-  if (type === 'summary' && dateMatch) yamlLines.push(`date: ${dateMatch[1].trim().replace(/\*+$/, '').trim()}`);
+  if (dateIdx >= 0) yamlLines.push(`date: ${bare[dateIdx].match(DATE_RE)[1].trim().replace(/\*+$/, '').trim()}`);
   if (type === 'summary' && published) yamlLines.push(`published: ${published}`);
   yamlLines.push(`tags: [${tags.join(', ')}]`, `created: ${today}`, '---', '');
 
-  // Strip the now-redundant inline fields from the body
-  let body = content
-    .replace(/^Tags:\s*.+\n?/m, '')
-    .replace(/^Type:\s*.+\n?/m, '');
-  if (type === 'summary') {
-    // Strip exactly the LINES the extraction above matched (whole-line
-    // equality, so the same text inside another line is never touched).
-    const drop = (text, matched) => {
-      if (!matched) return text;
-      const ls = text.split('\n');
-      const at = ls.indexOf(matched[0]);
-      if (at >= 0) ls.splice(at, 1);
-      return ls.join('\n');
-    };
-    body = drop(drop(body, sourceMatch), dateMatch);
-  } else {
-    body = body
-      .replace(/^Source:\s*.+\n?/m, '')
-      .replace(/^Date Ingested:\s*.+\n?/m, '');
+  // Strip the extracted fields by index. Type: goes only when it belongs to Tags:
+  // (only blank or Type:/Source:/Date Ingested: lines between them); Source:/Date
+  // Ingested: are never stripped from entity or concept pages.
+  const drop = [];
+  if (tagsIdx >= 0) drop.push(tagsIdx);
+  if (typeIdx >= 0 && tagsIdx >= 0) {
+    const lo = Math.min(typeIdx, tagsIdx) + 1;
+    const hi = Math.max(typeIdx, tagsIdx);
+    let belongs = true;
+    for (let i = lo; i < hi; i++) {
+      if (code[i] || (bare[i].trim() !== '' && !TYPE_RE.test(bare[i]) && !SOURCE_RE.test(bare[i]) && !DATE_RE.test(bare[i]))) {
+        belongs = false;
+        break;
+      }
+    }
+    if (belongs) drop.push(typeIdx);
   }
-  body = body.trimStart();                        // remove any leading blank lines left behind
+  if (sourceIdx >= 0) drop.push(sourceIdx);
+  if (dateIdx >= 0) drop.push(dateIdx);
+  // A field on the last line leaves the line end before it, as it did before.
+  for (const i of [...new Set(drop)].sort((a, b) => b - a)) {
+    if (i === lines.length - 1) lines[i] = ''; else lines.splice(i, 1);
+  }
+
+  const body = lines.join('\n').trimStart();      // remove any leading blank lines left behind
 
   return yamlLines.join('\n') + body;
 }
@@ -1388,6 +1439,11 @@ export function __setFoldComposeForTest(fn) { __foldComposeForTest = fn; }
  * section already names x. (Until v4.22.0 a new page used a second function that
  * kept one bullet per first link: six facts opening with one link became one.)
  *
+ * A bullet with lines of its own (a non-blank, non-bullet, non-heading next line,
+ * or an indented line after blanks) is never dropped — doing so would orphan its
+ * inner list or continuation under an earlier bullet — though its own line is still
+ * remembered so a later plain repeat is dropped. Fenced code lines pass verbatim.
+ *
  * `fresh`: the page is being written new, so a bare `- [[x]]` also goes when the
  * bullet that says something about x comes after it. On an existing page the order
  * stands, or adding the same source again would change bytes.
@@ -1398,12 +1454,23 @@ function dedupBulletsKeepingText(content, { fresh = false } = {}) {
     'Key Takeaways', 'Entities Mentioned',
     'Concepts Introduced or Referenced', 'Applications', 'Examples',
   ]);
+  const raw = content.split('\n');
+  // Recompute flags on this function's own input: stripBlanksInBulletSections
+  // removes lines before this runs, so earlier flags would not line up.
+  const block = blockLineFlags(content);
   const result = [];
   let inSection = false;
   let lines = new Set();
   let keys = new Set();
   let bareAt = new Map();   // link -> where its bare bullet stands in `result`
-  for (const line of content.split('\n')) {
+  for (let i = 0; i < raw.length; i++) {
+    const line = raw[i];
+    if (block[i]) {
+      // Lines inside code fences are not bullets and must not seed `lines`/`keys`,
+      // or a `- x` in code would drop a real bullet below (or be dropped itself).
+      result.push(line);
+      continue;
+    }
     const h = line.match(/^(#{1,3})\s+(.+)$/);
     if (h && h[1] === '##') {
       inSection = ACCUMULATE.has(h[2].trim());
@@ -1415,9 +1482,12 @@ function dedupBulletsKeepingText(content, { fresh = false } = {}) {
       const norm = line.trim();
       const key = dedupKey(line);
       const bare = linkOnlyTarget(line) !== null;
-      if (lines.has(norm) || (bare && keys.has(key))) continue;
-      if (fresh && bare) bareAt.set(key, result.length);
-      else if (bareAt.has(key)) { result[bareAt.get(key)] = null; bareAt.delete(key); }
+      let k = i + 1;
+      while (k < raw.length && raw[k].trim() === '') k++;
+      const hasOwn = k < raw.length && (k > i + 1 ? /^[ \t]/.test(raw[k]) : !raw[k].startsWith('- ') && !/^#{1,6}\s/.test(raw[k]));
+      if (!hasOwn && (lines.has(norm) || (bare && keys.has(key)))) continue;
+      if (fresh && bare && !hasOwn) bareAt.set(key, result.length);
+      else if (!bare && bareAt.has(key)) { result[bareAt.get(key)] = null; bareAt.delete(key); }
       lines.add(norm);
       keys.add(key);
     }
@@ -1686,6 +1756,16 @@ function linkNameKey(name) {
 /** Said when the AI wrote nothing for a page that already has text. ingest.js counts and folds these. */
 export const nothingNewWarning = (page) => `Page "${page}" already has text, and the AI wrote nothing for it from this source, so it was left as it is.`;
 
+/** writePage's no to a page that is there and cannot be read now. `code` and `path` as the disk gave them: the phone's fold goes by both. */
+export class PageUnreadableError extends Error {
+  constructor(page, file, err) {
+    super(`The page "${page}" is there but cannot be read now (${err.code || 'unknown error'}). Nothing was changed on this page.`);
+    this.name = 'PageUnreadableError';
+    this.code = err.code || 'EIO';
+    this.path = file;
+  }
+}
+
 export async function writePage(domain, relativePath, content, opts = {}) {
   // opts.repeatSource: this same source was ingested into this domain before: the
   // existing page takes no new wording, and opts.onLeftOut(count) hears what went.
@@ -1941,11 +2021,19 @@ export async function writePage(domain, relativePath, content, opts = {}) {
 
   // Capture pre-write state once — used both by the merge step below and by
   // the change-record computation after the write.
-  const existedBefore = existsSync(fullPath);
+  //
+  // Only "not there" makes a new page. A page that is there and cannot be read now (no right,
+  // a fault of the disk, a file iCloud or OneDrive keeps in the cloud) is not written over: its
+  // words would be gone without a copy. THROWN, not returned as null: null is "never", and the
+  // phone's fold must ask again. `opts.replace` goes on: none of the old text would come into the
+  // page anyway, and a Shared Brain's copy must let go of what its people took out.
   let existingContent = '';
-  if (existedBefore) {
-    try { existingContent = await readFile(fullPath, 'utf8'); }
-    catch { /* unreadable; treat as if it didn't exist */ }
+  let existedBefore = true;
+  try { existingContent = await readFile(fullPath, 'utf8'); }
+  catch (err) {
+    if (err.code === 'ENOENT') existedBefore = false;
+    else if (opts.replace) existedBefore = existsSync(fullPath);
+    else throw new PageUnreadableError(canonPath, fullPath, err);
   }
 
   // 4. Merge with existing content instead of overwriting — bullet-list
@@ -2115,8 +2203,10 @@ export async function appendLog(domain, entry) {
 
 export async function readIndex(domain) {
   const indexFile = path.join(wikiPath(domain), 'index.md');
-  if (!existsSync(indexFile)) return '';
-  return readFile(indexFile, 'utf8');
+  try { return await readFile(indexFile, 'utf8'); } catch (err) {
+    if (err.code === 'ENOENT') return '';
+    throw new PageUnreadableError('index.md', indexFile, err);
+  }
 }
 
 export async function writeIndex(domain, content) {
@@ -2635,19 +2725,31 @@ export function assertNotReservedDomainSlug(slug) {
   }
 }
 
-export async function createDomain(slug, displayName, description, template) {
+/**
+ * A new, empty brain. Two options for one that was started on the phone (v4.25.0, cloud-make.js); without them all is as ever.
+ *   `cloudBrain`: its id. THE FIRST CLAUDE.md THAT IS WRITTEN CARRIES THE MARK ALREADY. Written first and marked afterwards,
+ *     a stop in between would leave a brain that passes for the owner's own, and what agents wrote for his words.
+ *   `goOn: true`: a folder without a CLAUDE.md is what a stopped try left; it is finished instead of refused. What stands in
+ *     it is not written again, and it is not removed when this fails too: somebody may have put a file there since.
+ * CLAUDE.md stays the last file: a folder becomes a brain only when the rest of it is there.
+ */
+export async function createDomain(slug, displayName, description, template, { cloudBrain, goOn } = {}) {
   // Security guard
   if (!slug || slug.includes('..') || slug.includes('/') || slug.includes('\\') || slug.startsWith('.')) {
     throw new Error('Invalid domain name');
   }
   assertNotReservedDomainSlug(slug);
 
-  if (existsSync(domainPath(slug))) {
+  const base = domainPath(slug);
+  const finish = goOn === true && existsSync(base);
+  if (existsSync(finish ? path.join(base, 'CLAUDE.md') : base)) {
     throw new Error('Domain already exists');
   }
+  const put = (file, text) => (finish && existsSync(file) ? null : writeFileAtomic(file, text, 'utf8'));
 
-  const base = domainPath(slug);
   try {
+    const schema = generateClaudemd(slug, displayName, description, template);
+    const marked = cloudBrain === undefined ? schema : withCloudMark(schema, cloudBrain);
     await mkdir(path.join(base, 'raw'), { recursive: true });
     await mkdir(path.join(base, 'wiki', 'entities'), { recursive: true });
     await mkdir(path.join(base, 'wiki', 'concepts'), { recursive: true });
@@ -2656,24 +2758,18 @@ export async function createDomain(slug, displayName, description, template) {
 
     const today = localDateStamp(); // LOCAL calendar day — see ./local-date.js (v3.72.1)
 
-    await writeFileAtomic(
+    await put(
       path.join(base, 'wiki', 'index.md'),
-      `# Wiki Index — ${displayName}\nLast updated: ${today}\n\n| Page | Type | Summary |\n|------|------|---------|`,
-      'utf8'
+      `# Wiki Index — ${displayName}\nLast updated: ${today}\n\n| Page | Type | Summary |\n|------|------|---------|`
     );
-    await writeFileAtomic(
+    await put(
       path.join(base, 'wiki', 'log.md'),
-      `# Ingest Log — ${displayName}\n`,
-      'utf8'
+      `# Ingest Log — ${displayName}\n`
     );
-    await writeFileAtomic(
-      path.join(base, 'CLAUDE.md'),
-      generateClaudemd(slug, displayName, description, template),
-      'utf8'
-    );
+    await writeFileAtomic(path.join(base, 'CLAUDE.md'), marked, 'utf8');
   } catch (err) {
     // Clean up partial directory
-    try { await rm(base, { recursive: true, force: true }); } catch {}
+    if (!finish) { try { await rm(base, { recursive: true, force: true }); } catch {} }
     throw err;
   }
 }
@@ -2745,6 +2841,13 @@ export async function renameDomain(oldSlug, newSlug, newDisplayName) {
   if (!existsSync(domainPath(oldSlug))) throw new Error('Domain not found');
   if (oldSlug !== newSlug && existsSync(domainPath(newSlug))) throw new Error('A domain with that name already exists');
 
+  let undo = null, beforeShas = null;
+  try {
+    undo = await import('./health-undo.js');
+    await undo.recoverHealthUndo(oldSlug);
+    beforeShas = await undo.headerShas(oldSlug);
+  } catch {}
+
   if (oldSlug !== newSlug) {
     await fsRename(domainPath(oldSlug), domainPath(newSlug));
   }
@@ -2788,6 +2891,8 @@ export async function renameDomain(oldSlug, newSlug, newDisplayName) {
     const updated = content.replace(/^# Ingest Log — .+$/m, `# Ingest Log — ${newDisplayName}`);
     await writeFileAtomic(logPath, updated, 'utf8');
   } catch {}
+
+  if (undo) try { await undo.moveHealthUndo(oldSlug, newSlug, newDisplayName, beforeShas); } catch {}
 }
 
 const CANONICAL_PAGE_FOLDERS = ['entities', 'concepts', 'summaries'];
@@ -3187,7 +3292,7 @@ export { readLogLatest as __readLogLatest };
 export { lastIngestEntry as __lastIngestEntry };
 export { lastIngestDate as __lastIngestDate };
 
-export async function getDomainStats(slug) {
+export async function getDomainStats(slug, opts = {}) {
   // Defense in depth (v3.2.0 audit finding L1). Every HTTP caller now gates
   // on listDomains() first, but this function takes a raw slug and joins it
   // straight onto the domains dir, so a caller that forgets — as
@@ -3220,11 +3325,12 @@ export async function getDomainStats(slug) {
       .then(content => ({
         displayName: extractDomainDisplayName(content, slug),
         readonly: parseReadonlyFlag(content),
+        fromCloud: cloudMark(content).marked,
       }))
       // Same degradation isDomainReadonly has for a missing CLAUDE.md:
       // slug for the name, and NOT readonly (uncertainty must never block a
       // legitimate write).
-      .catch(() => ({ displayName: slug, readonly: false })),
+      .catch(() => ({ displayName: slug, readonly: false, fromCloud: false })),
 
     // All four page numbers from ONE traversal — see countWikiPages() above
     // for why pageCount is no longer computed separately from the per-type
@@ -3267,6 +3373,20 @@ export async function getDomainStats(slug) {
     lastIngestEntry(path.join(base, 'wiki', 'log.md')),
   ]);
   const { displayName, readonly } = schema;
+  let fromCloud;
+  if (schema.fromCloud) {
+    let reads = null;
+    try {
+      if (typeof opts.cloudSettings === 'function') {
+        const c = opts.cloudSettings();
+        if (c && !c.unreadable) reads = Boolean(c.settings?.on && Array.isArray(c.settings.domains) && c.settings.domains.includes(slug));
+      } else {
+        const { readCloudSettings, unreadableSettings } = await import('./cloud-config.js');
+        if (!unreadableSettings()) { const s = readCloudSettings(); reads = Boolean(s?.on && Array.isArray(s.domains) && s.domains.includes(slug)); }
+      }
+    } catch { reads = null; }
+    fromCloud = { reads };
+  }
 
   // INVARIANT (v3.2.0): pageCount === entities + concepts + summaries + other,
   // always, on every wiki — because all five numbers come from the same
@@ -3331,6 +3451,7 @@ export async function getDomainStats(slug) {
     // those callers hold one domain, not the whole list, and reading one small
     // file at the moment of a write is not a cost worth engineering away.
     readonly,
+    ...(fromCloud ? { fromCloud } : {}),
   };
 }
 

@@ -130,3 +130,19 @@
   .hm-hello li + li::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .hm-ask, .hm-go { transition: none; } }
+
+/* ── Look (look-page.js), in the reader: the cards are the kit's, here only the rows in them ── */
+#lk { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+.lk-save { display: flex; align-items: flex-start; gap: var(--space-4) var(--space-5); padding: var(--space-5) 0; color: var(--text); font: var(--type-body-sm); }
+.lk-save + .lk-save { border-top: 1px solid var(--border-subtle); }
+.lk-what { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.lk-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.lk-top > b { flex: 1 1 0; min-width: 0; }
+.lk-at { flex: none; color: var(--text-2); font: var(--type-caption); white-space: nowrap; }
+.lk-what [data-lk-link] { display: inline; text-align: left; white-space: normal; } .lk-what [data-lk-link] > span { margin-left: var(--space-1); }
+#lk .lk-line { margin: 0; color: var(--text-2); font: var(--type-body-sm); overflow-wrap: anywhere; }
+#lk .lk-label { margin: var(--space-6) 0 var(--space-3); color: var(--text-2); font: var(--type-label); }
+.lk-acts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+#lk .lk-plan-acts, #lk .lk-said { margin-top: var(--space-6); } #lk > .lk-said { margin-top: 0; } #lk .lk-said p { margin: 0; font: var(--type-body-sm); }
+.lk-text { margin: var(--space-4) 0; padding: var(--space-5); border-radius: var(--radius-md); background: var(--surface-inset); white-space: pre-wrap; font: var(--type-body-sm); }
+.lk-back { margin: 0 0 var(--space-6); }

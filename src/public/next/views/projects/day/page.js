@@ -14,7 +14,7 @@ import { monoTile } from '../../../shared/handoff.js';
 import { renderMarkdown } from '../../../shared/markdown.js';
 import { skeletonRows, skeletonBlock } from '../../../shared/skeleton.js';
 import { fmtCount } from '../../../shared/format.js';
-import { EARLIER_WORK } from '../../../shared/words.js';
+import { EARLIER_WORK, whereWords } from '../../../shared/words.js';
 import { SHOW_IN_FINDER, SHOW_IN_EXPLORER } from '../../../shared/verbs.js';
 import { browserPlatform } from '../../../shared/platform.js';
 import { optionButton } from '../../setup/page.js';
@@ -49,7 +49,7 @@ function rowHtml(r, s, two) {
   const on = M.keyOf(r) === s.sel; const from = M.fromWords(r);
   return optionButton({ cls: 'hd-item' + (M.hasText(r) ? '' : ' is-bare') + (r.plan === null ? '' : ' is-plan'), id: rowId(r), extra: ' role="option" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-hd-item="' + esc(M.keyOf(r)) + '"',
     inner: '<time>' + clockOf(r.at) + '</time><span class="hd-item-b"><b>' + marked(M.titleOf(r), s.q) + '</b>'
-      + (two ? '<small>' + esc(r.agent + (r.computer ? ' · ' + r.computer : '')) + '</small>' : '') + (from ? '<small>' + esc(from) + '</small>' : '')
+      + (two ? '<small>' + esc(r.agent + (r.computer ? ' · ' + whereWords(r.computer, true) : '')) + '</small>' : '') + (from ? '<small>' + esc(from) + '</small>' : '')
       + (r.snippet ? '<small class="hd-snip">' + esc(r.snippet.before) + '<mark>' + esc(r.snippet.hit) + '</mark>' + esc(r.snippet.after) + '</small>' : '') + '</span>' });
 }
 

@@ -18,6 +18,7 @@ import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { setupDoor, needSaid } from '../projects/doors.js';
+import { whereWords } from '../../shared/words.js';
 import { BRAIN_NAMES, needsCount, homeClearLine, NOT_NOW, LEVEL_TITLES, askerOf, unreadLine } from './model.js';
 import { CITES_MAX } from './carry.js';
 import { firstHost, needsBeside } from './first/page.js';
@@ -39,7 +40,9 @@ function fixButton(it) {
   const attrs = { 'data-hm-act': f.kind === 'page' ? 'tasks' : f.kind, 'data-hm-key': it.key };
   if (f.kind === 'models' && f.once) attrs['data-hm-once'] = f.once;
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);
-  if (f.kind === 'open' || f.kind === 'fix-next' || f.kind === 'tasks' || f.kind === 'page') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
+  if (f.kind === 'open' || f.kind === 'fix-next' || f.kind === 'tasks' || f.kind === 'page' || f.kind === 'last' || f.kind === 'plan') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
+  if (f.kind === 'last' && f.target.stream && f.target.machine) { attrs['data-hm-stream'] = f.target.stream; attrs['data-hm-machine'] = f.target.machine; if (f.target.at) attrs['data-hm-at'] = f.target.at; }
+  if (f.kind === 'plan') attrs['data-hm-target'] = f.target.sha;
   // v4.18.0: Review… opens the project's Tasks tab at the task that waits.
   if ((f.kind === 'tasks' || f.kind === 'page') && f.target.task) attrs['data-hm-task'] = f.target.task;
   if (f.kind === 'page' && f.target.plan) attrs['data-hm-plan'] = '1';
@@ -70,6 +73,7 @@ export function snoozedLineHtml(line) {
 /** What a row is about, as its icon. */
 function needIcon(it) {
   const key = String(it.key || '');
+  if (it.brain === 'cloud') return 'phone';
   if (it.brain === 'backup' || (it.fix && it.fix.kind === 'back-up-now')) return key === 'backup:token-refused' ? 'key' : 'sync';
   if (it.brain === 'models') return 'spark';
   if (it.brain === 'team') return 'team';
@@ -84,7 +88,7 @@ function needIcon(it) {
 function questionHtml(it, asker) {
   return '<span class="hm-need-over"><span class="hm-need-title">' + esc(it.title) + '</span>' + (asker && asker.title ? ' · ' + esc(asker.title) : '') + '</span>' +
     '<span class="hm-need-q">“' + esc(it.ask.q) + '”</span>' +
-    '<span class="hm-need-detail">' + esc([(asker ? asker.label + (asker.where ? ' on ' + asker.where : '') : it.ask.id) + ' asks you', it.ask.also].filter(Boolean).join(' · ')) + '</span>';
+    '<span class="hm-need-detail">' + esc([(asker ? asker.label + (asker.where ? ' ' + whereWords(asker.where) : '') : it.ask.id) + ' asks you', it.ask.also].filter(Boolean).join(' · ')) + '</span>';
 }
 
 /**

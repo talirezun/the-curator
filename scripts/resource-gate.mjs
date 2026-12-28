@@ -4,6 +4,7 @@
  *
  *   node scripts/resource-gate.mjs [--minutes 5] [--state none|lane|home|setup|work|all] [--slow] [--json <file>] [--where]
  *   node scripts/resource-gate.mjs --state drawing [--seconds 20]     only the pages' own drawing (about 4 minutes)
+ *   node scripts/resource-gate.mjs --state gone [--seconds 20]        each main page after its server stops (about 6 minutes; not part of `all`)
  *   node scripts/resource-gate.mjs --state long [--minutes 30] [--mcp-idle-minutes 11]
  *        v4.20.0 (F67): does memory come back on a long day? Server and MCP, heap after a forced garbage
  *        collection, a wiki of 3 x 1,500 pages, the page's timers at ten times their pace. Never part of
@@ -46,20 +47,22 @@ import { join } from 'node:path';
 import fs from 'node:fs';
 import * as I from './test-helpers/idle-server.mjs';
 import { openIdlePages, PAGES } from './test-helpers/idle-page.mjs';
+import { gitLines } from './test-helpers/release-tools.mjs';
 import { PAGE_LOAD, PER_IDLE_HOUR, SLOW_CPU_FACTOR, IDLE_DRAWING_PCT, LONG_RUN } from './fixtures/resource-budget.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf('--' + n); return i < 0 ? d : argv[i + 1]; };
 const STATE = opt('state', 'all');
 const LONG = STATE === 'long';
+const GONE = STATE === 'gone';
 const MINUTES = Number(opt('minutes', LONG ? String(LONG_RUN.minMinutes) : '5'));
 const MCP_IDLE_MINUTES = Number(opt('mcp-idle-minutes', '11'));
 const SLOW = argv.includes('--slow');
 const WHERE = argv.includes('--where');
 const SECONDS = Number(opt('seconds', '20'));
-const STATES = STATE === 'all' ? ['none', 'lane', 'home', 'setup', 'work'] : STATE === 'drawing' || LONG ? [] : [STATE];
+const STATES = STATE === 'all' ? ['none', 'lane', 'home', 'setup', 'work'] : STATE === 'drawing' || LONG || GONE ? [] : [STATE];
 const DRAWING = (STATE === 'all' || STATE === 'drawing') && !SLOW;
-if (!(MINUTES > 0) || !(SECONDS > 0) || !(MCP_IDLE_MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|lane|home|setup|drawing|long|all] [--seconds N] [--mcp-idle-minutes N] [--slow] [--json file] [--where]'); process.exit(2); }
+if (!(MINUTES > 0) || !(SECONDS > 0) || !(MCP_IDLE_MINUTES > 0) || STATES.some((s) => !(s in PER_IDLE_HOUR))) { console.error('usage: resource-gate.mjs [--minutes N] [--state none|lane|home|setup|work|drawing|gone|long|all] [--seconds N] [--mcp-idle-minutes N] [--slow] [--json file] [--where]'); process.exit(2); }
 if (SLOW && !I.slowPrefix()) { console.error('--slow: this system has no command that slows one process down.'); process.exit(2); }
 
 const MB = 1048576;
@@ -70,6 +73,11 @@ const check = (name, value, budget, unit, show = (x) => x.toFixed(1)) => {
   const good = value <= budget;
   if (!good) fails++;
   console.log(`  ${good ? '✓' : '✗'} ${name}: ${show(value)} ${unit} (budget ${show(budget)})`);
+};
+/** A check of git processes. Over its limit it says which they were: the count alone sends one through the whole code. */
+const checkGit = (name, value, budget, show, where, remote) => {
+  check(name, value, budget, '', show);
+  gitLines(value, budget, where, remote).forEach((l) => console.log(l));
 };
 
 async function idle(s, polls, ms) {
@@ -84,9 +92,9 @@ async function drawing() {
   console.log(`\nDrawing a page nobody touches (${SECONDS} s each)`);
   const D = await openIdlePages();
   if (!D) { fails++; console.log('  ✗ NOT MEASURED: no Chrome, Chromium or Edge on this computer'); return; }
-  pages = D;
+  openPages.add(D);
   report.drawing = {};
-  for (const name of Object.keys(PAGES)) {
+  for (const name of Object.keys(PAGES).filter((k) => PAGES[k].drawing !== false)) {
     await D.open(name);
     // Pro's Home lets the sign of an agent in use breathe four times when it opens (6 s, pictures/live.js breathe): that ends by
     // itself. What still runs after 8 s has no end, or is started again and again: red.
@@ -99,10 +107,48 @@ async function drawing() {
   }
 }
 
-let pages = null;
+const GONE_PAGES = ['home', 'work', 'project', 'tasks', 'domains', 'shared', 'settings', 'setup', 'ingest', 'ask', 'look'];
+
+/** Each main page opened with the server running, then left alone after the server stops (wait 35 s, measure SECONDS s). */
+async function gone() {
+  console.log(`\nServer gone (wait 35 s, measure ${SECONDS} s each)`);
+  const D1 = await openIdlePages();
+  if (!D1) { fails++; console.log('  ✗ NOT MEASURED: no Chrome, Chromium or Edge on this computer'); return; }
+  openPages.add(D1);
+  const D2 = await openIdlePages();
+  if (D2) openPages.add(D2);
+  report.gone = {};
+  const groups = D2 ? [[D1, GONE_PAGES.slice(0, 6)], [D2, GONE_PAGES.slice(6)]] : [[D1, GONE_PAGES]];
+  const results = new Map();
+  await Promise.all(groups.map(async ([D, names]) => {
+    for (const name of names) {
+      try {
+        await D.open(name);
+        await D.stopServer();
+        await wait(35_000);
+        results.set(name, { ok: true, m: await D.measure(SECONDS * 1000) });
+      } catch (err) {
+        results.set(name, { ok: false, error: err && err.message ? err.message : String(err) });
+      }
+    }
+  }));
+  for (const name of GONE_PAGES) {
+    const r = results.get(name);
+    if (!r || !r.ok) {
+      fails++;
+      report.gone[name] = { error: r ? r.error : 'not measured' };
+      console.log(`  ✗ ${PAGES[name].what}: failed (${report.gone[name].error})`);
+      continue;
+    }
+    report.gone[name] = r.m;
+    check(PAGES[name].what, r.m.renderer + r.m.gpu, IDLE_DRAWING_PCT, '% of a core', (x) => x.toFixed(1));
+  }
+}
+
+const openPages = new Set();
 const base = I.RW.tempBase('resource-gate');
 let s = null;
-const stop = async () => { if (pages) { const p = pages; pages = null; await p.close(); } if (s) { const x = s; s = null; await x.stop(); } };
+const stop = async () => { for (const p of [...openPages]) { openPages.delete(p); await p.close(); } if (s) { const x = s; s = null; await x.stop(); } };
 for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { stop().finally(() => { I.RW.removeBase(base); process.exit(130); }); });
 try {
   const world = STATES.length ? await I.buildIdleWorld(base) : null;
@@ -122,7 +168,7 @@ try {
       const load = I.delta(first, await s.sample());
       out.load = { ms: Date.now() - t, cpuMs: load.cpuMs, git: load.git, bytes: load.bytes, children: load.children };
       console.log(`  page load: ${((out.load.ms) / 1000).toFixed(1)} s, ${load.cpuMs.toFixed(0)} ms CPU`);
-      check('page load, git processes', load.git, PAGE_LOAD.git, '', (x) => String(x));
+      checkGit('page load, git processes', load.git, PAGE_LOAD.git, String, load.where);
       check('page load, written', load.bytes / 1024, PAGE_LOAD.bytes / 1024, 'KB');
       if (WHERE) load.where.forEach(([k, n]) => console.log(`      ${n} ${k}`));
     }
@@ -140,7 +186,7 @@ try {
     if (beside) beside.stop();
     const d = I.delta(a, b);
     const sizeAfter = I.folderSize(world.userData);
-    let remote = { cpuMs: 0, git: 0, bytes: 0 };
+    let remote = { cpuMs: 0, git: 0, bytes: 0, where: [] };
     if (windowed) { await s.get('/api/sync/remote-status'); await s.get('/api/sync/status'); remote = I.delta(b, await s.sample()); }
     if (state === 'home') {
       // Pro's Home adds ONE reading (every project's saves), on opening, on focus and after a change; none at rest.
@@ -149,7 +195,7 @@ try {
       const w = I.delta(p, await s.sample());
       out.work = { cpuMs: w.cpuMs, git: w.git, bytes: w.bytes };
       console.log(`  Pro’s Home, its one reading: ${w.cpuMs.toFixed(0)} ms CPU`);
-      check('Pro’s Home, git processes', w.git, 0, '', (x) => String(x));
+      checkGit('Pro’s Home, git processes', w.git, 0, String, w.where);
       check('Pro’s Home, written', w.bytes / 1024, 0, 'KB');
     }
     const hours = d.ms / 3600_000;
@@ -169,7 +215,7 @@ try {
     });
     console.log('  per idle hour:');
     check('CPU', out.cpuS, B.cpuS * (SLOW ? SLOW_CPU_FACTOR : 1), 's');
-    check('git processes', out.git, B.git, '', (x) => x.toFixed(0));
+    checkGit('git processes', out.git, B.git, (x) => x.toFixed(0), d.where, remote.where);
     // A lane state whose lane never ran would be green for the wrong reason.
     if (state === 'lane' && !(out.git >= 12)) { fails++; console.log('  ✗ CONTROL: the fast lane did not run; this state measured nothing'); }
     if (beside) {
@@ -190,6 +236,7 @@ try {
     await stop();
   }
   if (DRAWING) await drawing();
+  if (GONE) await gone();
   if (LONG) {
     const { longRun } = await import('./test-helpers/long-run.mjs');
     await longRun({ base, minutes: MINUTES, mcpIdleMinutes: MCP_IDLE_MINUTES, slow: SLOW, LONG_RUN, check, report, setServer: (x) => { s = x; } });

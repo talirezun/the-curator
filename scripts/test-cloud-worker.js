@@ -113,8 +113,8 @@ ok(dist === await buildCloudWorker(), 'cloud/dist/worker.mjs is what the sources
   ok(!dist.includes('98.76.54') && !/CURATOR_VERSION/.test(dist), 'the bundle carries no app version (the server\'s version is WORKER_CONTRACT.version)');
 }
 const importLines = dist.split('\n').filter((l) => /^\s*import\b/.test(l));
-ok(importLines.length >= 1 && importLines.every((l) => l.includes('"cloudflare:workers"')), 'the bundle imports only cloudflare:workers', importLines.join(' | '));
-ok(!/\bfrom ["']node:|\brequire\(|process\.env/.test(dist), 'no Node module, require or process.env in the bundle');
+ok(importLines.length >= 1 && importLines.every((l) => l.includes('"cloudflare:workers"') || l === 'import { createHash as __ext_createHash } from "node:crypto";'), 'the bundle imports only cloudflare:workers, and createHash (nodejs_compat)', importLines.join(' | '));
+ok(!/\bfrom ["']node:(?!crypto["'])|\brequire\(|process\.env/.test(dist), 'no other Node module, require or process.env in the bundle');
 {
   const exps = dist.match(/^export\b.*$/gm) || [];
   const classes = WORKER_CONTRACT.durableObjects.map((d) => d.className);

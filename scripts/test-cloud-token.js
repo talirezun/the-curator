@@ -14,6 +14,8 @@
  *   §4 an update from every released server version, on the computer with the
  *      server's key and on one without: the address and the storage are the
  *      same, and an app that was signed in still gets its answer
+ *   §4b v4.25.0: the GitHub token the server reads with outlives an update from
+ *      another computer, and a token GitHub refuses is said, never "all is well"
  *   §5 a marked token: in no backup, settings, phone copy, log, address,
  *      answer or System check, also when the knowledge folder IS the folder it lies in
  *
@@ -84,6 +86,8 @@ function objects(name, Cls) {
   return { idFromName: (n) => ({ name: String(n) }), get: (id) => {
     const key = `${name}/${id.name}`; if (!cf.storage.has(key)) cf.storage.set(key, new Map()); const m = cf.storage.get(key);
     const storage = { get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : undefined), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async (k) => m.delete(k) };
+    // Its database too: without one the server says that it is asleep, and such a one is never removed.
+    if (H.hasSql()) { H.sqlStorage(storage, {}); if (m.sql) storage.db = m.sql; else { storage.sql.exec('SELECT 1'); m.sql = storage.db; } }
     const inst = new Cls({ storage, id }, {});
     return new Proxy({}, { get: (_, f) => async (...a) => inst[f](...structuredClone(a)) });
   } };
@@ -98,12 +102,12 @@ async function put(name, meta, text) {
     if (b.type === 'durable_object_namespace') env[b.name] = objects(name, mod[b.class_name]);
   }
   const keep = had && (meta.keep_bindings || []).includes('secret_text');
-  cf.scripts.set(name, { mod, env, secrets: keep ? had.secrets : new Map(), open: had ? had.open : false });
+  cf.scripts.set(name, { mod, env, text, secrets: keep ? had.secrets : new Map(), open: had ? had.open : false });
   return yes({ id: name });
 }
 /** One request to a server's address, by whatever program stands there now. */
 const visit = async (url, init) => {
-  const s = cf.scripts.get(new URL(url).host.split('.')[0]);
+  const s = cf.lag || cf.scripts.get(new URL(url).host.split('.')[0]);   // `lag`: Cloudflare still lets the program before it answer
   if (!s || !s.open || new URL(url).host.split('.')[1] !== 'example') throw new Error('no such host');
   return H.request(s.mod, { ...s.env, ...Object.fromEntries(s.secrets) }, url, init);
 };
@@ -123,6 +127,7 @@ async function fetchImpl(url, init = {}) {
   if ((m = /^storage\/kv\/namespaces\/(.+)$/.exec(rest)) && method === 'DELETE') return cf.kv.delete(m[1]) ? yes(null) : no(404, 10013);
   if ((m = /^workers\/scripts\/([^/]+)$/.exec(rest))) {
     if (method === 'DELETE') return cf.scripts.delete(m[1]) ? yes(null) : no(404, 10007);
+    if (method === 'GET') { const s = cf.scripts.get(m[1]); return s ? new Response(s.text, { headers: { 'content-type': 'multipart/form-data' } }) : no(404, 10007); }
     return put(m[1], JSON.parse(await init.body.get('metadata').text()), await init.body.get('worker.mjs').text());
   }
   const s = (m = /^workers\/scripts\/([^/]+)\/(secrets|subdomain)$/.exec(rest)) && cf.scripts.get(m[1]);
@@ -139,7 +144,7 @@ const say = async (p) => { const r = await p; answers.push(JSON.stringify(r)); r
 const fresh = () => {
   rmSync(paths.cloudSettingsDir(DOMAINS), { recursive: true, force: true });
   CC.clearAdminSecret(); CC.clearCfToken(); CC.clearPublished(); CC.clearRemoveLeft();
-  Object.assign(cf, { good: new Set([TOKEN]), fault: null, scripts: new Map(), kv: new Map(), storage: new Map(), calls: [] });
+  Object.assign(cf, { good: new Set([TOKEN]), fault: null, lag: null, scripts: new Map(), kv: new Map(), storage: new Map(), calls: [] });
 };
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -208,6 +213,14 @@ section('§2  one press');
   writeFileSync(FILE, '{ damaged');
   r = await say(CD.update());
   ok(r.code === 'cf-none-kept' && CD.cloudStatus().tokenKept === null, 'a damaged file is no token; the form asks for one');
+  // None of these is a press on the ticks. The settings they write carry the ticks along, so they must not beat what he
+  // unticked before that on a computer whose file is not here yet.
+  const other = path.join(paths.cloudSettingsDir(DOMAINS), 'ffff01.json');
+  for (const [name, act] of [['an update', () => CD.update()], ['a token he does not keep any more', () => CD.forgetToken()], ['an update that keeps the pasted token on another computer', () => { CC.writeCloudSettings({ ...CC.readCloudSettings(), updatesOn: 'ffff01' }); CC.clearCfToken(); return CD.update({ cfToken: TOKEN, keep: true }); }]]) {
+    await up(); const s = CC.readCloudSettings(); await new Promise((res) => { setTimeout(res, 40); }); await act(); const mine = CC.readCloudSettings();
+    writeFileSync(other, JSON.stringify({ ...s, domains: [], by: 'ffff01', at: new Date(Date.parse(s.at) + 30).toISOString() })); const now = CC.readCloudSettings(); rmSync(other);
+    ok(mine.at > s.at && mine.domains.join() === 'alpha' && now.domains.length === 0, `★ ${name}: what he unticked before that on another computer stays unticked`, [s.at, mine.at, now.domains]);
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -319,12 +332,196 @@ section('§4  the address and the sign-ins never change with an update');
     ok(now.address === before.address && r.address === before.address && now.worker === WORKER && now.kvId === kvId, '   ★ the same address', [before.address, now.address]);
     ok([...cf.kv.keys()].join() === before.kv && [...cf.scripts.keys()].join() === before.scripts && cf.kv.get(kvId).map.size >= before.stored && !cf.calls.some((c) => c.method === 'DELETE' || (c.method === 'POST' && /namespaces|subdomain/.test(c.p))), '   ★ the same server and the same storage: nothing made, nothing deleted', cf.calls.map((c) => c.method + ' ' + c.p));
     const keys = cf.scripts.get(WORKER).secrets;
-    ok(keys.get(C.secrets.githubToken) === before.gh && (keys.get(C.secrets.admin) === secret) === hasKey, hasKey ? '   its keys are those of before' : '   its GitHub token is that of before; this computer has its own key now');
+    ok(keys.get(C.secrets.githubToken) === before.gh && keys.get(C.secrets.admin) === secret && keys.get(C.secrets.adminNow) === CC.readAdminSecret(WORKER)?.secret && (keys.get(C.secrets.adminNow) === secret) === hasKey, `   its GitHub token is that of before, and the key that seals one; the codes open with this computer’s key${hasKey ? ', the one it had' : ', a new one'}`);
     ok((await ask()) === true, '   ★ the app that was signed in gets its answer, without signing in again', await ask());
     const again = await H.request(...theEnv(), '/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: app.refresh_token, client_id: app.client.clientId }).toString() });
     ok(again.status === 200, '   and stays signed in when its access is renewed', again.status);
     ok((await CD.issuePairingCode()).ok, '   codes are shown here');
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+section('§4b  the server keeps the GitHub token it was given, whoever updates it');
+{
+  const C = CD.WORKER_CONTRACT;
+  const FIRST = 'github_pat_' + 'F'.repeat(70); const NEXT = 'github_pat_' + 'N'.repeat(70); const HERE = 'github_pat_' + 'H'.repeat(70);
+  let good = new Set(); let used = []; let github = null;
+  globalThis.fetch = async (url, init = {}) => {
+    const t = String(init.headers.authorization).replace('Bearer ', ''); used.push(t);
+    const other = github && github(); if (other) return other;
+    return gh.fetch(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${good.has(t) ? H.TOKEN : 'ended'}` } });
+  };
+  const tokenHere = (t) => writeFileSync(paths.getCuratorConfigFile(), JSON.stringify(t ? { [CC.PHONE_TOKEN_FIELD]: t } : {}));
+  const theEnv = () => { const x = cf.scripts.get(WORKER); return [x.mod, { ...x.env, ...Object.fromEntries(x.secrets) }]; };
+  const current = readFileSync(path.join(ROOT, 'cloud/dist/worker.mjs'), 'utf8');
+  const v5 = spawnSync('git', ['show', 'v4.22.0:cloud/dist/worker.mjs'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 5e7 });
+  const programs = [...(v5.status === 0 ? [['server version 5', v5.stdout]] : []), ['this app’s server', current]];
+  /**
+   * M set the server up with FIRST and later gave it NEXT; FIRST has ended. An app is signed in. → { secret (M's key), ask }.
+   * From here on this process is T: no key of the server, and `here` as its own GitHub token.
+   */
+  async function stands(text, here = null) {
+    fresh(); used = []; github = null; good = new Set([FIRST, NEXT]);
+    const kvId = randomBytes(16).toString('hex'); cf.kv.set(kvId, H.memoryKV());
+    await put(WORKER, { bindings: [{ type: 'kv_namespace', name: C.kvBinding, namespace_id: kvId }, { type: 'plain_text', name: C.plain.repo, text: H.REPO }, { type: 'plain_text', name: C.plain.branch, text: C.indexBranch }, { type: 'durable_object_namespace', name: 'PAIRING', class_name: 'PairingGate' }] }, text);
+    const s = cf.scripts.get(WORKER); s.open = true;
+    const secret = CC.makeAdminSecret(WORKER); s.secrets.set('ADMIN_SECRET', secret); s.secrets.set('GITHUB_TOKEN', FIRST);
+    CC.writeCloudSettings({ on: true, worker: WORKER, subdomain: 'example', accountId: ACCOUNT, kvId, domains: ['alpha'], deployedVersion: '5', migrationTag: C.migrationTag, deployedAt: '2026-12-21T09:00:00.000Z', adminOn: 'ffff01' });
+    CC.keepCfToken({ worker: WORKER, accountId: ACCOUNT, token: TOKEN });
+    tokenHere(NEXT); const given = await CD.sendReadToken();
+    good = new Set([NEXT]);
+    const client = await H.registerClient(...theEnv());
+    const { code } = await CD.issuePairingCode();
+    const page = await H.openSignIn(...theEnv(), client); const sent = await H.submitCode(...theEnv(), page, code);
+    const app = (await H.exchange(...theEnv(), client, sent.location, page.verifier)).json;
+    const ask = async () => { const r = await H.tool(...theEnv(), app.access_token, 'search_cross_domain', { query: 'tern' }); return !r.isError && r.text.includes('71,000'); };
+    ok(given.ok && (await ask()), '(control) with the token given later the phone reads, though the first one has ended', given);
+    CC.clearAdminSecret(); tokenHere(here); used = [];
+    return { secret, ask };
+  }
+  const asM = async (secret, fn) => { const f = paths.getCloudAdminSecretPath(); const mine = existsSync(f) ? readFileSync(f) : null; writeFileSync(f, JSON.stringify({ v: 1, worker: WORKER, secret })); const r = await fn(); if (mine) writeFileSync(f, mine); else rmSync(f); return r; };
+
+  for (const [name, text] of programs) {
+    const m = await stands(text);
+    let r = await say(CD.update());
+    ok(r.ok && r.version === C.version && (await CD.issuePairingCode()).ok, `${name}: updated on a computer with no key and no GitHub token; codes are shown there`, r);
+    ok(await m.ask(), '   ★ the phone still reads: the token it was given is kept');
+    let st = await say(CD.serverStatus());
+    ok(st.ok && st.asOf && !st.githubRefused && !used.includes(FIRST), '   the server says so too, and never fell back to the token that has ended', st);
+    ok((await asM(m.secret, () => CD.issuePairingCode())).code === 'admin-refused', '   the key of the computer before opens nothing any more');
+    // The way of the next computer, and the next token.
+    CC.clearAdminSecret(); r = await say(CD.update());
+    ok(r.ok && (await m.ask()), '   ★ and a second change of computer keeps it as well', r);
+    tokenHere(HERE); good = new Set([HERE]);
+    ok((await say(CD.sendReadToken())).ok && (await m.ask()), '   a token given from this computer is taken');
+    CC.clearAdminSecret(); tokenHere(null); r = await say(CD.update());
+    ok(r.ok && (await m.ask()), '   and is kept through an update from yet another one');
+
+    for (const [what, alive] of [['still good', true], ['ended', false]]) {
+      const o = await stands(text, HERE); if (alive) good.add(HERE);
+      r = await say(CD.update()); st = await say(CD.serverStatus());
+      ok(r.ok && !('tokenResent' in r) && (await o.ask()) && !st.githubRefused && !used.includes(HERE), `   ★ another token here, ${what}: it is not put over the one that works`, [r, st]);
+    }
+
+    // Cloudflare switches over long after the press: the first call the new key opens settles it.
+    const l = await stands(text); cf.lag = { ...cf.scripts.get(WORKER), secrets: new Map(cf.scripts.get(WORKER).secrets) };
+    r = await say(CD.update());
+    ok(r.ok && r.pending === true && (await CD.issuePairingCode()).code === 'switching', '   Cloudflare has not switched over yet: waiting, no fault', r);
+    cf.lag = null;
+    ok((await CD.issuePairingCode()).ok && (await l.ask()) && CC.readAdminSecret(WORKER).fresh === undefined, '   ★ once it has, the key is settled and the phone reads with the token given before');
+  }
+
+  // An older app replaced ADMIN_SECRET: the token sealed under it cannot be opened.
+  const lost = async (here) => { const m = await stands(current, here); cf.scripts.get(WORKER).secrets.set('ADMIN_SECRET', CC.makeAdminSecret(WORKER)); return m; };
+  // A KEY THAT WAS TAKEN AWAY STAYS AWAY. T took the codes over; C, still on v4.24.1, put server 5 back with a key of its own
+  // (that server does not know ADMIN_KEY, so T's lies there unread); then C has this app, and presses Update.
+  const opens = async (secret) => (await H.admin(...theEnv(), '/admin/status', null, secret, 'GET')).status === 200;
+  for (const [name, hasKey] of v5.status === 0 ? [['with its key', true], ['without a key', false]] : []) {
+    const scene = async () => {
+      await stands(v5.stdout); await CD.update(); const t = CC.readAdminSecret(WORKER).secret;
+      const s = cf.scripts.get(WORKER);
+      await put(WORKER, { bindings: [{ type: 'kv_namespace', name: C.kvBinding, namespace_id: [...cf.kv.keys()][0] }, { type: 'plain_text', name: C.plain.repo, text: H.REPO }, { type: 'plain_text', name: C.plain.branch, text: C.indexBranch }, { type: 'durable_object_namespace', name: 'PAIRING', class_name: 'PairingGate' }], keep_bindings: ['secret_text'] }, v5.stdout);
+      CC.clearAdminSecret(); const c = CC.makeAdminSecret(WORKER); s.secrets.set('ADMIN_SECRET', c); s.secrets.set('GITHUB_TOKEN', NEXT);
+      if (!hasKey) CC.clearAdminSecret();
+      return { t, c };
+    };
+    let { t, c } = await scene();
+    ok((await opens(c)) && !(await opens(t)), `C ${name}: (control) server 5 again: C’s key opens it, T’s does not`);
+    let r = await say(CD.update());
+    ok(r.ok && r.version === C.version && !r.pending && (await CD.issuePairingCode()).ok, '   ★ C updates: the server is new, and C shows the codes', r);
+    ok(!(await opens(t)), '   ★ T’s old key opens nothing');
+    const k = cf.scripts.get(WORKER).secrets;
+    ok(k.get('ADMIN_SECRET') === c && k.get('GITHUB_TOKEN') === NEXT, '   the key that seals the token, and the token, are untouched');
+    // Cut off at every request that changes something: whatever stands then, T is out, and the next press puts it right.
+    for (const [what, stop, mute] of [['at the key', /\/secrets$/], ['at the upload', /\/scripts\/[^/]+$/], ['after the first of the two', null], ['after the first of the two, and Cloudflare does not say which server stands', null, true]]) {
+      ({ t, c } = await scene()); let puts = 0;
+      cf.fault = (m, p) => (mute && m === 'GET' && /\/scripts\/[^/]+$/.test(p) ? 'offline' : m === 'PUT' && (stop ? stop.test(p) : ++puts > 1) ? 'offline' : null);
+      r = await say(CD.update()); cf.fault = null;
+      ok(!r.ok && !(await opens(t)), `   ★ cut off ${what}: T’s key opens nothing`, [r, puts]);
+      if (hasKey) ok((await CD.issuePairingCode()).ok, '      and C shows codes as before');
+      r = await say(CD.update());
+      ok(r.ok && !r.pending && (await CD.issuePairingCode()).ok && !(await opens(t)), '      the next press puts it right', r);
+    }
+  }
+  // A FAILED UPLOAD CHANGES NOTHING: M shows the codes on this app's server; T, without a key or with one that was taken away, presses Update.
+  for (const [what, before] of [['without a key', null], ['with a key that was taken away', 'k'.repeat(43)], ['with a key, the server silent', 'k'.repeat(43)]]) for (const [cut, f] of [['refused', () => no(500, 10013)], ['cut off', () => 'offline']]) {
+    await stands(current); await CD.update(); const first = CC.readAdminSecret(WORKER).secret, f0 = paths.getCloudAdminSecretPath();
+    if (before) writeFileSync(f0, JSON.stringify({ v: 1, worker: WORKER, secret: before })); else CC.clearAdminSecret();
+    const s = cf.scripts.get(WORKER); s.open = !/silent/.test(what);
+    cf.fault = (method, p) => (method === 'PUT' && /\/scripts\/[^/]+$/.test(p) ? f() : null);
+    let r = await say(CD.update()); cf.fault = null; s.open = true;
+    ok(!r.ok && (await opens(first)) && (await asM(first, () => CD.issuePairingCode())).ok, `★ T ${what} updates and the upload is ${cut}: the first computer shows the codes as before`, r);
+    r = await say(CD.update());
+    ok(r.ok && !r.pending && (await CD.issuePairingCode()).ok && !(await opens(first)), '   the next press that goes through moves them to T', r);
+  }
+  // Cloudflare stored the new key, or did not, and gave no answer. The key stays here, new; what comes next settles it.
+  for (const [name, text] of programs) for (const landed of [true, false]) for (const [cut, answer] of [['no answer', 'offline'], ['a fault of Cloudflare', no(502, 0)]]) {
+    await stands(text); if (text === current) { await CD.update(); CC.clearAdminSecret(); }
+    cf.fault = (method, p) => { if (method !== 'PUT' || !/\/secrets$/.test(p)) return null; if (landed) { const b = JSON.parse(cf.calls.at(-1).body); cf.scripts.get(WORKER).secrets.set(b.name, b.text); } return answer === 'offline' ? answer : answer.clone(); };
+    let r = await say(CD.update()); cf.fault = null; const kept = CC.readAdminSecret(WORKER);
+    ok(!r.ok && kept?.fresh === true, `${name}: ${cut} to the new key, ${landed ? 'which was stored' : 'which was not'}: it stays here as a new one`, [r, kept]);
+    if (landed && text === current) ok((await CD.issuePairingCode()).ok && CC.readAdminSecret(WORKER).fresh === undefined, '   ★ the next press on the codes settles it');
+    r = await say(CD.update());
+    ok(r.ok && !r.pending && (await CD.issuePairingCode()).ok, '   and Update puts everything right', r);
+  }
+  {
+    await stands(current); await CD.update(); CC.clearAdminSecret(); cf.fault = (method, p) => (method === 'PUT' && /\/secrets$/.test(p) ? no(403, 10000) : null);
+    const r = await say(CD.update()); cf.fault = null;
+    ok(!r.ok && CC.readAdminSecret(WORKER) === null, 'a key that Cloudflare refused is not kept', r);
+  }
+  // Another computer took the codes, and the question before the update got no answer: the press moves them here all the same.
+  {
+    const m = await stands(current); await CD.update(); const other = CC.readAdminSecret(WORKER).secret;
+    const f = paths.getCloudAdminSecretPath(); writeFileSync(f, JSON.stringify({ v: 1, worker: WORKER, secret: m.secret }));
+    const s = cf.scripts.get(WORKER); s.open = false; cf.fault = (_m, p) => { if (/\/secrets$/.test(p) || /\/scripts\/[^/]+$/.test(p)) cf.scripts.get(WORKER).open = true; return null; };
+    const r = await say(CD.update()); cf.fault = null;
+    ok(r.ok && !r.pending && (await CD.issuePairingCode()).ok && !(await opens(other)), '★ the server was silent before the update: this computer shows the codes after it', r);
+  }
+  // A new key opened the server, but the question about its GitHub token got no answer: the key stays "new", so the next answer still settles both.
+  {
+    const m = await lost(HERE); good = new Set([HERE]); CC.clearAdminSecret(); cf.lag = { ...cf.scripts.get(WORKER), secrets: new Map(cf.scripts.get(WORKER).secrets) };
+    await CD.update(); cf.lag = null; let calls = 0;
+    const s = cf.scripts.get(WORKER);
+    CD.__setCloudDeployForTest({ ...deps, fetchImpl: async (u, i) => { if (String(u).endsWith('/admin/status')) { calls++; throw new Error('offline'); } return fetchImpl(u, i); } });
+    const code = await say(CD.issuePairingCode()); CD.__setCloudDeployForTest(deps);
+    ok(code.ok && calls > 0 && s.open && CC.readAdminSecret(WORKER).fresh === true, 'no answer about the GitHub token: the code is shown, nothing is concluded', [code, calls]);
+    const st = await say(CD.serverStatus());
+    ok(st.ok && !st.githubRefused && CC.readAdminSecret(WORKER).fresh === undefined && (await m.ask()), '   ★ the next answer sends this computer’s token, and the phone reads', st);
+  }
+
+  // The loss an older app has caused: ADMIN_SECRET was replaced, so the token under it cannot be opened.
+  let m = await lost(null);
+  let st = await say(CD.serverStatus());
+  ok(st.ok && st.githubRefused === true, '★ a server whose token GitHub refuses is said to be so', st);
+  let r = await say(CD.update()); st = await say(CD.serverStatus());
+  ok(r.ok && st.githubRefused === true && !(await m.ask()), '   an update without a GitHub token here does not hide it', [r, st]);
+  tokenHere(HERE); good = new Set([HERE]);
+  r = await say(CD.update()); st = await say(CD.serverStatus());
+  ok(r.ok && r.tokenResent === true && !st.githubRefused && st.asOf && (await m.ask()), '   ★ with a good one here, the update gives it to the server, and the phone reads', [r, st]);
+  m = await lost(HERE); CC.clearAdminSecret(); used = [];
+  r = await say(CD.update());
+  ok(r.ok && r.tokenResent === false && CC.readAdminSecret(WORKER).fresh === undefined, '   one that has ended too is refused by the server, and the key counts all the same', r);
+  used = []; st = await say(CD.serverStatus());
+  ok(st.githubRefused === true && !used.includes(HERE), '   it is said, and not sent again at every look', [st, used.length]);
+  m = await lost(null); cf.scripts.get(WORKER).secrets.delete('GITHUB_TOKEN');
+  ok((await say(CD.serverStatus())).githubRefused === true, '   no token at all: said as well');
+
+  // What is no refusal: silence, a busy GitHub, a fault, and a 403 that is gone when asked again.
+  const answer = (status, headers = {}) => new Response('{}', { status, headers });
+  for (const [what, say1, refused] of [
+    ['GitHub is silent', () => { throw new Error('offline'); }, false], ['GitHub is busy', () => answer(429), false], ['a rate limit', () => answer(403, { 'x-ratelimit-remaining': '0' }), false],
+    ['a fault at GitHub', () => answer(502), false], ['a 403 that stays', () => answer(403), true], ['a 401', () => answer(401), true],
+  ]) {
+    await stands(current); await CD.update(); theEnv()[0].__test.forgetBranch(); github = say1;
+    st = await say(CD.serverStatus());
+    ok(st.ok && (st.githubRefused === true) === refused, `   ${what}: ${refused ? 'refused' : 'nothing is said against the token'}`, st);
+  }
+  await stands(current); await CD.update(); theEnv()[0].__test.forgetBranch(); let once = true; github = () => (once ? (once = false, answer(403)) : null);
+  st = await say(CD.serverStatus());
+  ok(st.ok && !st.githubRefused && !once, '   a 403 that is gone when asked again: no refusal', st);
+  ok(!answers.some((a) => [FIRST, NEXT, HERE].some((t) => a.includes(t))) && ![FIRST, NEXT, HERE].some((t) => printed.join('').includes(t)), '★ no answer and nothing printed holds a GitHub token');
+  ok(![...cf.kv.values()].some((kv) => [...kv.map.values()].some((v) => v.value.includes(NEXT))), 'and the server’s storage holds it sealed only');
+  globalThis.fetch = gh.fetch; tokenHere(H.TOKEN); fresh();
 }
 
 // ═══════════════════════════════════════════════════════════════════════

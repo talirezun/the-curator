@@ -37,7 +37,8 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import {
   USER_MESSAGES, SURFACE_MESSAGES, CATALOGUE_CODES,
 } from '../src/public/next/shared/user-errors.js';
-import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage, renameClashMessage, mergeRefusedMessage, keepFailedMessage, MERGE_NOT_PUT_BACK } from '../src/brain/sync.js';
+import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage, renameClashMessage, mergeRefusedMessage, keepFailedMessage, MERGE_NOT_PUT_BACK, STOPPED_PART_WAY } from '../src/brain/sync.js';
+import { BACKUP_RUNS } from '../src/brain/cloud-look.js';
 import { SHAREDBRAIN_TOKEN_MESSAGES } from '../src/brain/sharedbrain-token.js';
 import { deletionGuardMessage } from '../src/brain/sync-deletions.js';
 import { FOLDER_ACCESS_MESSAGES } from '../src/brain/folder-access.js';
@@ -121,6 +122,8 @@ const SETTLE_SENTENCES = {
     { label: '', text: mergeRefusedMessage(['[file name]']) },
     { label: 'When this computer’s copy of a file cannot be kept', text: keepFailedMessage('[file name]') },
     { label: 'When a stopped backup cannot be put back', text: MERGE_NOT_PUT_BACK },
+    { label: 'When a stop left saves from Claude & ChatGPT half made', text: STOPPED_PART_WAY },
+    { label: 'When another program makes such saves at this moment', text: BACKUP_RUNS.error },
   ],
 };
 

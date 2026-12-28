@@ -44,13 +44,13 @@ Format 3 (CPUFIX, 2026-12-20) cuts what a search parses: on a 6,600-page demo br
 search parsed ~880 KB in format 2 and ~300 KB in format 3, and the Worker made an
 `Intl.DateTimeFormat` (~9 ms in a fresh isolate) for its footer. Format 3 adds `pos.json`, `s/NNNN.json`,
 `b/NNNNN.json` and `manifest.asOfWords`, and makes shards 4 KB. A Worker refuses a format-2 index
-("back up again"); a format-2 Worker refuses format 3 ("press Update"); `WORKER_CONTRACT.version` is 4 (4 added the Claude & ChatGPT words and the as-of line inside search and fetch).
+("back up again"); a format-2 Worker refuses format 3 ("press Update"); `WORKER_CONTRACT.version` is 6 (4 added the Claude & ChatGPT words and the as-of line inside search and fetch; 5 added front-door rate limiting, no 15-minute lock, age in words, and figure lookup; 6 in v4.25.0 added kept saves and `/admin/saves/*`).
 
 Compact JSON, keys in code-unit order; `<d>` a domain, `<p>` a project.
 
 | Path | Holds | Read by |
 |---|---|---|
-| `manifest.json` | `format`, `curator`, `asOf`, `asOfWords` (`{asOf, byZone}`: the footer words for UTC and the publishing computer's zone), `source` (`{commit, computer}`: the backup it was built from, when the publisher gives it), `list_domains` (the answer), `domains[]` (`slug, nodes, ids, pages, types, tags, shards, chunks, index{view-type: {of, zero}}, wikiHash`), `projects[]` (`domain, project, scopes`), `limits` | every call |
+| `manifest.json` | `format`, `curator`, `asOf`, `asOfWords` (`{asOf, byZone}`: the footer words for UTC and the publishing computer's zone), `source` (`{commit, computer}`: the backup it was built from, when the publisher gives it), `list_domains` (the answer), `from_apps?` (slugs of cloud-started brains whose answers the server labels, v4.25.0), `domains[]` (`slug, nodes, ids, pages, types, tags, shards, chunks, index{view-type: {of, zero}}, wikiHash`), `projects[]` (`domain, project, scopes`), `limits`, `cloud?` (v4.25.0: `{v, server, time, commit, through, sha?, brains, handoffs}`, published while recording is on or `.curator/cloud-saves/` exists) | every call |
 | `d/<d>/slugs.json` | `{ ids: [slug or null, …], order: [id, …] }`: a page's ID (what postings refer to) is its place in `ids` (`null` a free ID); `order` lists the IDs in the graph's order | the publisher (stable IDs); not the Worker |
 | `d/<d>/pos.json` | `{ pos: [place or null, …] }`: each ID's place in the graph's order (search breaks ties by it) | search |
 | `d/<d>/s/NNNN.json` | `{ ids: [slug or null, …] }`: the slugs of IDs `NNNN*64 …` (`IDS_PER_FILE`) | search (one per hit) |
@@ -97,7 +97,7 @@ do not (`test-cloud-index.js` §3 compares every search and `get_node` with a fr
 computer, as one commit on the branch `curator-cloud` of the Backup repository (force-push with a lease).
 Its parent is the last published commit, because git sends only what the PARENT lacks (a parentless commit
 sent the whole 8.9 MB index for a one-page edit); the chain is cut after 30 publishes or 7 days, so the
-branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back. Creating the server (`cloud-deploy.js deploy`) publishes nothing: the first index arrives with the first Backup push that sends something after Claude & ChatGPT is on, so a person whose folder has no change waits for the next one (Setup's step 5 says "It is sent after your next backup").
+branch keeps a bounded history. An unchanged domain is reused by git blob id, never read back. While recording is on or `.curator/cloud-saves/` exists (v4.25.0), the publish also fetches `refs/heads/main` into `refs/curator-cloud/proof` to build `manifest.cloud` (`cloud-manifest.js` `cloudPart`: `through`, `sha`, open/closed cloud brains, and `handoffProjects()`), refusing (`settings-unreadable`, `brains-unreadable`) rather than publishing an incomplete list. Creating the server (`POST /api/cloud/deploy`) sends the first index as its last step (`sendIndex`), so the server can answer before the next backup.
 
 ## Measured (2026-12-20, synthetic 3,500-page domain, 8.1 MB of pages, Node 22, the maintainer's Mac)
 

@@ -27,9 +27,11 @@ import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
 import {
   OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_WORD,
   CLAUDE_APP_NO_COPY_ROW, READY_WORDS, UNNAMED_COMPUTER, SKILLS_WORDS, SKILLS_PART_WORDS,
+  PHONE_AND_WEB, CLOUD_NEEDS, whereWords,
 } from '../../shared/words.js';
 import { newestArrival, asOfWords, lastChangeWords } from '../../shared/as-of.js';
 import { CLAUDE_APP } from '../../shared/agent-name.js';
+import { isCloudMachine } from '../../shared/machine-name.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { noEntryState, HIDDEN_HERE_WORD } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
@@ -577,7 +579,8 @@ export function nowNotices(f) {
         + (loss.notes.length ? ' ' + loss.notes.join(' · ') : '') });
   } else if (loss.kind === 'replaced') {
     out.push({ tone: 'info', title: 'The last save replaced a larger handoff.',
-      line: 'Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered.'
+      // True twice: nobody here knows whether the text before was kept (a save from before v4.24.1, or a keep that failed, has none).
+      line: 'Nothing the agent sent was lost. The longer one before it is in All handoffs, if its full text was kept.'
         + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
   }
   for (const s of (Array.isArray(o.sharedHandoffs) ? o.sharedHandoffs : []).slice(0, 3)) {
@@ -586,13 +589,14 @@ export function nowNotices(f) {
         + ', and a save overwrites. Give each agent its own handoff; All handoffs keeps both trails.' });
   }
   if (o.elsewhere) {
-    out.push({ tone: 'attention', title: o.elsewhere.machine + ' saved after this computer.',
+    const cloud = o.elsewhere.machine === PHONE_AND_WEB || isCloudMachine(o.elsewhere.machine);
+    out.push({ tone: 'attention', title: cloud ? 'Something was saved ' + whereWords(PHONE_AND_WEB) + ' after this computer’s last save.' : o.elsewhere.machine + ' saved after this computer.',
       line: o.elsewhere.scope + ', ' + (o.elsewhere.age || 'unknown age') + '. Back up now before you continue, or that work waits there.',
       actions: [{ label: 'Back up now', attrs: { 'data-setup-act': 'sync' } }] });
   }
   if (o.newer) {
     out.push({ tone: 'info', title: 'There is newer state in this project.',
-      line: o.newer.scope + (o.newer.machine ? ' on ' + o.newer.machine : '') + ' — ' + (o.newer.age || 'unknown age') + '.' });
+      line: o.newer.scope + (o.newer.machine ? ' ' + whereWords(o.newer.machine) : '') + ' — ' + (o.newer.age || 'unknown age') + '.' });
   }
   if (o.unlisted) {
     out.push({ tone: 'attention', title: 'Some state here is on disk but is not being read.',
@@ -904,7 +908,7 @@ export function projectTiles(f) {
   const nd = Number.isInteger(kn.domains) ? kn.domains : 0;
   return [
     { label: 'Last save', value: ls && isStr(ls.age) ? ls.age : 'none yet',
-      sub: ls ? [ls.who, ls.computer].filter(isStr).join(' · ') || undefined : undefined },
+      sub: ls ? [ls.who, whereWords(ls.computer, true)].filter(isStr).join(' · ') || undefined : undefined },
     { label: 'Agents', value: ag ? fmtCount(ag.count) : '…',
       sub: ag ? (ag.needYou ? fmtCount(ag.needYou) + (ag.needYou === 1 ? ' needs you' : ' need you') : 'none need you') : undefined },
     { label: 'Saves', value: x.saves7 === 'not-logged' ? 'not logged' : x.saves7 === 'unreadable' ? 'could not be read' : Number.isInteger(x.saves7) ? fmtCount(x.saves7) : '…', sub: 'last 7 days' },
@@ -1363,7 +1367,7 @@ export function copyNotices(data, o = {}) {
 export const HARNESS_MONOGRAMS = Object.freeze({
   // E3 (fix round 2): the Claude app is "CA" — the app's name, everywhere.
   'claude-code': 'CC', 'claude-desktop': 'CA', codex: 'CX', antigravity: 'AG', cursor: 'CU', opencode: 'OC',
-  'gemini-cli': 'GE', windsurf: 'WS', 'deepseek-harness': 'DS', copilot: 'CP', cline: 'CL', zed: 'ZD',
+  'gemini-cli': 'GE', windsurf: 'WS', 'deepseek-harness': 'DS', copilot: 'CP', cline: 'CL', zed: 'ZD', chatgpt: 'CH', claude: 'CL',
 });
 /** A harness's monogram (1–3 letters, what the relay prints in a node). */
 export function monogram(id, label) {
@@ -1835,7 +1839,7 @@ export function noteWhoWhenWhere(newest, o = {}) {
   if (!newest) return null;
   const who = (isStr(newest.harnessLabel) && newest.harnessLabel) || (isStr(newest.harness) && newest.harness) || 'an agent harness';
   const age = Number.isFinite(o.seconds) ? fmtAge(Date.now() - o.seconds * 1000) : null;
-  const where = o.here === true ? 'on this ' + (o.machineWord || 'computer') : isStr(o.where) ? 'on ' + o.where : '';
+  const where = o.here === true ? 'on this ' + (o.machineWord || 'computer') : isStr(o.where) ? whereWords(o.where) : '';
   return { who, age, where };
 }
 
@@ -2637,11 +2641,12 @@ export function harnessGrid(data, o = {}) {
   const others = physicalOf(data).filter((g) => !g.thisComputer);
   const computers = [{ id: 'here', name: names && names.here ? names.here.name : 'This ' + word, here: true, sub: 'this computer' }];
   others.forEach((g, i) => {
-    const c = computerOfGroup(g, names);
+    const cloud = isCloudMachine(g.id) || g.name === PHONE_AND_WEB;
+    const c = cloud ? null : computerOfGroup(g, names);
     const a = otherAsOf(g, c);
     const age = a ? fmtAge(a.at, now) || 'earlier' : '';
     const sub = !a ? (c ? WORDS.backupNotKnown : '') : a.kind === 'lane' ? lastChangeWords(age) : asOfWords(a.kind, age);
-    computers.push({ id: 'c' + i, name: c ? c.name : UNNAMED_COMPUTER, here: false, sub,
+    computers.push({ id: 'c' + i, name: cloud ? PHONE_AND_WEB : c ? c.name : UNNAMED_COMPUTER, here: false, ...(cloud ? { cloud: true } : {}), sub,
       // v4.17.0 (r1): when its facts came in, for the column's route mark (v4.18.0 P14: the newest arrival).
       asOf: a ? a.at : null, asOfKind: a ? a.kind : null });
   });
@@ -2669,7 +2674,7 @@ export function harnessGrid(data, o = {}) {
       const c = oc.find((x) => x.name === g.name);
       // H1: a newer save of THIS harness from that computer is on GitHub,
       // not here yet — said on its cell (the scope is the harness's own, C-6).
-      const waitingHere = Array.isArray(g.waitingScopes) && g.waitingScopes.includes(t.id);
+      const waitingHere = !computers[i + 1].cloud && Array.isArray(g.waitingScopes) && g.waitingScopes.includes(t.id);
       if (waitingHere) {
         // Each fact once: the word says the save it knows, the quiet line the newer one waiting.
         cells['c' + i] = { kind: 'waiting', text: c ? 'Saved ' + (fmtAge(c.at, now) || 'earlier') : 'No save here yet', quiet: SAVES_WAITING(1), waiting: true, at: c ? c.at : null };
@@ -2782,7 +2787,7 @@ export function saveDrawerModel(pick, bundle, one, o = {}) {
     // v4.22.0: the one before the latest is kept too (previous.md), and is never called the latest.
     keptWord: kept !== 'full' ? 'Older handoff · only its headline is kept'
       : one && one.previous === true ? 'The handoff before the latest · kept in full' : LATEST_HANDOFF + ' · kept in full',
-    who: saveWho(s), mono: monogram(s.harnessId, saveWho(s)), where: comp, when: fmtAge(s.at, Number.isFinite(o.now) ? o.now : Date.now()) || '', savedWords: 'saved ' + saved, more, pro: o.pro === true,
+    who: saveWho(s), mono: monogram(s.harnessId, saveWho(s)), where: whereWords(comp, true), when: fmtAge(s.at, Number.isFinite(o.now) ? o.now : Date.now()) || '', savedWords: 'saved ' + saved, more, pro: o.pro === true,
     text: kept === 'full' && one && one.ok === true && typeof one.text === 'string' ? one.text : null,
     waiting: kept === 'full' && !one,
     error: one && one.ok !== true ? (one.error || 'This save could not be read.') : '',
@@ -2814,7 +2819,7 @@ export function olderHandoffsModel(resp, o = {}) {
     groups.get(who).push({
       stream: x.stream, machine: x.machine || null, at: x.latestAt,
       title: isStr(x.headline) ? x.headline : who,
-      meta: [comp, isStr(x.latestAt) ? 'saved ' + (fmtAge(x.latestAt, now) || 'earlier') : '', Number.isInteger(x.saves) ? plural(x.saves, 'save') : ''].filter(Boolean).join(' · '),
+      meta: [whereWords(comp, true), isStr(x.latestAt) ? 'saved ' + (fmtAge(x.latestAt, now) || 'earlier') : '', Number.isInteger(x.saves) ? plural(x.saves, 'save') : ''].filter(Boolean).join(' · '),
       // Pro only: the name it was saved under, when it is not the harness's own.
       name: o.pro && x.stream !== x.harnessId && x.stream !== x.rowId ? 'saved under the name “' + x.stream + '”' : '',
     });
@@ -2826,4 +2831,25 @@ export function olderHandoffsModel(resp, o = {}) {
 export function olderLine(m) {
   if (!m || !m.total) return '';
   return ['the latest handoff of earlier work · kept in full'].concat(m.groups.map((g) => g.who + ' ' + fmtCount(g.rows.length))).join(' · ');
+}
+
+/**
+ * The row or note for a project's cloud plan. Pure. `unread` fires before `tasks` loads so an unread plan is never hidden
+ * waiting on a second request; `read` checks `tasks.eligible` so "Orchestrate it" never opens a Setup screen that says "no".
+ */
+export function cloudPlanModel(plan, tasks, target) {
+  if (!plan || typeof plan !== 'object') return { need: null, note: '' };
+  const n = Number.isInteger(plan.tasks) && plan.tasks > 0 ? plan.tasks : 0;
+  if (plan.state === 'unread') {
+    return { need: { id: 'cloud-plan', icon: 'phone', reason: 'A plan came in from ' + (isStr(plan.app) ? plan.app : PHONE_AND_WEB),
+      detail: (n ? plural(n, 'task') + '. ' : '') + 'Until you have read it, agents see it as unread.',
+      fix: { label: CLOUD_NEEDS.look, attrs: { 'data-prj-act': 'cloud-look' } } }, note: '' };
+  }
+  if (plan.state !== 'read' || !n || !tasks || tasks.on === true) return { need: null, note: '' };
+  if (tasks.eligible === true) {
+    return { need: { id: 'cloud-plan', icon: 'phone', reason: 'Its plan can start',
+      detail: CLOUD_NEEDS.planLine({ tasks: n, apps: Array.isArray(plan.apps) ? plan.apps : [] }),
+      fix: { label: CLOUD_NEEDS.orchestrate, attrs: { 'data-setup-door': JSON.stringify(target || {}) } } }, note: '' };
+  }
+  return { need: null, note: 'Its plan has ' + plural(n, 'task') + '. You can share ' + (n === 1 ? 'it' : 'them') + ' out once two agents have worked on this project, one of them on a computer.' };
 }

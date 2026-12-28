@@ -29,6 +29,16 @@ const one = await start({ ok: true, on: false, version: 0, agents: [agents[0]] }
 await one.pick('computers'); ok(/Add a computer/.test(one.html()), 'no second computer: the missing thing');
 const on = await start({ ok: true, on: true, orchestration: { version: 3, orchestrator: agents[0], agents: agents.map((a, i) => ({ ...a, role: i ? 'worker' : 'orchestrator' })) } });
 ok(/is orchestrated/.test(on.html()) && !/os-pic/.test(on.html()) && O.flow.back(on.st, {}) === null, 'an orchestrated project opens as before');
+// 1 computer agent + cloud agents: cloud is no computer, and "Several agents on this computer" goes on
+const cloudClaude = { agent: 'claude/cloud-abc123-web', name: 'Claude · Claude & ChatGPT', harnessLabel: 'Claude', computer: 'Claude & ChatGPT', here: false, lastSaved: now };
+const cloudChatgpt = { agent: 'chatgpt/cloud-abc123-web', name: 'ChatGPT · Claude & ChatGPT', harnessLabel: 'ChatGPT', computer: 'Claude & ChatGPT', here: false, lastSaved: now };
+const mix = await start({ ok: true, on: false, version: 0, agents: [agents[0], cloudClaude, cloudChatgpt] });
+ok(/No other computer has worked on it yet/.test(words(mix.html())) && !/Claude & ChatGPT/.test(words(mix.html())), 'cloud agents are not counted as another computer');
+await mix.pick('one');
+ok(/Who plans/.test(mix.html()) && !/a second one is needed/.test(words(mix.html())), 'one agent on this computer + cloud agents: "Several agents on this computer" goes on');
+await O.flow.press('go', null, mix.st, mix.api);
+const mixSent = mix.api.calls.find((c) => c[0] === 'POST');
+ok(mixSent && !mixSent[2].excluded.includes(cloudClaude.agent) && !mixSent[2].excluded.includes(cloudChatgpt.agent), 'cloud agents stay builders when orchestrating on this computer');
 // the prepared folder
 const plan = { ok: true, token: 't', items: [{ action: 'add', part: 'instructions', fileName: 'AGENTS.md', display: '~/site/AGENTS.md', words: { simple: 'Adds the section to AGENTS.md' } }], otherWays: {} };
 const papi = (repo) => { const calls = []; let set = repo; return { calls, render() {}, focus() { return true; }, changed() {}, finish() { calls.push(['FINISH']); }, overview: () => null, value: () => '', copy: async () => true,

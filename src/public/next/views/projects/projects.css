@@ -15,8 +15,8 @@
   gap: var(--space-8);
   min-width: 0;
 }
-/* The page: one column a person reads down (picture 3 of 2026-12-22). */
-.prj-page { max-width: 900px; margin-inline: auto; }
+/* The page has no width of its own: the shell's column (.main-inner) is the one rule, for All projects, a domain and this
+   page alike. From v4.23.0 to v4.24.1 it stopped at 900 px, a rule for a page of text (e2e-all-projects.mjs measures it). */
 .prj-page .prj-stack { gap: var(--space-12); margin-top: var(--space-8); }
 
 /* The last handoff, in the agent's own words. */

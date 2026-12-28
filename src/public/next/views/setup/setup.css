@@ -504,7 +504,7 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-ph-k { font: var(--type-body-sm); color: var(--text-2); }
 .su-ph-v { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text); overflow-wrap: anywhere; }
 .su-ph-vt { font-family: var(--font-sans); }
-.su-ph-addrs + .su-eyebrow, .su-steps + .su-eyebrow { margin-top: var(--space-10); }
+.su-ph-addrs + .su-eyebrow, .su-steps + .su-eyebrow, .su-gs + .su-eyebrow, .su-gs + .su-acts:not(.su-acts-main) { margin-top: var(--space-10); }
 /* The pairing code: the code, its Copy, and one caption that says who it is for (W10, W13). */
 .su-ph-codebox { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-7); margin: var(--space-5) 0 0; padding: var(--space-5) var(--space-7); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); max-width: 520px; box-sizing: border-box; }
 .su-ph-codebox .su-ph-code { margin: 0; font-size: var(--text-2xl); }
@@ -530,6 +530,17 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-ph-pic-n { fill: var(--st-need); }
 .su-ph-pic-nt { font: 700 var(--text-2xs) var(--font-mono); fill: var(--surface-raised); }
 .su-ph-progress { margin-top: var(--space-8); } .su-ph-progress small { display: block; margin-top: var(--space-2); font: inherit; }
+/* May save & Waiting (v4.25.0): switches, status note, and notice buttons under the words in the docked panel. */
+.su-ph-addr:has(.su-ph-sws) { align-items: start; }
+.su-ph-sws { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-7); margin-bottom: var(--space-3); }
+.su-ph-sw { display: inline-flex; align-items: center; gap: var(--space-3); font-weight: var(--weight-medium); color: var(--text); }
+.su-ph-sw > button[aria-busy="true"] { animation: shell-wait 1.5s var(--ease-in-out) infinite var(--loop); }
+.su-ph-sw-note { margin: var(--space-3) 0 0; font: var(--type-body-sm); color: var(--text-2); }
+.su-ph-sw-note[role="alert"] { color: var(--status-attn); }
+.su-flow :is(div[role="status"], div[role="alert"]) > div:first-child { flex-wrap: wrap; }
+.su-flow :is(div[role="status"], div[role="alert"]) > div:first-child > div:first-of-type { min-width: 0; flex: 1 1 0; }
+.su-flow :is(div[role="status"], div[role="alert"]) > div:first-child > div + div { width: 100%; box-sizing: border-box; flex-wrap: wrap; padding-left: calc(16px + var(--space-6)); }
+@media (min-width: 521px) { .su-ph-addr > .su-ph-v:last-child { grid-column: 2 / -1; } }
 @media (max-width: 520px) { .su-ph-addr { grid-template-columns: minmax(0, 1fr) auto; } .su-ph-k { grid-column: 1 / -1; } .su-ph-code { font-size: var(--text-2xl); } }
 /* Two small actions of one part, and what a press answered, in the part itself. */
 .su-part-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); flex: 0 1 auto; margin-inline-start: auto; }
@@ -540,4 +551,4 @@ button.su-part > svg:last-child { color: var(--text-faint); }
 .su-said { display: block; margin-top: var(--space-2); color: var(--text); }
 /* What a press answered comes in softly, once (a kept line does not play again: Setup patches in place). */
 .su-done-line, .su-outcome, .su-said, .su-refusal { animation: curator-panel-in var(--dur-slow) var(--ease-out); }
-@media (prefers-reduced-motion: reduce) { .su-done-line, .su-outcome, .su-said, .su-refusal { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .su-done-line, .su-outcome, .su-said, .su-refusal, .su-ph-sw > button[aria-busy="true"] { animation: none; } }

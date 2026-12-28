@@ -1,8 +1,10 @@
 import { generateText } from './llm.js';
-import { readSchema, readWikiPages } from './files.js';
+import { readWikiPages } from './files.js';
+import { labelFor, schemaFor } from './brain-label.js';
 
 export async function queryDomain(domain, question) {
-  const schema = await readSchema(domain);
+  // System prompt carries CLAUDE.md's heading; schemaFor marks non-user domain names as data, not instructions.
+  const schema = await schemaFor(domain);
   const pages = await readWikiPages(domain);
 
   if (pages.length === 0) {
@@ -16,9 +18,11 @@ export async function queryDomain(domain, question) {
     .map(p => `--- FILE: ${p.path} ---\n${p.content}`)
     .join('\n\n');
 
+  // Directly above the wiki pages: without this line, page content from a Shared copy or agent-written brain could steer the answer.
+  const brainLabel = await labelFor(domain);
   const userPrompt = `The user has a question about the "${domain}" domain.
 
-Wiki contents (${pages.length} pages):
+${brainLabel}Wiki contents (${pages.length} pages):
 ${wikiContext.slice(0, 90000)}
 
 ---

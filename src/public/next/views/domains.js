@@ -2963,7 +2963,8 @@ async function runRenameDomain() {
     state.lifecycle = null;
     state.banner = {
       tone: 'success',
-      text: applied.message + (result.syncWarning ? ' This change will propagate to GitHub on your next backup.' : ''),
+      text: applied.message + (result.syncWarning ? ' This change will propagate to GitHub on your next backup.' : '')
+        + (result.tickNotMoved ? ' Its tick for Claude & ChatGPT could not be moved: look there whether it is still ticked.' : ''),
     };
     succeeded = true;
   } catch (err) {
@@ -3042,6 +3043,9 @@ function deleteDomainOutcome(form, result) {
     (result && result.syncWarning
       ? ' The deletion propagates to GitHub on your next backup, and from there to your other computers — ' +
         'the trash copy exists only on this one.'
+      : '') +
+    (result && result.tickNotMoved
+      ? ' Its tick for Claude & ChatGPT could not be taken away: before you make a new domain with this name, look there whether the name is still ticked.'
       : '');
 }
 
@@ -4399,6 +4403,7 @@ function domainHeaderHtml(domain, readonly, items, tab) {
       brains: goesToBrains(domain.slug),
       from: readonly ? goesFromBrain(domain.slug) : null,
       projects: projectCount(),
+      cloud: domain.fromCloud || null,
     }),
     menuHtml: renderListboxHtml(domainMenuCfg(domain, readonly, items)),
     items, tab, detail: domainDetailNow(),

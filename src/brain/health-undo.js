@@ -419,7 +419,7 @@ class Recorder {
         this.rec.files.push(entry);
         await writeRecord(this.dir, this.rec);
       } catch (err) {
-        const e = new Error(`The Curator could not save a copy of ${rel} for Undo, so it did not change it. ${err.message}`);
+        const e = new Error(`The Curator could not save a copy of ${rel} for Undo, so it did not change it. ${err.message}`, { cause: err });
         e.code = UNDO_COPY_FAILED;
         e.status = 507;
         this.failed = e;
@@ -578,6 +578,12 @@ async function listRecordDirs(dir) {
   let names;
   try { names = await readdir(dir); } catch { return []; }
   return names.filter((n) => ID_RE.test(n)).sort();
+}
+
+/** Throws when a copy is there and cannot be opened. The list passes it over, and Look would say "there is none". */
+export async function assertUndoReadable(domain) {
+  const dir = domainUndoDir(domain), orNone = (err) => { if (err.code === 'ENOENT') return []; throw err; };
+  for (const id of await readdir(dir).catch(orNone)) if (ID_RE.test(id)) await readFile(path.join(dir, id, RECORD_FILE)).catch(orNone);
 }
 
 /**
@@ -911,4 +917,54 @@ async function pruneNow({ now = Date.now(), maxBytes = UNDO_MAX_BYTES } = {}) {
     try { if (!(await readdir(dir)).length) await rm(dir, { recursive: true, force: true }); } catch { /* fine */ }
   }
   return { removed };
+}
+
+const HEADER_RE = { 'index.md': [/^# Wiki Index — .+$/m, (n) => `# Wiki Index — ${n}`], 'log.md': [/^# Ingest Log — .+$/m, (n) => `# Ingest Log — ${n}`] };
+
+/** Shas of index.md and log.md before renameDomain rewrites their headers. */
+export async function headerShas(domain) {
+  const out = {}, w = wikiPath(domain);
+  for (const rel of ['index.md', 'log.md']) {
+    const st = await fileState(absOf(w, rel)).catch(() => null);
+    if (st?.exists && st.sha) out[rel] = st.sha;
+  }
+  return out;
+}
+
+/** Carry Undo records across renameDomain, updating the rewritten index/log headers in copies and shas. */
+export async function moveHealthUndo(oldDomain, newDomain, newDisplayName, beforeShas) {
+  const oldDir = domainUndoDir(oldDomain), ids = await listRecordDirs(oldDir);
+  if (!ids.length) return;
+  const shaMap = new Map(), w = wikiPath(newDomain);
+  for (const rel of ['index.md', 'log.md']) {
+    const oldSha = beforeShas?.[rel], now = oldSha ? await fileState(absOf(w, rel)).catch(() => null) : null;
+    if (now?.exists && now.sha && now.sha !== oldSha) shaMap.set(oldSha, now.sha);
+  }
+  const entries = [];
+  for (const id of ids) {
+    const rdir = path.join(oldDir, id), rec = await readRecord(rdir);
+    if (!rec) continue;
+    for (const f of Array.isArray(rec.files) ? rec.files : []) {
+      const rule = HEADER_RE[f.rel];
+      if (!rule || !f.copy || !f.before?.exists || f.before.link !== undefined) continue;
+      const copyPath = path.join(rdir, f.copy), text = await readFile(copyPath, 'utf8').catch(() => null);
+      if (text === null) continue;
+      const next = text.replace(rule[0], () => rule[1](newDisplayName));
+      if (next === text) continue;
+      const buf = Buffer.from(next, 'utf8'), newSha = sha256(buf);
+      await durableWrite(copyPath, buf);
+      if (f.before.sha) shaMap.set(f.before.sha, newSha);
+      f.before.sha = newSha; f.before.size = buf.length;
+    }
+    entries.push({ id, rdir, rec });
+  }
+  const newDir = domainUndoDir(newDomain), newFolder = path.resolve(domainPath(newDomain));
+  if (oldDir !== newDir) await mkdir(newDir, { recursive: true, mode: 0o700 });
+  for (const { id, rdir, rec } of entries) {
+    for (const f of Array.isArray(rec.files) ? rec.files : []) if (f.after?.sha && shaMap.has(f.after.sha)) f.after.sha = shaMap.get(f.after.sha);
+    rec.domain = newDomain; rec.folder = newFolder;
+    await writeRecord(rdir, rec);
+    if (oldDir !== newDir && !existsSync(path.join(newDir, id))) await rename(rdir, path.join(newDir, id));
+  }
+  if (oldDir !== newDir) try { if (!(await readdir(oldDir)).length) await rm(oldDir, { recursive: true, force: true }); } catch {}
 }

@@ -27,6 +27,7 @@ import { monogram } from './model.js';
 import { harnessHalf, pullWords, isFinished, finishedWaits, questionOf } from './tasks.js';
 
 import { namesOf, rowOfAgent } from '../../shared/agent-rows.js';
+import { whereWords } from '../../shared/words.js';
 
 export { plainGoal };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -135,14 +136,14 @@ function peopleOf(resp, tm, now, past) {
           : !x.asOf ? 'nothing yet' : days >= 1 ? 'nothing new for ' + (days === 1 ? 'a day' : days + ' days') : (fmtAge(x.asOf, now) || 'earlier').replace(/^(?!just now)/, 'as of ');
       const names = mine ? agents.map((a) => harnessHalf(a.name)) : own.map((a) => str(a.label));
       const uniq = [...new Set(names.filter(Boolean))];
-      const one = !mine && own.length === 1 ? [str(own[0].label), str(own[0].computer)].filter(Boolean).join(' · ') : uniq.join(', ');
+      const one = !mine && own.length === 1 ? [str(own[0].label), whereWords(str(own[0].computer), true)].filter(Boolean).join(' · ') : uniq.join(', ');
       return { id: 'p' + x.person, name: mine ? (str(tm.you) || x.name) : x.name, you: mine, face: monogram(null, x.name), asOf, agents: past ? '' : one, waiting: x.confirmation === 'waiting' };
     });
     return list.sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
   }
   return agents.slice().sort((a, b) => Number(b.role === 'orchestrator') - Number(a.role === 'orchestrator') || String(a.name).localeCompare(String(b.name)))
     .map((a) => ({ id: 'a' + idOf(a.agent), agent: a.agent, names: namesOf(a), name: harnessHalf(a.name) || a.agent, you: false, face: monogram(a.harness, a.name), mono: true, plans: a.role === 'orchestrator',
-      asOf: [a.here ? 'this computer' : str(a.computer), past ? 'as plan ' + past.version + ' said' : str(a.lastSaved) ? 'saved ' + (fmtAgeSkew(a.lastSaved, now) || 'earlier') : 'no save yet'].filter(Boolean).join(' · '), agents: '' }));
+      asOf: [a.here ? 'this computer' : whereWords(str(a.computer), true), past ? 'as plan ' + past.version + ' said' : str(a.lastSaved) ? 'saved ' + (fmtAgeSkew(a.lastSaved, now) || 'earlier') : 'no save yet'].filter(Boolean).join(' · '), agents: '' }));
 }
 
 /** Whose row a task stands in. */
@@ -261,7 +262,7 @@ function goalBar(p) {
     return '<div class="pn-goal is-still">' + monoTile(mono) + '<span><small>' + esc((past.goal !== null ? 'Goal · ' : '') + (past.planner || name) + '’s plan ' + past.version + ', saved ' + atWords(past.savedAt, p.now)) + '</small>'
       + (past.goal !== null ? '<strong>' + codeWords(past.goal) + '</strong>' : '<span class="pn-goal-no">' + NO_GOAL + '</span>') + '</span></div>';
   }
-  const where = !o || planner ? '' : o.here ? ' on this computer' : str(o.name.split(' · ')[1]) ? ' on ' + o.name.split(' · ')[1] : '';
+  const place = !o || planner ? '' : o.here ? 'this computer' : str(o.name.split(' · ')[1]); const where = place ? ' ' + whereWords(place) : '';
   const line = 'Goal · ' + name + ' plans' + where + (m.spec.version !== null ? ' · plan ' + m.spec.version : '') + (m.spec.saved ? ', saved ' + (fmtAgeSkew(m.spec.saved, p.now) || 'earlier') : '');
   return press({ cls: 'pn-goal', id: 'prj-goal', attrs: 'data-kit-row-open="goal"', inner: monoTile(mono) + '<span><small>' + esc(line) + '</small><strong>' + codeWords(plainGoal(m.goal) || 'Not written yet.') + '</strong></span>' + CHEV });
 }
@@ -390,7 +391,7 @@ function builderHtml(b, p, finished) {
   const t = b.task;
   const ago = str(a.lastSaved) ? fmtAgeSkew(a.lastSaved, p.now) || 'earlier' : '';
   const inUse = a.presence === 'in-use-now' && !p.past;
-  const where = [a.here ? 'this computer' : str(a.computer), p.past || finished ? '' : inUse ? 'in use now' : ago || 'no save yet'].filter(Boolean).join(' · ');
+  const where = [a.here ? 'this computer' : whereWords(str(a.computer), true), p.past || finished ? '' : inUse ? 'in use now' : ago || 'no save yet'].filter(Boolean).join(' · ');
   const need = !!t && p.needIds.has(t.id);
   const cant = !p.past && a.here === true && p.cantWork.has(a.harness);
   // v4.24.0: on a finished plan an agent that had no task built nothing: no green, no tick, no "0 merged".
@@ -425,7 +426,7 @@ export function footFacts(p) {
   const live = p.tasks.filter((t) => t.state !== 'canceled');
   const here = p.m.orchestrator && p.m.orchestrator.here;
   const at = p.m.orchestrator && !here ? str(p.m.orchestrator.name.split(' · ')[1]) : '';
-  if (!p.tasks.length) return { label: 'Copy the text', act: 'copy-goal', sub: 'for ' + planner + (here ? ' on this computer' : at ? ' on ' + at : '') };
+  if (!p.tasks.length) return { label: 'Copy the text', act: 'copy-goal', sub: 'for ' + planner + (here ? ' on this computer' : at ? ' ' + whereWords(at) : '') };
   if (live.length && live.every(isFinished)) return { label: 'Copy the text for the next goal', act: 'copy-goal-next', sub: 'for ' + planner + ': it closes this plan and asks what comes next' };
   const why = live.some((t) => t.state === 'done') ? 'finished task' : live.some((t) => t.source === 'github') ? 'merge' : '';
   return why ? { sub: 'The plan does not say the ' + why + ' yet: continue in ' + planner + ', and it notes it and gives out what comes next.' } : null;
@@ -482,7 +483,12 @@ export function roleWords(resp, id, ids = []) {
   if (!resp || resp.on !== true) return '';
   const rowId = (a) => (a.harness === 'claude-code' && /^Claude app/.test(str(a.name)) && ids.includes('claude-desktop') ? 'claude-desktop' : a.harness);
   const mine = arr(resp.orchestration && resp.orchestration.agents).filter((a) => a && rowId(a) === id);
-  const say = (role, verb) => { const on = [...new Set(mine.filter((a) => a.role === role).map((a) => (a.here ? 'this computer' : str(a.computer) || 'another computer')))].sort((a, b) => Number(b === 'this computer') - Number(a === 'this computer')); return on.length ? verb + ' on ' + on.join(' and ') : ''; };
+  const say = (role, verb) => {
+    const on = [...new Set(mine.filter((a) => a.role === role).map((a) => (a.here ? 'this computer' : str(a.computer) || 'another computer')))].sort((a, b) => Number(b === 'this computer') - Number(a === 'this computer'));
+    const pcs = on.filter((x) => whereWords(x) !== 'in the cloud');
+    const at = [pcs.length ? 'on ' + pcs.join(' and ') : '', on.length > pcs.length ? 'in the cloud' : ''].filter(Boolean).join(' and ');
+    return at ? verb + ' ' + at : '';
+  };
   return [say('orchestrator', 'Plans'), say('worker', 'Builds'), say('excluded', 'Gets no tasks')].filter(Boolean).join(' · ');
 }
 
@@ -512,7 +518,7 @@ export function refName(ref, resp, m) {
   const half = harnessHalf(w.name);
   const twins = arr(resp.orchestration && resp.orchestration.agents).filter((a) => a && harnessHalf(a.name) === half);
   const place = str(w.name.split(' · ')[1]);
-  return half + (twins.length > 1 && place ? ' on ' + place : '');
+  return half + (twins.length > 1 && place ? ' ' + whereWords(place) : '');
 }
 
 /** GET …/plan-at → the tasks as they stood, shaped like the board's own. Null when the app does not know that moment. */
@@ -538,6 +544,7 @@ export function pastModel(at, resp, m) {
 export function noPastWords(at) {
   if (!at || at.ok !== true) return 'The earlier board could not be read just now.';
   if (at.reason === 'other-person') return 'Another person plans this project, and the app keeps earlier boards only where the plan is written.';
+  if (at.reason === 'spec-unreadable') return 'The plan of this project cannot be read right now.';
   if (at.reason === 'no-plan' || at.reason === 'no-plan-yet') return 'There was no plan yet.';
   if (at.from) return 'The board is kept since ' + atWords(at.from) + '.';
   return 'The app keeps earlier boards from the next saved plan on.';

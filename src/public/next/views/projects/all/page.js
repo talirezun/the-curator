@@ -11,6 +11,7 @@ import { row as kitRow } from '../../../shared/row.js';
 import { skeletonRows, skeletonBlock } from '../../../shared/skeleton.js';
 import { STOPS, ROWS_SHOWN } from './model.js';
 import { continueButton } from '../continue/page.js';
+import { whereWords } from '../../../shared/words.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cls = (...c) => c.filter(Boolean).join(' ');
@@ -18,7 +19,7 @@ export const idOf = (key) => 'ap-' + String(key).replace(/[^A-Za-z0-9_-]+/g, '-'
 
 /** One sign per agent; a person's is round. */
 const sign = (w, more = '') => '<span class="' + cls('ap-sign', w.you && 'is-you', more) + '" aria-hidden="true">' + (w.you ? icon('person', { size: 15 }) : esc(w.mono)) + '</span>';
-const who = (w) => (w ? '<span class="ap-who" title="' + esc([w.name, w.place].filter(Boolean).join(' · ')) + '">' + sign(w) + '<span class="ap-name">' + esc(w.name) + (w.place ? '<small>' + esc(w.place) + '</small>' : '') + '</span></span>' : '');
+const who = (w) => (w ? '<span class="ap-who" title="' + esc([w.name, whereWords(w.place, true)].filter(Boolean).join(' · ')) + '">' + sign(w) + '<span class="ap-name">' + esc(w.name) + (w.place ? '<small>' + esc(whereWords(w.place, true)) + '</small>' : '') + '</span></span>' : '');
 const TOK = Object.freeze({ todo: markerShape('off', 14), need: markerShape('needs-you', 14), done: icon('tick', { size: 16 }), go: icon('chev', { size: 16 }), wait: icon('chev', { size: 16 }) });
 
 function act(l, p) {
@@ -51,15 +52,15 @@ function planHtml(p, moved) {
 function rowHtml(r) {
   const last = r.hands[r.hands.length - 1];
   return '<li class="ap-project" id="' + idOf(r.key) + '" data-ap-agents="' + esc(r.hands.map((h) => h.mono + '@' + h.place).join('|')) + '"><div class="ap-c1">' + linkButton({ label: r.project, id: idOf(r.key) + '-open', attrs: { 'data-ap-act': 'project', 'data-domain': r.domain, 'data-project': r.project } }) + '</div>'
-    + '<div class="ap-hands">' + r.hands.map((h, i) => (i ? '<u></u>' : '') + '<span title="' + esc([h.name, h.place].filter(Boolean).join(' · ')) + '">' + sign(h, cls(h !== last && 'is-before', h === last && r.live && 'is-live')) + '</span>').join('')
-    + (last ? '<span class="ap-name">' + esc(last.name) + (last.place ? '<small>' + esc(last.place) + '</small>' : '') + '</span>' : '<span class="ap-quiet">Not named in its save</span>') + '</div>'
+    + '<div class="ap-hands">' + r.hands.map((h, i) => (i ? '<u></u>' : '') + '<span title="' + esc([h.name, whereWords(h.place, true)].filter(Boolean).join(' · ')) + '">' + sign(h, cls(h !== last && 'is-before', h === last && r.live && 'is-live')) + '</span>').join('')
+    + (last ? '<span class="ap-name">' + esc(last.name) + (last.place ? '<small>' + esc(whereWords(last.place, true)) + '</small>' : '') + '</span>' : '<span class="ap-quiet">Not named in its save</span>') + '</div>'
     + '<p class="ap-next">' + (r.next ? esc(r.next) : '<span class="ap-quiet">No next step was written down.</span>') + '</p>'
     + '<p class="ap-age">' + esc(r.age || 'no save yet') + (r.saves ? '<small>' + r.saves + (r.saves === 1 ? ' new save' : ' new saves') + '</small>' : '') + '</p>' + '<span class="ap-chev" aria-hidden="true">' + icon('chev', { size: 14 }) + '</span></li>';
 }
 
 function lifeHtml(life) {
   const one = (a, now) => '<li data-ap-life="' + esc(a.mono + '@' + a.place) + '">' + sign(a, now ? 'is-live' : '') + '<div>' + linkButton({ label: a.name, id: idOf('life-' + a.id + '-' + a.place), attrs: a.person ? { 'data-ap-act': 'team' }
-    : { 'data-setup-door': JSON.stringify(a.here ? { section: 'connect', item: 'harness:' + a.id } : { section: 'github' }) } }) + '<small>' + esc(a.place + ' · ' + a.say) + '</small></div></li>';
+    : { 'data-setup-door': JSON.stringify(a.here ? { section: 'connect', item: 'harness:' + a.id } : { section: 'github' }) } }) + '<small>' + esc(whereWords(a.place, true) + ' · ' + a.say) + '</small></div></li>';
   return '<section class="ap-card ap-life" aria-labelledby="ap-life-h">' + life.cols.map((c) => '<div><h3>' + (c.id === 'now' ? markerShape('waiting', 11) : '') + esc(c.label) + '</h3>'
     + (c.agents.length ? '<ul>' + c.agents.map((a) => one(a, c.id === 'now')).join('') + '</ul>' : '<p class="ap-quiet">Nobody.</p>') + '</div>').join('') + '</section>'
     + life.silent.map((s) => '<p class="ap-foot">' + esc(s) + '</p>').join('');

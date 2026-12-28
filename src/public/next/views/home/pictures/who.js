@@ -138,10 +138,11 @@ export function whoHtml(m, o = {}) {
     + (c.auto ? '<p class="hm-pc-idle hm-pc-auto" data-hm-auto-there="1">' + esc(c.auto) + '</p>' : '')
     + '</article>';
   // v4.21.0 (scale): at most PRESENCE_CAPS.computers boxes; the rest are ONE line of names.
-  const restPcs = m.others.slice(PRESENCE_CAPS.computers);
+  const pcs = m.others.filter((c) => !c.cloud);   // Claude & ChatGPT is no computer: its box has a cloud, and takes no computer's place
+  const restPcs = pcs.slice(PRESENCE_CAPS.computers);
   const morePcs = restPcs.length ? '<p class="hm-pc-idle" data-pc-more-computers="' + restPcs.length + '"' + place(...COMPUTERS) + '>' + esc('+' + restPcs.length + ' more ' + (restPcs.length === 1 ? 'computer' : 'computers') + ' · ' + restPcs.map((c) => c.name).join(', ')) + '</p>' : '';
-  const computers = m.others.slice(0, PRESENCE_CAPS.computers).map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: 'computer', // While the lane is on its time is a last CHANGE, which can be old: the ⓘ says how it catches up.
-    tip: infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer', detail: m.connection.state === 'off' ? undefined : LAST_CHECK_HOW }) })).join('');
+  const computers = pcs.slice(0, PRESENCE_CAPS.computers).concat(m.others.filter((c) => c.cloud)).map((c, i) => node(c, { attr: 'data-computer="' + esc(c.key || '') + '"', icon: c.cloud ? 'cloud' : 'computer', // While the lane is on its time is a last CHANGE, which can be old: the ⓘ says how it catches up.
+    tip: c.cloud ? '' : infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer', detail: m.connection.state === 'off' ? undefined : LAST_CHECK_HOW }) })).join('');
   const line = (t, mk) => '<span class="hm-pc-line' + (mk ? ' hm-pc-link-lane' : '') + '">' + (mk ? icon('curator', { size: 13 }) : '') + esc(t) + '</span>';
   const linkNode = (ic, title, lines, door, attr = '', busy = false) => '<div class="hm-pc-link"' + attr + '><span class="hm-pc-link-node' + (busy ? ' is-busy' : '') + '">' + icon(ic, { size: 14 }) + '<span><strong' + place(...door) + '>' + esc(title) + '</strong>' + lines + '</span></span></div>';
   // v4.19.0 (pictures 01, 09): each way to travel stands beside what travels on it. Your backup: where it

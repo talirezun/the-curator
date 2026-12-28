@@ -5,6 +5,7 @@
 // panel "Which agent can continue here". DOM-FREE.
 
 import { button } from '../../../shared/button.js';
+import { icon } from '../../../shared/icons.js';
 import { marker, stateDoor, inUseNowMark } from '../../../shared/status.js';
 import { monoTile } from '../../../shared/handoff.js';
 import { notice } from '../../../shared/notice.js';
@@ -34,8 +35,8 @@ export function agentsTabHtml(m) {
   const two = [readsSectionHtml({ ...m, skills: [] }), readsSectionHtml({ ...m, files: [] })].map((h) => h.replace(/^<div class="prj-eyebrow-bar">[\s\S]*?<\/div>(?=<section)/, '').replace(' id="prj-agents-reads"', '')).filter(Boolean);
   return (m.recheckError ? notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }) : '')
     + '<section aria-labelledby="prj-agents-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-agents-h">Which agent can continue here</h2><span class="prj-eyebrow-aside">' + tools + '</span></div>'
-    + '<div class="prj-card pp-agents"><table><thead><tr><th scope="col">Agent</th><th scope="col">Connected</th>' + g.computers.map((c) => '<th scope="col">' + esc(c.name) + '<small>' + esc(c.here ? 'last read or save here' : c.sub || '') + '</small></th>').join('') + '<th scope="col">On this project, here</th></tr></thead><tbody>'
-    + g.rows.map((r) => rowHtml(r, g.computers, m.use)).join('') + '</tbody></table>' + (g.computers.length > 1 && g.honesty ? '<p class="prj-sub">' + esc(g.honesty) + '</p>' : '') + '</div>' + notUsedHtml(m) + '</section>'
+    + '<div class="prj-card pp-agents"><table><thead><tr><th scope="col">Agent</th><th scope="col">Connected</th>' + g.computers.map((c) => '<th scope="col">' + (c.cloud ? icon('phone', { size: 14 }) + ' ' : '') + esc(c.name) + '<small>' + esc(c.here ? 'last read or save here' : c.sub || '') + '</small></th>').join('') + '<th scope="col">On this project, here</th></tr></thead><tbody>'
+    + g.rows.map((r) => rowHtml(r, g.computers, m.use)).join('') + '</tbody></table>' + (g.computers.some((c) => !c.here && !c.cloud) && g.honesty ? '<p class="prj-sub">' + esc(g.honesty) + '</p>' : '') + '</div>' + notUsedHtml(m) + '</section>'
     + (two.length ? '<section aria-labelledby="prj-follow-h"><div class="prj-eyebrow-bar"><h2 class="prj-eyebrow" id="prj-follow-h">What they follow</h2><span class="prj-sub">One file or folder can serve several agents.</span></div><div class="pp-two">' + two.join('') + '</div></section>' : '')
     + (Array.isArray(m.notices) ? m.notices : []).map((n) => notice(n)).join('');
 }

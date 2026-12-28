@@ -47,7 +47,7 @@ import { getSyncJob } from './sync-job.js';
 import { dayFileOf } from './handoff-format.js';
 import {
   laneCacheDir, clearLaneCache, laneFolderRefusal, laneSafeSegment, readOwnDeletions, parseDeletionRecords,
-  LANE_INDEX_FILE, LANE_INDEX_VERSION, STATUS_FILE, DELETIONS_MAX_BYTES, __resetLaneViewForTest,
+  LANE_INDEX_FILE, LANE_INDEX_VERSION, STATUS_FILE, DELETIONS_MAX_BYTES, newestAt, __resetLaneViewForTest,
 } from './lane-read.js';
 
 export const BRANCH_PREFIX = 'refs/heads/curator-state/';
@@ -620,12 +620,10 @@ function parseBatch(buf) {
   return blobs;
 }
 
-function lastAtOf(text) {
-  const lines = text.split('\n').filter((l) => l.trim());
-  for (let i = lines.length - 1; i >= 0; i--) {
-    try { const r = JSON.parse(lines[i]); if (r && typeof r.at === 'string' && Number.isFinite(Date.parse(r.at))) return new Date(Date.parse(r.at)).toISOString(); } catch { /* torn */ }
-  }
-  return null;
+/** The time of the newest save in a journal: from its end, from all of it when the end alone does not say (lane-read.js). */
+function lastAtOf(buf) {
+  const end = newestAt(buf.subarray(Math.max(0, buf.length - 65536)).toString('utf8'));
+  return (end.sure || buf.length <= 65536 ? end : newestAt(buf.toString('utf8'))).at;
 }
 
 async function materialise(name, commit, domainsReal) {
@@ -656,7 +654,7 @@ async function materialise(name, commit, domainsReal) {
       if (e.file === 'journal.jsonl') {
         pr.journalSize = b.length;
         pr.journalSha = createHash('sha256').update(b).digest('hex');
-        pr.lastAt = lastAtOf(b.subarray(Math.max(0, b.length - 65536)).toString('utf8'));
+        pr.lastAt = lastAtOf(b);
       }
     }
     let deletions = [];

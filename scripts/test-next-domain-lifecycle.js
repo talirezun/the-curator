@@ -533,6 +533,13 @@ console.log('\n=== 7d. v3.73.0 — runDeleteDomain SENDS the confirmation, and n
   ok(banner && /moved to The Curator’s trash/.test(banner), 'and says it was MOVED to the trash, not erased');
   ok(banner && /To restore it/.test(banner) && /rename it alpha/.test(banner), 'and how to restore it');
   ok(banner && /propagates to GitHub/.test(banner), 'and, with Sync on, that the deletion still reaches GitHub');
+  ok(banner && !/tick/.test(banner), 'and nothing about a tick when all went well');
+  fetchReply = { ...fetchReply, tickNotMoved: true };
+  stubs.state.lifecycle = { mode: 'delete', teams: [], slug: 'alpha', displayName: 'Alpha', confirmText: 'alpha', busy: false };
+  await runDeleteDomain();
+  const told = stubs.state.lifecycleOutcome && stubs.state.lifecycleOutcome.text;
+  ok(told && told.startsWith(banner) && / Its tick for Claude & ChatGPT could not be taken away: before you make a new domain with this name, look there whether the name is still ticked\.$/.test(told),
+     'the tick could not be taken away: said, for a new domain of that name would go to the phone (piece C15)', told);
 }
 
 {

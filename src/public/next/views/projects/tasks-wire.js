@@ -72,6 +72,7 @@ export function createTasksStore(o = {}) {
       } catch (err) {
         e.status = e.data ? e.status : 'error';
         e.error = 'This project’s Tasks could not be read just now.';
+        e.at = clock();   // or the repaint below asks again at once, for ever, while no server answers
         return e;
       }
       const a = readTasksAnswer(status, json);

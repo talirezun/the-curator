@@ -120,7 +120,7 @@ export function whoModel(p, o = {}) {
   const computers = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name));
   const folk = (Array.isArray(p.people) ? p.people : []).filter((x) => x && str(x.name));
   const heard = arrivals({ lane: p.lane, now,
-    computers: computers.map((c) => ({ name: c.name, sentAt: c.sentAt || null, backupAt: c.backupAt || null, backupKind: c.backupKind || null })),
+    computers: computers.map((c) => ({ name: c.name, sentAt: c.sentAt || null, backupAt: c.backupAt || null, backupKind: c.backupKind || null, ...(c.cloud ? { cloud: true } : {}) })),
     people: folk.map(({ name, asOf, confirmation }) => ({ name, asOf, confirmation })) });
   const conn = heard.connection;
   const laneOn = conn.state !== 'off';
@@ -148,7 +148,7 @@ export function whoModel(p, o = {}) {
       };
     });
     return {
-      key: c.key, name: c.name, lane: conn.state === 'ok' || conn.state === 'quiet', asOf: heard.others[i].words,
+      key: c.key, name: c.name, cloud: c.cloud === true, lane: !c.cloud && (conn.state === 'ok' || conn.state === 'quiet'), asOf: heard.others[i].words,
       hint: c.name.startsWith(UNNAMED_COMPUTER) ? sentence(HOME_WORDS.unnamedHint) : '',
       auto: c.autoBackup === true ? PRESENCE_WORDS.autoThere : '',
       saves: rowsThere,
@@ -224,8 +224,9 @@ export function whereSentence(m) {
   if (!m) return W.unknown;
   const num1 = (k) => (k <= 10 ? NUMBER_WORDS[k] : fmtCount(k));
   const here = m.chips.filter((c) => !c.chat).length;
-  const there = m.others.reduce((n, c) => n + c.saves.length, 0);
-  const c = m.others.length;
+  const pcs = m.others.filter((x) => !x.cloud);   // Claude & ChatGPT is no computer
+  const there = pcs.reduce((n, x) => n + x.saves.length, 0);
+  const c = pcs.length;
   const parts = [];
   parts.push(here ? W.here(num1(here), here) : (c ? W.noHere : W.none));
   if (c) parts.push(there ? W.there(num1(there).toLowerCase(), c) : W.notThere(c));

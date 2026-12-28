@@ -31,7 +31,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ENTRY = 'cloud/worker/index.js';
 export const OUT = 'cloud/dist/worker.mjs';
-const EXTERNAL = new Set(['cloudflare:workers']);
+// From outside: Cloudflare's own module, and of Node one single function (nodejs_compat). The kept saves are hashed inside a
+// transaction, which takes no promise, and the Worker's own crypto only answers with one (cloud/worker/records.js).
+const EXTERNAL = new Map([['cloudflare:workers', ['WorkerEntrypoint', 'DurableObject']], ['node:crypto', ['createHash']]]);
 const VIRTUAL_DEFS = 'curator:definitions';
 // Dynamic imports that exist in a bundled file but are never reached by the
 // Worker: replaced by a refusal. Any other dynamic import stops the build.
@@ -62,6 +64,93 @@ export async function cloudDefinitions() {
     }
     return d;
   });
+}
+
+/** Narrow a local writing tool definition for the cloud Worker without mutating its inputs. */
+export function narrowWriter(definition, writer) {
+  const name = (writer && writer.name) || (definition && definition.name) || 'unknown';
+  if (!definition || typeof definition !== 'object' || !definition.inputSchema || !definition.inputSchema.properties || typeof definition.inputSchema.properties !== 'object' || Array.isArray(definition.inputSchema.properties)) {
+    throw new Error(`build-cloud: ${name}: invalid local tool definition`);
+  }
+  if (!writer || typeof writer !== 'object') {
+    throw new Error(`build-cloud: ${name}: invalid writer specification`);
+  }
+  const keep = Array.isArray(writer.keep) ? writer.keep : [];
+  const req = Array.isArray(writer.require) ? writer.require : [];
+  const drop = Array.isArray(writer.drop) ? writer.drop : [];
+  const say = writer.say && typeof writer.say === 'object' ? writer.say : {};
+  const more = writer.more && typeof writer.more === 'object' ? writer.more : {};
+  const add = typeof writer.add === 'string' ? writer.add : '';
+
+  const out = structuredClone(definition);
+  const localProps = out.inputSchema.properties;
+  const newProps = {};
+  for (const k of keep) {
+    if (!Object.hasOwn(localProps, k)) {
+      throw new Error(`build-cloud: ${name}: keeps "${k}", which the local tool no longer has`);
+    }
+    newProps[k] = localProps[k];
+  }
+  for (const [k, text] of Object.entries(say)) {
+    if (!keep.includes(k)) {
+      throw new Error(`build-cloud: ${name}: say names "${k}", which is not in keep`);
+    }
+    if (typeof text !== 'string') {
+      throw new Error(`build-cloud: ${name}: say for "${k}" must be a string`);
+    }
+  }
+  let desc = typeof out.description === 'string' ? out.description : '';
+  const ownKeys = keep.filter((k) => !Object.hasOwn(say, k));
+  for (const piece of drop) {
+    if (typeof piece !== 'string' || !piece) {
+      throw new Error(`build-cloud: ${name}: drop piece must be a non-empty string`);
+    }
+    let hit = false;
+    if (desc.includes(piece)) {
+      hit = true;
+      desc = desc.split(piece).join('');
+    }
+    for (const k of ownKeys) {
+      if (typeof newProps[k].description === 'string' && newProps[k].description.includes(piece)) {
+        hit = true;
+        newProps[k].description = newProps[k].description.split(piece).join('');
+      }
+    }
+    if (!hit) {
+      throw new Error(`build-cloud: ${name}: drop piece not found: ${JSON.stringify(piece)}`);
+    }
+  }
+  for (const [k, text] of Object.entries(say)) {
+    newProps[k].description = text;
+  }
+  for (const [k, schema] of Object.entries(more)) {
+    if (Object.hasOwn(newProps, k)) {
+      throw new Error(`build-cloud: ${name}: more argument "${k}" collides with a kept argument`);
+    }
+    newProps[k] = structuredClone(schema);
+  }
+  for (const r of req) {
+    if (!Object.hasOwn(newProps, r)) {
+      throw new Error(`build-cloud: ${name}: required argument "${r}" is not in the narrowed schema`);
+    }
+  }
+  out.description = desc.trim() + add;
+  out.inputSchema.properties = newProps;
+  out.inputSchema.required = [...req];
+  return out;
+}
+
+/** The four cloud writing tool definitions, start_project first. */
+export async function writerDefinitions() {
+  const { tools } = await import(pathToFileURL(path.join(ROOT, 'mcp/tools/index.js')).href);
+  const { WRITERS, START_PROJECT } = await import(pathToFileURL(path.join(ROOT, 'cloud/worker/catalogue.js')).href);
+  const local = tools.map((t) => t.definition);
+  const narrowed = WRITERS.map((w) => {
+    const def = local.find((x) => x.name === w.name);
+    if (!def) throw new Error(`build-cloud: writer "${w.name}" does not exist in the local MCP`);
+    return narrowWriter(def, w);
+  });
+  return [structuredClone(START_PROJECT), ...narrowed];
 }
 
 function parseModule(file, src) {
@@ -105,6 +194,7 @@ function parseModule(file, src) {
 /** The bundle's text. */
 export async function buildCloudWorker() {
   const defs = await cloudDefinitions();
+  const writerDefs = await writerDefinitions();
   const { WORKER_CONTRACT } = await import(pathToFileURL(path.join(ROOT, 'src/brain/cloud-deploy.js')).href);
   const modules = new Map();   // rel path → parsed
   const order = [];
@@ -112,11 +202,13 @@ export async function buildCloudWorker() {
     const r = rel(abs);
     if (modules.has(r)) return;
     if (stack.includes(r)) throw new Error(`build-cloud: import cycle ${[...stack, r].join(' → ')}`);
-    if (!r.startsWith('cloud/worker/') && !['src/brain/cloud-index-read.js', 'src/public/next/shared/detail-lookup.js', 'mcp/search-score.js', 'mcp/util.js'].includes(r)) {
+    if (!r.startsWith('cloud/worker/') && !['src/brain/cloud-index-read.js', 'src/brain/cloud-save-shape.js', 'src/brain/cloud-brain.js', 'src/public/next/shared/detail-lookup.js', 'mcp/search-score.js', 'mcp/util.js'].includes(r)) {
       throw new Error(`build-cloud: ${stack[stack.length - 1]} imports ${r}, which is not allowed in the Worker`);
     }
     const parsed = parseModule(r, readFileSync(abs, 'utf8'));
     for (const im of parsed.imports) {
+      const odd = EXTERNAL.has(im.spec) && im.names.find((n) => !EXTERNAL.get(im.spec).includes(n.imported));
+      if (odd) throw new Error(`build-cloud: ${r} imports ${odd.imported} from ${im.spec}, which is not allowed in the Worker`);
       if (EXTERNAL.has(im.spec) || im.spec === VIRTUAL_DEFS) continue;
       if (!im.spec.startsWith('.')) throw new Error(`build-cloud: ${r} imports the package ${im.spec}`);
       visit(path.resolve(path.dirname(abs), im.spec), [...stack, r]);
@@ -134,7 +226,7 @@ export async function buildCloudWorker() {
   const ext = new Map();
   for (const r of order) for (const im of modules.get(r).imports) if (EXTERNAL.has(im.spec)) for (const n of im.names) ext.set(n.imported, im.spec);
   for (const [name, spec] of ext) out.push(`import { ${name} as __ext_${name} } from ${JSON.stringify(spec)};`);
-  out.push(`const __defs = ${JSON.stringify({ DEFINITIONS: defs, SERVER_VERSION: WORKER_CONTRACT.version })};`);
+  out.push(`const __defs = ${JSON.stringify({ DEFINITIONS: defs, WRITER_DEFINITIONS: writerDefs, SERVER_VERSION: WORKER_CONTRACT.version })};`);
   for (const r of order) {
     const m = modules.get(r);
     const pre = [];

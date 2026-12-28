@@ -19,7 +19,7 @@ import { agentNames, knownComputerFiles } from './computers.js';
 import { saveNames } from './save-names.js';
 import { normaliseHarness } from './harness-names.js';
 import { agentName } from '../public/next/shared/agent-name.js';
-import { agentRows, namesOf } from '../public/next/shared/agent-rows.js';
+import { agentRows, canOrchestrate, namesOf } from '../public/next/shared/agent-rows.js';
 import { isNotUsed, neededNow, notUsedNow } from '../public/next/shared/not-used.js';
 import { askedOf } from './task-asker.js';
 import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
@@ -135,6 +135,17 @@ export async function askerNames(p, ids) {
   return out;
 }
 
+/** Can this project be orchestrated now? One answer with tasksPayload (used rows only, no task board or GitHub read). */
+export async function canOrchestrateProject(domain, project) {
+  const [orch, stored] = await Promise.all([ws.readOrchestration(domain, project), ws.readNotUsed(domain, project)]);
+  const raw = await ws.listProjectAgents(domain, project, { orchestrator: orch.orchestrator });
+  const names = await namesFor(raw);
+  const rowOf = (a) => names.get(a) || null;
+  const away = Object.keys(stored).length ? notUsedNow(stored, neededNow({ orch, tasks: [], rowOf })) : new Set();
+  const rows = agentRows(raw.map((a) => { const n = rowOf(a.agent) || {}; return { agent: a.agent, name: n.name || a.agent, harness: n.harness || null, computer: n.computer || null, lastSaved: a.lastSaved || null }; }), orch.on ? orch : null);
+  return canOrchestrate(rows.filter((a) => !isNotUsed(away, a)));
+}
+
 /**
  * GET /api/memory/:domain/:project/tasks — CONTRACT-v4180 §6, exact shape.
  * On:  { ok, on: true, orchestration, spec, tasks, counts, needsYou }
@@ -175,7 +186,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   if (!orch.on) {
     const agents = used;
     return {
-      ok: true, on: false, eligible: agents.length >= 2, agents, ...notUsed,
+      ok: true, on: false, eligible: canOrchestrate(agents), agents, ...notUsed,
       // The record's version (0 when never set): Setup sends it back as `expect`.
       version: orch.version || 0,
       ...(orch.error ? { error: orch.error, notice: orch.notice } : {}),
@@ -326,7 +337,7 @@ export async function orchestrationOverview({ withBoards = true, onlyOn = false 
       const tb = withBoards && orch.on ? withPulls(await ws.readTaskBoard(p.domain, p.project), p.domain, p.project, pulls)
         : { orch, agents: await ws.listProjectAgents(p.domain, p.project, { orchestrator: orch.orchestrator }), board: null, reports: [] };
       out.push({
-        domain: p.domain, project: p.project, on: tb.orch.on, eligible: tb.agents.length >= 2,
+        domain: p.domain, project: p.project, on: tb.orch.on, eligible: canOrchestrate(tb.agents),
         orch: tb.orch, agents: tb.agents, board: tb.board, reports: tb.reports || [], ...(tb.orch.team ? { team: tb.team || tb.orch.team } : {}),
       });
     } catch { /* skipped, never thrown */ }

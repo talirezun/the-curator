@@ -47,6 +47,13 @@ import { errorDetailHtml } from '../shared/net.js';
 // DOM-free too: the short computer names the rest of the page uses.
 import { shortMachineNames } from '../shared/machine-name.js';
 import { clipName } from '../shared/words.js';
+import { browserPlatform } from '../shared/platform.js';
+import { SHOW_IN_FINDER, SHOW_IN_EXPLORER } from '../shared/verbs.js';
+
+// The button in the footer of All handoffs has the name of this system, and on Linux there is none: only the folder is named there.
+const keptTextsLine = (os) => (os === 'darwin' || os === 'win32'
+  ? 'The full texts in this project’s folder of kept handoffs stay. All handoffs › ' + (os === 'win32' ? SHOW_IN_EXPLORER : SHOW_IN_FINDER) + ' leads there.'
+  : 'The full texts stay, in this project’s folder “handoffs”.');
 
 // A byte-for-byte copy of app.js's escapeHtml, for the reason
 // views/chat-list.js carries one: this module must import in plain Node.
@@ -225,7 +232,7 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
       (restoreTo ? '<span class="mem-wsdel-path">' + escapeHtml(restoreTo) + '</span>' : 'this project’s state folder') +
       ' and rename it <span class="mem-wsdel-name">' + escapeHtml(scope) + '</span>.</div>' +
       // v4.24.1: the app deletes nothing in the folder of kept handoffs.
-      (pv.keptTexts === true ? '<div class="mem-wsdel-body">The full texts in this project’s folder of kept handoffs stay. All handoffs › Show in Finder leads there.</div>' : '')
+      (pv.keptTexts === true ? '<div class="mem-wsdel-body">' + escapeHtml(keptTextsLine(browserPlatform())) + '</div>' : '')
     : '';
 
   const can = wsDeleteCanSubmit(del);

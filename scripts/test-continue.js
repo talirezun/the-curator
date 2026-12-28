@@ -70,6 +70,16 @@ try {
     ok(await is(read({ remoteChecked: false }), [0, true]) && await is(read(null), [0, true]), '★ GitHub could not be asked, or was not asked lately: not known, never "nothing waits"');
     ok(await is(read({}), [0, false]) && await is(read(null, { ...comp, thisComputer: { ...comp.thisComputer, lastBackupAt: at(1) } }), [0, false]), 'an empty answer, or a backup a minute ago, is an answer');
     ok(await is(read(null, { ...comp, others: [] }), [0, false]) && await is(read(null, { ...comp, syncConfigured: false }), [0, false]), 'one computer, or no Backup: there is nothing to know');
+    ok(M.waitingWords({ waiting: ['Claude & ChatGPT'] }) === 'Claude & ChatGPT saved something newer.', 'waitingWords: cloud alone');
+    ok(M.waitingWords({ waiting: ['Claude & ChatGPT', ''] }) === 'Claude & ChatGPT and another computer saved something newer.', 'waitingWords: cloud + unnamed computer');
+    ok(M.waitingWords({ waiting: ['Claude & ChatGPT', 'Studio Mac'] }) === 'Claude & ChatGPT and Studio Mac saved something newer.', 'waitingWords: cloud + named computer');
+    ok(M.waitingWords({ waiting: ['Claude & ChatGPT', 'Studio Mac', 'Mac mini'] }) === 'Claude & ChatGPT and 2 other computers saved something newer.', 'waitingWords: cloud + 2 computers');
+    ok(M.waitingWords({ waiting: ['Studio Mac'] }) === 'Studio Mac saved something newer.' && M.waitingWords({ waiting: [''] }) === 'Another computer saved something newer.' && M.waitingWords({ waiting: ['Studio Mac', 'Mac mini'] }) === '2 other computers saved something newer.', 'waitingWords: computers unchanged');
+    const compWithId = { ...comp, others: [{ name: 'Studio Mac', machineIds: ['studio-mac-aa11bb'], installIds: ['aa11bb'] }] };
+    const waitFiles = async (files) => { T.__resetRemoteObservation(); T.noteRemoteStatus({ configured: true, files, checkedAt: at(1) }, now); return C.continueFacts('museum', 'exhibit-site', { now, presence: { here: [] }, computers: compWithId }); };
+    ok(M.waitingWords(await waitFiles(['museum/state/exhibit-site/claude/cloud-a1b2c3-web/current.md'])) === 'Claude & ChatGPT saved something newer.', 'waitingOf: cloud machine is not called a computer');
+    ok(M.waitingWords(await waitFiles(['museum/state/exhibit-site/claude/cloud-a1b2c3-web/current.md', 'museum/state/exhibit-site/codex/studio-mac-aa11bb/current.md'])) === 'Claude & ChatGPT and Studio Mac saved something newer.', 'waitingOf: cloud + computer does not count cloud as a computer');
+    ok(M.waitingWords(await waitFiles(['museum/state/exhibit-site/codex/studio-mac-aa11bb/current.md'])) === 'Studio Mac saved something newer.', 'waitingOf: computer alone unchanged');
     T.__resetRemoteObservation();
     const none = { ...facts, waiting: [] }; const unknown = { ...none, waitingUnknown: true };
     ok(!arrived(unknown, { kind: 'sync', ok: false }) && !arrived(none, { kind: 'sync', ok: false }) && !arrived(none, null) && !arrived(none, { kind: 'sync', ok: null }) && !arrived(unknown, { kind: 'push', ok: true }), '★ after a backup that failed, or whose end nobody knows, nothing is said to have arrived');
@@ -99,6 +109,17 @@ try {
   const { __setDomainsDirOverride } = await import('../src/brain/config.js'); __setDomainsDirOverride(domains);
   const ws = await import('../src/brain/working-state.js');
   await ws.createProject('museum', 'exhibit-site', {});
+  {
+    const C = await import('../src/brain/continue-agent.js');
+    await ws.saveWorkingState('museum', { project: 'exhibit-site', scope: 'claude', machine: 'cloud-a1b2c3-web', harness: 'Claude', headline: 'Cloud note', nowState: 'Ready.' }, { savedAt: new Date(now).toISOString(), server: 'curator-abc123', n: 1 });
+    const cf = await C.continueFacts('museum', 'exhibit-site', { now, presence: { here: [] }, computers: { syncConfigured: false, thisComputer: { machineIds: [], installIds: [] }, others: [] } });
+    const cw = M.continueWords(cf, 'go', '', now);
+    ok(cf.last && cf.last.name === 'Claude' && cf.last.here === false && cf.last.computer === 'Claude & ChatGPT', 'continueFacts names Claude for a cloud note');
+    ok(/Claude’s/.test(cw) && /in the cloud/.test(cw) && !/another agent/i.test(cw), 'continueWords after a cloud note says Claude’s and in the cloud');
+    await ws.saveWorkingState('museum', { project: 'exhibit-site', scope: 'evil', machine: 'cloud-a1b2c3-web', harness: 'EvilAgent', headline: 'Free name', nowState: 'Ready.' }, { savedAt: new Date(now + 1000).toISOString(), server: 'curator-abc123', n: 2 });
+    const ef = await C.continueFacts('museum', 'exhibit-site', { now: now + 60e3, presence: { here: [] }, computers: { syncConfigured: false, thisComputer: { machineIds: [], installIds: [] }, others: [] } });
+    ok(ef.last && ef.last.name === null, 'an unknown free harness name in the cloud stays null');
+  }
   const R = await import('../src/routes/continue.js');
   R.__setContinueFactsForTest(async () => ({ ...facts, folderPath: '/work/exhibit-site' }));
   L.__setAgentLinksForTest({ on: true, platform: 'darwin', run: async (file, args) => { ran.push([file, args]); return { ok: true, out: '' }; } }); ran.length = 0;

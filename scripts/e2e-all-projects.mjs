@@ -10,6 +10,7 @@
  *   · every press leads somewhere, focus comes back, the keyboard reaches the same
  *   · one reading a minute and only while the window is in front; no git; nothing drawn while nothing happens
  *   · no sideways scroll at 375, 900 and 1440 px; with reduced motion nothing travels
+ *   · a project's page, each tab, is exactly as wide as All projects from 900 to 2560 px (v4.25.0)
  *
  *   node scripts/e2e-all-projects.mjs [--shots <dir>]
  */
@@ -146,9 +147,17 @@ try {
   report([{ id: 'T-002', state: 'in-review', pr: '#41' }], 'Again ready'); await delay(2100); await come();
   await until('the sign at Checked', () => /is-at-2/.test(document.getElementById('ap-projects-exhibit-site-T-002').className), null, 8000);
   step('reduced motion: it stands at its new stop at once', (await line('T-002')).x === 67, await line('T-002'));
+
+  // v4.25.0: a project's page stopped at 900 px while All projects took the shell's whole column (1,144 px).
+  const WIDTHS = [900, 1280, 1440, 1728, 2000, 2560];
+  const widths = async () => { const out = []; for (const w of WIDTHS) { await size(w); await delay(300); out.push(await page.evaluate(() => { const r = document.querySelector('#view-root .ap-page, #view-root .prj-page').getBoundingClientRect(); const m = document.querySelector('#main'); return [Math.round(r.width), Math.round(r.left), m.scrollWidth > m.clientWidth || document.documentElement.scrollWidth > innerWidth ? 'sideways' : '']; })); } await size(1440); await delay(300); return JSON.stringify(out); };
+  const allWide = await widths();
+  await K.pressSel(page, '#sidebar .cur-sb-row', 'exhibit-site'); await until('the project', () => !!document.querySelector('.prj-page [role="tab"]')); await K.settled(page);
+  for (const t of ['andoffs', 'Agents', 'What they read']) { await K.pressSel(page, '#main [role="tab"]', t); await K.settled(page); const got = await widths(); step('a project is as wide as All projects, 900 to 2560 px, no sideways scroll: ' + t.replace(/^a/, 'Ha'), got === allWide && !/sideways/.test(got), { all: allWide, got }); await size(2000); await delay(300); await shot('4-project-' + t.replace(/\W/g, '')); }
   await K.setUiDetail(page, false); await page.evaluate(() => localStorage.setItem('curator-next-pro', 'off')); await K.goto(page, O + '/next/'); await K.settled(page); reads.length = 0;
   await K.pressSel(page, '.rail-btn', 'Agents'); await K.settled(page); await delay(800);
   step('Simple opens a project as before and never asks', reads.length === 0 && await page.evaluate(() => !document.querySelector('.ap-page') && !document.querySelector('#mem-all-projects') && !!document.querySelector('.prj-page')));
+  { const got = await widths(); step('… and in Simple', got === allWide, { all: allWide, got }); }
   const errs = page.events.filter((e) => e.kind === 'console-error' || e.kind === 'exception' || e.kind === 'api-fail');
   step('no error on the page', errs.length === 0, errs.slice(0, 4));
   if (/\[all-projects\]/.test(log)) step('the server logged no failure', false, log.slice(-400));

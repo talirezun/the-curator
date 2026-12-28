@@ -201,6 +201,13 @@ section('§2  the tile: ready / N to fix / repository not set — never a score'
   ok(t(maint()).value === 'repository not set' && t(maint()).sub === 'Claude Code · Antigravity · 1 computer',
     'the maintainer: "repository not set", sub "Claude Code · Antigravity · 1 computer" (two installs, ONE computer)', JSON.stringify(t(maint())));
   ok(t(old()).sub === 'Claude Code · Antigravity · 2 computers', 'v3.77.0 shape: two computer names on two computers stay two', t(old()).sub);
+  const cloudGroup = { thisComputer: false, cloud: true, name: 'Claude & ChatGPT', installs: [{ key: 'cloud-a1b2c3-web', names: ['cloud-a1b2c3-web'], primary: 'cloud-a1b2c3-web', aliases: [], thisComputer: false, tools: ['Claude'], newestSaveAt: iso(60e3) }] };
+  const withCloud = { ...maint(), physical: [...maint().physical, cloudGroup] };
+  ok(S.computerCounts(withCloud).computers === 1 && S.computerCounts(withCloud).installs === 2 && t(withCloud).sub === 'Claude Code · Antigravity · 1 computer',
+    'cloud group is not counted as a computer in computerCounts or setupTile', [S.computerCounts(withCloud), t(withCloud)]);
+  const oldWithCloud = { ...old(), computers: [...old().computers, { machine: 'cloud-a1b2c3-web', thisMachine: false, tools: ['Claude'], newestAt: iso(60e3), waiting: 0 }] };
+  ok(S.computerCounts(oldWithCloud).computers === 2 && t(oldWithCloud).sub === 'Claude Code · Antigravity · 2 computers',
+    'v3.77.0 shape: cloud machine id is not counted as a computer', [S.computerCounts(oldWithCloud), t(oldWithCloud)]);
   const all = JSON.stringify([t(old()), t({ ...old(), toFix: [] }), t(maint())]);
   ok(!/%|score|\d+\s*\/\s*\d+/i.test(all), 'no percentage, no fraction, no score');
 }

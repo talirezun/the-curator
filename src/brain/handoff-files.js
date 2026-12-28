@@ -10,6 +10,7 @@ import path from 'node:path';
 import { constants as C, realpathSync } from 'node:fs';
 import { open, lstat, stat, mkdir, link, rename, unlink, rm, rmdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
+import { beforeAppend } from './atomic-write.js';
 import { dayTitle, daySave, savesOfDay, splitDay, dayFileOf, TITLE_RE, HANDOFFS_DIRNAME } from './handoff-format.js';
 
 /** A day file ends here (GitHub refuses a file over 100 MB, and with it the whole backup): then only headlines are kept. */
@@ -75,6 +76,7 @@ export async function holdsHandoffsOfItsOwn(dir) {
 /** The file, made with its title when it is missing. The title is whole from the first moment (a link to a finished file). */
 async function makeFile(file, title) {
   try { const st = await lstat(file); if (!st.isFile()) throw refuse('not-a-file'); return; } catch (err) { if (err.keep || err.code !== 'ENOENT') throw err; }
+  await beforeAppend(file, title);   // a new file is an append to nothing
   const tmp = path.join(path.dirname(file), `.tmp-${process.pid}-${Date.now()}-${randomBytes(4).toString('hex')}`);
   try {
     await writeFile(tmp, title, { flag: 'wx' });
@@ -94,6 +96,7 @@ async function append(file, buf, max = MAX_DAY_BYTES) {
     const st = await fh.stat({ bigint: true });
     if (!st.isFile()) throw refuse('not-a-file');
     if (Number(st.size) + buf.length > max) throw refuse('too-large');
+    await beforeAppend(file, buf);
     const { bytesWritten } = await fh.write(buf, 0, buf.length, null);
     if (bytesWritten !== buf.length) throw refuse('disk-full');
     return st;
@@ -103,8 +106,10 @@ async function append(file, buf, max = MAX_DAY_BYTES) {
 /**
  * Keep one save. `resolve(rel)` → the absolute path inside the state folder, or null (working-state.js resolveInsideState,
  * the one way to a path there); `prefix` '' or '<project>/'. → { kept: true, file } or { kept: false, reason }. Never throws.
+ * `once`: a save that may be handed in twice; a day that holds it already (same time, same text) is left as it is. An
+ * ordinary save never reads the day first.
  */
-export async function keepHandoff({ resolve, prefix, name, title, savedAt, doc }) {
+export async function keepHandoff({ resolve, prefix, name, title, savedAt, doc, once = false }) {
   try {
     const rel = `${prefix}${HANDOFFS_DIRNAME}`;
     const dir = resolve(rel);
@@ -118,8 +123,15 @@ export async function keepHandoff({ resolve, prefix, name, title, savedAt, doc }
     if (!file || path.dirname(realOf(file)) !== realOf(dir)) return { kept: false, reason: 'unsafe-path' };
     const buf = Buffer.from(daySave(savedAt, doc), 'utf8');
     const ms = Date.parse(savedAt); const mine = savesOfDay(buf.toString('utf8'))[0].text.trimEnd();   // a merge takes the spaces at a text's end away
+    if (once) {
+      // The version of the app that wrote it is no other text: an update may stand between the two times.
+      const bare = (t) => t.replace(/^(_Machine: .*) · Curator: [^ ·_\n]+_$/m, '$1_').trimEnd();
+      let day = '';
+      try { if ((await lstat(file)).isFile()) day = await patient(() => readFile(file, 'utf8')); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+      if (savesOfDay(day).some((x) => x.at === ms && bare(x.text) === bare(mine))) return { kept: true, file: name };
+    }
     for (let i = 0; i < TRIES; i++) {
-      await patient(() => makeFile(file, dayTitle(savedAt, title.label, title.machine)));
+      await patient(() => makeFile(file, dayTitle(title.at || savedAt, title.label, title.machine)));
       await at('made', file);
       let went;
       try { went = await patient(() => append(file, buf)); } catch (err) { if (err.code === 'ENOENT') continue; throw err; }

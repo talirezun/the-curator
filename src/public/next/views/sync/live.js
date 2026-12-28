@@ -9,6 +9,7 @@
 //   · One line says where the backup stands. When it carries the button, the header carries none.
 
 import { fmtCount } from '../../shared/format.js';
+import { PHONE_AND_WEB, CLOUD_BACKUP, CLOUD_NEEDS } from '../../shared/words.js';
 import { ageOf, incomingFromWords, heldBackWords, splitFirstSentence, supportLine, needItems, needsHoldBackUp, stateOfOthers, TOKEN_DOOR } from './model.js';
 import { FIX_IN_SETUP } from '../projects/doors.js';
 import { deletionAsk } from '../../shared/sync-deletion-card.js';
@@ -103,7 +104,7 @@ export function phoneBox(p, job, now) {
   const goes = job && job.state === 'doing' ? job : null;
   if (!p && !goes) return null;
   const x = p || { state: 'none' };
-  const out = { id: 'phone', phone: true, name: 'Claude & ChatGPT', when: x.asOf ? 'as of ' + whenWords(x.asOf, now) : 'no copy from here yet' };
+  const out = { id: 'phone', phone: true, name: PHONE_AND_WEB, when: x.asOf ? 'as of ' + whenWords(x.asOf, now) : 'no copy from here yet', look: CLOUD_BACKUP.look };
   const st = goes && (goes.steps || []).filter((s) => s && s.state === 'doing').pop();
   if (st && st.id === 'phone' && isNum(st.of) && st.of > 0) {
     const n = Math.min(isNum(st.n) ? st.n : 0, st.of);
@@ -161,13 +162,35 @@ function restLine(f, needs, auto) {
   if (f.needsUnknown) return say('unknown', 'Can’t check the backup now');
   if (f.heldBack) return say('still', plural(f.heldBack, 'file is', 'files are') + ' not backed up', join(f.heldBack === 1 ? 'It looks like a key or password, so it is never sent.' : 'They look like keys or passwords, so they are never sent.', wait));
   if (f.wikiBackedUp === false) return say('still', 'Not everything is backed up', wait);
+  if (f.phone && Number.isSafeInteger(f.phone.waiting) && f.phone.waiting > 0) return say('still', CLOUD_NEEDS.waits(f.phone.waiting), join(CLOUD_NEEDS.waitsLine, wait));
   // Only a MEASURED zero of originals may say everything (C-11); otherwise their row says what is only here.
   const none = f.phone && f.phone.state === 'none' ? 'The copy your phone reads was not made on this computer yet. Back up now makes it.' : '';
   return say('done', f.originals && f.originals.count === 0 ? 'Everything is backed up' : 'Your knowledge is backed up', wait || none);
 }
 
+/** What Back up now brought home from Claude & ChatGPT, and whether more wait (kind: 'sync' only). */
+function cloudWords(o, hasBox = true) {
+  // Only Back up now fetches from the server; Get only never asks, and a non-object answer must not break the line.
+  const c = o && o.kind === 'sync' && o.result && o.result.pullResult && typeof o.result.pullResult.cloud === 'object' ? o.result.pullResult.cloud : null;
+  if (!c) return { say: '', ask: false, came: 0 };
+  const took = isNum(c.took) && c.took > 0 ? c.took : 0;
+  const unmade = isNum(c.unmade) && c.unmade > 0 ? c.unmade : 0;
+  const came = took - unmade;
+  // Count `took` minus `unmade`, never `made`: a save that made room for the merge is made a second time.
+  const lead = came > 0 ? CLOUD_BACKUP.came(plural(came, 'save', 'saves')) : unmade > 0 ? CLOUD_NEEDS.waits(unmade) + '.' : '';
+  // Only the settings file may say "remove": every other file holds texts that may stand nowhere else.
+  // `held` wins over `more` (another computer fetched them); any other `stopped` is never shown verbatim.
+  let wait = ''; let ask = unmade > 0;
+  if (c.stopped === 'unsent-damaged') { wait = hasBox ? CLOUD_BACKUP.damaged : CLOUD_BACKUP.damagedNoBox; ask = true; }
+  else if (c.stopped && typeof c.where === 'string' && c.where) { wait = CLOUD_BACKUP.unreadable(c.where, c.stopped === 'settings-unreadable'); ask = true; }
+  else if (c.held) { wait = CLOUD_BACKUP.held; ask = true; }
+  else if (c.more || (unmade && came > 0)) { wait = CLOUD_BACKUP.more; ask = true; }
+  else if (c.stopped && !unmade) { wait = CLOUD_BACKUP.unknown; }
+  return { say: join(lead, wait), ask, came };
+}
+
 /** What a finished run did, in words. `extras`: what else must be said (folders removed, kept copies, a gap). */
-export function doneLine(o, { now = Date.now(), extras = '', gap = '' } = {}) {
+export function doneLine(o, { now = Date.now(), extras = '', gap = '', hasBox = true } = {}) {
   if (!o.result && o.message) { const t = splitFirstSentence(o.message); return { state: 'done', words: t.title, more: t.line }; }
   const r = o.result || {};
   const pull = o.kind === 'pull' ? r : r.pullResult || {};
@@ -178,9 +201,11 @@ export function doneLine(o, { now = Date.now(), extras = '', gap = '' } = {}) {
   if (o.kind === 'pull') {
     return { state: gap ? 'ask' : 'done', words: nIn ? 'Brought in ' + changes(nIn) : 'Nothing new on GitHub', more: join(age.replace(/^./, (c) => c.toUpperCase()) + '.', gap, extras) };
   }
+  const cw = cloudWords(o, hasBox);
   const did = [nOut ? 'sent ' + fmtCount(nOut) : '', nIn ? 'brought in ' + fmtCount(nIn) : ''].filter(Boolean).join(', ');
-  return { state: gap ? 'ask' : 'done', words: gap ? 'Backed up, with a gap' : 'Your knowledge is backed up',
-    more: join(did ? did.charAt(0).toUpperCase() + did.slice(1) + ', ' + age + '.' : 'Nothing new to send.', gap, extras) };
+  const tail = did ? did.charAt(0).toUpperCase() + did.slice(1) + ', ' + age + '.' : cw.came > 0 || cw.ask ? '' : 'Nothing new to send.';
+  return { state: gap || cw.ask ? 'ask' : 'done', words: gap ? 'Backed up, with a gap' : cw.ask ? CLOUD_BACKUP.waiting : 'Your knowledge is backed up',
+    more: join(cw.say, tail, gap, extras) };
 }
 
 /** What a failed run left: what did arrive, and what is still only here. */
@@ -225,24 +250,29 @@ export function livePicture(m) {
   const step = last && last.state === 'doing' ? last : null;
   const phoneRuns = !!(m.phoneJob && m.phoneJob.state === 'doing');
   const phoneSends = phoneRuns && (m.phoneJob.steps || []).some((s) => s && s.id === 'phone-send' && s.state === 'doing');
+  const phone = phoneBox(f.phone, going ? null : m.phoneJob, now);
+  const hasBox = !!phone;
 
   // ── the line(s) ──
+  const cw = o && o.ok ? cloudWords(o, hasBox) : { say: '', ask: false };
   let line; let used = []; let bandNeeds;
   if (going) { line = runLine(m.frame, { auto: m.runAuto, now }); bandNeeds = needs.filter((n) => !runFix(n)); }
   else if (m.ask) { line = { ...deletionAsk(m.ask), state: 'ask', ask: true }; bandNeeds = needs.filter((n) => !runFix(n)); }
   else if (failed) { line = failedLine(failed, f, needs, m); bandNeeds = needs.filter((n) => !runFix(n) && !(line.button.door && n.id === 'token-refused')); }
   else if (m.note) { line = { ...m.note }; bandNeeds = needs; }
   // "Backed up" stands until something here changes; what the run had to say beside it stays.
-  else if (o && o.ok && (o.kind === 'pull' || !(f.pending > 0))) { line = doneLine(o, m); bandNeeds = needs; }
+  else if (o && o.ok && (o.kind === 'pull' || !(f.pending > 0))) { line = doneLine(o, { ...m, hasBox }); bandNeeds = needs; }
   else {
     ({ line, used } = restLine(f, needs, m.auto));
     bandNeeds = needs.filter((n) => !used.includes(n));
-    if (o && o.ok) line.more = join(line.more, m.gap, m.extras);
+    // Keep what came home beside restLine when something changed here meanwhile.
+    if (o && o.ok) line.more = join(cw.say, line.more, m.gap, m.extras);
   }
   const lines = [line];
   if (!going && !m.ask && !failed) {
     const p = phoneNow(f.phone, m.phoneJob);
-    if (p) line.more = line.state === 'done' ? join(p, m.gap, m.extras) : join(line.more, p);
+    // Keep what came home while the phone's copy is being prepared (it replaces the done line for minutes).
+    if (p) line.more = line.state === 'done' ? join(cw.say, p, m.gap, m.extras) : join(line.more, p);
     const bad = phoneFailed(f.phone, m.phoneJob, now);
     if (bad) { if (!line.fix && !line.atTop && !needsHoldBackUp(bandNeeds)) bad.button = { act: 'back-up-now', label: 'Back up now' }; lines.push(bad); }
   }
@@ -290,7 +320,6 @@ export function livePicture(m) {
   const github = { sub: f.remoteDomains !== null ? plural(f.remoteDomains, 'domain', 'domains') : '',
     state: step && (step.id === 'ask' || step.id === 'send') ? 'on' : '' };
 
-  const phone = phoneBox(f.phone, going ? null : m.phoneJob, now);
   const outs = stateOfOthers(f, now).concat(phone ? [phone] : []);
 
   const said = (frame || []).filter((s) => s.state !== 'waiting').map((s) => ({ words: TITLES[s.id] + (isNum(s.n) ? ' (' + fmtCount(s.n) + ')' : ''), state: s.state }));

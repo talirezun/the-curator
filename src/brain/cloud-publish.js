@@ -26,7 +26,8 @@
  * HOW, IN GIT (all through sync.js's laneGit/laneFetch: argv only, the one
  * limiter, sanitized errors). A publish is six git children:
  *   1. `fetch`              the branch as GitHub holds it, into refs/curator-cloud/published
- *                           (nothing travels when this computer sent it last);
+ *                           (nothing travels when this computer sent it last). While something
+ *                           is recorded `main` too, into refs/curator-cloud/proof;
  *   2. `cat-file --batch`   HEAD (the backup's commit and time), that commit, its
  *                           manifest.json and each ticked domain's slugs.json (stable page IDs).
  *                           The copy of this very backup is there already: done;
@@ -51,6 +52,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -60,6 +62,8 @@ import { getSyncJob, startPhoneJob } from './sync-job.js';
 export const CLOUD_BRANCH = 'curator-cloud';
 export const CLOUD_REF = `refs/heads/${CLOUD_BRANCH}`;
 export const PUBLISHED_REF = 'refs/curator-cloud/published';
+/** GitHub's `main` as this publish fetched it, while something is recorded: from it is read what stands there. */
+export const PROOF_REF = 'refs/curator-cloud/proof';
 export const BUILT_REF = 'refs/curator-cloud/built';
 export const NOT_UPDATED = 'Claude & ChatGPT index not updated';
 /** The chain on curator-cloud is cut (one parentless commit) after this many publishes or this long. */
@@ -79,6 +83,8 @@ export const REASONS = Object.freeze({
   'build-failed': 'the index could not be built on this computer.',
   'git-failed': 'git could not write the index on this computer.',
   'bad-name': 'a file name in the index could not be written.',
+  'brains-unreadable': 'a brain or a project could not be read on this computer just now, so your server was not told a list that is too short. It is tried again at the next backup.',
+  'settings-unreadable': 'the settings of one of your computers could not be read, so it is not known what you ticked last, and your server was told nothing. It is tried again at the next backup.',
   'server-gone': 'your server did not answer, so the index branch was not made again. If Claude & ChatGPT was removed on another computer, Back up now there.',
 });
 
@@ -156,7 +162,7 @@ export function blobId(buf, algo) {
 }
 
 /** `cat-file --batch` output → [{ name, sha, type, body } | { name, missing: true }], in input order. */
-function parseBatch(buf, names) {
+export function parseBatch(buf, names) {
   const out = [];
   let at = 0;
   for (const name of names) {
@@ -231,16 +237,31 @@ async function publishOnce({ domains, address, step, signal }) {
   const goOn = () => { if (signal && signal.aborted) throw new PublishError('stopped'); };
   const ticked = [...new Set((domains || []).filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)))].sort();
   const { paths, CLOUD_INDEX_FORMAT } = await import('./cloud-index-read.js');
+  // It is built from the folder, not from a commit: never while saves stand half made there. Asked again before the push.
+  const whole = async () => { if (await (await import('./cloud-backup.js')).halfMade()) throw new PublishError('brains-unreadable', 'saves stand half made'); };
+  await whole();
   step('phone', { n: 0, of: ticked.length });
 
   // 1. What GitHub holds now, whichever computer sent it. Its unchanged domains are reused, so a second
   // computer's first copy is not built from nothing.
-  let there = true;
-  gitCalls++;
-  try { await (await S()).laneFetch([`+${CLOUD_REF}:${PUBLISHED_REF}`], { timeout: 120000 }); } catch (err) {
-    if (!/couldn't find remote ref/i.test(String(err && err.message))) throw classifyFetch(String(err && err.message));
-    there = false;
+  // While something is recorded GitHub's `main` comes with it, in the same call: what is told to the server is proven from that
+  // commit. Which of the two GitHub does not have, git says one at a time.
+  const recorded = await recordingSettings();
+  let want = recorded ? [CLOUD_REF, 'refs/heads/main'] : [CLOUD_REF];
+  while (want.length) {
+    gitCalls++;
+    try {
+      await (await S()).laneFetch(want.map((ref) => `+${ref}:${ref === CLOUD_REF ? PUBLISHED_REF : PROOF_REF}`), { timeout: 120000 });
+      break;
+    } catch (err) {
+      const said = String(err && err.message);
+      const missing = /couldn't find remote ref ?(\S*)/i.exec(said);
+      if (!missing) throw classifyFetch(said);
+      const gone = want.find((ref) => missing[1] === ref) || want[0];
+      want = want.filter((ref) => ref !== gone);
+    }
   }
+  const there = want.includes(CLOUD_REF);
   goOn();
 
   // 2. One batch read: the backup's commit, the copy's commit and its files we need as text.
@@ -255,36 +276,41 @@ async function publishOnce({ domains, address, step, signal }) {
   if (head.missing || head.type !== 'commit') throw new PublishError('git-failed', 'no HEAD');
   const asOf = committerTime(head.body);
   const base = batch[1].missing ? null : batch[1].sha;
+  const text = there && base ? batch[1].body.toString('utf8') : '';
+  // Without this line an older version made the copy, with teammates' words, folder paths and names of brains without a tick:
+  // it is made again although nothing else changed, and the branch begins anew, so its older commits go too (v4.25.0).
+  const isOwnWordsOnly = /^Curator-Cloud-Holds: own$/m.test(text);
   if (there) {
     const m = manifestFacts(batch[2]);
     const nothing = async (why) => {
-      await remember({ asOf: m.asOf, commit: base, computer: m.computer, domains: m.domains, source: m.source });
+      await remember({ asOf: m.asOf, commit: base, computer: m.computer, domains: m.domains, source: m.source, own: isOwnWordsOnly });
       step('phone', { n: ticked.length, of: ticked.length });
       return { ok: true, pushed: false, why, asOf: m.asOf, source: m.source, commit: base, files: 0, newBlobs: 0, newBytes: 0, reused: ticked, leftOut: [], problems: [], gitCalls, ms: Date.now() - t0 };
     };
     // The copy of this very backup, with these domains: nothing to build or send.
-    if (m.asOf && m.format === CLOUD_INDEX_FORMAT && m.source === head.sha && m.domains.join('\n') === ticked.join('\n')) return nothing('unchanged');
+    if (isOwnWordsOnly && m.asOf && m.format === CLOUD_INDEX_FORMAT && m.source === head.sha && m.domains.join('\n') === ticked.join('\n') && (m.hasCloud || !want.includes('refs/heads/main'))) return nothing('unchanged');
     // Made from a later backup that this computer does not hold yet: it stays. (A later clock alone is no
     // later backup: when ours includes theirs, ours is sent.)
     if (m.asOf && asOf && Date.parse(m.asOf) > Date.parse(asOf)) {
       const inOurs = m.source && (await git(['merge-base', '--is-ancestor', m.source, 'HEAD'], { okCodes: [1, 128] })).code === 0;
-      if (!inOurs) return nothing('newer-elsewhere');
+      if (!inOurs) return { ...await nothing('newer-elsewhere'), otherBrains: m.domains.join('\n') !== ticked.join('\n') };
     }
   // AUDIT421 I3: the branch is CREATED only while the server answers.
   } else if (!(await serverAnswers(address))) throw new PublishError('server-gone');
 
   // The chain the next commit continues, from the copy's trailers.
-  const text = there && base ? batch[1].body.toString('utf8') : '';
   const chain = Number((/^Curator-Cloud-Chain: (\d+)$/m.exec(text) || [])[1] || 0);
   const rootedAt = (/^Curator-Cloud-Rooted: (\S+)$/m.exec(text) || [])[1] || '';
   const span = Date.parse(asOf || '') - Date.parse(rootedAt);
-  const continues = chain >= 1 && chain < _rerootAfter && span >= 0 && span < REROOT_AFTER_MS;
+  const continues = isOwnWordsOnly && chain >= 1 && chain < _rerootAfter && span >= 0 && span < REROOT_AFTER_MS;
 
   // 3. The copy's tree, by blob id (an unchanged domain is reused without reading it).
   let tree = null;
   if (base) {
     try { tree = String((await git(['ls-tree', '-r', '-z', '--full-tree', PUBLISHED_REF])).stdout); } catch (err) { throw new PublishError('git-failed', err && err.message); }
   }
+
+  const cloud = want.includes('refs/heads/main') ? await cloudFacts(git, recorded, there ? batch[2] : null) : null;
 
   // The computer's name, as its own computer file says (no git).
   let computer = null;
@@ -300,18 +326,19 @@ async function publishOnce({ domains, address, step, signal }) {
   const when = Math.floor(Date.parse(asOf || '') / 1000) || 0;
   const nextChain = continues ? chain + 1 : 1;
   const msg = `Phone & web index\n\nCurator-Cloud-Format: ${CLOUD_INDEX_FORMAT}\nCurator-Cloud-Source: ${head.sha}\n`
-    + `Curator-Cloud-Chain: ${nextChain}\nCurator-Cloud-Rooted: ${continues ? rootedAt : (asOf || new Date(0).toISOString())}\n`;
+    + `Curator-Cloud-Holds: own\nCurator-Cloud-Chain: ${nextChain}\nCurator-Cloud-Rooted: ${continues ? rootedAt : (asOf || new Date(0).toISOString())}\n`;
   const who = `The Curator <thecurator@local> ${when} +0000`;
   const built = await buildInWorker({
     root: getDomainsDir(), tree, algo: head.sha.length === 64 ? 'sha256' : 'sha1',
     texts: base ? batch.slice(2).filter((x) => !x.missing).map((x) => [x.name.slice(PUBLISHED_REF.length + 1), x.body.toString('utf8')]) : [],
-    head: `feature done\nreset ${BUILT_REF}\ncommit ${BUILT_REF}\nmark :1\nauthor ${who}\ncommitter ${who}\ndata ${Buffer.byteLength(msg)}\n${msg}${continues ? `from ${base}\n` : ''}`,
+    head: `feature done\nreset ${BUILT_REF}\ncommit ${BUILT_REF}\nmark :1\nauthor ${who}\ncommitter ${who}\ndata ${Buffer.byteLength(msg)}\n${msg}${continues ? `from ${base}\ndeleteall\n` : ''}`,   // else the files of a brain that went stay beside the new list
     tail: '\nget-mark :1\ndone\n',
     build: {
       domains: ticked, asOf, source: { commit: head.sha, computer },
       // The zone a pairing code sends from this computer (Setup's timeZoneHere()):
       // its "as of backup" words go in the manifest, so the Worker needs no Intl.
       timeZones: [(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return null; } })()].filter(Boolean),
+      ...(cloud ? { cloud } : {}),
     },
   }, { signal, onDomain: (n, of) => step('phone', { n, of }) });
 
@@ -325,6 +352,7 @@ async function publishOnce({ domains, address, step, signal }) {
   } catch (err) { throw new PublishError('git-failed', err && err.message); }
   if (!commit) throw new PublishError('git-failed', 'no commit');
   goOn();
+  await whole();
   let r;
   try { r = await git(['push', '--porcelain', '--no-verify', `--force-with-lease=${CLOUD_REF}:${there ? base : ''}`, 'origin', `${commit}:${CLOUD_REF}`], { okCodes: [1, 128], timeout: 120000 }); } catch (err) { throw classifyPush(String(err && err.message)); }
   if (r.code !== 0) {
@@ -332,9 +360,53 @@ async function publishOnce({ domains, address, step, signal }) {
     throw refusal === 'stale' ? new PublishError('stale') : classifyPush(`${r.stdout}\n${r.stderr}`, refusal);
   }
   try { await git(['update-ref', PUBLISHED_REF, commit]); } catch { /* the next publish reads it from GitHub */ }
-  await remember({ asOf, commit, computer, domains: ticked, source: head.sha });
+  await remember({ asOf, commit, computer, domains: ticked, source: head.sha, own: true });
   const { stream: _sent, ...facts } = built;
   return { ok: true, ...facts, pushed: true, asOf, source: head.sha, commit, chain: nextChain, gitCalls, ms: Date.now() - t0 };
+}
+
+/**
+ * The settings while something is recorded, else null: then not one git child more, and the list is what it was. An app that
+ * was switched off again still has saves waiting, so the ledgers decide too.
+ */
+async function recordingSettings() {
+  const { readCloudSettings, unreadableSettings } = await import('./cloud-config.js');
+  const settings = readCloudSettings();
+  if (!settings || !settings.on) return null;
+  if (!Object.values(settings.recording || {}).includes(true) && !existsSync((await import('./paths.js')).cloudSavesDir(getDomainsDir()))) return null;
+  // The rule of cloud-fold.js, by the same function: a door is open only when everything was read.
+  const damaged = unreadableSettings();
+  if (damaged) throw new PublishError('settings-unreadable', damaged);
+  return settings;
+}
+
+/**
+ * Up to which number each server has let go, as it said itself to Back up now (cloud-backup.js). In memory: it only rises
+ * (another server has another name), so an older one is only lower.
+ */
+const settledOf = new Map();
+export function noteSettled(server, n) { if (Number.isSafeInteger(n) && n > (settledOf.get(server) || 0)) settledOf.set(server, n); }
+
+/**
+ * The part `cloud` of the list (cloud-manifest.js), or null when GitHub has no `main`: the list goes without it, and the
+ * server keeps what it knows. A `main` that is there and cannot be read fails the publish, and so it is said.
+ * `item`: the list as step 1 fetched it, null when GitHub has none. The copy this computer remembers is still under
+ * PUBLISHED_REF then, and must not be asked: the server never heard of it if the branch was taken away.
+ */
+async function cloudFacts(git, settings, item) {
+  const { readRecords, stillStands, cloudPart } = await import('./cloud-manifest.js');
+  let records, last = null;
+  try { last = item && !item.missing ? JSON.parse(item.body.toString('utf8')).cloud : null; } catch { last = null; }
+  try {
+    records = await readRecords(git, PROOF_REF);
+    if (records) last = await stillStands(git, last, records.commit);
+  } catch (err) { throw new PublishError('git-failed', err && err.message); }
+  if (!records) return null;
+  let handoffs;
+  try { handoffs = await (await import('./cloud-home-gate.js')).handoffProjects({ server: settings.worker, ticked: settings.domains }); } catch (err) { throw new PublishError('brains-unreadable', err && err.message); }
+  // A shorter list would tell the server that he took these off.
+  if (handoffs.unread.length) throw new PublishError('brains-unreadable', handoffs.unread.map((u) => u.where).join(', '));
+  return cloudPart({ records, server: settings.worker, settings, last, handoffs, now: Date.now(), settled: settledOf.get(settings.worker) });
 }
 
 /** What a copy on GitHub says of itself. A manifest that cannot be read says nothing. */
@@ -344,7 +416,7 @@ function manifestFacts(item) {
   const src = m && m.source && typeof m.source === 'object' ? m.source : {};
   const domains = m && m.list_domains && Array.isArray(m.list_domains.domains) ? m.list_domains.domains.filter((d) => typeof d === 'string').sort() : [];
   return { format: m ? m.format : null, asOf: m && Number.isFinite(Date.parse(m.asOf)) ? m.asOf : null, domains,
-    source: /^[0-9a-f]{40,64}$/.test(String(src.commit)) ? src.commit : null, computer: typeof src.computer === 'string' ? src.computer : null };
+    source: /^[0-9a-f]{40,64}$/.test(String(src.commit)) ? src.commit : null, computer: typeof src.computer === 'string' ? src.computer : null, hasCloud: !!(m?.cloud && typeof m.cloud === 'object' && !Array.isArray(m.cloud)) };
 }
 
 /** cloud-index-worker.js, one run. A stop ends the thread at once. */
@@ -371,7 +443,7 @@ function buildInWorker(input, { signal, onDomain }) {
 async function behind(record) {
   let pub = null;
   try { pub = (await import('./cloud-config.js')).readPublished(); } catch { pub = null; }
-  if (!pub || !pub.source || !pub.domains || pub.domains.join('\n') !== [...new Set(record.domains)].sort().join('\n')) return true;
+  if (!pub || !pub.own || !pub.source || !pub.domains || pub.domains.join('\n') !== [...new Set(record.domains)].sort().join('\n')) return true;
   const { stdout } = await g(['rev-parse', '--verify', '--quiet', 'HEAD'], { okCodes: [1] });
   return stdout.trim() !== pub.source;
 }
@@ -386,7 +458,7 @@ export async function publishIfBehind({ step, signal } = {}) {
   try {
     if (!(await behind(record))) return null;
     const r = await publishCloudIndex({ domains: record.domains, address: record.address, step, signal });
-    return { ok: true, pushed: r.pushed, ...(r.why ? { why: r.why } : {}), asOf: r.asOf, files: r.files };
+    return { ok: true, pushed: r.pushed, ...(r.why ? { why: r.why } : {}), ...(r.otherBrains ? { otherBrains: true } : {}), asOf: r.asOf, files: r.files };
   } catch (err) {
     const code = err instanceof PublishError && REASONS[err.code] ? err.code : 'build-failed';
     return { ok: false, code, line: `${NOT_UPDATED}: ${REASONS[code]}` };
@@ -418,10 +490,10 @@ export async function phoneCopyState() {
   const record = await cloudPublishRecord();
   if (!record) return null;
   try {
-    const pub = (await import('./cloud-config.js')).readPublished();
+    const cc = await import('./cloud-config.js'), pub = cc.readPublished(), w = await (await import('./cloud-home.js')).lastWaiting();
     const { phone } = getSyncJob();
     const failed = phone && phone.state === 'failed' ? phone : null;
-    const rest = { domains: record.domains.length, line: failed ? failed.line : null };
+    const rest = { domains: record.domains.length, line: failed ? failed.line : null, ...(w > 0 ? { waiting: w } : {}) };
     if (!pub) return { asOf: null, state: 'none', ...rest };
     if (failed) return { asOf: pub.asOf, state: ['offline', 'token-refused'].includes(failed.code) ? 'sent-from-here' : 'older', ...rest };
     const main = (await g(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main'], { okCodes: [1] })).stdout.trim();
@@ -470,7 +542,8 @@ export async function sendCloudSettings() {
       try { await (await S()).laneFetch([`+${MAIN_REF}:${MAIN_SEEN_REF}`]); } catch (err) { throw classifyPush(String(err && err.message)); }
       const [base, there, head] = parseBatch((await g(['cat-file', '--batch'], { raw: true, input: `${MAIN_SEEN_REF}\n${MAIN_SEEN_REF}:${file}\nHEAD\n` })).stdout, ['base', 'there', 'head']);
       if (base.missing) throw new PublishError('git-failed', 'no main');
-      if (!there.missing && there.body.equals(bytes)) return { ok: true, pushed: false };
+      let behind = head.missing || head.sha !== base.sha;
+      if (!there.missing && there.body.equals(bytes)) return { ok: true, pushed: false, behind };
       const who = (at) => `The Curator <thecurator@local> ${Math.floor(at / 1000)} +0000`;
       const now = Date.now();
       const r = await g(['fast-import', '--quiet', '--force'], { input: Buffer.concat([
@@ -480,13 +553,13 @@ export async function sendCloudSettings() {
       if (!commit) throw new PublishError('git-failed', 'no commit');
       const sent = await g(['push', '--porcelain', '--no-verify', 'origin', `${commit}:${MAIN_REF}`], { okCodes: [1, 128], timeout: 120000 });
       if (sent.code === 0) {
-        if (!head.missing && head.sha === base.sha) {
+        if (!behind) {
           try {
             await g(['update-index', '--add', '--cacheinfo', `100644,${blobId(bytes, base.sha.length === 64 ? 'sha256' : 'sha1')},${file}`]);
             await g(['update-ref', MAIN_REF, commit, base.sha]);
-          } catch { /* the next backup takes it from GitHub */ }
+          } catch { behind = true; }
         }
-        return { ok: true, pushed: true };
+        return { ok: true, pushed: true, behind };
       }
       // Another computer sent something between the look and the push: look again.
       if (porcelainRefusal(sent.stdout) !== 'rejected') throw classifyPush(`${sent.stdout}\n${sent.stderr}`, porcelainRefusal(sent.stdout));
@@ -504,10 +577,13 @@ export async function sendCloudSettings() {
  * After a press that changed Claude & ChatGPT: the settings first (so every other computer's next backup sends the index
  * too), then the index when it is behind. → null (nothing to send) | { ok: true, … } | { ok: false, code, line }. Never throws.
  */
-export async function sendAfterPress() {
+export async function sendAfterPress({ opened = false } = {}) {
   const settings = await sendCloudSettings();
   const index = await publishIfBehind();
-  return settings.ok ? index : settings;
+  if (!settings.ok) return settings;
+  if (opened && settings.behind && (!index || (index.ok && !index.pushed))) return { ok: false, code: 'behind', line: 'Press Back up now to open it.' };
+  // The copy of a later backup stays (publishOnce). With other brains than those ticked now, one he unticked is still open there.
+  return index?.otherBrains ? { ok: false, code: 'behind', line: `${NOT_UPDATED}. Press Back up now to send it.` } : index;
 }
 
 /** What the index on GitHub is as of (cloud-config.js recordPublished: Home's "as of backup"). Never throws. */

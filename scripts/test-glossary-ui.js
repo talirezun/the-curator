@@ -66,6 +66,7 @@ export const ALLOW = [
   // — "chat" in another product's own words ("Chat app" itself is retired since v4.21.1: "AI app") ——
   { word: 'Chat', in: /Claude app’s Chat/, why: 'the Claude app’s own product feature, named as that product names it' },
   { word: 'chat', in: /its chat/, file: /^views\/home\/pictures\/who-model\.js$/, why: 'the Claude app’s OWN Chat tab (Anthropic’s product), where its chats call the MCP — not The Curator’s Ask (v4.22.0’s picture, back in v4.24.0)' },
+  { word: 'chat', in: /Start a new chat/, file: /^views\/setup\/flows\/phone-saves\.js$/, why: 'a chat in Claude or ChatGPT, their own products: the last step that loads the new tools (the owner’s yes, 2026-12-28)' },
   { word: 'memory', in: /of their memory|An agent’s memory/, file: /^views\/projects\/pictures\/(project|read-tab)\.js$/, why: 'an agent’s own context window in plain words, as the entry above; the owner’s yes to version 2 of the project page ("1.7% of their memory")' },
   { word: 'chat', in: /email or chat/, why: 'ordinary English: how a person might send a code to someone' },
   { word: 'token', in: /Cloudflare token/, why: 'Cloudflare’s own credential, always named as Cloudflare’s (Phone & web, v4.21.0; the same rule as “GitHub token”, glossary D8)' },

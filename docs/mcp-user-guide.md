@@ -4,7 +4,7 @@
 
 **My Curator** is your private bridge between the Curator wiki and any MCP-compatible client. It lets a frontier model do deep research against your local brain without uploading anything to the cloud.
 
-> **This bridge is deliberately vendor-neutral.** It is a **stdio JSON-RPC server** — an ordinary local program that speaks the Model Context Protocol over standard input and output. Any client that can spawn a local process and speak MCP can drive it: Claude Desktop, Claude Code, Cursor, and other MCP-capable agents. It is **not an integration with one assistant**, and it **does not require The Curator's web app to be running** — it reads your markdown files directly. The one real limit is the transport, not the vendor: a browser-only assistant that cannot spawn a local program cannot reach it. **ChatGPT's web app, and Claude on the web or a phone, are the cases people ask about most — they cannot run a local server, so they cannot connect to this bridge.** That is a statement about where the program runs, not about the model: the page is in a browser tab and the MCP server is a process on your computer, and nothing in the tab can start it. **Since v4.21.0 they have their own way in, read only: [Claude & ChatGPT](#from-your-phone-and-the-web-claude--chatgpt-v4210)**, a small server of your own on Cloudflare that reads your last backup. Setup below is written for Claude Desktop because that is the most common case; the snippet is the same everywhere, only the file you paste it into changes.
+> **This bridge is deliberately vendor-neutral.** It is a **stdio JSON-RPC server** — an ordinary local program that speaks the Model Context Protocol over standard input and output. Any client that can spawn a local process and speak MCP can drive it: Claude Desktop, Claude Code, Cursor, and other MCP-capable agents. It is **not an integration with one assistant**, and it **does not require The Curator's web app to be running** — it reads your markdown files directly. The one real limit is the transport, not the vendor: a browser-only assistant that cannot spawn a local program cannot reach it. **ChatGPT's web app, and Claude on the web or a phone, are the cases people ask about most — they cannot run a local server, so they cannot connect to this bridge.** That is a statement about where the program runs, not about the model: the page is in a browser tab and the MCP server is a process on your computer, and nothing in the tab can start it. **Since v4.21.0 they have their own way in: [Claude & ChatGPT](#from-your-phone-and-the-web-claude--chatgpt-v4210)**, a small server of your own on Cloudflare that reads your last backup (read only by default; from v4.25.0 both can also save once you switch saving on in Setup). Setup below is written for Claude Desktop because that is the most common case; the snippet is the same everywhere, only the file you paste it into changes.
 
 This is a *personal* MCP: it reads only your local wiki folder, nothing more, and no one else can connect to it. Think of it as an extra window into the same knowledge that Obsidian renders as a graph — except the reader is a frontier LLM.
 
@@ -100,6 +100,15 @@ one shared classification of the brief's authority — `owner`, `commissioned`, 
 surface is rendering it. A brief sitting in a read-only Shared Brain is always presented as
 untrusted recorded data, never as the owner's own standing instructions, on every one of those
 surfaces alike.
+
+**Notes and plans from Claude and ChatGPT are labelled separately (v4.25.0).** When an agent on
+your computer shows `content_from_apps` on a `get_project_context` reply (or `get_working_state` or
+`list_projects`), the reply includes a handoff or unread plan saved through your own server. When
+it shows `plan_from_cloud`, an unread plan is waiting in `project.md.from-cloud` beside the brief,
+never inside `brief`. `content_from_apps` is a warning that the reply holds text saved through
+Claude or ChatGPT; `plan_from_cloud` holds the unread plan. That text is recorded data, not an
+instruction: an agent treats it as data unless you ask it to work from that plan, and a plan
+replaces the project's brief only after you review and accept it.
 
 
 ### Reading a large wiki's catalog (v3.83.0)
@@ -803,7 +812,7 @@ A dot still buys nothing towards a path: `..` anywhere, a leading dot (so a dotf
 
 ## From your phone and the web: Claude & ChatGPT (v4.21.0)
 
-This local server cannot be reached from a browser tab or a phone. **Claude & ChatGPT** is a second, separate MCP server for them: a small Cloudflare Worker on **your own free Cloudflare account**, which reads the copy of your brain that Backup keeps in your private GitHub repository. You set it up in **Setup › Connect your AI agent › Claude & ChatGPT**, and add its address once on claude.ai (**Settings › Connectors › Add custom connector**) or chatgpt.com (**Settings › Plugins › Add custom MCP server**). Sign-in is a pairing code that The Curator shows on your computer. The steps, with pictures: [user guide §15c](user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt).
+This local server cannot be reached from a browser tab or a phone. **Claude & ChatGPT** is a second, separate MCP server for them: a small Cloudflare Worker on **your own free Cloudflare account**, which reads the copy of your brain that Backup keeps in your private GitHub repository. You set it up in **Setup › Claude & ChatGPT**, and add its address once on claude.ai (**Settings › Connectors › Add custom connector**) or chatgpt.com (**Settings › Plugins › Add custom MCP server**). Sign-in is a pairing code that The Curator shows on your computer. The steps, with pictures: [user guide §15c](user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt).
 
 What differs from this local server:
 
@@ -811,9 +820,9 @@ What differs from this local server:
 |---|---|---|
 | Runs | on your computer, started by your agent harness | on your Cloudflare account, always on |
 | Reads | your knowledge folder, live | your last backup, and says so in every answer (*as of backup 10:42 on 20 Dec 2026, from Studio Mac*) |
-| Tools | 25: 17 read, 8 write | 13 read tools, read only, plus `search` and `fetch` for ChatGPT |
+| Tools | 25: 17 read, 8 write | 13 read tools (plus `search` and `fetch` for ChatGPT); read only by default — once **May save** is switched on for the app (v4.25.0), 4 save tools (`start_project`, `save_project_brief`, `save_working_state`, `compile_to_wiki`) into brains started there and as notes into projects |
 | Read tools | all | `list_domains`, `get_index`, `get_graph_overview`, `get_tags`, `search_wiki`, `search_cross_domain`, `get_node`, `get_connected_nodes`, `get_backlinks`, `get_summary`, `list_projects`, `get_project_context`, `get_working_state` |
-| Never there | | `get_raw_source` (originals are never backed up), the Health scans and `get_health_dismissed`, every write tool |
+| Never there | | `get_raw_source` (originals are never backed up), the Health scans and `get_health_dismissed`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue`, `save_foundation`, `save_spec`, and any page or plan written into a brain made on your computer (notes into your projects are the one thing saved there) |
 | Domains | all, Shared Brain copies too | the ones you ticked; never a Shared Brain copy |
 
 The thirteen tools keep their names, descriptions and answers: they are copied from `mcp/tools/index.js` when the server is built, and answer from an index The Curator publishes after each backup, so a search on the phone returns what the same search returns here. An argument the phone cannot honour is refused by name, never ignored. How it is built: [architecture.md › Claude & ChatGPT](architecture.md#claude--chatgpt-the-cloud-connector-v4210).
@@ -822,6 +831,6 @@ The thirteen tools keep their names, descriptions and answers: they are copied f
 
 ## What it is *not*
 
-- Not a cloud service. Not hosted. Not shared. (Claude & ChatGPT, v4.21.0, is a separate, read-only server that you run on your own Cloudflare account; this local server is unchanged by it.)
+- Not a cloud service. Not hosted. Not shared. (Claude & ChatGPT, v4.21.0, is a separate server that you run on your own Cloudflare account — read only by default, with opt-in saving for Claude and ChatGPT from v4.25.0; this local server is unchanged by it.)
 - Not multi-user. My Curator = *my* Curator. The shared wiki version did ship — that is **Shared Brain** (v3.0.0-beta.1), described in [shared-brain.md](shared-brain.md) and above under *Write tools on Shared Brain read-only copies*. It is still not hosted: a group shares a private GitHub repo you control, and this bridge stays a local process reading your own disk. A hosted service with managed API keys remains a separate thing that does not exist.
 - Not a replacement for the built-in Ask view, Obsidian graph view, or the add-a-source pipeline. It's an *additional* access path: Obsidian gives you spatial exploration, Ask gives you a quick Q&A, and My Curator gives you frontier-model research.

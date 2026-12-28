@@ -104,7 +104,8 @@ export function notice(o) {
   const detail = typeof opts.detail === 'string' && opts.detail.trim() ? opts.detail.trim() : '';
   const why = opts.why ? explainerWordMark(opts.id || idFrom(opts.why), opts.why, 'Why?') : null;
   const buttons = actions.map((a) =>
-    '<button type="button" class="btn btn-xs ' + (a && a.primary ? 'btn-primary' : 'btn-secondary') + ' kit-notice-btn"' +
+    '<button type="button" class="btn btn-xs ' + (a && a.primary ? 'btn-primary' : a && a.danger ? 'btn-danger' : 'btn-secondary') + ' kit-notice-btn"' +
+      (a && a.id ? ' id="' + escapeHtml(a.id) + '"' : '') +
       attrsHtml(a && a.attrs) + '>' + escapeHtml(a && a.label) + '</button>'
   ).join('');
   const side = buttons || (why && why.btn) ? '<div class="kit-notice-acts">' + (why ? why.btn : '') + buttons + '</div>' : '';

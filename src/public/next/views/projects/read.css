@@ -5,6 +5,7 @@
 .rd-tile svg { color: var(--brain-agents); }
 .rd-tile strong { font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); }
 .rd-tile span { color: var(--text-3); font: var(--type-body-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.rd-tile.is-whole span { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .rd-tile:hover { border-color: var(--border-strong); background: var(--surface-hover); }
 .rd-tile[aria-expanded="true"] { border-color: var(--brain-agents); }
 .rd-tile:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }

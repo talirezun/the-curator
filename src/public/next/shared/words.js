@@ -330,6 +330,10 @@ export const TEAM_PROJECT = 'Team project';
 export const AS_OF_THEIR_LAST_SYNC = 'as of their last update';
 export const READY_TO_START = 'Ready to start';
 export const UNNAMED_COMPUTER = 'Unnamed computer';
+/** The one name of the phone and the web: their saves lie under a place of their own (machine-name.js isCloudMachine). */
+export const PHONE_AND_WEB = 'Claude & ChatGPT';
+/** Where an agent is, after its name: "on Laptop", "in the cloud". `bare`: "Laptop", after a " · ". */
+export const whereWords = (computer, bare) => (computer === PHONE_AND_WEB ? 'in the cloud' : !computer ? '' : bare ? computer : 'on ' + computer);
 export const OPEN_TO_NAME_IT = 'open The Curator there to name it';
 export const LAST_CHANGE = (age) => 'last change ' + (age || 'not known');
 export const KEPT_IN_STEP_CHECKED = (age) => KEPT_IN_STEP + ' · checked ' + (age || 'earlier');
@@ -537,6 +541,46 @@ export const HOME_WORDS = Object.freeze({
   foundJoin: (owner, project) => cleanName(owner) + ' works on the ' + projectQ(project) + ' with this team · Join…',
 });
 
+// ── What Claude and ChatGPT saved, in Home's "Needs you" ──────────────────
+const savesWords = (n) => n + (n === 1 ? ' save' : ' saves');
+export const CLOUD_NEEDS = Object.freeze({
+  unread: 'what waits at ' + PHONE_AND_WEB, look: 'Look', orchestrate: 'Orchestrate it', openProject: 'Open project',
+  waits: (n) => savesWords(n) + ' from ' + PHONE_AND_WEB + (n === 1 ? ' waits' : ' wait'), waitsLine: 'The automatic backup does not fetch them.',
+  alsoFetches: (n) => 'Back up now also fetches ' + savesWords(n) + ' from ' + PHONE_AND_WEB,
+  held: (name) => name + ' fetched some', heldLine: 'They are not in your backup yet. Open it there and press Back up now.',
+  came: (r) => (joinList([r.brains ? r.brains + ' new ' + (r.brains === 1 ? 'brain' : 'brains') : '', r.pages ? r.pages + (r.pages === 1 ? ' page' : ' pages') : '']) || savesWords(r.saves)) + ' from ' + PHONE_AND_WEB,
+  planUnread: (name) => name + ' has a plan you have not read', planUnreadLine: 'Until then agents see it as unread.',
+  plan: (project) => projectRow(project) + ' has a plan', planLine: (r) => r.tasks + (r.tasks === 1 ? ' task' : ' tasks') + (r.apps.length ? ', for ' + joinList(r.apps) : ''),
+  planWaitLine: (r) => r.tasks + (r.tasks === 1 ? ' task. You can share it out' : ' tasks. You can share them out') + ' once two agents have worked here, one of them on a computer.',
+});
+/** Look: the page behind that row (views/home/look-page.js). Every sentence about Undo is one the server can answer for. */
+export const LOOK_WORDS = Object.freeze({
+  title: 'From ' + PHONE_AND_WEB, none: 'Nothing new from ' + PHONE_AND_WEB + '.', since: (n, at) => savesWords(n) + ', the newest ' + at,
+  plan: (name) => 'The plan of ' + name, planUnread: 'not read by you yet', planBy: (app) => 'From ' + app, briefNow: 'Yours, as it is now', briefKept: 'Yours is not lost: a copy of it is kept beside the plan.',
+  read: 'I have read it', isRead: 'You have read the plan.', isReadLine: 'It is the brief of the project now.', started: 'new brain', own: 'a project you have', gone: 'A brain that is not here', twice: 'A brain that is here twice', beside: (name) => 'You changed this page while a backup was cut off. Your text is kept beside it, as ' + name + '.', aPlan: 'A plan', note: 'A note', noteLow: 'note', save: 'A save', undo: 'Undo', undoOff: 'Undo is off', pages: (n) => n + (n === 1 ? ' page: ' : ' pages: '), summaryOnly: 'Its summary', more: (n) => 'and ' + n + ' more', older: (n) => 'Show ' + n + ' more',
+  latestOnly: 'not kept: you keep only the latest handoff', waits: 'waits: nothing was made of it yet', deleted: 'you deleted it', projectGone: 'its project is gone', left: 'This text could not become a page', notMade: 'nothing was made of it',
+  undone: 'Undone.', tookBack: 'You took it back.', undoneUnread: 'Whether you took it back cannot be read now.', undoneThen: 'After the next Back up now its text is only in GitHub’s history.', notUndone: 'Nothing was undone.',
+  undoOffThen: (name) => 'These pages stay. The whole brain can still go to the Trash: Your brain, ' + name + ', ···.', back: 'Bring it back', isBack: 'It is back.', moved: 'The text changed since you opened this. Read it again, then press.', nothingChanged: 'Nothing was changed.',
+  unsure: 'Nobody can say what became of this press.', unsureLine: 'The Curator gave no clear answer. What is written here is the list as it can be read now.', unread: 'This cannot be read now.', listOld: 'The list could not be read again.', listOldLine: 'It is the one from before your press.',
+  text: 'Show its whole text', lines: (n) => (n === 1 ? 'Show 1 line that was left out' : 'Show ' + n + ' lines that were left out'), hide: 'Hide the text', copy: 'Copy',
+  trouble: 'One save stops every Back up now', troubleLine: (what) => (what ? 'It cannot be read: ' + what + '. Put aside it is not deleted, and the next saves can come.' : 'Nobody can say which one it is.'), aside: 'Put it aside', isAside: 'It is put aside.', numbered: (n) => 'save ' + n,
+  damaged: 'Some of this cannot be read now', hidden: (n) => n + (n === 1 ? ' older save is not shown.' : ' older saves are not shown.'),
+  limit: 'Claude and ChatGPT add only to brains you start there. They can read the others, but not add to them: those were made on your computer.',
+});
+
+/** What Backup says about saves from Claude & ChatGPT, and its link into Look. */
+export const CLOUD_BACKUP = Object.freeze({
+  look: 'Look at what came in',
+  waiting: 'Backed up, but more saves are waiting',
+  came: (count) => count + ' from ' + PHONE_AND_WEB + ' came home.',
+  more: 'More wait: press Back up now again.',
+  held: 'Another computer fetched some. Open it there and press Back up now.',
+  damaged: 'One save stops the others. Press Look at what came in to see which one.',
+  damagedNoBox: 'One save from ' + PHONE_AND_WEB + ' on this computer cannot be read, and it stops the others.',
+  unreadable: (where, removable) => where + ' cannot be read. ' + (removable ? 'Repair or remove it' : 'Repair it') + ', then press Back up now again.',
+  unknown: 'Whether more wait there could not be read just now.',
+});
+
 // ── 12, 12b, 12c · Ready to start and Can continue ───────────────────────
 export const READY_WORDS = Object.freeze({
   state: READY_TO_START,
@@ -634,7 +678,7 @@ export const REFUSAL_WORDS = Object.freeze({
   'wrong-harness': (c) => ({ simple: 'Only the agent that plans this project can write its Tasks' + (c.harness ? ', and that is ' + cleanName(c.harness) : '') + '.', act: 'Ask that agent, or change who plans in Setup.' }),
   'not-orchestrator': (c) => ({ simple: 'Another agent plans this project' + (c.other ? ': ' + cleanName(c.other) : '') + '.', act: 'Ask that agent, or change who plans in Setup.' }),
   'spec-newer': () => ({ simple: 'The Tasks were written by a newer version of The Curator, so this copy did not change them.', act: 'Update The Curator.' }),
-  'spec-unreadable': () => ({ simple: 'The Tasks cannot be read.', act: 'Ask the agent that plans to write them again.' }),
+  'spec-unreadable': () => ({ simple: 'The Tasks cannot be read.', act: 'No agent can write over it: put a good copy of it back from your backup, or move it out of its folder. Then the agent that plans can save it again.' }),
   // GitHub (04c and 04d)
   'no-access': () => ({ simple: TEAM_NO_ACCESS.head, act: 'Accept the invitation from GitHub, or ask the person who invited you for access.' }),
   'no-write': () => ({ simple: TEAM_NO_ACCESS.noWrite, act: 'Try again after you have the role.' }),
@@ -863,7 +907,7 @@ export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator 
 /** One of the two skills is here: the same three phrasings on the project page (title, line, Pro row) as everywhere. */
 export const SKILLS_PART_WORDS = Object.freeze({ title: (agent) => agent + ' has 1 of the 2 Curator skills', line: 'add the missing one', row: 'One of its two skills is missing' });
 /** F34 (v4.20.0): an older skill by its name, and what the newest one adds. `version` is the stamp in both SKILL.md (test-skills-older.js): a new stamp needs a new sentence. */
-export const SKILLS_NEW = Object.freeze({ version: '4.22.0', text: 'New in them: an agent checks its pages against the source text, and reports a finished task as done.' });
+export const SKILLS_NEW = Object.freeze({ version: '4.25.0', text: 'New in them: an agent knows what it can save from Claude or ChatGPT on your phone, once you switch saving on.' });
 export const SKILLS_OLDER = (names) => {
   const l = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
   const who = l.length > 1 ? 'Its skills ' + l.join(' and ') + ' are' : l.length ? 'Its skill ' + l[0] + ' is' : 'Its Curator skills are';

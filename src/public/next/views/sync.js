@@ -1578,7 +1578,9 @@ async function copyOriginalsList(btn) {
   const ok = await writeClipboard(text);
   if (btn) markCopied(btn, ok);
   if (!ok) {
-    showToast({ key: 'syn-copy', tone: 'attention', title: 'Could not copy', lines: ['Show in Finder opens each domain’s folder instead.'] });
+    // The other way is named only where it is there, by its button's name: on Linux no folder can be opened from here.
+    const other = d && d.domains.some((x) => x.revealable) ? ' ' + d.revealWord + ' opens a domain’s folder of original files.' : '';
+    showToast({ key: 'syn-copy', tone: 'attention', title: 'Could not copy', lines: ['Nothing was copied.' + other] });
   }
 }
 
@@ -1815,6 +1817,7 @@ function wirePage(token) {
     else if (act === 'try-again') onAction((state.outcome && state.outcome.kind) || 'sync', token);
     else if (act === 'need-back-up-now') { if (t.id !== 'btn-sync-now') onAction('sync', token); }
     else if (act === 'open-changes') openBackupDrawer(act.slice(5), token, 'syn-open-' + act.slice(5));
+    else if (act === 'look') import('./home/look.js').then((m) => m.openLook(token, t.id)).catch(reportAsyncActionFailure);
     else if (act === 'auto-toggle') toggleAutoBackup(token, t);
     else if (act === 'status-retry') retryStatus(token);
   });

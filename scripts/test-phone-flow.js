@@ -81,6 +81,8 @@ section('§1 the read token\'s writer');
 // ── The stand-ins ────────────────────────────────────────────────────────
 writeFileSync(paths.getSyncConfigFile(), JSON.stringify({ repoUrl: 'https://github.com/ana-demo/my-knowledge', token: GH_BACKUP }));
 __setSetupDeps({ backup: { configured: true, lastBackupAt: '2026-12-20T09:42:00.000Z', repoUrl: 'https://github.com/ana-demo/my-knowledge', computers: [] } });
+/** What the server says of saves here: none wait, nobody may save (test-cloud-may-save.js and test-cloud-remove-stop.js hold the rest). */
+const QUIET = Object.freeze({ ok: true, waiting: 0, bytes: 0, oldest: null, recording: { claude: false, chatgpt: false }, limitToday: [], heldBy: null });
 const requests = [];
 const J = (status, body, headers = {}) => ({ status, headers: new Headers({ 'content-type': 'application/json', ...headers }), json: async () => body });
 let worker = { tokenStatus: 200, received: [] };
@@ -252,7 +254,7 @@ const screens = [];
   const c = PF.flow.init(); c.status = on; c.check = { ok: true, version: '0', asOf: '2026-12-20T09:42:00Z', lastAskedAt: '2026-12-20T08:00:00Z', updateAvailable: true };
   screens.push(['connected', PF.flow.html(c, { pro: false })]); screens.push(['connected, Pro', PF.flow.html(c, { pro: true })]);
   c.page = 'update'; screens.push(['update', PF.flow.html(c, { pro: false })]);
-  c.page = 'remove'; screens.push(['remove', PF.flow.html(c, { pro: false })]);
+  c.page = 'remove'; c.saves = QUIET; screens.push(['remove', PF.flow.html(c, { pro: false })]);
   c.removed = { ok: true, effects: ['server', 'storage', 'branch', 'local'].map((id) => ({ id, done: true })), tokenGone: true }; screens.push(['removed', PF.flow.html(c, { pro: false })]);
   const b = PF.flow.init(); b.status = { ...STATUS, before: { backup: false } }; screens.push(['no Backup', PF.flow.html(b, { pro: false })]);
   // AUDIT421 I2: the server is gone, the index branch is left: the partial result and the row afterwards.
@@ -308,15 +310,15 @@ const screens = [];
     const mk = (extra) => { const k = PF.flow.init(); k.status = { ...STATUS, setUp: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', worker: 'curator-abcdef', domains: ['work'], ...extra }; k.check = { ok: false, code, words, fix }; return k; };
     const clean = (h) => screenFaults('<div class="su-flow">' + h + '</div>', { pro: false }).length === 0 && !/su-ph-pair|su-ph-signout|did not answer/.test(h) && h.split(words.replace(/&/g, '&amp;')).length === 2;
     const cur = PF.flow.html(mk({}), { pro: false });
-    ok(clean(cur) && cur.includes('id="su-ph-move"') && !cur.includes('su-ph-update'), code + ', server current: ★ says where codes are shown, and has the button that moves them here', cur.slice(0, 500));
+    ok(clean(cur) && cur.includes('id="su-ph-move"') && !cur.includes('su-ph-update') && cur.includes('Open The Curator there.'), code + ', server current: ★ says where codes are shown, and has the button that moves them here', cur.slice(0, 500));
     const old = PF.flow.html(mk({ updateAvailable: true }), { pro: false });
-    ok(clean(old) && old.includes('id="su-ph-update"') && old.includes('Update also moves the codes') && !old.includes('su-ph-move'), code + ', server older: Update is the one door, and says it moves them too');
+    ok(clean(old) && old.includes('id="su-ph-update"') && old.includes('Update also moves the codes') && !old.includes('su-ph-move') && !old.includes('Open The Curator there.'), code + ', server older: Update is the one door, and says it moves them too');
     const newer = PF.flow.html(mk({ appOlder: true }), { pro: false });
     ok(clean(newer) && !/su-ph-move|su-ph-update/.test(newer) && newer.includes('Open The Curator there.'), code + ', server newer than this app: only where to do it');
   }
   {
     const k = PF.flow.init(); k.status = { ...STATUS, setUp: true, domains: ['work'] };
-    const api0 = { render() {}, focus(id) { this.at = id; }, clear() {} };
+    const api0 = { render() {}, focus(id) { this.at = id; }, clear() {}, isCurrent: () => true, get: async () => QUIET };
     await PF.flow.press('ph-move', null, k, api0);
     const h = PF.flow.html(k, { pro: false });
     ok(k.page === 'update' && h.includes('signed-in apps stay signed in') && h.includes('>Show codes here<') && !h.includes('newer version of your server'), 'the move page says what it does, with its own verb', h.slice(0, 300));
@@ -395,7 +397,7 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   const api = {
     value: (id) => fields[id] || '', clear: (id) => { delete fields[id]; }, render: () => {}, focus: () => true, isCurrent: () => true, changed: () => {}, github: () => {},
     external: (u) => opened.push(u), copy: async () => true, open: (t) => opened.push(t), finish: (o) => { finished = o; },
-    get: async (u) => { sent.push(['GET', u]); return answersFor[u] || STATUS; },
+    get: async (u) => { if (/cloud\/saves/.test(u)) return QUIET; sent.push(['GET', u]); return answersFor[u] || STATUS; },
     post: async (u, b) => { sent.push(['POST', u, b]); return answersFor[u] || { ok: true }; },
     put: async (u, b) => { sent.push(['PUT', u, b]); return answersFor[u]; },
     del: async (u) => { sent.push(['DELETE', u]); return { ok: true, rows: [] }; },
@@ -425,7 +427,7 @@ section('§4 the presses: tokens read at the press, sent in a body, gone afterwa
   PF.flow.input({ id: PF.CF_FIELD, value: CF_TOKEN }, st, api);
   ok(st.cfShape === true, 'a whole one is accepted for sending');
   // v4.21.1: a refusal and the progress list are what the panel brings into sight (wire.js showTold); the row under them is never sticky.
-  const told = PF.flow.html({ ...st, step: 1, status: { ...STATUS, setUp: true, domains: ['work'] }, page: 'remove', error: { simple: 'Refused.' }, steps: [{ id: 'a', state: 'failed', words: 'Sending your server' }] }, {});
+  const told = PF.flow.html({ ...st, step: 1, status: { ...STATUS, setUp: true, domains: ['work'] }, page: 'remove', saves: QUIET, error: { simple: 'Refused.' }, steps: [{ id: 'a', state: 'failed', words: 'Sending your server' }] }, {});
   const [pAt, rAt, bAt] = [told.search(/<ul class="su-steps su-ph-progress"[^>]* data-su-tell="progress"/), told.search(/<p class="su-refusal" role="alert"[^>]* data-su-tell/), told.indexOf('su-acts-main')];
   ok(pAt > 0 && pAt < rAt && rAt < bAt, 'the progress list, then the refusal (an alert), then the button, both marked as the answer of the press');
   const sheet = readFileSync(new URL('../src/public/next/views/setup/setup.css', import.meta.url), 'utf8');
@@ -500,7 +502,7 @@ section('§4b the picture of step 3: only real steps, slow, refused, closed, pre
     w.st = PF.flow.init(); w.st.status = STATUS; w.st.step = 3; w.st.domains = ['work']; w.st.cfShape = true;
     w.api = { value: () => w.token, clear: () => { w.token = ''; }, focus: (id) => { w.at = id; return true; }, isCurrent: (x) => w.here && x === w.st, changed() {}, github() {}, finish() {},
       render: () => { const h = PF.flow.html(w.st, {}); w.shots.push({ h, doing: (h.match(/kl-layer is-doing[\s\S]*?<span>([^<]+)/) || [])[1] || '', run: (h.match(/id="(su-ph-r\d-[^"]+)"/) || [])[1] || '', line: (h.match(/kl-words"[^>]*><b>([^<]*)/) || [])[1] || '' }); },
-      get: async (u) => { w.sent.push(u); return structuredClone(w.status); }, put: async (u, b) => { w.sent.push(u); return w.put || { ok: true, cloudIndex: null }; },
+      get: async (u) => { if (/cloud\/saves/.test(u)) return QUIET; w.sent.push(u); return structuredClone(w.status); }, put: async (u, b) => { w.sent.push(u); return w.put || { ok: true, cloudIndex: null }; },
       post: (u) => { w.sent.push(u); return u.endsWith('/deploy') ? new Promise((r) => { w.answer = r; }) : Promise.resolve(w.check); } };
     return w;
   };
@@ -556,6 +558,14 @@ section('§4b the picture of step 3: only real steps, slow, refused, closed, pre
   w.answer({ ok: true, address: 'https://curator-abcdef.ana.workers.dev/mcp', cloudIndex: { ok: false, line: 'Your other computers do not know about this change yet: GitHub could not be reached. Press Back up now to send it.' }, steps: steps(7, 'failed') }); await p;
   h = w.shots.at(-1).h;
   ok(/kl-gh is-bad/.test(h) && h.includes('GitHub does not have everything yet') && h.includes('>Send it again<') && h.includes('su-ph-next-3'), 'the copy failed: at GitHub’s place, Send it again, and nobody is held there');
+  // The same, and GitHub refuses the server's token: sent again, that is still said, never "answers".
+  for (const refused of [true, false]) {
+    w = world(); p = go(w); await wait(30); w.status.setUp = true;
+    w.answer({ ok: true, ...(refused ? { githubRefused: true } : {}), address: 'https://curator-abcdef.ana.workers.dev/mcp', cloudIndex: { ok: false, line: 'GitHub could not be reached.' }, steps: steps(7, 'failed') }); await p;
+    w.put = { ok: true, cloudIndex: { ok: false, line: 'GitHub could not be reached.' } }; await PF.flow.press('ph-send', el(), w.st, w.api);   // fails once more
+    w.put = null; await PF.flow.press('ph-send', el(), w.st, w.api);
+    ok(w.st.end.ok === true && w.shots.at(-1).line === (refused ? 'Your server cannot read GitHub. Put the GitHub token in Setup › GitHub access.' : 'Your server answers'), refused ? '★ the copy sent again while GitHub refuses the server’s token: that is said' : '   and with a good token: it answers', w.shots.at(-1).line);
+  }
   // The panel closed in the middle, opened again: the picture goes on; closed over the end: the end is shown.
   w = world(); p = go(w); await wait(30); w.status.running = { kind: 'deploy', steps: steps(1, 'doing') }; await wait(300);
   w.here = false; await wait(800); await p;
@@ -582,7 +592,7 @@ section('§4c Cloudflare switches over slowly: waited for in words, never red, o
     w.st = PF.flow.init(); w.st.status = w.status; w.st.cfShape = true;
     w.html = () => PF.flow.html(w.st, {});
     w.api = { value: () => w.token, clear: () => { w.token = ''; }, focus: (id) => { w.at = id; return w.html().includes('id="' + id + '"'); }, isCurrent: (x) => x === w.st, changed() {}, github() {}, finish() {}, render: () => { w.shots.push(w.html()); },
-      get: async (u) => { w.sent.push(u); return structuredClone(w.status); }, put: async (u) => { w.sent.push(u); return { ok: true, cloudIndex: null }; },
+      get: async (u) => { if (/cloud\/saves/.test(u)) return QUIET; w.sent.push(u); return structuredClone(w.status); }, put: async (u) => { w.sent.push(u); return { ok: true, cloudIndex: null }; },
       post: (u) => { w.sent.push(u); return /update$|deploy$/.test(u) ? new Promise((r) => { w.answer = r; }) : Promise.resolve(w.checks.length > 1 ? w.checks.shift() : w.checks[0]); } };
     return w;
   };
@@ -651,7 +661,7 @@ section('§4d an update in one press; the tick; the way out; a token that Cloudf
     w.st = PF.flow.init(); w.st.status = w.status; w.st.check = w.check;
     w.html = () => PF.flow.html(w.st, {});
     w.api = { value: () => w.token, clear: () => { w.token = ''; }, focus: (id) => { w.at = id; return w.html().includes('id="' + id + '"'); }, isCurrent: (x) => x === w.st, changed() {}, github() {}, finish() {}, external: (u) => w.opened.push(u), render: () => { w.shots.push(w.html()); },
-      get: async () => structuredClone(w.status), put: async () => ({ ok: true }), del: async () => ({ ok: true, rows: [] }),
+      get: async (u) => (/cloud\/saves/.test(u) ? QUIET : structuredClone(w.status)), put: async () => ({ ok: true }), del: async () => ({ ok: true, rows: [] }),
       post: (u, b) => { w.sent.push([u, b]); return /update$|remove$/.test(u) ? new Promise((r) => { w.answer = r; }) : Promise.resolve(u.endsWith('/check') ? w.check : w.forget || { ok: true }); } };
     return w;
   };
@@ -727,6 +737,16 @@ section('§4d an update in one press; the tick; the way out; a token that Cloudf
   w = world({ updateAvailable: false }); w.st.check = { ok: false, code: 'no-admin', words: CD.CF_WORDS['no-admin'][0], fix: CD.CF_WORDS['no-admin'][1] };
   await PF.flow.press('ph-move', el(), w.st, w.api); h = w.html();
   ok(h.includes('signed-in apps stay signed in') && !h.includes('su-ph-cf-token') && h.includes('>Show codes here<') && clean(h), 'Show codes here: says what it does, one press');
+
+  // v4.25.0: it answers, but GitHub refuses the token it reads with.
+  w = world({ updateAvailable: false, tokenKept: null }); w.check = { ...good, asOf: null, githubRefused: true }; await PF.flow.load(w.st, w.api); h = w.html();
+  ok(h.includes('Your server cannot read GitHub. Put the GitHub token in Setup › GitHub access.') && !h.includes(PF.PHONE_WORDS.answers) && !h.includes(PF.PHONE_WORDS.upToDate) && clean(h), '★ a server GitHub refuses is never "answers": the sentence stands in its place', h.slice(0, 600));
+  ok(/id="su-ph-gh-access"/.test(h) && /data-su-act="target"/.test(h) && h.includes('&quot;flow&quot;:&quot;github-token&quot;') && h.includes('&quot;row&quot;:&quot;phone&quot;'), '   with the door to the page where the token goes');
+  w.st.fresh = true;
+  ok(!w.html().includes(PF.PHONE_WORDS.upToDate), '   and right after an update neither');
+  w.st.step = 4; h = w.html();
+  ok(h.includes(PF.PHONE_WORDS.noGitHub) && h.includes('id="su-ph-gh-access"') && clean(h), '   the same under the picture of the apps', h.slice(0, 900));
+  ok(PF.liveLineOf([], { ok: true, noGitHub: true }).words === PF.PHONE_WORDS.noGitHub && PF.liveLineOf([], { ok: true }).words === PF.PHONE_WORDS.answers, '   and under the picture of a first set-up');
 
   // A new set-up.
   const st = PF.flow.init(); st.status = STATUS; st.domains = ['work']; st.step = 3; h = PF.flow.html(st, {});

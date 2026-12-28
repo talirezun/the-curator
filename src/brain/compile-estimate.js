@@ -108,7 +108,8 @@
 import { readdir } from 'fs/promises';
 import path from 'path';
 import { buildCompilePrompt, precheckCompile, quotedPages } from './compile.js';
-import { readSchema, wikiPath } from './files.js';
+import { compileLabelFor, schemaFor } from './brain-label.js';
+import { wikiPath } from './files.js';
 import { CHARS_PER_TOKEN } from './ingest-queue.js';
 import {
   getProviderInfo,
@@ -419,7 +420,8 @@ export async function estimateCompileCost(domain, conversationId, opts = {}) {
 
   // The same three reads compileConversation performs before its first LLM
   // call, in the same order, so the prompt built below is the prompt it sends.
-  const schema = await readSchema(domain).catch(() => '');
+  // Use schemaFor (matching compileConversation) so promptChars counts the domain-name label too.
+  const schema = await schemaFor(domain).catch(() => '');
   const wikiDir = wikiPath(domain);
   const existingFiles = {
     entities: await readdir(path.join(wikiDir, 'entities'))
@@ -430,6 +432,8 @@ export async function estimateCompileCost(domain, conversationId, opts = {}) {
 
   // THE REAL PROMPT, not a proxy for it. `mode: 'full'` is what the first (and
   // in the overwhelming majority of compiles, only) attempt sends.
+  // Include the marked-brain conversation label so promptChars stays identical to what compileConversation sends.
+  const brainLabel = await compileLabelFor(domain);
   const userPrompt = buildCompilePrompt({
     today: pre.today,
     existingFiles,
@@ -437,7 +441,7 @@ export async function estimateCompileCost(domain, conversationId, opts = {}) {
     summaryPath: pre.summaryPath,
     mode: research ? 'research-page' : 'full',
     ...(research ? { quotedOnDisk: new Set(quotedPages(domain, pre.messages).onDisk) } : {}),
-  });
+  }, brainLabel);
   const promptChars = (schema || '').length + userPrompt.length;
   const transcriptChars = pre.messages.reduce(
     (n, m) => n + (typeof m?.content === 'string' ? m.content.length : 0), 0);

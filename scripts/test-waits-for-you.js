@@ -40,7 +40,7 @@ section('§1 every kind has chosen');
   // Home's own builders: a new `brain` word is a new kind.
   const home = readFileSync(path.join(ROOT, 'src/public/next/views/home/model.js'), 'utf8');
   const brains = [...new Set([...home.slice(home.indexOf('export function homeNeeds')).matchAll(/\bbrain: '([a-z]+)'/g)].map((m) => m[1]))].sort();
-  ok(JSON.stringify(brains) === JSON.stringify(['agents', 'backup', 'models', 'setup', 'team', 'you']), 'a new source of needs in Home has to be named in needKind first', brains);
+  ok(JSON.stringify(brains) === JSON.stringify(['agents', 'backup', 'cloud', 'models', 'setup', 'team', 'you']), 'a new source of needs in Home has to be named in needKind first', brains);
   ok(Object.values(LIGHTS_THE_DOT).every((v) => typeof v === 'boolean'), 'each says yes or no');
   ok(needKind({ key: 'agents:a/b:0', brain: 'agents', cls: 'something-new' }) === null && waitsForYou({ key: 'agents:a/b:0', brain: 'agents', cls: 'something-new' }) === false, 'an unknown kind does not light it');
 }

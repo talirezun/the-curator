@@ -16,7 +16,8 @@
  * under it. Both are fixed by merging RECORDS rather than lines of text:
  *
  *   'lines'  each non-blank line is one record (JSONL). Manifest, Health
- *            dismissals, working-state journals, a person's answers to a team.
+ *            dismissals, working-state journals, a person's answers to a team, and
+ *            what became of the saves of Claude and ChatGPT (v4.25.0, cloud-ledger.js).
  *   'project' project.json: key by key (v4.20.0): a setting only one computer
  *            changed keeps that change, one both changed keeps git's (theirs),
  *            `formerNames` is merged as a set, `notUsedHarnesses` agent by agent (v4.24.1); its `team` (a person's presses in a
@@ -47,11 +48,16 @@
 import { mergeProjectFile } from './team-merge.js';
 import { dayFileOf, splitDay } from './handoff-format.js';
 
+const SAVES_RE = /^\.curator\/cloud-saves\/(?:kept\/)?[^/]+\.jsonl$/i;
+
 /** Which merge a synced path gets, or null. Wiki pages and index.md are never listed. */
 export function recordKind(p) {
   if (typeof p !== 'string') return null;
   const s = p.split('/');
   if (s.some((x) => !x || x === '.' || x === '..')) return null;
+  // v4.25.0: each has one writer, but a computer that is connected anew carries old copies of the others' too. A line that comes
+  // back because there is no common base only shows a kept text again: a save with any line is never made a second time.
+  if (SAVES_RE.test(p)) return 'lines';
   if (s.length === 3 && s[1] === 'wiki') {
     if (s[2] === '.raw-manifest.jsonl' || s[2] === '.health-dismissed.jsonl') return 'lines';
     if (s[2] === 'log.md') return 'log';

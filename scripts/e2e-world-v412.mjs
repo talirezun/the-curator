@@ -174,6 +174,8 @@ try {
   }));
   // v4.22.0: 16, not 15 — previous.md is kept on EVERY overwrite, so Antigravity's save just now
   // changes one file more (current.md, journal.jsonl and previous.md).
+  // v4.24.1 (owner, point 7): every handoff is also kept in full, so that save changes a fourth file,
+  // the day's file in the project's folder `handoffs`: 17.
   // v4.12.1 (F1): RETIRED BY NAME 'h1 G2: the header tells the backup state —
   // "last backup 4 days ago · 15 changes waiting", never "backed up"' — the
   // count is the backup chip's beside the sentence (said once).
@@ -183,7 +185,7 @@ try {
   // v4.22.0 (release review): RETIRED BY NAME 'h1 G2: the chip says "16 changes since your last backup, 4 days ago"' — Needs you holds
   // these old changes 40 px below, with the press, so the chip is away while it does (a waiting change with no need: §Q0 (a)).
   step('h1 G2: the sentence never says "last backup" or "backed up", and no chip repeats what Needs you says', !/\b(last backup|backed up)\b/.test(sentenceOnly) && !/since your last backup/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
-  step('h1 D5: the Backup need says what it counts — "16 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /16 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
+  step('h1 D5: the Backup need says what it counts — "17 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /17 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   step('h1 H8/E1: the newer handoffs are folded into ONE Backup row with Back up now — no "saved newer handoffs" row of its own', !h.needs.some((n) => /saved newer (notes|handoffs)/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer handoffs/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
   // v4.23.0: RETIRED BY NAME every check of Who is working where: the picture left Home. test-presence-view.js holds what it said.
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
@@ -195,8 +197,8 @@ try {
       backUpNowAll: [...document.querySelectorAll('.hm-page button')].filter((b) => b.textContent.trim() === 'Back up now').length };
   });
   const rb = await railBadge();
-  step('h1 Q0: the 16 old changes are said once, in Needs you, with the ONE Back up now', one.backUpNowAll === 1, JSON.stringify(one));
-  step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 16', rb.state === 'needs-you' && /16 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
+  step('h1 Q0: the 17 old changes are said once, in Needs you, with the ONE Back up now', one.backUpNowAll === 1, JSON.stringify(one));
+  step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 17', rb.state === 'needs-you' && /17 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
   await shot('h1-home-simple');
   await shotRail('rail-b-need');
   await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
@@ -414,10 +416,13 @@ try {
     const sc = await words('#su-tn-harness-codex');
     step('A3: Setup’s Agents rows list Codex and never say it is not connected while its drawer says Connected', !!sc && !/Not connected/.test(sc), sc || '(no Codex line in Setup)');
     await pressAt('#setup-dock [data-su-close]'); await esc(); }
-  // k3: every save, one save: an old one keeps its headline only; the latest and the one before it their text.
+  // k3: every save, one save: the latest, the one before it, and an older one read from Backup's history.
+  // v4.24.1 (owner, point 7): "Older texts come from Backup's history on this computer where it still has them",
+  // so no handoff of this world is left with its headline only (e2e-handoff-days holds the headline-only words).
   await everySave();
   const k2 = await words('#reader-root');
   step('k2: All handoffs: the days, the search, how many there are', /in the last 30 days = \d+ in full \+ \d+ headline only/.test(k2) && (await page.evaluate(() => document.querySelectorAll('#reader-root .hd-day').length)) >= 10, k2.slice(0, 300));
+  step('k2: Backup’s history has every replaced text here, so none is headline only', /\+ 0 headline only/.test(k2), k2.slice(-400));
   await shot('k2-every-save', { keepScroll: true });
   // v4.24.1: through the search, on whichever day it stands.
   const openSave = async (q) => {
@@ -426,7 +431,7 @@ try {
     await delay(500); return words('#reader-root .hd-text');
   };
   const k3 = await openSave('first pass at the floor plan');
-  step('k3: a replaced handoff says that only its headline was kept, and shows no text', /Only the headline was kept/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
+  step('k3: a replaced handoff shows its own text, found in Backup’s history, and not “only the headline”', /A first pass\./.test(k3) && !/Only the headline was kept/.test(k3) && !/The doors are marked\./.test(k3), k3.slice(0, 400));
   const k3p = await openSave('doors marked');
   step('k3: the one before the latest has its text', /The doors are marked\./.test(k3p), k3p.slice(0, 400));
   await pressAt('#hd-older');

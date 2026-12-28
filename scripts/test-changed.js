@@ -49,6 +49,7 @@ const mounts = {};   // router name → its prefixes
 for (const m of server.matchAll(/app\.use\('(\/api\/[^']+)',\s*(\w+Router)\)/g)) (mounts[m[1]] ||= []).push(m[2]);
 const fileOf = {};
 for (const m of server.matchAll(/import (\w+Router)(?:,\s*\{[^}]*\})?\s+from '\.\/routes\/([\w-]+\.js)'/g)) fileOf[m[1]] = m[2];
+for (const m of server.matchAll(/const (\w+Router) = later\(\(\) => import\('\.\/routes\/([\w-]+\.js)'\)\)/g)) fileOf[m[1]] = m[2];   // loaded at its first request
 for (const m of server.matchAll(/import (?:\w+,\s*)?\{([^}]*)\}\s+from '\.\/routes\/([\w-]+\.js)'/g)) for (const n of m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop())) if (/Router$/.test(n)) fileOf[n] ||= m[2];
 const routes = [];
 for (const [prefix, names] of Object.entries(mounts)) for (const n of names) {

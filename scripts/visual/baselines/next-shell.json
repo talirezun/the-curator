@@ -340,7 +340,9 @@
       },
       "occluded": [],
       "unclickable": [],
-      "contrastFails": [],
+      "contrastFails": [
+        "span.kit-band-sep:nth(3)@12px=3.56/4.5"
+      ],
       "contrastUncertain": 15,
       "contrastTotal": 112,
       "deadSheets": [],
@@ -601,7 +603,9 @@
       },
       "occluded": [],
       "unclickable": [],
-      "contrastFails": [],
+      "contrastFails": [
+        "span.kit-band-sep:nth(3)@12px=3.5/4.5"
+      ],
       "contrastUncertain": 15,
       "contrastTotal": 112,
       "deadSheets": [],

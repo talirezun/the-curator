@@ -94,7 +94,7 @@
 import { createHash } from 'crypto';
 import { createReadStream, existsSync } from 'fs';
 import { lstat, readFile, appendFile, mkdir, link, unlink } from 'fs/promises';
-import { writeRecorder } from './atomic-write.js';
+import { writeRecorder, beforeAppend } from './atomic-write.js';
 import path from 'path';
 import { rawPath, wikiPath } from './files.js';
 import { whyNotText } from './text-decode.js';
@@ -504,8 +504,7 @@ export async function appendManifestRecord(domain, record) {
     // v4.12.0 (C-12): an append bypasses writeFileAtomic, so inside a Health
     // undo record the manifest is copied here first, explicitly. A copy that
     // fails stops the append (the record would otherwise miss it).
-    const recorder = writeRecorder.getStore();
-    if (recorder && typeof recorder.beforeWrite === 'function') await recorder.beforeWrite(target);
+    await beforeAppend(target, line + '\n');
     await mkdir(path.dirname(target), { recursive: true });
     await appendFile(target, line + '\n', 'utf8');
     return true;
@@ -525,10 +524,10 @@ export async function appendKeptTextRecord(domain, { summaryPath, keptText }) {
   try {
     if (!isSafeDomain(domain)) return false;
     const target = manifestFilePath(domain);
-    const recorder = writeRecorder.getStore();
-    if (recorder && typeof recorder.beforeWrite === 'function') await recorder.beforeWrite(target);
+    const line = JSON.stringify({ summaryPath, keptText, keptAt: new Date().toISOString() }) + '\n';
+    await beforeAppend(target, line);
     await mkdir(path.dirname(target), { recursive: true });
-    await appendFile(target, JSON.stringify({ summaryPath, keptText, keptAt: new Date().toISOString() }) + '\n', 'utf8');
+    await appendFile(target, line, 'utf8');
     return true;
   } catch (err) {
     console.error('[raw-store] kept-text record failed (non-fatal):', err?.message);

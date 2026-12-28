@@ -36,6 +36,7 @@ export const LIGHTS_THE_DOT = Object.freeze({
   'team-pages': false,                 // pages ready to send to a Shared Brain
   health: false,
   model: false,
+  cloud: false,                        // saves of Claude & ChatGPT; a question of theirs is `question`
   // Setup's own list
   setup: false,
   'setup:project': false,
@@ -61,7 +62,7 @@ export function needKind(it) {
     if (it.fix && it.fix.kind === 'back-up-now') return 'incoming';
     return known(/^agents:/.test(key) ? 'project:' + it.cls : String(it.cls || ''));
   }
-  return { team: 'team-pages', you: 'health', models: 'model', setup: 'setup' }[it.brain] || null;
+  return { team: 'team-pages', you: 'health', models: 'model', setup: 'setup', cloud: 'cloud' }[it.brain] || null;
 }
 
 /** Does this need light the dot? Only what is certain to wait for the person; a grey row ("When you have time") never. */

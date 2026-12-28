@@ -71,6 +71,8 @@ comparison:
 ```
 domains/<domain>/state/                     ← the DOMAIN'S OWN project
   project.md
+  project.md.from-cloud                     ← optional, §7 (since v4.25.0)
+  project.md.kept-<time>                    ← optional, §7 (since v4.25.0)
   project.json
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
@@ -144,6 +146,15 @@ not one per computer. So those two tiers **do** take the splice risk, and the ba
 rather than hidden — they are edited rarely, by one person or from one repository, and the
 repository (for a mirror) or the owner (for a brief) re-asserts the true content on the next write.
 A writer that wants the guarantee gets it on tiers 2 and 3 only.
+
+### The cloud place *(since v4.25.0)*
+
+A `<machine>` segment of the form `cloud-<6 hex>-web` (6 lowercase hex digits matching the server's
+`curator-<6 hex>` name) is not a computer. Handoffs saved on the person's own server are written
+under it by whichever computer brings them home. No computer can have such a name: a computer's
+segment ends in `-` followed by its hex install id, so even a computer named `cloud` becomes
+`cloud-<6 hex>` and never collides with `cloud-<6 hex>-web`. Each journal line written there carries
+a [`cloud`](#6-journaljsonl--the-append-only-index) field (§6).
 
 ---
 
@@ -306,6 +317,8 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 | `headline` | string | the handoff's headline at that moment |
 | `bytes` | integer | the size of the `current.md` that was written |
 | `kept` | boolean, optional | *(since v4.24.1)* `true`: the text of this save was added to its day file (§6c); `false`: it was not (turned off, or it could not be written). Absent on a line an older writer wrote. Read with `=== true` |
+| `cloud` | object, optional | *(since v4.25.0)* `{server, n}`: this handoff was saved on the person's own server and written here afterwards; `server` is that server's name, `n` the number of the save there (a whole number from 1), and `at` is the time it was saved there. It is appended when it arrives, so it MAY stand after the line of a later save. A reader puts it where its time belongs, before the later ones; of two of one server and one time the higher `n` is the later. All other lines keep their order, whatever their times say |
+| `newest` | integer, optional | *(since v4.25.0)* only on a line with `cloud`: the length of this file in bytes before this line, written when no later save stood here and no line of the file ended with CR LF. Where the line still begins at exactly that byte, everything before it is older, and a reader that finds it last in its tail need not read further back. After histories of two computers were joined the number no longer fits; then, and when it is absent, a reader reads on. It never says more than that, and no other use may be made of it |
 | `rejections` | array of strings | notes about what the sanitiser changed or dropped |
 | `tasks` | array, optional | *(since v4.18.0)* the task reports this save carries: `[{id, state, pr?, note?}]`, at most 20; `state` is `in-progress`, `in-review`, `blocked` or `released`, and since v4.22.0 `done` (§7d). Since v4.20.0 also review results, `{id, review, of?, commit?, pr?, note?}` (§7d). Absent when the save reported none |
 | `kind` | string, optional | *(since v4.18.0)* `"spec"` marks a line that records a **Spec save** (§7c), not a handoff: `{at, scope, machine, harness, model, curator?, kind: "spec", version, changed: [task ids], headline, bytes, plan?}`. A reader of handoffs MUST skip it (it is never a scope's newest save or headline); a save history MAY show it |
@@ -321,7 +334,8 @@ disk, and a missing index line is a cosmetic loss. A reader must therefore toler
 with no journal line, and a journal with lines whose `current.md` has since been overwritten.
 
 A malformed line is **skipped**, never fatal. Readers read a bounded tail of the file rather than
-the whole thing.
+the whole thing. Only when the newest line of that tail carries `cloud` may a later save stand before the tail: a reader
+that wants the newest one then reads further back, unless `newest` answers it.
 
 ---
 
@@ -339,7 +353,9 @@ new `current.md` as usual. This holds for the same tool and for saves that name 
 that it wrote itself. An agent saves every few steps, so a plain copy each time would push the earlier
 session's text out of the one copy in favour of the agent's own save of a minute ago. The exception
 does not apply when the save replaces **another tool's** handoff (compared as below), or deliberately
-replaces a large handoff with a near-empty one: then the copy is made.
+replaces a large handoff with a near-empty one: then the copy is made. Nor does it apply to a save that
+was made on the person's own server and is only written here now (`cloud` in its journal line): the
+server has let the one before go, so that one is always copied.
 
 Two tools are **different** when the newest journal line in the folder and the incoming save both name
 a harness and the two labels differ after normalising (lowercase, a trailing parenthetical dropped as a
@@ -349,7 +365,8 @@ warned about.
 
 - **One copy.** The next copy replaces `previous.md`.
 - **Never a refusal.** A copy that cannot be made (unreadable, over 1 MiB, a write error) does not
-  stop the save; the save's result says the text was not kept.
+  stop the save; the save's result says the text was not kept. A save from the person's own server is
+  the one that waits, on a computer that keeps only the latest: there the text would be nowhere.
 - **It syncs** like the handoff, under the same `<machine>` segment, so one writer per file still
   holds.
 - Its content is a `current.md` (§5): the replaced save's own headline and provenance line are in
@@ -435,6 +452,13 @@ Sections, same rules as §5 (each at most once, in this order, omitted when empt
 
 A brief may also carry a free-form `## Read before you…` section naming which canonical documents a
 task needs. It is **prose for the agent**, not a parsed field.
+
+**Unread cloud plans *(since v4.25.0)*.** A plan saved on the person's own server never replaces the
+`project.md` of the domain's own project by itself. It waits beside it as `project.md.from-cloud`; a reader presents it as not
+yet read by the owner, never as the standing brief. When the owner accepts it, any existing
+non-template brief is copied beside it first as `project.md.kept-<time>`, where `<time>` is a
+compact UTC ISO 8601 timestamp with milliseconds and no punctuation (`YYYYMMDDTHHMMSSsssZ`, e.g.
+`20261226T143015123Z`). A reader that knows neither file ignores both.
 
 ---
 

@@ -44,6 +44,7 @@ import { fileURLToPath } from 'url';
 import { setTimeout as delay } from 'timers/promises';
 
 import { writeWeek, writePair, HERE, THERE } from './test-helpers/work-world.mjs';
+import { quietPoint } from './test-helpers/release-tools.mjs';
 import { findBrowser, launchBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 
@@ -306,11 +307,18 @@ async function capture(conn, server, ws, shot, theme, forbidden) {
     await page.evaluate(inPage.clickRail, shot.view);
     await shot.go(page, ws);
     await page.evaluate(() => document.fonts && document.fonts.ready.then(() => true));
-    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (shot.w || 1280) - 1, y: shot.h - 1 });
     await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
     await delay(900);
     await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast').forEach((e) => { e.style.display = 'none'; }));
-    await delay(300);
+    // Last of all, and until two looks agree: Home still moved a second after shot.go, and a place of its map came under the pointer.
+    for (let was = '', n = 0; ; n++) {
+      const at = await page.evaluate(quietPoint, shot.w || 1280, shot.h);
+      if (!at || n > 9) throw new Error(`${shot.name}: no place on the page where the pointer touches nothing. No picture was taken.`);
+      if (JSON.stringify(at) === was) break;
+      was = JSON.stringify(at);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at });
+      await delay(600);
+    }
 
     const text = await page.evaluate(() => document.body.innerText);
     const leak = forbidden.find(s => text.includes(s));

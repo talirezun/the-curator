@@ -1097,11 +1097,13 @@ section('18. Source guards for the invariants this release added');
   assert(/COVERS TIERS 2 AND 3 ONLY/.test(src),
     'and scopes the per-computer argument explicitly rather than leaving it absolute');
   // The comment must not re-acquire the claim its own code contradicted.
-  const c0Block = src.slice(src.indexOf('const CONTROL_KEEP_WS_RE') - 900, src.indexOf('const CONTROL_KEEP_WS_RE'));
+  // The classes live in cloud-save-shape.js since #194, for the cloud server takes them too.
+  const rules = readFileSync(path.join(REPO, 'src/brain/cloud-save-shape.js'), 'utf8');
+  const c0Block = rules.slice(rules.indexOf('const CONTROL_KEEP_WS_RE') - 900, rules.indexOf('const CONTROL_KEEP_WS_RE'));
   assert(/C0 ONLY/.test(c0Block),
     'the C0 comment states its real scope instead of claiming bidi coverage it does not have');
-  assert(/INVISIBLE_RE/.test(src), 'the bidi/zero-width class exists and is named');
-  assert(/NOT ENFORCED/.test(src.slice(src.indexOf('INVISIBLE_RE') - 1400, src.indexOf('const INVISIBLE_RE'))),
+  assert(/const INVISIBLE_RE/.test(rules), 'the bidi/zero-width class exists and is named');
+  assert(/NOT ENFORCED/.test(rules.slice(rules.indexOf('const INVISIBLE_RE') - 1400, rules.indexOf('const INVISIBLE_RE'))),
     'and the residual ZWJ/ZWNJ bypass is stated rather than implied away');
 }
 

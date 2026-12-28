@@ -71,6 +71,7 @@ const BUDGETS = {
   'curator-reading.md': 1_600,
   'curator-errors.md': 4_500,
   'curator-phone-and-web.md': 7_000,
+  'curator-phone-saving.md': 4_000,
 };
 const TOTAL_CEILING = 200_000;
 

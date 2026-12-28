@@ -272,7 +272,8 @@ export async function doorOfKey(page, k) {
 
 /**
  * What Setup shows right now, read from the panel's own markers: the open
- * section, whether it is an item's drill-in or a flow (and which), any
+ * layer page (`section`) or the line's own page (`card`, `pageDoor`), the flow
+ * drawn in it, the items its visible controls are about (`named`), any
  * fallback notice, where focus is.
  */
 export async function setupState(page) {
@@ -282,9 +283,15 @@ export async function setupState(page) {
     const sec = open ? d.querySelector('.su-sec.is-open') : null;
     const ae = document.activeElement;
     // v4.17.1 (A31): Setup's two levels — level 1 (the next card and the lines), level 2 (a line's
-    // own card, `#su-card-2`, with Back; or a section page, `.su-sec.is-open`).
+    // own page, with Back; or a layer's page, `.su-sec.is-open`).
+    // v4.22.0: a line's page has a card (`#su-card-2`) only while something is asked of the person;
+    // its last line's door (`#su-open-page`, "Open the project ›") says whose page it is.
     const panel = open ? d.querySelector('.su-panel') : null;
     const card2 = open ? d.querySelector('#su-card-2') : null;
+    const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const own = open ? d.querySelector('#su-open-page') : null;
+    const named = !sec ? [] : [...sec.querySelectorAll('[data-su-target]')].filter(shown)
+      .map((el) => { try { return JSON.parse(el.getAttribute('data-su-target')).item; } catch { return null; } }).filter(Boolean);
     return {
       open,
       level: panel ? panel.getAttribute('data-su-level') : null,
@@ -292,7 +299,9 @@ export async function setupState(page) {
       back: !!(open && d.querySelector('#su-level-back')),
       section: sec ? sec.getAttribute('data-su-sec') : null,
       flow: sec && sec.querySelector('.su-flow[data-su-flow]') ? sec.querySelector('.su-flow[data-su-flow]').getAttribute('data-su-flow') : null,
-      drill: !!sec && sec.getAttribute('data-su-view') === 'item',
+      kind: sec ? sec.getAttribute('data-su-view') : null,
+      pageDoor: shown(own) ? own.getAttribute('data-su-value') : null,
+      named: [...new Set(named)],
       refusal: sec && sec.querySelector('.su-refusal') ? sec.querySelector('.su-refusal').textContent.replace(/\s+/g, ' ').trim() : null,
       notice: sec && sec.querySelector('[data-su-notice]') ? sec.querySelector('[data-su-notice]').textContent.replace(/\s+/g, ' ').trim() : null,
       focusInPanel: !!(open && ae && d.contains(ae)),
@@ -307,9 +316,10 @@ export async function setupState(page) {
 /**
  * Judge a door's press: `before` is setupState() before the press, `after`
  * after it. Returns { ok, why }.
- *   · a Setup flow: the panel is open at the section with that flow drawn
- *     (or, for a step that is already done, the item's drill-in);
- *   · an item (no flow): the item's drill-in in that section;
+ *   · a Setup flow: the panel is open at the section with that flow drawn;
+ *   · a project or an agent: ITS page at level 2 with Back — everything on it
+ *     that says whose it is (its card, its last line's door) says this one;
+ *   · another item (no flow): that section's page, with a visible control about that item;
  *   · a section only: that section open;
  *   · a page door (a flow Setup hands to its page): the page moved;
  *   · never a fallback notice ("no longer listed", "could not open that"),
@@ -331,9 +341,10 @@ export function judgeDoor(target, before, after) {
   // v4.19.0: Work with other people is a page of its own, never the project's card.
   if (target.left === 'commit' || (!/^team(-leave)?$/.test(target.flow || '') && target.item && /^(project|harness):/.test(target.item))) {
     const want = target.left === 'commit' ? 'commit' : target.item;
-    if (after.card !== want || after.level !== '2' || !after.back) return { ok: false, why: `Setup shows ${after.card ? 'the card ' + after.card : after.section ? 'the section ' + after.section : 'level ' + (after.level || '?')}, the door names ${want} (its card at level 2, with Back)` };
+    const says = [after.card, after.pageDoor].filter(Boolean);
+    if (!says.length || says.some((k) => k !== want) || after.level !== '2' || !after.back) return { ok: false, why: `Setup shows ${says.length ? 'the page of ' + says.join(' / ') : after.section ? 'the section ' + after.section : 'level ' + (after.level || '?') + ', naming no one'}, the door names ${want} (its page at level 2, with Back)` };
     const fw = focusWhy();
-    return fw ? { ok: false, why: fw } : { ok: true, why: 'opens ' + want + '’s card at level 2' };
+    return fw ? { ok: false, why: fw } : { ok: true, why: 'opens ' + want + '’s page at level 2' };
   }
   // A page's door that names only Setup's section and a card's flow (the project page's legacy
   // `data-su-open` "Update…") lands on THIS project's card at level 2 — the one landing.
@@ -351,8 +362,8 @@ export function judgeDoor(target, before, after) {
   if (after.notice) return { ok: false, why: 'Setup fell back: ' + after.notice };
   if (after.refusal) return { ok: false, why: 'Setup refused: ' + after.refusal };
   if (target.flow) {
-    if (after.flow !== target.flow && !(after.drill && target.item)) return { ok: false, why: `Setup shows ${after.flow ? 'flow ' + after.flow : after.drill ? 'the item' : 'the section list'}, the door names flow ${target.flow}` };
-  } else if (target.item && !after.drill) return { ok: false, why: `Setup shows ${after.flow ? 'flow ' + after.flow : 'the section list'}, the door names item ${target.item}` };
+    if (after.flow !== target.flow) return { ok: false, why: `Setup shows ${after.flow ? 'flow ' + after.flow : 'the section’s page'}, the door names flow ${target.flow}` };
+  } else if (target.item && (after.kind !== 'list' || !(after.named || []).includes(target.item))) return { ok: false, why: `Setup shows ${after.flow ? 'flow ' + after.flow : 'the section’s page without it'}, the door names item ${target.item}` };
   if (after.focusOnBody) return { ok: false, why: 'focus fell to <body>' };
   if (!after.focusInPanel) return { ok: false, why: 'focus is not in Setup (' + (after.focusId || '?') + ')' };
   return { ok: true, why: `opens ${target.section}${target.item ? ' › ' + target.item : ''}${target.flow ? ' › ' + target.flow : ''}` };

@@ -566,10 +566,26 @@ src/brain/cloud-index-worker.js : v4.22.0: builds the index in a worker thread, 
 src/brain/cloud-deploy.js       : deploy, update, remove the person's Worker over the Cloudflare API; pairing code, sign-out, server status, the read token (admin channel); WORKER_CONTRACT, CF_TOKEN_LINK, CF_WORDS
 src/brain/cloud-config.js       : Claude & ChatGPT's synced settings (`<knowledge folder>/.curator/cloud/<install-id>.json`), the local admin secret (`.cloud-admin.json`, 0600) and publish record (`cloud-published.json`)
 src/brain/cloud-connector-state.js : Home map's Claude & ChatGPT node (`/api/presence` field `cloud`)
-src/routes/cloud.js             : /api/cloud (status, deploy, update, remove, check, pairing-code, sign-out-all, read-token)
-src/public/next/views/setup/flows/phone.js : Setup › Agents › Claude & ChatGPT (four steps, two live pictures, the row's page, Remove)
+src/routes/cloud.js             : /api/cloud (status, deploy, update, remove, forget-token, check, pairing-code, sign-out-all, read-token, domains, saves, recording)
+src/routes/cloud-saves.js       : /api/cloud-saves (v4.25.0): Look (GET /, GET /one, POST /plan-read, /bring-back, /set-aside), backed by cloud-look.js
+src/brain/brain-label.js        : whose words a brain holds (Shared Brain or cloud brain), in one place for the app and the MCP
+src/brain/cloud-save-shape.js   : pure checks on the shape, names, sizes and secret-safety of a cloud save request (pages, briefs, handoffs)
+src/brain/cloud-brain.js        : how the local app and the phone/web server know what came through Claude or ChatGPT
+src/brain/cloud-manifest.js     : what this computer tells the person's server with a backup (`cloud` in `manifest.json` on `curator-cloud`)
+src/brain/cloud-take.js         : how the saves come from the person's own server to this computer, a piece at a time
+src/brain/cloud-unsent.js       : the saves this computer took from the person's own server, until GitHub has them; keeps whole texts and puts back unsent changes
+src/brain/cloud-home-gate.js    : asks again at home whether a text from the phone may be written here, now
+src/brain/cloud-home.js         : what of Claude & ChatGPT needs the person: Home's rows, and what he has seen of them on this computer
+src/brain/cloud-make.js         : one save from the phone, made into local pages, a handoff or a plan by the app's own writers
+src/brain/cloud-fold.js         : all saves from the phone that wait on this computer, made one after the other and recorded in the ledger
+src/brain/cloud-fold-check.js   : which lines of a cloud save do not stand in the files the app made of it
+src/brain/cloud-ledger.js       : what became of each save of a server, and up to which number (`through`) the server may let go
+src/brain/cloud-backup.js       : coordinates bringing home what Claude and ChatGPT saved on the person's own server during Back up now
+src/brain/cloud-look.js         : what came from Claude and ChatGPT, what became of it, and what the person can do about it
+src/public/next/views/setup/flows/phone.js : Setup › Agents › Claude & ChatGPT (four steps, two live pictures, the row's page, Remove); phone-saves.js ("May save" and "Waiting"), phone-stop.js (Remove while saves wait)
+src/public/next/views/home/look.js, look-page.js : Look ("From Claude & ChatGPT" drawer: unread plans + "I have read it", saves, Undo, Bring it back, Put it aside)
 src/public/next/views/setup/flows/blocked.js : why Connect is withheld for the Claude app, every code: title, steps, one control (v4.21.1)
-cloud/worker/*.js               : the Claude & ChatGPT server (a Cloudflare Worker): index.js, mcp.js, tools.js, github.js, state.js, pages.js, catalogue.js, util.js; vendor/workers-oauth-provider.js (vendored, unmodified, MIT)
+cloud/worker/*.js               : the Claude & ChatGPT server (a Cloudflare Worker): index.js, mcp.js, tools.js, github.js, state.js, pages.js, catalogue.js, util.js, records.js, saves.js, gate.js, writers.js, admin-saves.js, overlay-pages.js, overlay-projects.js, questions.js; vendor/workers-oauth-provider.js (vendored, unmodified, MIT)
 scripts/check-built-app.mjs     : the BUILT Mac or Windows app against the repository: every file the app opens (test-helpers/runtime-files.mjs derives them from the code) is inside, unchanged; run by desktop-dmg.yml (v4.21.1)
 cloud/dist/worker.mjs           : the built server, committed; scripts/build-cloud.mjs builds it (`--check` fails when stale)
 src/brain/github-access-seen.js : what GitHub last said about each saved token, kept on this computer (`github-access-seen.json`); no token in it, no network

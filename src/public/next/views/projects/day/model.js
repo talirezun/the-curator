@@ -4,6 +4,7 @@
 
 import { fmtCount, fmtSize } from '../../../shared/format.js';
 import { CLAUDE_APP } from '../../../shared/agent-name.js';
+import { whereWords } from '../../../shared/words.js';
 import { CLAUDE_APP_PLACE } from '../model.js';
 import { clockOf, dayHead, dayOf } from '../moments.js';
 
@@ -41,7 +42,7 @@ export const dayWords = (date, now) => dayOf(noonOf(date), now);
 /** The line beside the day: "curator · 15 handoffs · Claude app · MacBook Pro". */
 export function subLine(d) {
   const rows = arr(d.rows); const n = rows.filter((r) => r.plan === null).length;
-  const who = [...new Set(rows.map((r) => r.agent + (r.computer ? ' · ' + r.computer : '')))];
+  const who = [...new Set(rows.map((r) => r.agent + (r.computer ? ' · ' + whereWords(r.computer, true) : '')))];
   return [d.project, counted(n, rows.length - n), who.length === 1 ? who[0] : who.length ? who.length + ' agents and computers' : ''].filter(Boolean).join(' · ');
 }
 
@@ -77,7 +78,7 @@ export function sumWords(l, range, today) {
 }
 /** Where a handoff was made, of which model, when and how large: one line. `size`: a Pro fact. */
 export function whoLine(r, now, size) {
-  return [r.agent, r.agent === CLAUDE_APP ? CLAUDE_APP_PLACE : '', r.computer, r.here ? 'this computer' : '', r.model, whenOf(r, now), size && Number.isFinite(r.bytes) ? fmtSize(r.bytes) : ''].filter(Boolean).join(' · ');
+  return [r.agent, r.agent === CLAUDE_APP ? CLAUDE_APP_PLACE : '', whereWords(r.computer, true), r.here ? 'this computer' : '', r.model, whenOf(r, now), size && Number.isFinite(r.bytes) ? fmtSize(r.bytes) : ''].filter(Boolean).join(' · ');
 }
 /** The day with a save before (-1) or after (+1) this one, or null. */
 export function dayBeside(d, by) {

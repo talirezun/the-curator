@@ -32,7 +32,7 @@ import { homePageHtml, sideHtml, askBarHtml, workHostHtml } from './home/page.js
 import { carryCards, lastProject, newestAdded } from './home/carry.js';
 import { ASK_KEYS, askButton, askDomain, keyedProviders } from './home/ask-box.js';
 import { goToTeamBrain } from './shared.js';
-import { startSyncRun, currentSyncRun } from '../shared/sync-run.js';
+import { startSyncRun, currentSyncRun, onSyncRunChange } from '../shared/sync-run.js';
 import { requestBackupDrawer } from './sync.js';
 import { readSyncStatus, onSyncStatus, lastSyncStatus } from '../shared/sync-status.js';
 import { requestProject, loadComputers } from './memory.js';
@@ -461,7 +461,7 @@ function goFromWork(act, target) {
   if (act === 'ask') navigate('chat');
   else if (act === 'add') navigate('ingest');
   else if (act === 'open') openProject(t);
-  else if (act === 'last') { requestProject(t.domain, t.project, { panel: act, day: t.day }); navigate('memory'); }
+  else if (act === 'last') { requestProject(t.domain, t.project, { panel: act, day: t.day, ...(t.stream && t.machine ? { stream: t.stream, machine: t.machine, at: t.at || '' } : {}) }); navigate('memory'); }
   // Agents' brain without a project asked for is All projects (Pro).
   else if (act === 'all') navigate('memory');
 }
@@ -506,8 +506,33 @@ function withSync(data, sync) {
   return HM.keepKnown({ ...data, sync, missing }, data);
 }
 
+/**
+ * How many saves wait at Claude & ChatGPT: the person's own server is asked once when Home opens and at Check again, AFTER Home is
+ * drawn (it can be silent for seconds), never from a timer, and only where it is set up. A reading that began before the
+ * answer has the older rows, so the answer goes over it (withAsked), or "7 wait" would vanish again.
+ */
+let asked = { at: -1, row: null, unknown: false };
+let askSeq = 0, syncDone = 0, syncActive = !!currentSyncRun();
+// Each ask is numbered at its start; a newer ask or a backup ending since drops the late answer (a backup repeats once).
+onSyncRunChange(() => { const on = !!currentSyncRun(); if (syncActive && !on) { syncDone += 1; asked = { at: -1, row: null, unknown: false }; } syncActive = on; });
+const inCloud = (data) => !!(data && data.presence && data.presence.cloud && data.presence.cloud.setUp === true);
+async function askCloud(token, retried = false) {
+  if (!inCloud(homeCache) || !isCurrentMount(token)) return;
+  const id = ++askSeq, b = syncDone;
+  const j = await getJson('/api/needs?ask=1').catch(() => null);
+  if (id !== askSeq || !isCurrentMount(token) || !inCloud(homeCache)) return;
+  if (b !== syncDone) return retried ? undefined : askCloud(token, true);
+  if (!j || j.ok !== true || (j.same === true && !asked.unknown)) return;   // Home has that number already
+  asked = { at: j.same === true ? -1 : Date.now(), row: j.row || null, unknown: j.waiting === 'unknown' };
+  homeCache = withAsked(homeCache, 0);
+  paintBadge(homeCache); paint(token);
+}
+const withAsked = (data, began) => HM.keepKnown({ ...data, ...(asked.at >= began ? { taskNeeds: [asked.row, ...data.taskNeeds.filter((r) => r.key !== 'cloud:waits')].filter(Boolean) } : {}),
+  missing: data.missing.filter((part) => part !== 'cloud').concat(asked.unknown && inCloud(data) ? ['cloud'] : []) }, data);
+
 function refresh(token, o) {
-  return readHome(o).then((data0) => {
+  const began = Date.now();
+  return readHome(o).then((d) => withAsked(d, began)).then((data0) => {
     const data = withNewestSync(data0);
     homeCache = data;
     paintBadge(data);
@@ -580,6 +605,11 @@ function onAct(token, el) {
     case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',
       // v4.19.0: what a Team project's row names: the offered role of planning, or the change that is held back.
       plan: el.hasAttribute('data-hm-plan'), held: el.getAttribute('data-hm-held') || '' }); navigate('memory'); return;
+    case 'look': import('./home/look.js').then((m) => m.openLook(token, el.id)).catch((err) => console.error('[next] Look could not be opened', err)); return;
+    case 'last': goFromWork('last', { domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project'), stream: el.getAttribute('data-hm-stream') || '', machine: el.getAttribute('data-hm-machine') || '', at: el.getAttribute('data-hm-at') || '' }); return;
+    case 'plan':
+      fetch('/api/needs/seen', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: el.getAttribute('data-hm-target') }) }).catch(() => {});
+      openProject({ domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project') }); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'backup': navigate('sync'); return;
     // A model in use: its line in Settings has the notice and its press. A price that rises is said once.
@@ -607,7 +637,7 @@ function onAct(token, el) {
     // Carry on: the conversation itself, and the domain's Add tab with what was added.
     case 'conversation': requestChatScope(el.getAttribute('data-hm-target') || '', { conversation: el.getAttribute('data-hm-id') || '' }); navigate('chat'); return;
     case 'added': requestDomain(el.getAttribute('data-hm-target') || ''); requestDomainFold(ADD_SOURCES_FOLD); navigate('domains'); return;
-    case 'retry': if (!setupLeftNow().known) refreshSetup().catch(() => {}); refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
+    case 'retry': if (!setupLeftNow().known) refreshSetup().catch(() => {}); refresh(token).then(() => askCloud(token)).catch((err) => reportAsyncMountFailure(token, err)); return;
     default: return;
   }
 }
@@ -629,7 +659,7 @@ registerView('home', {
     // v4.17.1 (item 5): nor before boot's model-update banner is decided (it sits above the view).
     if (!homeCache && empty) setTimeout(() => { retirementChecked(1500).then(() => { if (!painted && isCurrentMount(token)) paint(token); }); }, HOME_WAIT_MS);
     else paint(token);
-    refresh(token).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
+    refresh(token).then(() => askCloud(token)).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     startPresenceTick(token);
     return () => { painted = false; leaveWork(); closeAllListboxes(); stopPresenceTick(); stopBg(); };
   },

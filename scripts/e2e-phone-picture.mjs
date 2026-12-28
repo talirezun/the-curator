@@ -50,6 +50,7 @@ function stub() {
     if (p === '/api/cloud/status') return J({ ok: true, setUp: X.setUp, before: { backup: true, onGitHub: true, backedUp: true }, readToken: true, domainsHere: ['early-computing'], domains: ['early-computing'], adminHere: true, address, tokenLink: '', tokenKept: X.kept || null, updateAvailable: X.older === true, worker: 'curator-a1b2c3', deployedVersion: '5', deployedAt: '2026-12-20T09:42:00Z', running: X.running ? { kind: X.kind || 'deploy', steps: X.running } : null, last: null });
     if (p === '/api/cloud/check') { X.checks = (X.checks || 0) + 1; return J({ ok: true, version: '5', ...(X.server || {}), asOf: new Date().toISOString(), lastAskedAt: X.asked, codeActive: X.codeActive !== false, apps: X.apps }); }
     if (p === '/api/cloud/deploy') { X.posts++; const out = await new Promise((r) => { X.hold = r; }); X.running = null; if (out.address) X.setUp = true; return J(out, out.ok ? 200 : 422); }
+    if (p === '/api/cloud/saves') return J({ ok: true, waiting: 0, recording: { claude: false, chatgpt: false } });
     if (p === '/api/cloud/forget-token') { X.kept = null; return J({ ok: true }); }
     if (p === '/api/cloud/update') { X.posts++; const out = await new Promise((r) => { X.hold = r; }); X.running = null; return J(out); }
     if (p === '/api/cloud/pairing-code') return J({ ok: true, code: '48217730', expiresAt: new Date(Date.now() + 6e5).toISOString() });

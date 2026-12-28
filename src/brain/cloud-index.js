@@ -45,7 +45,9 @@
  *                              the Worker's footer words, made here so it
  *                              needs no Intl), source? ({ commit,
  *                              computer }: the backup it was built from),
- *                              list_domains (the answer), domains: [{ slug,
+ *                              list_domains (the answer), from_apps? ([slug]:
+ *                              the brains started from Claude or ChatGPT, whose
+ *                              answers the server labels), domains: [{ slug,
  *                              nodes, ids, pages, types, tags, shards, chunks,
  *                              wikiHash, index: { "<view>-<type|all>":
  *                              { of, zero } } }], projects: [{ domain, project,
@@ -136,6 +138,7 @@ import { listAllProjects, listWorkingScopes, curatorVersion } from './working-st
 import { getDomainsDir } from './config.js';
 import { asOfWords, AS_OF_WORDS_RE } from '../../cloud/worker/util.js';
 import { parseReadonlyFlag } from './files.js';
+import { cloudMark } from './cloud-brain.js';
 import {
   CLOUD_INDEX_FORMAT, IDS_PER_FILE, nameKey, termShard, nameShard, chunkOf, paths, scopeKey, stateKey, figureKeys,
 } from './cloud-index-read.js';
@@ -441,15 +444,25 @@ function newestTime(values, keys = ['lastWriteAt', 'writtenAt', 'updatedAt', 'br
   return best;
 }
 
-async function contextPages(args) {
-  const first = await getProjectContextHandler({ ...args, include: 'index' }, null);
+async function contextPages(args, phone) {
+  const internal = phone ? { phone } : {};
+  const first = await getProjectContextHandler({ ...args, include: 'index' }, null, internal);
   const pages = [first];
   const of = first && first.foundations && first.foundations.continuation ? first.foundations.continuation.of : 1;
-  for (let page = 2; page <= of; page++) pages.push(await getProjectContextHandler({ ...args, include: 'index', page }, null));
+  for (let page = 2; page <= of; page++) pages.push(await getProjectContextHandler({ ...args, include: 'index', page }, null, internal));
   return pages;
 }
 
+function phoneState(ans, ticked) {
+  if (!ans || typeof ans !== 'object') return ans;
+  const r = ans.foundations && ans.foundations.repo;
+  if (r && r.root) ans.foundations = { ...ans.foundations, repo: { ...r, root: null } };
+  if (Array.isArray(ans.knowledgeDomains)) ans.knowledgeDomains = ans.knowledgeDomains.filter((d) => ticked.has(d));
+  return ans;
+}
+
 async function buildProjects(ticked, problems) {
+  const phone = { brains: ticked };
   const all = await listAllProjects();
   const rows = (all.projects || []).filter((r) => ticked.has(r.domain));
   const items = [];
@@ -458,14 +471,14 @@ async function buildProjects(ticked, problems) {
     try {
       const idx = await listWorkingScopes(r.domain, { project: r.project });
       const scopes = [...new Set((idx && idx.ok && idx.scopes ? idx.scopes : []).map((s) => s.scope))].sort(byCodeUnits);
-      const context = { latest: await contextPages(base) };
+      const context = { latest: await contextPages(base, phone) };
       const state = {
-        [stateKey(undefined)]: await getWorkingStateHandler(base, null),
-        [stateKey('latest')]: await getWorkingStateHandler({ ...base, scope: 'latest' }, null),
+        [stateKey(undefined)]: phoneState(await getWorkingStateHandler(base, null), ticked),
+        [stateKey('latest')]: phoneState(await getWorkingStateHandler({ ...base, scope: 'latest' }, null), ticked),
       };
       for (const scope of scopes) {
-        context[scopeKey(scope)] = await contextPages({ ...base, scope });
-        state[stateKey(scope)] = await getWorkingStateHandler({ ...base, scope }, null);
+        context[scopeKey(scope)] = await contextPages({ ...base, scope }, phone);
+        state[stateKey(scope)] = phoneState(await getWorkingStateHandler({ ...base, scope }, null), ticked);
       }
       items.push({ domain: r.domain, project: r.project, scopes, context, state });
     } catch (err) {
@@ -478,7 +491,7 @@ async function buildProjects(ticked, problems) {
   const perDomain = [];
   for (const d of [...ticked].sort(byCodeUnits)) perDomain.push([d, await listProjectsHandler({ domain: d }, gatedListStorage(ticked))]);
   let everyDomain = await listProjectsHandler({}, null);
-  const foreign = (everyDomain.projects || []).some((p) => !ticked.has(p.domain)) || !!everyDomain.layout_warning;
+  const foreign = (all.projects || []).some((p) => !ticked.has(p.domain)) || (everyDomain.projects || []).some((p) => !ticked.has(p.domain)) || !!everyDomain.layout_warning || !!everyDomain.unlistedEntries;
   if (foreign) everyDomain = restrictProjectList(everyDomain, ticked, all);
   return { items, list: { all: everyDomain, domains: sortedObject(perDomain) } };
 }
@@ -530,11 +543,14 @@ function previousIds(prevFiles, d, was) {
  * @param {string[]} [o.timeZones] zones (besides UTC) whose "as of backup" words
  *                               the manifest carries (`asOfWords`): the Worker
  *                               then needs no Intl, ~9 ms of CPU in a fresh isolate
+ * @param {object} [o.cloud]     what this computer tells the server about its saves (cloud-manifest.js
+ *                               cloudPart), written into the manifest as it is; without it the manifest is
+ *                               byte for byte what it was before v4.25.0
  * @param {(n: number, of: number) => void} [o.onDomain] told after each domain: n of all are done
  * @returns {Promise<{files: Map<string,string>, manifest: object, leftOut: object[],
  *   problems: object[], reused: string[]}>}
  */
-export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [], onDomain = null } = {}) {
+export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [], cloud = null, onDomain = null } = {}) {
   const root = getDomainsDir();
   const base = createStorageAdapter({ domainsPath: root });
   if (path.resolve(base.getBase()) !== path.resolve(root)) {
@@ -543,10 +559,15 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
   const version = curatorVersion();
   const leftOut = [];
   const ticked = [];
+  const fromApps = [];
   for (const d of [...new Set(domains)].sort(byCodeUnits)) {
     const why = await leftOutReason(root, d);
     if (why) leftOut.push({ domain: String(d), reason: why });
-    else ticked.push(d);
+    else {
+      ticked.push(d);
+      // Not caught: a mark that cannot be read now would be a brain of agents published as the owner's.
+      if (cloudMark(await readFile(path.join(root, d, 'CLAUDE.md'), 'utf8')).marked) fromApps.push(d);
+    }
   }
   const storage = cloudStorage(base, ticked);
   const prevFiles = previous && previous.files instanceof Map ? previous.files : null;
@@ -613,9 +634,11 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
     ...(source && typeof source.commit === 'string'
       ? { source: { commit: source.commit, computer: typeof source.computer === 'string' ? source.computer : null } } : {}),
     list_domains: { count: ticked.length, domains: [...ticked] },
+    ...(fromApps.length ? { from_apps: fromApps } : {}),
     domains: doms,
     projects: items.map((i) => ({ domain: i.domain, project: i.project, scopes: i.scopes, ...newer(i) })),
     limits: { chunkTargetBytes: CHUNK_TARGET_BYTES, shardTargetBytes: SHARD_TARGET_BYTES },
+    ...(cloud ? { cloud } : {}),
   };
   files.set(paths.manifest(), JSON.stringify(manifest));
   const sorted = new Map([...files].sort((a, b) => byCodeUnits(a[0], b[0])));

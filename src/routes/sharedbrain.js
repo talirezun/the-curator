@@ -65,7 +65,7 @@ import {
   connectionClash,
 } from '../brain/sharedbrain-config.js';
 
-import { pushDomain, pullCollective, computePendingBreakdown, listMembers } from '../brain/sharedbrain.js';
+import { pushDomain, whyBrainStays, pullCollective, computePendingBreakdown, listMembers } from '../brain/sharedbrain.js';
 import { runLocalSynthesis }          from '../brain/sharedbrain-synthesis.js';
 import { estimateSharedBrain, SB_ESTIMATE_MAX_PAGES } from '../brain/sharedbrain-estimate.js';
 import { revokeContributor, hashAdminToken } from '../brain/sharedbrain-revoke.js';
@@ -485,13 +485,19 @@ router.get('/estimate', gate, (req, res) => {
   }
 });
 
-router.post('/save', gate, (req, res) => {
+router.post('/save', gate, async (req, res) => {
   try {
     const conn = req.body && req.body.connection;
     if (!conn || typeof conn !== 'object') {
       return res.status(400).json({ error: 'connection object is required in body' });
     }
 
+    // The only wait stands BEFORE the stored connection is read: between that reading and the write below, another
+    // save could slip in, and the admin-code rules would be judged on a record that is no longer the one there.
+    for (const d of Array.isArray(conn.local_domains) ? conn.local_domains.filter(isSlug) : []) {
+      const stays = await whyBrainStays(d);
+      if (stays) return res.status(400).json({ error: stays, code: 'cloud-brain-stays' });
+    }
     // ── An UPDATE keeps who this connection is (v4.1.2, audit B3) ─────────
     //
     // /save with an existing id used to replace the record unchecked, which

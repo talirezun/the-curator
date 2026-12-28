@@ -145,7 +145,8 @@ function heardRows({ reading, working, words, age, header, row }) {
     const w = hit && working.find((x) => x.project && (hit.kind === 'person' ? x.person === hit.name : x.who === 'computer' && x.where === hit.name));
     return w ? { view: 'projects', domain: w.project.domain, project: w.project.project } : HOME;
   };
-  const newest = computers[0];
+  const phone = computers.find((x) => x.cloud), newest = computers.find((x) => !x.cloud);
+  if (phone) row('heard', 'wait', W.laneOffTitle(phone.name), phone.words, placeOf(phone));
   if (newest) {
     if (conn.state === 'ok' && reading.inStep === true) {
       row('heard', 'done', W.connection, W.connectionDetail(age(conn.checkedAt), newest.age ? newest.name : null, newest.age), placeOf(newest));

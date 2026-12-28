@@ -396,6 +396,9 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   ok(!/\bmem-[a-z]/.test(page.replace(/'mem-ws-active'|mem-setup-tool-/g, '')), 'page.js draws no mem-* class (the old page\'s)');
   const css = readFileSync(join(dir, 'projects.css'), 'utf8');
   ok(!/(^|[\s,}])\.(?:kit|mem)-/m.test(css), 'projects.css restyles no kit- or mem- class');
+  // v4.25.0: the page stopped at 900 px of its own (v4.23.0 to v4.24.1). The shell's column is the one rule; e2e-all-projects.mjs measures it.
+  const pageWidths = files.filter((f) => f.endsWith('.css')).flatMap((f) => [...readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]).filter((m) => /\.prj-(page|stack)\s*(,|$)/.test(m[1].trim()) && /(^|[;\s])(max-)?(width|inline-size)\s*:/.test(m[2]));
+  ok(!pageWidths.length, "a project's page has no width of its own: the shell's column is the one rule", pageWidths.map((m) => m[0].trim()));
   // The rendered page, both modes: every class is kit / prj / button / listbox / known shared.
   // The harness drawer's "Every step, in full" fold is today's setup reader,
   // reused as an EMBEDDED FLOW (its own suite: test-next-setup-step); it is

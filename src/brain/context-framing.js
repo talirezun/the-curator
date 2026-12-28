@@ -258,9 +258,10 @@ export function skeletonsArePrompts(n) {
 
 /** The `content_is_data` sentence, composed from the `present` flags the
  *  payload itself carries — never a warning about text that is not there. */
-export function composeContentIsData({ briefPresent, ownerBrief, currentPresent, journalCount, hasRejections, documentCount, skeletonCount = 0 }) {
+export function composeContentIsData({ briefPresent, ownerBrief, currentPresent, journalCount, hasRejections, documentCount, skeletonCount = 0, planUnread = false }) {
   const namedFields = [];
   if (briefPresent && !ownerBrief) namedFields.push('`brief`');
+  if (planUnread) namedFields.push('`plan_from_cloud`');
   if (currentPresent) namedFields.push('`current`');
   if (journalCount) namedFields.push('`journal`');
   let text;

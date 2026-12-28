@@ -825,6 +825,8 @@ export function getHealthSummaryPath() {
 export function getNeedsSnoozePath() {
   return userDataPath('needs-snooze.json');
 }
+/** What this person has seen of Claude & ChatGPT's saves on this computer (cloud-home.js). Never synced; lost, it shows once more. */
+export function getCloudSeenPath() { return userDataPath('cloud-seen.json'); }
 
 /**
  * v4.17.1: the team projects this computer's person settled with "Leave it as
@@ -1090,6 +1092,45 @@ export function getCloudRemoveLeftPath() {
 export function cloudSettingsDir(domainsDir) {
   if (typeof domainsDir !== 'string' || !domainsDir) return null;
   return path.join(domainsDir, '.curator', 'cloud');
+}
+
+// ── The cloud records (v4.25.0): saves made through the person's own server ────
+//
+// One place for the names, used by several files that never call each other. A brain's part of a name is its id
+// (8 hex) or the domain's name; `b-` stands before it, so no file is ever called like a Windows device (con.…).
+const CLOUD_BRAIN_KEY_RE = /^[a-z0-9][a-z0-9_-]{0,199}$/i;
+
+/** What this computer took from the server and GitHub does not hold yet: whole texts. 0600, OUTSIDE `domains/`, never synced. */
+export function getCloudUnsentDir() {
+  return userDataPath('cloud-unsent');
+}
+
+/** `<domains>/.curator/cloud-saves`, synced with Backup: which saves became what. Null without a domains folder. */
+export function cloudSavesDir(domainsDir) {
+  if (typeof domainsDir !== 'string' || !domainsDir) return null;
+  return path.join(domainsDir, '.curator', 'cloud-saves');
+}
+
+/** This computer's own ledger, `<install-id>.jsonl` (one writer per FILE), or null when the id is not an install id. */
+export function cloudLedgerPath(domainsDir, installId) {
+  const dir = cloudSavesDir(domainsDir);
+  if (!dir || typeof installId !== 'string' || !COMPUTER_ID_RE.test(installId)) return null;
+  return path.join(dir, installId + '.jsonl');
+}
+
+/**
+ * The lines the app left out of one brain on one computer: `kept/b-<brain>.<install-id>.jsonl`, or null.
+ * The gate (cloud/worker/gate.js) calls a brain from home `home:<name>`: without taking that off there is no file, and
+ * the left-out lines stand nowhere. Exactly one, from the front, and the check comes AFTER it: the rest becomes part
+ * of a path, and `home:../x` or `home:home:a` must fail as they would without it.
+ */
+export function cloudKeptPath(domainsDir, brain, installId) {
+  const dir = cloudSavesDir(domainsDir);
+  if (!dir || typeof brain !== 'string') return null;
+  const key = brain.startsWith('home:') ? brain.slice('home:'.length) : brain;
+  if (!CLOUD_BRAIN_KEY_RE.test(key)) return null;
+  if (typeof installId !== 'string' || !COMPUTER_ID_RE.test(installId)) return null;
+  return path.join(dir, 'kept', `b-${key}.${installId}.jsonl`);
 }
 
 export function getCredentialFiles() {

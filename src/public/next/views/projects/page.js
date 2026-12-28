@@ -117,11 +117,11 @@ export const tasksHtml = (m) => (m.tasks && m.tasks.on === true ? tasksPanel(m.t
 /** The page at the present moment. */
 function nowHtml(m) {
   const red = Array.isArray(m.red) ? m.red : [];
+  const tasks = m.tasks && m.tasks.on === true ? m.tasks : null;
+  const rHtml = m.rail && !m.rail.away ? railHtml(m.rail, red.length > 0 || !!tasks) : '', tHtml = tasksHtml(m);
   const out = [errorHtml(m), notices(m.notices)];
-  out.push(needsSections(red, needsOf(m), m.tasks && m.tasks.on === true ? m.tasks : null));
-  out.push(flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet), m.waysHtml || '');
-  if (m.rail) out.push(railHtml(m.rail, red.length > 0 || !!(m.tasks && m.tasks.on === true)));
-  out.push(tasksHtml(m));
+  out.push(needsSections(red, needsOf(m), tasks, { hasPrimary: primaryCount(rHtml + tHtml) > 0 }));
+  out.push(flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet), m.waysHtml || '', rHtml, tHtml);
   if (!m.rail) out.push(lastHandoffHtml(m.last), keepingHtml(m.keeping));
   out.push(flow(m.deleteHtml, 'deleteHtml'));
   out.push('<section class="prj-know" aria-label="' + esc(KNOW_AT_START) + '">' + eyebrow(KNOW_AT_START, { id: 'prj-know-h' }) + notices(m.knowNotices)
@@ -134,7 +134,7 @@ function nowHtml(m) {
 /** A need whose fix is the pending step's own press is said, and opens that harness instead; one with no harness IS that step. */
 export function needsOf(m) {
   const needs = Array.isArray(m.needs) ? m.needs : [];
-  if (!m.rail) return needs;
+  if (!m.rail || m.rail.away) return needs;
   const keys = new Set((m.rail.actions || []).map((a) => fixKey(a)).filter(Boolean));
   return needs.map((n) => {
     if (!(n && n.fix && keys.has(fixKey(n.fix)))) return n;
@@ -143,10 +143,12 @@ export function needsOf(m) {
 }
 
 /** An agent can't work, then Needs you: the tasks' own needs first, then the project's. A list that cannot be drawn says its words instead. */
-export function needsSections(red, needs, tasks) {
+export function needsSections(red, needs, tasks, o) {
   try {
+    const lead = red.length === 0 && !(o && o.hasPrimary);
+    const tNeeds = tasks ? taskNeedSpecs(tasks, lead) : [];
     return needsHome({ label: CANT_WORK_LABEL, tone: 'error', items: needSpecs(red, true) })
-      + needsHome({ label: NEEDS_HOME_LABEL, items: (tasks ? taskNeedSpecs(tasks, red.length === 0) : []).concat(needSpecs(needs)) });
+      + needsHome({ label: NEEDS_HOME_LABEL, items: tNeeds.concat(needSpecs(needs, lead && !tNeeds.length && !!(needs[0] && needs[0].id === 'cloud-plan'))) });
   } catch (e) {
     return notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: red.concat(needs).map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') });
   }
@@ -326,11 +328,11 @@ export function olderDrawerBody(m) {
 
 /** One cell: a marker shape + ONE word, then a quiet "open now" / "used …"
  *  or the neutral "in use now". */
-function gridCell(c, rowId, colId, colName, about) {
+function gridCell(c, rowId, colId, colName, about, colCloud) {
   const k = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting'].includes(c.kind) ? c.kind : 'off';
   return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + (c.waiting ? ' data-waiting="1"' : '') + '>'
     // Audit m6: at phone width the column headers are gone, so each cell names its computer.
-    + (colName ? '<span class="prj-grid-cn">' + icon('computer', { size: 12 }) + esc(colName) + '</span>' : '')
+    + (colName ? '<span class="prj-grid-cn">' + icon(colCloud ? 'phone' : 'computer', { size: 12 }) + esc(colName) + '</span>' : '')
     // v4.19.1 (F47): a word with a fix in Setup is its own door, at that fix.
     + '<span class="prj-grid-main">' + stateDoor(markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>', c.door || null, { word: c.text, about, id: 'prj-grid-door-' + rowId })
     + (c.later ? infoTip({ id: 'prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.set-up-later' }) : '')
@@ -348,14 +350,14 @@ export function harnessGridHtml(g, use = null) {
   const cols = g.computers || [];
   // Another computer: The Curator's mark, and WHEN its facts came in (model.js otherAsOf), the words Home says too.
   const head = '<div class="prj-grid-tr prj-grid-head" role="row"><span role="columnheader" class="prj-grid-rh"><span class="visually-hidden">Agent harness</span></span>'
-    + cols.map((c) => '<span role="columnheader" class="prj-grid-col" data-col="' + esc(c.id) + '">' + icon('computer', { size: 14 })
+    + cols.map((c) => '<span role="columnheader" class="prj-grid-col" data-col="' + esc(c.id) + '">' + icon(c.cloud ? 'phone' : 'computer', { size: 14 })
       + '<strong class="prj-grid-col-name" title="' + esc(c.name) + '">' + esc(c.name) + '</strong>'
       + (c.asOf && c.sub ? routeMarkHtml({ route: 'curator', words: { simple: c.sub, pro: c.sub } }) : c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
   const rows = g.rows.map((r) => '<div class="prj-grid-tr' + (r.later ? ' is-later' : '') + '" role="row" data-harness="' + esc(r.id) + '">'
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
     + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'
     + (r.sub ? '<span class="prj-grid-rsub">' + esc(r.sub) + '</span>' : '') + '</span>' + agentMenuHtml(use, r) + '</span>'
-    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name, r.name)).join('') + '</div>').join('');
+    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name, r.name, c.cloud)).join('') + '</div>').join('');
   // The legend names the states the grid draws — never an amber key on a
   // grid where nothing needs you (amber is needs-you only).
   const kinds = new Set(g.rows.flatMap((r) => cols.map((c) => (r.cells && r.cells[c.id] && r.cells[c.id].kind) || 'off')));
@@ -365,7 +367,7 @@ export function harnessGridHtml(g, use = null) {
     + (kinds.has('waiting') ? '<span class="prj-grid-key" data-state="waiting">' + markerShape('waiting', 12) + 'a newer handoff waits on GitHub</span>' : '')
     + (kinds.has('unknown') ? '<span class="prj-grid-key" data-state="unknown">' + markerShape('unknown', 12) + 'connected, its setup can’t be checked here</span>' : '')
     + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'ready to start, or not in use</span>'
-    + (cols.length > 1 ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
+    + (cols.some((c) => !c.here && !c.cloud) ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
     + '</div>';
   // N-6: the Claude app's Code tab is a row; Claude Code's own row is shown
   // only when its setup is found or it was used here — else one quiet line.

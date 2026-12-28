@@ -218,13 +218,13 @@ import { saveNames, saveNamesFrom } from '../brain/save-names.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import { sameSiteOnly } from './setup-connect.js';
-import { getKeepHandoffs } from '../brain/config.js';
+import { getDomainsDir, getKeepHandoffs } from '../brain/config.js';
 import { execFile } from 'node:child_process';
 import { HANDOFFS_DIRNAME, parseDayName } from '../brain/handoff-format.js';
 import { keepingFacts } from '../brain/handoff-keeping.js';
 import path from 'path';
-import { statSync, readFileSync } from 'node:fs';
-import { getTrashDir } from '../brain/paths.js';
+import { existsSync, statSync, readFileSync } from 'node:fs';
+import { cloudSavesDir, getTrashDir } from '../brain/paths.js';
 import { forgetSetupReading } from '../brain/setup-readings.js';
 import {
   readUsageLinesUnion, summariseSessions, MAX_LINE_BYTES, MAX_LINE_BYTES_LABEL,
@@ -4893,8 +4893,8 @@ async function handleDetail(req, res, domain, project, deprecated) {
 
     // v4.11.2 (gate F5): the domain's display name, so a page names the
     // domain the way the rest of the app does, never by its folder slug.
-    let domainName = domain;
-    try { domainName = extractDomainDisplayName(await readSchema(domain), domain) || domain; } catch { /* the slug */ }
+    let domainName = domain, schema = '';
+    try { schema = await readSchema(domain); domainName = extractDomainDisplayName(schema, domain) || domain; } catch { /* the slug */ }
 
 
     // ONE NAME, TWO QUANTITIES — resolved by adding an unambiguous one
@@ -4981,6 +4981,9 @@ async function handleDetail(req, res, domain, project, deprecated) {
       }
     }
 
+    // Loaded only where a plan of Claude or ChatGPT can be. A file of the app that cannot be loaded is an error, not "no plan".
+    const mayHavePlan = !readonly && project === domain && (state?.plan_from_cloud?.text || existsSync(cloudSavesDir(getDomainsDir())));
+    const cloudPlan = mayHavePlan ? await (await import('../brain/cloud-home.js')).planHere(domain, state, schema).catch(() => null) : null;
     res.json({
       ...withCounts,
       domain,
@@ -4990,6 +4993,7 @@ async function handleDetail(req, res, domain, project, deprecated) {
       ...(wantOpen ? { open } : {}),
       foundations,
       stateBudgetBytes,
+      ...(cloudPlan ? { cloudPlan } : {}),
       ...(deprecated ? deprecationNote(domain, project) : {}),
     });
   } catch (err) {

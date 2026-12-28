@@ -131,20 +131,20 @@ export function asPanel(html, tab, active, first) {
  * carries one (brainChipState). A mirror's line says where it comes FROM.
  */
 export function goesToLine(g) {
-  if (!g || !Array.isArray(g.items) || !g.items.length) return '';
-  const items = g.items.map((it) => {
-    if (it.kind === 'projects') {
-      return '<button type="button" class="dmp-goes-link" data-dm-goes="projects">' + icon('agents', { size: 14 })
-        + '<span>' + esc(it.word) + '</span><span class="dmp-goes-chev" aria-hidden="true">›</span></button>';
-    }
+  if (!g || (!(Array.isArray(g.items) && g.items.length) && !g.cloud)) return '';
+  const goesBtn = (attrs, inner) => '<button type="button" class="dmp-goes-link"' + attrs + '>' + inner + '<span class="dmp-goes-chev" aria-hidden="true">›</span></button>';
+  const items = (Array.isArray(g.items) ? g.items : []).map((it) => {
+    if (it.kind === 'projects') return goesBtn(' data-dm-goes="projects"', icon('agents', { size: 14 }) + '<span>' + esc(it.word) + '</span>');
     const st = brainChipState(it);
-    return '<button type="button" class="dmp-goes-link" data-dm-goes="shared"' + (it.id ? ' data-dm-brain="' + esc(it.id) + '"' : '')
-      + (Number.isInteger(it.pending) && it.pending > 0 ? ' data-dm-pending="' + it.pending + '"' : '') + '>'
-      + icon('team', { size: 14 }) + '<span>' + esc(it.name) + '</span>'
-      + (st ? '<span class="dmp-goes-state" data-state="needs-you">' + markerShape('needs-you', 10) + '<span>' + esc(st.word) + '</span></span>' : '')
-      + '<span class="dmp-goes-chev" aria-hidden="true">›</span></button>';
+    return goesBtn(' data-dm-goes="shared"' + (it.id ? ' data-dm-brain="' + esc(it.id) + '"' : '')
+      + (Number.isInteger(it.pending) && it.pending > 0 ? ' data-dm-pending="' + it.pending + '"' : ''),
+      icon('team', { size: 14 }) + '<span>' + esc(it.name) + '</span>'
+      + (st ? '<span class="dmp-goes-state" data-state="needs-you">' + markerShape('needs-you', 10) + '<span>' + esc(st.word) + '</span></span>' : ''));
   }).join('');
-  return '<div class="dmp-goes" role="group" aria-label="' + esc(g.label) + '"><span class="dmp-goes-label" aria-hidden="true">' + esc(g.label) + '</span>' + items + '</div>';
+  const c = g.cloud, reads = c ? (c.reads === true ? ' · they can read it' : c.reads === false ? ' · they cannot read it' : '') : '';
+  const cloud = c ? '<span class="dmp-goes-label' + (items ? ' dmp-goes-sep' : '') + '" aria-hidden="true">Started from</span>'
+    + goesBtn(' data-setup-door="' + esc(JSON.stringify({ section: 'connect', item: 'phone', flow: 'phone' })) + '"', icon('phone', { size: 14 }) + '<span>' + esc(c.name) + reads + '</span>') : '';
+  return '<div class="dmp-goes" role="group" aria-label="' + esc(g.label) + '">' + (items ? '<span class="dmp-goes-label" aria-hidden="true">' + esc(g.label) + '</span>' + items : '') + cloud + '</div>';
 }
 
 /**

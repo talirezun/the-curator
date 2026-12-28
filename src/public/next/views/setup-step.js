@@ -55,8 +55,8 @@ import { freshnessTier } from '../shared/age.js';
 // (import-free, DOM-free — the suite still imports this module in Node).
 import { listRowBodyHtml } from '../shared/model-row.js';
 import { machineWord as thisMachine, browserPlatform } from '../shared/platform.js';
-import { READY_WORDS, SKILLS_WORDS, SKILLS_PART, SKILLS_PART_WORDS } from '../shared/words.js';
-import { shortMachineNames } from '../shared/machine-name.js';
+import { READY_WORDS, SKILLS_WORDS, SKILLS_PART, SKILLS_PART_WORDS, PHONE_AND_WEB, whereWords } from '../shared/words.js';
+import { shortMachineNames, isCloudMachine } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
 // v4.6.0 (P5-D12), one version since v4.23.0: a server-written to-fix line says
@@ -193,7 +193,7 @@ export function physicalOf(data) {
         // v4.12.1 (Q3): the server's friendly name for this computer (setup-check
         // groupComputers → shared/machine-name.js computerNames: a computer
         // file's name, a tidied model name, else "Another computer").
-        x.serverName = isStr(g.name) ? g.name : null;
+        x.serverName = isStr(g.name) ? g.name : null; if (g.cloud === true) x.cloud = true;
         return x;
       })
       .sort((a, b) => (b.thisComputer - a.thisComputer) || ((Date.parse(b.at) || 0) - (Date.parse(a.at) || 0)));
@@ -257,7 +257,7 @@ function machineName(id, data) {
 
 /** How many physical computers, and how many installs among them. Pure. */
 export function computerCounts(data) {
-  const groups = physicalOf(data);
+  const groups = physicalOf(data).filter((g) => !g.cloud && !isCloudMachine(g.id));
   const installs = groups.reduce((n, g) => n + g.installs.length, 0);
   return { computers: groups.length, installs };
 }
@@ -1645,7 +1645,7 @@ export function guideStepReason(step, t, o = {}) {
   }
   const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
   const elsewhere = () => (sv && !sv.thisMachine && o.data
-    ? ' — it last saved ' + (ageWordsFor(sv.at, Date.now(), null) || 'earlier') + ' on ' + (isStr(sv.machine) ? machineName(sv.machine, o.data) : 'another computer')
+    ? ' — it last saved ' + (ageWordsFor(sv.at, Date.now(), null) || 'earlier') + ' ' + whereWords(isStr(sv.machine) ? machineName(sv.machine, o.data) : 'another computer')
       // A save there under another name says the name (audit M4).
       + (isStr(sv.scope) && t && sv.scope !== t.id && wrongSave({ ...sv, tool: t.id }, o.data) ? ', under “' + sv.scope + '”' : '')
     : '');
@@ -2114,7 +2114,8 @@ export function toolGuideSteps(t, data) {
       html = '<p class="mem-setup-ev-p">' + escapeHtml('It read the project from this computer ') + ageSpan(t.readHereAt, null) + escapeHtml('. ' + READY_WORDS.noSaveHere) + '</p>';
     } else if (sv && !sv.thisMachine) {
       state = 'start';
-      html = p('It has saved this project from ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer') + '. ' + how);
+      const where = isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer';
+      html = p('It has saved this project ' + (where === PHONE_AND_WEB ? whereWords(where) : 'from ' + where) + '. ' + how);
     } else {
       state = 'start';
       html = p(how);

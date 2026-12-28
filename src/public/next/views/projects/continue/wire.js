@@ -8,6 +8,7 @@ import { drawerContent } from '../../../shared/drawer.js';
 import { copyPress } from '../../../shared/copy.js';
 import { currentSyncRun, onSyncRunChange, startSyncRun, lastSyncOutcome } from '../../../shared/sync-run.js';
 import { fmtAge } from '../../../shared/format.js';
+import { whereWords } from '../../../shared/words.js';
 import { continueWords, arrived } from './model.js';
 import { continueBody } from './page.js';
 
@@ -20,7 +21,7 @@ function lineOf(f) {
   if (!f) return '';
   if (!l) return f.lastUnread ? 'Its last handoff could not be read' : 'No handoff yet';
   const by = l.name || 'Another agent';
-  return 'The last handoff is ' + by + '’s, ' + (fmtAge(l.at, Date.now()) || 'at an unknown time') + (l.here ? '' : ', ' + (l.computer || 'another computer'));
+  return 'The last handoff is ' + by + '’s, ' + (fmtAge(l.at, Date.now()) || 'at an unknown time') + (l.here ? '' : ', ' + (whereWords(l.computer, true) || 'another computer'));
 }
 const live = (s) => S === s && isCurrentReader(s.epoch);
 

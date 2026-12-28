@@ -88,7 +88,7 @@ Start by taking turns. Turn planning on when you notice that you are the one who
 
 ### Let one agent plan (orchestrate)
 
-The agent that plans is called the **orchestrator**. It writes the tasks, gives each one to an agent and reviews the results. Planning is offered once two or more agents have saved on the project. An agent you set to [Not used in this project](user-guide.md#not-used-in-this-project) is not offered as a builder.
+The agent that plans is called the **orchestrator**. It writes the tasks, gives each one to an agent and reviews the results. Planning is offered once two or more agents have saved on the project, at least one of them on a computer. Claude and ChatGPT on your phone or the web can build but cannot plan (see [Orchestrate it](user-guide-phone.md#8-orchestrate-it-from-a-plan-to-work)). An agent you set to [Not used in this project](user-guide.md#not-used-in-this-project) is not offered as a builder.
 
 1. On the project's page press **Setup for this project**, then **Orchestrate this project**. You first see three pictures of your situation: several agents on **this computer**, on **several computers**, or in a **team**. Pick yours; only the steps it needs follow.
 2. **Who plans:** pick one agent. Press **Continue**.
@@ -269,7 +269,7 @@ On a Windows PC the steps are the same. The fast lane has not been run on Window
 
 With the fast lane on you still need **Back up now** for wiki pages, the brief and the foundations.
 
-**Away from both computers?** With **Claude & ChatGPT** (v4.21.0) you can ask Claude or ChatGPT on your phone *"Where did we leave the website project?"*: it reads the brief and the latest handoff as of your last backup. It only reads; the next save is made by an agent on a computer. Set it up once: [Claude & ChatGPT](user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt).
+**Away from both computers?** With **Claude & ChatGPT** (v4.21.0) you can ask Claude or ChatGPT on your phone *"Where did we leave the website project?"*: it reads the brief and the latest handoff as of your last backup. From v4.25.0, when you switch **May save** on for **Claude** or **ChatGPT**, that app can also leave a note there, and **Back up now** brings it home ([how](user-guide-phone.md#saving-from-your-phone)). Set it up once: [Claude & ChatGPT](user-guide.md#15c-your-brain-on-your-phone-claude--chatgpt).
 
 ### What can go wrong here
 

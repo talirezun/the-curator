@@ -81,9 +81,9 @@ async function readText(s, again) {
   s.texts.set(k, got);
   if (s.sel === k) paint(s);
 }
-function choose(s, r, { focus = true, open = false } = {}) {
+function choose(s, r, { focus = true, open = false, keepWhole = false } = {}) {
   if (!r) return;
-  s.sel = keyOf(r); s.row = r; s.whole = false; if (open) s.read = true;
+  s.sel = keyOf(r); s.row = r; if (!keepWhole) s.whole = false; if (open) s.read = true;
   paint(s);
   if (focus) focusRow(s);
   readText(s);
@@ -115,7 +115,7 @@ async function goDay(s, day, want, { focus = true, quiet = false } = {}) {
     }
     paint(s); readText(s); return;
   }
-  choose(s, pickRow(d.rows, want), { focus });
+  choose(s, pickRow(d.rows, want), { focus, keepWhole: !!(want && want.whole) });
   if (!d.rows.length) paint(s);
   if (s.again) { s.again = false; look(); }
 }
@@ -131,13 +131,13 @@ async function find(s) {
 
 /** Open it. `o`: { day, at, stream, machine } of the handoff to stand on, `back`: the press's id. */
 export function openDays(domain, project, o = {}) {
-  const s = { domain, project, back: o.back, token: currentMountToken(), data: null, error: null, sel: '', row: null, texts: new Map(), q: '', typed: '', found: null, whole: false, range: '30', read: !!o.at, seq: 0, epoch: 0 };
+  const s = { domain, project, back: o.back, token: currentMountToken(), data: null, error: null, sel: '', row: null, texts: new Map(), q: '', typed: '', found: null, whole: o.whole === true, range: '30', read: !!o.at, seq: 0, epoch: 0 };
   S = s;
   s.epoch = openReader({ slug: '', title: 'Handoffs of ' + project, bodyHtml: view(s), hideBacklinks: true, returnFocusTo: o.back, drawer: { headHtml: '', footHtml: '', brain: 'agents', view: 'day' } }, s.token);
   if (s.epoch === -1) { S = null; return Promise.resolve(); }
   bind();
   wireSegmented(host(), (id) => { if (!live(s)) return; s.range = id; paint(s); });
-  return goDay(s, o.day, o);
+  return goDay(s, o.day || (o.at ? localDay(o.at) : undefined), o);
 }
 
 function press(e) {

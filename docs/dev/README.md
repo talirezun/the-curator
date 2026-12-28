@@ -12,6 +12,7 @@ rebased by `../../`). Open a file by name when the task touches it.
 | [decisions-knowledge.md](decisions-knowledge.md) | the wiki write pipeline, Health, ingest, chat, compile, sync or Shared Brain |
 | [decisions-agents.md](decisions-agents.md) | anything in `mcp/`, the memory layer (`working-state.js`, `state/`), the CLI, hooks or the agent-instructions block |
 | [wiki-pipeline.md](wiki-pipeline.md) | `files.js` / `config.js` key functions, the ingest flow, or the LLM compliance workarounds; also the post-ingest checklist and Obsidian setup |
+| [cloud-records.md](cloud-records.md) | saving from the phone or web: the server's kept saves, Back up now bringing them home, Look, plans, Remove |
 | [cloud-index.md](cloud-index.md) | `src/brain/cloud-index.js` / `cloud-index-read.js`: the Claude & ChatGPT index, its format, limits and the fields that differ from the local tools |
 | [directory-map.md](directory-map.md) | — the full annotated map of the tree |
 | [operations.md](operations.md) | environment variables, config files, provider selection, default models, and every script's usage |

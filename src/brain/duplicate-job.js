@@ -467,6 +467,9 @@ export async function resumeCompareAll(domain) {
  * What it compared stays remembered; only the job's record says it is over.
  */
 export async function stopCompareAll(domain) {
+  // Before the read too: a run that has just started has no record yet, and without this line the answer would be that nothing
+  // is there to stop, while it is running. The same look after the read is for a resume that got in during it.
+  if (_run && _run.domain === domain) throw busyError(_run);
   const record = await readRecord(domain);
   const shown = record ? present(record, { live: false }) : null;
   if (!shown || shown.state !== 'paused') {

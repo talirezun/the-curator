@@ -322,6 +322,13 @@ const idsB2 = JSON.parse(remoteText('d/beta/slugs.json')).ids;
 ok(idsB.every((s, i) => idsB2[i] === s) && idsB2.length === idsB.length + 2 && idsB2.slice(-2).join() === 'beta-extra-2,beta-extra-3', 'beta keeps every page ID over two publishes and a cut chain; each new page takes the next one', JSON.stringify([idsB.length, idsB2.length, idsB.filter((x, i) => idsB2[i] !== x).slice(0, 3), idsB2.slice(-3)]));
 const alphaFiles = [...remoteTree().keys()].filter((p) => p.startsWith('d/alpha/')).length;
 ok(one.newBlobs > 0 && one.newBlobs <= one.files - alphaFiles, `only changed files are new blobs: none of alpha's ${alphaFiles} (${one.newBlobs} of ${one.files})`);
+{
+  // The copy as v4.24.1 made it: the same backup and the same brains, but without the line that says it holds only his own words.
+  const made = rgit(R.remote, ['cat-file', 'commit', 'curator-cloud']); const older = gitRun(['-C', R.remote, 'hash-object', '-t', 'commit', '-w', '--stdin'], { input: made.replace('Curator-Cloud-Holds: own\n', '') }).trim();
+  rgit(R.remote, ['update-ref', 'refs/heads/curator-cloud', older]); const again = await CP.publishCloudIndex({ domains: ['alpha', 'beta'] });
+  ok(made.includes('\nCurator-Cloud-Holds: own\n') && again.pushed === true && rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '1', 'AFTER THE UPDATE the copy of an older version is made again although nothing changed, and its older commits go', again);
+  ok((await CP.publishCloudIndex({ domains: ['alpha', 'beta'] })).why === 'unchanged', 'once: the next time nothing is sent');
+}
 
 // ── §3 never fails a backup ──────────────────────────────────────────────────
 
@@ -405,16 +412,52 @@ section('§4 a press with nothing new to back up sends an index that is behind (
   const fresh = await pushAll();
   ok(fresh.cloudIndex && fresh.cloudIndex.ok === true && CC.readPublished() && CC.readPublished().domains.join() === 'alpha,beta', '★ no index recorded from here (just set up): the press sends or confirms it, and records it', { ci: fresh.cloudIndex, rec: CC.readPublished() });
   ok(await CP.publishIfBehind() === null, 'then nothing is behind: publishIfBehind does nothing');
+  const { getCloudPublishedPath } = await import('../src/brain/paths.js');
+  for (const round of ['after the update', 'older app beside it again']) {
+    const made = rgit(R.remote, ['cat-file', 'commit', 'curator-cloud']);
+    const older = gitRun(['-C', R.remote, 'hash-object', '-t', 'commit', '-w', '--stdin'], { input: made.replace('Curator-Cloud-Holds: own\n', '') }).trim();
+    rgit(R.remote, ['update-ref', 'refs/heads/curator-cloud', older]);
+    const pubFile = getCloudPublishedPath();
+    const rec = JSON.parse(readFileSync(pubFile, 'utf8')); delete rec.own; writeFileSync(pubFile, JSON.stringify(rec) + '\n');
+    const remade = await pushAll();
+    ok(remade.cloudIndex && remade.cloudIndex.ok === true && remade.cloudIndex.pushed === true
+      && rgit(R.remote, ['cat-file', 'commit', 'curator-cloud']).includes('\nCurator-Cloud-Holds: own\n')
+      && rgit(R.remote, ['rev-list', '--count', 'curator-cloud']).trim() === '1' && CC.readPublished()?.own === true,
+      `★ Back up now (${round}) remakes an older copy without Curator-Cloud-Holds: own into 1 commit`, remade.cloudIndex);
+    const quiet2 = await pushAll();
+    ok(!quiet2.cloudIndex, `and the next press (${round}) sends nothing`, quiet2.cloudIndex);
+  }
   CP.__setCloudRecordForTest(undefined);
 }
 CP.__setCloudRecordForTest(() => { throw new Error('record unreadable'); });
 ok(await CP.publishIfBehind() === null, 'an unreadable record is "off": nothing runs');
 CP.__setCloudRecordForTest(undefined);
-// AUDIT421 M5: the real gate (cloud-config.js cloudPublishEnabled), not the seam: set up with no domain ticked is off.
+// AUDIT421 M5: the real gate (cloud-config.js cloudPublishEnabled), not the seam: set up with no domain ticked goes on, so that the last one's text leaves.
 CC.writeCloudSettings({ ...CC.readCloudSettings(), domains: [] });
-ok(CC.readCloudSettings().on === true && await CP.cloudPublishRecord() === null && await CP.publishIfBehind() === null, 'set up with no domain ticked: the real gate says off, nothing runs');
+ok(CC.readCloudSettings().on === true && JSON.stringify((await CP.cloudPublishRecord())?.domains) === '[]', 'set up with no domain ticked: the real gate says on, for the empty list');
 CC.writeCloudSettings({ ...CC.readCloudSettings(), domains: ['alpha'] });
 ok(JSON.stringify(await CP.cloudPublishRecord()) === JSON.stringify({ domains: ['alpha'], address: 'https://curator-abc123.demo.workers.dev/mcp' }), 'and on again with a domain: the record names the domains and the server address', await CP.cloudPublishRecord());
+{
+  // An older computer (v4.24.1) published the list for this commit and domains without `cloud`, while recording is on.
+  CC.noteCloudRecording({ claude: true, chatgpt: false });
+  const seeded = await pushAll();
+  ok(seeded.cloudIndex && seeded.cloudIndex.ok === true && !!JSON.parse(remoteText('manifest.json')).cloud, 'recording on: backup publishes a list with cloud', seeded.cloudIndex);
+  const oldMan = JSON.parse(remoteText('manifest.json'));
+  delete oldMan.cloud;
+  const wOld = fresh('old-pc');
+  writeTree(wOld, { 'manifest.json': JSON.stringify(oldMan) });
+  const gOld = (a) => gitRun(['--git-dir', path.join(wOld, '.git'), '--work-tree', wOld, ...a]);
+  gitRun(['init', '-q', wOld]); gOld(['add', '-A']); gOld(['-c', 'user.name=o', '-c', 'user.email=o@o', 'commit', '-q', '-m', 'old-pc']);
+  gOld(['push', '-q', '--force', R.url, 'HEAD:refs/heads/curator-cloud']);
+  ok(!JSON.parse(remoteText('manifest.json')).cloud, 'setup: remote manifest has same source and domains, without cloud');
+  CC.clearPublished();
+  const rebuilt = await pushAll();
+  const afterMan = JSON.parse(remoteText('manifest.json'));
+  ok(rebuilt.cloudIndex && rebuilt.cloudIndex.ok === true && rebuilt.cloudIndex.pushed === true && !!afterMan.cloud,
+    '★ list without cloud while recording is on: press publishes and adds cloud', [rebuilt.cloudIndex, !!afterMan.cloud]);
+  const stay = await CP.publishCloudIndex({ domains: ['alpha'] });
+  ok(stay.ok === true && stay.pushed === false && stay.why === 'unchanged', 'list with cloud, same source and domains: stays unchanged (no new push)', stay);
+}
 CC.writeCloudRemoved();
 ok(await CP.cloudPublishEnabled() === false && await CP.publishIfBehind() === null, 'Phone & web removed: publishing is off again');
 

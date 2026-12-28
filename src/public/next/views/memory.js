@@ -160,9 +160,9 @@ import {
 } from './projects/model.js';
 import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, saveDrawerModel, olderHandoffsModel, olderLine,
-  savesOf, saveWho, fullDate, savedNotedLine,
+  savesOf, saveWho, fullDate, savedNotedLine, cloudPlanModel,
 } from './projects/model.js';
-import { LATEST_HANDOFF, EARLIER_WORK } from '../shared/words.js';
+import { LATEST_HANDOFF, EARLIER_WORK, PHONE_AND_WEB, whereWords } from '../shared/words.js';
 import { openDayView, setDayPage } from './projects/day/door.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
 // view hands it the kit panel's slot and the shell's primitives; it owns its
@@ -171,7 +171,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // v4.18.0 (contract §6/§7): THE TASKS TAB — while orchestration is on, the
 // first tab (id `now`) reads "Tasks" and draws views/projects/tasks.js from
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
-import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt } from './projects/tasks.js';
+import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt, harnessHalf } from './projects/tasks.js';
 import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, refName, roleWords } from './projects/panel.js';
 import { taskWay, tookWords } from './projects/timeline.js';
 import { shortAt } from './projects/moments.js';
@@ -837,7 +837,7 @@ registerView('memory', {
     if (typeof window !== 'undefined') window.addEventListener('focus', wakeHandler);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeHandler);
     prjWaitsDue = true;
-    changedHandler = () => { if (isCurrentMount(mountToken)) { askWaits(mountToken); if (allPage) allPage.look(true); } };
+    changedHandler = () => { if (isCurrentMount(mountToken)) { askWaits(mountToken); if (allPage) allPage.look(true); if (state.projectRead && state.projectRead.cloudPlan) reloadActive(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); } };
     offPro = onProChange(() => { if (!isCurrentMount(mountToken)) return; if (allWanted && !isPro()) { closeAll(); const x = arrivalPick(null); if (x) selectProject(x.domain, x.project, mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); else render(mountToken); } else render(mountToken); });
     if (typeof document !== 'undefined') document.addEventListener(CHANGED, changedHandler);
     // v4.24.1: an agent was put away or brought back (the check and the tasks are read again), or could not be (it is said).
@@ -1493,7 +1493,7 @@ export function requestProject(domain, project, opts) {
   // v4.23.0: the tabs are gone; an address that names one lands where its content is.
   if (opts && (opts.tab === 'agents' || opts.tab === 'kit')) pendingNeedsFocus = { domain: d, project: p, panel: opts.tab };
   // v4.24.0: a line of the chosen day on Pro's Home: the last handoff, or all handoffs, at that day.
-  if (opts && (opts.panel === 'last' || opts.panel === 'saves')) pendingNeedsFocus = { domain: d, project: p, panel: opts.panel, day: typeof opts.day === 'string' ? opts.day : '' };
+  if (opts && (opts.panel === 'last' || opts.panel === 'saves')) pendingNeedsFocus = { domain: d, project: p, panel: opts.panel, day: typeof opts.day === 'string' ? opts.day : '', ...(opts.stream && opts.machine ? { stream: opts.stream, machine: opts.machine, at: opts.at || '' } : {}) };
   else if (opts && opts.task && opts.needs !== true && task) pendingNeedsFocus = { domain: d, project: p, task };
 }
 
@@ -2761,8 +2761,9 @@ function prjSentence(read) {
     if (newest) {
       const here = s.data && thisComputerNames(s.data).has(newest.machine);
       const where = here ? (prjHereName() || 'this computer') : prjMachineName(newest.machine);
+      const place = !here && where === PHONE_AND_WEB ? [newest.harnessLabel || newest.harness, whereWords(where, true)].filter(Boolean).join(', ') : where;
       const age = formatAge(effectiveSave(newest).seconds);
-      return 'Last handoff: ' + where + (age ? ', ' + age : '') + '.';
+      return 'Last handoff: ' + place + (age ? ', ' + age : '') + '.';
     }
   }
   return statusSentence({
@@ -3045,7 +3046,7 @@ function prjLast(newest, nd, cur) {
     : newest && newest.machine ? prjMachineName(newest.machine) : '';
   const eff = effectiveSave(cur || newest);
   return {
-    by: [who, computer, (eff && eff.at && shortAt(eff.at)) || (at && shortAt(at)) || formatAge(eff.seconds)].filter(Boolean).join(' · '),
+    by: [who, whereWords(computer, true), (eff && eff.at && shortAt(eff.at)) || (at && shortAt(at)) || formatAge(eff.seconds)].filter(Boolean).join(' · '),
     text: cur ? splitHandoffPreamble(cur.text || '').body : null,
     headline: (newest && newest.headline) || '',
     md: renderMarkdown,
@@ -3095,9 +3096,13 @@ function prjNowModel(read) {
         : ''),
     waysHtml: prjWaysHtml(),
     knowNotices: prjKnowNotices(read),
-    foot: prjFoot(data, s),
+    foot: prjFoot(data, s, !!read.cloudPlan),
+    cloudPlan: read.cloudPlan || null,
   };
+  const cp = read.cloudPlan ? cloudPlanModel(read.cloudPlan, tasksStore.get(state.activeDomain, state.activeProject)?.data || null,
+    { section: 'orchestrate', item: 'orchestrate:' + state.activeDomain + '/' + state.activeProject, flow: 'orchestrate', args: { domain: state.activeDomain, project: state.activeProject } }) : { need: null, note: '' };
   m.needs = prjNeeds(read);
+  if (cp.need) m.needs.unshift(cp.need);
   m.snoozedHtml = prjSnoozedLineHtml();
   // One thing said once: an agent that can't work is not a need of the amber list too.
   const cant = new Set(m.red.map((x) => x.tool));
@@ -3107,7 +3112,13 @@ function prjNowModel(read) {
   // first save too, or the page counts a need that Setup, Home and the list do not.
   m.folderQuiet = m.needs.find((n) => n && n.rawId === 'folder') || null;
   if (m.folderQuiet) m.needs = m.needs.filter((n) => n !== m.folderQuiet);
-  if (!scopes.length) { m.rail = prjFirstRail(data); return m; }
+  if (!scopes.length) {
+    m.rail = prjFirstRail(data);
+    if (cp.need) m.rail.away = true;
+    else if (cp.note) m.rail.note = m.rail.note ? m.rail.note.replace(/\.+\s*$/, '') + '. ' + cp.note : cp.note;
+    return m;
+  }
+  if (cp.note) m.notices.push({ tone: 'info', title: cp.note });
   if (nd && nd.current && !nd.current.present) m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this name on this computer yet.' });
   else if (state.nowFailed && state.nowFailed.key === activeKey()) m.notices.push({ tone: 'error', title: 'The newest handoff could not be read.', line: state.nowFailed.error });
   m.last = newest ? prjLast(newest, nd, cur) : null;
@@ -3125,13 +3136,13 @@ function prjKnowNotices(read) {
 }
 
 /** The two lines at the foot: which agent can continue here, and how much they read. */
-function prjFoot(data, s) {
+function prjFoot(data, s, hasCloud) {
   const picks = data ? harnessPicks(data, { machineWord: thisMachine() }) : [];
   const can = picks.filter((p) => p.kind === 'ready' && !(s && s.keptAt && s.loading)).length;
   const ss = sessionStartFor();
   const pic = ss && ss.data ? rdPictureModel({ ss: ss.data, settings: state.ctxSettings || null }) : null;
   return {
-    canContinue: 'Which agent can continue here: ' + (!data ? (s && s.error ? 'not checked' : 'checking…') : s && s.keptAt && s.loading ? 'checking…' : picks.length ? fmtCount(can) + ' of ' + fmtCount(picks.length) : prjNotUsed().length ? 'none used' : 'none yet'),
+    canContinue: 'Which agent can continue here: ' + (!data ? (s && s.error ? 'not checked' : 'checking…') : s && s.keptAt && s.loading ? 'checking…' : picks.length ? fmtCount(can) + ' of ' + fmtCount(picks.length) : prjNotUsed().length ? 'none used' : hasCloud ? 'none on this computer yet' : 'none yet'),
     howMuch: 'How much they read: ' + (pic ? pic.share.replace('.0%', '%') + ' of their memory' : ss && ss.error ? 'not measured' : 'measuring…'),
   };
 }
@@ -3413,7 +3424,7 @@ function prjSeedKnow() {
   const tr = prjTasksResp();
   const spec = tr ? tr.spec || {} : null;
   rdMount.api.seed({ read: state.projectRead, ss: ss && ss.data, ssError: ss && ss.error, receivedAt: ss && ss.at, settings: state.ctxSettings || null,
-    plan: tr ? { version: spec.present === true ? (Number.isInteger(spec.version) ? spec.version : 0) : null, tasks: spec.present === true && Number.isInteger(spec.version) ? (tr.tasks || []).filter((t) => t && t.state !== 'canceled').length : null } : null,
+    plan: tr ? { version: spec.present === true ? (Number.isInteger(spec.version) ? spec.version : 0) : null, tasks: spec.present === true && Number.isInteger(spec.version) ? (tr.tasks || []).filter((t) => t && t.state !== 'canceled').length : null, by: harnessHalf(tr.orchestration && tr.orchestration.orchestrator && tr.orchestration.orchestrator.name) } : null,
     notices: routeNoteNotices(ss && ss.data && ss.data.notes) });
 }
 /** Mount (or re-seat) the tiles in their slot; destroy them when the slot is gone. */
@@ -3614,6 +3625,7 @@ function renderProjectsPage() {
   };
   if (read) {
     Object.assign(m, prjNowModel(read));
+    if (m.rail && (m.rail.away || m.cloudPlan)) m.sentence = '';
     m.keeping = prjKeeping(read);
     if (tr) {
       const e = tasksStore.get(state.activeDomain, state.activeProject);
@@ -3724,7 +3736,7 @@ function noteDrawer(w = {}) {
     // R1 (fix round 2): a note dated ahead says why in the drawer ("its clock is ahead by 2 hr").
     line: Number.isFinite(eff.seconds) && eff.seconds < 0 ? clockAheadNote(Date.now() - eff.seconds * 1000) : '',
     body: noteDrawerBody({
-      who: who || 'An agent harness', mono: prjMonoOf(newest, who, (setupFor() || {}).data), where: computer, when: formatAge(eff.seconds), text: split ? split.body : '', waiting: !cur, md: renderMarkdown, whole: w.whole === true,
+      who: who || 'An agent harness', mono: prjMonoOf(newest, who, (setupFor() || {}).data), where: whereWords(computer, true), when: formatAge(eff.seconds), text: split ? split.body : '', waiting: !cur, md: renderMarkdown, whole: w.whole === true,
       earlier: earlierN > 0 ? fmtCount(earlierN) + ' earlier save' + (earlierN === 1 ? '' : 's') + ' from ' + who + ' in' : '',
       // v4.18.0 (P13): how the save was normalised, one quiet line, here and nowhere else.
       savedNote: savedNotedLine((cur || newest).lastSaveKind || null, (cur || newest).lastSaveNotes, true),
@@ -5598,7 +5610,7 @@ function wireProjects(token) {
         pendingNeedsFocus = null;
         if (prjPro() && (want.panel === 'agents' || want.panel === 'kit')) { prjTab(); state.prjTab.id = want.panel === 'agents' ? 'agents' : 'read'; render(token); }
         else if (want.panel === 'agents') showPrjDrawer({ kind: 'agents', back: 'prj-open-agents' }, token);
-        else if (want.panel === 'last') { const h = document.getElementById('prj-now-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-now-h'); } }
+        else if (want.panel === 'last') { if (want.stream && want.machine) prjShowDays({ at: want.at || undefined, stream: want.stream, machine: want.machine, whole: true, back: 'prj-now-h' }, token); else { const h = document.getElementById('prj-now-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-now-h'); } } }
         else if (want.panel === 'saves') prjShowDays({ day: want.day || undefined, back: 'prj-history-open' }, token);
         else { const h = document.getElementById('prj-know-h'); if (h) { h.scrollIntoView({ block: 'start' }); prjFocus('prj-know-h'); } }
         return;
@@ -5687,6 +5699,7 @@ function wireProjects(token) {
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'history-open') { showPrjDrawer({ kind: 'history', back: b.id || null }, token); return; }
     if (act === 'documents-open') { prjOpenKit('documents', token); return; }
+    if (act === 'cloud-look') { import('./home/look.js').then((mod) => mod.openLook(token, b.id)).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'keep-ok') { try { localStorage.setItem(KEPT_SAID, '1'); } catch { /* said again at the next visit */ } render(token, 'idle'); prjFocus('prj-history-open'); return; }
     if (act === 'keep-settings') { requestSettingsSection('handoffs'); navigate('settings'); return; }
   });

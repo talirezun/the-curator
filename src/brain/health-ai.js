@@ -38,6 +38,7 @@ import {
 // run and an ingest are summed and priced by the same code.
 import { makeUsageAccumulator, isOutputTokenLimit } from './ingest.js';
 import { DEFAULT_AI_HEALTH } from './config.js';
+import { labelFor } from './brain-label.js';
 
 // src/brain/ai-run.js is reached at CALL TIME, never by a static import.
 // This module sits inside ingest.js's own import subtree
@@ -183,7 +184,10 @@ export async function suggestBrokenLinkTarget(domain, issue) {
     summarySlugs.length ? summarySlugs.map(s => `summaries/${s}`).join(', ') : '(none)',
   ].join('\n');
 
+  // At the start of the user prompt because linkText and sourceFile are already words from the brain; without it a page could steer the chosen target.
+  const brainLabel = await labelFor(domain);
   const userPrompt =
+    brainLabel +
     `A broken wikilink [[${issue.linkText}]] was found in the source page ` +
     `"${issue.sourceFile}". Your task: pick the most likely intended target ` +
     `from the inventory below, or return null.\n\n` +
@@ -315,7 +319,10 @@ export async function suggestOrphanHomes(domain, issue) {
     conceptSlugs.length ? conceptSlugs.filter(s => s !== orphanSlug).join(', ') : '(none)',
   ].join('\n');
 
+  // At the start of the user prompt because issue.path and orphanSlug are already words from the brain; without it the orphan's text could steer the suggested homes.
+  const brainLabel = await labelFor(domain);
   const userPrompt =
+    brainLabel +
     `ORPHAN PAGE: ${issue.path} (slug: "${orphanSlug}")\n\n` +
     `ORPHAN PAGE CONTENT:\n` +
     `----------------------------------------\n${orphanExcerpt}\n----------------------------------------\n\n` +
@@ -1123,6 +1130,8 @@ export async function scanSemanticDuplicates(domain, opts = {}, onEvent = () => 
   let totalOutputChars = 0;
 
   const systemPrompt = SEMANTIC_SYSTEM_PROMPT;
+  // Computed once for the scan so every batch and split retry half carries it without changing SEMANTIC_SYSTEM_PROMPT or SEMANTIC_REPLY_FORMAT (whose hash is SEMANTIC_PROMPT_ID).
+  const brainLabel = await labelFor(domain);
 
   // One call. A reply the scan cannot use, or one cut off at the output limit, may
   // simply have been too long or unlucky, so that batch is split in half and each
@@ -1149,6 +1158,7 @@ export async function scanSemanticDuplicates(domain, opts = {}, onEvent = () => 
     const userPrompt =
       `Judge each of these ${batch.length} candidate pairs. Return JSON:\n` +
       SEMANTIC_REPLY_FORMAT + `\n\n` +
+      brainLabel +
       `PAIRS:\n` +
       batchInfo.map(b =>
         `--- PAIR ${b.index} ---\n` +
@@ -1864,11 +1874,13 @@ export async function planBrokenLinkFixes(domain, opts = {}, onEvent = () => {})
 
   let processed = 0;
   let totalInputChars = 0, totalOutputChars = 0;
+  const brainLabel = await labelFor(domain);
 
   for (let bi = 0; bi < batches.length; bi++) {
     const batch = batches[bi];
     const userPrompt =
       `Map each broken link target to an existing page slug, or null.\n\n` +
+      brainLabel +
       `BROKEN TARGETS:\n` +
       batch.map((g, i) => `${i}: "${g.linkText}"${g.sourceFiles.length ? ` (seen in: ${g.sourceFiles[0]})` : ''}`).join('\n') +
       `\n\nSLUG INVENTORY:\n----------------------------------------\n${inventoryBlock}\n----------------------------------------\n\n` +
@@ -2073,6 +2085,8 @@ export async function planOrphanRescue(domain, opts = {}, onEvent = () => {}) {
 
   const plan = [];
   let processed = 0, totalInputChars = 0, totalOutputChars = 0;
+  // Computed once for the scan and placed directly before ORPHANS: so every batch frames the page names and excerpts without altering the system prompt.
+  const brainLabel = await labelFor(domain);
 
   for (let bi = 0; bi < batches.length; bi++) {
     const batch = batches[bi];
@@ -2085,6 +2099,7 @@ export async function planOrphanRescue(domain, opts = {}, onEvent = () => {}) {
     const userPrompt =
       `For each orphan, pick the best home page (or null). Return JSON:\n` +
       `{"results":[{"index":N,"home":"<slug-or-null>","description":"<≤15 words>","confidence":"high"|"medium"|"low"}, ...]}\n\n` +
+      brainLabel +
       `ORPHANS:\n` +
       infos.map((o, i) => `--- ORPHAN ${i} [${o.type}/${o.slug}] ---\n${o.excerpt || '(empty page)'}`).join('\n\n') +
       `\n\nSLUG INVENTORY (entities + concepts only — summaries are NOT valid homes):\n` +

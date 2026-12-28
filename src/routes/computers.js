@@ -21,7 +21,7 @@ import { getDomainsDir, getComputerName, setComputerName, getSetupTools } from '
 import {
   knownComputerFiles, namedComputers, readOwnComputerFile, resolveOwnName, defaultComputerName, osComputerName,
 } from '../brain/computers.js';
-import { groupComputers2, installIdOfMachine } from '../public/next/shared/machine-name.js';
+import { groupComputers2, installIdOfMachine, isCloudMachine } from '../public/next/shared/machine-name.js';
 import { UNNAMED_COMPUTER } from '../public/next/shared/words.js';
 import {
   inUseOf, projectUseByDomain, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
@@ -166,7 +166,7 @@ async function computersPayload({ machinesSeen = [] } = {}) {
     laneOf = ov.laneFactForComputer;
   } catch { lane = null; }
   const others = [];
-  for (const g of groups.filter((x) => !x.here)) {
+  for (const g of groups.filter((x) => !x.here && !x.cloud)) {   // Claude & ChatGPT is no computer: Backup and the project's page count these
     const n = names.get(g.key) || { name: UNNAMED_COMPUTER, named: false };
     const last = lastOf(g);
     const lf = laneOf(g.machineIds, lane);
@@ -225,7 +225,7 @@ function machinesSeenFromSaves() {
  * never one per install id. A machine in no group counts as its own. Never throws.
  */
 export async function physicalComputerCount(machines) {
-  const list = [...new Set((machines || []).filter((m) => typeof m === 'string' && m))];
+  const list = [...new Set((machines || []).filter((m) => typeof m === 'string' && m && !isCloudMachine(m)))];
   if (!list.length) return 0;
   try {
     const comp = await computersPayload({ machinesSeen: list });
@@ -476,7 +476,7 @@ export async function presencePayload(now = Date.now()) {
     const arrival = newestArrival({ laneAt: lane.route === 'lane' ? lane.laneAt : null, saveAt, backupAt });
     const asOf = arrival ? arrival.at : null;
     others.push({
-      key: g.key, name: n.name, asOf, asOfKind: !arrival ? 'backup' : arrival.kind === 'save' ? 'saves' : arrival.kind,
+      key: g.key, name: n.name, ...(g.cloud ? { cloud: true } : {}), asOf, asOfKind: !arrival ? 'backup' : arrival.kind === 'save' ? 'saves' : arrival.kind,
       // v4.18.0 (§6): how this computer's facts arrive — Backup, or the fast lane.
       route: lane.route, laneAt: lane.laneAt,
       // v4.19.0 (F4, contract §9.1): when its newest change was SENT, and its backup: what shared/arrivals.js takes.

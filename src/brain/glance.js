@@ -88,6 +88,7 @@ function targetOf(it) {
   if (f.kind === 'door') return { view: 'setup', ...(f.door || f.target || {}) };
   if (f.kind === 'tasks') return { view: 'projects', tab: 'now', ...f.target };
   if (f.kind === 'page') return f.target;
+  if (f.kind === 'last') return { view: 'projects', domain: f.target.domain, project: f.target.project, panel: 'last', ...(f.target.stream && f.target.machine ? { stream: f.target.stream, machine: f.target.machine, ...(f.target.at ? { at: f.target.at } : {}) } : {}) };
   if (f.kind === 'open') return { view: 'projects', ...f.target };
   if (f.kind === 'send') return { view: 'team', connection: f.target };
   if (f.kind === 'back-up-now' || f.kind === 'backup') return { view: 'sync' };
@@ -101,11 +102,11 @@ function levelsOf(f) {
   const projects = entries.map((e) => HM.mergeNeedsSummary({ domain: e.domain, project: e.slug, needs: null, needRows: null, resumes: null, keptAt: null, savedAnywhere: undefined }, e));
   const hereName = f.presence && f.presence.thisComputer ? f.presence.thisComputer.name : '';
   const list = HM.homeNeeds({
-    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks'), modelNeeds: f.models,
+    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks' || r.kind === 'cloud'), modelNeeds: f.models,
   });
   const active = HM.applySnooze(list, { rule: SNOOZE, items: f.snoozes, now: f.now }).active;
   // A team's rows are final as the server wrote them (needs-summary.js teamNeedsRows); once Home draws them itself they are in `active` by their key.
-  for (const r of f.rows) if (r.kind !== 'tasks' && !active.some((x) => x.key === r.key)) active.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
+  for (const r of f.rows) if (r.kind !== 'tasks' && r.kind !== 'cloud' && !active.some((x) => x.key === r.key)) active.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
   return HM.homeLevels(active, leftModel(f.overview, { plan: f.plan, settled: f.settled }));
 }
 /** Home's red and amber rows over the facts; `waits`: does it light the icon's dot (shared/waits-for-you.js). Pure. */
@@ -152,7 +153,7 @@ export function heardOf(f) {
   const shown = p && Array.isArray(p.people) ? p.people : [];
   return arrivals({
     lane: (p && p.lane) || null,
-    computers: ((p && p.others) || []).map((o) => ({ name: o.name || null, sentAt: o.sentAt || null, backupAt: o.backupAt || null, backupKind: o.backupKind || null })),
+    computers: ((p && p.others) || []).map((o) => ({ name: o.name || null, sentAt: o.sentAt || null, backupAt: o.backupAt || null, backupKind: o.backupKind || null, ...(o.cloud ? { cloud: true } : {}) })),
     people: shown.map(({ name, asOf, confirmation }) => ({ name, asOf, confirmation })),
     now: f.now,
   });

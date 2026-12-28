@@ -1,6 +1,6 @@
 # The Curator: project context (working state and foundations)
 
-This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.24.1. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
+This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.25.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
 
 ## What is project context?
 
@@ -181,7 +181,7 @@ Two conventions, both legitimate: **one name per agent harness** (the default an
 
 **How the app shows them.** A project's page shows **The last handoff** as text; **Read it all ›** opens it whole, **All handoffs ›** (since 4.24.1) has the older ones, day by day, with a search over all of them; **Earlier work (N)**, the latest handoff of earlier work, is at its foot. The latest handoff of each harness on each computer is kept in full, and so is the one before it. An older text can often still be read there: it is then marked **from your backup**, because it was found in Backup's history on this computer. Else it says **only the headline was kept**. Agents get the latest handoff, never the older ones.
 
-**Every handoff is kept in full from 4.24.1 on.** Each save is also added to a readable Markdown file in the project's folder `handoffs`, one per day, agent and computer (`2026-12-24_claude-code_my-mac-a1b2c3.md`). To turn it off: **Settings › General › Keep every handoff in full**, choose **Latest only** (this computer; **Keep all** is the start). To delete old ones: **All handoffs › Show in Finder** (Windows: Show in Explorer; on Linux the foot names the folder instead), then delete the files there; the headlines stay, Backup removes them from the other computers and asks first when there are more than five. Not deleted by it: the last two handoffs, and what GitHub's history already has, so a leaked key must be changed at its provider. An agent that was open during the update saves the old way until it is quit and opened again. Another thing is **Delete this handoff and its Save history…** at the foot of the latest handoff (under an older one: **Delete all handoffs saved under “‹name›”…**): it removes everything saved under that name, on every computer (typed confirm, restorable from the trash), not the texts in the day files. There is no bulk delete. Pro's Home shows the handoffs of all projects by day; press a bar to read them.
+**Every handoff is kept in full from 4.24.1 on.** Each save is also added to a readable Markdown file in the project's folder `handoffs`, one per day, agent and computer (`2026-12-24_claude-code_my-mac-a1b2c3.md`). To turn it off: **Settings › General › Keep every handoff in full**, choose **Latest only** (this computer; **Keep all** is the start): from then on only an agent's last two handoffs stay in full, and files already kept stay. To delete old ones: **All handoffs › Show in Finder** (Windows: Show in Explorer; on Linux the foot names the folder instead), then delete the files there; the headlines stay, Backup removes them from the other computers and asks first when there are more than five. Not deleted by it: the last two handoffs, and what GitHub's history already has, so a leaked key must be changed at its provider. An agent that was open during the update saves the old way until it is quit and opened again. Another thing is **Delete this handoff and its Save history…** at the foot of the latest handoff (under an older one: **Delete all handoffs saved under “‹name›”…**): it removes everything saved under that name, on every computer (typed confirm, restorable from the trash), not the texts in the day files. There is no bulk delete. Pro's Home shows the handoffs of all projects by day; press a bar to read them.
 
 ## How should I set up scopes for the way I work?
 
@@ -296,7 +296,7 @@ The store neutralises text that impersonates a higher-authority channel, on the 
 
 ## How does my agent read and write it?
 
-Through the **My Curator** MCP server, a small program on your own computer that talks to your agent harness over standard input and output; it needs no network. It works with any MCP client that can start a local program (the Claude app, Claude Code, Cursor, opencode, Codex, Antigravity, Gemini CLI and others); a browser-only assistant such as ChatGPT's web app cannot reach it. Connect it in **Setup**. Claude and ChatGPT on a phone or a website can READ a project's context (the brief, the latest handoff, as of your last backup) through Claude & ChatGPT, but never save: see "How do I use my brain from my phone?" in the Claude & ChatGPT file.
+Through the **My Curator** MCP server, a small program on your own computer that talks to your agent harness over standard input and output; it needs no network. It works with any MCP client that can start a local program (the Claude app, Claude Code, Cursor, opencode, Codex, Antigravity, Gemini CLI and others); a browser-only assistant such as ChatGPT's web app cannot reach it. Connect it in **Setup**. Claude and ChatGPT on a phone or a website can read a project's context (the brief, the latest handoff, as of your last backup) through Claude & ChatGPT. From 4.25.0, once you switch **May save** on for them in Setup, they can also leave notes in your projects, and start a project with its own brain, pages and plan (waiting on your server until **Back up now** brings them home): see curator-phone-saving.md.
 
 The working-state tools:
 
@@ -552,7 +552,7 @@ Notices on the project's page, never folded (a healthy save shows none):
 |---|---|
 | Part of the last handoff did not survive the save. | Content was cut; ask the agent to save it again |
 | The last handoff's summary or a label was shortened. | Nothing lost; clears on the next save that fits |
-| The last save replaced a larger handoff. | What the agent sent is complete; the longer document it overwrote is not recoverable |
+| The last save replaced a larger handoff. | Nothing it sent was lost. The longer text, saved with v4.24.1 or later and **Keep all** on, is in **All handoffs ›** |
 | Two agents are writing the same handoff. | Have each agent harness save under its own name |
 | There is newer state in this project. | A handoff saved under another name holds something more recent |
 | ‹computer› saved after this computer. | Back up now before you continue |

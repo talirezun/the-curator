@@ -590,7 +590,8 @@ section('12. Zero network');
 section('13. src/server.js mounts the router once, at /api/reading-plan');
 {
   const s = readFileSync(path.join(ROOT, 'src/server.js'), 'utf8').replace(/\/\/.*$/gm, '');
-  eq((s.match(/import\s+readingPlanRouter\s+from\s+['"]\.\/routes\/reading-plan\.js['"]/g) || []).length, 1, 'one import of ./routes/reading-plan.js');
+  eq((s.match(/import\s*\(?[^;]*['"]\.\/routes\/reading-plan\.js['"]/g) || []).length, 1, 'one import of ./routes/reading-plan.js');
+  ok(/const readingPlanRouter = later\(\(\) => import\('\.\/routes\/reading-plan\.js'\)\);/.test(s), 'and it is loaded at its first request, not at the start');
   eq((s.match(/app\.use\(\s*['"]\/api\/reading-plan['"]\s*,\s*readingPlanRouter\s*\)/g) || []).length, 1, 'one app.use(\'/api/reading-plan\', readingPlanRouter)');
 }
 } catch (err) {

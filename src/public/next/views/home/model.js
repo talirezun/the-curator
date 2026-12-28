@@ -28,12 +28,13 @@
 import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js';
 import { BACK_UP_NOW } from '../../shared/verbs.js';
 import { arrivals } from '../../shared/arrivals.js';
-import { NOT_NOW, SNOOZED, TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP, HOME_U3, projectRow } from '../../shared/words.js';
+import { NOT_NOW, SNOOZED, TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP, HOME_U3, CLOUD_NEEDS, projectRow } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
 import { sectionMarker } from '../setup/model.js';
 import { faceOf } from '../setup/left.js';
+import { atWords } from '../projects/moments.js';
 
 /** A need Setup has no step for: Home's press opens the project (its row says what to copy). */
 export const OPEN_THE_PROJECT = 'Open the project';
@@ -45,7 +46,7 @@ const str = (v) => (typeof v === 'string' ? v : '');
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
 export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup', setup: 'Setup' });
 /** What Home reads its needs from, as it names one that could not be read. */
-const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'your agents’ questions and tasks', backup: BRAIN_NAMES.backup, presence: 'your computers’ connection', models: 'your AI models', setup: BRAIN_NAMES.setup });
+const PARTS = Object.freeze({ you: BRAIN_NAMES.you, team: BRAIN_NAMES.team, agents: BRAIN_NAMES.agents, tasks: 'your agents’ questions and tasks', backup: BRAIN_NAMES.backup, presence: 'your computers’ connection', models: 'your AI models', setup: BRAIN_NAMES.setup, cloud: CLOUD_NEEDS.unread });
 const listed = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]);
 
 /** GET /api/presence answered, the fast lane's state with it: "Keep your computers in step" (laneNeedRows) comes from there. PURE. */
@@ -66,7 +67,7 @@ export function savesMark(p) {
 export function keepKnown(next, last) {
   const missing = next.missing;
   const gone = (part) => missing.includes(part);
-  const known = Object.keys(PARTS).filter((part) => !gone(part) || (last && last.known.includes(part)));
+  const known = Object.keys(PARTS).filter((part) => part !== 'cloud' && (!gone(part) || (last && last.known.includes(part))));   // of a number that is unknown nothing stands from before
   const out = { ...next, known };
   if (last) {
     if (gone('you')) out.domains = last.domains;
@@ -362,6 +363,11 @@ export function homeNeeds(o = {}) {
   // v4.18.0 (contract §6 needs, §7): ONE row per orchestrated project with ◆ tasks;
   // v4.19.0: then what a Team project adds (GET /api/needs), drawn exactly as the server words it.
   out.push(...taskNeedRows(o.taskNeeds), ...teamNeedRows(o.taskNeeds));
+  // ONE Back up now on the page: a row that has it already says what else it fetches.
+  const cloud = cloudNeedRows(o.taskNeeds, { nameOf, now }); const backUp = out.find((x) => x.fix.kind === 'back-up-now');
+  const waiting = backUp && cloud.find((x) => x.fix.kind === 'back-up-now');
+  if (waiting) backUp.detail = [backUp.detail, CLOUD_NEEDS.alsoFetches(waiting.waiting)].filter(Boolean).join(' · ');
+  out.push(...cloud.filter((x) => x !== waiting));
   // v4.17.0 (storyboard s05b, SIMPLIFY #1): NO Setup chip on Home — a
   // required Setup section that is not ready is an ordinary Needs-you row with
   // ONE "Fix in Setup". Agents' brain and Backup are not repeated here: their
@@ -424,10 +430,23 @@ export function taskNeedRows(rows) {
       title: HOME_WORDS.needsProject(project), short: project, detail, ...(asks.length ? { question: true } : {}),
       // v4.23.0: the same question in its parts, for a row that shows it large; `also` = what else waits there.
       ...(asks.length && str(asks[0].question) ? { ask: { id: asks[0].id, q: cutQuestion(asks[0].question), also: words.slice(1, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : ''), ...(asks[0].asker && str(asks[0].asker.label) ? { asker: asks[0].asker } : {}) } } : {}),
-      fix: { kind: 'tasks', label: REVIEW, target: { domain, project, task } },
+      fix: { kind: r.open === 'last' ? 'last' : 'tasks', label: REVIEW, target: { domain, project, task, ...(r.open === 'last' && str(t.stream) && str(t.machine) ? { stream: t.stream, machine: t.machine, ...(str(t.at) ? { at: t.at } : {}) } : {}) } },   // `last`: nobody orchestrates there, so the Tasks have no such row
     });
   }
   return out;
+}
+
+/** What Claude and ChatGPT saved (brain/cloud-home.js cloudRows) → Home rows. An unread plan is seen in Look: beside "came" it is no second row. PURE. */
+export function cloudNeedRows(rows, o) {
+  const list = (Array.isArray(rows) ? rows : []).filter((r) => r && r.kind === 'cloud'); const came = list.some((r) => r.key === 'cloud:came'); const W = CLOUD_NEEDS;
+  const draw = (r) => {
+    if (r.key === 'cloud:waits') return r.heldByName ? [W.waits(r.waiting), W.held(r.heldByName) + '. ' + W.heldLine, { kind: 'backup', label: 'Open Backup' }] : [W.waits(r.waiting), W.waitsLine, { kind: 'back-up-now', label: BACK_UP_NOW }];
+    if (r.key === 'cloud:came') return [W.came(r), [listed(r.domains.slice(0, 3).map(o.nameOf).concat(r.domains.length > 3 ? fmtCount(r.domains.length - 3) + ' more' : [])), atWords(r.at, o.now)].filter(Boolean).join(' · '), { kind: 'look', label: W.look }];
+    if (r.key.startsWith('cloud:unread:')) return came ? null : [W.planUnread(o.nameOf(r.domain)), W.planUnreadLine, { kind: 'look', label: W.look }];
+    const ready = r.canOrchestrate !== false;
+    return [W.plan(r.project), ready ? W.planLine(r) : W.planWaitLine(r), { kind: 'plan', label: ready ? W.orchestrate : W.openProject, target: { domain: r.domain, project: r.project, sha: r.sha } }];
+  };
+  return list.flatMap((r) => { const d = draw(r); return d ? [{ key: r.key, brain: 'cloud', level: 'amber', title: d[0], short: d[0], detail: d[1], fix: d[2], ...(r.waiting ? { waiting: r.waiting } : {}) }] : []; });
 }
 
 /** The kinds a Team project adds to GET /api/needs (brain/needs-summary.js teamNeedsRows). */

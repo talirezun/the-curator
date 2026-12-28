@@ -259,6 +259,8 @@ export async function runAutoBackupOnce() {
       try { d = await deps.describe(err); } catch { /* unknown */ }
       if (d.deletion) return await record('needs-you-deletions');
       if (d.code === 'sync-remote-ahead' || d.code === 'sync-push-refused') return await record('waiting-for-back-up-now');
+      // Saves of Claude and ChatGPT stand half made: Back up now puts them right. Not `person`: git knows nothing of it.
+      if (d.code === 'sync-merge-refused') return err.curatorSyncDetails?.cause === 'locked' ? await record('skipped-busy') : await record('waiting-for-back-up-now', err.message);
       if (d.code === 'git-state-needs-person') return await record('waiting-for-back-up-now', err && err.message, 'person');
       if (TOKEN_CODES.has(d.code)) return await record('failed-token');
       return await record('failed');

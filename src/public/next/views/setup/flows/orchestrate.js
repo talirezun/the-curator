@@ -26,10 +26,10 @@ import { agentSign, nameBeside } from '../../../shared/agent-place.js';
 import { icon } from '../../../shared/icons.js';
 import { fmtAgeSkew } from '../../../shared/format.js';
 import { button } from '../../../shared/button.js';
-import { ORCHESTRATE_THIS_PROJECT } from '../../../shared/words.js';
+import { ORCHESTRATE_THIS_PROJECT, PHONE_AND_WEB, whereWords } from '../../../shared/words.js';
 import { continuePrompt } from '../../projects/model.js';
 import { copyButton } from '../level.js';
-import { agentRows, namesOf, rowOfAgent } from '../../../shared/agent-rows.js';
+import { agentRows, canOrchestrate, namesOf, onComputer, rowOfAgent } from '../../../shared/agent-rows.js';
 import { esc, railHtml, mainActs, outcomeHtml, refusalHtml, optionButton, saidLine, undoButton, undoHtml, undoPress } from './common.js';
 
 export const STEPS = Object.freeze(['Who plans', 'Who builds']);
@@ -44,6 +44,7 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 const idOf = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '-');
 const harnessOf = (name) => { const s = str(name); const i = s.indexOf(' · '); return i === -1 ? s : s.slice(0, i); };
 const computerOf = (a) => str(a && a.computer) || (str(a && a.name).split(' · ')[1] || '');
+const rowLabel = (a) => (!onComputer(a) ? harnessOf(a.name || a.agent) + ' · ' + whereWords(PHONE_AND_WEB) : nameBeside(a.name || a.agent));
 function andList(list) {
   const l = list.filter(Boolean);
   return l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
@@ -96,7 +97,8 @@ export function defaultPlanner(data) {
   const list = agentsOf(data);
   const cur = data && data.on === true && data.orchestration && data.orchestration.orchestrator ? data.orchestration.orchestrator.agent : null;
   if (cur && list.some((a) => a.agent === cur)) return cur;
-  const pick = list.find((a) => a.here && a.presence === 'in-use-now') || list.find((a) => a.here) || list[0];
+  const can = list.filter(onComputer);
+  const pick = can.find((a) => a.here && a.presence === 'in-use-now') || can.find((a) => a.here) || can[0];
   return pick ? pick.agent : null;
 }
 
@@ -110,14 +112,17 @@ export function rolesSentence(planner, builders) {
 
 /** Where another computer's builders get their tasks from (step 2's note). Pure. */
 export function computersNote(builders, laneOn) {
-  const away = builders.filter((b) => b && b.here === false);
-  if (!away.length) return '';
-  const byPc = new Map();
-  for (const b of away) { const pc = computerOf(b) || 'another computer'; if (!byPc.has(pc)) byPc.set(pc, []); byPc.get(pc).push(harnessOf(b.name)); }
-  const parts = [...byPc].map(([pc, names]) => andList(names) + (names.length === 1 ? ' works' : ' work') + ' on the ' + pc);
-  return parts.join('; ') + '. ' + (laneOn
-    ? 'Tasks reach them kept in step, within about 2 minutes, while The Curator is open on both computers.'
-    : 'Tasks reach them through your backup: Back up now on both computers.');
+  const pcs = builders.filter((b) => b && b.here === false && onComputer(b));
+  const cloud = [...new Set(builders.filter((b) => b && !onComputer(b)).map((b) => harnessOf(b.name)).filter(Boolean))];
+  const out = [];
+  if (pcs.length) {
+    const byPc = new Map();
+    for (const b of pcs) { const pc = computerOf(b) || 'another computer'; if (!byPc.has(pc)) byPc.set(pc, []); byPc.get(pc).push(harnessOf(b.name)); }
+    const parts = [...byPc].map(([pc, names]) => andList(names) + (names.length === 1 ? ' works' : ' work') + ' on the ' + pc);
+    out.push(parts.join('; ') + '. ' + (laneOn ? 'Tasks reach them kept in step, within about 2 minutes, while The Curator is open on both computers.' : 'Tasks reach them through your backup: Back up now on both computers.'));
+  }
+  if (cloud.length) out.push(andList(cloud) + (cloud.length === 1 ? ' works' : ' work') + ' in the cloud. Tasks reach ' + (cloud.length === 1 ? 'it' : 'them') + ' at the next Back up now.');
+  return out.join(' ');
 }
 
 /** A refusal of the orchestration route → its words (contract §6: moved, config_unreadable, unknown-agent, readonly). Pure. */
@@ -168,24 +173,27 @@ export const flow = {
     const err = st.error ? refusalHtml(st.error) : '';
     // ── Done (picture 02d) ──
     if (st.done) {
-      const away = builders.filter((b) => b.here === false && !isOut(st.out, b)).map(computerOf).filter((x, i, a) => x && a.indexOf(x) === i);
-      const where = planner && planner.here === false ? ' on ' + computerOf(planner) : ' on this computer';
+      const active = builders.filter((b) => !isOut(st.out, b));
+      const away = active.filter((b) => b.here === false && onComputer(b)).map(computerOf).filter((x, i, a) => x && a.indexOf(x) === i);
+      const cloud = active.filter((b) => !onComputer(b)).map((b) => harnessOf(b.name)).filter((x, i, a) => x && a.indexOf(x) === i);
+      const where = planner && planner.here === false ? ' ' + whereWords(computerOf(planner)) : ' on this computer';
+      const learn = [away.length ? 'Your ' + andList(away) + ' learns this at the next Back up now on both computers.' : '', cloud.length ? andList(cloud) + ' in the cloud ' + (cloud.length === 1 ? 'learns' : 'learn') + ' this at the next Back up now.' : ''].filter(Boolean).join(' ');
       return (ctx && ctx.wide ? '' : railHtml(ORCHESTRATE_THIS_PROJECT, STEPS, 2, true)) +
         (st.done === 'off'
           ? outcomeHtml('ready', p + ' is no longer orchestrated. The Spec and every handoff stay.') +
-            (planner && planner.here === false ? saidLine('It reaches ' + computerOf(planner) + ' at the next Back up now on both computers.') : '')
-          : outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(planner, builders.filter((b) => !isOut(st.out, b))))) +
+            (planner && planner.here === false ? saidLine(!onComputer(planner) ? 'It reaches the cloud at the next Back up now.' : 'It reaches ' + computerOf(planner) + ' at the next Back up now on both computers.') : '')
+          : outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(planner, active))) +
         undoHtml(st, p) + (undoButton(st) ? '<p class="su-acts">' + undoButton(st) + '</p>' : '') + err +
         (st.done === 'on'
           ? '<p class="su-line" data-never-pro>Next: say “continue” to ' + esc(harnessOf(planner && planner.name) || 'the orchestrator') + esc(where) + '. It writes the first tasks.</p>' +
             '<p class="su-acts su-acts-main">' + copyButton({ id: 'su-orch-continue', label: COPY_CONTINUE, kind: 'primary', attrs: { 'data-su-act': 'copy-continue' } }) + '</p>' +
             // Who plans is in project.json: only Backup carries it, also while the computers are kept in step (lane.js parseLanePath).
-            (away.length ? '<p class="su-line" data-never-pro>' + esc('Your ' + andList(away) + ' learns this at the next Back up now on both computers. To turn it off later, open this same Orchestrate line.') + '</p>'
-              : '<p class="su-line" data-never-pro>To turn it off later, open this same Orchestrate line.</p>')
+            '<p class="su-line" data-never-pro>' + esc((learn ? learn + ' ' : '') + 'To turn it off later, open this same Orchestrate line.') + '</p>'
           : '');
     }
-    if (list.length < 2 && st.data.on !== true) {
-      return '<p class="su-line" data-never-pro>' + esc(p + ' has ' + (list.length ? 'one agent' : 'no agent') + ' yet. Orchestration needs 2 or more agents on the project: connect another, then come back.') + '</p>';
+    if (!canOrchestrate(list) && st.data.on !== true) {
+      const has = !list.length ? 'no agent yet' : list.length === 1 ? 'one agent yet' : 'only agents in the cloud';
+      return '<p class="su-line" data-never-pro>' + esc(p + ' has ' + has + '. Orchestration needs 2 or more agents on the project, one of them on a computer: connect another, then come back.') + '</p>';
     }
     // ── Already on, not changing ──
     if (st.data.on === true && !st.changing) {
@@ -197,14 +205,16 @@ export const flow = {
         button({ kind: 'secondary', size: 'sm', label: st.busy ? 'Turning it off…' : 'Turn it off', id: 'su-orch-off', disabled: st.busy, attrs: { 'data-su-act': 'off' } }) + '</p>';
     }
     // ── Who plans (picture 02b) · who builds (picture 02c): the same two choices in both forms ──
+    const cur = st.data.on === true && st.data.orchestration && st.data.orchestration.orchestrator ? st.data.orchestration.orchestrator.agent : null;
+    const planners = list.filter((a) => onComputer(a) || (cur && namesOf(a).includes(cur)));
     const whoPlans = '<div class="su-pick" role="radiogroup" aria-label="Who plans"><p class="su-ph">Who plans · pick one</p>' +
-        list.map((a) => optionButton({ cls: 'su-opt', radio: true, on: a.agent === st.planner, id: 'su-orch-p-' + idOf(a.agent), act: 'plan', value: a.agent,
-          inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(nameBeside(a.name || a.agent)) + agentSign(a) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
+        planners.map((a) => optionButton({ cls: 'su-opt', radio: true, on: a.agent === st.planner, id: 'su-orch-p-' + idOf(a.agent), act: 'plan', value: a.agent,
+          inner: '<span class="su-radio" aria-hidden="true"></span><b>' + esc(rowLabel(a)) + agentSign(onComputer(a) ? a : { harness: 'phone' }) + '</b><span>' + esc(agentSub(a, st.now)) + '</span>' })).join('') + '</div>' +
         '<p class="su-line" data-never-pro>' + icon('info', { size: 14 }) + ' ' + esc(MERGE_RULE) + '</p>';
     const note = computersNote(builders.filter((b) => !isOut(st.out, b)), laneOn);
     const whoBuilds = '<div class="su-pick" role="group" aria-label="Who builds"><p class="su-ph">Who builds</p>' +
       builders.map((a) => '<label class="su-opt"><input type="checkbox" class="cur-check" id="su-orch-b-' + idOf(a.agent) + '" data-su-act="build" data-su-value="' + esc(a.agent) + '"' + (isOut(st.out, a) ? '' : ' checked') + '>' +
-        '<b>' + esc(nameBeside(a.name || a.agent)) + agentSign(a) + '</b><span>' + esc(agentSub(a, st.now)) + '</span></label>').join('') + '</div>' +
+        '<b>' + esc(rowLabel(a)) + agentSign(onComputer(a) ? a : { harness: 'phone' }) + '</b><span>' + esc(agentSub(a, st.now)) + '</span></label>').join('') + '</div>' +
       (st.data.on !== true && builders.some((b) => isOut(st.out, b) && !isFresh(b, st.now)) ? '<p class="su-line" data-never-pro>' + esc(FIRST_RULE) + '</p>' : '') +
       (note ? '<p class="su-line" data-never-pro>' + icon('curator', { size: 14 }) + ' ' + esc(note) + '</p>' : '') +
       '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>';

@@ -424,6 +424,42 @@ const listed = await gated.listWikiFiles('alpha');
 ok(same(listed.map((f) => f.path), ['entities/ok.md']), 'the gate drops credential-shaped and dotted paths an adapter lists', JSON.stringify(listed.map((f) => f.path)));
 ok(await gated.readFile('alpha/wiki/secrets.json') === null && await gated.readFile('gamma/wiki/entities/x.md') === null, 'and refuses to read them, or another domain');
 
+// Row 51 (folder path with user name) & Row 52 (unticked brain names in knowledgeDomains).
+{
+  const E = path.join(TMP, 'privacy-51-52');
+  await domain(E, 'work', [['entities/note.md', page('entity', ['work'], '# Note\n\nWork body.\n')]]);
+  await domain(E, 'private-health', [['entities/health.md', page('entity', ['health'], '# Health\n\nPrivate.\n')]]);
+  config.__setDomainsDirOverride(E);
+  await ws.createProject('work', 'app');
+  await ws.saveWorkingState('work', { project: 'app', scope: 'claude-code', harness: 'claude-code', headline: 'Work headline', nextSteps: ['Continue'] });
+  const kd = await ws.setKnowledgeDomains('work', 'app', ['work', 'private-health']);
+  ok(kd.ok, 'setup: project links work and unticked private-health', JSON.stringify(kd));
+  const secretDir = path.join(TMP, 'parent-secret-dir', 'SECRETFOLDER-x');
+  await mkdir(path.join(secretDir, 'docs'), { recursive: true });
+  await writeFile(path.join(secretDir, 'docs', 'architecture.md'), '# Arch\n\nBody.\n');
+  const rf = await ws.refreshFoundationsFromRepo('work', 'app', secretDir, { files: [{ path: 'docs/architecture.md' }] });
+  ok(rf.ok && rf.added.length === 1, 'setup: project mirrors a folder under parent-secret-dir/SECRETFOLDER-x', JSON.stringify(rf));
+
+  const builtE = await build(E, ['work']);
+  const allE = [...builtE.files].map(([k, v]) => `${k}\n${v}`).join('\n');
+  ok(!allE.includes('parent-secret-dir'), 'Row 51: the mirrored folder\'s parent path is in no phone file');
+  const ctxE = JSON.parse(builtE.files.get('p/work/app/context-latest.json'))[0];
+  const stE = JSON.parse(builtE.files.get('p/work/app/state-latest.json'));
+  ok(ctxE.foundations.repo.root === null && (!stE.foundations?.repo || stE.foundations.repo.root === null),
+    'Row 51: foundations.repo.root is null in phone context and state');
+  const nonLabelSecret = [...builtE.files].filter(([, v]) => v.includes('SECRETFOLDER-x') && v.includes(`/${'SECRETFOLDER-x'}`));
+  ok(nonLabelSecret.length === 0, 'Row 51: SECRETFOLDER-x appears in no file as a path (only as a base-name label if at all)');
+  const localCtxE = await wsTools.getProjectContextHandler({ domain: 'work', project: 'app', include: 'index' }, null);
+  ok(localCtxE.foundations?.repo?.root === secretDir, 'Row 51 control: local reply still has foundations.repo.root', localCtxE.foundations?.repo?.root);
+
+  ok(!allE.includes('private-health'), 'Row 52: unticked brain name "private-health" is in no phone file (context, state, manifest, list)');
+  ok(same(ctxE.knowledgeDomains, ['work']) && same(stE.knowledgeDomains, ['work']) && ctxE.report.includes("'work'") && !ctxE.report.includes('private-health'),
+    'Row 52: ticked brain "work" stays in knowledgeDomains and report');
+  const localStE = await wsTools.getWorkingStateHandler({ domain: 'work', project: 'app', scope: 'latest' }, null);
+  ok(same(localCtxE.knowledgeDomains, ['work', 'private-health']) && same(localStE.knowledgeDomains, ['work', 'private-health']),
+    'Row 52 control: local context and state replies still list both brains');
+}
+
 // ── 5. sizes ──────────────────────────────────────────────────────────────
 
 section('5. sizes and files touched');
@@ -442,6 +478,78 @@ const rn = readerOf(built.files);
 await rn.getNode({ slug: 'encryption', domain: 'alpha' });
 ok(rn.touched.size === 2, 'get_node opens two files (manifest and one chunk)', String(rn.touched.size));
 console.log(`  · build ${buildMs} ms, ${built.files.size} files, ${total} B in all, largest ${biggest[0]} ${biggest[1]} B`);
+
+// ── 6. an old published copy is replaced on the next backup with a change ─
+
+section('6. an old published copy is replaced on the next backup with a change');
+{
+  const { execFileSync } = await import('node:child_process');
+  const sync = await import('../src/brain/sync.js');
+  const CP = await import('../src/brain/cloud-publish.js');
+  const CC = await import('../src/brain/cloud-config.js');
+  const J = await import('../src/brain/sync-job.js');
+
+  const pubRoot = path.join(TMP, 'publish-replaces');
+  const bare = path.join(pubRoot, 'remote.git');
+  const vault = path.join(pubRoot, 'vault');
+  const gitDir = path.join(pubRoot, 'gitdir');
+  const cfgFile = path.join(pubRoot, 'sync-config.json');
+  await mkdir(pubRoot, { recursive: true });
+  const git = (args, opts = {}) => execFileSync('git', args, { cwd: pubRoot, stdio: 'pipe', ...opts }).toString();
+  git(['init', '--bare', '-q', '-b', 'main', bare]);
+  const rgit = (args) => git(['--git-dir', bare, ...args]);
+
+  await domain(vault, 'work', [['entities/note.md', page('entity', ['work'], '# Note\n\nInitial note.\n')]]);
+  await domain(vault, 'private-health', [['entities/h.md', page('entity', ['h'], '# H\n\nPrivate.\n')]]);
+  config.__setDomainsDirOverride(vault);
+  process.env.CURATOR_TEST_DOMAINS_DIR = vault;
+  await ws.createProject('work', 'app');
+  await ws.saveWorkingState('work', { project: 'app', scope: 'claude-code', harness: 'claude-code', headline: 'Clean headline', nextSteps: ['Go'] });
+  await ws.setKnowledgeDomains('work', 'app', ['work', 'private-health']);
+
+  sync.__setSyncTestOverrides({ gitDir, configFile: cfgFile });
+  await sync.setup(`file://${bare}`, 't', 'push');
+  CP.__setServerProbeForTest(async () => true);
+  CC.writeCloudSettings({ on: true, worker: 'curator-abc123', subdomain: 'demo', accountId: 'a'.repeat(32), domains: ['work'] });
+
+  // Plant an old published copy on curator-cloud holding OLDLEAKMARKER.
+  const oldW = path.join(pubRoot, 'old-copy');
+  await mkdir(path.join(oldW, 'p', 'work', 'app'), { recursive: true });
+  await writeFile(path.join(oldW, 'manifest.json'), JSON.stringify({
+    format: 3, asOf: '2020-01-01T00:00:00.000Z',
+    list_domains: { count: 1, domains: ['work'] }, domains: [],
+    projects: [{ domain: 'work', project: 'app', scopes: ['claude-code'] }],
+  }));
+  await writeFile(path.join(oldW, 'p', 'work', 'app', 'context-latest.json'), JSON.stringify([{ ok: true, report: 'OLDLEAKMARKER private-health' }]));
+  const ogit = (args) => git(['--git-dir', path.join(oldW, '.git'), '--work-tree', oldW, ...args]);
+  git(['init', '-q', oldW]); ogit(['add', '-A']); ogit(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'old']);
+  ogit(['push', '-q', '--force', `file://${bare}`, 'HEAD:refs/heads/curator-cloud']);
+
+  const remoteText = (p) => { try { return rgit(['show', `curator-cloud:${p}`]); } catch { return null; } };
+  const serverRead = () => createCloudIndexReader(async (p) => remoteText(p));
+  ok(JSON.stringify(await serverRead().getProjectContext({ domain: 'work', project: 'app' })).includes('OLDLEAKMARKER'),
+    'control: the old published copy on curator-cloud holds OLDLEAKMARKER');
+
+  // A backup with a change publishes again.
+  await writeFile(path.join(vault, 'work', 'wiki', 'entities', 'note.md'), page('entity', ['work'], '# Note\n\nUpdated note.\n'));
+  const pushed = await sync.push();
+  await J.phoneJobSettled();
+  const ph = J.getSyncJob().phone;
+  ok(pushed.pushed === true && ph && ph.result && ph.result.ok === true && ph.result.pushed === true,
+    'a backup with a change publishes the new phone copy', JSON.stringify(ph && ph.result));
+
+  const tipFiles = rgit(['ls-tree', '-r', '--name-only', 'curator-cloud']).split('\n').filter(Boolean);
+  const tipAll = tipFiles.map((p) => `${p}\n${remoteText(p)}`).join('\n');
+  ok(!tipAll.includes('OLDLEAKMARKER') && !tipAll.includes('private-health'),
+    'OLDLEAKMARKER and unticked brain name are gone from the newest commit of curator-cloud');
+  const srvCtx = await serverRead().getProjectContext({ domain: 'work', project: 'app' });
+  ok(srvCtx && srvCtx.ok && !JSON.stringify(srvCtx).includes('OLDLEAKMARKER') && same(srvCtx.knowledgeDomains, ['work']),
+    'and gone from the server stand-in\'s copy, while work stays');
+  const againPub = await CP.publishCloudIndex({ domains: ['work'] });
+  ok(againPub.pushed === false && againPub.why === 'unchanged',
+    'no new rebuild trigger: with no backup change, nothing is pushed again', JSON.stringify(againPub));
+  delete process.env.CURATOR_TEST_DOMAINS_DIR;
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

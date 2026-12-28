@@ -75,14 +75,23 @@ const bad = (res, code, error, status = 400) => res.status(status).json({ ok: fa
 // the owner (Blocked, or In review with `merge: you`). Read-only.
 // v4.19.0: and what a Team project adds (`offer`, `held-back`, `not-sent`,
 // `team-stopped`: needs-summary.js teamNeedsRows). Without one, as before.
+// `?ask=1`: only how many saves wait on the person's own server, which is asked (cloud-home.js readWaiting): `row`, `waiting: 'unknown'` or `same`.
 router.get('/', async (req, res) => {
   try {
+    if (req.query.ask === '1') return res.json({ ok: true, ...await (await import('../brain/cloud-home.js')).readWaiting() });
     const { readNeedsRows } = await import('../brain/needs-summary.js');
     res.json({ ok: true, rows: await readNeedsRows() });
     widgetSignal('home');   // the menu-bar widget's dot follows what Home just read
   } catch {
     res.status(500).json({ ok: false, code: 'needs-failed', error: 'The Curator could not read what needs you.' });
   }
+});
+
+/** { at } or { plan }: what of Claude & ChatGPT he has seen, on this computer. */
+router.put('/seen', async (req, res) => {
+  try {
+    return Object.keys(req.body || {}).length === 1 && await (await import('../brain/cloud-home.js')).noteSeen(req.body) ? res.json({ ok: true }) : bad(res, 'invalid-body', 'Send { at } or { plan }.');
+  } catch { return bad(res, 'seen-failed', 'This could not be noted.', 500); }
 });
 
 router.get('/snooze', async (req, res) => {

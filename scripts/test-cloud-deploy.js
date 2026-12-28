@@ -75,6 +75,9 @@ const J = (status, body) => ({ status, headers: new Headers({ 'content-type': 'a
 const okCF = (result) => J(200, { success: true, errors: [], messages: [], result });
 const errCF = (status, code) => J(status, { success: false, errors: [{ code, message: `msg ${code}` }], messages: [], result: null });
 
+/** The key the server's admin channel opens with: a later computer's, else the first one's (cloud/worker/index.js). */
+const keyOf = (s) => s.secrets.get(CD.WORKER_CONTRACT.secrets.adminNow) || s.secrets.get(CD.WORKER_CONTRACT.secrets.admin);
+let during = null;   // once, while the server is being uploaded
 async function fakeFetch(url, init = {}) {
   const method = (init.method || 'GET').toUpperCase();
   const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
@@ -110,6 +113,7 @@ async function fakeFetch(url, init = {}) {
     }
     if ((m = /^workers\/scripts\/([a-z0-9-]+)$/.exec(rest))) {
       if (method === 'PUT') {
+        if (during) { const f = during; during = null; f(); }
         const meta = JSON.parse(form.metadata);
         const had = cf.scripts.get(m[1]);
         const secrets = had && (meta.keep_bindings || []).includes('secret_text') ? had.secrets : new Map();
@@ -134,13 +138,13 @@ async function fakeFetch(url, init = {}) {
     if (!s || !s.sub || w[2] !== cf.subdomain) return Promise.reject(new Error('no such host'));
     if (u.pathname === '/mcp') return { status: worker.mcpStatus, headers: new Headers({ 'www-authenticate': worker.www }), json: async () => ({}) };
     if (u.pathname.startsWith('/admin/')) {
-      if (headers.authorization !== `Bearer ${s.secrets.get(CD.WORKER_CONTRACT.secrets.admin)}`) return J(401, { error: 'no' });
+      if (headers.authorization !== `Bearer ${keyOf(s)}`) return J(401, { error: 'no' });
       if (worker.adminStatus !== 200) return J(worker.adminStatus, {});
       worker.received.push({ path: u.pathname, body: bodyText });
-      if (u.pathname === '/admin/status') return J(200, { version: worker.version, asOf: '2026-12-20T10:42:00.000Z', lastAskedAt: null });
+      if (u.pathname === '/admin/status') return J(200, { version: worker.version, asOf: '2026-12-20T10:42:00.000Z', lastAskedAt: null, ...(worker.github ? { github: worker.github } : {}) });
       if (u.pathname === '/admin/pairing-code') return J(200, { code: worker.code, expiresAt: '2026-12-20T10:52:00.000Z' });
       if (u.pathname === '/admin/sign-out-all') return J(200, { signedOut: worker.signedOut });
-      if (u.pathname === '/admin/github-token') { s.secrets.set(CD.WORKER_CONTRACT.secrets.githubToken, JSON.parse(bodyText).token); return J(200, { ok: true }); }
+      if (u.pathname === '/admin/github-token') { worker.github = null; s.secrets.set(CD.WORKER_CONTRACT.secrets.githubToken, JSON.parse(bodyText).token); return J(200, { ok: true }); }
     }
     return J(404, {});
   }
@@ -369,15 +373,21 @@ section('§4  update in place');
   ok(cf.kv.size === 1, 'no second storage');
   // Another computer (no admin secret here): a new key, and pairing codes move here.
   ok(!('tokenResent' in u) && !worker.received.some((x) => x.path === '/admin/github-token'), 'an update with the key here sends no GitHub token');
+  // v4.25.0: the token the server was given is kept (test-cloud-token §4b, with the real server); this one is sent when GitHub refuses that one.
+  CC.clearAdminSecret();
+  const keeps = await CD.update({ cfToken: CF_TOKEN });
+  ok(keeps.ok && !('tokenResent' in keeps) && !worker.received.some((x) => x.path === '/admin/github-token'), '★ a computer without the key: the server reads GitHub, so its token is left alone', keeps);
+  worker.github = { ok: false, reason: 'github-token-ended' };
   CC.clearAdminSecret();
   const moved = await CD.update({ cfToken: CF_TOKEN });
   const mine = CC.readAdminSecret(d.worker);
-  ok(moved.ok && mine && cf.scripts.get(d.worker).secrets.get(CD.WORKER_CONTRACT.secrets.admin) === mine.secret, 'a computer without the key makes a new one and sends it');
-  // AUDIT421 M3: a token kept by the server is sealed under the old key; the new key's computer sends its token again.
+  ok(moved.ok && mine && keyOf(cf.scripts.get(d.worker)) === mine.secret, 'a computer without the key makes a new one and sends it');
+  ok(cf.scripts.get(d.worker).secrets.get(CD.WORKER_CONTRACT.secrets.admin) === adminBefore, '★ the first key, which seals the GitHub token on the server, is never replaced');
+  // AUDIT421 M3: a token sealed under a key that an older app replaced cannot be opened; the new key's computer sends its token again.
   const resent = worker.received.filter((x) => x.path === '/admin/github-token');
   ok(moved.tokenResent === true && resent.length === 1 && JSON.parse(resent[0].body).token === GH_TOKEN, 'and sends this computer’s GitHub read token again, through the new key', moved);
   // This computer HAS a key, but another one took over since (its key is refused): Update makes a new one.
-  cf.scripts.get(d.worker).secrets.set(CD.WORKER_CONTRACT.secrets.admin, 'k'.repeat(64));
+  cf.scripts.get(d.worker).secrets.set(CD.WORKER_CONTRACT.secrets.adminNow, 'k'.repeat(64)); worker.github = { ok: false, reason: 'github-token-ended' };
   ok((await CD.issuePairingCode()).code === 'admin-refused', '(control) the other computer’s key is on the server now');
   const back = await CD.update({ cfToken: CF_TOKEN });
   ok(back.ok && back.tokenResent === true && (await CD.issuePairingCode()).ok, '★ a refused key: the same press gives this computer a new one, and codes work', back);
@@ -412,6 +422,13 @@ section('§4  update in place');
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+section('§4b  what he presses while the server is being replaced');
+{
+  reset(); await CD.deploy({ cfToken: CF_TOKEN, domains: ['home', 'work'] }); CC.noteCloudRecording({ claude: true, chatgpt: true }); CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedVersion: '0' });
+  during = () => { CC.noteCloudRecording({ claude: false, chatgpt: false }); CC.setCloudDomains(['home', 'third']); };
+  const r = await CD.update({ cfToken: CF_TOKEN }); const s = CC.readCloudSettings(); ok(during === null && r.ok && s.deployedVersion === CD.WORKER_CONTRACT.version && JSON.stringify([s.domains, s.recording]) === '[["home","third"],{"claude":false,"chatgpt":false}]', '★ an update of the server changes neither the switch nor a tick: RECORDING STAYS OFF', [r, s]);
+}
+
 section('§5  the admin channel');
 {
   reset();
@@ -493,10 +510,49 @@ section('§6  remove leaves nothing');
   ok(gone.ok === true, 'remove on a branch already gone: what is already gone is skipped', gone.effects);
   reset();
   await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  const beforeBusy = requests.length;
   running = true;
   const busy = await CD.remove({ cfToken: CF_TOKEN });
-  ok(busy.effects.find((e) => e.id === 'branch').code === 'backup-running', 'a backup running: the branch waits');
+  ok(busy.ok === false && busy.code === 'backup-running' && busy.words === CD.CF_WORDS['backup-running'][0] && requests.length === beforeBusy && cf.scripts.size === 1 && cf.kv.size === 1 && CC.readCloudSettings().on === true, 'a backup running: Remove refuses before touching the server or Cloudflare', busy);
   running = false;
+  // A backup that starts mid-Remove stops it before recording is switched off or DELETE runs.
+  let triggered = false;
+  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { if (!triggered && String(u).includes('/accounts?')) { triggered = true; running = true; } return fakeFetch(u, i); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
+  const mid = await CD.remove({ cfToken: CF_TOKEN });
+  ok(triggered && mid.ok === false && mid.code === 'backup-running' && cf.scripts.size === 1 && cf.kv.size === 1 && CC.readCloudSettings().on === true, 'a backup that starts during Remove stops it before recording or DELETE', mid);
+  running = false;
+  // One that starts once the server is being deleted: only the branch is left for later.
+  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { if (i?.method === 'DELETE') running = true; return fakeFetch(u, i); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
+  const late = await CD.remove({ cfToken: CF_TOKEN });
+  ok(late.effects?.find((e) => e.id === 'branch')?.code === 'backup-running', 'a backup that starts during the DELETE: the branch waits', late.effects);
+  running = false; reset(); await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  // A half-finished Remove while a backup runs refuses without turning into a dead end.
+  CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
+  gitMode = 'fail';
+  await CD.remove({ cfToken: CF_TOKEN });
+  gitMode = 'ok'; running = true;
+  const halfBusy = await CD.remove({ cfToken: '' });
+  ok(halfBusy.ok === false && halfBusy.code === 'backup-running' && JSON.stringify(CC.readRemoveLeft()) === '["branch"]', 'a half-finished Remove while a backup runs refuses and keeps its note', halfBusy);
+  running = false;
+  const halfDone = await CD.remove({ cfToken: '' });
+  ok(halfDone.ok === true && !CC.readRemoveLeft(), 'once the backup finishes, Remove finishes the rest (not a dead end)', halfDone);
+  // A backup that starts while Remove runs does not ask the server for saves.
+  reset();
+  await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
+  CC.writeCloudSettings({ ...CC.readCloudSettings(), deployedAt: '2026-01-01T00:00:00.000Z' });
+  CC.noteCloudRecording({ claude: true, chatgpt: false });
+  let releaseRemove; const holdRemove = new Promise((res) => { releaseRemove = res; });
+  let atDelete; const hitDelete = new Promise((res) => { atDelete = res; });
+  CD.__setCloudDeployForTest({ fetchImpl: async (u, i) => { if ((i && i.method) === 'DELETE' && /\/workers\/scripts\//.test(String(u))) { atDelete(); await holdRemove; } return fakeFetch(u, i); }, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
+  const removingNow = CD.remove({ cfToken: CF_TOKEN });
+  await hitDelete;
+  const { afterMerge } = await import('../src/brain/cloud-backup.js');
+  const gitBefore = gitCalls.length, reqBefore = requests.length;
+  const duringRm = await afterMerge({ git: fakeGit, target: 'HEAD', before: { failed: null }, take: true });
+  ok(CD.runningJob()?.kind === 'remove' && duringRm === null && gitCalls.length === gitBefore && !requests.slice(reqBefore).some((x) => x.url.includes('/admin/saves/')), 'a backup during Remove does not ask the server for saves', { duringRm, gitDelta: gitCalls.length - gitBefore });
+  releaseRemove();
+  await removingNow;
+  CD.__setCloudDeployForTest({ fetchImpl: fakeFetch, sleep: async () => {}, git: fakeGit, backupRepo: async () => repoAnswer, backupRunning: async () => running, bundle: BUNDLE });
   reset();
   await CD.deploy({ cfToken: CF_TOKEN, domains: ['work'] });
   cf.accounts = [{ id: OTHER_ACCOUNT, name: 'B' }];
@@ -662,7 +718,7 @@ section('§10  v4.23.0: Cloudflare switches over slowly (a clock of its own, no 
   const keyed = await CD.update({ cfToken: CF_TOKEN });
   st = await CD.serverStatus();
   ok(keyed.pending === true && st.code === 'switching' && (await CD.issuePairingCode()).code === 'switching', '★ a new key not accepted yet: switching, never “another of your computers”', [keyed, st]);
-  worker.adminStatus = 200; worker.received = [];
+  worker.adminStatus = 200; worker.received = []; worker.github = { ok: false, reason: 'github-token-ended' };
   st = await CD.serverStatus();
   ok(st.ok && worker.received.filter((x) => x.path === '/admin/github-token').length === 1 && !CC.readAdminSecret().fresh, '★ once accepted, the GitHub token is sent through it, once, as an Update that ended does', worker.received);
   await CD.serverStatus();

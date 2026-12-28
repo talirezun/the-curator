@@ -82,6 +82,7 @@ export async function runContext(parsed) {
   }
 
   const { getProjectContext } = await import('../brain/working-state.js');
+  const { withAppsLabel } = await import('../brain/cloud-brain.js');
   const ctx = await getProjectContext(resolved.domain, resolved.project, {
     scope: flagStr(flags, 'scope') || undefined,
     include: include || undefined,
@@ -113,7 +114,7 @@ export async function runContext(parsed) {
   }
 
   if (flagBool(flags, 'json')) {
-    out(JSON.stringify(ctx));
+    out(JSON.stringify(withAppsLabel(ctx)));
     return EXIT_OK;
   }
   out(await renderFramedContextMarkdown(ctx));

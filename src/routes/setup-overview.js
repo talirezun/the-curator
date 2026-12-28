@@ -51,7 +51,7 @@ import { fmtAge, fmtAgeSkew, fmtCount } from '../public/next/shared/format.js';
 import { LANE_TROUBLE, CLAUDE_APP_NO_COPY_WORDS, CLAUDE_APP_NO_COPY_SHORT, CLAUDE_APP_NO_COPY_WORD, UNNAMED_COMPUTER, READY_WORDS } from '../public/next/shared/words.js';
 import { arrivals } from '../public/next/shared/arrivals.js';
 import { laneInput, laneFacts, teamSeats } from '../brain/orchestration-view.js';
-import { agentRows } from '../public/next/shared/agent-rows.js';
+import { agentRows, canOrchestrate, onComputer } from '../public/next/shared/agent-rows.js';
 import { isNotUsed } from '../public/next/shared/not-used.js';
 import { notUsedIn } from '../brain/not-used.js';
 import { sessionStampsById } from './mcp-install.js';
@@ -527,11 +527,12 @@ export async function phoneFacts() {
   const seamed = dep('phone');
   if (seamed !== undefined) return seamed || { setUp: false, asOfBackup: null, updateAvailable: false };
   try {
-    const { cloudStatus } = await import('../brain/cloud-deploy.js');
-    const { cloudNodeState } = await import('../brain/cloud-config.js');
+    const { cloudNodeState, dropStaleCfToken, readRemoveLeft } = await import('../brain/cloud-config.js');
     const n = cloudNodeState();
     // AUDIT421 I2: a Remove that left the index branch on GitHub is said on the row until it is finished.
-    if (!n.setUp) return { setUp: false, asOfBackup: null, updateAvailable: false, ...(cloudStatus().removeLeft ? { removeLeft: true } : {}) };
+    // What cloudStatus() does and says when it is off, without its file (cloud-deploy.js), which only a server needs.
+    if (!n.setUp) { dropStaleCfToken(); return { setUp: false, asOfBackup: null, updateAvailable: false, ...(readRemoveLeft() ? { removeLeft: true } : {}) }; }
+    const { cloudStatus } = await import('../brain/cloud-deploy.js');
     return { setUp: true, asOfBackup: n.asOfBackup || null, updateAvailable: cloudStatus().updateAvailable === true };
   } catch { return { setUp: false, asOfBackup: null, updateAvailable: false }; }
 }
@@ -1064,7 +1065,7 @@ export async function orchestrateItems(all = null) {
     // v4.24.0: one row per real agent and computer; a project whose many save names are one agent has nothing to orchestrate.
     const away = (await notUsedIn(r.domain, r.project)).hidden;
     const rows = agentRows(r.agents.map((a) => ({ ...a, ...(names.get(a.agent) || {}) })), r.on ? r.orch : null).filter((a) => !isNotUsed(away, a));
-    if (!r.on && rows.length < 2) continue;
+    if (!r.on && !canOrchestrate(rows)) continue;
     const workers = rows.filter((a) => a.role === 'worker').length;
     if (r.on) {
       let lead = 'The orchestrator';
@@ -1073,7 +1074,7 @@ export async function orchestrateItems(all = null) {
     } else {
       // v4.19.0 (F17): an agent is a harness ON a computer, so the agents of every computer are
       // counted here, beside a page that counts the harnesses on THIS one — the words say so.
-      const pcs = new Set(rows.map((a) => a.computer || a.machine)).size;
+      const pcs = new Set(rows.filter(onComputer).map((a) => a.computer || a.machine)).size;
       summary = W(`${plural(rows.length, 'agent uses', 'agents use')} this project` + (pcs > 1 ? `, on ${fmtCount(pcs)} computers` : ''));
     }
     out.push(mkItem({

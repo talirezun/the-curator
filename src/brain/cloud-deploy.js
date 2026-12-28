@@ -33,14 +33,18 @@
  * refusal says so (`clean: true`) only when Cloudflare confirmed it.
  *
  * Update: the same upload with `keep_bindings: ["secret_text"]` (the secrets
- * stay; no GitHub token is sent). A computer without the admin secret makes a
- * new one, so pairing codes move to it (`adminOn`).
+ * stay). With it ADMIN_KEY is set to this computer's key (a computer without a
+ * working one makes one; before or after the upload: sendUpdate), so pairing codes are shown here (`adminOn`) and a key that was
+ * taken away opens nothing again; ADMIN_SECRET is never replaced: the server
+ * keeps the GitHub token sealed under it (v4.25.0). This computer's GitHub token is
+ * sent only when GitHub refuses the server's.
  *
  * Remove (the kept token, or a fresh one): delete the worker (`force`, which also deletes any
  * Durable Object namespace it implements), delete the KV namespace, delete the
  * `curator-cloud` branch through Backup's git (laneGit: argv only, the
  * limiter, sanitized errors), forget the admin secret and what was published,
- * and write `on: false`. Each effect is reported done or not; the two things
+ * and write `on: false`. Before all of that no save may wait on the server
+ * (savesWait). Each effect is reported done or not; the two things
  * only the person can do are returned as links.
  *
  * The admin channel (WP3's worker): POST <origin>/admin/<action> with
@@ -54,7 +58,7 @@ import { installId } from './working-state.js';
 import {
   readCloudSettings, writeCloudSettings, writeCloudRemoved, readAdminSecret, makeAdminSecret, settleAdminSecret, clearAdminSecret,
   cfTokenShape, keepCfToken, readCfToken, cfTokenKept, clearCfToken, dropStaleCfToken,
-  readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable, markRemoveLeft, readRemoveLeft, clearRemoveLeft,
+  noteCloudRecording, keepSavesCount, savesCountKept, readPhoneToken, clearPublished, addressOf, cloudConfigUnreadable, markRemoveLeft, readRemoveLeft, clearRemoveLeft,
 } from './cloud-config.js';
 
 // ── The contract with WP3's worker (ONE constant; WP3 updates it when it lands) ──
@@ -64,7 +68,7 @@ import {
 // change of cloud/dist/worker.mjs: Setup shows "Update available" when the
 // deployed version differs.
 export const WORKER_CONTRACT = Object.freeze({
-  version: '5', // 5 (v4.22.0): strangers cannot use up KV's writes, no 15-minute lock, the copy's age in words, figures looked up (tools.js); 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
+  version: '6', // 6 (v4.25.0): it keeps saves (the three /admin/saves paths); 5 (v4.22.0): strangers cannot use up KV's writes, no 15-minute lock, the copy's age in words, figures looked up (tools.js); 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
   bundle: ['cloud', 'dist', 'worker.mjs'],
   mainModule: 'worker.mjs',
   compatibilityDate: '2026-12-01',
@@ -75,10 +79,11 @@ export const WORKER_CONTRACT = Object.freeze({
   // v4.21.0 (AUDIT421 I1): PairingGate counts pairing-code tries one call at a time (cloud/worker/state.js).
   durableObjects: Object.freeze([Object.freeze({ binding: 'PAIRING', className: 'PairingGate' })]),
   migrationTag: 'v1',
-  secrets: Object.freeze({ githubToken: 'GITHUB_TOKEN', admin: 'ADMIN_SECRET' }),
+  secrets: Object.freeze({ githubToken: 'GITHUB_TOKEN', admin: 'ADMIN_SECRET', adminNow: 'ADMIN_KEY' }),   // adminNow: opens the admin channel in place of `admin`, once there is one
   plain: Object.freeze({ repo: 'BACKUP_REPO', branch: 'INDEX_BRANCH' }),
   indexBranch: 'curator-cloud',
-  admin: Object.freeze({ status: '/admin/status', pairingCode: '/admin/pairing-code', signOutAll: '/admin/sign-out-all', githubToken: '/admin/github-token' }),
+  admin: Object.freeze({ status: '/admin/status', pairingCode: '/admin/pairing-code', signOutAll: '/admin/sign-out-all', githubToken: '/admin/github-token',
+    savesRecording: '/admin/saves/recording', savesTake: '/admin/saves/take', savesCount: '/admin/saves/count' }),
 });
 
 /**
@@ -155,6 +160,13 @@ export const CF_WORDS = Object.freeze({
   config_unreadable: ['Your settings file could not be read, so nothing was saved: saving now would have erased everything in it.', 'Fix the file, or move it out of the way, and try again.'],
   'remove-partial': ['Some parts could not be removed yet.', 'Press “Remove” again: what is already gone is skipped.'],
   'remove-branch-left': ['Your server is deleted, but the hidden index branch on GitHub is not deleted yet.', 'Press “Remove the rest” when this computer is online and no Backup is running. No Cloudflare token is needed.'],
+  'saves-no-key': ['This computer cannot see whether saves are waiting on your server: it has no key that the server accepts.', 'Do this on the computer that shows the pairing codes, or press “Update” here first: that gives this computer the key.'],
+  'saves-older': ['Your server is from an earlier version and cannot keep saves yet.', 'Press “Update” first.'],
+  'saves-names': ['Your server does not know the names of your brains yet.', 'Press Back up now, then switch it on.'],
+  'saves-silent': ['Your server did not answer, so nobody can say how many saves are waiting there.', 'Check this computer’s internet connection and try again.'],
+  'store-asleep': ['Your server has used up today’s free limit.', 'Nothing is lost. Try again after it wakes up.'],
+  'saves-wait': ['Saves from Claude or ChatGPT are still waiting on your server, and nothing was deleted. Saving is off now, so no more come in.', 'Press Back up now, then press “Remove” again.'],
+  'chatgpt-not-yet': ['ChatGPT can only read for now.', ''],
   busy: ['Claude & ChatGPT is already working on something.', 'Wait until it has finished.'],
   failed: ['Something went wrong, and nothing more is known.', 'Press again.'],
 });
@@ -216,6 +228,17 @@ async function cf(token, method, pathname, { json, form } = {}) {
     try { b = await r.json(); } catch { b = null; }
     return { status: r.status, body: b };
   } catch { return { status: 0, body: null }; }
+}
+
+/**
+ * Does the program that stands on Cloudflare read ADMIN_KEY? Its own text says it: the settings may be a backup behind, and the
+ * server tells its version only to who has its key. No answer, or anything else than a program: false.
+ */
+async function readsAdminKey(token, s) {
+  try {
+    const r = await fetchNow(`${apiBase()}/accounts/${s.accountId}/workers/scripts/${s.worker}`, { method: 'GET', headers: { authorization: `Bearer ${token}` }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return r.status === 200 && (await r.text()).includes(WORKER_CONTRACT.secrets.adminNow);
+  } catch { return false; }
 }
 
 const cfCodes = (r) => (r.body && Array.isArray(r.body.errors) ? r.body.errors.map((e) => Number(e && e.code)).filter(Number.isFinite) : []);
@@ -383,7 +406,7 @@ const PAUSES_MS = Object.freeze([3000, 4000, 5000, 6000, 8000, 10000, 15000, 200
  * One question. → 'right' (the version just sent) · 'old' (it answers, but not switched over: another version, or it does
  * not know the key just given to it) · 'silent' (no answer, or not our server's answer)
  */
-async function askVersion(settings, secret) {
+async function askVersion(settings, secret, st) {
   let mcp = null;
   try {
     mcp = await fetchNow(originOf(settings) + '/mcp', {
@@ -397,6 +420,7 @@ async function askVersion(settings, secret) {
   const a = await admin(settings, secret, 'status', null, 'GET');
   if (a.status === 401 || a.status === 403) return 'old';
   if (!a.ok || typeof a.body.version !== 'string') return 'silent';
+  st.server = a.body;
   return a.body.version === WORKER_CONTRACT.version ? 'right' : 'old';
 }
 
@@ -415,7 +439,7 @@ async function check(settings, secret, st, { first }) {
   try {
     for (let i = 0; ; i++) {
       st.set('check', 'doing', { tries: i + 1, asking: true });
-      const says = await askVersion(settings, secret);
+      const says = await askVersion(settings, secret, st);
       if (!st.current()) return { ok: true, pending: true, gone: true };
       const at = Math.max(Date.now() - t0, waited);
       if (says !== 'silent') heardAt = at;
@@ -444,15 +468,35 @@ const SWITCH_MS = 3600000;
 const sentJustNow = (s) => !!s && s.deployedVersion === WORKER_CONTRACT.version && !!s.deployedAt && Math.abs(Date.now() - Date.parse(s.deployedAt)) < SWITCH_MS;
 
 /**
- * The server accepted a key made by an Update. AUDIT421 M3: a GitHub token sent earlier through the admin channel was
- * sealed under the OLD key, so the server would quietly fall back to the deploy-time token. Send this computer's again.
- * → true | false | null (no token here)
+ * Does GitHub refuse the token the server reads with, or has it none? `body`: the server's status. A "no access" is asked
+ * about once more before it is believed; silence, a limit or a fault of GitHub is no refusal. null: the server did not answer.
  */
-async function keyAccepted(settings, mine) {
-  const gh = readPhoneToken();
-  const sent = gh.ok ? (await admin(settings, mine.secret, 'githubToken', { token: gh.token })).ok === true : null;
-  if (sent !== false) settleAdminSecret(mine);
-  return sent;
+async function tokenRefused(settings, secret, body) {
+  if (!body) return null;
+  const why = (b) => (b && b.github && b.github.reason) || '';
+  let w = why(body);
+  if (w === 'github-no-access') {
+    await sleep(PAUSES_MS[0]);
+    const again = await admin(settings, secret, 'status', null, 'GET');
+    if (!again.ok) return null;
+    w = why(again.body);
+  }
+  return ['github-no-access', 'github-token-ended', 'github-token-missing'].includes(w);
+}
+
+/**
+ * The server accepted this computer's key. The GitHub token it was given stays (v4.25.0): this computer's may be the older
+ * one, so it is sent only when GitHub refuses the server's (AUDIT421 M3: an older app's Update made that one unreadable).
+ * → { sent: true | false | null (nothing to send), refused: the server still cannot read GitHub }
+ */
+async function keyAccepted(settings, mine, body = null) {
+  const asked = body ? null : await admin(settings, mine.secret, 'status', null, 'GET');
+  const refused = await tokenRefused(settings, mine.secret, asked ? asked.ok && asked.body : body);
+  if (refused === null) return { sent: null, refused: false };   // not known: the key stays new, and the next answer settles both
+  const gh = refused ? readPhoneToken() : { ok: false };
+  const r = gh.ok ? await admin(settings, mine.secret, 'githubToken', { token: gh.token }) : null;
+  if (!r || r.ok || r.status === 422) settleAdminSecret(mine);   // 422: the key opened it, the token did not please
+  return { sent: r && r.ok, refused: refused && !(r && r.ok) };
 }
 
 /** One call on the admin channel. → { ok, status, body } ; never throws, never follows a redirect. */
@@ -569,18 +613,19 @@ export function deploy({ cfToken, keep = false, domains, accountId = null, onSte
     const own = writeCloudSettings({
       on: true, worker, subdomain: where.subdomain, accountId: where.accountId, kvId: made.kvId, domains: ticked,
       deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag, adminOn: installId(), updatesOn: tokenKept ? installId() : null,
-    });
+    }, { press: true });
     st.set('check', 'doing');
     const c = await check(own, secret, st, { first: true });
     if (!c.ok) return { ...c, address: own.address, worker, tokenKept };
     st.set('check', c.pending ? 'waiting' : 'done', { asking: false });
     if (c.gone) return { ok: true, ...pendingWords(), address: own.address, worker, tokenKept };
     if (!c.pending) settleAdminSecret({ worker, secret });
+    const githubRefused = !c.pending && await tokenRefused(own, secret, st.server);
 
     st.set('index', 'doing');
     const cloudIndex = sendIndex ? await sendIndex() : null;
     st.set('index', cloudIndex && cloudIndex.ok === false ? 'failed' : 'done');
-    return { ok: true, ...(c.pending ? pendingWords() : { version: c.version }), address: own.address, worker, tokenKept, cloudIndex };
+    return { ok: true, ...(c.pending ? pendingWords() : { version: c.version }), ...(githubRefused ? { githubRefused } : {}), address: own.address, worker, tokenKept, cloudIndex };
   });
 }
 
@@ -610,30 +655,45 @@ async function sendUpdate(st, s, token, keep) {
   if (!where.ok) return where;
   // Another computer may have taken the key over since: a key the server refuses is no key.
   let mine = readAdminSecret(s.worker);
-  if (mine && [401, 403].includes((await admin(s, mine.secret, 'status', null, 'GET')).status)) mine = null;
+  const heard = mine ? (await admin(s, mine.secret, 'status', null, 'GET')).status : 0;
+  if ([401, 403].includes(heard)) mine = null;
   st.set('upload', 'doing');
+  // Every update says whose key opens the admin channel: this computer's own that works, or a new one. A key taken away while
+  // server 5 stood there (it does not know ADMIN_KEY) would open it again. Never in place of ADMIN_SECRET, which seals the GitHub token.
+  const giveKey = async () => {
+    const made = !mine;
+    if (made) mine = { worker: s.worker, secret: makeAdminSecret(s.worker, { fresh: true }), fresh: true };
+    const r = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}/secrets`, { json: { name: WORKER_CONTRACT.secrets.adminNow, text: mine.secret, type: 'secret_text' } });
+    if (succeeded(r)) return null;
+    // Without an answer Cloudflare may have it: it stays here as a new one, and the next check or Update settles it.
+    if (made && r.status !== 0 && r.status < 500) clearAdminSecret();
+    return cfRefusal(r);
+  };
+  // BEFORE the upload when that takes the codes from nobody: this key opens the server already, or the server is older and does
+  // not read ADMIN_KEY. Cut off between the two, no old key opens the new server. Else AFTER it: the server that stands reads
+  // the key at once, and an upload that fails must leave the codes with the computer that shows them. Not known which one
+  // stands: before it. That can cost another computer the codes until its next Update; the other way an old key could open.
+  const keyFirst = heard === 200 || !(await readsAdminKey(token, s));
+  const early = keyFirst ? await giveKey() : null;
+  if (early) return early;
   const up = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}`, { form: uploadForm({ bundle, kvId: s.kvId, repo, migrateFrom: s.migrationTag, keepSecrets: true }) });
   if (!succeeded(up)) return cfRefusal(up);
+  const late = keyFirst ? null : await giveKey();
+  if (late) return late;
   st.set('upload', 'done');
   const tokenKept = keep === null ? true : settleToken(s.worker, s.accountId, token, keep);
   if (keep !== null) noteUpdatesOn(tokenKept);
-  st.set('secrets', 'doing');
-  // A computer without a working admin secret makes a new one: pairing codes move here.
-  if (!mine) {
-    const secret = makeAdminSecret(s.worker, { fresh: true });
-    const r = await cf(token, 'PUT', `/accounts/${s.accountId}/workers/scripts/${s.worker}/secrets`, { json: { name: WORKER_CONTRACT.secrets.admin, text: secret, type: 'secret_text' } });
-    if (!succeeded(r)) { clearAdminSecret(); return cfRefusal(r); }
-    mine = { worker: s.worker, secret, fresh: true };
-  }
   st.set('secrets', 'done');
-  const own = writeCloudSettings({ ...s, subdomain: where.subdomain, deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag || s.migrationTag, adminOn: me,
+  // The ticks and the switch as they are now: he may have changed them while the server was being replaced.
+  const now = readCloudSettings(), { domains, recording } = now?.on ? now : s;
+  const own = writeCloudSettings({ ...s, domains, recording, subdomain: where.subdomain, deployedAt: new Date().toISOString(), deployedVersion: WORKER_CONTRACT.version, migrationTag: WORKER_CONTRACT.migrationTag || s.migrationTag, adminOn: me,
     updatesOn: tokenKept ? me : s.updatesOn === me ? null : s.updatesOn });
   st.set('check', 'doing');
   const c = await check(own, mine.secret, st, { first: false });
   if (!c.ok) return { ...c, tokenKept };
   st.set('check', c.pending ? 'waiting' : 'done', { asking: false });
   if (c.pending) return { ok: true, ...pendingWords(), address: own.address, tokenKept };   // a new key is settled by the first call it opens (adminHere)
-  const tokenResent = mine.fresh ? await keyAccepted(own, mine) : null;
+  const { sent: tokenResent } = await keyAccepted(own, mine, st.server);
   return { ok: true, address: own.address, version: c.version, tokenKept, ...(tokenResent !== null ? { tokenResent } : {}) };
 }
 
@@ -641,21 +701,26 @@ async function sendUpdate(st, s, token, keep) {
 
 /**
  * Remove everything. → { ok, effects: [{ id, done, words }], byHand: [{ words, link }], steps }
- * `ok` only when every effect is done; a part not done can be removed again.
+ * `ok` only when every effect is done; a part not done can be removed again. `lose`: how many waiting saves he said yes to losing, or `'unknown'` when the count could not be known.
  */
-export function remove({ cfToken = null, mayUseKept = null, onStep = null } = {}) {
+export async function remove({ cfToken = null, mayUseKept = null, lose = null, onStep = null } = {}) {
+  if (await backupRunning()) return refusal('backup-running');
   return oneAtATime('remove', onStep, (st) => {
     const s = readCloudSettings();
     // AUDIT421 I2: the server is gone but the branch was left: finish that, with no Cloudflare token.
     if ((!s || !s.on) && readRemoveLeft()) return finishRemoval(st);
     if (!s || !s.on) return refusal('not-set-up');
-    return withToken(s, cfToken, (token) => removeAll(st, s, token), mayUseKept);
+    return withToken(s, cfToken, (token) => removeAll(st, s, token, lose), mayUseKept);
   });
 }
-async function removeAll(st, s, token) {
+async function removeAll(st, s, token, lose) {
   st.mustMatch = true;
   const where = await reach(token, s.accountId, st);
   if (!where.ok) return where;
+  if (await backupRunning()) return refusal('backup-running');
+  const stop = await savesWait(s, token, lose);
+  if (stop) return stop;
+  if (await backupRunning()) return refusal('backup-running');
   const effects = [];
   const gone = (r) => succeeded(r) || r.status === 404 || cfCodes(r).includes(10007) || cfCodes(r).includes(10013);
 
@@ -723,6 +788,90 @@ async function finishRemoval(st) {
   };
 }
 
+// ── What Claude and ChatGPT save ────────────────────────────────────────
+
+/** One question after the other: an older answer that comes late would note the switch as it was before his press. */
+let _turn = Promise.resolve();
+const inTurn = (fn) => (_turn = _turn.then(fn, fn));
+const isWhole = (n) => Number.isSafeInteger(n) && n >= 0;
+
+/** Does another computer have the codes now? The ONE rule for Home (hearServer) and Back up now (cloud-backup.js): the server refuses the key that is here. Not right after an Update: the server before it may still answer, and refuses the new key. */
+const isSwitching = (s, status) => sentJustNow(s) && ((status === 404 && !!s.recording) || ([401, 403].includes(status) && !!readAdminSecret(s.worker)?.fresh));
+export const hasNoKeyHere = (s, status) => (status === 401 || status === 403) && !isSwitching(s, status);
+
+/**
+ * A question whose answer may be shown. → { ok, body, recording } | refusal. What is not known is said as not known, never as
+ * 0 or "off". The switch is noted whenever this server says it: an older app may have dropped it from the settings.
+ */
+async function hearServer(s, action, json) {
+  const { ok, status, body } = await askSaves(action, json);
+  const b = body && typeof body === 'object' ? body : {}, on = b.server === s.worker && b.recording;
+  const recording = on && typeof on.claude === 'boolean' && typeof on.chatgpt === 'boolean' ? { claude: on.claude, chatgpt: on.chatgpt } : null;
+  if (recording) try { noteCloudRecording(recording, { waits: b.saves > 0 }); } catch { /* the next answer notes it */ }
+  // Just sent: the server before it may still answer. It knows neither the key nor the saves the new one has (only one that recorded can have any).
+  if (isSwitching(s, status)) return refusal('switching');
+  if (hasNoKeyHere(s, status)) { keepSavesCount(null); return refusal('saves-no-key'); }   // another computer has the codes now: the number is no longer ours to say
+  if (status === 404) return refusal('saves-older');
+  if (b.error === 'names-unknown') return refusal('saves-names');
+  if (b.error === 'store-asleep') return refusal('store-asleep', { wakesAt: new Date((Math.floor(Date.now() / 864e5) + 1) * 864e5).toISOString() });
+  if (!ok || b.ok !== true || !recording || (action === 'savesCount' && !isWhole(b.saves))) return refusal('saves-silent', { waiting: savesCountKept(s.worker)?.waiting ?? null });
+  return { ok: true, body: b, recording };
+}
+
+/** How many saves wait. → { ok, waiting, bytes, oldest, recording, limitToday, heldBy, askedAt } | refusal. Kept ten minutes, unless `fresh`. */
+export function savesState({ fresh = false } = {}) {
+  return inTurn(async () => {
+    const s = readCloudSettings();
+    if (!s || !s.on) return refusal('not-set-up');
+    const kept = fresh ? null : savesCountKept(s.worker);
+    if (kept) return { ok: true, ...kept, recording: s.recording || kept.recording };
+    const r = await hearServer(s, 'savesCount');
+    if (!r.ok) return r;
+    const { saves, bytes, oldest, limit_today: limit, heldBy } = r.body;
+    keepSavesCount(s.worker, { waiting: saves, bytes: isWhole(bytes) ? bytes : null, oldest: Number.isFinite(Date.parse(oldest)) ? oldest : null, recording: r.recording,
+      limitToday: ['claude', 'chatgpt'].filter((app) => Array.isArray(limit) && limit.includes(app)), heldBy: /^[0-9a-f]{4,16}$/.test(heldBy) && heldBy !== installId() ? heldBy : null });
+    return { ok: true, ...savesCountKept(s.worker) };
+  });
+}
+
+/** true since a real save from ChatGPT was seen to arrive (2026-12-28). false holds its switch back again, here and in Setup. */
+export const CHATGPT_MAY_SAVE = true;
+const chatgptMaySave = () => (dep('chatgptMaySave') !== null ? dep('chatgptMaySave') === true : CHATGPT_MAY_SAVE);
+
+/** May Claude, may ChatGPT record? The server first; what it answers counts, not what was wished. → { ok, recording } | refusal */
+export function setRecording({ claude, chatgpt } = {}) {
+  return inTurn(async () => {
+    if (_running) return refusal('busy');
+    if (chatgpt === true && !chatgptMaySave()) return refusal('chatgpt-not-yet');
+    const s = readCloudSettings();
+    if (!s || !s.on) return refusal('not-set-up');
+    const r = await hearServer(s, 'savesRecording', { recording: { ...(claude === undefined ? {} : { claude }), ...(chatgpt === undefined ? {} : { chatgpt }) } });
+    keepSavesCount(null, { keepLast: true });
+    return r.ok ? { ok: true, recording: r.recording } : r;
+  });
+}
+
+/**
+ * May the server be deleted? → null | the refusal. A SAVE THAT WAITS THERE STANDS NOWHERE ELSE: with the server it is lost for good.
+ *   - Recording off before the count: else one that comes in between is deleted uncounted.
+ *   - `lose` is null, a whole number (the count he was shown — no yes for more, nor for an unknown state), or `'unknown'` (only when the count could not be known; no yes for a known count).
+ *   - Without a count (silent, switching, no key), only `lose === 'unknown'` goes on: a server that never answers again could not be removed. One asleep wakes by itself.
+ *   - A computer without the key cannot ask, whatever version its settings name (they may be old): only `'unknown'` goes on.
+ *   - Silent: Cloudflare is asked. Else a Remove that got half way, the server gone and its storage not, could never be finished.
+ */
+async function savesWait(s, token, lose) {
+  const off = await inTurn(() => hearServer(s, 'savesRecording', { recording: { claude: false, chatgpt: false } }));
+  if (off.code === 'saves-older') return null;   // from before saves were kept
+  // An app that still records after "off" could save after the count.
+  const r = !off.ok ? off : off.recording.claude || off.recording.chatgpt ? refusal('saves-silent', { waiting: null }) : await savesState({ fresh: true });
+  if (r.ok) return r.waiting <= (isWhole(lose) ? lose : 0) ? null : refusal('saves-wait', { waiting: r.waiting, heldBy: r.heldBy });
+  if (r.code === 'store-asleep') return r;
+  if (lose === 'unknown') return null;
+  if (!['saves-silent', 'switching'].includes(r.code)) return r;   // switching: right after an Update a deleted server looks the same
+  const there = await cf(token, 'GET', `/accounts/${s.accountId}/workers/scripts/${s.worker}/subdomain`);
+  return there.status === 404 || cfCodes(there).includes(10007) ? null : r;
+}
+
 /** `git push origin --delete curator-cloud` and the local refs, through Backup's git. → { done, code? } */
 async function deleteIndexBranch() {
   const repo = await backupRepo();
@@ -735,7 +884,7 @@ async function deleteIndexBranch() {
     if (r && r.code === 1 && !/remote ref does not exist|unable to delete '[^']*': remote ref does not exist/i.test(String(r.stderr || ''))) return { done: false, code: 'admin-failed' };
   } catch { return { done: false, code: 'admin-failed' }; }
   // v4.21.0 (WP5, from WP2's report): this computer's own refs of the publisher too, so no old index object is kept from gc.
-  for (const ref of [`refs/heads/${b}`, `refs/remotes/origin/${b}`, 'refs/curator-cloud/published', 'refs/curator-cloud/built', 'refs/curator-cloud/remote']) {
+  for (const ref of [`refs/heads/${b}`, `refs/remotes/origin/${b}`, 'refs/curator-cloud/published', 'refs/curator-cloud/built', 'refs/curator-cloud/remote', 'refs/curator-cloud/proof']) {
     try { await git(['update-ref', '-d', ref], { okCodes: [1] }); } catch { /* a ref that is not there */ }
   }
   return { done: true };
@@ -753,8 +902,16 @@ async function adminHere(action, json, method) {
   // A key just sent, refused by the server that still answers: Cloudflare is switching over, no other computer took it.
   if (r.status === 401 || r.status === 403) return refusal(mine.fresh && sentJustNow(s) ? 'switching' : 'admin-refused');
   if (!r.ok) return refusal('admin-failed');
-  if (mine.fresh) await keyAccepted(s, mine);
-  return { ok: true, body: r.body };
+  const asked = action === 'status' ? r.body : null;
+  const githubRefused = mine.fresh ? (await keyAccepted(s, mine, asked)).refused : !!asked && await tokenRefused(s, mine.secret, asked);
+  return { ok: true, body: r.body, githubRefused };
+}
+
+/** One question about the kept saves (cloud-backup.js), with this computer's key. → { ok, status, body }; 401 without a key. Never throws. */
+export async function askSaves(action, json) {
+  const s = readCloudSettings();
+  const mine = s && s.on ? readAdminSecret(s.worker) : null;
+  return mine ? admin(s, mine.secret, action, json) : { ok: false, status: 401, body: null };
 }
 
 /** An IANA time zone ("Europe/Ljubljana", "UTC"), or null. Pure. */
@@ -784,8 +941,9 @@ export async function signOutAll() {
 
 /**
  * Ask the server how it is (a person opened the row).
- * → { ok, version, switching?, asOf, lastAskedAt, updateAvailable, signInsClosed, codeActive, apps } | refusal
+ * → { ok, version, switching?, githubRefused?, asOf, lastAskedAt, updateAvailable, signInsClosed, codeActive, apps } | refusal
  * `switching`: the version sent within the hour is not the one that answered: nothing to update, only to wait for.
+ * `githubRefused`: it answers, but GitHub refuses the token it reads with, or it has none.
  * `apps`: { claude: { signedInAt, askedAt } | null, chatgpt: … }, or null: an older server cannot say it.
  */
 export async function serverStatus() {
@@ -795,7 +953,7 @@ export async function serverStatus() {
   const iso = (x) => (typeof x === 'string' && Number.isFinite(Date.parse(x)) ? x : null);
   const app = (x) => (x && iso(x.signedInAt) ? { signedInAt: x.signedInAt, askedAt: iso(x.askedAt) } : null);
   const switching = typeof b.version === 'string' && b.version !== WORKER_CONTRACT.version && sentJustNow(readCloudSettings());
-  return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, ...(switching ? { switching: true } : {}), asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
+  return { ok: true, version: typeof b.version === 'string' ? b.version.slice(0, 40) : null, ...(switching ? { switching: true } : {}), ...(r.githubRefused ? { githubRefused: true } : {}), asOf: iso(b.asOf), lastAskedAt: iso(b.lastAskedAt),
     updateAvailable: typeof b.version === 'string' && !switching && serverIsOlder(b.version),
     // Version 5 and newer say it; an older server does not know the word.
     signInsClosed: !!(b.pairing && b.pairing.signInsClosed === true),
@@ -828,6 +986,7 @@ export function cloudStatus() {
     updateAvailable: serverIsOlder(s.deployedVersion), appOlder: appIsOlder(s.deployedVersion), adminHere: !!mine, setUpOn: s.adminOn,
     // Only that one is kept and since when; `updatesOn`: another computer of the person keeps one.
     tokenKept: cfTokenKept(s.worker), updatesOn: s.updatesOn && s.updatesOn !== installId() ? s.updatesOn : null,
+    recorded: !!s.recording, chatgptMaySave: chatgptMaySave(),
     tokenLink: CF_TOKEN_LINK, permissions: CF_PERMISSIONS.map((p) => p.name),
     running: runningJob(), last: _last,
   };

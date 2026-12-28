@@ -23,7 +23,7 @@ import { formatTokens } from '../../shared/bucket.js';
 const overWindowSentence = (over) => 'Over the window by ≈' + formatTokens(over) + ' tokens when an agent harness starts.';
 import { wordsOfTokens } from './model.js';
 import { sourcesOf, sourcesStripModel } from '../../shared/foundations-sources.js';
-import { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT, PLAN_ROW } from '../../shared/words.js';
+import { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT, PLAN_ROW, PHONE_AND_WEB } from '../../shared/words.js';
 
 export { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT };
 
@@ -211,9 +211,17 @@ export function brainsOf(read, o = {}) {
 /** "Architecture, Captions" · "Architecture, Captions and 3 more". */
 const namesOf = (list, max = 2) => (list.length > max + 1 ? list.slice(0, max).join(', ') + ' and ' + fmtCount(list.length - max) + ' more' : list.join(', '));
 
+const planTile = (plan, cp) => {
+  if (plan.version === null && cp && cp.state !== 'unread' && Number.isInteger(cp.tasks) && cp.tasks > 0 && isStr(plan.by)) {
+    return { id: 'plan', icon: 'project', title: ROW_TITLES.plan, whole: true,
+      line: 'Its plan from ' + (isStr(cp.app) ? cp.app : PHONE_AND_WEB) + ' has ' + plural(cp.tasks, 'task') + '. ' + plan.by + ' reads it and makes the tasks.' };
+  }
+  return { id: 'plan', icon: 'project', title: ROW_TITLES.plan, line: plan.version === null ? 'not written yet' : plan.tasks === null ? 'could not be read' : plural(plan.tasks, 'task') };
+};
+
 /**
  * THE TILES of a project's page: what an agent knows when it starts (v4.23.0, picture 3).
- *   o = { read, plan: { tasks: n|null, version: n|null }|null (only while an agent plans), stats, readonlyDomains, readonly, selected }
+ *   o = { read, plan: { tasks: n|null, version: n|null, by?: string }|null (only while an agent plans), stats, readonlyDomains, readonly, selected }
  * → [{ id, icon, title, line, selected }]. "Add" is the one door to a document and a brain; a read-only copy has none.
  */
 export function tilesModel(o) {
@@ -227,7 +235,7 @@ export function tilesModel(o) {
   const plan = x.plan || null;
   const tiles = [
     { id: 'brief', icon: 'markdown', title: ROW_TITLES.brief, line: read.brief && read.brief.present ? 'your instructions' : 'not written yet' },
-    ...(plan ? [{ id: 'plan', icon: 'project', title: ROW_TITLES.plan, line: plan.version === null ? 'not written yet' : plan.tasks === null ? 'could not be read' : plural(plan.tasks, 'task') }] : []),
+    ...(plan ? [planTile(plan, read.cloudPlan)] : []),
     { id: 'documents', icon: 'page', title: f.manifestError ? 'Document list' : docs.length ? plural(docs.length, 'document') : 'No documents',
       line: f.manifestError ? 'it could not be read' : docs.length ? namesOf(docs.map((d) => (isStr(d.title) ? d.title : d.slug))) + (always ? ' · ' + fmtCount(always) + ' always read' : '') : 'nothing added yet' },
     { id: 'brains', icon: 'domain', title: plural(brains.length, 'domain'), line: namesOf(brains.map((b) => b.name)) },

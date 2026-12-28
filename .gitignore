@@ -41,6 +41,8 @@ github-access-seen.json
 .cloud-token.json
 cloud-published.json
 cloud-remove-left.json
+# The cloud records (v4.25.0): whole texts this computer took from the server and has not sent yet
+cloud-unsent/
 
 # ── Private working documents (internal planning — never commit) ──────────────
 SHARED-BRAIN-UPGRADE.md

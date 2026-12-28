@@ -888,8 +888,12 @@ section('K. Stop: closes a paused job');
   const d = family(30);
   let release;
   const gate = new Promise((r) => { release = r; });
-  job.__setCompareAllLlmForTest(fakeLLM({ before: async () => { await gate; } }));
+  const llm = fakeLLM({ before: async () => { await gate; } });
+  job.__setCompareAllLlmForTest(llm);
   await start(d.name);
+  // Start answers before the job's first record is on the disk. On a slow disk Stop then finds no job (K.1), and Pause
+  // comes before anything was compared (K.5). Once the first call is out, the record is written too.
+  await until(() => llm.calls > 0, 'the first call to the AI is out');
   let r = await post(`/${d.name}/semantic-dupes/compare-all/stop`, {});
   ok(r.status === 409 && r.body.code === 'JOB_RUNNING', 'K.1 not while it runs: Pause first', JSON.stringify(r.body));
   await post(`/${d.name}/semantic-dupes/compare-all/pause`, {});

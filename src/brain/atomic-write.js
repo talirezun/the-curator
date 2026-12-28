@@ -125,6 +125,16 @@ function renameIntoPlaceSync(tmpPath, targetPath) {
 export const writeRecorder = new AsyncLocalStorage();
 
 /**
+ * The same question for what the app only ADDS to a file (a journal, a day of handoffs, the record of sources): those
+ * writes do not come by here. Without it the recorder does not know the file, and what was added could not be put back.
+ * Ask right before the append. `added`: exactly what will be added.
+ */
+export async function beforeAppend(targetPath, added) {
+  const recorder = writeRecorder.getStore();
+  if (recorder) await recorder.beforeWrite(targetPath, { append: Buffer.from(added) });
+}
+
+/**
  * Normalise the third argument, which historically was an encoding string.
  * Now also accepts an options object `{ encoding, mode }` so credential files
  * (.curator-config.json, .sync-config.json, .sharedbrain-config.json) can be
@@ -203,7 +213,8 @@ export async function writeFileAtomic(targetPath, content, opts = 'utf8') {
     );
   }
   const recorder = writeRecorder.getStore();
-  if (recorder) await recorder.beforeWrite(targetPath);
+  // With the text: whoever puts back later can tell what this write left from what a person wrote since (cloud-unsent.js).
+  if (recorder) await recorder.beforeWrite(targetPath, { content: Buffer.isBuffer(content) ? content : Buffer.from(content, encoding) });
   const tmpPath = nextTmpName(targetPath);
   let written = false;
   const first = mode === undefined ? 0o666 : mode;   // v4.24.0: a secret is owner-only from its first byte, not only after the chmod

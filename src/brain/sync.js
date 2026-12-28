@@ -276,6 +276,9 @@ async function git(args, opts = {}) {
   // bumps the write epoch, so no kept status reading outlives it.
   const sub = subcommandOf(args);
   const site = callSite();
+  // v4.25.0: nothing of the folder is committed or sent while saves of Claude and ChatGPT stand half made in it. Asked HERE, so no
+  // way can go round it; test-cloud-half-paths.js knows every other place that commits or pushes, and why it can carry nothing.
+  if (sub === 'commit' || (sub === 'merge' && !args.includes('--abort')) || (sub === 'push' && args.includes('main'))) await refuseHalfMade();
   // v4.19.0: a fetch that moved no ref changed nothing a kept reading says, so
   // it is not a write. Every page load asks GitHub once (and an open window
   // every 10 minutes, the fast lane every 90 s): each used to drop every kept
@@ -1599,6 +1602,25 @@ async function settleHandoffs({ base, ours, mine, other, renT, renO, undone, bas
   return out;
 }
 
+/**
+ * First connect, "Merge, keep both" (v4.25.0): GitHub's lines about saves of Claude and ChatGPT come along, and by such a line the
+ * person's server lets the save go. But `-X ours` can take its text out of a page both sides hold. So the pages these lines
+ * name are looked at too: GitHub's text is kept beside a page that no longer has all of it. → their paths
+ */
+async function namedByNewLines(mine, other, opts) {
+  const files = [...other.keys()].filter((p) => /^\.curator\/cloud-saves\/[^/]+\.jsonl$/i.test(p) && other.get(p) !== mine.get(p));
+  if (!files.length) return new Set();
+  const { readLedger } = await import('./cloud-ledger.js');
+  const texts = await readBlobs(files.flatMap((p) => [mine.get(p), other.get(p)]), opts);
+  const linesOf = (side) => files.flatMap((p) => readLedger(texts.get(side.get(p))?.toString('utf8')).lines);
+  const known = new Set(linesOf(mine).map((l) => l.mark));
+  return new Set(linesOf(other).filter((l) => !known.has(l.mark)).flatMap((l) => l.files));
+}
+/** The order of writing: what a save became, its kept lines, and last the line that says so (cloud-ledger.js, rule 5). */
+const savesRank = (p) => (!p.startsWith('.curator/cloud-saves/') ? 0 : p.startsWith('.curator/cloud-saves/kept/') ? 1 : 2);
+const holdsLines = (text, of) => { const has = new Set(rawLinesOf(text)); return rawLinesOf(of).every((l) => has.has(l)); };
+const rawLinesOf = (b) => b.toString('utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+
 async function settleMerge(preMergeHead, opts = {}) {
   const out = { records: [], pairs: [], settings: [], kept: [], renamesUndone: [], replaced: [], sharedIdentity: false };
   let ours; let theirs;
@@ -1649,7 +1671,14 @@ async function settleMerge(preMergeHead, opts = {}) {
     for (const [from, to] of renT) if (mine.get(from) && other.get(to) && mine.get(from) !== other.get(to)) both.push({ p: to, op: from, tp: to, bp: from });
     for (const [from, to] of renO) if (other.get(from) && mine.get(to) && other.get(from) !== mine.get(to)) both.push({ p: to, op: to, tp: from, bp: from });
   }
-  const todo = both.filter((x) => (!dayFileOf(x.p) || notes.has(x.p)) && !dirty.has(x.p) && !written.includes(x.p) && (kindOf(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !opts.recordsOnly)).sort((a, b) => (a.p < b.p ? -1 : 1));
+  const named = opts.recordsOnly ? await namedByNewLines(mine, other, opts) : null;
+  const todo = both.filter((x) => (!dayFileOf(x.p) || notes.has(x.p)) && !dirty.has(x.p) && !written.includes(x.p) && (kindOf(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !named || named.has(x.p))).sort((a, b) => savesRank(a.p) - savesRank(b.p) || (a.p < b.p ? -1 : 1));
+  // A ledger git itself brought waits aside as well: a stop before the copies must not leave its lines here as known ones.
+  const brought = new Map();
+  if (named?.size && !base) for (const p of other.keys()) if (savesRank(p) === 2 && !mine.get(p)) {
+    const abs = path.join(getDomainsDir(), p);
+    try { brought.set(abs, await readFile(abs)); await unlink(abs); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  }
   if (todo.length) {
     const headIds = await blobChanges(ours, 'HEAD', opts);
     const oursIds = todo.some((x) => !mine.has(x.p)) ? await blobChanges('', ours, opts) : mine;
@@ -1695,7 +1724,7 @@ async function settleMerge(preMergeHead, opts = {}) {
       if (third || !keptCopyApplies(p)) continue;
       const lost = favorTheirs ? o : t;
       if (committed.equals(lost)) continue;
-      if (!(await bothChangedSameLines(b0, o, t, opts))) continue;
+      if (named ? holdsLines(committed, lost) : !(await bothChangedSameLines(b0, o, t, opts))) continue;
       if (await keptAlready(abs, lost)) continue;   // this merge was settled before
       // A kept text the person has not seen is never removed (round three
       // R3): an earlier copy with other text stays, and the result says so.
@@ -1704,12 +1733,13 @@ async function settleMerge(preMergeHead, opts = {}) {
       // stays here (`git add` refuses a path under raw/, and a key's copy has no
       // key's name).
       const here = ['raw', 'credential'].includes(classifyLeftOut(p));
-      const copy = await freeKeptName(p, { here, me });
+      const copy = await freeKeptName(p, { here, me: named ? 'github' : me });
       await writeFileAtomic(path.join(getDomainsDir(), copy), lost);
       if (!here) written.push(copy);
-      out.kept.push({ path: p, copy, earlier });
+      out.kept.push({ path: p, copy, earlier, ...(named ? { phone: true } : {}) });
     }
   }
+  for (const [abs, bytes] of brought) await writeFileAtomic(abs, bytes);
   // Two computers each replaced a source's kept text: the one kept last stays (source-text.js).
   const texts = [...new Set([...mine.keys(), ...other.keys()].filter(isSourceTextPath).map((p) => p.split('/')[0]))];
   if (texts.length) {
@@ -1747,7 +1777,7 @@ async function settleMerge(preMergeHead, opts = {}) {
  * differs from an empty base and a kept copy beside each would be noise.
  */
 async function reconcileRecordFiles(preMergeHead, opts = {}) {
-  return (await settleMerge(preMergeHead, { ...opts, recordsOnly: true })).records;
+  return settleMerge(preMergeHead, { ...opts, recordsOnly: true, favor: 'ours' });
 }
 
 /**
@@ -1765,7 +1795,9 @@ export function settledSentence(s) {
       ? `“${here[0].path}” is on GitHub too, with other content: GitHub’s is in place, and this computer’s is kept beside it as “${first}”. The kept copy stays on this computer only.`
       : `${here.length} files that Backup leaves out are on GitHub too, with other content: GitHub’s are in place, and this computer’s are kept beside them (“${first}” and ${here.length - 1} more). The kept copies stay on this computer only.`);
   }
-  const kept = (s.kept || []).filter((k) => !k.here);
+  const phone = (s.kept || []).filter((k) => k.phone);
+  if (phone.length) said.push(`Claude or ChatGPT had written into ${phone.length === 1 ? `“${phone[0].path.split('/').pop()}”` : `${phone.length} files`} on GitHub: this computer’s text is in place, and GitHub’s is kept beside it as “${phone[0].copy.split('/').pop()}”${phone.length > 1 ? ` and ${phone.length - 1} more` : ''}.`);
+  const kept = (s.kept || []).filter((k) => !k.here && !k.phone);
   if (kept.length) {
     const first = kept[0].copy.split('/').pop();
     said.push(kept.length === 1
@@ -4334,13 +4366,13 @@ export async function setup(repoUrl, token, mode, opts = {}) {
   // folder (audit S9): left behind, it was an untracked copy of the remote's
   // own, and refused the Pull that followed a refused Push with "would
   // overwrite 0 files" (S1). See restoreFolderGitignore().
-  const gitignore = await snapshotFolderGitignore();
+  const gitignore = await snapshotFolderGitignore(), press = {};
   try {
-    return await connect(repoUrl, token, mode, opts, remoteUrl, gitignore);
+    return await connect(repoUrl, token, mode, { ...opts, [CLOUD_PRESS]: press }, remoteUrl, gitignore);
   } catch (err) {
     await restoreFolderGitignore(gitignore);
     throw err;
-  }
+  } finally { await remakeSaves(press); }
 }
 
 async function snapshotFolderGitignore() {
@@ -4644,6 +4676,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
 
   if (mode === 'push') {
     const remoteHasMain = await prepareRemote(gitDir, remoteUrl, 120000);
+    await makeRoomToConnect(gitDir, remoteHasMain ? 'refs/remotes/origin/main' : null, opts[CLOUD_PRESS]);
     const safety = await refreshSyncSafety({ gitDir });
     await refuseIfOnlyNestedRepos(safety, gitDir, preexisting, adoptedDir);
     await stageAll(safety);
@@ -4742,6 +4775,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // by a commit, Merge — keep both, 8 pages here -> 0, reported OK). Its
     // commit is set aside on a branch first, as Pull does (audit S1), so this
     // merge is the unrelated one the comments below describe: keep both.
+    await makeRoomToConnect(gitDir, 'refs/remotes/origin/main', opts[CLOUD_PRESS]);
     const setAside = (preexisting && !adoptedDir && !wasConfigured) ? await setAsideUnfinishedConnect(gitDir) : null;
     const safety = await refreshSyncSafety({ gitDir });
     await refuseIfOnlyNestedRepos(safety, gitDir, preexisting, adoptedDir);
@@ -4824,7 +4858,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
         throw err;
       }), { gitDir });
     // `-X ours` drops the remote side's records the same way; keep both.
-    await reconcileRecordFiles(localHead.trim(), { gitDir });
+    keptHere.push(...(await reconcileRecordFiles(localHead.trim(), { gitDir })).kept);
     await saveConfig(repoUrl, token, adoptedDir);
     invalidateRemoteCache();
     // v4.21.0 (WP8 W2): "Merge — keep both" SENDS the merge, as "Send this
@@ -4870,6 +4904,8 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
   // ── PULL — the destructive route, now gated ───────────────────────────
   // A commit an unfinished connect left here is set aside first (audit S1),
   // so the pull below starts from exactly the state of a new repository.
+  // Half-made saves first of all: left in place, the next Back up now would put their old texts over what comes from GitHub.
+  await makeRoomToConnect(gitDir, 'refs/remotes/origin/main', opts[CLOUD_PRESS]);
   if (preexisting && !adoptedDir && !wasConfigured) await setAsideUnfinishedConnect(gitDir);
   const assessment = await assessPullOverwrite(gitDir);
   if (assessment.overwriteCount > 0 && opts.confirmOverwrite !== true) {
@@ -4957,7 +4993,10 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // count and said yes.
     // On a new repo HEAD is the default branch, often `master`: `reset --hard` left no
     // `main`, and every later push failed. `-B` makes the branch, `-f` is the overwrite.
+    const { stdout: sent } = await git(['ls-tree', '-r', '-z', '--name-only', '--full-tree', 'origin/main', '--', '.curator/cloud-saves'], { gitDir });
+    const laySaves = await (await import('./cloud-backup.js')).keepSaves(assessment.overwrite, new Set(sent.split('\0')));
     await git(['checkout', '-f', '-B', 'main', 'origin/main'], { gitDir });
+    await laySaves();   // the next Back up now sends them
   }
 
   await saveConfig(repoUrl, token, adoptedDir);
@@ -5245,6 +5284,8 @@ async function pushCore(opts = {}) {
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
   await assertNoHandStartedGitOperation();
+  // git() asks before it commits. Here too, before anything is written; in Back up now the pull half has put it right.
+  if (opts[ASSESSED_REMOTE] === undefined) await refuseHalfMade();
   await assertNoConflictMarkers();
   // The remote commit the deletion guard assesses (audit M1), fetched before
   // anything here is touched: a fetch that fails (offline, no remembered
@@ -5566,10 +5607,38 @@ async function countIncoming(rev = 'origin/main') {
   return { commits, files: list.length, preview: list.slice(0, 20), byDomain };
 }
 
+// Back up now takes the saves of Claude and ChatGPT; Pull only and the automatic backup never ask the server for any.
+const TAKE_SAVES = Symbol('takeSaves');
+/** One press: what cloud-backup.js holds from before the merge to after it, its lock above all. */
+const CLOUD_PRESS = Symbol('cloudPress');
 export async function pull(opts = {}) {
+  const press = {};
+  try { return await pullWith({ ...opts, [CLOUD_PRESS]: press }); } catch (err) {
+    await remakeSaves(press);
+    throw err;
+  } finally {
+    // Also when something between the two halves threw.
+    if (press.free) await (await import('./cloud-backup.js')).endPress(press);
+  }
+}
+/** The merge or the connect failed (or a connect is done) after the saves had made room: they are made again, or their pages would be missing until a press goes through. */
+async function remakeSaves(press) {
+  if (!press.free) return;
+  const cloud = await import('./cloud-backup.js');
+  if (press.changed && !mergeInProgress()) await cloud.afterMerge({ git: laneGit, before: press, isMerged: false }); else await cloud.endPress(press);
+}
+async function pullWith(opts) {
   const r = await runHealed(opts, pullCore);
   // v4.20.0 (F62): handoffs another computer saved under a project's former name join the project; the push half then sends it.
   try { await (await import('./project-names.js')).settleFormerNames(); } catch (err) { console.error('[sync] former names:', err && err.message); }
+  // Last: what makes a page must find the folder as the merge left it. The push half then sends it.
+  const cloud = await (await import('./cloud-backup.js')).afterMerge({ git: laneGit, target: r[ASSESSED_REMOTE], before: opts[CLOUD_PRESS], take: opts[TAKE_SAVES] === true, force: opts.takeByForce === true });
+  if (cloud) r.cloud = cloud;
+  const beside = opts[CLOUD_PRESS].beside || [];   // his texts that gave way to a save made again after a power cut
+  if (beside.length) {
+    r.keptCopies = [...(r.keptCopies || []), ...beside.map((k) => k.copy)];
+    r.settled = [r.settled, settledSentence({ kept: beside })].filter(Boolean).join(' ');
+  }
   return r;
 }
 async function pullCore(opts = {}) {
@@ -5671,9 +5740,22 @@ async function pullCore(opts = {}) {
   // computer (what the remote removed). Over the threshold and unconfirmed:
   // the index goes back to HEAD and nothing is committed or merged.
   const { stdout } = await git(['status', '--porcelain']);
-  const dirty = !!stdout.trim() || finishing;
+  let dirty = !!stdout.trim() || finishing;
   if (dirty) await stageAll(safety);
   const { trees } = await guardDeletions(target, confirmed, ['out', 'in'], gitignoreBefore);
+
+  // Saves of Claude and ChatGPT that GitHub has not got make room (cloud-backup.js). Never throws. Only now: the question
+  // above is about HIS deletions, and when it stops this press nothing here may be missing.
+  const press = await (await import('./cloud-backup.js')).beforeMerge({ git: laneGit, target, incoming: commitsPulled > 0 || !incomingCounted, press: opts[CLOUD_PRESS] });
+  if (press.isHalf) {   // half-made saves are in the folder: committed now, the push half would send them
+    await unstageAll(); await putGitignoreBack(gitignoreBefore);
+    throw await halfMadeRefusal(press.failed);
+  }
+  if (press.changed) {
+    dirty = !!(await git(['status', '--porcelain'])).stdout.trim() || finishing;
+    if (dirty) await stageAll(safety);
+    if (trees) trees.index = await indexEntries();   // the merge asks it what is tracked here
+  }
 
   // Auto-commit local changes so the pull merge succeeds — unchanged,
   // pre-existing behaviour (real content, unrelated to hygiene). With a
@@ -6059,6 +6141,30 @@ export function mergeRefusedMessage(paths) {
 /** sync-merge-refused, the rarer case: git would not put the stopped merge back. */
 export const MERGE_NOT_PUT_BACK = 'A backup stopped part-way and could not be put back. Nothing was sent. Ask for help before backing up again.';
 
+export const STOPPED_PART_WAY = 'A backup stopped part-way. Press Back up now to finish it.';
+/** What passes by itself, or with a disk that has room again: the next press is fine, and nobody has to help. */
+const PASSES = new Set(['half', 'EACCES', 'EPERM', 'EBUSY', 'EROFS', 'ENOSPC', 'EDQUOT', 'EMFILE', 'ENFILE']);
+/** Half-made saves of Claude and ChatGPT are in the folder, so nothing is sent. `cause`: from cloud-backup.js. */
+async function halfMadeRefusal(cause) {
+  const said = cause === 'locked' ? (await import('./cloud-look.js')).BACKUP_RUNS.error : PASSES.has(cause) ? STOPPED_PART_WAY : MERGE_NOT_PUT_BACK;
+  return refusal('sync-merge-refused', said, { cause });
+}
+
+export async function refuseHalfMade() {
+  const half = await (await import('./cloud-backup.js')).halfMade();
+  if (half) throw await halfMadeRefusal(half);
+}
+/**
+ * Connected anew with saves half made: there is no Back up now yet that could finish them, so they are put back here, and made
+ * again when the connect is done or has failed (setup()). `remoteMain`: GitHub's, or null when it has none.
+ */
+async function makeRoomToConnect(gitDir, remoteMain, press) {
+  const cloud = await import('./cloud-backup.js');
+  if (!(await cloud.halfMade())) return;
+  await cloud.beforeMerge({ git: (args, o) => gitArgv(args, { ...o, gitDir }), target: remoteMain, incoming: true, press });
+  if (press.failed) throw await halfMadeRefusal(press.failed);
+}
+
 function mergeRefusal(paths) {
   return refusal('sync-merge-refused', mergeRefusedMessage(paths), { paths: paths.slice(0, 20) });
 }
@@ -6436,7 +6542,7 @@ export async function sync(opts = {}) {
   // same confirmations reach both halves: the deletion tokens are bound to
   // the deletion set, not to HEAD, so the pull's auto-save does not make the
   // push ask again.
-  const pullResult = await pull(opts);
+  const pullResult = await pull({ ...opts, [TAKE_SAVES]: true });
   // The push half assesses the commit the pull merged (audit m5), never a ref
   // the pull may not have moved.
   const assessed = pullResult && pullResult[ASSESSED_REMOTE];
@@ -7201,7 +7307,7 @@ export async function personNeededSentence() {
   else {
     const markers = await conflictMarkerRefusal(files);
     if (markers) rest = dropLead(markers.message);
-    else if (mergeInProgress()) rest = 'A backup stopped part-way. Press Back up now to finish it.';
+    else if (mergeInProgress()) rest = STOPPED_PART_WAY;
   }
   if (lead) return rest ? lead.replace(', then backs up.', '.') + ' Then: ' + rest : lead;
   if (rest) return rest;

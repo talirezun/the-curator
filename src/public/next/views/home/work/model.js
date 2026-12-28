@@ -4,6 +4,7 @@
 
 import { fmtCount } from '../../../shared/format.js';
 import { monogram } from '../../projects/model.js';
+import { PHONE_AND_WEB, whereWords } from '../../../shared/words.js';
 import { counted, handoffs } from '../../projects/day/model.js';
 
 export { counted, handoffs };
@@ -68,14 +69,14 @@ export function heads(d) {
 function spanOf(d, day, at) {
   return dayWords(day) + (d.range === 'month' ? '' : d.range === 'day' ? ', ' + at + '–' + (at + 1) + ' h' : ', ' + at * 2 + '–' + (at * 2 + 2) + ' h');
 }
-const handWords = (h) => h.agent + (h.computer ? ' · ' + h.computer : '');
+const handWords = (h) => h.agent + (h.computer ? ' · ' + whereWords(h.computer, true) : '');
 /** One bar: how it looks, what it says when one points at it, and the handoff a press opens. null: nothing here. */
 function barOf(b, d, r, day, at) {
   if (!b.n && !b.p) return null;
   const who = arr(b.who); const marks = marksIn(b);
   const span = spanOf(d, day, at);
   return { shade: b.n ? shade(b.n, d.range) : 0, letters: b.hand ? monogram(b.hand.id, b.hand.name) : '', mark: marks.length ? marks[0].kind : '',
-    day, last: b.last || {}, title: span + ' · ' + counted(b.n, b.p), who: who.map((h) => ({ mono: monogram(h.id, h.agent), words: handWords(h) })), hands: b.hands || who.length, models: arr(b.models).join(', '), marks,
+    day, last: b.last || {}, title: span + ' · ' + counted(b.n, b.p), who: who.map((h) => ({ mono: monogram(h.id, h.agent), words: handWords(h), name: h.computer === PHONE_AND_WEB ? h.agent + ' ' + whereWords(h.computer) : h.agent })), hands: b.hands || who.length, models: arr(b.models).join(', '), marks,
     top: arr(b.top).map((t) => ({ time: timeWords(t.at), title: t.headline || 'A handoff without a headline' })), more: Math.max(0, b.n - arr(b.top).length),
     spoken: span + ': ' + counted(b.n, b.p) + (who.length ? ', ' + who.map(handWords).join(', then ') : '') + (marks.length ? '. ' + marks.map((m) => m.words).join(', ') : '') + (arr(b.top).length ? '. Newest: ' + b.top[0].headline : '') };
 }
@@ -110,7 +111,7 @@ export function lettersOf(bars) {
 export function keyOf(rows) {
   const bars = rows.flatMap((r) => r.boxes.flatMap((b) => b.bars)).filter(Boolean);
   const agents = new Map();
-  for (const b of bars) for (const w of b.who) if (!agents.has(w.mono)) agents.set(w.mono, w.words.split(' · ')[0]);
+  for (const b of bars) for (const w of b.who) if (!agents.has(w.mono)) agents.set(w.mono, w.name);
   const has = (re) => bars.some((b) => b.marks.some((m) => re.test(m.words)));
   return { agents: [...agents].map(([mono, name]) => ({ mono, name })), merged: has(/ merged$/), done: has(/ done$/), blocked: has(/ blocked/) };
 }
@@ -163,7 +164,7 @@ export function sinceLines(d, now = Date.now()) {
     const who = r.agent || 'An agent harness';
     const title = r.plan !== null && r.plan !== undefined ? planTitle(r) : r.headline || '';
     return { domain: r.domain, project: r.project, mono: monogram(r.agentId, who), title, time: dayOf(Date.parse(r.at)) === dayOf(now) ? timeWords(r.at) : momentWords(r.at),
-      words: who + (r.here ? '' : ' on ' + r.computer) + (r.hands > 1 ? ' and ' + (r.hands === 2 ? 'one more' : (r.hands - 1) + ' more') : '') + ' · ' + (r.n === 1 ? 'saved once' : 'saved ' + fmtCount(r.n) + ' times') };
+      words: who + (r.here ? '' : ' ' + whereWords(r.computer)) + (r.hands > 1 ? ' and ' + (r.hands === 2 ? 'one more' : (r.hands - 1) + ' more') : '') + ' · ' + (r.n === 1 ? 'saved once' : 'saved ' + fmtCount(r.n) + ' times') };
   });
 }
 
@@ -181,7 +182,7 @@ export function limits(d) {
 
 /** "Other computers’ handoffs arrive with their backups: Travel MacBook, newest here Mon 21 Dec, 18:20." '' when every save is this computer's. */
 export function othersLine(d) {
-  const l = arr(d.others);
+  const l = arr(d.others).filter((c) => c.name !== PHONE_AND_WEB);
   if (!l.length) return '';
   const said = l.slice(0, 3).map((c) => c.name + ', newest here ' + momentWords(c.newest)).join(' · ') + (l.length > 3 ? ' · and ' + (l.length - 3) + ' more' : '');
   return 'Other computers’ handoffs arrive with their backups: ' + said;

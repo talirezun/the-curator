@@ -5,6 +5,13 @@
 
 <p align="center"><strong>Your brain. Your team's brain. Your agents' brain.</strong></p>
 
+<p align="center">
+  <a href="https://github.com/talirezun/the-curator/releases/latest"><img src="https://img.shields.io/github/v/release/talirezun/the-curator?label=release&color=blue" alt="Latest release"></a>
+  <a href="https://github.com/talirezun/the-curator/actions/workflows/test.yml?query=branch%3Amain"><img src="https://github.com/talirezun/the-curator/actions/workflows/test.yml/badge.svg?branch=main" alt="Tests on main"></a>
+  <a href="#licensing"><img src="https://img.shields.io/badge/license-MIT%20%2B%20source--available-yellow" alt="License: MIT + source-available"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="Platforms: macOS, Windows, Linux"></a>
+</p>
+
 The Curator is an app for your computer that turns what you read into a wiki that grows with every source. Your team can build one with you, and your AI agents read it and continue each other's work, all in plain text files you own.
 
 **[Install](#install)** · [First five minutes](#your-first-five-minutes) · [Find your way](#find-your-way) · [Website](https://mycurator.xyz) · [Video, 2 minutes](https://youtu.be/1QUIppY80x8)
@@ -67,8 +74,10 @@ flowchart LR
     end
     AG["Your AI agents"] <-->|"on your computer"| K
     K <-->|"Backup"| G[("Your private GitHub")]
-    G -->|"read only"| PH["Claude & ChatGPT<br/>on your phone"]
+    G -->|"reads; saves if on"| PH["Claude & ChatGPT<br/>on your phone"]
 ```
+
+**On your phone or the web:** when you switch saving on, Claude and ChatGPT can save notes, plans, pages and new brains on your own server, and **Back up now** on your computer brings them home.
 
 **Why files, and why a wiki?** A search looks through your documents again for every question. The Curator reads each source once and keeps what it learned, so the next source has something to build on. The files open in any editor, and in Obsidian as a graph. If you stop using The Curator, you keep everything.
 
@@ -90,7 +99,7 @@ flowchart LR
 | build one wiki together | [Shared Brain guide](docs/shared-brain-user-guide.md) · [for the admin](docs/shared-brain-admin.md) |
 | work on one project with others | [Team projects](docs/multi-harness-guide.md#situation-3-several-people-a-team-project) |
 | **Everyday** | |
-| see what is new, and where things are now | [What is new in v4.24.1](docs/user-guide.md#5h-step-by-step-what-is-new-in-v4241) · [in v4.24.0](docs/user-guide.md#5g-step-by-step-what-is-new-in-v4240) |
+| see what is new, and where things are now | [What is new in v4.25.0](docs/user-guide.md#5i-step-by-step-what-is-new-in-v4250) · [in v4.24.1](docs/user-guide.md#5h-step-by-step-what-is-new-in-v4241) |
 | back up, or add a second computer | [Backup](docs/sync.md) · [several computers](docs/multi-harness-guide.md#situation-2-one-person-two-or-three-computers) |
 | know what it costs | [Cost and keys](docs/user-guide.md#19-api-keys-cost--free-tier) |
 | choose which AI model is used | [Choosing your AI model](docs/user-guide-reference.md#16b-choosing-your-ai-model) |
@@ -108,7 +117,7 @@ flowchart LR
 
 **The app is free.** You pay your AI provider when the app itself uses AI, nearly all of it for adding sources; the app shows an estimate first. Agents reading your brain, and Backup, cost nothing extra in The Curator.
 
-**There is no Curator server and no account.** Your files and keys are on your computer. Text goes only where you send it: a source or question to the AI provider you chose, a backup to your own GitHub, a shared subject to your team's GitHub, and, only if you set up your phone, a server on your own Cloudflare account that can only read. What an agent reads goes to that agent's own provider.
+**There is no Curator server and no account.** Your files and keys are on your computer. Text goes only where you send it: a source or question to the AI provider you chose, a backup to your own GitHub, a shared subject to your team's GitHub, and, only if you set up your phone, a server on your own Cloudflare account (read only unless you switch saving on for Claude or ChatGPT). What an agent reads goes to that agent's own provider.
 
 ## What it does not do
 

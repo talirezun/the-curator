@@ -52,7 +52,7 @@
  * of markdown nobody thought of costs a refused merge rather than someone's text.
  */
 
-import { dedupKey } from './files.js';
+import { dedupKey, fenceRuns } from './files.js';
 
 /** The sections that get a same-named section created. mergeBulletSections' list. */
 const ACCUMULATING = new Set([
@@ -64,8 +64,6 @@ const ACCUMULATING = new Set([
 const BOOKKEEPING_KEYS = new Set(['type', 'tags', 'created', 'updated']);
 
 const HEADING_RE = /^(#{1,6})[ \t]+(\S.*?)[ \t]*$/;
-const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
-const ANY_INDENT_FENCE_RE = /^[ \t]*(`{3,}|~{3,})/;
 const BARE_LINK_BULLET_RE = /^-\s+\[\[([^\]|]+)\]\]\s*$/;
 
 /**
@@ -93,11 +91,6 @@ function fmKey(rawLine) {
 const headingKey = (text) => text.replace(/[ \t]+#+[ \t]*$/, '').trim().toLowerCase();
 const isBlank = (line) => line.trim() === '';
 
-function closesFence(line, marker) {
-  const t = line.trim();
-  return t.length >= marker.length && t[0] === marker[0] && new RegExp(`^\\${marker[0]}+$`).test(t);
-}
-
 // ── Page → frontmatter + body lines ─────────────────────────────────────────
 
 /**
@@ -120,7 +113,10 @@ function splitPage(text) {
       if (rawLines[j].trimEnd() !== '---') continue;
       const fm = rawLines.slice(1, j);
       const firstReal = fm.find((l) => !isBlank(l) && !/^#/.test(l));
-      const looksLikeYaml = fm.every((l) => isBlank(l) || fmKey(l) || /^[ \t]/.test(l) || /^- /.test(l) || /^#/.test(l))
+      // Require at least one key (or only blank lines): without this, markdown headings (`#`, `##`)
+      // and bullets (`- `) between two horizontal rules pass for YAML comments and a list.
+      const looksLikeYaml = ((fm.every(isBlank) || fm.some(fmKey))
+        && fm.every((l) => isBlank(l) || fmKey(l) || /^[ \t]/.test(l) || /^- /.test(l) || /^#/.test(l)))
         || (firstReal !== undefined && fmKey(firstReal));
       if (looksLikeYaml) {
         return {
@@ -133,6 +129,9 @@ function splitPage(text) {
   }
   return { hasFrontmatter: false, frontmatter: [], body: raw.split(/\r?\n/) };
 }
+
+/** Whether text opens with real frontmatter: injectFrontmatter asks here so a leading `---` rule is never edited as YAML. */
+export const hasLeadingFrontmatter = (text) => splitPage(text).hasFrontmatter;
 
 /** What goes above the body. A kept block keeps its own fences and line endings. */
 function headText(keep, fmLines, eol) {
@@ -334,23 +333,25 @@ function composeFrontmatter(keep, remove, wantType) {
  * Whole units only: a fence (a `## x` inside one is not a heading), a bullet
  * with its indented children, or a run of non-blank lines, so a table or a
  * paragraph can never be split. Unclosed fences run to the end of the page,
- * which is what a markdown reader does with them too.
+ * which is what a markdown reader does with them too. `closer`: the line that
+ * would end such a one, also inside a bullet. What is a fence says fenceRuns alone.
  */
 function tokenize(lines) {
   const tokens = [];
+  const blocks = [];
+  fenceRuns(lines.join('\n'), blocks);
+  const fences = new Map(blocks.map((b) => [b.start, b]));
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
     if (isBlank(line)) { i++; continue; }
 
-    const open = line.match(FENCE_OPEN_RE);
-    if (open) {
-      let j = i + 1;
-      while (j < lines.length && !closesFence(lines[j], open[1])) j++;
-      const closed = j < lines.length;
-      let end = closed ? j + 1 : j;
+    const fence = fences.get(i);
+    if (fence) {
+      const closed = fence.end !== null;
+      let end = closed ? fence.end : lines.length;
       while (!closed && end > i + 1 && isBlank(lines[end - 1])) end--;
-      tokens.push({ kind: 'fence', start: i, end, lines: lines.slice(i, end), closed, marker: open[1] });
+      tokens.push({ kind: 'fence', start: i, end, lines: lines.slice(i, end), closed, marker: fence.marker, closer: closed ? null : fence.marker });
       i = end;
       continue;
     }
@@ -365,6 +366,7 @@ function tokenize(lines) {
     if (line.startsWith('- ')) {
       let j = i + 1;
       let last = i;
+      let closer = null;
       while (j < lines.length) {
         if (isBlank(lines[j])) {
           let k = j;
@@ -373,28 +375,30 @@ function tokenize(lines) {
           break;
         }
         if (!/^[ \t]/.test(lines[j])) break;
-        const inner = lines[j].match(ANY_INDENT_FENCE_RE);
-        if (inner) {
-          j++;
-          while (j < lines.length && !closesFence(lines[j], inner[1])) j++;
-          if (j >= lines.length) { last = lines.length - 1; break; }
-        }
-        last = j;
-        j++;
+        const inner = fences.get(j);
+        if (inner && inner.end === null) closer = lines[j].match(/^ */)[0] + inner.marker;
+        j = inner ? inner.end ?? lines.length : j + 1;
+        last = j - 1;
       }
       while (last > i && isBlank(lines[last])) last--;
-      tokens.push({ kind: 'bullet', start: i, end: last + 1, lines: lines.slice(i, last + 1) });
+      tokens.push({ kind: 'bullet', start: i, end: last + 1, lines: lines.slice(i, last + 1), closer });
       i = last + 1;
       continue;
     }
 
     let j = i + 1;
-    while (j < lines.length && !isBlank(lines[j]) && !FENCE_OPEN_RE.test(lines[j])
+    while (j < lines.length && !isBlank(lines[j]) && !fences.has(j)
       && !HEADING_RE.test(lines[j]) && !lines[j].startsWith('- ')) j++;
     tokens.push({ kind: 'para', start: i, end: j, lines: lines.slice(i, j) });
     i = j;
   }
   return tokens;
+}
+
+/** Update an active sub-heading chain: a new heading ends any of its own level and deeper. */
+function pushSubHeading(chain, level, line) {
+  while (chain.length && chain[chain.length - 1].level >= level) chain.pop();
+  chain.push({ level, line });
 }
 
 /**
@@ -415,12 +419,26 @@ function sectionIndex(tokens) {
       if (tokens[n].kind === 'bullet') bullets.push(tokens[n]);
     }
     let sectionEnd = directEnd;
+    // Bullets below sub-headings: multi-line blocks carry their exact sub-heading path so composeReusedPage
+    // only drops silently when the page held the block under the same path; single-line links stop CRLF repeats.
+    const subBullets = [];
+    const subLines = new Set();
+    const subChain = [];
     for (; n < tokens.length; n++) {
-      if (tokens[n].kind === 'heading' && tokens[n].level <= 2) break;
-      sectionEnd = tokens[n].end;
+      const tok = tokens[n];
+      if (tok.kind === 'heading' && tok.level <= 2) break;
+      sectionEnd = tok.end;
+      if (tok.kind === 'heading') pushSubHeading(subChain, tok.level, tok.lines[0].trimEnd());
+      else if (tok.kind === 'bullet' && tok.lines.length > 1) subBullets.push({ token: tok, path: subChain.map((h) => h.line).join('\n') });
+      else if (tok.kind === 'bullet') subLines.add(tok.lines[0].trim());
     }
-    if (sections.has(key)) sections.get(key).bullets.push(...bullets);
-    else sections.set(key, { directEnd, sectionEnd, bullets });
+    if (sections.has(key)) {
+      sections.get(key).bullets.push(...bullets);
+      sections.get(key).subBullets.push(...subBullets);
+      for (const l of subLines) sections.get(key).subLines.add(l);
+    } else {
+      sections.set(key, { directEnd, sectionEnd, bullets, subBullets, subLines });
+    }
   });
   return sections;
 }
@@ -456,7 +474,8 @@ function placeBullet(target, token) {
   // Same words in another case is not the same text: a capital can be a name. It
   // falls through to `keys`, and so to `## Merged from`.
   if (isSingle && target.exact.has(top.trim())) return 'drop';
-  if (!isSingle && target.multi.includes(hayOf(token.lines))) return 'drop';
+  if (!isSingle && (target.multi.includes(hayOf(token.lines))
+    || (token.closer && target.multi.includes(hayOf([...token.lines, token.closer]))))) return 'drop';
   if (target.keys.has(key)) {
     return isSingle && BARE_LINK_BULLET_RE.test(top.trim()) ? 'drop' : 'material';
   }
@@ -465,6 +484,8 @@ function placeBullet(target, token) {
   target.keys.add(key);
   if (!isSingle) target.multi.push(hayOf(token.lines));
   target.inserts.push(...token.lines);
+  // Open code inside an inserted bullet must be closed, or the sections below it on the kept page become code.
+  if (token.closer) target.inserts.push(token.closer);
   return 'section';
 }
 
@@ -516,7 +537,8 @@ export function composeMergedPage(keepText, removeText, { sourceLabel, keepFolde
   const placeBlock = (token) => {
     if (hay.includes(hayOf(token.lines))) return;
     flushPending();
-    accept(token.lines, token.kind === 'fence' && !token.closed ? token.marker[0].repeat(token.marker.length) : null);
+    // Hand on token.closer for every token kind (fences and bullets with open code) so later blocks are not swallowed.
+    accept(token.lines, token.closer);
   };
 
   let group = null;  // { key, canMerge, direct, sawContent, heading, headingHandled }
@@ -608,6 +630,10 @@ export function composeMergedPage(keepText, removeText, { sourceLabel, keepFolde
   const reuse = material.length ? sections.get(materialKey) : null;
   if (reuse) spliced.push({ at: reuse.sectionEnd, lines: ['', ...materialLines], raw: true });
 
+  // Below open code: its closing line first (see composeReusedPage). Last in the list, so it stands above the others at that place.
+  const lastKept = keepTokens[keepTokens.length - 1];
+  const closes = Boolean(lastKept?.closer) && spliced.some((x) => x.at === lastKept.end);
+  if (closes) spliced.push({ at: lastKept.end, lines: [lastKept.closer], raw: true });
   spliced.sort((a, b) => b.at - a.at);
   for (const { at, lines, raw } of spliced) {
     const prev = at > 0 ? body[at - 1] : '';
@@ -624,10 +650,7 @@ export function composeMergedPage(keepText, removeText, { sourceLabel, keepFolde
 
   if (tail.length) {
     while (body.length && isBlank(body[body.length - 1])) body.pop();
-    const lastKept = keepTokens[keepTokens.length - 1];
-    if (lastKept && lastKept.kind === 'fence' && !lastKept.closed) {
-      body.push(lastKept.marker[0].repeat(lastKept.marker.length));
-    }
+    if (lastKept?.closer && !closes) body.push(lastKept.closer);
     if (!body.length) tail.shift();
     body.push(...tail, '');
   } else if (body.length === 0 || !isBlank(body[body.length - 1])) {
@@ -765,6 +788,16 @@ const sameWords = (lines) => lines.map((l) => l.trim()).join(' ')
   .replace(/\*\*/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"')
   .replace(/\s+/g, ' ').trim().replace(/[.;,]$/, '').toLowerCase();
 
+/** How the pre-fix writer left a fence in a list section (blanks before `- ` dropped). */
+function legacyFenceLines(lines) {
+  const out = [];
+  for (const line of lines) {
+    if (line.startsWith('- ')) while (out.length && isBlank(out[out.length - 1])) out.pop();
+    out.push(line);
+  }
+  return out;
+}
+
 /**
  * Exact-name reuse: the model named a page that exists. The page's text always
  * stays, title and opening first; in any `##` section the incoming page repeats,
@@ -814,6 +847,8 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
   const sections = sectionIndex(keepTokens);
   const keptHasTitle = keepTokens.some((t) => t.kind === 'heading' && t.level === 1);
   let hay = hayOf(keep.body);
+  // The page as it was: the old writer's forms are looked up here, so that two alike in one incoming text never swallow each other.
+  const keptHay = hay;
   const pageWords = new Set(contentWords(keep.body.join('\n')));
   const pageLines = keep.body.map((l) => new Set(contentWords(l))).filter((x) => x.size);
   const absorb = (text) => {
@@ -846,7 +881,8 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
     if (!plans.has(at)) plans.set(at, []);
     plans.get(at).push(block);
   };
-  const remember = (lines) => { hay += normLines(lines).join('\n') + '\n'; };
+  // The mark keeps two blocks apart: run together they look like code that is not there, and it came at the second save only.
+  const remember = (lines) => { hay += '\u0000\n' + normLines(lines).join('\n') + '\n'; };
 
   // A section's bullets, as they stand plus what this write adds.
   const bulletState = new Map();
@@ -864,6 +900,27 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
     const single = token.lines.length === 1;
     if (single && target.lower.has(top.trim().toLowerCase())) return true;
     if (!single && target.multi.includes(hayOf(token.lines))) return true;
+    // Older writers dropped a repeated parent line and hung its children under the earlier bullet. Only against
+    // `sections` (the page as it was): two incoming bullets with overlapping children do not collapse each other.
+    if (!single && (sections.get(key)?.bullets || []).some((b) => b.lines.length > 1
+      && b.lines[0].trimEnd() === top.trimEnd()
+      && hayOf(b.lines.slice(1)).includes(hayOf(token.lines.slice(1))))) return true;
+    // Multi-line bullet below a sub-heading: already there only when the page AS IT WAS held this exact
+    // bullet (or its closed-code form) below a sub-heading in this section AND had every sub-heading above it.
+    // Asking keptHay (not hay) ensures a new sub-heading repeated in one write still keeps its bullet.
+    if (!single && !group.direct && subHeadings.length
+      && subHeadings.every((h) => keptHay.includes(`\n${h.line.trimEnd()}\n`))) {
+      const form = hayOf(token.lines);
+      const closed = token.closer ? hayOf([...token.lines, token.closer]) : null;
+      if ((sections.get(key)?.subBullets || []).some((b) => {
+        const h = hayOf(b.token.lines);
+        return h === form || (closed !== null && h === closed);
+      })) { target.multi.push(form); return true; }
+    }
+    // Link section: a single link line below a sub-heading matches any sub-heading in this section on the kept page;
+    // record its target in linkTargets before returning so later lines on the same target stay known.
+    const lt = single && !group.direct && LINK_SECTIONS.has(key) ? leadTarget(top) : null;
+    if (lt && sections.get(key)?.subLines.has(top.trim())) { targetsOf(key).add(lt); return true; }
     if (single && BARE_LINK_BULLET_RE.test(top.trim()) && target.keys.has(dedupKey(top))) return true;
     if (single) { target.exact.add(top.trim()); target.lower.add(top.trim().toLowerCase()); }
     else target.multi.push(hayOf(token.lines));
@@ -874,7 +931,11 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
   const incTokens = tokenize(inc.body);
   let group = null;                 // null: the opening
   let pending = [];                 // a heading waits for something new under it
+  let subHeadings = [];             // active sub-heading chain under the current `##`
   const linkTargets = new Map();    // link section → the targets it names
+  const targetsOf = (key) => linkTargets.get(key)
+    ?? linkTargets.set(key, new Set((sections.get(key)?.bullets || []).map((b) => leadTarget(b.lines[0])).filter(Boolean))).get(key);
+  const addedSubBlocks = new Set(); // multi-line sub-heading blocks added in this write
   const place = (block, direct) => {
     if (group === null) {
       addAt(openingEnd, block);
@@ -893,6 +954,7 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
       && (listParts(t.lines).some((x) => x.item) || (followsItem && /^[ \t]/.test(t.lines[0]))));
     if (t.kind === 'heading' && t.level === 2) {
       pending = [];
+      subHeadings = [];
       const key = headingKey(t.text);
       group = { key, direct: true };
       if (!sections.has(key) && !tailSections.has(key)) {
@@ -903,12 +965,28 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
     if (t.kind === 'heading') {
       if (group) group.direct = false;
       // A sub-heading goes on the page only with something new under it.
-      pending.push([t.level === 1 ? demote(t) : t.lines[0]]);
+      const line = t.level === 1 ? demote(t) : t.lines[0];
+      const level = t.level === 1 ? 3 : t.level;
+      pushSubHeading(subHeadings, level, line);
+      pending.push([line]);
       continue;
     }
     if (t.kind === 'bullet' && group) {
-      if (bulletHeld(group.key, t)) { if (asSent) repeats.push(t.lines.join(' ')); continue; }
-    } else if (hay.includes(hayOf(t.lines))) {
+      if (bulletHeld(group.key, t)) {
+        if (asSent) repeats.push(t.lines.join(' '));
+        else if (t.lines.length > 1 && !group.direct && subHeadings.length) {
+          // Silent only when the page (or this same write) already holds this block under the exact same sub-headings.
+          const subPath = subHeadings.map((h) => h.line.trimEnd()).join('\n');
+          const form = hayOf(t.lines), closed = t.closer ? hayOf([...t.lines, t.closer]) : null;
+          const samePlace = addedSubBlocks.has(`${group.key}\0${subPath}\0${form}`)
+            || (sections.get(group.key)?.subBullets || []).some((b) => b.path === subPath
+              && (hayOf(b.token.lines) === form || (closed !== null && hayOf(b.token.lines) === closed)));
+          if (!samePlace) dropped.push(t.lines.join(' '));
+        }
+        continue;
+      }
+    } else if (hay.includes(hayOf(t.lines))
+      || (t.kind === 'fence' && keptHay.includes(hayOf(legacyFenceLines(t.lines))))) {
       if (asSent) repeats.push(t.lines.join(' '));
       continue;
     }
@@ -926,7 +1004,8 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
       for (const part of parts) {
         const text = part.lines.join(' ');
         if (newSection || part.item) {
-          if (held.has(sameWords(part.lines))) { repeats.push(text); continue; }
+          // As it was sent, or with the closing line it got when it was written.
+          if (held.has(sameWords(part.lines)) || (t.closer && held.has(sameWords([...part.lines, t.closer])))) { repeats.push(text); continue; }
           hold(part.lines);
           lines.push(...part.lines);
         } else {                    // the sentence before a list, in a section the page has
@@ -942,10 +1021,7 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
         if (!BARE_LINK_BULLET_RE.test(t.lines[0].trim())) dropped.push(whole);
         continue;
       } else if (target) {
-        if (!linkTargets.has(group.key)) {
-          linkTargets.set(group.key, new Set((sections.get(group.key)?.bullets || []).map((b) => leadTarget(b.lines[0])).filter(Boolean)));
-        }
-        const known = linkTargets.get(group.key);
+        const known = targetsOf(group.key);
         if (known.has(target)) { dropped.push(whole); continue; }
         known.add(target);
       } else if (!isMostlyNew(whole, pageWords, pageLines)) {
@@ -977,8 +1053,9 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
     }
     pending = [];
     remember(lines);
-    const closer = t.kind === 'fence' && !t.closed ? t.marker[0].repeat(t.marker.length) : null;
-    place(closer ? [...lines, closer] : lines, direct);
+    if (t.kind === 'bullet' && t.lines.length > 1 && group && !group.direct) addedSubBlocks.add(`${group.key}\0${subHeadings.map((h) => h.line.trimEnd()).join('\n')}\0${hayOf(t.lines)}`);
+    // Open code that comes in is closed, in a bullet too: else what stands below it on the page becomes code.
+    place(t.closer ? [...lines, t.closer] : lines, direct);
   }
   for (const [key, section] of tailSections) if (!section.lines.length) tailSections.delete(key);
 
@@ -1007,10 +1084,14 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
 
   // ── Into the kept body, last first so the line numbers hold ───────────────
   const body = keep.body.slice();
+  const lastKept = keepTokens[keepTokens.length - 1];
   const atList = (line) => line !== undefined && (line.startsWith('- ') || /^[ \t]+\S/.test(line));
   for (const at of [...plans.keys()].sort((a, b) => b - a)) {
     const out = [];
     let prev = at > 0 ? body[at - 1] : undefined;
+    // Code nobody closed runs to the end of the page: what goes below it would be code too, would not be found there again,
+    // and would come once more at every save. It gets its closing line first; its own lines stay as they are.
+    if (lastKept?.closer && at === lastKept.end) out.push(prev = lastKept.closer);
     for (const block of plans.get(at)) {
       const bothList = atList(prev) && block[0].startsWith('- ');
       if (prev !== undefined && !isBlank(prev) && !bothList) out.push('');
@@ -1034,10 +1115,7 @@ export function composeReusedPage(keepText, incomingText, { keepFolder, dropped 
 
   if (tail.length) {
     while (body.length && isBlank(body[body.length - 1])) body.pop();
-    const lastKept = keepTokens[keepTokens.length - 1];
-    if (lastKept && lastKept.kind === 'fence' && !lastKept.closed) {
-      body.push(lastKept.marker[0].repeat(lastKept.marker.length));
-    }
+    if (lastKept?.closer && !plans.has(lastKept.end)) body.push(lastKept.closer);
     if (!body.length) tail.shift();
     body.push(...tail, '');
   } else if (body.length === 0 || !isBlank(body[body.length - 1])) {

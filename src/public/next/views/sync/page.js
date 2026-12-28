@@ -264,7 +264,7 @@ export function pictureHtml(p, o = {}) {
   const out = (x) => '<li class="syn-out' + (x.tone ? ' is-' + x.tone : '') + (x.on ? ' is-on' : '') + '" data-out="' + esc(x.id) + '">' + icon(x.phone ? 'phone' : 'computer', { size: 26 })
     + '<div><b>' + esc(x.name) + '</b><small>' + esc(x.when) + '</small></div>'
     + '<p class="syn-out-state' + (x.strong ? ' is-strong' : '') + '">' + (x.mark ? markerShape({ done: 'ready', failed: 'error', still: 'waiting', off: 'off' }[x.mark], 12) : '') + '<span>' + esc(x.state) + '</span></p>'
-    + (x.saves ? '<small class="syn-out-more" data-gl-saves>' + esc(x.saves) + '</small>' : '') + (x.share ? share(x.share) : '') + '</li>';
+    + (x.look ? linkButton({ label: x.look, id: 'syn-look', attrs: { 'data-syn-act': 'look' } }) : '') + (x.saves ? '<small class="syn-out-more" data-gl-saves>' + esc(x.saves) + '</small>' : '') + (x.share ? share(x.share) : '') + '</li>';
   const stage = place({ icon: 'computer', name: p.me.name, tag: 'this computer', sub: p.me.sub, mark: p.me.mark, state: p.me.state,
     html: o.rename ? linkButton({ label: RENAME, id: 'syn-cn-rename', attrs: { 'data-syn-act': 'rename', 'aria-label': RENAME + ' this computer: ' + p.me.name } }) : '' })
     + '<div class="syn-main">' + route({ id: 'syn-route', dir: 'hv', state: main.state, mark: main.mark, run: main.run }) + num('up', main.up, main.upOpens) + num('down', main.down, main.downOpens && !main.upOpens) + '</div>'

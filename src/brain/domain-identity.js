@@ -73,13 +73,14 @@ export async function identityMap(names) {
  * Record every domain whose file is missing or disagrees with the resolution
  * (a slot another domain holds by rule 2). Idempotent: an install where every
  * domain is recorded writes nothing. Never throws; returns the slugs written.
+ * `only`: a slug; no other domain's file is written.
  */
-export async function recordDomainIdentities() {
+export async function recordDomainIdentities(only) {
   const written = [];
   try {
     const { slots, recorded } = await readDomainIdentities();
     for (const [slug, slot] of slots) {
-      if (recorded.get(slug) === slot) continue;
+      if (recorded.get(slug) === slot || (only !== undefined && slug !== only)) continue;
       try {
         await writeFileAtomic(path.join(domainPath(slug), IDENTITY_FILE),
           JSON.stringify({ slot }) + '\n', 'utf8');

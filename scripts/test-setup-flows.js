@@ -356,8 +356,9 @@ section('§9 THE ACTION-ROW RULE (v4.21.0, WP8): every Setup flow ends in ONE ro
   }
   add('phone: connected', 'phone', ph({ status: ON, check: { ok: true, version: '2', asOf: '2026-12-20T09:42:00Z', lastAskedAt: null }, code: { ok: true, code: '48217730', expiresAt: null, for: '' } }));
   add('phone: change domains', 'phone', ph({ status: ON, page: 'domains' }));
+  add('phone: load the new tools', 'phone', ph({ status: ON, page: 'tools', tools: ['claude', 'chatgpt'] }));
   add('phone: update', 'phone', ph({ status: ON, page: 'update' }));
-  add('phone: remove asks', 'phone', ph({ status: ON, page: 'remove', error: { simple: 'Cloudflare refused it.' } }));
+  add('phone: remove asks', 'phone', ph({ status: ON, page: 'remove', saves: { ok: true, waiting: 0, recording: { claude: false, chatgpt: false } }, error: { simple: 'Cloudflare refused it.' } }));
   add('phone: removed', 'phone', ph({ status: ON, page: 'remove', removed: { ok: true, effects: [], tokenGone: true } }));
   add('phone: removed, partly', 'phone', ph({ status: ON, page: 'remove', removed: { ok: false, effects: [], words: 'Not all of it.' } }));
   add('phone: removed, branch left', 'phone', ph({ status: ON, page: 'remove', removed: { ok: false, effects: [], left: ['branch'], words: 'The branch is left.' } }));

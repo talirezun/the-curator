@@ -10,6 +10,7 @@ import { reviewFacts } from '../panel.js';
 import { monogram } from '../model.js';
 import { agentRows, rowOfAgent } from '../../../shared/agent-rows.js';
 import { fmtAge, fmtAgeSkew } from '../../../shared/format.js';
+import { PHONE_AND_WEB, whereWords } from '../../../shared/words.js';
 
 export const STOPS = Object.freeze(['Planned', 'Built', 'Checked', 'Merged']);
 /** So many open tasks of a project and so many rows stand on the page; the rest is one press away. */
@@ -54,7 +55,7 @@ export function lineOf(t, p, o) {
     id: t.id, title: t.title, key: keyOf(p) + '/' + t.id, pos, tok, live: x.live === true, say, act: x.act || null, copy: x.copy === true,
     mark: taskMark(t), stops: [planner, builder, reviewer, merger],
   });
-  const toContinue = (w, lead) => ({ say: lead + 'Type “continue” in ' + w.name + (w.place ? ' on ' + w.place : '') + '.', copy: true });
+  const toContinue = (w, lead) => ({ say: lead + 'Type “continue” in ' + w.name + (w.place ? ' ' + whereWords(w.place) : '') + '.', copy: true });
 
   if (t.state === 'merged') return at(3, 'done', (t.merge === 'you' && !p.team ? 'By you, ' : 'Merged ') + (age(t.since, now) || 'earlier') + '.');
   if (t.state === 'done') return at(3, 'done', 'Finished ' + (age(t.since, now) || 'earlier') + '.');
@@ -111,7 +112,7 @@ export function planModel(p, o) {
   const fresh = done.filter((l) => o.seen && o.seen.pos && o.seen.pos[l.key] !== undefined && o.seen.pos[l.key] !== sigOf(l));
   const want = over ? done : open.concat(fresh);
   const kept = new Set(want.map((l, i) => ({ l, i })).sort((a, b) => RANK[a.l.tok] - RANK[b.l.tok] || a.i - b.i).slice(0, TASKS_SHOWN).map((x) => x.l.key));
-  const computers = new Set(agents.map((a) => a.computer).filter(Boolean)).size;
+  const computers = new Set(agents.map((a) => a.computer).filter((c) => c && c !== PHONE_AND_WEB)).size;
   return {
     domain: p.domain, project: p.project, key: keyOf(p), team: !!p.team, over, done: done.length, total: lines.length,
     sub: [p.team ? 'Team project' : '', lines.length + (lines.length === 1 ? ' task' : ' tasks'), over ? '' : 'plan saved ' + (age(p.saved, o.now) || 'earlier'), over && computers > 1 ? computers + ' computers' : ''].filter(Boolean).join(' · '),

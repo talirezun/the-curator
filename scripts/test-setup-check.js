@@ -902,6 +902,9 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const si = r.toFix.find((f) => f.kind === 'sync-incoming');
     ok(si && si.text === 'An unnamed computer saved a newer handoff; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
       'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (F7: "Unnamed computer" until its file names it), one line per computer', si);
+    const cloudM = 'cloud-a1b2c3-web', rc = run({ pairs: [{ scope: 'claude', machine: cloudM, harness: 'Claude', writtenAt: '2026-09-27T12:00:00Z' }, pairs[2]], machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, marker: { present: true, namesThis: true, line: 'projects/ott', git: { repo: false } },
+      sync: { configured: true, incoming: ['projects/state/ott/claude/' + cloudM + '/current.md'] } }).toFix.find((f) => f.kind === 'sync-incoming');
+    ok(rc && rc.text === 'Claude & ChatGPT saved a newer handoff; it’s waiting in your backup on GitHub.', 'a handoff from the cloud that waits in the backup is said too, and not as a computer', rc);
     const t = r.tools.find((x) => x.id === 'claude-code');
     ok(t.parts.mcp.travels === 'this-computer' && t.parts.skills.travels === 'this-computer' && t.parts.hooks.travels === 'this-computer' && t.parts.block.travels === 'project-git', 'tool parts: mcp/skills/hooks travel nowhere (this computer), the block by the project\'s git', t.parts);
     ok(t.block.files.length && t.block.files.every((f) => f.travels === 'project-git'), 'repository file rows (block.files) carry travels: project-git');

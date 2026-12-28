@@ -16,6 +16,7 @@
 // PURE, no DOM: the server reads this file too.
 
 import { CLAUDE, CLAUDE_APP, CLAUDE_TERMINAL } from './agent-name.js';
+import { isCloudMachine } from './machine-name.js';
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const at = (a) => Date.parse((a && a.lastSaved) || '') || 0;
@@ -26,6 +27,12 @@ const KNOWN_CLAUDE = [CLAUDE_APP, CLAUDE_TERMINAL].map((x) => x.toLowerCase());
 
 /** Every `<save name>/<machine>` a row stands for; an agent that is no row yet stands for itself. */
 export const namesOf = (a) => (a && Array.isArray(a.names) && a.names.length ? a.names : a && a.agent ? [a.agent] : []);
+
+/** Does this agent have any save name on a computer (not in the cloud)? Pure. */
+export const onComputer = (a) => namesOf(a).some((n) => !isCloudMachine(str(n).split('/')[1]));
+
+/** Can this project be orchestrated? At least 2 agents in use and at least one on a computer. Pure. */
+export const canOrchestrate = (agents) => Array.isArray(agents) && agents.length >= 2 && agents.some(onComputer);
 
 /** The row that `<save name>/<machine>` belongs to, or null. */
 export function rowOfAgent(rows, agent) {

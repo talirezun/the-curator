@@ -23,6 +23,9 @@ export async function loadWorker(tmpDir, text = null) {
     WorkerEntrypoint: 'class __ext_WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }',
     DurableObject: 'class __ext_DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }',
   };
+  // v4.25.0: a transaction takes no promise, so the kept saves are hashed with Node's own (nodejs_compat). Nothing else of Node.
+  src = src.replace('import { createHash as __ext_createHash } from "node:crypto";', 'const __ext_createHash = globalThis.__harnessCreateHash;');
+  globalThis.__harnessCreateHash = createHash;
   for (const [name, cls] of Object.entries(stand)) {
     const line = `import { ${name} as __ext_${name} } from "cloudflare:workers";`;
     if (!src.includes(line)) throw new Error(`harness: the bundle does not import ${name} from cloudflare:workers`);
@@ -47,12 +50,33 @@ let lastWorker = null;
  * whose every call yields to the event loop first (as a real storage call does),
  * so calls that do not wait for each other interleave. Calls through the stub are
  * async, like RPC. `Cls`: the class the bundle exports (PairingGate).
+ * v4.25.0: `storage.sql` and `storage.transactionSync` over Node's own SQLite, made when first asked for (`storage.db`);
+ * `namespace.breaks = (query, values) => true` lets that statement fail, as a used-up daily limit does.
  */
+let DatabaseSync = null;
+try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* Node before 22.13: no kept saves in the suites */ }
+export const hasSql = () => DatabaseSync !== null;
+export function sqlStorage(storage, ns) {
+  const db = () => { if (!storage.db) storage.db = new DatabaseSync(':memory:'); return storage.db; };
+  storage.sql = {
+    exec(query, ...values) {
+      if (values.some((v) => v === undefined || typeof v === 'boolean' || (v && typeof v === 'object'))) throw new Error('SqlStorage takes null, numbers, text and bytes only');
+      if (/\b(BEGIN|COMMIT|ROLLBACK|SAVEPOINT)\b/i.test(query)) throw new Error('no transaction statements');
+      if (ns.breaks && ns.breaks(query, values)) throw new Error('SECRET-DETAIL: rows of the day used up');
+      const list = db().prepare(query).all(...values).map((x) => ({ ...x }));
+      return { toArray: () => list, one: () => { if (list.length !== 1) throw new Error(`one(): ${list.length} rows`); return list[0]; } };
+    },
+  };
+  storage.transactionSync = (fn) => {
+    db().exec('BEGIN');
+    try { const v = fn(); if (v && typeof v.then === 'function') throw new Error('transactionSync takes no promise'); db().exec('COMMIT'); return v; } catch (e) { db().exec('ROLLBACK'); throw e; }
+  };
+}
 export function memoryDurableObjects(getClass) {
   const instances = new Map();
   const tick = () => new Promise((r) => setImmediate(r));
-  return {
-    instances,
+  const ns = {
+    instances, breaks: null,
     idFromName: (name) => ({ name: String(name), toString() { return this.name; } }),
     get(id) {
       const key = String(id.name);
@@ -63,12 +87,14 @@ export function memoryDurableObjects(getClass) {
           async put(k, v) { await tick(); data.set(k, structuredClone(v)); },
           async delete(k) { await tick(); return data.delete(k); },
         };
+        sqlStorage(storage, ns);
         instances.set(key, new (getClass())({ storage, id }, {}));
       }
       const inst = instances.get(key);
-      return new Proxy({}, { get: (_, m) => async (...args) => { await tick(); return inst[m](...structuredClone(args)); } });
+      return new Proxy({}, { get: (_, m) => async (...args) => { await tick(); return structuredClone(await inst[m](...structuredClone(args))); } });
     },
   };
+  return ns;
 }
 
 /** Workers KV in memory: get (text / json), put (expirationTtl, metadata), delete, list. Counts operations. */

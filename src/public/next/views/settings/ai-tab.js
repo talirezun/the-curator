@@ -131,11 +131,12 @@ export function aiTab(h) {
     const s = S();
     if (!s.keys) return;
     const key = JSON.stringify([s.keys.connected, s.keys.activeProvider, s.keys.activeModel, h.askPick()]);
-    if (!force && own.key === key) return;
+    if (!force && own.key === key && !(own.failedAt && Date.now() - own.failedAt > 30000)) return;
     own.key = key;
+    own.failedAt = 0;
     const seq = ++own.seq;
     const token = h.token();
-    try { const d = await fetchModels({}); if (seq !== own.seq) return; own.data = d; own.error = ''; } catch (err) { if (seq !== own.seq) return; own.error = plainError(err); own.key = ''; }
+    try { const d = await fetchModels({}); if (seq !== own.seq) return; own.data = d; own.error = ''; } catch (err) { if (seq !== own.seq) return; own.error = plainError(err); own.failedAt = Date.now(); }   // the key stays, or the repaint below asks again at once, for ever
     if (h.current(token)) h.paintIdle(token);
   }
 

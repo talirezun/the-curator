@@ -32,7 +32,7 @@ function esc(s) {
 const notices = (list) => (Array.isArray(list) ? list : []).filter(Boolean).map((n) => notice(n)).join('');
 /** THE TILES on the project's page (tilesModel): each one press, its panel on the right. */
 export function tilesHtml(tiles) {
-  return '<div class="rd-tiles" data-rd-root>' + tiles.map((t) => optionButton({ cls: 'rd-tile' + (t.id === 'add' ? ' is-add' : ''), id: 'rd-row-' + t.id,
+  return '<div class="rd-tiles" data-rd-root>' + tiles.map((t) => optionButton({ cls: 'rd-tile' + (t.id === 'add' ? ' is-add' : '') + (t.whole ? ' is-whole' : ''), id: 'rd-row-' + t.id,
     extra: ' data-rd-tile="' + esc(t.id) + '" aria-haspopup="dialog" aria-expanded="' + (t.selected ? 'true' : 'false') + '"',
     inner: icon(t.icon, { size: 16 }) + '<strong>' + esc(t.title) + '</strong><span>' + esc(t.line) + '</span>' })).join('') + '</div>';
 }

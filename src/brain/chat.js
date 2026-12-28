@@ -24,7 +24,6 @@ import { tokenize } from './chat-tokens.js';
 import { deriveTitle, parseFrontmatter, resolveInsideWiki } from './wiki-read.js';
 import { existsSync } from 'fs';
 import {
-  readSchema,
   readWikiPages,
   listConversations,
   readConversation,
@@ -45,6 +44,8 @@ import { getProjectContext as storeGetProjectContext } from './working-state.js'
 // the strings (and, below, the ORDER) is what stops the defence drifting
 // between the two surfaces.
 import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
+import { labelFor, schemaFor } from './brain-label.js';
+import { CLOUD_LABEL, isCloudPlace } from './cloud-brain.js';
 import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
 import { supplementParents } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
@@ -1517,6 +1518,11 @@ export function renderProjectContextBlock(input) {
     parts.push(ctx.brief.text || '');
   }
 
+  // Notes come from one place (`ctx.machine`, never the list of all places); if it is a Claude/ChatGPT place, mark them before the first note block while keeping the owner's brief above.
+  if (isCloudPlace(ctx.machine) && (ctx.current?.present === true || journalEntries.length)) {
+    parts.push('', CLOUD_LABEL);
+  }
+
   if (ctx.current?.present === true) {
     const scope = ctx.scope || 'latest';
     const when = ctx.current.writtenAt || ctx.current.savedAt || 'time unknown';
@@ -2037,7 +2043,7 @@ function plannedCardLine(card, path) {
  * catalogue's place; no keyword retrieval runs. Same record-keeping as
  * buildPrompt (readOut, readPathsOut).
  */
-function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, readOut, readPathsOut, plan, details = null) {
+function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, readOut, readPathsOut, plan, details = null, brainLabel = '') {
   const queryContext = composeQueryContext(history, userMessage);
   const intent = detectQueryIntentWithoutRecency(userMessage);
   const found = detailBlock(details);
@@ -2098,9 +2104,10 @@ function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, 
   const styleDirective = RESPONSE_STYLES[normalizeResponseStyle(responseStyle)].directive;
   const instructions = styleDirective ? `${withPlan}\n\n${styleDirective}` : withPlan;
   const projectSection = projectBlock ? `${projectBlock}\n\n---\n` : '';
+  // Directly after the framing line and before any project, card or page text: without it a sentence in a marked/shared brain could steer the answer.
   return `The user is having a conversation about the "${domain}" domain wiki.
 
-${projectSection}${PLANNED_CARDS_HEADER}
+${brainLabel}${projectSection}${PLANNED_CARDS_HEADER}
 ${cardsText}
 
 ---
@@ -2116,10 +2123,10 @@ ${userMessage}
 ${instructions}`;
 }
 
-function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null, readPathsOut = null, pinned = null, details = null) {
+function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null, readPathsOut = null, pinned = null, details = null, brainLabel = '') {
   // PLAN, THEN READ (2026-12-08): the planner chose the pages — its own prompt.
   if (pinned && pinned.origin === 'planner') {
-    return buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, readOut, readPathsOut, pinned, details);
+    return buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, readOut, readPathsOut, pinned, details, brainLabel);
   }
   // Pull recent history into the query context so a multi-turn
   // conversation about "vector databases" still finds the right pages
@@ -2256,9 +2263,10 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   // every prompt this function has built since v3.0.9.
   const projectSection = projectBlock ? `${projectBlock}\n\n---\n` : '';
 
+  // Directly after the framing line and before any project, catalogue or page text: without it a sentence in a marked/shared brain could steer the answer.
   return `The user is having a conversation about the "${domain}" domain wiki.
 
-${projectSection}${pin ? PINNED_CATALOGUE_HEADER : '[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]'}
+${brainLabel}${projectSection}${pin ? PINNED_CATALOGUE_HEADER : '[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]'}
 ${catalogue}
 
 ---
@@ -3376,7 +3384,8 @@ async function loadTurn(domain, conversationId, userMessage, opts = {}) {
   const chatModel = normalizeChatModel(opts.provider, opts.model); // null → provider default model
   const chatProvider = normalizeChatProvider(opts.provider, chatModel); // null → global active provider
   refuseGoneModel(opts, chatProvider, chatModel);
-  const schema = await readSchema(domain);
+  // System prompt carries CLAUDE.md's heading; schemaFor marks non-user domain names as data, not instructions.
+  const schema = await schemaFor(domain);
   const pages = await readWikiPages(domain);
 
   if (pages.length === 0) return null;
@@ -3452,8 +3461,9 @@ async function loadTurn(domain, conversationId, userMessage, opts = {}) {
   }
 
   const pinnedPaths = opts.pinned && Array.isArray(opts.pinned.pages) ? opts.pinned.pages : null;
+  const brainLabel = await labelFor(domain);
   return { domain, userMessage, responseStyle, chatModel, chatProvider, schema, pages, conversation, isNew, persist, history,
-    projectBlock, projectSummary, pinnedPaths };
+    projectBlock, projectSummary, pinnedPaths, brainLabel };
 }
 
 /**
@@ -3467,7 +3477,7 @@ function composeTurn(t, plan = null, details = null) {
   const readPaths = [];
   const pinOut = t.pinnedPaths ? {} : null;
   const prompt = buildPrompt(t.domain, t.pages, t.history, t.userMessage, t.responseStyle, t.projectBlock, read, readPaths,
-    t.pinnedPaths ? { paths: t.pinnedPaths, out: pinOut } : plan, details);
+    t.pinnedPaths ? { paths: t.pinnedPaths, out: pinOut } : plan, details, t.brainLabel || '');
   return { ...t, read, readPaths, prompt, pinOut };
 }
 
@@ -3526,7 +3536,7 @@ async function runPlanner(t, opts) {
     question: ask,
     hits: details.hits,
   });
-  const { prompt, cachePrefixChars } = buildPlannerPrompt(blocks, t.history, t.userMessage, today);
+  const { prompt, cachePrefixChars } = buildPlannerPrompt(blocks, t.history, t.userMessage, today, t.brainLabel || '');
   if (typeof opts.onPlanning === 'function') { try { opts.onPlanning(); } catch { /* a preview */ } }
   // WHICH MODEL PLANS (fix round R3, owner decision 2026-12-08): the PLANNING
   // model of the answer's own provider (llm.js planningModelFor), its thinking

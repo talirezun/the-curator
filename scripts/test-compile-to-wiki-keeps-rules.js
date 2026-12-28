@@ -12,9 +12,13 @@
  * reply names it; a resend adds nothing; no line of the page is lost. And through the
  * real ingestFile and compileConversation: both keep the old rule, to the byte.
  *
+ * §6: a page that is there and cannot be READ is never written over, on any of the three ways.
+ *
  * All rules are invented.
  */
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import fsp from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -266,6 +270,71 @@ try {
       generateText: async (s, p, m, f, w, opts) => { usage(opts); return reply('summaries/x.md'); },
     }));
     checkOld(dom, res.warnings || [], 'compile');
+  }
+
+  section('§6  A page that cannot be read is not written over');
+  // The read error is simulated: chmod 000 stops neither root nor Windows, and a file kept in the cloud fails with other codes.
+  const real = fsp.readFile;
+  const unreadable = async (file, code, fn) => {
+    const target = path.resolve(file);
+    fsp.readFile = async (f, ...a) => { if (typeof f === 'string' && path.resolve(f) === target) throw Object.assign(new Error(`${code}: simulated, read`), { code }); return real(f, ...a); };
+    syncBuiltinESMExports();
+    try { return await quiet(fn); } finally { fsp.readFile = real; syncBuiltinESMExports(); }
+  };
+  const wikiOf = (dom) => path.join(DOMAINS, dom.name, 'wiki');
+  const NEW = '# W\n\n## Definition\nNew words.\n';
+  for (const code of ['EACCES', 'EPERM', 'EIO', 'ETIMEDOUT', 'EBUSY']) {
+    const dom = makeDomain(), before = dom.read();
+    const err = await unreadable(path.join(wikiOf(dom), REL), code, () => files.writePage(dom.name, REL, NEW).then(() => null, (e) => e));
+    ok(dom.read() === before, `${code}: the page is as it was, byte for byte`);
+    ok(err?.code === code && err.path === path.join(wikiOf(dom), REL) && err.message.includes(REL) && err.message.includes('Nothing was changed on this page.') && !err.message.includes(ROOT), `${code}: refused in a plain sentence that names the page and no folder`, String(err));
+  }
+  {
+    const dom = makeDomain(), file = path.join(wikiOf(dom), REL);
+    const gone = await unreadable(file, 'ENOENT', () => files.writePage(dom.name, REL, NEW));
+    ok(gone?.status === 'created' && dom.read().includes('New words.'), 'gone meanwhile (ENOENT): a new page, as before', gone);
+    const two = makeDomain();
+    const rep = await unreadable(path.join(wikiOf(two), REL), 'EIO', () => files.writePage(two.name, REL, NEW, { replace: true }));
+    ok(rep?.status === 'updated' && two.read().includes('New words.'), '`replace` (a Shared Brain\'s copy) goes on: the old text would go in any case', rep);
+  }
+  const OTHER = 'concepts/other-page.md', INDEX = 'index.md';
+  const at = (dom, rel) => path.join(wikiOf(dom), rel);
+  const text = (dom, rel) => { try { return readFileSync(at(dom, rel), 'utf8'); } catch { return ''; } };
+  const three = (summary) => JSON.stringify({ title: 'T', pages: [{ path: summary, content: '# T\n\n## Key Takeaways\n- p\n' }, { path: REL, content: PROPOSED }, { path: OTHER, content: '# Other Page\n\nOther words.\n' }] });
+  const named = (list, rel) => (list || []).some((w) => w.includes(rel) && w.includes('Nothing was changed on this page.'));
+  const WAYS = {
+    'adding a source': async (dom, answer) => {
+      const src = path.join(ROOT, `unread-${dom.name}.md`); writeFileSync(src, `A short note about ${dom.name} and its members. `.repeat(10));
+      return ingestFile(dom.name, src, path.basename(src), false, null, { llm: async (s, p, m, f, w, opts) => { usage(opts); return answer(`summaries/${path.basename(src)}`); } });
+    },
+    'saving a conversation': async (dom, answer) => {
+      const id = '00000000-0000-4000-8000-000000000002';
+      await files.writeConversation(dom.name, { id, title: 'T', createdAt: new Date().toISOString(), messages: [{ role: 'user', content: 'tell me' }, { role: 'assistant', content: 'ok' }] });
+      return compileConversation(dom.name, id, () => {}, { generateText: async (s, p, m, f, w, opts) => { usage(opts); return answer('summaries/x.md'); } });
+    },
+    'compile_to_wiki': (dom) => compileToWikiHandler({ domain: dom.name, title: 'Unread', summary_content: '# Unread\n\n## Key Takeaways\n- p\n', additional_pages: [{ path: REL, content: PROPOSED }, { path: OTHER, content: '# Other Page\n\nOther words.\n' }] }, storage),
+  };
+  for (const [way, run] of Object.entries(WAYS)) {
+    const dom = makeDomain(), before = dom.read();
+    const r = await unreadable(at(dom, REL), 'EIO', () => run(dom, three).catch((e) => ({ threw: String(e) })));
+    const written = (r.changes || []).map((c) => c.canonPath);
+    ok(dom.read() === before && !r.threw && r.ok !== false, `${way}: the page nobody can read is as it was, and the run ends well`, r.threw || r.error);
+    ok(text(dom, OTHER).includes('Other words.') && written.includes(OTHER) && written.some((p) => p.startsWith('summaries/')) && !written.includes(REL), `${way}: the other pages of the run are written`, written);
+    ok(named(r.warnings, REL), `${way}: a warning names the page that was left out`, r.warnings);
+  }
+  for (const way of ['saving a conversation', 'compile_to_wiki']) {
+    const dom = makeDomain(), before = text(dom, INDEX);
+    const r = await unreadable(at(dom, INDEX), 'EIO', () => WAYS[way](dom, three).catch((e) => ({ threw: String(e) })));
+    ok(r.ok === true && text(dom, INDEX) === before && text(dom, OTHER).includes('Other words.') && named(r.warnings, INDEX), `${way}: index.md cannot be read: it is as it was, the pages are written and the answer says so`, r.threw || r.warnings);
+  }
+  {
+    const dom = makeDomain(); writeFileSync(at(dom, OTHER), '# Other Page\n\nHis words.\n');
+    const all = new Set(), patched = async () => {
+      const readNow = real; fsp.readFile = async (f, ...a) => { const p = String(f).split(path.sep).join('/'); if (/\/wiki\/summaries\/.*\.md$/.test(p)) { all.add(p); throw Object.assign(new Error('EIO: simulated, read'), { code: 'EIO' }); } return readNow(f, ...a); }; syncBuiltinESMExports();
+      try { return await quiet(() => WAYS['saving a conversation'](dom, (s) => JSON.stringify({ title: 'T', pages: [{ path: s, content: '# T\n\n## Key Takeaways\n- p\n' }] }))); } finally { fsp.readFile = real; syncBuiltinESMExports(); }
+    };
+    const r = await patched().catch((e) => ({ threw: String(e) }));
+    ok(all.size > 0 && r.ok === false && /none of its pages could be saved/.test(r.error || '') && r.spent, 'not one page of a conversation could be saved: said, with what it cost', r);
   }
 } finally {
   rmSync(ROOT, { recursive: true, force: true });

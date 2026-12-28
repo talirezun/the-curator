@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FX = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/backup-v412/readings.json'), 'utf8'));
 const SM = await import('../src/public/next/views/sync/model.js');
 const SP = await import('../src/public/next/views/sync/page.js');
-const { livePicture, viewSteps, phoneBox, whenWords } = await import('../src/public/next/views/sync/live.js');
+const { livePicture, viewSteps, phoneBox, whenWords, doneLine } = await import('../src/public/next/views/sync/live.js');
 const GB = await import('../src/public/next/views/sync/garbled.js');
 const { primaryCount } = await import('../src/public/next/shared/bands.js');
 
@@ -423,6 +423,22 @@ section('§13 a renamed branch is said in the Back up now outcome (re-audit F6)'
   ok(SM.withHealedLine('Backed up — sent 3 changes to GitHub.', { pullResult: { healedBranch: 'master' }, pushResult: {} }) === 'Backed up — sent 3 changes to GitHub. ' + line, '★ the sync outcome adds the one plain line');
   ok(SM.withHealedLine('Backed up — sent 1 change to GitHub.', { healedBranch: 'master' }).endsWith(line), '★ …and a push outcome too');
   ok(SM.withHealedLine('Backed up — sent 1 change to GitHub.', { pullResult: {}, pushResult: {} }) === 'Backed up — sent 1 change to GitHub.', 'CONTROL: no rename, no line');
+}
+
+section('§16 cloud saves after a stopped backup');
+{
+  const at = new Date(NOW).toISOString();
+  const run = (cloud) => doneLine({ kind: 'sync', ok: true, at, result: { pullResult: { filesChanged: 0, cloud }, pushResult: { pushed: false, filesChanged: 0 } } }, { now: NOW });
+  for (const stopped of ['failed', 'handoff-unreadable']) {
+    const d = run({ took: 3, unmade: 3, made: [], left: [], waits: [], more: false, held: null, stopped });
+    ok(d.state === 'ask' && d.words === 'Backed up, but more saves are waiting' && /3 saves from Claude & ChatGPT wait\./.test(d.more) && !/came home|Whether more wait/.test(d.more),
+      'fetched 3, made 0 (' + stopped + '): says they wait, never "came home" or "Whether more wait"', JSON.stringify(d));
+  }
+  const one = run({ took: 1, unmade: 1, made: [], left: [], waits: [], more: false, held: null, stopped: 'failed' });
+  ok(one.state === 'ask' && /1 save from Claude & ChatGPT waits\./.test(one.more), 'singular: "1 save from Claude & ChatGPT waits."', JSON.stringify(one));
+  const some = run({ took: 3, unmade: 0, made: [{ n: 1 }], left: [], waits: [], more: false, held: null, stopped: 'no-answer' });
+  ok(some.state === 'done' && some.words === 'Your knowledge is backed up' && /3 saves from Claude & ChatGPT came home\./.test(some.more) && /Whether more wait there could not be read just now\./.test(some.more),
+    'some were made and the server could not be asked: keeps its words', JSON.stringify(some));
 }
 
 console.log('\n' + '─'.repeat(60));

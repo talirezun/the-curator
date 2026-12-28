@@ -10,6 +10,8 @@
 // is orchestrated opens there at once, so no plan and no choice of before is asked again.
 
 import { flow as base, agentsOf } from './orchestrate.js';
+import { canOrchestrate, onComputer } from '../../../shared/agent-rows.js';
+import { PHONE_AND_WEB } from '../../../shared/words.js';
 import { button } from '../../../shared/button.js';
 import { esc, optionButton } from './common.js';
 
@@ -33,10 +35,11 @@ const names = (l) => (l.length <= 1 ? l.join('') : l.slice(0, -1).join(', ') + '
 export function situationFacts(data) {
   const all = agentsOf(data);
   const here = all.filter((a) => a.here !== false);
-  const pcs = [...new Set(all.filter((a) => a.here === false).map((a) => a.computer || String(a.name || '').split(' · ')[1] || '').filter(Boolean))];
+  const cloud = all.filter((a) => !onComputer(a));
+  const pcs = [...new Set(all.filter((a) => a.here === false && onComputer(a)).map((a) => a.computer || String(a.name || '').split(' · ')[1] || '').filter((x) => x && x !== PHONE_AND_WEB))];
   const n = (k) => k + (k === 1 ? ' agent' : ' agents');
   return {
-    one: { ok: here.length > 1, line: here.length > 1 ? n(here.length) + ' of yours worked on it here' : (here.length ? 'Only one agent' : 'No agent') + ' worked on it here so far' },
+    one: { ok: canOrchestrate(here.concat(cloud)), line: here.length > 1 ? n(here.length) + ' of yours worked on it here' : here.length && cloud.length ? '1 agent here and ' + n(cloud.length) + ' in the cloud' : (here.length ? 'Only one agent' : 'No agent') + ' worked on it here so far' },
     computers: { ok: all.length > 1 && pcs.length > 0, line: pcs.length ? 'It was also worked on at ' + names(pcs.slice(0, 2)) + (pcs.length > 2 ? ' and ' + (pcs.length - 2) + ' more' : '') : 'No other computer has worked on it yet' },
     team: { ok: true, line: 'Other people with agents of their own' },
   };
@@ -58,7 +61,7 @@ export const flow = {
   /** One computer: the agents of the others are not asked about; the save leaves them out. */
   narrow(st) {
     if (isOn(st) || !st.all || !Array.isArray(st.all.agents)) return;
-    st.data = st.situation === 'one' ? { ...st.all, agents: st.all.agents.filter((a) => a.here !== false) } : st.all;
+    st.data = st.situation === 'one' ? { ...st.all, agents: st.all.agents.filter((a) => a.here !== false || !onComputer(a)) } : st.all;
   },
   back(st, ctx) { return base.back(st, ctx) || (!st.done && !isOn(st) && st.situation ? 'situation' : null); },
   html(st, ctx) {
@@ -91,7 +94,7 @@ export const flow = {
       api.render(); if (st.situation) api.focus('su-title'); else api.focus('su-orch-s-one');
       return;
     }
-    if (act === 'go' && st.situation === 'one') for (const a of (st.all && st.all.agents) || []) if (a.here === false) for (const n of a.names || [a.agent]) st.out.add(n);
+    if (act === 'go' && st.situation === 'one') for (const a of (st.all && st.all.agents) || []) if (a.here === false && onComputer(a)) for (const n of a.names || [a.agent]) st.out.add(n);
     await base.press(act, el, st, api);
     if (act === 'go' && st.error) { st.all = st.data; flow.narrow(st); api.render(); }
     if (act === 'undo-go' && !st.done) { st.all = st.data; st.situation = null; api.render(); }

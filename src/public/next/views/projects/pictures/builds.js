@@ -8,6 +8,7 @@ import { button, linkButton, infoTip } from '../../../shared/button.js';
 import { marker, markerShape } from '../../../shared/status.js';
 import { monoTile, noteCard, codeWords } from '../../../shared/handoff.js';
 import { fmtAgeSkew, fmtCount, plainGoal } from '../../../shared/format.js';
+import { whereWords } from '../../../shared/words.js';
 import { optionButton } from '../../setup/page.js';
 import { atWords } from '../moments.js';
 import { monogram } from '../model.js';
@@ -69,7 +70,7 @@ function builderHtml(b, p, finished) {
   const { a } = b; const t = b.task;
   const ago = str(a.lastSaved) ? fmtAgeSkew(a.lastSaved, p.now) || 'earlier' : '';
   const inUse = a.presence === 'in-use-now' && !p.past;
-  const where = [a.here ? 'this computer' : str(a.computer), p.past || finished ? '' : inUse ? 'in use now' : ago ? 'saved ' + ago : 'no save yet'].filter(Boolean).join(' · ');
+  const where = [a.here ? 'this computer' : whereWords(str(a.computer), true), p.past || finished ? '' : inUse ? 'in use now' : ago ? 'saved ' + ago : 'no save yet'].filter(Boolean).join(' · ');
   const need = !!t && p.needIds.has(t.id);
   const cant = !p.past && a.here === true && p.cantWork.has(a.harness);
   const won = finished && b.won.length > 0;
@@ -88,7 +89,7 @@ function builderHtml(b, p, finished) {
 function goalHtml(p, live, finished) {
   const { m, past } = p; const o = m.orchestrator;
   const planner = past && past.planner ? past.planner : o ? o.harness : 'The agent that plans';
-  const at = o ? (o.here ? 'this computer' : str(o.name.split(' · ')[1])) : '';
+  const at = o ? (o.here ? 'this computer' : whereWords(str(o.name.split(' · ')[1]), true)) : '';
   const a = arr(p.resp.orchestration && p.resp.orchestration.agents).find((x) => x && x.role === 'orchestrator');
   const mono = monogram(a && a.harness, planner);
   if (past) return noteCard({ still: true, mono, by: planner + '’s plan ' + past.version, ...(past.goal !== null ? { over: 'Goal', title: past.goal, line: 'Saved ' + atWords(past.savedAt, p.now) } : { title: 'Plan ' + past.version, line: 'Saved ' + atWords(past.savedAt, p.now) + '. The goal as it was written then is not kept.' }) });

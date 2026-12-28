@@ -476,6 +476,19 @@ export function backdropSamples(expectPort, limit) {
       const sr = sub.getBoundingClientRect();
       if (x >= sr.left - 2 && x <= sr.right + 2 && y >= sr.top - 2 && y <= sr.bottom + 2) { overlapsInk = true; break; }
     }
+    if (!overlapsInk) {
+      // A descendant with `pointer-events: none` (e.g. `.rail-cap` inside
+      // `.rail-setup-cap`) is invisible to `elementFromPoint`, so the hit
+      // passes through to `el` even while the descendant paints text ink at
+      // (x, y). Exclude its bbox the same way as self-painting descendants.
+      for (const sub of el.querySelectorAll('*')) {
+        const scs = getComputedStyle(sub);
+        if (scs.pointerEvents !== 'none' || scs.visibility === 'hidden' || scs.display === 'none' || parseFloat(scs.opacity) === 0) continue;
+        const sr = sub.getBoundingClientRect();
+        if (sr.width === 0 || sr.height === 0) continue;
+        if (x >= sr.left - 2 && x <= sr.right + 2 && y >= sr.top - 2 && y <= sr.bottom + 2) { overlapsInk = true; break; }
+      }
+    }
     if (overlapsInk) continue;
     const b = backdropOf(el);
     if (b.assumed) continue;                          // nothing to validate against

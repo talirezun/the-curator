@@ -258,19 +258,97 @@ async function localIsPrefixOfLane(localJournalAbs, laneJournalAbs) {
   return ok;
 }
 
+// ── WHICH LINE OF A SAVE HISTORY IS THE NEWEST ──────────────────────────────
+// Answered here and nowhere else (v4.25.0). It stands in this file because the readers (working-state.js) and the fast
+// lane (lane.js) both ask, and both import this one already.
+
+/** Is `c` what saveWorkingState writes as `cloud`: { server, n }? Anything else there is an ordinary line's own business. */
+const isCloudMark = (c) => !!c && typeof c === 'object' && typeof c.server === 'string' && c.server !== '' && Number.isSafeInteger(c.n) && c.n > 0;
+
+/** Of a list sorted by `ms`: the place of the first at (`same`) or after a time; its length when there is none. */
+function firstFrom(list, ms, same) {
+  let lo = 0; let hi = list.length;
+  if (hi && list[hi - 1].ms < ms) return hi;   // nearly always: they come in order
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid].ms > ms || (same && list[mid].ms === ms)) hi = mid; else lo = mid + 1; }
+  return lo;
+}
+
+/**
+ * The lines in their order in time: the LAST one is the newest save.
+ *
+ * A save from the server (`cloud: {server, n}`) is appended when it ARRIVES, which can be days after a later one was
+ * written. Every reader takes the last line for the newest, so without this an old note stands on top. Such a line is moved
+ * back, before the later ones it was appended behind; only back, and only as far as its time asks.
+ * ALL OTHER LINES KEEP THEIR ORDER: where a clock ran ahead and was put right, the last line is the newest, whatever its
+ * time says, so sorting them all would bring the wrong one up for days. No such line: `lines` itself, untouched.
+ */
+export function placeLate(lines) {
+  if (!lines.some((e) => isCloudMark(e.cloud))) return lines;
+  const plain = [];   // the ordinary lines { e, ms }, in their order
+  const late = [];    // those from a server { e, ms, server, n, at }, sorted by time; `at`: how many of `plain` stand before it
+  const top = new Map();   // time and server → the highest number so far: seldom does one of the same moment have to be looked for
+  for (const e of lines) {
+    const ms = typeof e.at === 'string' ? Date.parse(e.at) : NaN;
+    if (!isCloudMark(e.cloud) || Number.isNaN(ms)) { plain.push({ e, ms }); continue; }   // no time to place it by: it stays where it is
+    const { server, n } = e.cloud;
+    // First before every later save from a server: their times come from no clock of this computer and hold among themselves,
+    // also where an ordinary line with a wrong time stands between them.
+    let to = firstFrom(late, ms, false);
+    // Of one server's saves of one moment the number says which is the later.
+    const key = `${ms} ${server}`;
+    if (top.get(key) > n) { to = firstFrom(late, ms, true); while (late[to].server !== server || late[to].n <= n) to++; }
+    top.set(key, Math.max(n, top.get(key) || 0));
+    // Then back over later ordinary lines, up to the first that is not. A line without a time decides nothing.
+    let at = to < late.length ? late[to].at : plain.length;
+    const from = to ? late[to - 1].at : 0;
+    for (let i = at - 1; i >= from; i--) { if (plain[i].ms > ms) at = i; else if (!Number.isNaN(plain[i].ms)) break; }
+    late.splice(to, 0, { e, ms, server, n, at });
+  }
+  const out = [];
+  let i = 0;
+  for (const x of late) { while (i < x.at) out.push(plain[i++].e); out.push(x.e); }
+  while (i < plain.length) out.push(plain[i++].e);
+  return out;
+}
+
+/**
+ * `placed`: the END of a history, after placeLate. Is its last line the newest of the WHOLE history? An ordinary one is:
+ * nothing that stands before the tail comes behind it. One from the server need not be: the newest may stand before the
+ * tail. No line at all is left to the reader, as ever.
+ *
+ * Unless the line says so itself: `newest` is the byte at which it was written as the newest save of all, and `placeOf` (an
+ * entry's place in the file) finds it exactly there, so what stands before it is what stood there then. A plain yes would not
+ * do: a backup adds the lines of one computer behind those of another, and the newest there is not the newest here. A number
+ * that is missing or wrong costs a longer read, never the right answer. Without `placeOf` the number is not looked at.
+ */
+export function newestIsSure(placed, placeOf = null) {
+  const last = placed[placed.length - 1];
+  return !last || !isCloudMark(last.cloud) || (!!placeOf && Number.isSafeInteger(last.newest) && last.newest === placeOf(last));
+}
+
+/** The time of the newest line in the end of a history: { at (ISO, null: none), sure }. Every line with a time counts, a plan's too. */
+export function newestAt(text) {
+  const lines = text.split('\n');
+  const timed = [];   // from the end
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i].trim()) continue;
+    try { const r = JSON.parse(lines[i]); if (r && typeof r.at === 'string' && Number.isFinite(Date.parse(r.at))) timed.push(r); } catch { /* a torn line */ }
+    if (timed.length === 1 && newestIsSure(timed)) break;   // nearly always: one line is read, not all
+  }
+  if (!timed.length) return { at: null, sure: true };
+  const placed = placeLate(timed.reverse());
+  return { at: new Date(Date.parse(placed[placed.length - 1].at)).toISOString(), sure: newestIsSure(placed) };
+}
+
 async function lastAtOfJournal(abs) {
   try {
     const st = await stat(abs);
     if (!st.isFile()) return null;
-    const n = Math.min(st.size, 64 * 1024);
     const fh = await open(abs, 'r');
     try {
-      const buf = Buffer.alloc(n);
-      await fh.read(buf, 0, n, st.size - n);
-      const lines = buf.toString('utf8').split('\n').filter((l) => l.trim());
-      for (let i = lines.length - 1; i >= 0; i--) {
-        try { const r = JSON.parse(lines[i]); if (r && typeof r.at === 'string' && Number.isFinite(Date.parse(r.at))) return new Date(Date.parse(r.at)).toISOString(); } catch { /* a torn line */ }
-      }
+      const last = async (n) => { const buf = Buffer.alloc(n); await fh.read(buf, 0, n, st.size - n); return newestAt(buf.toString('utf8')); };
+      const end = await last(Math.min(st.size, 64 * 1024));
+      return (end.sure || st.size <= 64 * 1024 ? end : await last(st.size)).at;
     } finally { await fh.close().catch(() => {}); }
   } catch { /* none */ }
   return null;

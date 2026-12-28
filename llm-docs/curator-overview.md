@@ -115,24 +115,24 @@ Your pages, keys and settings are files on your own computer. The Curator has no
 | GitHub, your own private repository | Your wiki, conversations, the full text of your sources, briefs, handoffs, foundations; never keys, never original source files | Only if you connect Backup |
 | A group's repository | Shared Brain: AI-written summaries of the domain you opted in. Team project: tasks, a short handoff per task, your name, agents and computer names | Only if you join one |
 | Your agent harness and its AI company | What your agent reads from The Curator | Only if you connect one |
-| Your own Cloudflare account, and Anthropic or OpenAI | Claude & ChatGPT: your server there reads the domains you ticked from your Backup repository and answers Claude or ChatGPT; no log of questions | Only if you set up Claude & ChatGPT |
+| Your own Cloudflare account, and Anthropic or OpenAI | Claude & ChatGPT: your server there reads the domains you ticked from your Backup repository and answers Claude or ChatGPT; if you switch **May save** on, saves wait on your server until **Back up now** brings them home; no log of questions | Only if you set up Claude & ChatGPT |
 | GitHub's public releases | A question for the newest version | When it checks for updates |
 
 Do not add what your provider may not see. The server listens on `127.0.0.1` only, with a cross-origin guard on every change; it has no per-request authentication, so never put it on a public network. Keys and tokens live in owner-only (`0600`) files that are never committed.
 
 ## What can The Curator not do?
 
-- **It is not a hosted service**: no account, no cloud copy you did not set up, no web version of your brain run by the project, no support tier. (Claude & ChatGPT, 4.21.0, is a read-only server you run on your own free Cloudflare account.)
+- **It is not a hosted service**: no account, no cloud copy you did not set up, no web version of your brain run by the project, no support tier. (Claude & ChatGPT is a server you run on your own free Cloudflare account; it reads by default, and from 4.25.0 both can also save once you switch saving on.)
 - **Four file types only**: PDF, Markdown, text, CSV. No OCR (scanned pages are not read), no web fetching, and a source over 80,000 characters is cut with a visible warning.
-- **Undo is narrow**: Health and Setup changes can be undone for 30 days on the computer that made them; adding a source cannot; a deleted domain goes to the trash. Beyond that, git history through Backup.
-- **Backup does not pull by itself.** **Back up now** runs both ways; automatic backup (opt-in, every 15 minutes) only sends. The fast lane carries only handoffs and Tasks.
+- **Undo is narrow**: Health and Setup changes, and the newest page save from Claude & ChatGPT into a brain, can be undone for 30 days on the computer that made them; adding a source cannot; a deleted domain goes to the trash. Beyond that, git history through Backup.
+- **Backup does not pull by itself.** **Back up now** runs both ways and brings home any saves waiting on your Claude & ChatGPT server; automatic backup (opt-in, every 15 minutes) only sends and does not fetch saves. The fast lane carries only handoffs and Tasks.
 - **It is not real-time collaboration**: Shared Brain is send, admin combine, get updates.
 - **It cannot make an agent save**, and the app never writes a handoff: an agent does. A handoff informs the next session; it does not bind it.
-- **A browser-only assistant cannot use the full MCP server** (ChatGPT or Claude on a website or a phone): that server must start as a program on your computer. Since 4.21.0 those can READ your brain and projects through your own server (Setup › Claude & ChatGPT), as of your last backup; they cannot write.
+- **A browser-only assistant cannot use the full MCP server** (ChatGPT or Claude on a website or a phone): that server must start as a program on your computer. Since 4.21.0 those can read your brain and projects through your own server (Setup › Claude & ChatGPT), as of your last backup. From 4.25.0, once you switch **May save** on for Claude, ChatGPT or both, they can also save notes, plans, pages and new brains on your server, and **Back up now** on your computer brings them home; brains made on your computer stay read-only.
 - **Ask reads one domain at a time** (plus one pinned project's context, read-only), a bounded set of pages per question; cross-domain wikilinks are not supported.
 - **Orchestration alone is for one person**; a Team project (4.19.0) lets several people who trust each other share one list of tasks. It has been tested against GitHub with two accounts, in an organization and in a personal account; what is not tested yet is listed in the user guide file. The fast lane has been run between two Macs, not on Windows or Linux.
 - **Small measurements are shapes, not rates**: where a result is quoted at four runs per arm, that is all it is.
 
 ## What version is it, and is the project active?
 
-Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases . These files describe version 4.24.1; the newest one is shown there. The official website, with this assistant, is https://mycurator.xyz.
+Active and developed in the open at https://github.com/talirezun/the-curator, with releases at https://github.com/talirezun/the-curator/releases . These files describe version 4.25.0; the newest one is shown there. The official website, with this assistant, is https://mycurator.xyz.

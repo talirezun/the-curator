@@ -71,13 +71,19 @@ const val = (f, d = null) => { const k = args.indexOf(f); return k >= 0 ? args[k
 const ALL_GROUPS = ['home', 'domains', 'shared', 'memory', 'sync', 'settings', 'setup'];
 const PAGE_GROUPS = ['home', 'domains', 'shared', 'sync', 'settings'];
 
-/** The shards: one computer × one part, each sized to stay under ~20 min. */
+/**
+ * The shards: one computer × one part, each sized to stay under 10 min
+ * (`--wall 10`). A part too long for that is cut in two by `slice: [i, of]`:
+ * every screen belongs to exactly one slice, and the screens of one domain,
+ * project or brain stay together.
+ */
+const halves = (s) => [0, 1].map((i) => ({ ...s, id: s.id + '-' + (i + 1), slice: [i, 2] }));
 export const SHARDS = Object.freeze(['a', 'b'].flatMap((k) => [
-  { id: k + '-1440-pages', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: PAGE_GROUPS },
-  { id: k + '-1440-agents', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: ['memory'] },
+  ...halves({ id: k + '-1440-pages', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: PAGE_GROUPS }),
+  ...halves({ id: k + '-1440-agents', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: ['memory'] }),
   { id: k + '-1440-setup', computer: k, widths: [1440], modes: ['simple', 'pro'], groups: ['setup'] },
-  { id: k + '-900-simple', computer: k, widths: [900], modes: ['simple'], groups: ALL_GROUPS },
-  { id: k + '-900-pro', computer: k, widths: [900], modes: ['pro'], groups: ALL_GROUPS },
+  ...halves({ id: k + '-900-simple', computer: k, widths: [900], modes: ['simple'], groups: ALL_GROUPS }),
+  ...halves({ id: k + '-900-pro', computer: k, widths: [900], modes: ['pro'], groups: ALL_GROUPS }),
 ]));
 
 /**
@@ -203,6 +209,11 @@ async function shard() {
         try { await setCombo(); screens = await withTimeout(discoverScreens(page, ctx, { only: ONLY, groups: spec.groups }), 180_000, doing); } catch (e) {
           report.results.push({ computer: s.name, combo: combo.name, discoverError: String(e.message || e) }); log('discover failed', e.message);
           await freshPage(s.origin); continue;
+        }
+        if (spec.slice) {
+          // "All projects" (Pro only) goes last, so the others keep their slice in both modes.
+          const order = [...new Set(screens.map((x) => x.entity))].sort((x, y) => /All projects/.test(x) - /All projects/.test(y));
+          screens = screens.filter((x) => order.indexOf(x.entity) % spec.slice[1] === spec.slice[0]);
         }
         log(`${s.name} · ${combo.name}: ${screens.length} screens`);
         if (!seenByWidth.has(combo.width)) seenByWidth.set(combo.width, new Set());

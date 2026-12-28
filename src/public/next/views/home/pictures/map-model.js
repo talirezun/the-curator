@@ -190,8 +190,8 @@ export function mapModel(o = {}) {
     mark: cloud ? (o.live && o.live.phone ? mark('working', 'Being refreshed…') : mark('ready', 'Connected')) : OFF,
     // Without Backup the flow says so itself and leads there.
     door: { setup: MAP_SETUP.phone }, goes: MAP_GOES.phone,
-    cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator Cloud MCP (your own server on Cloudflare), from the Backup copy, never this computer. They read only.'
-      : 'Claude and ChatGPT on your phone and the web can read your brain from your own free Cloudflare server, as of your last backup. They read only.' + (backupOn ? '' : ' Set up Backup first.') });
+    cap: cloud ? 'Claude and ChatGPT on your phone and the web read your brain through My Curator Cloud MCP (your own server on Cloudflare), from the Backup copy, never this computer. What they may save, you say in Setup.'
+      : 'Claude and ChatGPT on your phone and the web can read your brain from your own free Cloudflare server, as of your last backup. What they may save, you say in Setup.' + (backupOn ? '' : ' Set up Backup first.') });
   edges.push({ id: 'backup-cloud', from: 'backup', to: 'cloud', state: cloud ? 'on' : 'off', at: 0.85 });
 
   return { places: MAP_PLACES, thisName: str(o.thisName) || 'This computer', nodes, edges };
@@ -234,7 +234,7 @@ export function homeMap(data = {}, o = {}) {
     live: anyLive(p),
     backup: { configured: !!(s && s.configured === true), waiting: pending > 0, needs: !!s && (Number.isInteger(s.needsCount) ? s.needsCount : Array.isArray(s.needs) ? s.needs.length : 0) > 0 },
     live: o.live || null,
-    computers: p && Array.isArray(p.others) ? p.others.map((c) => c && c.name) : [],
+    computers: p && Array.isArray(p.others) ? p.others.filter((c) => c && !c.cloud).map((c) => c.name) : [],   // Claude & ChatGPT has its own place (`cloud`)
     shared: conns.map((c) => ({ id: str(c && c.id), name: str(c && c.label), sending: sendState(c).kind === 'needs-you', people: peopleOf(str(c && c.id)) })),
     cloud: p && p.cloud && typeof p.cloud === 'object' ? p.cloud : { setUp: false },
     thisName: o.thisName, folder: data.folder,

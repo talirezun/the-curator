@@ -1,8 +1,31 @@
 # User guide: what is new, step by step
 
-Chapters 5c to 5h of the [user guide](user-guide.md). The newest is **5h** ([what changed in v4.24.1](#5h-step-by-step-what-is-new-in-v4241)).
+Chapters 5c to 5i of the [user guide](user-guide.md). The newest is **5i** ([what changed in v4.25.0](#5i-step-by-step-what-is-new-in-v4250)).
 
 **The older chapters describe the screens as they were in their version.** Since v4.23.0, where they name a tab of a project (**Handoffs**, **Tasks**, **Agent harnesses**, **What they read**), a Pro control, or Home's map and cards, look in [Where did it go?](#where-did-it-go).
+
+---
+
+## 5i. Step by step: what is new in v4.25.0
+
+**In one line:** Claude and ChatGPT on your phone or the web can now save, and **Back up now** on your computer brings it home.
+
+It is off until you switch it on. You need Claude & ChatGPT set up first ([your brain on your phone](user-guide-phone.md)).
+
+For example, you are on the train and tell Claude: *"Start a project called Wedding season and keep these notes."* In the evening you open The Curator, press **Back up now**, and the new brain is there.
+
+**Before you start:**
+
+- **Update The Curator on all your computers on the same day.** Until a computer is updated, never press **Remove…** or **Show codes here instead** there: on v4.24.1 the first takes the server away together with the saves that wait, and the second puts the older server back, which cannot save.
+- **Update your server.** In Setup › Claude & ChatGPT a card says **Your server has a newer version**. Press **Update my server** (with no Cloudflare token kept, it asks you to paste one). Then press **Back up now** once: the copy your phone reads is made anew, without what other people wrote in Team projects and without names of brains you did not tick. [Update your server](user-guide-phone.md#once-it-is-set-up-the-row-in-setup).
+
+1. **Switch saving on.** Setup › Claude & ChatGPT › **May save** › **Claude**, **ChatGPT**, or both. [Step by step](user-guide-phone.md#2-switch-saving-on-in-setup). If the app then still says “read-only”, press **Show me how** in the row **Read-only?** there.
+2. **Ask Claude or ChatGPT to save.** [What you can ask, and the limits](user-guide-phone.md#3-saving-from-the-phone).
+3. **Bring it home.** Press **Back up now** on the computer that shows the pairing codes. The automatic backup does not fetch saves. After a power cut The Curator may say *A backup stopped part-way. Press Back up now to finish it.* [Back up now](user-guide-phone.md#4-back-up-now) and [what Home shows](user-guide-phone.md#5-what-home-shows).
+4. **See what came in.** Press **Look**. [Look and Undo](user-guide-phone.md#6-look-and-its-limited-undo).
+5. **Read a plan**, then turn it into work: [read it](user-guide-phone.md#7-a-plan-that-waits-to-be-read), [Orchestrate it](user-guide-phone.md#8-orchestrate-it-from-a-plan-to-work).
+6. **A brain from your phone** is an ordinary brain with a line under its name. [More](user-guide-phone.md#9-a-brain-started-from-the-phone).
+7. **Removing the server** now stops while saves wait, so nothing is lost by mistake. [Remove while saves wait](user-guide-phone.md#10-remove-while-saves-wait).
 
 ---
 
@@ -30,7 +53,7 @@ When there is no map yet the button says why: *add a source first*, *after the f
 3. Press a handoff at the left and read it at the right. ↑ ↓ go through the day, ← → through the days.
 4. Or type a word in **Search all handoffs**: it looks through every headline and every text of the project.
 
-From now on **every handoff is kept in full**, one readable file for each day, agent and computer, in the project's folder `handoffs`. **Show in Finder** at the foot opens it; that is where you delete what you no longer need. The switch is **Settings › General › Keep every handoff in full**: **Keep all** or **Latest only**.
+From now on **every handoff is kept in full**, one readable file for each day, agent and computer, in the project's folder `handoffs`. **Show in Finder** at the foot opens it (Windows: **Show in Explorer**; on Linux the foot names the folder); that is where you delete what you no longer need. The switch is **Settings › General › Keep every handoff in full**: **Keep all** or **Latest only**.
 
 > **Quit every agent app once and open it again.** One that was open during the update saves the old way; the project's page names it. **And update all your computers soon after each other.** While one still has an older version, a day file you deleted or a word you blacked out there can come back, and a handoff saved there in that moment can be missing from its day file (the latest one still stands on the page).
 
@@ -39,8 +62,8 @@ From now on **every handoff is kept in full**, one readable file for each day, a
 ### The week of handoffs on Pro's Home
 
 1. Point at a bar: it says when, which agent, on which computer, with which model, and the newest headlines. **Press it** and those handoffs open.
-2. The letters over a bar say who begins there, so you see where the work changed hands (*CA* Claude app, *AG* Antigravity). A green ✓ under a bar: a task was merged or done. An amber ◆: an agent was blocked.
-3. At the end of a line stand the project's next step, **Continue…** and **Open ›**.
+2. The letters over a bar say who begins there, so you see where the work changed hands (*CA* Claude app, *AG* Antigravity, *CA→AG* both within a few hours). A green ✓ under a bar: a task was merged or done. An amber ◆: an agent was blocked.
+3. At the end of a line (in a narrow window: under it) stand the project's next step, **Continue…** and **Open ›**.
 4. Under the week, the chosen day tells its story in a few headlines. **All … of the day ›** opens the rest.
 
 [Step by step](user-guide.md#7c-simple-and-pro).

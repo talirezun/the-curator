@@ -427,7 +427,7 @@ try {
       && /could not be reached for the last step/.test(s.line2) && /not refreshed/.test(s.outs[2]) && s.route.includes('is-lit') && s.btn === 'Back up now' && s.primaries === 1, { s, marks });
     await open({ up: 0, down: 0, lastBackup: ago(6), phone: { asOf: null, state: 'none', domains: 8, line: null } });
     const n = await seen();
-    step('no copy from here yet: said, with what makes it', /no copy from here yet not made here yet/.test(n.outs[2]) && /Back up now makes it\./.test(n.more), n);
+    step('no copy from here yet: said, with what makes it', /no copy from here yet (?:Look at what came in ›? ?)?not made here yet/.test(n.outs[2]) && /Back up now makes it\./.test(n.more), n);
   });
 
   await part('G', async () => {

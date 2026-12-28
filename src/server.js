@@ -39,14 +39,11 @@ import sharedbrainRouter from './routes/sharedbrain.js';
 import diagnosticsRouter from './routes/diagnostics.js';
 import ingestQueueRouter from './routes/ingest-queue.js';
 import memoryRouter from './routes/memory.js';
-import readingPlanRouter from './routes/reading-plan.js';
 import writeStatusRouter from './routes/write-status.js';
-import trashRouter from './routes/trash.js';
 import setupRouter from './routes/setup.js';
 import setupOverviewRouter from './routes/setup-overview.js';
 import setupConnectRouter from './routes/setup-connect.js';
 import githubAccessRouter from './routes/github-access.js';
-import cloudRouter from './routes/cloud.js';
 import setupInstructionsAllRouter, { isReadOnlyPlanRequest } from './routes/setup-instructions-all.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
@@ -322,6 +319,23 @@ app.use('/api/sharedbrain', sharedbrainRouter);
 app.use('/api/diagnostics', diagnosticsRouter);
 app.use('/api/ingest-queue', ingestQueueRouter);
 app.use('/api/memory', memoryRouter);
+// Read from the disk at the first request, not at the start: who never opens Settings › Trash or fits a reading plan, or does not
+// use Claude & ChatGPT, never holds these files in memory (scripts/test-light-start.js). A file that cannot be loaded is said to the page and in the log.
+const later = (load) => {
+  let router = null;
+  return async (req, res, next) => {
+    try { router ??= (await load()).default; } catch (err) {
+      console.error(`[${req.baseUrl}] this part of the app could not be loaded:`, err);
+      const words = 'This part of The Curator could not be loaded.', fix = 'Quit The Curator and open it again.';
+      return res.status(500).json({ ok: false, code: 'failed', why: 'failed', error: `${words} ${fix}`, words, fix });
+    }
+    return router(req, res, next);
+  };
+};
+const readingPlanRouter = later(() => import('./routes/reading-plan.js'));
+const trashRouter = later(() => import('./routes/trash.js'));
+const cloudRouter = later(() => import('./routes/cloud.js'));
+const cloudSavesRouter = later(() => import('./routes/cloud-saves.js'));
 app.use('/api/reading-plan', readingPlanRouter);
 // Settings › Trash (v3.76.0): list / restore / delete-forever one entry.
 app.use('/api/trash', trashRouter);
@@ -335,6 +349,7 @@ app.use('/api/setup', setupRouter);
 app.use('/api/github-access', githubAccessRouter);
 // v4.21.0: Phone & web, this person's own Cloudflare server. Each request that acts needs the app's own Origin.
 app.use('/api/cloud', cloudRouter);
+app.use('/api/cloud-saves', cloudSavesRouter);
 // READ route. Deliberately not registered as a write and not behind
 // guardConcurrent — see the docblock in src/routes/write-status.js.
 app.use('/api/write-status', writeStatusRouter);

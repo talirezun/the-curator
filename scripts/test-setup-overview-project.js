@@ -333,6 +333,24 @@ try {
     ok(JSON.stringify(PM.fileWord({ present: true, hasBlock: true, current: false, updateReady: true, blockState: 'update-ready' })) === JSON.stringify({ kind: 'update', word: 'Update available · still works' }), 'an earlier section: grey "Update available · still works" (one state, one word)');
     ok(SC.instructionLinkTo(path.join(repo, 'AGENTS.md')) === 'CLAUDE.md' && SC.instructionLinkTo(path.join(repo, 'CLAUDE.md')) === null, 'instructionLinkTo: the link names its target; the target is no link');
   }
+  section('§9 — orchestrateItems: cloud is not counted as a computer and cloud-only projects are skipped');
+  {
+    const at = new Date().toISOString();
+    const pcA = { agent: 'claude-code/macbook-pro-111111', harness: 'claude-code', lastSaved: at };
+    const pcB = { agent: 'codex/mac-mini-222222', harness: 'codex', lastSaved: at };
+    const cloudA = { agent: 'claude/cloud-a1b2c3-web', harness: 'claude', lastSaved: at };
+    const cloudB = { agent: 'chatgpt/cloud-a1b2c3-web', harness: 'chatgpt', lastSaved: at };
+    const items = await OV.orchestrateItems([
+      { domain: 'work', project: 'one-pc-cloud', on: false, eligible: true, agents: [pcA, cloudA] },
+      { domain: 'work', project: 'two-pcs-cloud', on: false, eligible: true, agents: [pcA, pcB, cloudA] },
+      { domain: 'work', project: 'cloud-only', on: false, eligible: true, agents: [cloudA, cloudB] },
+    ]);
+    const one = items.find((i) => i.id === 'orchestrate:work/one-pc-cloud');
+    const two = items.find((i) => i.id === 'orchestrate:work/two-pcs-cloud');
+    ok(one && one.summary.simple === '2 agents use this project', '1 computer + 1 cloud agent omits "on 2 computers"', one && one.summary);
+    ok(two && two.summary.simple === '3 agents use this project, on 2 computers', '2 computers + 1 cloud agent counts 2 computers (not 3)', two && two.summary);
+    ok(!items.some((i) => i.id === 'orchestrate:work/cloud-only'), '2 cloud agents without a computer agent are not listed as orchestratable', items.map((i) => i.id));
+  }
 } finally {
   server.close();
 }

@@ -100,7 +100,7 @@ section('§2–§5 off → step 1 → step 2 → the write → done');
   ok(st.step === 2 && (h2.match(/type="checkbox"/g) || []).length === 3 && (h2.match(/ checked/g) || []).length === 3, 'step 2: every other agent, already ticked');
   ok(/These agents take tasks from Claude Code/.test(w2) && /Antigravity and OpenCode work on the Mac mini\. Tasks reach them kept in step, within about 2 minutes/.test(w2), 'the other computer\'s note: kept in step (lane on)', w2);
   ok(/Orchestrate ticket-search/.test(h2) && primaries(h2) === 1 && screenFaults(h2, { pro: false }).length === 0, '"Orchestrate ticket-search" is the one primary; G1 clean');
-  ok(/Back up now on both computers/.test(O.computersNote([{ name: 'OpenCode · Mac mini', here: false, computer: 'Mac mini' }], false)), 'lane off: the note says Back up now on both computers');
+  ok(/Back up now on both computers/.test(O.computersNote([{ agent: 'opencode/mac-mini-862f5b', name: 'OpenCode · Mac mini', here: false, computer: 'Mac mini' }], false)), 'lane off: the note says Back up now on both computers');
   await O.flow.press('build', { getAttribute: () => 'antigravity/mac-mini-4b1e', checked: false }, st, api);
   await O.flow.press('go', null, st, api);
   const posts = api.calls.filter((c) => c[0] === 'POST');

@@ -144,6 +144,8 @@ try {
     eq(records.recordKind('d/wiki/.health-dismissed.jsonl'), 'lines', 'Health dismissals are line records');
     eq(records.recordKind('d/wiki/log.md'), 'log', 'log.md merges by entry block');
     eq(records.recordKind('d/state/p/s/m/journal.jsonl'), 'lines', 'a working-state journal is line records');
+    for (const p of ['.curator/cloud-saves/5a495c.jsonl', '.curator/cloud-saves/kept/b-work.5a495c.jsonl']) eq(records.recordKind(p), 'lines', `what became of a save from the phone: line records: ${p}`);
+    for (const p of ['.curator/cloud/5a495c.json', '.curator/cloud-saves/x/a.jsonl', '.curator/cloud-saves/a.jsonl.kept-1', 'd/cloud-saves/a.jsonl']) eq(records.recordKind(p), null, `never a record file: ${p}`);
     for (const p of ['d/wiki/index.md', 'd/wiki/entities/log.md', 'd/wiki/concepts/x.md', 'd/state/project.md',
       'd/wiki/summaries/a.md', 'd/state/p/s/m/current.md', 'd/conversations/x.json', 'd/wiki/../wiki/log.md',
       '.curator/computers/abc123.json' /* v4.12.0 C-1: one writer per file, never line-merged */]) {

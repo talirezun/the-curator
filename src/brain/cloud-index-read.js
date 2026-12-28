@@ -605,5 +605,13 @@ export function createCloudIndexReader(read, { prefetch = null } = {}) {
     async getWorkingState({ project, domain, scope }) {
       return json(paths.workingState(domain, project, stateKey(scope)));
     },
+    /** Several scopes of one project in one go: one by one each would be a request of its own to GitHub. */
+    async getWorkingStates({ project, domain, scopes }) {
+      const files = scopes.map((scope) => paths.workingState(domain, project, stateKey(scope)));
+      await hint(files);
+      const out = [];
+      for (const f of files) out.push(await json(f));
+      return out;
+    },
   };
 }

@@ -308,5 +308,18 @@ section('§7 when the page asks');
   st.stop();
 }
 
+section('no server: the page asks once, then every 30 s');
+{
+  let asked = 0; let t = 1e6; let gone = false;
+  const page = () => { if (!gone) st.ensure('d', 'p', { visit: 1 }); };   // every repaint of the page does this (memory.js wireProjects)
+  const st = createTasksStore({ poll: false, now: () => t, wanted: () => null, onChange: page,
+    fetchImpl: () => new Promise((_, no) => { asked++; setTimeout(() => no(new TypeError('Failed to fetch')), 0); }) });
+  page(); await new Promise((r) => setTimeout(r, 100));
+  ok(asked === 1, 'the repaint after a failed reading asks nothing', asked);
+  t += 31000; page(); await new Promise((r) => setTimeout(r, 100));
+  ok(asked === 2, '30 s later it asks again, so a server that is back is found', asked);
+  gone = true; st.stop();
+}
+
 done('pull check');
 process.exit(0);

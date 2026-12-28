@@ -16,27 +16,32 @@
  *   /authorize                   the sign-in page: the pairing code (pages.js)
  *   /token, /register            the library (token, refresh, revoke; DCR); CIMD on
  *                                (behind frontDoor(): strangers cannot use up KV's writes)
- *   /admin/*                     the desktop's channel, Bearer ADMIN_SECRET:
- *                                GET status, POST pairing-code, sign-out-all, github-token
+ *   /admin/*                     the desktop's channel, Bearer ADMIN_KEY, or ADMIN_SECRET while no key was made after it:
+ *                                GET status, POST pairing-code, sign-out-all, github-token,
+ *                                saves/recording, saves/take, saves/count (records.js, v4.25.0)
  *
  * BINDINGS (cloud-deploy.js WORKER_CONTRACT holds the same names): KV OAUTH_KV;
  * Durable Object PAIRING (class PairingGate: the pairing code, one call at a time);
  * secrets GITHUB_TOKEN (read only, the Backup repository) and ADMIN_SECRET
- * (≥ 32 characters, held by the desktop that set it up); plain BACKUP_REPO
+ * (≥ 32 characters, held by the desktop that set it up; it also seals the GitHub token and is never replaced),
+ * ADMIN_KEY (the key of a computer that took the codes over later, v4.25.0); plain BACKUP_REPO
  * ("owner/name") and INDEX_BRANCH ("curator-cloud"). No log line is written
  * (onError is silent; Workers logs are off at deploy).
  */
 
 import { OAuthProvider, AuthorizationError, CimdFetchError } from './vendor/workers-oauth-provider.js';
-import { DEFINITIONS, SERVER_VERSION } from 'curator:definitions';
+import { DEFINITIONS, WRITER_DEFINITIONS, SERVER_VERSION } from 'curator:definitions';
 import { handleMcp, SERVER_TITLE } from './mcp.js';
 import { backupWords } from './tools.js';
 import { CLOUD_INDEX_FORMAT } from '../../src/brain/cloud-index-read.js';
 import { openBranch, BRANCH, BranchError, forgetBranch } from './github.js';
+import { listFrom, serverOf, takesNotes } from './records.js';
+import { toolResult } from './writers.js';
 import { json, sameSecret, validTimeZone } from './util.js';
 import {
   readConfig, writeConfig, githubToken, sealToken, issuePairingCode, pairingState, checkPairingCode, notePage,
   dropPairingCode, openSignIn, appOf, noteSignedIn, noteAsked, appsState, forgetApps, __resetAskedMemo, PairingGate,
+  askSaves, savesOn, noteSavesOn,
 } from './state.js';
 import { signInPage, messagePage, homePage, PAGE_CSP, PROBLEM_WORDS } from './pages.js';
 
@@ -63,6 +68,42 @@ function branchOf(env) {
   return b === BRANCH ? b : BRANCH; // only the index branch, whatever the setting says
 }
 
+// ── what Claude and ChatGPT saved here (records.js) ─────────────────────────
+
+const MAX_WRITE_BYTES = 160 * 1024;     // a whole request: a save of 128 KB and what stands around it
+const WRITER_NAMES = WRITER_DEFINITIONS.map((d) => d.name);
+
+/** What the owner's computer published last, or null. Never a reason to stop: a save is then judged by the list before. */
+async function readList(branch) {
+  try { const box = await branch().read('manifest.json'); return listFrom(box ? box.json : null); } catch { return null; }
+}
+
+/** What the kept saves add to handleMcp's `deps`. `{}` as long as no app may record and nothing was ever kept: then all is as before. */
+async function recordingDeps(request, env, app, branch) {
+  const server = request.method === 'POST' ? serverOf(request.url) : null;
+  if (!server) return {};
+  let state = null;
+  try { state = await askSaves(env, server, 'state'); } catch {
+    if (!await savesOn(env).catch(() => false)) return {};
+  }
+  /** Fails when the store sleeps, or falls asleep now: mcp.js then says "not saved", tools.js that something is missing. */
+  const ask = async (what, asked) => { if (!state) throw new Error('store-asleep'); return askSaves(env, server, what, asked); };
+  const recording = Boolean(state) && state.recording[app] === true;   // of the app that signed in: whatever it calls itself is a claim
+  return {
+    ...(recording ? { recording, writers: WRITER_DEFINITIONS, maxRequestBytes: MAX_WRITE_BYTES } : {}),
+    // Also for an app that may not write any more: a chat that still knows the tool hears why.
+    ...(!state || recording || state.kept ? {
+      write: async (tool, args) => (WRITER_NAMES.includes(tool) ? toolResult(await ask('write', { app, tool, args, list: await readList(branch) })) : null),
+    } : {}),
+    ...(!state || Object.values(state.recording).includes(true) ? {
+      overlay: (tool, args, result, manifest, scopes) => ask('show', {
+        tool, args, result, scopes, list: listFrom(manifest), projects: (manifest.projects || []).map(({ domain, project }) => ({ domain, project })),
+      }),
+      takesNotes: (manifest, row) => Boolean(state) && takesNotes(manifest, row, server),
+    } : {}),
+  };
+}
+
 // ── the MCP endpoint, behind the provider ───────────────────────────────────
 
 const apiHandler = {
@@ -77,12 +118,14 @@ const apiHandler = {
       });
     }
     const gh = await githubToken(env, cfg);
+    const branch = () => openBranch({ token: gh.token, repo: repoOf(env) });
     return handleMcp(request, {
       definitions: DEFINITIONS,
       version: SERVER_VERSION,
       repo: repoOf(env),
       timeZone: cfg.timeZone,
-      openBranch: async () => openBranch({ token: gh.token, repo: repoOf(env) }),
+      openBranch: async () => branch(),
+      ...(await recordingDeps(request, env, props.app || '', branch)),
       onAsked: () => { ctx.waitUntil(noteAsked(env, props.app || '').catch(() => {})); },
     });
   },
@@ -142,9 +185,10 @@ async function authorize(request, env) {
   }
 }
 
-/** The desktop's channel. Every route needs `Authorization: Bearer <ADMIN_SECRET>`. */
+/** The desktop's channel. Every route needs `Authorization: Bearer <ADMIN_KEY>`; ADMIN_SECRET opens it only while there is no ADMIN_KEY. */
 async function adminRoute(request, env, path) {
-  const secret = typeof env.ADMIN_SECRET === 'string' ? env.ADMIN_SECRET : '';
+  const sealing = typeof env.ADMIN_SECRET === 'string' ? env.ADMIN_SECRET : '';
+  const secret = sealing && typeof env.ADMIN_KEY === 'string' ? env.ADMIN_KEY : sealing;   // never one without the key that seals
   const auth = request.headers.get('authorization') || '';
   const given = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   // Compared in constant time even when the secret is missing, then refused.
@@ -213,6 +257,21 @@ async function adminRoute(request, env, path) {
     }
     await writeConfig(env, { ...cfg, token: await sealToken(env, token), tokenSetAt: new Date().toISOString() });
     return json({ ok: true });
+  }
+  const question = (/^\/admin\/saves\/(recording|take|count)$/.exec(path) || [])[1];
+  const server = question ? serverOf(request.url) : null;
+  if (server) {
+    // Read anew: a computer that has just published asks at once, and the list this isolate remembers for 15 seconds
+    // would tell it that nothing has left.
+    forgetBranch();
+    const { token } = await githubToken(env, cfg);
+    const list = await readList(() => openBranch({ token, repo: repoOf(env) }));
+    try {
+      const answer = await askSaves(env, server, 'admin', { question, body, list });
+      // It changes only a sentence while the store sleeps: that it could not be written is no reason to refuse the switch.
+      if (answer.recording) await noteSavesOn(env, Object.values(answer.recording).includes(true)).catch(() => {});
+      return json(answer);   // a wrong wish too is a 200, with `ok: false`: another status means another thing to the app
+    } catch { return json({ ok: false, error: 'store-asleep' }, 503); }   // never "nothing waits"
   }
   return json({ ok: false, error: 'not-found' }, 404);
 }

@@ -195,6 +195,8 @@ Rename a domain — changes the folder name and updates all internal references.
 
 `syncWarning` is `true` when GitHub back up is configured — the rename appears as a delete + add on GitHub, so the user should back up promptly.
 
+The domain's tick for Claude & ChatGPT moves with it. When this computer's settings for that cannot be read, the rename still works, the settings file is left as it is, and the answer has `"tickNotMoved": true`.
+
 **The new display name can slugify to the SAME folder name as the old one** — e.g. changing only capitalization or punctuation, or changing the display name back to what it was. This is not an error: the server derives `newSlug` from `displayName` and explicitly excludes the domain's own current slug from its collision check, so this is a normal, successful **display-name-only rename**. The folder is never touched (no `fs.rename` call at all in that branch) and the response looks like:
 
 ```json
@@ -279,6 +281,8 @@ curl -X DELETE http://localhost:3333/api/domains/health-and-wellness \
 ```
 
 `syncWarning` is `true` when back up is configured — the deletion still propagates to GitHub on the next Backup, and from there to your other computers. The trash copy exists only on the computer where the delete happened.
+
+The domain's tick for Claude & ChatGPT goes with it, so a new domain of the same name is not ticked; the last ticked one keeps it, so that the next Backup clears the copy they read. A domain restored from the Trash is ticked again by hand.
 
 **Error responses**
 
@@ -1528,7 +1532,7 @@ Settings for the map are on this computer only (`.curator-config.json`, never ba
 
 ## Team projects (`/api/team`, v4.19.0)
 
-Every press of a person in a Team project, and what its screens read ([user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190), format in the [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190)). Every POST needs the app's own page as its Origin (Setup's gate; a script without one is refused) and takes exactly the named fields; any other field is refused before anything is read. Every GET refuses a declared cross-site read. A reply is `{ ok: true, … }` or `{ ok: false, reason, words: { simple, act, pro }, error, … }`: show `words`, never build a sentence from `reason`. `expect` is the `version` last read; after `moved` read again. Only `src/routes/team.js` and `server.js` import `team-record.js`.
+Every press of a person in a Team project, and what its screens read ([user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190), format in the [spec §7e](spec/working-state-v1.md#7e-team-projects-v4190)). Every POST requires the app's own page as its Origin (Setup's gate) and takes exactly the named fields; any other field is refused before anything is read. Like the server's guard for every route that changes something, that refuses requests from web pages of another address, and is no protection against a program running on the same computer as the same user (see [Notes](#notes)). Every GET refuses a declared cross-site read. A reply is `{ ok: true, … }` or `{ ok: false, reason, words: { simple, act, pro }, error, … }`: show `words`, never build a sentence from `reason`. `expect` is the `version` last read; after `moved` read again. Only `src/routes/team.js` and `server.js` import `team-record.js`.
 
 | Route | Body, and what it answers |
 |---|---|
@@ -3343,6 +3347,8 @@ is refused with **409** `{error, code: "sync_running", running: {id, kind, start
 never queued and never run beside the first (two concurrent backs up race each other's refs,
 and the loser used to report "Another back up check was running at the same time"). A
 request whose client goes away mid-sync is not cancelled: the server finishes it.
+
+**Cloud records (v4.25.0).** When there is something to report about saves from the person's own server, `POST /pull` includes a top-level `cloud` object and `POST /sync` (which answers `{ pullResult, pushResult }`) includes it at `pullResult.cloud` (`afterMerge` in `src/brain/cloud-backup.js`): `took` (saves fetched from the server, including any already on disk), `unmade` (fetched saves not made yet), `more` (boolean, whether more saves remain), `held` (`null`, or `{ by, since, count, last }` when another computer holds waiting saves), `made` (array of `{ n, tool, domain, project, leftOut }`), `left` (array of `{ n, why }` for saves kept whole: those that could not be made, those whose pages were deleted before GitHub had them, and those taken back with Undo), `waits` (array of `{ n, why }` for saves waiting for a later press), `dropped` (handoffs skipped by the keep-only-latest setting), and `stopped` (`null`, or the reason code that stopped the press, with `where` beside it when a specific file or folder caused it). `cloud` is omitted when there is nothing to report: nothing taken, made, left, waiting, dropped or held, nothing more to come, and `stopped` would be `null`.
 
 ### POST /api/sync/token
 
@@ -7076,25 +7082,48 @@ never hold a token or Cloudflare's own text.
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, appOlder (the server is newer than this copy: its pairing and update are refused `app-older`), adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
-| `POST /deploy` | `{ token, keep?, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address, checks it and sends the index. `{ ok, address, steps }` (a step has `tries`, `asking` and, while the old server still answers, `switching`; `pending: true` with `words` and `fix`: sent, not switched over after 4 minutes, no error; a failure carries `clean` or `left` and `worker`). The Cloudflare token is used for this call and not kept |
-| `POST /update` | `{ token?, keep? }` | Sends this copy's Worker; the secrets stay (`keep_bindings`); no GitHub token is sent. `pending` as for `/deploy` |
-| `POST /remove` | `{ token }` | Deletes the Worker, its KV, the `curator-cloud` branch and this computer's `refs/curator-cloud/*`, then forgets locally. A partial removal is **207** `remove-partial` with `effects: [{ id, done }]` |
+| `GET /status` | — | Files only, asks nobody. Not set up: `{ setUp: false, tokenLink, signUpLink, permissions }`. Set up: `{ setUp: true, address, worker, domains, deployedAt, deployedVersion, updateAvailable, appOlder (the server is newer than this copy: `POST /update` is then refused `app-older`), adminHere, setUpOn, tokenLink, permissions, running }` (`running.steps` while a job runs: the progress line). Always `before: { backup, onGitHub, backedUp, lastBackupAt }`, `readToken` (yes/no), `domainsHere` (no `shared-*`) |
+| `POST /deploy` | `{ token, keep?, domains: [..], account? }` | Creates the Worker, its KV and secrets, opens its workers.dev address, checks it and sends the index. `{ ok, address, steps }` (a step has `tries`, `asking` and, while the old server still answers, `switching`; `pending: true` with `words` and `fix`: sent, not switched over after 4 minutes, no error; a failure carries `clean` or `left` and `worker`). With `keep: true` the Cloudflare token is kept on this computer (`.cloud-token.json`, 0600); else it is used once |
+| `POST /update` | `{ token?, keep? }` | Sends this copy's Worker; the secrets stay (`keep_bindings`), `ADMIN_KEY` is set, and this computer's GitHub token is sent only when GitHub refuses the server's. `pending` as for `/deploy` |
+| `POST /remove` | `{ token?, lose? }` | Switches recording off, asks how many saves wait, and only then deletes the Worker, its KV, the `curator-cloud` branch and this computer's `refs/curator-cloud/*`, and forgets locally. While saves wait: 409 `saves-wait` with `waiting` and nothing is deleted; when nobody can say how many: `saves-no-key` or `saves-silent`. `lose` is the person's second press: a whole number (so many saves may be lost) or `'unknown'` (nobody can say how many); `store-asleep` stops Remove either way. A partial removal is **207** `remove-partial` with `effects: [{ id, done }]` |
+| `GET /saves` | `?fresh=1` | How many saves of Claude and ChatGPT wait on the server: `{ ok, waiting, bytes, oldest, recording: { claude, chatgpt }, limitToday, heldBy, heldByName?, askedAt }`. Kept ten minutes; `fresh=1` asks anew. Same-site only. A refusal never holds a guessed number |
+| `PUT /recording` | `{ claude?, chatgpt? }` (true or false, at least one) | May this app record. The server is told first; `{ ok, recording, cloudIndex }` is what the server answered |
 | `POST /check` | `{}` | Asks the server (`/admin/status`): `{ ok, version, switching (the version sent within the hour is not the one that answered; no update is offered), asOf, lastAskedAt, updateAvailable, signInsClosed, apps (null: an older server), codeActive, … }` (`signInsClosed`: the server's 30 new sign-ins a day are used up; a pairing code opens them again). Called when the person opens the row; there is no timer |
 | `POST /pairing-code` | `{ timeZone? }` (an IANA zone, else 400) | `{ ok, code: "8 digits", expiresAt }`; the zone sets the server's "as of backup HH:MM" |
 | `POST /sign-out-all` | `{}` | `{ ok, signedOut }`: every grant revoked |
 | `POST /read-token` | `{}` | Sends the Claude & ChatGPT token saved in GitHub access to the server |
+| `PUT /domains` | `{ domains: [..] }` | Changes the ticked domains and sends the index at once |
+| `POST /forget-token` | `{}` | Deletes the kept Cloudflare token from this computer |
 
 | `code` | Status |
 |---|---|
 | `bad_request`, `cf-shape`, `no-domains` | 400 |
-| `config_unreadable`, `busy`, `already-set-up`, `not-set-up`, `no-backup`, `no-read-token`, `read-token-unreadable`, `no-admin`, `backup-running`, `cf-choose-account` (with `accounts: [{ id, name }]`), `cf-no-subdomain`, `cf-no-account`, `cf-other-account` | 409 |
+| `config_unreadable`, `busy`, `already-set-up`, `not-set-up`, `no-backup`, `no-read-token`, `read-token-unreadable`, `no-admin`, `backup-running`, `cf-choose-account` (with `accounts: [{ id, name }]`), `cf-no-subdomain`, `cf-no-account`, `cf-other-account`, `app-older`, `chatgpt-not-yet`, `cf-none-kept`, `cf-record-moved` | 409 |
+| `cf-paste-needed` | 403 |
 | `cf-token-refused`, `cf-token-inactive`, `cf-permission`, `cf-too-large`, `cf-limit` | 422 |
+| `saves-no-key`, `saves-older`, `saves-names`, `saves-wait` (with `waiting`, `heldBy`, `heldByName`) | 409 |
 | `remove-partial` | 207 |
 | `cf-down`, `offline`, `admin-failed`, `admin-refused`, `cf-refused` | 502 |
-| `cf-busy`, `switching` (v4.23.0: a key just sent is not known to the server that still answers) | 503 |
+| `cf-busy`, `switching` (v4.23.0: a key just sent is not known to the server that still answers), `store-asleep` (the day's free limit is used up; `wakesAt`) | 503 |
+| `saves-silent` (`waiting`: the last known number or null) | 504 |
 | `not-answering` | 504 (the server was sent and kept; a set-up's answer carries its `address`) |
 | `no-bundle`, `failed` | 500 |
+
+---
+
+## /api/cloud-saves (Look)
+
+**New in v4.25.0** (`src/routes/cloud-saves.js`, over `src/brain/cloud-look.js`). Reads what came from Claude and ChatGPT, what became of each save, and acts on unread plans, deleted pages and damaged records. `GET` routes are `sameSiteOnly`; `POST` routes need the app's Origin (`gate`, 403 otherwise) and register as an active write (`409` with `why: "busy"` while another write or app update runs).
+
+| Route | Keys | Answer | What it does |
+|---|---|---|---|
+| `GET /` | — | `{ ok, saves, more, plans, damaged, trouble }` (`saves` up to 200, newest first: `{ server, n, at, made, title, app, brain, domain, state, why, files, leftOut, undone, undo, undoNo, back, backNo }`, with `twice: true` when two folders carry the id of its brain, and `beside: [file name]` when the person's own text was laid beside a page of it after a cut; `plans`: `{ domain, sha, text, app, briefSha, brief }`) | Lists cloud saves, unread plans, unreadable files (`damaged`) and blocking unsent records (`trouble`). |
+| `GET /one` | `?server=&n=` | `{ ok, lines, whole, unread }` (`lines`: kept `{ field, line, text }` entries; `whole`: what the save sent, as an object, when all of it was kept, else `null`; `unread`: `true` when some kept lines of this save are missing and a file of kept texts could not be read) | Reads the kept text of one save. |
+| `POST /plan-read` | `{ domain, sha, briefSha }` (`briefSha` is 64 hex or `null`) | `{ ok, domain }` | Replaces `project.md` with the unread cloud plan when both hashes match, copying an existing non-template brief beside it first. |
+| `POST /bring-back` | `{ server, n }` | `{ ok, domain }` | Recreates deleted wiki pages of a `left` (`page-gone`) save from its kept text. |
+| `POST /set-aside` | `{ server, n }` or `{ server, name }` | `{ ok }` | Renames a damaged unsent record or stray folder to a hidden `.damaged-…` copy so backups can continue. |
+
+Requests must send exactly these keys, else `400` (`{ ok: false, why: "bad-request" }`). A missing save, plan or record returns `404` (`why: "not-there"`). Any other refusal returns `409` with `why` (such as `locked`, `moved`, `not-possible`, `not-damaged`, `brain-gone`, `brain-unreadable`, `there-already`, `busy`). An internal error's own text is never sent (`500 { ok: false, why: "failed" }`). While a backup runs, nothing is changed (`409` `{ ok: false, why: "locked", error }`). Undo is not here: it uses Wiki health's `POST /api/health/:domain/changes/:id/undo` (`src/routes/health.js`), which shares the backup lock for cloud saves and marks them undone so they are not made again.
 
 ---
 
@@ -8528,7 +8557,7 @@ a small number of explicit routes in `src/server.js`.
 
 ## Notes
 
-- The server binds to `127.0.0.1` (loopback) only (v3.0.1-beta.20+), so endpoints are not reachable from the LAN. A cross-origin guard rejects mutating requests (POST/PUT/DELETE/PATCH) carrying a non-loopback `Origin` header (CSRF defense); requests with no `Origin` (curl, scripts) and all GETs pass through. Additionally (v3.0.2+), a Host-header guard rejects any request whose `Host` is not a loopback form (`localhost:PORT` / `127.0.0.1:PORT` / `[::1]:PORT`) with 403 — this closes DNS-rebinding read access, where a rebound hostname made same-origin GETs readable by an attacker page. There is no per-request authentication — it remains a single-user local app.
+- The server binds to `127.0.0.1` (loopback) only (v3.0.1-beta.20+), so endpoints are not reachable from the LAN. A cross-origin guard rejects mutating requests (POST/PUT/DELETE/PATCH) carrying a non-loopback `Origin` header (CSRF defense); requests with no `Origin` (curl, scripts) and all GETs pass through. Additionally (v3.0.2+), a Host-header guard rejects any request whose `Host` is not a loopback form (`localhost:PORT` / `127.0.0.1:PORT` / `[::1]:PORT`) with 403 — this closes DNS-rebinding read access, where a rebound hostname made same-origin GETs readable by an attacker page. There is no per-request authentication: The Curator defends against web pages and other computers, not against a program that already runs under your own user on this computer; such a program can read and change your files without the app too.
 - Adding endpoint blocks until the configured LLM provider (Gemini by default; whichever provider the user made active in Settings) returns a response. For large PDFs (50k+ words) this may take 60+ seconds. The 50MB file size limit is a rough guard — what actually matters is the text length extracted from the file (capped at 80,000 characters sent to the model).
 - `POST /api/query` (above) is a simple, single-shot Q&A endpoint — separate from the Ask view's `POST /api/chat/:domain` — and it still sends up to 90,000 characters of concatenated wiki content to the LLM in one call, in arbitrary file order (`src/brain/query.js`). On a wiki bigger than ~90 KB of raw page content, later pages are silently left out of that request. **The Curator's own web UI never calls this endpoint** — there is no reference to it anywhere in `src/public/`, so the only way to reach it is a direct HTTP call to the loopback server (curl, a script, another agent harness). The Ask view does **not** have this limitation: since v3.0.1-beta.11 it uses query-driven page selection (score pages by relevance to the question, load up to ~60 KB of full content plus a ~12 KB slug catalogue — see [docs/ingestion-pipeline.md §10b](ingestion-pipeline.md#10b-the-ask-read-side-v301-beta11-refined-in-v301-beta13)), so it scales to much larger wikis. If you're calling `/api/query` directly against a large wiki (150+ pages), prefer `/api/chat/:domain` instead, or expect its answers to reflect only whatever page content the alphabetical/readdir order happened to include.
 - **Known limitation — `POST /api/ingest-queue` and a filename containing a raw double-quote character.** The multipart parser (upstream of the batch-ingest queue's own code, in `busboy`) mis-parses a `Content-Disposition` header whose filename contains an unescaped `"`: the request still returns `200`/`ok: true`, but that one file is silently absent from `items` — no `rejected` entry, no warning of any kind. A NUL byte in a filename fails the parse outright instead, and is reported as a plain `400`. Neither is reachable from a browser — the WHATWG form-serialisation spec escapes `"` to `%22` before the request is ever built, and NUL is not a legal filename byte on any mainstream filesystem — but a hand-built multipart request from a script or another agent harness can trigger the quote case silently. If you are integrating against this endpoint programmatically, avoid unescaped `"` in filenames sent this way.
@@ -8567,7 +8596,7 @@ sentences stay in `evidence`.
 
 `{ ok, domain, project, at, known, reason, from, complete, version, savedAt, orchestrator, goal, goalCut, tasks, unknown, missing }`
 
-- `known: false`: no plan can be told for that time, and `reason` says why: `no-plan-yet`, `no-plan`, `before-history` (saved before v4.20.0), `other-person` (another person of the Team project plans since), `not-orchestrated`. `tasks` is then empty.
+- `known: false`: no plan can be told for that time, and `reason` says why: `no-plan-yet`, `no-plan`, `before-history` (saved before v4.20.0), `other-person` (another person of the Team project plans since), `spec-unreadable` (v4.25.0: the plan is there and cannot be read right now), `not-orchestrated`. `tasks` is then empty.
 - `complete: false` (`reason: "incomplete"`): `tasks` holds what is known, `missing` counts the rest and `unknown` names those that are known by id.
 - `from`: the first moment for which the whole plan is known, or `null`.
 - `goal`: the goal as that plan had it, plain text of at most 600 characters (`goalCut: true`: only its beginning), `""` when none was written, `null` when the history does not hold it.

@@ -133,8 +133,9 @@ export const PLAN_OTHERS_HEADER = "[Other pages — those matching the question'
  * part (header + source cards + separator) when it clears Anthropic's cache
  * minimum, else 0.
  */
-export function buildPlannerPrompt(blocks, history, userMessage, today) {
-  const stable = `${PLAN_SOURCES_HEADER}\n${blocks && typeof blocks.stable === 'string' ? blocks.stable : ''}\n---\n`;
+export function buildPlannerPrompt(blocks, history, userMessage, today, brainLabel = '') {
+  // Before the first card and inside the stable prefix: without it a card title/fact from a marked or shared brain could steer page selection, and placing it outside stable would shift or break Anthropic's cache boundary.
+  const stable = `${brainLabel}${PLAN_SOURCES_HEADER}\n${blocks && typeof blocks.stable === 'string' ? blocks.stable : ''}\n---\n`;
   const recent = (Array.isArray(history) ? history : []).filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
     .slice(-PLAN_HISTORY_MESSAGES);
   const historyText = recent.length

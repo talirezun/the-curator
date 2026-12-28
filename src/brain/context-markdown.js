@@ -26,6 +26,7 @@ import {
 // Pure and zero-import (rule 3 of that module): the label of the tool that
 // wrote the opened work-stream, compared by id rather than by raw spelling.
 import { normaliseHarness } from './harness-names.js';
+import { CLOUD_LABEL, namesCloudPlace } from './cloud-brain.js';
 
 /**
  * THE BRIEF'S AUTHORITY, FROM THE SAME CLASSIFIER CHAT USES (v3.66.0).
@@ -152,8 +153,16 @@ export function renderContextMarkdown(ctx, opts = {}) {
     L.push('');
   }
 
+  // Every line quoted, whatever ends it: a heading of the plan would pass for one of ours, and what is under it for the owner's.
+  const plan = ctx.plan_from_cloud;
+  if (plan) {
+    L.push('## Plan from Claude & ChatGPT', '', CLOUD_LABEL, '', `_${plan.label}${plan.truncated ? ' Only its beginning is shown.' : ''}_`, '');
+    L.push(...plan.text.trim().split(/\r\n?|[\n\u0085\u2028\u2029]/).map((l) => (l ? `> ${l}` : '>')), '');
+  }
+
   L.push(`## Latest handoff${ctx.scope ? ` — scope '${ctx.scope}'` : ''}`);
   L.push('');
+  if (namesCloudPlace(ctx)) L.push(CLOUD_LABEL, '');
   const newest = ctx.journal?.entries?.length ? ctx.journal.entries[0] : null;
   // v3.76.0 — WHOSE WORK-STREAM THIS IS, AND WHERE A SAVE GOES. Only the
   // session-start hook passes `saveTarget` (it knows which tool it runs for).

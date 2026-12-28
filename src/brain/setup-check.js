@@ -2746,7 +2746,7 @@ export function collectProjectSetup(o) {
   const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved, rowOfPair: o.rowOfPair, nameOf: o.nameOf });
   // A sibling install of THIS computer (a computer file says so) is not
   // "another computer", even when this check did not find it on disk.
-  const otherComputerSaved = computers.physical.some((g) => !g.thisComputer && g.installs.some((c) => c.newestSaveAt));
+  const otherComputerSaved = computers.physical.some((g) => !g.thisComputer && !g.cloud && g.installs.some((c) => c.newestSaveAt));
 
   // ── Repository ─────────────────────────────────────────────────────────
   let repo = null;
@@ -2882,7 +2882,7 @@ export function collectProjectSetup(o) {
       toFix: toFix.length,
       updateReady: updates.length,
       tools: tools.length,
-      computers: computers.physical.length,
+      computers: computers.physical.filter((g) => !g.cloud).length,
       installs: computers.rows.length,
       machineNames: computers.rows.reduce((n, c) => n + c.names.length, 0),
     },
@@ -3505,7 +3505,7 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     const key = g ? g.key : r.thisComputer ? 'this-computer' : r.key;
     if (!groups.has(key)) {
       const nm = g ? res.names.get(g.key) : null;
-      groups.set(key, { thisComputer: r.thisComputer || !!(g && g.here), key, name: nm ? nm.name : null, named: nm ? nm.named : false, installs: [] });
+      groups.set(key, { thisComputer: r.thisComputer || !!(g && g.here), ...(g && g.cloud ? { cloud: true } : {}), key, name: nm ? nm.name : null, named: nm ? nm.named : false, installs: [] });
     }
     groups.get(key).installs.push(r);
   }

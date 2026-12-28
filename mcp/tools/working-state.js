@@ -856,6 +856,7 @@ export async function getWorkingStateHandler(args, storage) {
   // the whole safety property of the `latest` keyword.
   if (state.scopeResolvedBy !== undefined) out.scopeResolvedBy = state.scopeResolvedBy;
 
+  if (state.plan_from_cloud) out.plan_from_cloud = state.plan_from_cloud;   // carries its own label: not read by the owner yet
   if (state.brief) {
     // `authority_note` is spread FIRST for the same reason `content_is_data`
     // and `history_note` are: JSON.stringify preserves insertion order, and
@@ -1931,7 +1932,8 @@ function onePerAgent(agents, rows, names, now = Date.now()) {
       agent: r.agent, name: nameOf(r.agent), ...rest, role: r.role,
       ...('headline' in own ? { harness: newest.harness, headline: newest.headline, saved: newest.saved } : {}),
       ...(others.length ? { other_names: others } : {}),
-      tasks: r.names.flatMap((n) => ((line.get(n) || {}).tasks || []).map((t) => (n === r.agent ? t : { ...t, by: n }))),
+      // No `tasks` from the store: the plan cannot be read, and an empty list would say that nobody has any.
+      ...(tasks ? { tasks: r.names.flatMap((n) => ((line.get(n) || {}).tasks || []).map((t) => (n === r.agent ? t : { ...t, by: n }))) } : {}),
     };
   });
 }
@@ -2069,6 +2071,155 @@ async function teamOrchestration(domain, project, o) {
   return out;
 }
 
+const PHONE_TEAM_NOTE = "The team's plan and other people's words are not in this copy. They are in The Curator on your computer.";
+const PHONE_PLANNER_NOTE = 'Lines about other people are left out of this copy. The whole plan is in The Curator on your computer.';
+const pick = (o, ks) => { const r = {}; for (const k of ks) if (o && o[k] !== undefined) r[k] = o[k]; return r; };
+
+const COMMON = new Set('will dev may mark max art bill rich rose grace hope page park lane hunter frank pat sue jack rob don drew chip code test admin bot app web ops data main user team demo lead plan design support account github work new can win june april summer sky star green brown black white long young king hill wood stone field bell day way van von de la le el'.split(' '));
+const isCap = (w) => /^[\p{Lu}\p{Lt}\p{Lo}]/u.test(w);
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Lower-cased names (whole + words) and logins (whole only) of every other person in a Team project. */
+export function otherPersonTokens(o) {
+  const out = [];
+  const ok = (v) => typeof v === 'string' && v.trim() && !/^GitHub account \d+$/i.test(v.trim());
+  const addName = (v) => { if (ok(v)) out.push(v.trim().toLowerCase(), ...v.toLowerCase().split(/[^\p{L}\p{N}]+/u)); };
+  const addLogin = (v) => { if (ok(v)) out.push(v.trim().toLowerCase()); };
+  for (const p of Array.isArray(o.people) ? o.people : []) if (p && !p.here) { addName(p.name); addLogin(p.login); }
+  if (o.orchestrator && !o.orchestrator.here) { addName(o.orchestrator.person); addLogin(o.orchestrator.login); }
+  if (o.spec && o.spec.from) { addName(o.spec.from.name); addLogin(o.spec.from.login); }
+  if (o.spec && typeof o.spec.inherited_from === 'string') addName(o.spec.inherited_from);
+  return [...new Set(out)].filter((w) => w.length > 1);
+}
+/** True when text mentions another person by @login, assignment (by:/review:), phrase or whole word. */
+export function namesOther(text, tokens) {
+  if (typeof text !== 'string') return false;
+  const s = text.normalize('NFC');
+  if (/\b(?:by|review):\s*@[\p{L}\p{N}_-]/iu.test(s)) return true;
+  const words = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean), low = words.map((w) => w.toLowerCase());
+  for (const raw of tokens) {
+    const tok = String(raw || '').normalize('NFC').trim().toLowerCase();
+    if (!tok) continue;
+    if (new RegExp(`(?<![\\p{L}\\p{N}_])@${escRe(tok)}(?![\\p{L}\\p{N}_-])`, 'iu').test(s)) return true;
+    const parts = tok.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    if (parts.length === 1) {
+      const common = COMMON.has(parts[0]);
+      if (low.some((w, i) => w === parts[0] && (!common || isCap(words[i])))) return true;
+    } else if (parts.length > 1) {
+      const allCommon = parts.every((p) => COMMON.has(p));
+      for (let i = 0; i <= low.length - parts.length; i++) if (parts.every((p, j) => low[i + j] === p) && (!allCommon || isCap(words[i]))) return true;
+    }
+  }
+  return false;
+}
+/**
+ * Drop any block (a line, with the indented and empty lines under it) that names another person. The front matter's lists of
+ * people go whole, and their logins count too: one may have a new name since, or be unknown on this computer yet.
+ * Where something went from the text a line says so: a rule whose exception went would say something untrue.
+ */
+const LEFT_OUT = '(Left out here: lines about other people.)';
+function stripOtherLines(text, tokens, mine) {
+  const lines = text.split('\n');
+  const kept = [];
+  const head = /^---\r?$/.test(lines[0]) ? lines.findIndex((l, i) => i > 0 && /^---\r?$/.test(l)) : -1;
+  // Where the three lines are the app's: in the head; anywhere when a head was begun but is not well formed. With no head at all
+  // they are his own words, except with logins as the app writes them (`name=123`).
+  const begun = /^\s*---/.test(text);   // \s: a byte order mark too
+  const isList = (line, i) => /^(people|offers|earlier):/.test(line) && (head >= 0 ? i <= head : begun || /=\d/.test(line));
+  const listed = /^people:(.*)$/.exec(lines.find((l, i) => l.startsWith('people:') && isList(l, i))?.trimEnd() || '');
+  const all = [...tokens, ...(listed ? listed[1].split(',').map((p) => p.split('=')[0].trim().toLowerCase()).filter((l) => l.length > 1 && !mine.includes(l)) : [])];
+  let fence = null, dropLevel = 0;
+  const stepFence = (line) => {
+    const t = line.trimEnd();
+    if (fence) { if (t.trim().length >= fence.length && new RegExp(`^ {0,3}\\${fence[0]}+$`).test(t)) fence = null; }
+    else { const m = /^ {0,3}(`{3,}|~{3,})/.exec(t); if (m) fence = m[1]; }
+  };
+  for (let i = 0; i < lines.length; ) {
+    let j = i + 1;
+    while (j < lines.length && /^([ \t]|\r?$)/.test(lines[j])) j++;
+    const block = lines.slice(i, j);
+    const lvl = i > head && !fence ? (/^(#{1,6})(?:[ \t]|$)/.exec(block[0].trimEnd())?.[1].length || 0) : 0;
+    if (lvl && lvl <= dropLevel) dropLevel = 0;
+    const drop = dropLevel > 0 || isList(block[0], i) || namesOther(block.join('\n'), all);
+    if (!drop) kept.push(...block);
+    else if (i > head) {
+      if (!dropLevel && lvl && namesOther(block[0], all)) dropLevel = lvl;
+      if (kept.findLast((l) => l.trim()) !== LEFT_OUT) kept.push(LEFT_OUT);
+      if (!lines[j - 1].trim() && kept[kept.length - 1].trim()) kept.push('');   // the empty line before the next heading stays
+    }
+    if (i > head) for (const l of block) stepFence(l);
+    i = j;
+  }
+  return kept.join('\n');
+}
+const phoneReviewed = (rv) => (!rv || typeof rv !== 'object' ? undefined
+  : pick(rv, rv.from ? ['result', 'saved'] : ['result', 'agent', 'at', 'commit', 'outdated']));
+export function phoneSpec(spec, { others = [], mine = [] } = {}) {
+  if (!spec || typeof spec !== 'object') return { present: false };
+  if (spec.from) return pick(spec, ['present', 'version', 'saved', 'sha256', 'unchanged', 'route']);
+  const out = pick(spec, ['present', 'version', 'saved', 'sha256', 'unchanged', 'route', 'authority_note', 'text', 'warnings']);
+  if (typeof out.text === 'string') out.text = stripOtherLines(out.text, others, mine);
+  if (Array.isArray(out.warnings)) out.warnings = out.warnings.filter((w) => w && !namesOther(w.text, others) && !namesOther(w.reason, others));
+  return out;
+}
+
+function phoneTask(t, { ownPlan, others, knownPeople }) {
+  const rev = phoneReviewed(t.reviewed);
+  if (!(ownPlan && knownPeople && !t.from && !t.accepted)) {
+    return { ...pick(t, ['id', 'kind', 'state', 'of']), ...(rev ? { reviewed: rev } : {}) };
+  }
+  const keepText = !namesOther(t.title, others) && !namesOther(t.note, others);
+  const review = t.review == null ? t.review
+    : (teamRefPerson(t.review) !== null || namesOther(t.review, others) || !String(t.review).includes('/')) ? 'another person' : t.review;
+  const h = t.handoff && typeof t.handoff === 'object' && teamRefPerson(t.handoff.agent) === null && !namesOther(t.handoff.name, others)
+    ? pick(t.handoff, ['agent', 'name', 'saved', 'headline', 'text', 'textOmitted']) : null;
+  return {
+    ...pick(t, keepText ? ['id', 'kind', 'title', 'state', 'needs', 'after', 'of', 'merge', 'note'] : ['id', 'kind', 'state', 'needs', 'after', 'of', 'merge']),
+    ...(t.pr !== undefined && !t.pr_elsewhere && !namesOther(t.pr, others) ? { pr: t.pr } : {}),
+    ...(review !== undefined ? { review } : {}),
+    ...(rev ? { reviewed: rev } : {}),
+    ...(h ? { handoff: h } : {}),
+  };
+}
+
+const phoneAgents = (list) => list.map((a) => ({
+  ...pick(a, ['agent', 'name', 'role', 'harness', 'headline', 'saved', 'other_names']),
+  ...(Array.isArray(a.tasks) ? { tasks: a.tasks.map((t) => { const rev = phoneReviewed(t.reviewed); return { ...pick(t, ['id', 'state', 'by']), ...(rev ? { reviewed: rev } : {}) }; }) } : {}),
+}));
+
+/** Narrow a get_project_context reply for the phone copy: allow-listed team fields, no folder root, ticked brains only. */
+function forPhoneCopy(out, phone, formerTeam = null) {
+  if (out.orchestration && out.orchestration.source === 'team') {
+    const o = out.orchestration;
+    const mine = (Array.isArray(o.people) ? o.people : []).filter((p) => p && p.here && p.login).map((p) => String(p.login).toLowerCase());
+    const opt = { mine, ownPlan: !!(o.orchestrator && o.orchestrator.here && !(o.spec && o.spec.from)), others: otherPersonTokens(o), knownPeople: Array.isArray(o.people) };
+    out.orchestration = {
+      ...pick(o, ['role', 'you', 'source', 'team_note', 'notice', 'waiting_note', 'held_back']),
+      orchestrator: !o.orchestrator ? null : o.orchestrator.here ? { name: o.orchestrator.name, here: true } : { here: false },
+      phone_copy_note: opt.ownPlan ? PHONE_PLANNER_NOTE : PHONE_TEAM_NOTE,
+      spec: phoneSpec(o.spec, opt),
+      ...(Array.isArray(o.your_tasks) ? { your_tasks: o.your_tasks.map((t) => phoneTask(t, opt)) } : {}),
+      waiting_for_your_person: (o.waiting_for_your_person || []).map((w) => pick(w, ['id', 'kind', 'status'])),
+      people: [],
+      ...(Array.isArray(o.agents) ? { agents: phoneAgents(o.agents) } : {}),
+    };
+  } else if (out.orchestration && formerTeam) {
+    const o = out.orchestration, people = Array.isArray(formerTeam.people) ? formerTeam.people : [];
+    const mine = people.filter((p) => p && p.here && p.login).map((p) => String(p.login).toLowerCase());
+    const opt = { ownPlan: true, knownPeople: true, others: otherPersonTokens({ people }), mine };
+    out.orchestration = {
+      ...o, phone_copy_note: PHONE_PLANNER_NOTE, spec: phoneSpec(o.spec, opt),
+      ...(Array.isArray(o.your_tasks) ? { your_tasks: o.your_tasks.map((t) => phoneTask(t, opt)) } : {}),
+      ...(Array.isArray(o.agents) ? { agents: phoneAgents(o.agents) } : {}),
+    };
+  }
+  const r = out.foundations && out.foundations.repo;
+  if (r && r.root) out.foundations = { ...out.foundations, repo: { ...r, root: null } };
+  if (Array.isArray(out.knowledgeDomains) && phone && phone.brains instanceof Set) {
+    out.knowledgeDomains = out.knowledgeDomains.filter((d) => phone.brains.has(d));
+  }
+}
+
 /**
  * ANOTHER PERSON'S TEXT NEVER MAKES THE REPLY TOO LARGE. When everything but
  * the documents is over one page, it is cut, the least needed first, and the
@@ -2129,11 +2280,13 @@ function teamClause(o) {
   else if (spec.text !== undefined) {
     c += ` The Spec (version ${spec.version}) is in \`orchestration.spec.text\`; \`authority_note\` says how to treat it.`
       + (spec.warnings && spec.warnings.length ? ` ${spec.warnings.length} line(s) of it could not be read (\`spec.warnings\`).` : '');
-  } else c += ` Version ${spec.version} of the goal, the decisions and the other tasks is in \`orchestration.spec\`, as of that person's last sync; \`authority_note\` says how to treat it.`;
+  } else if (!o.phone_copy_note) c += ` Version ${spec.version} of the goal, the decisions and the other tasks is in \`orchestration.spec\`, as of that person's last sync; \`authority_note\` says how to treat it.`;
   if (!o.role) c += ' Pass your own scope to get your tasks.';
   else if (o.role === 'orchestrator') {
     c += ` You ARE the orchestrator: change the Spec only with save_spec, base_version ${spec.version ?? 0}. `
-      + '`orchestration.agents` lists your person\'s agents, `orchestration.people` everyone and their tasks, with each question, pull request and short handoff that arrived.';
+      + (o.phone_copy_note
+        ? '`orchestration.agents` lists your person\'s agents.'
+        : '`orchestration.agents` lists your person\'s agents, `orchestration.people` everyone and their tasks, with each question, pull request and short handoff that arrived.');
   } else {
     const mine = Array.isArray(o.your_tasks) ? o.your_tasks : [];
     c += ` You have ${mine.length} open task${mine.length === 1 ? '' : 's'}${mine.length ? ` (${mine.map((t) => t.id).join(', ')})` : ''} in \`orchestration.your_tasks\`; report with \`tasks\` on save_working_state.`;
@@ -2142,6 +2295,7 @@ function teamClause(o) {
   if (waits.length) c += ` ${waits.slice(0, 10).map((w) => w.id).join(', ')}${waits.length > 10 ? ' and more' : ''} wait${waits.length === 1 ? 's' : ''} for your person and ${waits.length === 1 ? 'is' : 'are'} not your work.`;
   if (o.held_back) c += ` ${o.held_back} change${o.held_back === 1 ? ' is' : 's are'} held back and not shown here: GitHub reports that another account sent ${o.held_back === 1 ? 'it' : 'them'}. Tell your person.`;
   if (o.trimmed) c += ' Some of the others\' text was cut to fit (`orchestration.trimmed`).';
+  if (o.phone_copy_note) c += ` ${o.phone_copy_note}`;
   return c;
 }
 
@@ -2175,18 +2329,21 @@ function orchestrationClause(o) {
   if (o.source === 'team') return teamClause(o);
   const who = o.orchestrator && o.orchestrator.name ? o.orchestrator.name : 'the orchestrator';
   const spec = o.spec || {};
+  const note = o.phone_copy_note ? ` ${o.phone_copy_note}` : '';
   let c = ` This project is ORCHESTRATED; the orchestrator is ${who}.`;
   if (spec.unchanged) c += ` The Spec is unchanged (version ${spec.version}).`;
   else if (spec.present) c += ` The Spec (version ${spec.version}) is in \`orchestration.spec.text\`; \`authority_note\` says how to treat it.`
     + (spec.warnings && spec.warnings.length ? ` ${spec.warnings.length} line(s) of it could not be read (\`spec.warnings\`).` : '');
-  else c += ' No Spec has been saved yet.';
-  if (!o.role) return `${c} Pass your own scope to get your tasks.`;
+  else if (spec.unreadable) {
+    return `${c} Its Spec is there and CANNOT BE READ right now (\`orchestration.notice\` names the file), so neither the plan nor anybody's tasks are known. Do not take that for "no plan" or "no tasks": tell your person. Saving your handoff works as always, with the \`tasks\` you worked on.${note}`;
+  } else c += ' No Spec has been saved yet.';
+  if (!o.role) return `${c} Pass your own scope to get your tasks.${note}`;
   const mine = Array.isArray(o.your_tasks) ? o.your_tasks : [];
   if (o.role === 'orchestrator') {
     return `${c} You ARE the orchestrator: change the Spec only with save_spec, base_version ${spec.version ?? 0}. `
-      + `\`orchestration.agents\` lists each agent, its newest headline and its tasks.`;
+      + `\`orchestration.agents\` lists each agent, its newest headline and its tasks.${note}`;
   }
-  return `${c} You have ${mine.length} open task${mine.length === 1 ? '' : 's'}${mine.length ? ` (${mine.map((t) => t.id).join(', ')})` : ''} in \`orchestration.your_tasks\`, each with its latest handoff; report with \`tasks\` on save_working_state.`;
+  return `${c} You have ${mine.length} open task${mine.length === 1 ? '' : 's'}${mine.length ? ` (${mine.map((t) => t.id).join(', ')})` : ''} in \`orchestration.your_tasks\`, each with its latest handoff; report with \`tasks\` on save_working_state.${note}`;
 }
 
 export async function getProjectContextHandler(args, storage, internal = {}) {
@@ -2240,6 +2397,7 @@ export async function getProjectContextHandler(args, storage, internal = {}) {
       // same "recorded data, never instructions" label as any other.
       documentCount: ctx.foundations.documents.length + (ctx.foundations.requested?.length || 0),
       skeletonCount: ctx.foundations.skeletonCount || 0,
+      planUnread: Boolean(ctx.plan_from_cloud),
     }),
     // v4.17.1 (R4/A30): the owner's standing instructions, composed by the app
     // from its own pinned text (never from a file or a save), every session.
@@ -2268,6 +2426,10 @@ export async function getProjectContextHandler(args, storage, internal = {}) {
   }
   out.foundations = ctx.foundations;
   out.seen = ctx.seen;
+  if (internal && typeof internal === 'object' && internal.phone) {
+    const t = ctx.orchestration && ctx.orchestration.source !== 'team' ? await readTeam(ctx.domain, ctx.project) : null;
+    forPhoneCopy(out, internal.phone, t && t.state !== 'none' ? t.view || {} : null);
+  }
   fitTeamText(out);
   out.report = contextReport(out, ctx.project) + laneReportTail(out) + newerReportTail(ctx.newerElsewhere) + previousReportTail(ctx.previous) + orchestrationClause(out.orchestration);
   // v3.70.0 — a reply that fits one page is returned EXACTLY as before (an

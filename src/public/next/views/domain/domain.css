@@ -23,6 +23,7 @@
   font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans);
   color: var(--text-2);
 }
+.dmp-goes-sep { margin-left: var(--space-5); }
 .dmp-goes-link {
   appearance: none;
   display: inline-flex;

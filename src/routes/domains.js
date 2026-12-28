@@ -7,6 +7,7 @@ import { getTrashDir } from '../brain/paths.js';
 import { liveTeamsIn } from '../brain/orchestration-view.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import { identityMap, recordDomainIdentities } from '../brain/domain-identity.js';
+import { tickOfRename, readCloudSettings, unreadableSettings } from '../brain/cloud-config.js';
 import { readHealthSummaries, forgetHealthSummary, renameHealthSummary } from '../brain/health-summary.js';
 // The Map's layout file names the domain's pages: it goes with the domain.
 import { removeLayoutCache } from '../brain/constellation-cache.js';
@@ -91,8 +92,13 @@ router.get('/', async (req, res) => {
 router.get('/stats', async (req, res) => {
   try {
     const domains = await listDomains();
+    let cloud;
+    const cloudSettings = () => (cloud ??= (() => {
+      try { return unreadableSettings() ? { unreadable: true } : { settings: readCloudSettings() }; }
+      catch { return { unreadable: true }; }
+    })());
     const statsList = await Promise.all(domains.map(d =>
-      getDomainStats(d).catch(err => ({ slug: d, error: err.message }))
+      getDomainStats(d, { cloudSettings }).catch(err => ({ slug: d, error: err.message }))
     ));
     const readonlyDomains = [];
     for (let i = 0; i < domains.length; i++) {
@@ -223,10 +229,12 @@ router.put('/:domain', async (req, res) => {
       return res.json({ oldSlug, newSlug: oldSlug, displayName: displayName.trim(), syncWarning: false });
     }
 
+    const moveTick = tickOfRename(oldSlug);
     await renameDomain(oldSlug, newSlug, displayName.trim());
+    const tickMoved = moveTick(newSlug);
     await renameHealthSummary(oldSlug, newSlug);
     await removeLayoutCache(oldSlug);   // the new name is arranged afresh; never an old map under it
-    res.json({ oldSlug, newSlug, displayName: displayName.trim(), syncWarning: isConfigured() });
+    res.json({ oldSlug, newSlug, displayName: displayName.trim(), syncWarning: isConfigured(), ...(tickMoved ? {} : { tickNotMoved: true }) });
   } catch (err) {
     const win = windowsFolderRefusal(err);
     if (win) return res.status(500).json(win);
@@ -333,10 +341,13 @@ router.delete('/:domain', async (req, res) => {
     return res.status(409).json({ ok: false, reason: 'team-unchecked', error: 'It could not be checked whether other people work in this domain, so nothing was deleted.' });
   }
   try {
+    const dropTick = tickOfRename(domain);
     const { trashPath } = await deleteDomain(domain, { confirm });
+    // If the tick could not be taken away, a new domain with the same name would be ticked at once and go to the phone.
+    const tickDropped = dropTick(null);   // never throws
     await forgetHealthSummary(domain);
     await removeLayoutCache(domain);
-    res.json({ deleted: true, trashPath, syncWarning: isConfigured() });
+    res.json({ deleted: true, trashPath, syncWarning: isConfigured(), ...(tickDropped === true ? {} : { tickNotMoved: true }) });
   } catch (err) {
     if (err.code === 'CONFIRM_REQUIRED') {
       return res.status(400).json({ ok: false, reason: 'confirm_required', error: err.message });

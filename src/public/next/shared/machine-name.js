@@ -16,7 +16,10 @@
 // DOM-free (imported by src/brain/setup-check.js for its sentences, and by the
 // views); pure.
 
-import { UNNAMED_COMPUTER } from './words.js';
+import { PHONE_AND_WEB, UNNAMED_COMPUTER } from './words.js';
+
+/** The place under which the saves of Claude & ChatGPT lie: no computer. The same answer as brain/cloud-brain.js isCloudPlace. */
+export const isCloudMachine = (machine) => typeof machine === 'string' && /^cloud-[0-9a-f]{6}-web$/.test(machine);
 
 /** The host part of a machine folder name, or the name as it is. */
 export function hostPart(machine) {
@@ -51,7 +54,7 @@ export function shortMachineNames(machines) {
   for (const m of list) {
     const h = hostPart(m) || m;
     const tag = installTag(m);
-    out.set(m, distinct.get(h).size > 1 && tag ? h + '·' + tag : h);
+    out.set(m, isCloudMachine(m) ? PHONE_AND_WEB : distinct.get(h).size > 1 && tag ? h + '·' + tag : h);
   }
   return out;
 }
@@ -143,9 +146,11 @@ export function groupComputers2({ files = [], installIdsHere = [], machinesSeen 
   }
   for (const id of installIdsSeen || []) if (typeof id === 'string' && ID_RE.test(id)) { add('i:' + id); note('i:' + id); }
   const seen = (machinesSeen || []).filter((m) => typeof m === 'string' && m);
+  // A new server is a new place, and still the same Claude & ChatGPT: all of them are one group, under the first one's key.
+  const cloud = seen.find(isCloudMachine);
   for (const m of seen) {
     const id = installIdOfMachine(m);
-    if (id) { add('i:' + id); note('i:' + id); } else { add('h:' + m); note('h:' + m); }
+    if (id) { add('i:' + id); note('i:' + id); } else { const h = 'h:' + (isCloudMachine(m) ? cloud : m); add(h); note(h); }
   }
   const groups = new Map();
   for (const k of order) {
@@ -159,13 +164,14 @@ export function groupComputers2({ files = [], installIdsHere = [], machinesSeen 
     const installIds = members.filter((k) => k.startsWith('i:')).map((k) => k.slice(2));
     const machineIds = [...new Set(seen.filter((m) => {
       const id = installIdOfMachine(m);
-      return id ? installIds.includes(id) : members.includes('h:' + m);
+      return id ? installIds.includes(id) : members.includes('h:' + (isCloudMachine(m) ? cloud : m));
     }))];
     out.push({
       key: installIds[0] ? 'install:' + installIds[0] : 'host:' + members[0].slice(2),
       installIds,
       machineIds,
       here: members.some((k) => hereSet.has(k)),
+      ...(cloud && members.includes('h:' + cloud) ? { cloud: true } : {}),
       files: validFiles.filter((f) => installIds.includes(f.id)),
     });
   }
@@ -173,6 +179,7 @@ export function groupComputers2({ files = [], installIdsHere = [], machinesSeen 
 }
 
 function baseComputerName(group) {
+  if (group && group.cloud) return { name: PHONE_AND_WEB, named: true };
   const files = (group && group.files) || [];
   const newest = (list) => list.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
   const user = newest(files.filter((f) => f.nameSource === 'user' && typeof f.name === 'string' && f.name));

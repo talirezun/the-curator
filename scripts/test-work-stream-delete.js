@@ -485,12 +485,12 @@ try {
     const card = (scope, readonly = false) => {
       const newest = scope === null ? null : { scope, machine: 'm', headline: 'T', harnessLabel: 'Claude Code', writtenAt: new Date().toISOString() };
       const f = new Function('state', 'newestScope', 'prjSeconds', 'prjNewestDetail', 'splitHandoffPreamble', 'renderMarkdown',
-        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'LATEST_HANDOFF', 'DELETE_HANDOFF', 'isPro', 'savedNotedLine', 'prjMonoOf', 'setupFor', 'clockAheadNote',
+        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'LATEST_HANDOFF', 'DELETE_HANDOFF', 'isPro', 'savedNotedLine', 'prjMonoOf', 'setupFor', 'clockAheadNote', 'whereWords',
         noteDrawerSrc + '\nreturn noteDrawer;');
       const fn = f({ projectRead: { scopes: newest ? [newest] : [], readonly }, detail: null, wsDelete: null },
         (s) => s[0] || null, () => 60, () => ({ current: { present: true, text: '## Where things stand\nb' }, journal: { entries: [] } }),
         (t) => ({ headline: 'T', body: t }), (md) => '<p>' + md + '</p>',
-        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WORDS13.LATEST_HANDOFF, DELETE_HANDOFF_LIT, () => false, PM.savedNotedLine, () => 'CC', () => null, () => '');
+        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WORDS13.LATEST_HANDOFF, DELETE_HANDOFF_LIT, () => false, PM.savedNotedLine, () => 'CC', () => null, () => '', WORDS13.whereWords);
       const c = fn();
       return c ? D.drawerMarkup(c) : '';
     };

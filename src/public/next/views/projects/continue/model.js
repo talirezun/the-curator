@@ -12,6 +12,8 @@
 //     Shared Brain or of another person.
 //   · Nobody can know whether an agent was stopped by its limit, so the words say "may have".
 
+import { PHONE_AND_WEB, whereWords } from '../../../shared/words.js';
+
 export const WHATS = Object.freeze(['go', 'check', 'own']);
 export const OWN_MAX = 2000;
 export const CONTINUE = 'Continue…';
@@ -49,7 +51,7 @@ export function continueWords(f, what = 'go', own = '', now = Date.now()) {
   const by = l ? (plainName(l.name) || 'another agent') : '';
   const which = l ? ': ' + poss(by) + (when ? ', ' + when : '') : '';
   const away = l && l.here === false;
-  const files = away ? ' The last work was done on another computer, ' + (plainName(l.computer) || 'not named') + '. First make sure this folder has its newest files (git pull, if it uses git). If it has not, stop and tell me.' : '';
+  const files = away ? ' The last work was done ' + (l.computer === PHONE_AND_WEB ? whereWords(l.computer) : 'on another computer, ' + (plainName(l.computer) || 'not named')) + '. First make sure this folder has its newest files (git pull, if it uses git). If it has not, stop and tell me.' : '';
   if (what === 'check') {
     return 'Check the last work on the project ' + name + '. ' + load + which + '.' + files
       + ' Look for mistakes, missing cases and unsafe input. Change no files. Save what you found to The Curator, the most serious first.';
@@ -99,7 +101,11 @@ export function busyWords(f, what) {
 /** The computer whose newer handoff waits on GitHub: "Studio Mac saved something newer." or ''. */
 export function waitingWords(f) {
   const w = (f && f.waiting) || [];
-  return !w.length ? '' : w.length === 1 ? (plainName(w[0]) || 'Another computer') + ' saved something newer.' : w.length + ' other computers saved something newer.';
+  if (!w.length) return '';
+  const cloud = w.includes(PHONE_AND_WEB), pcs = w.filter((x) => x !== PHONE_AND_WEB);
+  if (!pcs.length) return PHONE_AND_WEB + ' saved something newer.';
+  const other = pcs.length === 1 ? (plainName(pcs[0]) || (cloud ? 'another computer' : 'Another computer')) : pcs.length + ' other computers';
+  return (cloud ? PHONE_AND_WEB + ' and ' : '') + other + ' saved something newer.';
 }
 
 /** Did the newer handoff come? PURE. A whole backup (or a get) that ended well brought in what GitHub had; after any other run GitHub must have said that nothing waits. */

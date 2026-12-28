@@ -120,7 +120,8 @@ ok(!r.error && r.backup.cloudIndex && r.backup.cloudIndex.ok === true && inCopy(
 
 section('A changes the domains; B backs up');
 r = A.run({ domains: ['alpha', 'beta'], press: true });
-ok(!r.error && r.press && r.press.ok, 'saved and sent from A', r);
+ok(!r.error && r.press && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).domains.join() === 'alpha,beta', 'saved and sent from A', r);
+ok(r.press.code === 'behind' && copyOf().list_domains.domains.join() === 'alpha', 'B’s copy is newer and has no beta yet: A says that it is not updated', r.press);
 B.page('beta', 'beta-from-b', 'A second one.');
 r = B.run({ backup: true });
 ok(!r.error && inCopy('beta-from-b') && JSON.stringify(copyOf().list_domains.domains) === '["alpha","beta"]', '★ B’s backup sends the domains A ticked, with B’s new page', { r, d: copyOf() && copyOf().list_domains });
@@ -130,10 +131,15 @@ B.page('alpha', 'b-again', 'Again.');
 B.run({ backup: true });   // main moved on; A has not looked since
 const waits = waitsForA();
 r = A.run({ domains: ['beta'], press: true });
-ok(!r.error && r.press && r.press.ok && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).domains.join() === 'beta' && mainFiles().includes('alpha/wiki/entities/b-again.md'), 'A is behind: its settings still arrive, on top of B’s pages', r);
+ok(!r.error && JSON.parse(rgit('show', `main:${sent[0].slice(2)}`)).domains.join() === 'beta' && mainFiles().includes('alpha/wiki/entities/b-again.md'), 'A is behind: its settings still arrive, on top of B’s pages', r);
+// The copy B made holds alpha still, and A cannot make it anew without B's pages: never "your phone now reads the domains ticked here".
+ok(copyOf().list_domains.domains.join() === 'alpha,beta' && r.press.ok === false && r.press.code === 'behind' && r.press.line === 'Claude & ChatGPT index not updated. Press Back up now to send it.', '★ alpha is still open to the phone, and A says that the copy is not updated, and what to press', [r.press, copyOf().list_domains]);
+const twice = A.run({ domains: ['beta'], press: true }).press; const reTicked = A.run({ domains: ['alpha', 'beta'], press: true }).press; A.run({ domains: ['beta'], press: true });
+ok(twice.ok === false && reTicked.ok === true, 'pressed once more: said again; ticked as the copy is: nothing to say', [twice, reTicked]);
 ok(waits > 0 && waitsForA() === waits, '★ and B still sees that A has not had its pages', { waits, now: waitsForA() });
 r = A.run({ backup: true });
 ok(!r.error && existsSync(path.join(A.vault, 'alpha/wiki/entities/b-again.md')) && mainFiles().includes('alpha/wiki/entities/not-backed-up.md'), 'A’s next backup takes B’s pages and sends its own', r);
+ok(copyOf().list_domains.domains.join() === 'beta' && !inCopy('b-again'), '★ and with it alpha is closed: the copy holds beta only', copyOf().list_domains);
 
 section('GitHub cannot be reached');
 renameSync(remote, remote + '-away');

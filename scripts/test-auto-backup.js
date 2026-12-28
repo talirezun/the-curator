@@ -240,6 +240,23 @@ section('§9 the pause survives a restart (audit F7)');
   auto.__setAutoBackupDepsForTest(QUIET);
 }
 
+section('§9b saves of Claude and ChatGPT stand half made (a power cut)');
+{
+  A.use();
+  await auto.noteAutoBackupChanged(true);
+  let pushes = 0; const WHY = 'A backup stopped part-way. Press Back up now to finish it.';
+  const refuse = (cause, message) => async () => { pushes++; throw Object.assign(new Error(message), { curatorSyncCode: 'sync-merge-refused', curatorSyncDetails: { cause } }); };
+  auto.__setAutoBackupDepsForTest({ ...QUIET, push: refuse('locked', 'Back up is running.') });
+  const busy = await auto.runAutoBackupOnce();
+  ok(busy && busy.outcome === 'skipped-busy' && (await auto.autoBackupStatus()).paused === null, 'another program makes them right now: this tick is skipped, nothing is paused', JSON.stringify(busy));
+  auto.__setAutoBackupDepsForTest({ ...QUIET, push: refuse('half', WHY) });
+  const o = await auto.runAutoBackupOnce(), st = await auto.autoBackupStatus();
+  ok(o && o.outcome === 'waiting-for-back-up-now' && st.paused === 'waiting-for-back-up-now' && st.pausedWhy === WHY, 'a stop left them so: paused, with the words that say what to press', JSON.stringify({ o, st }));
+  ok((await auto.runAutoBackupOnce()) === null && pushes === 2, 'and it does not try again before that press');
+  await auto.noteAutoBackupChanged(true);
+  auto.__setAutoBackupDepsForTest(QUIET);
+}
+
 section('§10 a push that keeps failing adds at most ONE status commit (audit F7)');
 {
   A.use();

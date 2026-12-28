@@ -4,13 +4,15 @@
  *   GET  /status        the row's local answer and, while one runs, its steps. Asks nobody, holds no secret
  *   POST /deploy        { token, keep?, domains: [..], account? }  create the server
  *   POST /update        { token?, keep? }                   send this version; the secrets stay
- *   POST /remove        { token? }                          delete the server, its storage and the index branch
+ *   POST /remove        { token?, lose? }                   delete the server, its storage and the index branch; `lose`: so many waiting saves may go, or 'unknown'
  *     without `token` the Cloudflare token kept on this computer is used; `keep: true` keeps the one sent (v4.24.0)
  *   POST /forget-token  {}   delete the kept Cloudflare token from this computer
  *   POST /check         {}   ask the server how it is (a person opened the row)
  *   POST /pairing-code  { timeZone? }   a pairing code, from the server (admin channel)
  *   POST /sign-out-all  {}   sign out every phone and web app (admin channel)
  *   POST /read-token    {}   send the Phone & web GitHub token saved in GitHub access to the server
+ *   GET  /saves         ?fresh=1   how many saves of Claude and ChatGPT wait on the server, and which app may record
+ *   PUT  /recording     { claude?, chatgpt? }   may this app record: true or false
  *   PUT  /domains       { domains: [..] }   change the ticked domains; the index is sent at once (v4.21.0)
  *   A set-up's last step sends the index too (`index`), so the server has something to read without a Backup.
  *
@@ -31,7 +33,7 @@ import { backupFacts } from './setup-overview.js';
 import { listDomains } from '../brain/files.js';
 import { getDomainsDir, hasPhoneToken } from '../brain/config.js';
 import { readComputerFiles } from '../brain/computers.js';
-import { backupRepo, deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal, cleanTimeZone, forgetToken } from '../brain/cloud-deploy.js';
+import { backupRepo, deploy, update, remove, cloudStatus, serverStatus, issuePairingCode, signOutAll, sendReadToken, refusal, cleanTimeZone, forgetToken, savesState, setRecording } from '../brain/cloud-deploy.js';
 
 const router = express.Router();
 
@@ -42,6 +44,7 @@ const STATUS = {
   'cf-none-kept': 409, 'cf-record-moved': 409, 'cf-paste-needed': 403,
   'cf-token-refused': 422, 'cf-token-inactive': 422, 'cf-permission': 422, 'remove-partial': 207,
   'cf-busy': 503, 'cf-down': 502, offline: 502, 'admin-failed': 502, 'admin-refused': 502, 'not-answering': 504, switching: 503,
+  'saves-no-key': 409, 'saves-older': 409, 'saves-names': 409, 'saves-wait': 409, 'chatgpt-not-yet': 409, 'saves-silent': 504, 'store-asleep': 503,
   'cf-too-large': 422, 'cf-limit': 422, 'cf-refused': 502, 'no-bundle': 500, failed: 500,
 };
 const send = (res, out) => {
@@ -102,8 +105,8 @@ router.post('/deploy', gate, readable, noWrites('set up Claude & ChatGPT'), wrap
  * (cloud-publish.js sendAfterPress). → its answer, or a line when a Backup runs
  * (then the next Back up now sends it). Never throws.
  */
-async function sendIndexNow() {
-  try { return await runSyncJob('cloud-index', () => sendAfterPress(), { record: false }); } catch (err) {
+async function sendIndexNow(opts) {
+  try { return await runSyncJob('cloud-index', () => sendAfterPress(opts), { record: false }); } catch (err) {
     return err && err.code === 'sync_running' ? { ok: false, code: 'backup-running', line: 'A Backup is running; the index goes with your next Back up now.' } : { ok: false, code: 'build-failed', line: 'Claude & ChatGPT index not updated. Press Back up now to send it.' };
   }
 }
@@ -121,6 +124,19 @@ router.put('/domains', gate, readable, noWrites('change what Claude & ChatGPT re
   res.json({ ok: true, domains: ticked, cloudIndex: await sendIndexNow() });
 }));
 
+/** The computer that took the waiting saves, by its name too. */
+const withHolder = async (out) => (out.heldBy ? { ...out, heldByName: await computerNamed(out.heldBy) } : out);
+router.get('/saves', sameSiteOnly, wrap(async (req, res) => send(res, await withHolder(await savesState({ fresh: req.query.fresh === '1' })))));
+
+router.put('/recording', gate, readable, noWrites('change what Claude & ChatGPT may record'), wrap(async (req, res) => {
+  const b = bodyOf(req, ['claude?', 'chatgpt?']);
+  if (!b || !Object.keys(b).length || !Object.values(b).every((v) => typeof v === 'boolean')) return bad(res);
+  const out = await setRecording(b);
+  // The other computers and the server's list of projects depend on it.
+  if (out.ok) out.cloudIndex = await sendIndexNow({ opened: Object.values(b).includes(true) });
+  send(res, out);
+}));
+
 router.post('/update', gate, readable, noWrites('update Claude & ChatGPT'), wrap(async (req, res) => {
   const b = bodyOf(req, ['token?', 'keep?']);
   if (!b || !tokenOk(b)) return bad(res);
@@ -130,9 +146,9 @@ router.post('/update', gate, readable, noWrites('update Claude & ChatGPT'), wrap
 }));
 
 router.post('/remove', gate, readable, noWrites('remove Claude & ChatGPT'), wrap(async (req, res) => {
-  const b = bodyOf(req, ['token?']);
-  if (!b || !tokenOk(b)) return bad(res);
-  const out = await remove({ cfToken: tokenOf(b), mayUseKept: () => fromThisUser(req) });
+  const b = bodyOf(req, ['token?', 'lose?']);
+  if (!b || !tokenOk(b) || (b.lose !== undefined && b.lose !== 'unknown' && !(Number.isSafeInteger(b.lose) && b.lose >= 0))) return bad(res);
+  const out = await withHolder(await remove({ cfToken: tokenOf(b), lose: b.lose ?? null, mayUseKept: () => fromThisUser(req) }));
   // Off here: the other computers hear it now, so none of them sends the index again.
   if (out.effects && out.effects.some((e) => e.id === 'local' && e.done)) out.cloudIndex = await sendIndexNow();
   // A partial removal still lists what was done and what is left.

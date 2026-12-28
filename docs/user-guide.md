@@ -63,7 +63,7 @@ flowchart LR
 
 [**Start here: The Curator in five minutes**](#start-here-the-curator-in-five-minutes). The chapters keep their numbers; they are grouped by path.
 
-Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5h) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
+Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5i) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
 
 **GET IT RUNNING — everyone**
 
@@ -72,12 +72,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 3. [Installation](#3-installation) · 3b. [The Mac app and the browser install](#3b-the-mac-app-and-the-browser-install)
 4. [Get your API key (Gemini, Claude or OpenRouter)](#4-get-your-api-key-gemini-claude-or-openrouter)
 5. [First run — the Setup panel](#5-first-run--the-setup-panel)
-   5c. [**Step by step: what is new in v4.20.0**](#5c-step-by-step-what-is-new-in-v4200) (the wide Setup, GitHub tokens, Backup, the Tasks page, reviews, projects, Team projects)
-   5d. [**Step by step: what is new in v4.21.0**](#5d-step-by-step-what-is-new-in-v4210) (your brain on your phone, Claude Code in the terminal, Home's map, the Agent harnesses tab, the action chip, Settings)
-5e. [**Step by step: what is new in v4.22.0**](#5e-step-by-step-what-is-new-in-v4220) (exact figures and names, PDF tables, the full text of a source, the handoff before this one, Team's brain)
-5f. [**Step by step: what is new in v4.23.0**](#5f-step-by-step-what-is-new-in-v4230) (two levels, the new Home, one page per project, **Where did it go?**)
-5g. [**Step by step: what is new in v4.24.0**](#5g-step-by-step-what-is-new-in-v4240) (live pictures in Pro, All projects, Continue…, choosing a model, **where things are now**)
-5h. [**Step by step: what is new in v4.24.1**](#5h-step-by-step-what-is-new-in-v4241) (the Map from every brain, older handoffs day by day, *Not used in this project*, what the icon's dot means)
+   5c–5i. [**Step by step: what is new (v4.20.0–v4.25.0)**](#5c5i-step-by-step-what-is-new) — on [what is new, step by step](user-guide-whats-new.md)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -89,7 +84,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 11. [Read a wiki page](#11-read-a-wiki-page)
 12. [See your knowledge graph in Obsidian](#12-see-your-knowledge-graph-in-obsidian)
 13. [Three ways to talk to your knowledge (Ask · Obsidian · MCP)](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp)
-15c. [**Your brain on your phone (Claude & ChatGPT)**](#15c-your-brain-on-your-phone-claude--chatgpt): Claude and ChatGPT on your phone and the web read your brain
+15c. [**Your brain on your phone (Claude & ChatGPT)**](#15c-your-brain-on-your-phone-claude--chatgpt): Claude and ChatGPT on your phone and the web read your brain, and can save once you switch it on
 17. [Wiki health](#17-wiki-health)
 
 **PATH 2 — I work with a team**
@@ -865,7 +860,7 @@ Setup is **one place to do, many places to see**. Home, Your brain, Team's brain
 
 Once Backup is connected, the line between this computer and GitHub has no tick while old changes wait, a backup failed or one stopped part-way. **Add another computer…** (in the drawing) tells you what to do on the other computer (install, open **Setup › GitHub and your computers**, press **Get it from GitHub**, use the same repository) with **Copy the address**. This computer's box has **Rename**. Below the drawing are **Automatic backup** and **Keep your computers in step** ([the fast lane](#the-fast-lane-keep-your-computers-in-step-v4180)); below them, **GitHub access** (next).
 
-**Agents.** Every harness found on this computer has a row. A row that is not connected has an empty ring and **Connect…**; a connected one is ✓, or **Waiting** until its first question. **Connect another…** holds the harnesses not found here, **Cursor or any other**, and those you chose not to see (**Show again**). **Claude & ChatGPT** *(v4.21.0)* is the last row: Claude and ChatGPT on your phone and the web, reading your brain through a small server of your own. It is optional, so it is never counted; once set up it says **Connected** with the backup it reads, or **Update available**. Every step: [§15c](#15c-your-brain-on-your-phone-claude--chatgpt).
+**Agents.** Every harness found on this computer has a row. A row that is not connected has an empty ring and **Connect…**; a connected one is ✓, or **Waiting** until its first question. **Connect another…** holds the harnesses not found here, **Cursor or any other**, and those you chose not to see (**Show again**). **Claude & ChatGPT** *(v4.21.0)* is the last row: Claude and ChatGPT on your phone and the web, reading your brain (and Claude saving, once you switch **May save** on) through a small server of your own. It is optional, so it is never counted; once set up it says **Connected** with the backup it reads, or **Update available**. Every step: [§15c](#15c-your-brain-on-your-phone-claude--chatgpt).
 
 **Team.** Your Shared Brains and Team projects. A Shared Brain whose GitHub token stopped reads *Not sending* and has **Fix in GitHub access**. With none yet, the page offers **Join with an invitation** and **Start a Shared Brain**.
 
@@ -962,7 +957,7 @@ A harness on a project is in one of these states, and Home, the sidebar, Setup a
 Two more rules keep the words the same everywhere:
 
 - **Instruction files.** One check decides what a file's Curator section is. An earlier section The Curator wrote is a grey **Update available · still works**, never ◆; your own working-state section has nothing to do; an `AGENTS.md` that is a link to `CLAUDE.md` is one file. When a file is the need, the line names it and says why, for example *"AGENTS.md is missing: Codex reads only AGENTS.md"*.
-- **Claude Code (terminal)** is the command-line Claude Code, with its own settings in `~/.claude.json`, named apart from the Claude app's **Code tab** (part of the Claude app's row). A terminal without a connection of its own is not listed as something to set up. Connecting the Claude app does not connect the terminal (v4.21.0; its row said *Connected in the Claude app only*), and while only the Claude app is connected, a call or save under the name *Claude Code* is the Code tab's: it counts for the Claude app's line (a project you work on in the Code tab reads *Can continue* there), and it never lists the terminal, never turns it green and never says *Connected · entry not found* ([§5d](#claude-code-in-the-terminal-is-its-own-agent-harness)).
+- **Claude Code (terminal)** is the command-line Claude Code, with its own settings in `~/.claude.json`, named apart from the Claude app's **Code tab** (part of the Claude app's row). A terminal without a connection of its own is not listed as something to set up. Connecting the Claude app does not connect the terminal (v4.21.0; its row said *Connected in the Claude app only*), and while only the Claude app is connected, a call or save under the name *Claude Code* is the Code tab's: it counts for the Claude app's line (a project you work on in the Code tab reads *Can continue* there), and it never lists the terminal, never turns it green and never says *Connected · entry not found* ([§5d](user-guide-whats-new.md#claude-code-in-the-terminal-is-its-own-agent-harness)).
 
 ### The one-minute picture
 
@@ -1197,54 +1192,19 @@ Exit codes: 0 done or nothing to do, 1 a part was refused (the first refusal's r
 
 ---
 
-## 5c. Step by step: what is new in v4.20.0
+<a id="5c5h-step-by-step-what-is-new"></a>
 
-Moved to [what is new, step by step](user-guide-whats-new.md#5c-step-by-step-what-is-new-in-v4200).
+## 5c–5i. Step by step: what is new
 
-- <a id="the-wide-setup-a-map-of-everything"></a>[The wide Setup: a map of everything](user-guide-whats-new.md#the-wide-setup-a-map-of-everything)
-- <a id="github-access-step-by-step"></a>[GitHub access, step by step](user-guide-whats-new.md#github-access-step-by-step)
-- <a id="connect-backup-step-by-step"></a>[Connect Backup, step by step](user-guide-whats-new.md#connect-backup-step-by-step)
-- <a id="when-both-computers-changed-the-same-file-a-kept-copy"></a>[When both computers changed the same file: a kept copy](user-guide-whats-new.md#when-both-computers-changed-the-same-file-a-kept-copy)
-- <a id="the-tasks-page-step-by-step"></a>[The Tasks page, step by step](user-guide-whats-new.md#the-tasks-page-step-by-step)
-- <a id="merged-on-github-how-the-app-sees-your-merge"></a>[Merged on GitHub: how the app sees your merge](user-guide-whats-new.md#merged-on-github-how-the-app-sees-your-merge)
-- <a id="reviews-asked-approved-and-reviewed-an-earlier-state"></a>[Reviews: asked, approved, and "reviewed an earlier state"](user-guide-whats-new.md#reviews-asked-approved-and-reviewed-an-earlier-state)
-- <a id="new-rename-and-delete-a-project"></a>[New, rename and delete a project](user-guide-whats-new.md#new-rename-and-delete-a-project)
-- <a id="hide-an-agent-harness-you-dont-use-step-by-step"></a>[Hide an agent harness you don't use, step by step](user-guide-whats-new.md#hide-an-agent-harness-you-dont-use-step-by-step)
-- <a id="another-copy-of-a-project-step-by-step"></a>[Another copy of a project, step by step](user-guide-whats-new.md#another-copy-of-a-project-step-by-step)
-- <a id="which-skill-is-old-and-how-to-update-it"></a>[Which skill is old, and how to update it](user-guide-whats-new.md#which-skill-is-old-and-how-to-update-it)
-- <a id="a-team-project-from-the-first-day"></a>[A Team project, from the first day](user-guide-whats-new.md#a-team-project-from-the-first-day)
+All seven chapters live on their own page, [what is new, step by step](user-guide-whats-new.md):
 
----
-
-## 5d. Step by step: what is new in v4.21.0
-
-Moved to [what is new, step by step](user-guide-whats-new.md#5d-step-by-step-what-is-new-in-v4210).
-
-- <a id="your-brain-on-your-phone-and-on-the-web"></a>[Your brain on your phone and on the web](user-guide-whats-new.md#your-brain-on-your-phone-and-on-the-web)
-
-### Claude Code in the terminal is its own agent harness
-
-Moved to [what is new, step by step](user-guide-whats-new.md#claude-code-in-the-terminal-is-its-own-agent-harness).
-
-- <a id="rename-or-delete-a-project-that-has-a-code-folder"></a>[Rename or delete a project that has a code folder](user-guide-whats-new.md#rename-or-delete-a-project-that-has-a-code-folder)
-- <a id="homes-new-order-and-its-map"></a>[Home's new order and its map](user-guide-whats-new.md#homes-new-order-and-its-map)
-- <a id="the-agent-harnesses-tab-two-sections"></a>[The Agent harnesses tab: two sections](user-guide-whats-new.md#the-agent-harnesses-tab-two-sections)
-- <a id="one-look-for-everything-you-can-do-the-action-chip"></a>[One look for everything you can do: the action chip](user-guide-whats-new.md#one-look-for-everything-you-can-do-the-action-chip)
-- <a id="settings-simpler"></a>[Settings, simpler](user-guide-whats-new.md#settings-simpler)
-
-<a id="read-the-whole-plan"></a>
-
----
-
-## 5e. Step by step: what is new in v4.22.0
-
-Moved to [what is new, step by step](user-guide-whats-new.md#5e-step-by-step-what-is-new-in-v4220).
-
----
-
-## 5f. Step by step: what is new in v4.23.0
-
-**Two levels.** Pro off shows your knowledge and the next thing to do; Pro on shows the work of all your agents over time, on Home. Every other page is one version. The walk-throughs and **[Where did it go?](user-guide-whats-new.md#where-did-it-go)** (old place, new place) are in [what is new, step by step](user-guide-whats-new.md#5f-step-by-step-what-is-new-in-v4230).
+- <a id="5i-step-by-step-what-is-new-in-v4250"></a>[**5i. v4.25.0**](user-guide-whats-new.md#5i-step-by-step-what-is-new-in-v4250) — saving from Claude and ChatGPT on your phone or the web, Back up now, Look, Orchestrate it, Remove while saves wait
+- <a id="5h-step-by-step-what-is-new-in-v4241"></a>[**5h. v4.24.1**](user-guide-whats-new.md#5h-step-by-step-what-is-new-in-v4241) — the Map from every brain, older handoffs day by day, *Not used in this project*, what the icon's dot means
+- <a id="5g-step-by-step-what-is-new-in-v4240"></a>[**5g. v4.24.0**](user-guide-whats-new.md#5g-step-by-step-what-is-new-in-v4240) — live pictures in Pro, All projects, Continue…, choosing a model, **where things are now**
+- <a id="5f-step-by-step-what-is-new-in-v4230"></a>[**5f. v4.23.0**](user-guide-whats-new.md#5f-step-by-step-what-is-new-in-v4230) — two levels, the new Home, one page per project, **[Where did it go?](user-guide-whats-new.md#where-did-it-go)**
+- <a id="5e-step-by-step-what-is-new-in-v4220"></a>[**5e. v4.22.0**](user-guide-whats-new.md#5e-step-by-step-what-is-new-in-v4220) — exact figures and names, PDF tables, the full text of a source, the handoff before this one, Team's brain
+- <a id="5d-step-by-step-what-is-new-in-v4210"></a>[**5d. v4.21.0**](user-guide-whats-new.md#5d-step-by-step-what-is-new-in-v4210) — <a id="your-brain-on-your-phone-and-on-the-web"></a>your brain on your phone, <a id="claude-code-in-the-terminal-is-its-own-agent-harness"></a>Claude Code in the terminal, <a id="rename-or-delete-a-project-that-has-a-code-folder"></a>renaming or deleting a project with a code folder, <a id="homes-new-order-and-its-map"></a>Home's map, <a id="the-agent-harnesses-tab-two-sections"></a>the Agent harnesses tab, <a id="one-look-for-everything-you-can-do-the-action-chip"></a>the action chip, <a id="settings-simpler"></a>Settings
+- <a id="5c-step-by-step-what-is-new-in-v4200"></a>[**5c. v4.20.0**](user-guide-whats-new.md#5c-step-by-step-what-is-new-in-v4200) — <a id="the-wide-setup-a-map-of-everything"></a>the wide Setup, <a id="github-access-step-by-step"></a>GitHub tokens, <a id="connect-backup-step-by-step"></a><a id="when-both-computers-changed-the-same-file-a-kept-copy"></a>Backup, <a id="the-tasks-page-step-by-step"></a><a id="read-the-whole-plan"></a><a id="merged-on-github-how-the-app-sees-your-merge"></a>the Tasks page, <a id="reviews-asked-approved-and-reviewed-an-earlier-state"></a>reviews, <a id="new-rename-and-delete-a-project"></a><a id="hide-an-agent-harness-you-dont-use-step-by-step"></a><a id="another-copy-of-a-project-step-by-step"></a><a id="which-skill-is-old-and-how-to-update-it"></a>projects, <a id="a-team-project-from-the-first-day"></a>Team projects
 
 ---
 
@@ -1384,18 +1344,6 @@ flowchart LR
 <a id="what-is-not-finished-and-what-has-never-been-seen"></a>**Not tested.** The widget has not been run in the real Mac app or on a real Windows computer: its rows, order and wording are covered by suites against the same reading Home uses, and its painting by suites that draw them without Electron. The first real launch is the first real test. The Windows popover, at 125 and 150 % scaling and with a screen reader, has never been seen.
 
 <a id="if-the-icon-does-not-appear"></a>**If the icon does not appear.** Three things can hide a new menu bar icon, and macOS gives an app no way to tell which: it may sit behind the notch on a narrow screen (quit another menu bar app and look again); a menu bar organiser such as Bartender or Ice may have filed it away; or the *menu bar items* permission in System Settings › Privacy & Security may withhold it. On Windows, the icon may be under the **^** arrow beside the clock: drag it onto the taskbar.
-
----
-
-## 5g. Step by step: what is new in v4.24.0
-
-Live pictures in Pro (Home, **All projects**, each project's three tabs), **Continue…** instead of Copy "continue", one short list to choose a model, Settings with three tabs, and a one-press phone update. The walk-throughs and **where things are now** are in [what is new, step by step](user-guide-whats-new.md#5g-step-by-step-what-is-new-in-v4240).
-
----
-
-## 5h. Step by step: what is new in v4.24.1
-
-**Map** opens from Home, a domain and a Shared Brain, and keeps its place in every conversation; an agent can be *Not used in this project*; the dot on the menu bar or tray icon lights only for what waits for you now; **Setup › Start** leads straight to your keys; older handoffs can be read day by day, and the week on Pro's Home opens them. The walk-throughs are in [what is new, step by step](user-guide-whats-new.md#5h-step-by-step-what-is-new-in-v4241).
 
 ---
 
@@ -1593,15 +1541,7 @@ The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180).
 
 Details open in a panel on the right, the same one that opens a wiki page. It has a title, the state with one line, the details, and its buttons at the foot. **Esc**, **✕**, **Close** or a click beside it closes it.
 
-| It opens from | What is in it |
-|---|---|
-| **Which agent can continue here ›** | Every agent harness on this computer (connected, when it last read or saved, **Can continue here**), what a save on each other computer proves, the **instruction files** and **skills** folders, **Check again** |
-| An agent harness's name there | **Connection**, **Skills**, **Instructions**, **Last read or save**, and **Fix in Setup** when something is missing; else **Open this project in ‹harness›** or **Show the file** |
-| **Read it all ›** | The whole handoff: **Continue…**, **Delete this handoff and its Save history…** |
-| **All handoffs ›** | Every handoff of the project, [day by day](#all-handoffs), with a search; **Earlier work (N)** and where the files are at its foot |
-| A task, a part of the bar | The task: its pull request, its handoffs, its reply |
-| **Brief**, **Plan**, **documents**, **domains**, **Add** | See [What they know at the start](#what-they-read--what-every-agent-reads-first) |
-| **How much they read ›** | The picture of the start, and **Change window or budget…** |
+A task (or a part of the bar) opens its pull request, its handoffs and its reply. Every other panel is described below: [The last handoff](#the-last-handoff--where-the-work-stands), [Which agent can continue here](#which-agent-can-continue-here--who-can-open-this-notebook), [What they read](#what-they-read--what-every-agent-reads-first), [How much they read](#start-of-a-session-and-the-context-window) and [All handoffs](#all-handoffs).
 
 <a id="not-used-in-this-project"></a>**An agent you do not use in this project** *(v4.24.1)*. Perhaps two of your five agents work on this project, and the others only fill its lists.
 
@@ -1637,7 +1577,7 @@ To connect an app on this computer:
 4. Press **Continue**, read what changes, and connect. For the Claude app, the `my-curator` skill is an upload to your Claude account; The Curator can check it only when that account keeps a copy on this computer.
 5. Ask the app: *"What domains are in my Curator?"* The answer names your domains.
 
-Claude on the web and on your phone cannot start The Curator's MCP server on your computer; they **read** your brain through **Claude & ChatGPT** instead. Opened from Agents' brain or from Setup's **Agents**, the same page says *agent harness*: that is the same app, seen from your projects.
+Claude and ChatGPT on the web and on your phone cannot start The Curator's MCP server on your computer; they **read** your brain through **Claude & ChatGPT** instead, and can save there once you switch **May save** on. Opened from Agents' brain or from Setup's **Agents**, the same page says *agent harness*: that is the same app, seen from your projects.
 
 ### How to choose the right context
 
@@ -1721,7 +1661,7 @@ Paste it into any connected agent harness. In one that has the project's instruc
 
 ##### Which agent can continue here — who can open this notebook
 
-The panel behind the first line at the foot shows one row per agent harness, this computer first, then each other computer *as of* the last thing that arrived from it, with one word per cell ([the list](#needs-you--the-one-home-of-needs-you-items)) and **Fix in Setup** where something is missing here. Of another computer The Curator knows only what it saved, never its setup. An agent harness you do not use here reads **Set up later** and never asks for anything. Below it, **Instructions and skills** lists this project's instruction files (`CLAUDE.md`, `AGENTS.md`) and the skills folders on this computer, each once, with one state (**Up to date**, **Update available**, **Instructions old**, **Not checked here**). **Check again** reads everything once more. More: [§13e](#13e-connecting-an-agent-harness-in-the-app).
+The panel behind the first line at the foot shows one row per agent harness, this computer first, then each other computer *as of* the last thing that arrived from it, with one word per cell ([the list](#needs-you--the-one-home-of-needs-you-items)) and **Fix in Setup** where something is missing here. Press an agent harness's name there for **Connection**, **Skills**, **Instructions**, **Last read or save**, and **Fix in Setup** when something is missing; else **Open this project in ‹harness›** or **Show the file**. Of another computer The Curator knows only what it saved, never its setup. An agent harness you do not use here reads **Set up later** and never asks for anything. Below it, **Instructions and skills** lists this project's instruction files (`CLAUDE.md`, `AGENTS.md`) and the skills folders on this computer, each once, with one state (**Up to date**, **Update available**, **Instructions old**, **Not checked here**). **Check again** reads everything once more. More: [§13e](#13e-connecting-an-agent-harness-in-the-app).
 
 ##### What they read — what every agent reads first
 
@@ -1730,7 +1670,7 @@ The tiles under **What they know at the start** open these panels:
 | Tile | Button in the panel | What you see |
 |---|---|---|
 | **Brief** | **Edit** (**Write** when there is none) | The brief, and the [editor](#editing-the-brief) |
-| **Plan** *(only while one agent plans)* | none: only the agent that plans changes it | The whole plan, to [read](#read-the-whole-plan) |
+| **Plan** *(only while one agent plans)* | none: only the agent that plans changes it | The whole plan, to [read](user-guide-whats-new.md#read-the-whole-plan) |
 | **documents** | **Add a document…** | A table, **Document · At start · Words · Updated**, with the picker for **Always read / When needed / Hidden** in each row; **Fit them to the budget**; and, for copies from GitHub or a folder, [**Refresh**](#refresh-a-linked-document). Press a row to read the document |
 | **domain(s)** | **Add a brain…** | The brains this project may search, each with **Remove** |
 
@@ -1755,21 +1695,11 @@ A folder is read as it is now: the branch that is open, and changes not committe
 
 ###### Foundations — what the project tells an agent
 
-**The reference documents this project is built on, kept word for word**: architecture, firm decisions, conventions, a roadmap. An agent gets the document itself, not a summary. The whole chapter is [Foundations](#foundations--the-files-that-travel-with-a-project); in short:
-
-| Kind | Where it comes from | Can you edit it here? |
-|---|---|---|
-| **Written** | You, or an agent you asked | Yes |
-| **Copied once** | A file on this computer | Yes; it no longer follows the file |
-| **Mirrored** | A folder you keep in sync, or a GitHub repository | No: edit it where it comes from, then **Refresh** |
-
-One project can hold documents from up to 8 sources at once. A file over 512 KB cannot be added; a project's documents should stay within 200 KB together, and the app says so when they do not. A file whose name is taken gets a readable one (*"lands as …"*). For GitHub, The Curator uses the token saved for the repository's owner in [Setup › GitHub access](#github-access): there is no token field here.
-
-**"When needed" is not hidden**: the agent sees the document in its list and opens it by name. The mark is kept in The Curator's own list, never in the document. **Which document for which kind of work is a sentence, not a checkbox**, so it belongs in your brief under **"Read before you…"** ([example](#writing-a-standing-brief)).
+Foundations are the reference documents kept word for word for a project — their kinds (**Written**, **Copied once**, **Mirrored**), size limits, and **Always read / When needed / Hidden** marks are explained in [§13b Foundations](#foundations--the-files-that-travel-with-a-project).
 
 #### Project context — the brief, Handoffs and Save history
 
-**A project's memory is your standing instructions and the place where the work stopped.** It *supersedes*: every save replaces the one before it, because a problem you solved must be able to stop being true.
+**A project's memory is your standing instructions and the place where the work stopped.** It *supersedes*: every save replaces the one before it, without a warning, because a problem you solved must be able to stop being true.
 
 | Word | What it is | Where you see it |
 |---|---|---|
@@ -1837,7 +1767,7 @@ Pick one per project and write it into the brief, where every agent reads it.
 | **Several agent harnesses on one computer** | Two agents on the same project | Nothing, or for several threads each: *"Each agent saves under its own scope: `<harness>-<topic>` (e.g. `antigravity-api`, `claude-code-ui`); never save under another agent's scope."* |
 | **Handing a session over** | Context full, another agent harness, another computer | Nothing: it is a habit, below |
 
-**What each one costs.** With one stream, only the latest handoff and the one before it keep their full text; an older save keeps its headline. With one scope per session, **Earlier work** gets longer; name the topic, not only the date. With one per work-stream, reuse the name while the work continues: a new name for the same work splits its history.
+**What each one costs.** With one stream, saves made with v4.24.1 or later and **Keep all** on stay in full in **[All handoffs ›](#all-handoffs)**; with **Latest only** (or before v4.24.1), only the latest handoff and the one before it keep their full text and an older save keeps its headline. With one scope per session, **Earlier work** gets longer; name the topic, not only the date. With one per work-stream, reuse the name while the work continues: a new name for the same work splits its history.
 
 **Several computers.** Back up before you start and after your last save, or turn on the fast lane. The brief has no computer in its path, so edit it on one computer and back up before you edit it on the other. The whole picture, and what travels by git: [Situation 2](multi-harness-guide.md#situation-2-one-person-two-or-three-computers).
 
@@ -1866,9 +1796,9 @@ Both are right, for different work, and the scope line in your brief decides.
 | | One handoff (the same name every time) | New ones (a new name) |
 |---|---|---|
 | **Right when** | You only need *where things stand now* | Each session's handoff should stay, or several threads run side by side |
-| **What you keep** | The latest and the one before it in full, older ones as a headline | Every handoff in full |
+| **What you keep** | Every save in full in **[All handoffs ›](#all-handoffs)** (saved with v4.24.1 or later and **Keep all** on); with **Latest only**, the latest and the one before it in full and older ones as a headline | Every handoff in full |
 | **Resuming** | Always simple | `latest` opens the newest; name a scope for another |
-| **The cost** | Older full texts are gone | A longer **Earlier work** list |
+| **The cost** | With **Latest only** (or before v4.24.1), older full texts are gone; with **Keep all** on, they are in **[All handoffs ›](#all-handoffs)** | A longer **Earlier work** list |
 
 Do not start a new name for work that simply continues.
 
@@ -1919,7 +1849,7 @@ An agent saves many times a day, and each save replaces the one before it. **All
 
 1. **Open it.** On a project's page press **All handoffs ›**. With Pro on you can also press a circle in **Handoffs, last 7 days**, or a bar on Home; then you stand on that day at once.
 2. **Choose a day** at the top. **7 days**, **30 days** and **All** say how many you see (their sum: at the foot). Each day has a bar: the higher, the more handoffs. **Pink** means their text is here, **grey** means only the headline was kept. **‹** and **›** beside the day's name go to the day before and the next one.
-3. **Press a handoff** at the left. Its text stands at the right: *Where it stands*, *What comes next*, *What to watch for* and the rest. **The whole handoff, word for word** shows it as the agent wrote it.
+3. **Press a handoff** at the left. Its text stands at the right: *Where it stands*, *What comes next*, *What to watch for* and the rest. **The whole handoff, word for word** shows it as the agent wrote it. The line above the text says which agent, on which computer, with which model and when; with Pro on also how large the handoff is.
 4. **Search.** Type a word in **Search all handoffs**. It looks through all headlines and texts of this project that are here and marks what it found (the newest 60).
 5. **With the keyboard:** ↑ ↓ go from handoff to handoff, ← → from day to day, **/** goes to the search, **Esc** empties the search and then closes.
 
@@ -1940,25 +1870,25 @@ Without [Backup](#15-backup-across-computers) there is no history to look in, so
 <a id="kept-in-full"></a>**Every handoff is kept in full** *(from v4.24.1 on)*. Each save is also added to a file: one for each day, agent and computer, in the project's folder `handoffs`, such as `2026-12-24_claude-code_my-mac-a1b2c3.md`. It is plain Markdown and goes along with Backup (a year of 25 handoffs a day: about 28 MB).
 
 - **An agent you had open during the update saves the old way** until you quit it and open it again. The project's page names it. A computer with an older version keeps only headlines.
-- **To turn it off:** **Settings › General › Keep every handoff in full › Latest only** (this computer). Kept files stay.
+- **To turn it off:** **Settings › General › Keep every handoff in full › Latest only** (this computer). From then on only an agent's last two handoffs stay in full. Files already kept stay.
 
 **To delete old handoffs:**
 
-1. In **All handoffs**, stand on the day and press **Show in Finder** (Windows: **Show in Explorer**). The folder opens; on a Mac that day's file is marked.
+1. In **All handoffs**, stand on the day and press **Show in Finder** (Windows: **Show in Explorer**). The folder opens; on a Mac that day's file is marked. On Linux there is no such button: open the folder `state/<project>/handoffs` of the domain yourself.
 2. Delete there what you no longer need. Or cut a part out of a file.
 3. The texts are gone here at once; the headlines stay, marked *deleted from the folder*. Your next backup removes the files there and then on your other computers. For more than five files it asks first, on each computer.
 
 **What this does not delete:** the last handoff and the one before it, until later ones replace them; texts *from your backup*; and what a backup once sent, which stays in the history on GitHub. A password or key in it, blacked out or not: change it where it is used. **Update every computer first:** an older version that joins two versions of a day's file can bring back what you deleted or blacked out, or miss a new save.
 
-**At the foot of a handoff:** **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and the press that deletes ([below](#deleting-a-handoff)). *saved under …* stands there when the name is not its agent's. **Earlier work (N) ›** at the foot of the panel holds the latest handoff of earlier work, by agent harness.
+**At the foot of a handoff:** **Continue…** on the latest one, else **Open the latest handoff**; on the project's page also **See the tasks at that time** (when one agent plans) and the press that deletes ([below](#deleting-a-handoff)). *saved under …* stands there when the name is not its agent's. **Earlier work (N) ›** at the foot of the panel holds the latest handoff of earlier work, by agent harness, beside where the files live.
 
 A handoff is named after the agent harness that wrote it. Different spellings (`claude-code`, `Claude Code (desktop)`) all read **Claude Code**. To see the work of **all** projects and agents over time, turn on [Pro](#7c-simple-and-pro).
 
 #### Deleting a handoff
 
-**Delete this handoff and its Save history…** is at the foot of the latest handoff; under an older one it reads **Delete all handoffs saved under “‹name›”…**. Both delete **everything saved under that name**, of every computer. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full) of their day; delete them in Finder.
+**Delete this handoff and its Save history…** is at the foot of the latest handoff; under an older one it reads **Delete all handoffs saved under “‹name›”…**. Both delete **everything saved under that name**, of every computer. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full) of their day; [delete them in their folder](#kept-in-full).
 
-1. A card opens in the drawer: *"Delete the handoffs of “main”?"*, who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
+1. A card opens in the drawer: *"Delete the handoffs of “main”?"* (from an older one: *"Delete all handoffs saved under “main” in this project, not only the one you opened?"*), who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
 2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
 
 It is moved to The Curator's trash, not erased. **To restore it**, open **Settings › [Trash](#trash)** and press **Restore**. If a handoff of that name was saved since, it comes back as `<name>-restored`. The trash exists only on the computer where you deleted, and nothing empties it by itself. With Backup on, the deletion reaches GitHub and your other computers.
@@ -2005,7 +1935,7 @@ Everything that qualifies the last save is a notice on the project's page, never
 | **Part of the last handoff did not survive the save.** | Content was cut; the notice says what | Ask the agent to save it again |
 | **The last handoff was saved in full.** | Only some entries of its list of documents read were not kept | Nothing |
 | **The last handoff's summary or a label was shortened.** | Usually a headline over 200 characters | Nothing |
-| **The last save replaced a larger handoff.** | The agent chose to replace a much longer one | Nothing it sent was lost; the longer text cannot be recovered |
+| **The last save replaced a larger handoff.** | The agent chose to replace a much longer one | Nothing it sent was lost. The longer text, saved with v4.24.1 or later and **Keep all** on, is in **[All handoffs ›](#all-handoffs)** |
 | **Two agents are writing the same handoff.** | Two agent harnesses save under one name | Give each its own ([how](#several-agent-tools-on-one-computer)) |
 | **There is newer state in this project.** | A newer handoff stands under another name | Look in **All handoffs › Earlier work** |
 | **‹computer› saved after this computer.** | Another computer saved more recently | **Back up now** before you continue |
@@ -2203,11 +2133,11 @@ Press an agent to open its project; press a computer to open Backup's **Connecti
 **Read Pro's Home, step by step.**
 
 1. **One line per project**, the one with most handoffs first: *74 handoffs and 3 plans · changed hands 6×*. (A save of the plan is no handoff, so it is counted apart. Changed hands means two saves of a project after each other by another agent or on another computer.)
-2. **Choose Day, Week or Month.** In Week and Month there is **one box per day**; inside, a bar for each two hours with a handoff (Month: one bar per day). **Day** shows the 24 hours of one day. The stronger the colour, the more handoffs (1 to 8 or more; for Month, 1 to 20 or more). A bar with only an edge is a save of the plan alone.
+2. **Choose Day, Week or Month.** In Week and Month there is **one box per day**; inside, a bar for each two hours with a handoff (Month: one bar per day). **Day** shows the 24 hours of one day. The stronger the colour, the more handoffs (1 to 8 or more; for Month, 1 to 20 or more). A bar with only an edge is a save of the plan alone. In a narrow window Month leaves out some of the day numbers; every day still has its box to press.
 3. **Point at a bar** *(v4.24.1)*. It says when, how many, which agent, on which computer, with which model, and the newest headlines. The nearest bar answers. **Press it** and those handoffs open, [day by day](#all-handoffs), over Home; **×** brings you back.
-4. **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. The same letters twice mean another computer; pointing at the bar names it.
+4. **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. In Week, two changes within a few hours stand together: *CA→AG*. The same letters again further on usually mean another computer. Letters without room are left out, the newest stay. Pointing at the bar always names the agent and the computer.
 5. **Under a bar** a green ✓ means a task was merged or done there, an amber ◆ that an agent was blocked and asked. They come only from what agents reported in a [plan](multi-harness-guide.md#let-one-agent-plan-orchestrate); without one, none.
-6. **At the end of a line** stand the project's next step, from its last handoff (point at it to read all of it), **Continue…**, and **Open ›**. An agent that uses the project now stands under its name (**in use now**).
+6. **At the end of a line** (in a narrow window: under it) stand the project's next step, from its last handoff (point at it to read all of it), **Continue…**, and **Open ›**. An agent that uses the project now stands under its name (**in use now**).
 7. **Press a day** (its name, or its box beside a bar). Below, the day tells its story: for each project its last handoff, those that changed a task, and the last one before a longer pause, three together. Press one to read it; **All … of the day ›** opens the rest, the project's name the project. **‹** and **›** go one day back and on, up to 30 days. **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. **… projects without a handoff this week ›** opens All projects.
 8. **What needs you** stands beside the handoffs, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask**, **Map** and **Add a source** are at the top.
 
@@ -3620,7 +3550,7 @@ Open your knowledge folder in Obsidian to see clusters and connections, and to e
 
 It has **25 tools: 17 that read and 8 that write**. Seven of them are about projects, not pages.
 
-**Which AIs can use it:** every agent harness that can start a local MCP server, with all 25 tools. Claude and ChatGPT on your phone and on the web cannot start a program on your computer; since v4.21.0 they can **read** your brain (13 of the read tools) through **Claude & ChatGPT**, a small server of your own on Cloudflare that reads your last backup ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)). Everything else stays on your computer, except what your agent itself sends to its model.
+**Which AIs can use it:** every agent harness that can start a local MCP server, with all 25 tools. Claude and ChatGPT on your phone and on the web cannot start a program on your computer; since v4.21.0 they can **read** your brain (13 of the read tools) through **Claude & ChatGPT**, a small server of your own on Cloudflare that reads your last backup, and they can save there once you switch **May save** on ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)). Everything else stays on your computer, except what your agent itself sends to its model.
 
 **Exact details, through an agent** *(v4.22.0)*:
 
@@ -3675,6 +3605,7 @@ domains/<domain>/state/<project>/
   foundations/                      the reference documents, word for word
   <scope>/<machine>/current.md      the handoff: where things stand right now
   <scope>/<machine>/journal.jsonl   one line per save, append-only
+  handoffs/                         every handoff in full, one file per day, agent and computer (v4.24.1)
 ```
 
 *(`<scope>` is the name a handoff is saved under, normally the agent harness's own; [the words on screen and on disk](#the-word-on-screen-and-the-word-on-disk).)*
@@ -3687,7 +3618,7 @@ A domain can hold many projects that share its wiki. The files travel with **Bac
 
 > **State supersedes. Knowledge accumulates.**
 
-Your wiki only grows: every source adds to a page. That is right for knowledge and wrong for a handoff, because a problem solved on Tuesday would come back on Wednesday. So a handoff is **replaced** by each save.
+Your wiki only grows: every source adds to a page. That is right for knowledge and wrong for a handoff, because a problem solved on Tuesday would come back on Wednesday ([how saves replace each other](#project-context--the-brief-handoffs-and-save-history)).
 
 | What you want to keep | Where it goes |
 |---|---|
@@ -3696,11 +3627,11 @@ Your wiki only grows: every source adds to a page. That is right for knowledge a
 | "84 tests were green before my change" | **The handoff** |
 | How a part of the system really works | **A wiki page** |
 
-What you want to keep for good does not belong in a handoff: the next save replaces it, without a warning.
+What you want to keep for good does not belong in a handoff: [every save replaces the one before it](#project-context--the-brief-handoffs-and-save-history), without a warning.
 
 ### Why there is a computer name in the path
 
-Two computers that wrote to one handoff file would overwrite each other in a backup. So each has its own folder, and nothing can collide. Reading works across them: `latest` opens the newest handoff from any computer, by the agent's own recorded time, and says where it came from.
+Two computers that wrote to one handoff file would overwrite each other in a backup, so each has its own folder and nothing can collide ([how handoffs work per computer](#project-context--the-brief-handoffs-and-save-history)).
 
 > **If one computer appears twice**, quit and reopen your agent harness. It may still run the program from before an update. Nothing is merged or deleted; only the next save goes to the right folder. A git checkout and the installed app on one Mac also count as two, on purpose.
 
@@ -3858,20 +3789,20 @@ Elsewhere, name the project (*"Resume Lumina."*) or press **Continue…** on the
 
 ![Three source boxes, Foundations, Working state and The wiki, lead into one call, get_project_context, which returns the brief, the latest handoff, the list of foundations and the text of those that changed since the caller last read them.](images/curator-context-model.svg)
 
-**What belongs there:** what every agent should have read before it proposes anything, and what changes with releases, not with days. Not the state of the work (a handoff) and not knowledge you want to search (the wiki). One document may have 512 KB; a project should stay within 200 KB together, and the app tells you when it does not.
+**What belongs there:** what every agent should have read before it proposes anything, and what changes with releases, not with days. Not the state of the work (a handoff) and not knowledge you want to search (the wiki). One project can hold documents from up to 8 sources at once. One document may have 512 KB; a project should stay within 200 KB together, and the app tells you when it does not. A file whose name is taken gets a readable one (*"lands as …"*).
 
 **Where a document comes from** is kept for each one:
 
 | Kind | Who changes it | How it stays current |
 |---|---|---|
-| **Written**, or **copied once** | You in the app, or an agent you asked | When somebody edits it |
+| **Written**, or **copied once** | You in the app, or an agent you asked | When somebody edits it (a copy no longer follows the file) |
 | **Mirrored** from a folder or from GitHub | Only its source. An agent that tries to save over it is refused | The copy is compared with the source and replaced |
 
-> **In v4.19.0 the project's page has no button that reads a mirrored document again, and none that deletes a document.** If a mirrored document has changed at its source, ask an agent to save the new text as a document with a new name.
+> **A mirrored document has changed at its source?** Press **Refresh** in the documents panel ([how](#refresh-a-linked-document)). The page has no button that deletes a document.
 
-**What an agent gets:** always the list of all documents, with their size; the full text of those marked **Always read**, up to the reading budget; every other one when it asks for it by name. **Being "When needed" is not being hidden.** Two or three documents marked **Always read** are a good plan; twelve are too many.
+**What an agent gets:** always the list of all documents, with their size; the full text of those marked **Always read**, up to the reading budget; every other one when it asks for it by name. **Being "When needed" is not being hidden.** The mark is kept in The Curator's own list, never in the document. Two or three documents marked **Always read** are a good plan; twelve are too many.
 
-**Which document for which work** goes into the brief:
+**Which document for which work** is a sentence, not a checkbox, so it goes into the brief:
 
 ```markdown
 ## Read before you…
@@ -4118,7 +4049,7 @@ reaches its limit: [Let one agent plan](multi-harness-guide.md#let-one-agent-pla
 **For the curious.** The plan is one file, `SPEC.md`, with one writer: the agent that plans writes it through the MCP tool `save_spec`, and each other
 agent only reports on its own tasks when it saves. Only the setting you make in Setup turns this on, never a plan by itself; after **Undo** or
 **Turn it off** the plan is shown nowhere and an agent that tries to save one is told why. With it on, an agent gets for each of its open tasks the
-newest handoff of that task, also when another agent wrote it before. With it off, it gets the newest handoff of any agent. The **Plan** tile and the goal's panel open it: [read the whole plan](#read-the-whole-plan).
+newest handoff of that task, also when another agent wrote it before. With it off, it gets the newest handoff of any agent. The **Plan** tile and the goal's panel open it: [read the whole plan](user-guide-whats-new.md#read-the-whole-plan).
 
 ---
 
@@ -4170,10 +4101,10 @@ Here is the recommended way to use The Curator day-to-day:
 >
 > 🤖 **Prefer to let an AI agent do it?** If you use Claude Code, Cursor, opencode, Aider, or another coding agent, paste one prompt and it sets up back up end-to-end — see **[docs/sync-via-coding-agent.md](sync-via-coding-agent.md)**.
 
-<a id="the-backup-page-v4120"></a>
+<a id="the-backup-page-v4120"></a><a id="the-backup-page--what-it-shows"></a>
 ### The Backup page (v4.12.0, live since v4.22.0)
 
-**Backup and your computers** answers one question: *is everything safe, on every computer?* At the top stands **one picture** with one line under it:
+**Backup and your computers** answers one question: *is everything safe, on every computer?* It is one page for everyone: the picture, then what needs you, then the rows. At the top stands **one picture** with one line under it:
 
 ```
  Backup and your computers ⓘ                                          [Back up now]
@@ -4191,7 +4122,7 @@ Here is the recommended way to use The Curator day-to-day:
 
 - **This computer**, **GitHub**, then your other computers and, if you set it up, **Claude & ChatGPT**. *1 to send* and *21 to bring in* stand on the line between this computer and GitHub. Press **1 to send ›** to open the changes panel ([below](#the-changes-panel)).
 - **Press Back up now and the picture follows the work**, step by step: this computer lights up while it looks for changes; a question goes to GitHub; a parcel with the number comes here; the two are joined; a parcel goes out. A thing moves only while The Curator really does that step. After about 8 seconds on one step the line says what it waits for and since when (*GitHub is slow to answer. Asked 14 seconds ago.*). Nothing is lost, and you can leave the page.
-- **"Your knowledge is backed up" comes as soon as GitHub has your notes.** If you use Claude & ChatGPT, the copy they read is made right after, as a job of its own (*Now preparing the copy your phone reads: domain 3 of 8*; the first time takes a few minutes). You can leave the page, press **Back up now** again or close the app: what was not finished is done by the next **Back up now**. If only that copy fails, the first line stays green and a second line says which copy your phone still reads, and why.
+- **"Your knowledge is backed up" comes as soon as GitHub has your notes.** If you use Claude & ChatGPT, the copy they read is made right after, as a job of its own (*Now preparing the copy your phone reads: domain 3 of 8*; the first time takes a few minutes). You can leave the page, press **Back up now** again or close the app: what was not finished is done by the next **Back up now**. A **Back up now** that only brought in what another computer had sent renews that copy too. If only that copy fails, the first line stays green and a second line says which copy your phone still reads, and why.
 - **If it fails**, it stops at its place and says why, what came in, and what is still only on this computer, with one button: **Try again**, or **Fix in Setup** for a refused GitHub token.
 - **Lines to your other computers never move**: The Curator cannot see them work. *Up to 41 waiting* means that 41 changes came to GitHub since that computer's last backup; one that only fetched leaves no trace, so it may have some of them already. A box counts what waits **for** that computer; a handoff saved **by** it that is not here yet reads *1 newer handoff from it · Back up now brings it in*. Claude & ChatGPT reads *same as GitHub*, *older than GitHub*, *last sent from here* (another computer may have sent a newer one since), *not made here yet* or *not refreshed*.
 - **Rename** is in this computer's box. The repository's address is in the **Connection** row's drawer.
@@ -4206,6 +4137,22 @@ Here is the recommended way to use The Curator day-to-day:
 - **Automatic backup · this computer only** is its own row. It is **off** until you turn it on in its drawer, and can be turned on only while the backup is connected. It **only sends** (never brings changes in, so it never merges); it skips a turn while a backup, adding a source, a Health fix or another write runs; and it **never answers a question for you** — when a send would delete files on GitHub, when GitHub holds changes this computer lacks, or when GitHub refuses the token, it pauses and says *Automatic backup paused · Back up now to decide* until you press **Back up now**. A paused automatic backup is a quiet state, never a ◆ of its own. It renews the copy your phone reads when it sent something. Details: [docs/sync.md](sync.md).
 - Your computer's friendly name travels with **Back up now** — see [Your computers — their
   names](#your-computers--their-names). Tokens never travel.
+
+<a id="the-changes-panel"></a>
+**The changes panel.**
+
+1. Press **N to send ›** in the picture (when nothing waits to be sent, **N to bring in**).
+2. The panel shows the changes by domain (your names for them) and the list of files, **Up** and **Down**.
+3. **Send only** sends without bringing changes in first; **Get only** brings in without sending. For everyday use prefer **Back up now**, which does both.
+4. When **Send only** or **Get only** is refused, the reason stands on the page, with **Send only or Get only ›** to open the panel again. After any backup that failed, the page offers **Try again** and the same panel, and this computer's line says *Last try failed*.
+
+**Every count is counted one way.** The page, Home and the rail agree: a file Backup would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Backup never sends them*.
+
+**If the status cannot be read** (rare: the app's own server did not answer), the page says *The Backup status could not be read.* with the detail and **Try again**. That is not the same as *Not connected*.
+
+**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer.
+
+**If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
 
 #### Files Backup leaves out are never replaced without a copy *(v4.22.0)*
 
@@ -4238,8 +4185,6 @@ route when you work on one project from two computers, see
 [What travels between your computers, and how](multi-harness-guide.md#what-travels-between-your-computers).
 
 A back up keeps running until it finishes when you leave the Backup page: the Backup icon in the rail spins while it runs, a short note says how it ended if you are on another page, and the Backup page shows the result when you come back. Only one back up runs at a time.
-
-**Since v4.22.0 a backup is finished when your notes are on GitHub.** The copy your phone reads is renewed after it, beside it, so it never holds up the backup. A **Back up now** that only brought in what another computer had sent renews that copy too.
 
 ### First-time setup (~3 minutes)
 
@@ -4288,30 +4233,6 @@ Computer B (about to start here)
 ```
 
 After **Back up now**, domain stats and page lists update automatically. Open **Ask** to see newly arrived conversations.
-
-### The Backup page — what it shows
-
-The page is described [above](#the-backup-page-v4120-live-since-v4220). It is one page for everyone: the picture, then what needs you, then the rows.
-
-<a id="the-changes-panel"></a>
-**The changes panel.**
-
-1. Press **N to send ›** in the picture (when nothing waits to be sent, **N to bring in**).
-2. The panel shows the changes by domain (your names for them) and the list of files, **Up** and **Down**.
-3. **Send only** sends without bringing changes in first; **Get only** brings in without sending. For everyday use prefer **Back up now**, which does both.
-4. When **Send only** or **Get only** is refused, the reason stands on the page, with **Send only or Get only ›** to open the panel again. After any backup that failed, the page offers **Try again** and the same panel, and this computer's line says *Last try failed*.
-
-Every question, error and result stands in the line under the picture.
-
-**Every count is counted one way.** The page, Home and the rail agree: a file Backup would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Backup never sends them*.
-
-**If the status cannot be read** (rare: the app's own server did not answer), the page says *The Backup status could not be read.* with the detail and **Try again**. That is not the same as *Not connected*.
-
-**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer.
-
-> The **Backup** rail icon also carries a small badge with the pending count, refreshed in the background, so you can see there is something to push without opening the view.
-
-**If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
 
 ### When Backup asks before deleting
 
@@ -4533,6 +4454,7 @@ Moved to [your brain on your phone](user-guide-phone.md#step-3-your-free-cloudfl
 - <a id="step-4-add-it-to-an-app"></a>[Step 4: Add it to an app](user-guide-phone.md#step-4-add-it-to-an-app)
 - <a id="step-5-checking"></a>[Step 5 is gone since v4.22.0: see Step 4](user-guide-phone.md#step-4-add-it-to-an-app)
 - <a id="using-it"></a>[Using it](user-guide-phone.md#using-it)
+- <a id="saving-from-your-phone"></a>[Saving from your phone](user-guide-phone.md#saving-from-your-phone)
 - <a id="once-it-is-set-up-the-row-in-setup"></a>[Once it is set up: the row in Setup](user-guide-phone.md#once-it-is-set-up-the-row-in-setup)
 - <a id="remove-claude--chatgpt"></a>[Remove Claude & ChatGPT](user-guide-phone.md#remove-claude--chatgpt)
 - <a id="privacy-and-safety"></a>[Privacy and safety](user-guide-phone.md#privacy-and-safety)

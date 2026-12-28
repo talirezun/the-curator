@@ -63,7 +63,7 @@ export function signInPage(d, handle, problem = '', closed = false) {
 </form>`;
   return shell(`Connect ${name} to My Curator Cloud MCP`, `
 <h1>Connect ${name} to My Curator Cloud MCP</h1>
-<p>${name} asks to read your Curator brain. It can only read: it cannot change anything.</p>
+<p>${name} asks to read your Curator brain. It can save only if you switch that on in The Curator, under Setup, Claude &amp; ChatGPT.</p>
 <p class="muted">${from} Access goes to <b>${e(d.redirectHost || '')}</b>.</p>
 ${loop}
 <p>${WHERE}</p>
@@ -76,5 +76,5 @@ export function messagePage(title, line) {
 }
 
 export function homePage() {
-  return shell('My Curator Cloud MCP', '<h1>My Curator Cloud MCP</h1><p>This is your own server for Claude and ChatGPT on your phone and the web. It reads the copy of your brain that Backup keeps, and it can only read.</p><p class="muted">Add it in Claude or ChatGPT with this address followed by <b>/mcp</b>.</p>');
+  return shell('My Curator Cloud MCP', '<h1>My Curator Cloud MCP</h1><p>This is your own server for Claude and ChatGPT on your phone and the web. It reads the copy of your brain that Backup keeps. Claude and ChatGPT can save only if you switch that on in The Curator, under Setup, Claude &amp; ChatGPT.</p><p class="muted">Add it in Claude or ChatGPT with this address followed by <b>/mcp</b>.</p>');
 }

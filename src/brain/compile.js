@@ -36,14 +36,15 @@ import {
 // load. test-next-compile-estimate §11 loads every module on the cycle as
 // the FIRST import of a fresh process, so a static import back here reds.
 import { ensureRowsInIndex, ensurePagesInIndex, indexEntriesFrom } from './wiki-index.js';
+import { compileLabelFor, schemaFor } from './brain-label.js';
 import {
-  readSchema,
   readConversation,
   wikiPath,
   writePage,
   appendLog,
   syncSummaryEntities,
   tidyWrittenLinks,
+  PageUnreadableError,
 } from './files.js';
 
 // A single rich question→answer exchange is worth compiling (v3.0.1-beta.15).
@@ -202,7 +203,7 @@ export function quotedPages(domain, messages) {
   return { all, onDisk, gone: all.filter((p) => !onDisk.includes(p)) };
 }
 
-export function buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode = 'full', quotedOnDisk = null }) {
+export function buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode = 'full', quotedOnDisk = null }, brainLabel = '') {
   const transcript = formatTranscript(conversation.messages, { shape: mode === 'research-page' ? 'research-page' : 'full', quotedOnDisk });
   // A conversation that carries hard data gets ingest's Key Facts rule under ingest's gate
   // (v4.22.0); every other one gets the prompt it always got, byte for byte.
@@ -237,11 +238,12 @@ create any entity or concept pages this time.`;
       ? `\n- Link EVERY page listed after "Pages quoted:" in the conversation, writing the [[link]] exactly as it is written there.
   Exception to the rule above: [[summaries/...]] keeps its prefix.`
       : '';
+    // Directly above the conversation: in a marked brain the transcript may quote agent-written pages, so without this line quoted text could steer the summary.
     return `Today's date: ${today}
 
 ${lead}
 
---- CONVERSATION (title: "${conversation.title || 'untitled'}") ---
+${brainLabel}--- CONVERSATION (title: "${conversation.title || 'untitled'}") ---
 ${transcript}
 --- END CONVERSATION ---
 
@@ -299,6 +301,7 @@ Be much more economical this time:
   // filename lists above, the summary path is forced below, and the app updates
   // index.md programmatically via ensurePagesInIndex AFTER this call (the LLM is told
   // not to touch it). Removing the index is the root-cause fix — do not re-add it.
+  // Directly above the page lists: in a marked brain or Shared copy, page names precede the conversation and could steer compilation without this line.
   return `Today's date: ${today}
 ${conciseDirective}
 You are compiling a conversation into a persistent knowledge wiki.
@@ -311,7 +314,7 @@ EXISTING WIKI FILES — reuse these exact filenames for known entities/concepts.
 Do NOT invent variants (e.g. if "lumina-ai.md" exists, do NOT create "lumina.md").
 Only create a new file for a genuinely new entity/concept not already present.
 
-Existing entity files:
+${brainLabel}Existing entity files:
 ${entityFileList}
 
 Existing concept files:
@@ -462,7 +465,8 @@ export async function compileConversation(domain, conversationId, onProgress = (
 
   // 3. Load domain context
   progress(10, 'Loading domain context…');
-  const schema = await readSchema(domain);
+  // System prompt carries CLAUDE.md's heading; schemaFor marks non-user domain names as data, not instructions.
+  const schema = await schemaFor(domain);
   // index.md is NOT read here (v3.83.0): it is not a prompt input (Fix #1, see
   // buildCompilePrompt), and the row merge at step 10 re-reads it at merge time.
 
@@ -491,6 +495,7 @@ export async function compileConversation(domain, conversationId, onProgress = (
   // default) is today's ladder, byte for byte.
   const shape = opts.shape === 'research-page' ? 'research-page' : 'full';
   const quoted = shape === 'research-page' ? quotedPages(domain, conversation.messages) : null;
+  const brainLabel = await compileLabelFor(domain);
   const warnings = [];
   const ATTEMPTS = shape === 'research-page' ? [
     { mode: 'research-page', pct: 20, msg: 'AI is writing one research page from the conversation…', note: null },
@@ -516,7 +521,7 @@ export async function compileConversation(domain, conversationId, onProgress = (
         // Note: the index is intentionally NOT passed to the prompt (Fix #1, see
         // buildCompilePrompt).
         buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode: attempt.mode,
-          ...(quoted ? { quotedOnDisk: new Set(quoted.onDisk) } : {}) }),
+          ...(quoted ? { quotedOnDisk: new Set(quoted.onDisk) } : {}) }, brainLabel),
         65536,
         'json',
         (msg) => progress(attempt.pct, msg),
@@ -619,19 +624,29 @@ export async function compileConversation(domain, conversationId, onProgress = (
   const canonicalPaths = [];
   const changes = [];
   const writeRecords = [];
+  // A page (or index.md) that cannot be read now is left as it is and named; what was paid for goes on.
+  let unread = null;
+  const saidUnread = (what) => (err) => {
+    if (!(err instanceof PageUnreadableError)) throw err;
+    unread = err;
+    warnings.push(`${what} (${err.message})`);
+    return null;
+  };
   for (const page of result.pages) {
     // v3.81.0: writePage's redirects and path corrections reach the compile
     // card's notes too, not only ingest's report.
     const record = await writePage(domain, page.path, page.content, {
       onWarn: (w) => warnings.push(w),
       ...(page[FOLDED_FROM] ? { foldedFrom: page[FOLDED_FROM] } : {}),
-    });
+    }).catch(saidUnread(`The page "${page.path}" could not be saved, so its content did not make it into the wiki`));
     writeRecords.push(record ? { originalPath: page.path, record } : null);
     if (record) {
       canonicalPaths.push(record.canonPath);
       changes.push(record);
     }
   }
+
+  if (unread && !canonicalPaths.length) return await withSpent({ ok: false, error: `The AI's reply was received (and charged), but none of its pages could be saved. ${unread.message} Try again when it can be opened.` });
 
   // A link to a page written later in this compile can resolve now.
   await tidyWrittenLinks(domain, canonicalPaths);
@@ -651,7 +666,7 @@ export async function compileConversation(domain, conversationId, onProgress = (
   //     by canonical path gets one; index.md is re-read NOW, not merged into
   //     the copy read at step 3.
   progress(96, 'Updating index…');
-  const indexRecord = await ensurePagesInIndex(domain, indexEntriesFrom(result.pages, writeRecords));
+  const indexRecord = await ensurePagesInIndex(domain, indexEntriesFrom(result.pages, writeRecords)).catch(saidUnread('The new pages are saved, but not in the list of pages yet: Wiki health can add them'));
   if (indexRecord) changes.push(indexRecord);
 
   // 11. Append to log

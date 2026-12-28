@@ -8,7 +8,8 @@ flowchart LR
     C -->|a source or a question| AI["The AI provider you chose"]
     C <-->|Backup| GH["Your private GitHub"]
     C <-->|Shared Brain or Team project| T["Your team's GitHub"]
-    GH -->|read only| PH["Your own server on Cloudflare<br/>Claude &amp; ChatGPT on your phone"]
+    GH -->|reads| PH["Your own server on Cloudflare<br/>Claude &amp; ChatGPT on your phone"]
+    PH -.->|"Claude or ChatGPT saves, if on: Back up now brings them"| C
     C -->|what an agent reads| AG["That agent's own provider"]
 ```
 
@@ -31,6 +32,7 @@ flowchart LR
 | let an agent read | Whatever it asked for | The company behind that agent |
 | use a Shared Brain | Only the domains you chose to send | Your group's GitHub |
 | set up your phone | A read-only copy of what you ticked | Your own Cloudflare account |
+| switch **May save** on for Claude or ChatGPT | What Claude or ChatGPT saves waits there until **Back up now** brings it home | Your own Cloudflare account, then your computer and your GitHub |
 
 A password inside a document you add is kept in its full text, and so reaches your GitHub with your backup. Look before you add.
 

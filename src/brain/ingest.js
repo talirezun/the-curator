@@ -4,7 +4,6 @@ import path from 'path';
 import { jsonrepair } from 'jsonrepair';
 import { generateText, isAbortError, makeAbortError, isAboveTierCall, getProviderInfo, answeringModel, listOfferableModels, priceUsageUsd, priceUsageTotalsUsd } from './llm.js';
 import {
-  readSchema,
   readIndex,
   rawPath,
   wikiPath,
@@ -15,7 +14,9 @@ import {
   repairSummaryLayout,
   isUnwrittenPage,
   nothingNewWarning,
+  withSourceLine,
 } from './files.js';
+import { labelFor, schemaFor } from './brain-label.js';
 // v3.83.0: index.md is DATA — rows are ensured, never LLM-written, through the
 // one shared module (ingest, compile and the MCP's compile_to_wiki all use it).
 // Importing it here, not compile.js, also removes ingest.js → compile.js from
@@ -1006,6 +1007,7 @@ function buildOutlinePrompt(today, index, existingFiles, originalName, text, isO
     ? 'NOTE: This document has been ingested before. Update existing pages rather than duplicating content.'
     : '';
 
+  const label = existingFiles?.label || '';
   const entityFileList = existingFiles.entities.length
     ? existingFiles.entities.map(f => `  entities/${f}`).join('\n')
     : '  (none yet)';
@@ -1013,13 +1015,14 @@ function buildOutlinePrompt(today, index, existingFiles, originalName, text, isO
     ? existingFiles.concepts.map(f => `  concepts/${f}`).join('\n')
     : '  (none yet)';
 
+  // Label sits directly above the brain's page lists and index (below our instructions, above brain data) so agent-written names/summaries cannot steer the outline.
   return `Today's date: ${today}
 ${overwriteNote ? '\n' + overwriteNote : ''}
 EXISTING WIKI FILES — reuse these exact filenames for known entities/concepts.
 Do NOT invent variants (e.g. if "lumina-ai.md" exists, do NOT create "lumina.md" or "lumina-ai-platform.md").
 Only create a new file for a genuinely new entity/concept not already in these lists.
 
-Existing entity files:
+${label}Existing entity files:
 ${entityFileList}
 
 Existing concept files:
@@ -1200,6 +1203,8 @@ function buildBatchPromptParts(today, originalName, text, pageBatch, existingFil
   }
 
   // ── STABLE across every batch of this ingest ──────────────────────────────
+  // Label stays in the cached prefix directly above existingFacts and Existing entities (below our rules) so agent-written text cannot steer batches and the prefix stays byte-stable.
+  const label = existingFiles?.label || '';
   const prefix = `Today's date: ${today}
 
 --- SOURCE DOCUMENT: ${originalName} ---
@@ -1214,9 +1219,9 @@ Guidelines:
 - Links: always use [[page-name]] — NEVER include folder prefix (write [[rag]] not [[concepts/rag]]).
 - LINK ACCURACY: Use the EXACT slug from existing filenames when linking. If the entity file is iea.md, write [[iea]], NOT [[international-energy-agency]]. If the summary is the-energy-and-water-footprint-of-generative-ai.md, link as [[summaries/the-energy-and-water-footprint-of-generative-ai]], not a shortened form.
 - HUB-PAGE RULE: if your page enumerates many sibling concepts (e.g. a "library", "taxonomy", or "comparison" page), you MUST wikilink to each item using the exact slugs listed below. Plain-text item names without brackets leave the hub disconnected from the items in the graph.
-${keyFactsGate(text) ? `\n${KEY_FACTS_RULE}\n` : ''}${existingFacts ? `\n${existingFacts}\n` : ''}
+${keyFactsGate(text) ? `\n${KEY_FACTS_RULE}\n` : ''}${existingFacts ? `\n${label}${existingFacts}\n` : ''}
 EXISTING WIKI FILES — when writing content for these pages, use [[page-name]] links that match existing filenames exactly.
-Existing entities: ${existingFiles.entities.map(f => f.replace('.md', '')).join(', ')}
+${label}Existing entities: ${existingFiles.entities.map(f => f.replace('.md', '')).join(', ')}
 Existing concepts: ${existingFiles.concepts.map(f => f.replace('.md', '')).join(', ')}
 
 PAGES BEING CREATED IN THIS SAME INGEST — even if a slug below is not in the batch you're writing right now, OTHER batches will write it, so you MUST link to it by the exact slug listed (no guesses).
@@ -2152,6 +2157,7 @@ function buildPrompt(today, index, existingFiles, originalName, text, strict, is
     ? 'NOTE: This document has been ingested before. Update any existing wiki pages with new or changed information rather than duplicating content. Merge carefully.'
     : '';
 
+  const label = existingFiles?.label || '';
   const entityFileList = existingFiles.entities.length
     ? existingFiles.entities.map(f => `  entities/${f}`).join('\n')
     : '  (none yet)';
@@ -2159,13 +2165,14 @@ function buildPrompt(today, index, existingFiles, originalName, text, strict, is
     ? existingFiles.concepts.map(f => `  concepts/${f}`).join('\n')
     : '  (none yet)';
 
+  // Label sits directly above the brain's page lists/index and above existingFacts (below our instructions, never on the user's source) so agent-written text cannot steer page writing.
   return `Today's date: ${today}
 ${overwriteNote ? '\n' + overwriteNote : ''}
 EXISTING WIKI FILES — reuse these exact filenames for known entities/concepts.
 Do NOT invent variants (e.g. if "lumina-ai.md" exists, do NOT create "lumina.md" or "lumina-ai-platform.md").
 Only create a new file for a genuinely new entity/concept not already in these lists.
 
-Existing entity files:
+${label}Existing entity files:
 ${entityFileList}
 
 Existing concept files:
@@ -2219,7 +2226,7 @@ ${ANNOUNCED_PRODUCT_RULE}
 8. DO NOT touch index.md — the application maintains it after this call.
 
 ${conciseness}
-${keyFactsGate(text) ? `\n${strict ? KEY_FACTS_RULE_STRICT : KEY_FACTS_RULE}\n` : ''}${existingFacts ? `\n${existingFacts}\n` : ''}
+${keyFactsGate(text) ? `\n${strict ? KEY_FACTS_RULE_STRICT : KEY_FACTS_RULE}\n` : ''}${existingFacts ? `\n${label}${existingFacts}\n` : ''}
 Page body rules:
 - Do NOT include YAML frontmatter (--- blocks) — it is added automatically after generation.
 - Entity pages: include a "Type: <entity-type>" line and a "Tags: tag1, tag2" line in the body.
@@ -4041,8 +4048,8 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     console.error(`[ingest] Detected originator hints: ${originatorHints.join(', ')}`);
   }
 
-  // Load schema and current index
-  const schema = await readSchema(domain);
+  // Load schema and current index; schemaFor marks non-user domain headings in CLAUDE.md as data, not system instructions.
+  const schema = await schemaFor(domain);
   const index = await readIndex(domain);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -4061,7 +4068,8 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   // drops. On a domain small enough to fit the budget, promptFiles holds the
   // same arrays and every rendered prompt is byte-identical to pre-v3.0.16.
   const capped = capExistingFilesForPrompt(existingFiles, text);
-  const promptFiles = capped.files;
+  // Carry the brain's label on promptFiles so every builder marks brain-sourced blocks without changing signatures or ordinary prompts.
+  const promptFiles = { ...capped.files, label: await labelFor(domain) };
   for (const w of capped.warnings) {
     console.warn(`[ingest] ${w}`);
     warnings.push(w);
@@ -4343,8 +4351,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     if (!page || typeof page.path !== 'string' || !page.path.startsWith('summaries/')) continue;
     if (typeof page.content !== 'string' || !page.content.trim()) continue;
     if (/^---\r?\n/.test(page.content)) continue;           // frontmatter supplied — not ours to edit
-    if (/^source:\s*\S/im.test(page.content)) continue;
-    page.content = page.content.replace(/\s*$/, '\n') + `Source: ${originalName}\n`;
+    page.content = withSourceLine(page.content, originalName);
   }
 
   // F4 (2026-12-07): the source's OWN publication date, when the source states

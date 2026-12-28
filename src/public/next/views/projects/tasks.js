@@ -28,7 +28,7 @@ import { markerShape } from '../../shared/status.js';
 import { drawerCard, drawerNote, drawerWay } from '../../shared/drawer.js';
 import { handoffBody } from './handoff-view.js';
 import { fmtAgeSkew, fmtCount } from '../../shared/format.js';
-import { ORCHESTRATOR, WAITS_FOR } from '../../shared/words.js';
+import { ORCHESTRATOR, WAITS_FOR, whereWords } from '../../shared/words.js';
 import { tag } from '../../shared/labels.js';
 import { monogram } from './model.js';
 import { atWords } from './moments.js';
@@ -370,7 +370,7 @@ function pastDrawerParts(m, id, o) {
   if (t.pr) facts.push({ icon: 'git', title: 'Pull request ' + t.pr.label });
   const way = o.way && o.way.steps.length ? drawerCard({ title: 'Its way until then', icon: 'clock', bodyHtml: drawerWay(o.way.steps, o.way.note) }) : '';
   return { kicker: 'task', title: t.id + ' ' + t.title, marker: { kind: t.mark.kind, word: t.mark.word }, line: 'As it stood ' + atWords(o.past.at, now) + '.', orchestrator: '', footer: { end: [] },
-    body: way + (who ? drawerCard({ brain: 'agents', mono: t.mono || monogram(null, who), title: who, rest: place, rows: facts }) : facts.length ? drawerCard({ title: 'What the plan said', icon: 'page', rows: facts }) : '') + drawerNote('To read its handoff, answer or merge, go back to now.') };
+    body: way + (who ? drawerCard({ brain: 'agents', mono: t.mono || monogram(null, who), title: who, rest: whereWords(place, true), rows: facts }) : facts.length ? drawerCard({ title: 'What the plan said', icon: 'page', rows: facts }) : '') + drawerNote('To read its handoff, answer or merge, go back to now.') };
 }
 
 /** THE PLAN in a drawer (a press on the goal): the goal and the decisions as they were written, word for word through the caller's Markdown. */
@@ -426,7 +426,7 @@ export function taskDrawerParts(m, id, o = {}) {
   const other = !!(h && str(h.who) && str(t.by) && h.agent && t.byAgent && h.agent !== t.byAgent && !(agentOf(o.resp, t.byAgent) && agentOf(o.resp, t.byAgent) === agentOf(o.resp, h.agent)));
   const wa = agentOf(o.resp, h && h.agent ? h.agent : t.byAgent);
   const [who, place] = twoHalves(writer);
-  const where = wa && wa.here ? 'this computer' : place;
+  const where = wa && wa.here ? 'this computer' : whereWords(place, true);
   const at = h && h.when ? h.when : t.source === 'report' ? t.since : null;
   const report = t.state === 'blocked' ? '' : str(t.reportNote);
   const theirs = !!(tm && t.person && !t.person.here);

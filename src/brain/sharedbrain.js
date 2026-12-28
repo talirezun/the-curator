@@ -52,6 +52,7 @@ import { generateDeltaSummary } from './sharedbrain-delta.js';
 import { patchSharedBrain } from './sharedbrain-config.js';
 import { writePage, syncSummaryEntities, appendLog } from './files.js';
 import { getSyncGitDir } from './paths.js';
+import { cloudMark } from './cloud-brain.js';
 import { gitInvocation } from './subprocess-env.js';
 
 // execFile — NOT exec. Page paths come from readdir over a folder the user
@@ -501,6 +502,21 @@ export function contributorNameForStorage(conn) {
   return name;
 }
 
+// Why this brain may not go to a Shared Brain, in words, or null when it may. One started from Claude or ChatGPT holds
+// words of AI agents that perhaps nobody has read. Without this check they reach teammates, and what a teammate has
+// received cannot be taken back. So every doubt is a no: a damaged mark (`marked`, never `id`), and a CLAUDE.md that is
+// there but cannot be read (`lstat` sees a dead link too, which reads as "missing"). Only a missing file is a yes.
+export async function whyBrainStays(domain, domainsDir = getDomainsDir()) {
+  const file = path.join(domainsDir, domain, 'CLAUDE.md');
+  try {
+    if (!cloudMark(await readFile(file, 'utf8')).marked) return null;
+    return `The brain "${domain}" was started from Claude or ChatGPT and perhaps nobody has read its pages, so it is never sent to a Shared Brain.`;
+  } catch {
+    if (await lstat(file).then(() => false, (e) => e.code === 'ENOENT')) return null;
+    return `The CLAUDE.md of the brain "${domain}" cannot be read, so nobody knows whether Claude or ChatGPT started it, and it is not sent to a Shared Brain.`;
+  }
+}
+
 // ── pushDomain ─────────────────────────────────────────────────────────────
 
 /**
@@ -565,6 +581,10 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
     };
   }
 
+  const stays = await whyBrainStays(domainSlug, domainsDir);
+  if (stays) return { ok: false, error: stays };
+  // Read from the pages: after a power cut one of them can be torn while saves of Claude and ChatGPT stand half made.
+  try { await (await import('./sync.js')).refuseHalfMade(); } catch (err) { return { ok: false, error: err.message }; }
   const wikiDir = path.join(domainsDir, domainSlug, 'wiki');
   if (!existsSync(wikiDir)) {
     return { ok: false, error: `pushDomain: wiki folder not found at ${wikiDir}` };
@@ -1535,6 +1555,7 @@ export async function computePendingBreakdown(connection, domainsDir) {
     if (d.toLowerCase().startsWith('shared-')) continue;
     const wikiDir = path.join(root, d, 'wiki');
     if (!existsSync(wikiDir)) continue;
+    if (await whyBrainStays(d, root)) continue; // the push refuses it: promise no page of it
     try {
       // v3.43.0: project the connection's domain-qualified queues down to THIS
       // domain's bare page paths — exactly what pushDomain does — so the badge

@@ -8,7 +8,7 @@
 // and never loads it. DOM-FREE: strings in, strings out.
 
 import { tabs, tabPanelAttrs } from '../../../shared/tabs.js';
-import { quietLine } from '../../../shared/bands.js';
+import { quietLine, primaryCount } from '../../../shared/bands.js';
 import { monoTile } from '../../../shared/handoff.js';
 import { linkButton } from '../../../shared/button.js';
 import { icon } from '../../../shared/icons.js';
@@ -59,25 +59,23 @@ export function tabItems(m, x) {
   const t = m.tasks; const live = p.plan ? t.all.filter((k) => k.state !== 'canceled') : [];
   const done = live.filter(isFinished).length;
   const ago = x.lastAt ? fmtAgeSkew(x.lastAt, x.now) || '' : '';
-  const nowWords = p.plan && live.length ? (done === live.length ? 'All ' + (t.counts && t.counts.done ? 'done' : 'merged') + (ago ? ', ' + ago : '') : fmtCount(done) + ' of ' + fmtCount(live.length) + ' ' + (t.counts && t.counts.done ? 'done' : 'merged')) : m.rail ? 'No handoff yet' : ago ? 'Last one ' + ago : 'Reading…';
+  const nowWords = p.plan && live.length ? (done === live.length ? 'All ' + (t.counts && t.counts.done ? 'done' : 'merged') + (ago ? ', ' + ago : '') : fmtCount(done) + ' of ' + fmtCount(live.length) + ' ' + (t.counts && t.counts.done ? 'done' : 'merged')) : m.rail ? (m.cloudPlan && m.cloudPlan.state === 'unread' ? 'A plan to read' : 'No handoff yet') : ago ? 'Last one ' + ago : 'Reading…';
   const a = x.agents ? agentsState(x.agents) : null;
   const pic = x.reading && x.reading.picture;
   const needsNow = (m.red || []).length + p.nowOnly.length + (p.plan ? t.needs.length : 0);
   return [
     { id: 'now', label: p.plan ? 'Tasks and handoffs' : 'Handoffs', icon: p.plan ? 'project' : 'handoff', stateHtml: (x.mono && !m.rail ? sign(x.mono, x.lastLive) : '') + '<span>' + esc(nowWords) + '</span>', need: needsNow, needWord: needsWord(needsNow, 'thing') },
-    { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : x.agents && (x.agents.notUsed || []).length ? NOT_USED_WORDS.none : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },
+    { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : x.agents && (x.agents.notUsed || []).length ? NOT_USED_WORDS.none : m.cloudPlan ? 'None on this computer yet' : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },
     { id: 'read', label: 'What they read', icon: 'page', stateHtml: pic ? '<svg class="pp-gauge" viewBox="0 0 64 6" aria-hidden="true" focusable="false"><rect width="64" height="6" rx="3"/><rect class="is-on" width="' + Math.max(3, Math.min(64, (pic.total / pic.windowTokens) * 64)).toFixed(1) + '" height="6" rx="3"/></svg><span>' + esc(pic.share.replace('.0%', '%')) + ' of their memory</span>' : '<span>' + (x.reading && x.reading.error ? 'Not measured' : 'Measuring…') + '</span>', need: p.read.length, needWord: needsWord(p.read.length, 'thing') },
   ];
 }
 export const tabsOpts = (m, x) => ({ id: 'prj', label: 'This project', brain: 'agents', active: x.tab, items: tabItems(m, x) });
 
 function nowTab(m, x, p) {
-  const out = [];
+  const out = [], rHtml = m.rail && !m.rail.away ? railHtml(m.rail, (m.red || []).length > 0 || p.plan) : '', tHtml = p.plan ? tasksHtml({ ...m, panel: { ...(m.panel || {}), draw: whoBuildsHtml } }) : '';
   const doors = (x.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(x.older) + ')', attrs: { 'data-kit-row-open': 'older', id: 'prj-older-open', 'aria-haspopup': 'dialog' } }) : '') + linkButton({ label: ALL_HANDOFFS, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } });
-  out.push(needsSections([], p.now, p.plan ? m.tasks : null), flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet));
-  if (m.rail) out.push(railHtml(m.rail, (m.red || []).length > 0 || p.plan));
-  if (p.plan) out.push(tasksHtml({ ...m, panel: { ...(m.panel || {}), draw: whoBuildsHtml } }));
-  else if (!m.rail) out.push(whoCanContinueHtml({ last: m.last, mono: x.mono, picks: x.picks, checking: x.checking }));
+  out.push(needsSections([], p.now, p.plan ? m.tasks : null, { hasPrimary: (m.red || []).length > 0 || primaryCount(rHtml + tHtml) > 0 }), flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet), rHtml, tHtml);
+  if (!p.plan && !m.rail) out.push(whoCanContinueHtml({ last: m.last, mono: x.mono, picks: x.picks, checking: x.checking }));
   if (!m.rail) out.push(overTimeHtml({ ...x.time, noteHtml: keepingHtml(m.keeping), footHtml: '<span class="pp-foot-r">' + doors + '</span>' }));
   out.push(howItTravelsHtml(x.travel, { domain: m.domain, project: m.project, now: x.now, live: x.live }));
   if (p.plan && !m.rail) out.push(lastHandoffHtml(m.last, { every: false }));

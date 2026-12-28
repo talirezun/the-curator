@@ -1119,16 +1119,20 @@ router.get('/:domain/changes/:id', async (req, res) => {
 
 router.post('/:domain/changes/:id/undo', async (req, res) => {
   const { domain, id } = req.params;
-  try { await assertWritableDomain(domain); }
-  catch (err) { return res.status(err.status || 500).json({ error: err.message }); }
+  let look;   // loaded at the press, not at the start; before anything is locked or changed, so a failure here changes nothing
+  try { await assertWritableDomain(domain); look = await import('../brain/cloud-look.js'); }
+  catch (err) { if (!err.status) console.error('[health undo]', err); return res.status(err.status || 500).json({ error: err.message }); }
+  const { BACKUP_RUNS, markUndone, pressForUndo } = look;
   if (isUpdateInProgress()) {
     const { status, body } = conflictResponse(`undo a change in domain "${domain}"`);
     return res.status(status).json(body);
   }
   const releaseRegistry = registerWrite(domain, 'health-undo');
+  const releasePress = await pressForUndo(domain, id);   // a save of Claude or ChatGPT: not in the middle of "Back up now"
+  if (!releasePress) { releaseRegistry(); return res.status(409).json(BACKUP_RUNS); }
   const releaseFileLock = await acquireFileLock(domainPath(domain), { op: 'health-undo' });
   if (!releaseFileLock) {
-    releaseRegistry();
+    await releasePress(); releaseRegistry();
     return res.status(409).json({
       error: `Another process is already writing to "${domain}" (file lock held). Nothing was undone.`,
       conflict: 'file_lock',
@@ -1136,6 +1140,7 @@ router.post('/:domain/changes/:id/undo', async (req, res) => {
   }
   try {
     const change = await undoHealthChange(domain, id);
+    await markUndone(change);   // a save of Claude or ChatGPT is not made again. After the undo: a refused one leaves no mark
     res.json({ ok: true, change });
   } catch (err) {
     if (!err.status) console.error('[health undo]', err);
@@ -1146,7 +1151,7 @@ router.post('/:domain/changes/:id/undo', async (req, res) => {
     });
   } finally {
     try { await releaseFileLock(); } catch { /* best-effort */ }
-    releaseRegistry();
+    await releasePress(); releaseRegistry();
   }
 });
 

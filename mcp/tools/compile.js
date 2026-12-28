@@ -28,6 +28,7 @@ import {
   appendLog,
   syncSummaryEntities,
   tidyWrittenLinks,
+  PageUnreadableError,
 } from '../../src/brain/files.js';
 import { generateText } from '../../src/brain/llm.js';
 import { getDefaultDomain } from '../../src/brain/config.js';
@@ -35,7 +36,8 @@ import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 import { acquireFileLock, isFileLocked } from '../../src/brain/write-registry.js';
 import { invalidateGraph } from '../graph.js';
 import { checkAgainstSource } from '../../src/brain/source-check.js';
-import { keepSourceText } from '../../src/brain/source-text.js';
+import { keepSourceText, sourcesPath, SOURCES_DIR } from '../../src/brain/source-text.js';
+import { sourceTextStamp } from '../../src/brain/sync-deletions.js';
 import { ensurePagesInIndex, deriveDescription, cellSafe } from '../../src/brain/wiki-index.js';
 
 // Hard caps — defense against runaway LLM output. Generous enough to never
@@ -382,7 +384,100 @@ function dedupeBroken(brokenList) {
   return [...seen.values()];
 }
 
+/**
+ * Which calls come from the app: the argument object that compileForApp made → { day }. A map only this file can reach, so
+ * nothing an agent sends and nothing more handed to the handler opens the app's way. Not a function that both call: suites
+ * count the tools that write by the read-only check INSIDE each handler, and it stays there.
+ */
+const FROM_APP = new WeakMap();
+
+/**
+ * The app's own way into this tool (v4.25.0), for what Claude or ChatGPT saved on the person's server days ago
+ * (cloud-make.js). In no list of tools: an agent could set any day with it and write over its own "Already saved".
+ * → what the tool answers, and with `ok: true` also, from the knowledge folder on:
+ *     written: [{ sent, written }]  the summary first (`sent: null`), then the pages in their order: the path as sent, and
+ *                                   the one it went to. ONLY WHAT writePage WROTE: once the app says "made", the server
+ *                                   deletes its copy, so a page named here that stands nowhere would be lost for good.
+ *                                   Named as the FILE is called, capitals too (namesOnDisk): GitHub is asked for that name.
+ *                                   It says where a page went, not that its lines stand there: of prose most of which the page
+ *                                   has already the rest is left out, with a warning. The caller reads the files itself.
+ *     source                        the file with the source text, or null, also when keeping it failed or the person has
+ *                                   written in that file: his words stay
+ *   `day` (YYYY-MM-DD) is the day of the save. It is part of the summary's name: with today, a stop around midnight would
+ *     make two summaries of one save.
+ *   No `domain`: it throws. The tool takes the default one then, a brain of the person's own.
+ *   `dry_run` in the text is not heard: the person was told that it is saved, and a preview writes nothing.
+ *   IT GOES ON: a summary that is there is no "Already saved", for a first try can have stopped right behind it, with the
+ *     pages still missing. writePage leaves out a list item the page has word for word, and the log is looked into first.
+ * WHAT ONLY THE CALLER CAN KEEP: the day is fixed at the first try and handed in again; and a half-made save is put back
+ * first where it can be (cloud-unsent.js). Written a second time, a code block, a list in a list, and a list item whose
+ * link the app spelled differently the first time ([[concepts/x]] → [[x]]) stand there twice, and a line the person corrected
+ * in between comes back beside his correction. What of the save stands on no page after that
+ * (prose, see `written`) only the caller's own look finds, and it keeps it.
+ */
+export async function compileForApp(args, storage, { day } = {}) {
+  // There and back through Date: only a whole, real day comes out as it went in (30 February would be 2 March).
+  if (typeof day !== 'string' || !(Date.parse(day) >= 0) || new Date(day).toISOString().slice(0, 10) !== day) throw new TypeError('compileForApp: day must be YYYY-MM-DD');
+  if (typeof args?.domain !== 'string' || !args.domain.trim()) throw new TypeError('compileForApp: domain is missing');
+  const own = { ...args, dry_run: false };
+  FROM_APP.set(own, { day });
+  return compileToWikiHandler(own, storage);
+}
+
+/**
+ * The summary of a save from the app. ONE SOURCE TEXT IS KEPT FOR A SUMMARY: of two saves under one name the second would take
+ * the first one's away. So the source is part of the name (an agent that saves once more with a better source sends the same
+ * words), and where the four signs of the hash are still those of another save, whose text lies there, the name gets twelve.
+ * Asked again it finds the same name, for that other text still lies there.
+ */
+async function summaryOfApp(domain, start, corpus, sourceText) {
+  if (!sourceText) return `${start}-${shortHash(corpus)}`;
+  const long = crypto.createHash('sha256').update(`${corpus}\nsource_text\n${sourceText}`).digest('hex');
+  const slug = `${start}-${long.slice(0, 4)}`;
+  let names = [];
+  try { names = await readdir(sourcesPath(domain)); } catch { /* no folder: nothing lies there */ }
+  const others = names.some((f) => f.startsWith(`${slug}.`) && /\.[0-9a-f]{8}\.txt$/.test(f) && f !== `${slug}.${sourceTextStamp(sourceText)}.txt`);
+  return others ? `${start}-${long.slice(0, 12)}` : slug;
+}
+
+const corpusOf = (title, summary, extra) => `${title}\n${summary}\n` + extra.map((p) => `${p.path}\n${p.content}`).join('\n');
+/** The file of the summary compileForApp() will write for these arguments, from the brain's `wiki` on. A guess for whoever wants its old text first: nothing depends on it. */
+export async function summaryFileOf(domain, { title, summary_content: text, additional_pages: pages, source_text: source }, day) {
+  return `summaries/${await summaryOfApp(domain, `${slugify(title)}-${day}`, corpusOf(title, text, Array.isArray(pages) ? pages : []), typeof source === 'string' && source.trim() ? source : null)}.md`;
+}
+
+/** Has the person written in the file that is to hold this text? Its name says what the app put into it. */
+async function isEditedSource(domain, slug, text) {
+  const stamp = sourceTextStamp(text);
+  try { return sourceTextStamp(await readFile(path.join(sourcesPath(domain), `${slug}.${stamp}.txt`))) !== stamp; } catch (err) { if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return false; throw err; }
+}
+
+/**
+ * The paths as the folder has them: `concepts/refund.md` → `concepts/Refund.md`. A Mac and Windows open the one under the name
+ * of the other, git and GitHub do not: named as it was sent, the page would never be found on GitHub, and the server
+ * would keep this save and every later one for ever. A name that is there sign by sign comes first: elsewhere both can be.
+ */
+async function namesOnDisk(domain, paths) {
+  const fold = (name) => name.normalize('NFC').toLowerCase();
+  const seen = new Map();   // each folder is read once: `concepts` can hold thousands
+  const namesIn = async (rel) => {
+    if (!seen.has(rel)) seen.set(rel, await readdir(path.join(path.dirname(wikiPath(domain)), rel)).catch(() => []));
+    return seen.get(rel);
+  };
+  const out = [];
+  for (const p of paths) {
+    let real = '';
+    for (const part of p.split('/')) {
+      const names = await namesIn(real);
+      real = path.posix.join(real, names.includes(part) ? part : names.find((n) => fold(n) === fold(part)) ?? part);
+    }
+    out.push(`${domain}/${real}`);
+  }
+  return out;
+}
+
 export async function compileToWikiHandler(args, storage) {
+  const app = FROM_APP.get(args);   // undefined for every call of an agent
   // ── 1. Validate inputs ─────────────────────────────────────────────────────
   const { title, summary_content, additional_pages } = args || {};
   const dry_run = !!args?.dry_run;
@@ -470,14 +565,15 @@ export async function compileToWikiHandler(args, storage) {
   }
 
   // ── 2. Compute deterministic summary slug (idempotent on re-compile) ──────
-  const today = todayISO();
-  const corpus = `${title}\n${summary_content}\n` + extra.map(p => `${p.path}\n${p.content}`).join('\n');
-  const summarySlug = `${slugify(title)}-${today}-${shortHash(corpus)}`;
+  const today = app ? app.day : todayISO();
+  const corpus = corpusOf(title, summary_content, extra);
+  const start = `${slugify(title)}-${today}`;
+  const summarySlug = app ? await summaryOfApp(domain, start, corpus, sourceText) : `${start}-${shortHash(corpus)}`;
   const summaryPath = `summaries/${summarySlug}.md`;
   const wikiDir = wikiPath(domain);
   const summaryFullPath = path.join(wikiDir, summaryPath);
 
-  if (existsSync(summaryFullPath) && !dry_run) {
+  if (!app && existsSync(summaryFullPath) && !dry_run) {
     return {
       ok: false,
       error: `Already saved to ${summaryPath}. Same content + title + date detected. Either change the title, extend the conversation with new findings, or delete that file in the wiki to start over.`,
@@ -598,7 +694,14 @@ export async function compileToWikiHandler(args, storage) {
   // A write that leaves wording out says so, here as in ingest's report.
   const writeWarnings = [];
   const onWarn = (w) => writeWarnings.push(w);
-  const summaryRecord = await writePage(domain, summaryPath, resolvedSummary, { onWarn, authored: true });
+  // A page (or index.md) that cannot be read now is left as it is. An agent hears which one, and the others are written.
+  // The app's own save is thrown on: it has to wait whole, for with a line "made" the server deletes the last copy.
+  const saidUnread = (what) => (err) => {
+    if (app || !(err instanceof PageUnreadableError)) throw err;
+    onWarn(`${what} (${err.message})`);
+    return null;
+  };
+  const summaryRecord = await writePage(domain, summaryPath, resolvedSummary, { onWarn, authored: true }).catch(saidUnread(`"${summaryPath}" was not saved`));
   if (summaryRecord) {
     writeRecords.push({
       originalPath: summaryPath,
@@ -611,7 +714,7 @@ export async function compileToWikiHandler(args, storage) {
 
   // 4b. Additional pages
   for (const p of resolvedExtra) {
-    const rec = await writePage(domain, p.path, p.content, { onWarn, authored: true });
+    const rec = await writePage(domain, p.path, p.content, { onWarn, authored: true }).catch(saidUnread(`"${p.path}" was not saved: send it again later, under another title`));
     if (rec) {
       writeRecords.push({
         originalPath: p.path,
@@ -641,13 +744,22 @@ export async function compileToWikiHandler(args, storage) {
   const indexRecord = await ensurePagesInIndex(domain, writeRecords.map(w => ({
     canonPath: w.record.canonPath,
     description: w.summaryHint ? cellSafe(w.summaryHint) : null,
-  })));
+  }))).catch(saidUnread('The pages are saved, but not in index.md yet: Wiki health can add them'));
+  const pagesWritten = writeRecords.map((w, i) => ({ sent: i ? w.originalPath : null, page: `wiki/${w.record.canonPath}` }));   // before index.md joins them
   if (indexRecord) writeRecords.push({ originalPath: 'index.md', record: indexRecord });
+
+  let kept = null;   // the source text, below
+  const appAnswer = async () => {
+    const names = await namesOnDisk(domain, [...pagesWritten.map((w) => w.page), ...(kept ? [`${SOURCES_DIR}/${kept.name}`] : [])]);
+    return { written: pagesWritten.map((w, i) => ({ sent: w.sent, written: names[i] })), source: kept ? names.at(-1) : null };
+  };
 
   // 4e. Append to log
   const pageList = canonicalPaths.map(p => `  - ${p}`).join('\n');
   const logEntry = `## [${today}] mcp:compile_to_wiki | ${title}\nPages created or updated:\n${pageList}\n`;
-  try { await appendLog(domain, logEntry); } catch (err) { console.error('[compile_to_wiki] appendLog failed:', err.message); }
+  // The app may ask again. The entry is known by its summary's path: the same title on the same day can be another save.
+  const isLogged = async () => (await readFile(path.join(wikiDir, 'log.md'), 'utf8').catch(() => '')).split(/\r?\n/).includes(`  - ${summaryRecord.canonPath}`);
+  try { if (!app || !(await isLogged())) await appendLog(domain, logEntry); } catch (err) { console.error('[compile_to_wiki] appendLog failed:', err.message); }
 
   // 4f. Audit log (machine-private, gitignored). Includes link stats so the
   //     user can later trace which compiles introduced broken links.
@@ -690,8 +802,10 @@ export async function compileToWikiHandler(args, storage) {
 
   // The text itself is kept beside the summary, as an added file's is (source-text.js).
   if (sourceText) {
-    try { await keepSourceText(domain, { summaryPath: summaryRecord.canonPath, text: sourceText }); }
-    catch (err) { writeWarnings.push(`The source text was not kept: ${String((err && err.message) || err).slice(0, 200)}. The pages were saved.`); }
+    try {
+      if (app && await isEditedSource(domain, path.posix.basename(summaryRecord.canonPath, '.md'), sourceText)) throw new Error('somebody wrote in its file, and that stays as it is');
+      kept = await keepSourceText(domain, { summaryPath: summaryRecord.canonPath, text: sourceText });
+    } catch (err) { writeWarnings.push(`The source text was not kept: ${String((err && err.message) || err).slice(0, 200)}. The pages were saved.`); }
   }
   // Read back off disk: a line the merge left out is not on the page.
   const checked = await sourceCheck(canonicalPaths);
@@ -711,6 +825,7 @@ export async function compileToWikiHandler(args, storage) {
       allBroken.length > 0
         ? 'Review `links.broken`. To add the missing pages, call compile_to_wiki again with `additional_pages` covering those slugs.'
         : 'Use get_node or get_summary to read any of the pages back, or scan_wiki_health to check for any issues introduced.',
+    ...(app ? await appAnswer() : {}),
   };
 
   } finally {
