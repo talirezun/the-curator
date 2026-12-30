@@ -37,7 +37,7 @@ const deps = {
   setupFor: () => ({ data: null, error: null }), thisMachine: () => 'computer', prjNowSplit: () => ({ rest: [], needs: [] }),
   prjCantWork: () => [], wsDeleteCardHtml: () => '', escapeHtml: (x) => String(x), prjWaysHtml: () => '', prjKnowNotices: () => [], prjFoot: () => ({}),
   cloudPlanModel: M.cloudPlanModel, tasksStore: { get: () => ({ data: { on: false, eligible: false, agents: [{}] } }) },
-  prjNeeds: () => [], prjSnoozedLineHtml: () => '', classOfNeed: () => '', prjReasonWord: () => '',
+  prjNeeds: () => [], prjSplitPut: (l) => ({ active: l, put: [] }), prjPutNow: [], classOfNeed: () => '', prjReasonWord: () => '',
   prjFirstRail: () => ({ steps: [{ label: 'Save a first handoff', state: 'now', sub: '' }], actions: [], note: railNote }),
   activeKey: () => 'wedding-season\nwedding-season',
   prjLast: () => ({ by: 'Claude Code · this computer · 1 min ago', text: 'Working on prices.', headline: 'First save' }),

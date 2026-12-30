@@ -51,7 +51,7 @@ const LIFT = [
   'focusId', 'switchDomainTab', 'openDomainTab', 'onDomainMenu', 'currentItemsForFocus', 'activeBrowse', 'activeProjects',
   'domainIsEmpty', 'domainDetailNow', 'goesToBrains', 'goesFromBrain', 'loadSharedList', 'openDomainDetail', 'closeDomainDetail',
   'onGoesTo', 'tabLabelFor', 'projectCount',
-  'browseWindow', 'renderBanner', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
+  'browseWindow', 'renderBanner', 'renderLifecycleCard', 'pluralize',
   'readPagesView', 'pagesAsTable', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles', 'sharedBrainOfDomain',
 ];
 const sandboxSrc = `
@@ -101,6 +101,7 @@ const sandboxSrc = `
   function openSharedBrainFlow(kind, o) { calls.sbFlow.push(kind + ':' + (o && o.domain)); }
   function goToTeamBrain(id, o) { calls.nav.push('team:' + (id || '') + (o ? ':' + JSON.stringify(o) : '')); }
   function openLifecycle(mode) { calls.lifecycle.push(mode); }
+  function openDeleteDomain() { calls.lifecycle.push('delete'); }
   // v4.17.0 (owner A8): New project is a door into Setup's New project flow.
   function openSetupAt(t) { calls.nav.push('setup:' + JSON.stringify(t)); }
   function reportAsyncActionFailure(e) { throw e; }

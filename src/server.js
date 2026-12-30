@@ -31,6 +31,7 @@ import glanceRouter from './routes/glance.js';
 import workRouter from './routes/work.js';
 import allProjectsRouter from './routes/all-projects.js';
 import continueRouter from './routes/continue.js';
+import startRouter from './routes/start.js';
 import agentProofRouter from './routes/agent-proof.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
@@ -45,6 +46,7 @@ import setupOverviewRouter from './routes/setup-overview.js';
 import setupConnectRouter from './routes/setup-connect.js';
 import githubAccessRouter from './routes/github-access.js';
 import setupInstructionsAllRouter, { isReadOnlyPlanRequest } from './routes/setup-instructions-all.js';
+import { isTicketRequest } from './routes/press-gate.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
 import { startConstellationJobs } from './brain/constellation-jobs.js';
@@ -254,6 +256,16 @@ app.use((req, res, next) => {
              `from its own interface (http://localhost:${PORT}).`,
     });
   }
+  // The second lock (v4.26.0): a browser that says "this comes from another site" is believed also when it sent no Origin.
+  // Absent, as from curl and scripts: as before. A page at 127.0.0.1 that asks localhost is another site too; the app's own
+  // page and the desktop window only use addresses without a host.
+  const site = req.get('sec-fetch-site');
+  if (site && site !== 'same-origin' && site !== 'none') {
+    return res.status(403).json({
+      error: 'Cross-origin request blocked. The Curator only accepts requests ' +
+             `from its own interface (http://localhost:${PORT}).`,
+    });
+  }
   next();
 });
 
@@ -269,8 +281,8 @@ app.use('/api', (req, res, next) => {
   noteMutatingRequestStart();
   // v4.17.1 (E1): a kept status reading never outlives a write the app makes.
   // (R2) Except Setup's instruction PREVIEW, a POST that writes nothing and runs
-  // at every page load: it dropped every kept reading twice per load.
-  const writes = !isReadOnlyPlanRequest(req.method, req.path);
+  // at every page load: it dropped every kept reading twice per load. Nor the request for a press ticket, one per drawn button.
+  const writes = !isReadOnlyPlanRequest(req.method, req.path) && !isTicketRequest(req.method, req.path);
   if (writes) noteWrite();
   let done = false;
   const end = () => { if (!done) { done = true; noteMutatingRequestEnd(); if (writes) noteWrite(); } };
@@ -302,6 +314,8 @@ app.use('/api/work', workRouter);
 app.use('/api/all-projects', allProjectsRouter);
 // v4.24.0: "Continue…". Its one POST opens another program, so it asks for the app's own Origin AND a ticket only the app's page can read.
 app.use('/api/continue', continueRouter);
+// v4.26.0: the list an agent sent, the person's press on it, Finish and Undo. The one door to start-run.js and start-undo.js.
+app.use('/api/start', startRouter);
 // v4.24.0: did the agent that was just connected read the brain? Read from the usage log; writes nothing.
 app.use('/api/agent-proof', agentProofRouter);
 // Get updates can bring what a Team project needs: when one ends, the app's one
@@ -601,6 +615,8 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     // checked" domains (idle-gated; never in tests unless CURATOR_BG_HEALTH=1,
     // never with CURATOR_NO_BG_HEALTH=1). Its timer is unref'd.
     try { startHealthBackground(); } catch { /* never surfaces */ }
+    // v4.26.0: start lists older than 30 days; else only after a press (a GET writes nothing).
+    import('./brain/start-list.js').then((m) => m.pruneLists()).catch(() => {});
     // v4.17.1 (F4): settings backups the retired installer left beside an agent harness's file, older than 30 days.
     try { startConfigBackupPrune(); } catch { /* never surfaces */ }
     // v4.17.1 (E1): keep Sync status readings (single flight, invalidated by

@@ -16,6 +16,8 @@ import path from 'node:path';
 import { makeWorld, counter } from './test-helpers/orchestration-world.mjs';
 const { ok, section, done } = counter();
 const { WS, DOMAINS, makeDomain } = await makeWorld('handoff-header'); makeDomain('work'); let n = 0;
+// Started on the phone: only there is a save without a task a handoff (elsewhere it is an idea, which no reader for an agent gets).
+writeFileSync(path.join(DOMAINS, 'work', 'CLAUDE.md'), '---\ncloud_brain: a1b2c3d4\n---\n# work\n');
 const PLACE = 'cloud-abc123-web', at = (m) => new Date(Date.parse('2026-12-01T10:00:00Z') + m * 60000).toISOString();
 async function project() {
   const p = `p${++n}`; await WS.createProject('work', p, {}); let k = 0; const dir = (m) => path.join(DOMAINS, 'work', 'state', p, 'claude', m);

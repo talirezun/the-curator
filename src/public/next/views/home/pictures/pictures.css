@@ -87,13 +87,450 @@
   .hm-map-place, .hm-map-node[data-off] { background: var(--surface); }
 }
 
-/* ── v4.12.0: Who is working where (h1/h2, C-4 · C-13) ────────────────── */
-.hm-pc-map {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: var(--space-6);
-  padding: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised);
+/* ── v4.26.0: Who is working where (hw- frame over shared/live-steps.js flowLayer) ── */
+.hw-map {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 436fr) 84px 164px 84px minmax(0, 342fr);
+  gap: 0;
+  align-items: center;
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
 }
-.hm-pc-map.is-alone { grid-template-columns: minmax(0, 1fr); }
-.hm-pc-node { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-6); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface); }
+.hw-map.is-alone { grid-template-columns: minmax(0, 1fr); }
+.hw-map:not(.is-alone):not(:has(.hw-others)) { grid-template-columns: minmax(0, 1fr) 84px 200px; }
+.hw-map:not(.is-alone):not(:has(.hw-others)) .hw-routes { grid-column: 3; }
+.hw-map.is-pointing .kl-lines .kl-line { opacity: .25; }
+.hw-map.is-pointing .kl-lines .kl-line.is-pointed { opacity: 1; stroke: var(--accent-text); }
+
+.hw-left { grid-column: 1; display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.hw-here { position: relative; z-index: 1; }
+.hw-cloud { position: relative; z-index: 1; }
+.hw-cloud .hm-pc-agent { padding: var(--space-3) var(--space-4); }
+
+.hw-inside { display: grid; grid-template-columns: minmax(0, 1fr) 66px; column-gap: 52px; align-items: stretch; min-width: 0; }
+.hw-agents { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.hw-cur { align-self: stretch; cursor: pointer; padding: var(--space-4) var(--space-2); }
+.hw-cur:hover { border-color: var(--accent); }
+.hw-cur:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+
+.hw-routes { grid-column: 3 / 6; display: grid; grid-template-columns: subgrid; row-gap: var(--space-6); align-items: center; min-width: 0; }
+.hw-route { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; min-width: 0; }
+.hw-backup {
+  grid-column: 1;
+  position: relative;
+  z-index: 1;
+  padding: var(--space-5) var(--space-3);
+  gap: var(--space-2);
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  min-width: 0;
+}
+.hw-backup b[role="link"] { cursor: pointer; }
+.hw-backup b[role="link"]:hover { color: var(--accent-text); text-decoration: underline; }
+.hw-backup small { display: block; text-align: center; overflow-wrap: break-word; max-width: 100%; }
+.hw-backup .hm-pc-link-lane { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+/* One-column anchor for lines leaving a backup or team place into the 40 px channel. */
+.hw-map .hw-backup > .hw-port, .hw-here > .hw-port { display: none; position: absolute; left: 16px; top: 100%; width: 1px; height: 1px; pointer-events: none; }
+
+/* ── v4.26.0: "Your backup" card (hwb-*; fixed 164 × 199 px; .hw-team stays on .hw-backup) ── */
+.hw-backup.hwb-card {
+  position: relative;
+  width: 164px;
+  height: 199px;
+  min-height: 199px;
+  max-height: 199px;
+  box-sizing: border-box;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  text-align: center;
+}
+.hw-backup.hwb-card.is-busy {
+  border-color: var(--accent);
+}
+.hw-backup.hwb-card:hover,
+.hw-backup.hwb-card:focus-visible,
+.hw-backup.hwb-card:focus-within {
+  z-index: 20;
+}
+.hw-backup.hwb-card:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+.hwb-head {
+  width: 100%;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+.hwb-cap {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--text-2);
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  padding: 1px 3px;
+}
+.hwb-cap:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.hwb-cap:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+.hwb-info {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.hwb-info:hover,
+.hwb-info:focus-visible {
+  color: var(--text);
+}
+.hwb-info:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+.hwb-info svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+.hwb-sign {
+  --hwb-tone: var(--st-off);
+  width: 44px;
+  height: 44px;
+  margin: var(--space-1) 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--hwb-tone);
+  background: color-mix(in srgb, var(--hwb-tone) 10%, transparent);
+  color: var(--hwb-tone);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hwb-sign.is-ready { --hwb-tone: var(--st-done); }
+.hwb-sign.is-needs-you { --hwb-tone: var(--st-need); }
+.hwb-sign.is-waiting { --hwb-tone: var(--st-wait); }
+.hwb-sign.is-error { --hwb-tone: var(--st-fail); }
+.hwb-sign.is-working { --hwb-tone: var(--st-work); }
+.hwb-sign.is-off { --hwb-tone: var(--st-off); border-style: solid; }
+.hwb-sign.is-unknown { --hwb-tone: var(--st-off); border-style: dashed; }
+.hwb-sign svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+.hwb-num {
+  font-size: calc(var(--text-sm) * 1.25);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.hwb-num.is-mid {
+  font-size: var(--text-sm);
+}
+.hwb-num.is-long {
+  font-size: var(--text-xs);
+  letter-spacing: -0.02em;
+}
+.hwb-state {
+  width: 100%;
+  height: 18px;
+  line-height: 18px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+.hwb-quiet {
+  width: 100%;
+  height: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.hwb-quiet.is-wrap {
+  justify-content: center;
+}
+.hwb-qline {
+  max-width: 100%;
+  height: 15px;
+  line-height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hwb-qline > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hwb-qline.is-wrap {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  height: auto;
+  max-height: 30px;
+  line-height: 15px;
+  white-space: normal;
+  overflow: hidden;
+  text-align: center;
+}
+.hwb-qline.is-error {
+  color: var(--st-fail);
+}
+.hwb-qline.is-needs-you {
+  color: var(--st-need);
+}
+.hwb-qico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: var(--space-2);
+  flex-shrink: 0;
+}
+.hwb-qico svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+.hwb-act {
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hwb-foot {
+  width: 100%;
+  padding-top: var(--space-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.hwb-foot.is-empty {
+  font-size: var(--text-xs);
+  line-height: 15px;
+}
+.hwb-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: var(--text-xs);
+  line-height: 15px;
+  color: var(--accent-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hwb-link:hover {
+  text-decoration: underline;
+}
+.hwb-link:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+  border-radius: var(--radius-sm);
+}
+.hwb-tip {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 220px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  z-index: 20;
+}
+.kl-place.hwb-card > .hwb-tip {
+  position: absolute;
+  z-index: 20;
+}
+.kl-place.hwb-card > .hw-port {
+  position: absolute;
+}
+.hwb-card:not(.is-tip-off):hover > .hwb-tip,
+.hwb-card:not(.is-tip-off):focus-visible > .hwb-tip,
+.hwb-card:not(.is-tip-off):focus-within > .hwb-tip {
+  opacity: 1;
+  visibility: visible;
+}
+
+.hw-others { grid-column: 3; position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.hw-others .hm-pc-node { position: relative; padding: var(--space-5); }
+.hw-others .hm-pc-head, .hw-cloud .hm-pc-head { flex-wrap: nowrap; gap: var(--space-2); }
+.hw-others .hm-pc-head > svg, .hw-cloud .hm-pc-head > svg { flex: none; }
+.hw-others .hm-pc-title, .hw-cloud .hm-pc-title { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.hw-others .hm-pc-asof-wrap, .hw-cloud .hm-pc-asof-wrap { flex: 0 0 auto; max-width: 55%; flex-wrap: nowrap; min-width: 0; }
+.hw-others .hm-pc-asof, .hw-cloud .hm-pc-asof { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Unknown backup/save time is never cut: if it does not fit beside the computer's name, it takes its own line. */
+.hw-others .hm-pc-head.is-asof-unknown, .hw-cloud .hm-pc-head.is-asof-unknown { flex-wrap: wrap; }
+.hw-others .hm-pc-head.is-asof-unknown .hm-pc-title, .hw-cloud .hm-pc-head.is-asof-unknown .hm-pc-title { flex: 1 1 auto; }
+.hw-others .hm-pc-head.is-asof-unknown .hm-pc-asof-wrap, .hw-cloud .hm-pc-head.is-asof-unknown .hm-pc-asof-wrap { flex: 0 1 auto; max-width: 100%; }
+.hw-others .hm-pc-head.is-asof-unknown .hm-pc-asof, .hw-cloud .hm-pc-head.is-asof-unknown .hm-pc-asof { white-space: normal; overflow: visible; text-overflow: clip; }
+.hw-others .hm-pc-agent { padding: var(--space-3) var(--space-4); }
+
+.hw-here .hm-pc-agent { position: relative; align-items: flex-start; padding: var(--space-4); }
+.hw-here .hm-pc-agent:hover,
+.hw-here .hm-pc-agent:focus-visible { z-index: 12; }
+.hw-here .hm-pc-name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.hw-here .hm-pc-orch { margin-left: 0; white-space: nowrap; }
+.hw-l2 { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); white-space: nowrap; min-width: 0; }
+.hw-l2 > .hm-pc-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Call bars leave the rows and appear in a small panel on pointing or keyboard focus (never shifting layout). */
+.hw-here .hm-pc-agent .hw-act {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: var(--space-4);
+  z-index: 20;
+  margin-top: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-overlay);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  gap: var(--space-3);
+  max-width: calc(100% - var(--space-8));
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-2px);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), visibility 0s linear var(--dur-fast);
+}
+.hw-here .hm-pc-agents > .hm-pc-agent:last-child .hw-act {
+  top: auto;
+  bottom: calc(100% + 4px);
+  transform: translateY(2px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hw-here .hm-pc-agent:hover > .hm-pc-text > .hw-act {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), visibility 0s;
+  }
+}
+.hw-here .hm-pc-agent:focus-visible > .hm-pc-text > .hw-act {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), visibility 0s;
+}
+@media (hover: none), (pointer: coarse) {
+  .hw-here .hm-pc-agent .hw-act { display: none; }
+}
+.hw-act > .hm-pc-line { white-space: nowrap; line-height: 1.2; color: var(--text-2); }
+.hm-presence .hw-act .kit-viz { margin: 0; flex: none; }
+.hm-presence .hw-act .kit-viz-svg { display: block; width: 120px; height: 20px; }
+
+.hw-o1 { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; white-space: nowrap; }
+.hw-o1 .hm-pc-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hw-o1 .hm-pc-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-others .hm-pc-text > .hm-pc-line, .hw-cloud .hm-pc-text > .hm-pc-line { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The foot takes no height at rest; .hw-say overlays the bottom edge while pointing so nothing shifts. */
+.hw-foot {
+  grid-column: 1 / -1;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-height: 0;
+}
+.hw-foot:has(> :not(.hw-say)) {
+  margin-top: var(--space-6);
+  padding: var(--space-5) var(--space-4) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.hw-say {
+  position: absolute;
+  left: calc(-1 * var(--space-8));
+  right: calc(-1 * var(--space-8));
+  bottom: calc(-1 * var(--space-8));
+  z-index: 6;
+  margin: 0;
+  padding: var(--space-2) var(--space-6);
+  background: var(--surface-overlay);
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  text-align: right;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hw-foot:has(> :not(.hw-say)) .hw-say {
+  inset: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 0;
+  border-radius: 0;
+}
+.hw-say:empty { display: none; }
+
+.hm-pc-node { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-6); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface); }
 .hm-pc-node.is-here { border-color: var(--border-strong); }
 .hm-pc-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); min-width: 0; color: var(--text-2); }
 .hm-pc-title { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
@@ -104,38 +541,31 @@
 .hm-pc-asof-wrap { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .hm-pc-asof-wrap > .hm-pc-asof { margin-left: 0; min-width: 0; text-align: right; }
 .hm-pc-asof-wrap > :last-child { flex: none; }
-.hm-pc-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.hm-pc-agents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .hm-pc-agent { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface-sunken); }
 .hm-pc-agent[role="link"], .hm-presence [role="link"] { cursor: pointer; }
 .hm-pc-agent[role="link"]:hover { border-color: var(--border-strong); background: var(--surface-hover); }
-.hm-pc-title[role="link"]:hover, .hm-pc-link-node strong[role="link"]:hover, .hm-pc-idle[role="link"]:hover { color: var(--accent-text); text-decoration: underline; }
+.hm-pc-title[role="link"]:hover, .hm-pc-idle[role="link"]:hover { color: var(--accent-text); text-decoration: underline; }
 .hm-presence [role="link"]:focus-visible { outline: none; border-radius: var(--radius-sm); box-shadow: var(--ring-focus); }
 .hm-pc-agent.is-live { border-color: var(--border-strong); }
+/* A quiet agent (no news for 2+ hr on an in-progress task): grey and dashed, never amber. */
+.hm-pc-agent.is-quiet { background: transparent; border-style: dashed; border-color: var(--border); }
+.hm-pc-agent.is-quiet .hm-pc-mono { background: transparent; border: 1px dashed var(--border-strong); color: var(--text-3); }
+.hm-pc-agent.is-quiet .hm-pc-name,
+.hm-pc-agent.is-quiet .hm-pc-line,
+.hm-pc-agent.is-quiet .hm-pc-task,
+.hm-pc-agent.is-quiet .hm-pc-task b,
+.hm-pc-agent.is-quiet .hm-pc-task-t,
+.hm-pc-agent.is-quiet .hm-pc-task-w { color: var(--text-3); }
+.hm-pc-agent.is-quiet .hm-pc-task > svg { color: var(--st-off); }
 .hm-pc-mono { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--surface-inset); color: var(--text-2); font: 600 var(--text-xs)/1 var(--font-mono); }
 .hm-pc-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .hm-pc-name { color: var(--text); font-weight: 600; }
 .hm-pc-line { color: var(--text-3); font-size: var(--text-xs); overflow-wrap: anywhere; }
-.hm-pc-act { display: flex; align-items: flex-end; gap: var(--space-4); margin-top: var(--space-1); }
 .hm-pc-act .kit-viz { margin: 0; }
 .hm-pc-idle, .hm-pc-honest, .hm-pc-empty { margin: 0; color: var(--text-3); font-size: var(--text-xs); }
-/* v4.19.0 (pictures 01, 09): each way to travel beside what travels on it. The routes
-   take the map's last two columns: a route's node, then its computers or people. */
-.hm-pc-routes, .hm-pc-route { display: grid; grid-template-columns: subgrid; gap: var(--space-6); min-width: 0; }
-.hm-pc-routes { grid-column: 2 / 4; align-content: start; }
-.hm-pc-route { grid-column: 1 / -1; }
-.hm-pc-others { grid-column: 2; display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
-.hm-pc-link { display: flex; align-items: flex-start; justify-content: center; }
-.hm-pc-link-node { display: inline-flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); }
-/* While a backup goes its box breathes, as a place on the Backup page does. */
-.hm-pc-link-node.is-busy { border-color: var(--accent); }
-.hm-pc-link-node.is-busy::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent-tint); pointer-events: none; animation: kl-breathe 1.5s var(--ease-in-out) infinite var(--loop); }
-.hm-pc-link-node { width: 100%; max-width: 260px; }
-.hm-pc-link-node > svg { flex: none; }
-.hm-pc-link-node > span { display: flex; flex-direction: column; min-width: 0; }
-.hm-pc-link-node strong { overflow-wrap: anywhere; }
-.hm-pc-door { margin-top: var(--space-3); align-self: flex-start; }
 
-.hm-pc-wait { grid-template-columns: minmax(0, 1fr); min-height: 292px; align-content: start; }
+.hm-pc-wait { grid-template-columns: minmax(0, 1fr); min-height: 280px; align-content: start; }
 
 /* A row's state on the right: ● in use now · ○ open now · used ‹age›. */
 .hm-pc-state { margin-left: auto; flex: none; display: inline-flex; }
@@ -148,18 +578,6 @@
 .hm-pc-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .hm-pc-legend-item > strong { color: var(--text-2); font-weight: 600; }
 .hm-pc-legend-item > svg { flex: none; color: var(--text-2); }
-/* ── v4.18.0: Who is working where, ALIVE (contract §7, §8; pictures 01, 01b, 01c) ──
-   One authored motion: a task travels along the wire between the agents that hand
-   it over — once per REAL event (GET /api/presence `events`), 900 ms, --ease-out,
-   never on a timer. The ONE loop is the breathing ring of a chip in use now (a fact
-   that is true right now). Nothing here changes a box's size: the wires and the token
-   are absolutely placed over the map, so Home's no-layout-shift rule holds. */
-.hm-pc-map { position: relative; isolation: isolate; }
-.hm-pc-node, .hm-pc-link-node { position: relative; z-index: 1; }
-/* The lane between the computers: drawn UNDER the nodes, seen in the gaps. */
-.hm-pc-wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
-.hm-pc-wires path { fill: none; stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 3 4; transition: stroke var(--dur-mid) var(--ease-out); }
-.hm-pc-wires path.is-on { stroke: var(--text-3); stroke-dasharray: none; }
 /* The lane mark in the backup node, and "kept in step · 1 min ago" on the other computer. */
 .hm-pc-link-lane, .hm-pc-instep { display: inline-flex; align-items: center; gap: var(--space-2); }
 .hm-pc-link-lane > svg, .hm-pc-instep > svg { flex: none; color: var(--text-2); }
@@ -171,6 +589,7 @@
   border-radius: 4px; color: var(--text-2); font-size: var(--text-xs); white-space: nowrap; transition: opacity var(--dur-mid) var(--ease-out); }
 .hm-pc-task > svg { flex: none; }
 .hm-pc-task b { font: 600 var(--text-xs)/1 var(--font-mono); color: var(--text); }
+.hm-pc-task .wk-new { margin: 0; flex: none; }
 .hm-pc-task-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hm-pc-task-w { flex: none; color: var(--text-3); }
 .hm-pc-task-w::before { content: "·"; margin-right: var(--space-2); }
@@ -185,33 +604,178 @@
 .hm-pc-task.is-landed { animation: hm-pc-land var(--dur-slower) var(--ease-out) both; }
 @keyframes hm-pc-land { from { opacity: .35; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 @keyframes hm-pc-fade { from { opacity: .4; } to { opacity: 1; } }
-/* In use now: a still ring on the chip's mono tile (v4.19.1: it breathed without end, and drew the whole
-   time Home was open). An OUTLINE, never a box or a transform past the tile: those count as the
-   tile's overflow (scrollWidth 31 > 26), an outline never does. */
+/* In use now: a still ring on the chip's mono tile (outline never adds overflow). */
 .hm-pc-agent.is-live .hm-pc-mono { position: relative; }
 .hm-pc-agent.is-live .hm-pc-mono::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
   outline: 1.5px solid var(--text-3); outline-offset: 3px; opacity: .55; }
-/* The token: a task id travelling along the wire, once per real event. */
-.hm-pc-token { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
-  display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-3);
-  border-radius: 8px; background: var(--accent);
-  color: var(--text-on-accent); font: 600 var(--text-xs)/1.3 var(--font-mono); white-space: nowrap;
-  box-shadow: 0 1px 4px var(--accent-glow); will-change: offset-distance, opacity; opacity: 0;
-  offset-rotate: 0deg; offset-anchor: 50% 50%; }
-/* (Its travel is a Web Animation in views/home/motion.js: the path is that moment's geometry.) */
-.hm-pc-token > svg { flex: none; color: inherit; }
-/* Reduced motion: no token and no travel at all; a line that changes fades in (200 ms). */
 @media (prefers-reduced-motion: reduce) {
-  .hm-pc-link-node.is-busy::after { animation: none; }
-  .hm-pc-token { display: none; animation: none; }
   .hm-pc-task.is-landed, .hm-pc-instep.is-fresh .hm-pc-asof { animation: hm-pc-fade 200ms linear both; }
-  .hm-pc-wires path { transition: none; }
+  .hw-here .hm-pc-agent .hw-act,
+  .hw-here .hm-pc-agent:hover > .hm-pc-text > .hw-act,
+  .hw-here .hm-pc-agent:focus-visible > .hm-pc-text > .hw-act { transition: none; transform: none; }
 }
-/* With task lines the map needs more room per computer: it stacks below 1000 px of column (was 760). */
-/* B2: every map stacks below 1000 px, not only one with task lines: at 900 the door made the middle box 260 px wide and squeezed this computer's card. */
 @container (max-width: 1000px) {
-  .hm-pc-map { grid-template-columns: minmax(0, 1fr); }
-  .hm-pc-map .hm-pc-routes, .hm-pc-map .hm-pc-route { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
-  .hm-pc-map .hm-pc-others { grid-column: auto; }
-  .hm-pc-map .hm-pc-link { justify-content: flex-start; }
+  .hw-map, .hw-map:not(.is-alone):not(:has(.hw-others)) { grid-template-columns: minmax(0, 1fr); align-items: stretch; min-width: 0; }
+  .hw-left { display: contents; }
+  .hw-here { grid-column: 1; order: 0; min-width: 0; }
+  .hw-routes, .hw-map:not(.is-alone):not(:has(.hw-others)) .hw-routes { display: contents; }
+  .hw-route { grid-column: 1; order: 1; display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 56px; margin-top: 56px; align-items: stretch; min-width: 0; }
+  .hw-route:not([data-pc-route=""]) { order: 3; }
+  .hw-backup { grid-column: 1; justify-self: stretch; min-width: 0; }
+  .hw-backup.hwb-card { width: auto; justify-self: stretch; }
+  .hw-map .hw-backup > .hw-port, .hw-here > .hw-port { display: block; }
+  .hw-here > .hw-port { left: -10px; top: 50%; }
+  .hw-others { grid-column: 1; padding-left: 40px; min-width: 0; }
+  .hw-cloud { grid-column: 1; order: 2; margin: var(--space-6) 0 0 40px; min-width: 0; }
+  .hw-foot { grid-column: 1; order: 4; min-width: 0; }
+  .hm-pc-wait { min-height: 292px; }
+}
+@container (max-width: 520px) {
+  .hw-inside { grid-template-columns: minmax(0, 1fr) 64px; column-gap: 28px; }
+  .hw-others .hm-pc-head, .hw-cloud .hm-pc-head { flex-wrap: wrap; }
+  .hw-others .hm-pc-title, .hw-cloud .hm-pc-title { flex: 1 1 60%; }
+  .hw-others .hm-pc-asof-wrap, .hw-cloud .hm-pc-asof-wrap { flex: 0 0 100%; max-width: 100%; margin-left: 0; }
+  .hw-l2 { flex-wrap: wrap; row-gap: var(--space-1); }
+  .hw-l2 > .hm-pc-line { flex: 1 0 100%; }
+  .hw-l2 > .hm-pc-line:empty { display: none; }
+  .hw-l2 > .hm-pc-state { margin-left: 0; }
+  .hw-here .hm-pc-task { flex-wrap: wrap; row-gap: var(--space-1); }
+  .hw-here .hm-pc-task-t { flex: 1 1 0; }
+  .hw-here .hm-pc-task-w { flex: 1 0 100%; }
+  .hw-here .hm-pc-task-w::before { content: none; }
+  .hm-presence .hw-act .kit-viz-svg { width: 96px; }
+}
+
+/* ── v4.26.0: Cloud workers, helpers, computer room dial, plan strip (hc-) ── */
+.hc-helpers { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; flex: none; }
+.hc-mini {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-inset);
+  color: var(--text-2);
+  font: 600 var(--text-2xs)/1 var(--font-mono);
+  flex: none;
+}
+.hc-helpers-more { color: var(--text-3); font: 600 var(--text-2xs)/1 var(--font-mono); white-space: nowrap; flex: none; }
+
+/* Failed helper on this or another computer, shown under its leader's row (wraps, never cut). */
+.hc-failed {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: var(--space-1);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+.hc-failed > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--st-fail);
+}
+.hc-failed-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hc-failed-text b {
+  font: 600 var(--text-xs)/1 var(--font-mono);
+  color: var(--text);
+}
+
+/* Cloud worker & phone/web lines inside "In the cloud" */
+.hc-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-4);
+}
+.hc-item .hm-pc-mono { width: 20px; height: 20px; min-width: 20px; font-size: var(--text-2xs); flex: none; }
+.hc-item .hm-pc-name { flex: 0 1 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-item .hc-task { min-width: 6em; }
+.hc-item .hc-proj { min-width: 5em; }
+.hc-item .hc-task { display: inline-flex; align-items: center; gap: var(--space-2); flex: 0 1 auto; margin: 0; overflow: hidden; }
+.hc-item .hc-task > svg { flex: none; }
+.hc-item .hc-task b { flex: none; white-space: nowrap; }
+.hc-item .hc-task .hm-pc-task-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-item .hc-proj,
+.hc-item .hc-sub { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-item .hc-word { margin-left: auto; white-space: nowrap; flex: none; }
+.hc-item.is-still .hm-pc-mono,
+.hc-item.is-still .hm-pc-name,
+.hc-item.is-still .hc-task,
+.hc-item.is-still .hc-task b,
+.hc-item.is-still .hc-task .hm-pc-task-t,
+.hc-item.is-still .hc-proj,
+.hc-item.is-still .hc-word { color: var(--text-3); }
+.hc-item.is-still .hc-task > svg { color: var(--st-off); }
+.hc-more-line { margin-top: var(--space-1); }
+
+/* Room for heavy work dial (20 × 12 px, never amber) */
+.hc-head-room { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; flex: none; }
+.hc-head-room + .hm-pc-asof { margin-left: var(--space-2); flex: none; }
+.hc-room-word { color: var(--text-2); white-space: nowrap; margin-left: 0; }
+.hc-dial { display: inline-flex; align-items: center; flex: none; line-height: 0; }
+.hw-map .hm-pc-head:has(> .hc-dial) > .hm-pc-title { flex: 0 1 auto; }
+.hc-dial-svg { display: block; overflow: visible; }
+.hc-arc { fill: none; stroke: var(--text-3); stroke-width: 1.8; stroke-linecap: round; }
+.hc-needle { stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; transform-box: view-box; transform-origin: 10px 11px; transition: transform var(--dur-slower) var(--ease-in-out); }
+.hc-dial.is-free .hc-needle { transform: rotate(-58deg); }
+.hc-dial.is-busy .hc-arc { stroke: var(--text-2); fill: var(--text-3); }
+.hc-dial.is-busy .hc-needle { transform: rotate(18deg); stroke: var(--text); }
+.hc-dial.is-full .hc-arc { stroke: var(--text); fill: var(--text-2); }
+.hc-dial.is-full .hc-needle { transform: rotate(58deg); stroke: var(--text); }
+.hc-dial.is-unknown .hc-arc { stroke-dasharray: 2 2.6; }
+
+/* Plans strip in .hw-foot (no press, no warning colour) */
+.hc-plans { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); font-size: var(--text-xs); line-height: 1.3; }
+.hc-plans-head { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.hc-plans-lbl { color: var(--text-2); font-weight: 600; }
+.hc-plans-age { color: var(--text-3); }
+.hc-plan { display: inline-flex; align-items: center; gap: var(--space-2) var(--space-3); white-space: nowrap; }
+.hc-plan-name { color: var(--text); }
+.hc-plan-tag { color: var(--text-2); }
+.hc-plan-fig { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.hc-plan-lbl,
+.hc-plan-unk,
+.hc-plan-asof,
+.hc-plan-more { color: var(--text-3); }
+.hc-plan.is-grey .hc-plan-name,
+.hc-plan.is-grey .hc-plan-tag,
+.hc-plan.is-grey .hc-pct,
+.hc-plan-fig.is-grey .hc-pct { color: var(--text-3); }
+.hc-bat { display: inline-block; vertical-align: middle; flex: none; }
+.hc-bat-out { fill: none; stroke: var(--text-3); stroke-width: 1.3; }
+.hc-bat.is-unknown .hc-bat-out { stroke-dasharray: 2 2; }
+.hc-bat-cap { fill: var(--text-3); }
+.hc-bat.is-unknown .hc-bat-cap { fill: none; }
+.hc-fill { fill: var(--text-2); }
+.hc-bat.is-grey .hc-fill { fill: var(--text-3); }
+.hc-bat-q { fill: var(--text-2); font: 600 var(--text-2xs)/1 var(--font-sans); }
+.hc-pct { color: var(--text-2); }
+.hc-hint { margin-left: auto; color: var(--text-3); white-space: nowrap; }
+.hc-hint strong { color: var(--text); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-needle { transition: none; }
+}
+@container (max-width: 520px) {
+  /* The words of a quiet agent take their own line: its task stays readable. */
+  .hw-others .hm-pc-agent.is-quiet .hm-pc-task { flex-wrap: wrap; }
+  .hw-others .hm-pc-agent.is-quiet .hm-pc-task-t { flex: 1 1 0; min-width: 45%; }
+  .hc-item .hm-pc-name { max-width: calc(100% - 28px); }
+  .hc-plan { flex-wrap: wrap; }
+  .hc-item { flex-wrap: wrap; row-gap: var(--space-1); }
+  .hc-plans { gap: var(--space-2) var(--space-4); }
+  .hc-hint { margin-left: 0; }
 }

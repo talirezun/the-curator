@@ -67,6 +67,8 @@ import {
 // WP3 must confirm each name against cloud/worker and bump `version` with every
 // change of cloud/dist/worker.mjs: Setup shows "Update available" when the
 // deployed version differs.
+// Not for a change that no server can show: v4.26.0 added two names to the list of tools that are left out of it
+// (NEVER_IN_CLOUD), which the build asks and the running server never reads. The version stays 6, nobody has to press Update.
 export const WORKER_CONTRACT = Object.freeze({
   version: '6', // 6 (v4.25.0): it keeps saves (the three /admin/saves paths); 5 (v4.22.0): strangers cannot use up KV's writes, no 15-minute lock, the copy's age in words, figures looked up (tools.js); 3: index format 3 (CPUFIX; a version-2 server refuses it with "press Update"); 4: Claude & ChatGPT words, as-of line in search/fetch (W15)
   bundle: ['cloud', 'dist', 'worker.mjs'],
@@ -161,7 +163,7 @@ export const CF_WORDS = Object.freeze({
   'remove-partial': ['Some parts could not be removed yet.', 'Press “Remove” again: what is already gone is skipped.'],
   'remove-branch-left': ['Your server is deleted, but the hidden index branch on GitHub is not deleted yet.', 'Press “Remove the rest” when this computer is online and no Backup is running. No Cloudflare token is needed.'],
   'saves-no-key': ['This computer cannot see whether saves are waiting on your server: it has no key that the server accepts.', 'Do this on the computer that shows the pairing codes, or press “Update” here first: that gives this computer the key.'],
-  'saves-older': ['Your server is from an earlier version and cannot keep saves yet.', 'Press “Update” first.'],
+  'saves-older': ['Your server is from an earlier version and cannot keep saves yet.', 'Press “Update my server” first.'],
   'saves-names': ['Your server does not know the names of your brains yet.', 'Press Back up now, then switch it on.'],
   'saves-silent': ['Your server did not answer, so nobody can say how many saves are waiting there.', 'Check this computer’s internet connection and try again.'],
   'store-asleep': ['Your server has used up today’s free limit.', 'Nothing is lost. Try again after it wakes up.'],
@@ -797,7 +799,7 @@ const isWhole = (n) => Number.isSafeInteger(n) && n >= 0;
 
 /** Does another computer have the codes now? The ONE rule for Home (hearServer) and Back up now (cloud-backup.js): the server refuses the key that is here. Not right after an Update: the server before it may still answer, and refuses the new key. */
 const isSwitching = (s, status) => sentJustNow(s) && ((status === 404 && !!s.recording) || ([401, 403].includes(status) && !!readAdminSecret(s.worker)?.fresh));
-export const hasNoKeyHere = (s, status) => (status === 401 || status === 403) && !isSwitching(s, status);
+export const hasNoKeyHere = (s, status, body) => (status === 401 || (status === 403 && body !== null)) && !isSwitching(s, status);
 
 /**
  * A question whose answer may be shown. → { ok, body, recording } | refusal. What is not known is said as not known, never as
@@ -810,8 +812,8 @@ async function hearServer(s, action, json) {
   if (recording) try { noteCloudRecording(recording, { waits: b.saves > 0 }); } catch { /* the next answer notes it */ }
   // Just sent: the server before it may still answer. It knows neither the key nor the saves the new one has (only one that recorded can have any).
   if (isSwitching(s, status)) return refusal('switching');
-  if (hasNoKeyHere(s, status)) { keepSavesCount(null); return refusal('saves-no-key'); }   // another computer has the codes now: the number is no longer ours to say
-  if (status === 404) return refusal('saves-older');
+  if (hasNoKeyHere(s, status, body)) { keepSavesCount(null); return refusal('saves-no-key'); }   // another computer has the codes now: the number is no longer ours to say
+  if (status === 404) return refusal('saves-older', sentJustNow(s) ? { words: CF_WORDS.switching[0], fix: CF_WORDS.switching[1] } : {});
   if (b.error === 'names-unknown') return refusal('saves-names');
   if (b.error === 'store-asleep') return refusal('store-asleep', { wakesAt: new Date((Math.floor(Date.now() / 864e5) + 1) * 864e5).toISOString() });
   if (!ok || b.ok !== true || !recording || (action === 'savesCount' && !isWhole(b.saves))) return refusal('saves-silent', { waiting: savesCountKept(s.worker)?.waiting ?? null });
@@ -900,7 +902,7 @@ async function adminHere(action, json, method) {
   if (!mine) return refusal('no-admin');
   const r = await admin(s, mine.secret, action, json, method);
   // A key just sent, refused by the server that still answers: Cloudflare is switching over, no other computer took it.
-  if (r.status === 401 || r.status === 403) return refusal(mine.fresh && sentJustNow(s) ? 'switching' : 'admin-refused');
+  if (r.status === 401 || (r.status === 403 && r.body !== null)) return refusal(mine.fresh && sentJustNow(s) ? 'switching' : 'admin-refused');
   if (!r.ok) return refusal('admin-failed');
   const asked = action === 'status' ? r.body : null;
   const githubRefused = mine.fresh ? (await keyAccepted(s, mine, asked)).refused : !!asked && await tokenRefused(s, mine.secret, asked);

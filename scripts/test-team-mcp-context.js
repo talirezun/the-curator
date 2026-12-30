@@ -81,7 +81,8 @@ section('§1 a member\'s agent');
   const idx = await get(ben, B, 'codex', { include: 'index', seen_hashes: a.seen });
   ok(idx.orchestration.spec.unchanged === true && idx.orchestration.your_tasks[0].id === 'T-009' && !('title' in idx.orchestration.your_tasks[0]) && /Tasks are unchanged \(version 1\)/.test(idx.report), 'the cheap check-in answers "unchanged"', idx.orchestration.spec);
   const noScope = await get(ben, B, undefined);
-  ok(!noScope.orchestration.your_tasks && /Pass your own scope/.test(noScope.report), 'no scope: the report asks for it');
+  ok(!noScope.orchestration.your_tasks && /Call again with your scope: it says whether you plan or build, and gives you your tasks\./.test(noScope.report), 'no scope: the report asks for it');
+  ok(noScope.agent_instructions.text.endsWith(`${AI.ORCHESTRATION_PARAGRAPH_NO_SCOPE}\n${AI.TEAM_PARAGRAPH}`), 'no scope in a team project ends with NO_SCOPE + TEAM');
   const text = a.agent_instructions.text;
   ok(text.endsWith(`${AI.ORCHESTRATION_PARAGRAPH_WORKER}\n${AI.TEAM_PARAGRAPH}`), 'the agent instructions end with the worker and the team paragraph');
   const own = await W.on(ben, () => MCP.getProjectContextHandler({ domain: 'work', project: 'work' }, STORAGE));
@@ -175,7 +176,7 @@ section('§4 the orchestrator');
 {
   const r = await get(ana, A, 'claude-code'); const o = r.orchestration;
   ok(o.role === 'orchestrator' && o.orchestrator.here && /^Claude Code · /.test(o.orchestrator.name) && typeof o.spec.text === 'string', 'its own name and its own Spec', o.orchestrator);
-  ok(r.agent_instructions.text.endsWith(`${AI.ORCHESTRATION_PARAGRAPH_ORCHESTRATOR}\n${AI.TEAM_PARAGRAPH}`), 'the orchestrator paragraph, then the team paragraph');
+  ok(r.agent_instructions.text.endsWith(`${AI.ORCHESTRATION_PARAGRAPH_ORCHESTRATOR}\n${AI.ORCHESTRATION_PARAGRAPH_WORKERS}\n${AI.TEAM_PARAGRAPH}`), 'the orchestrator paragraph, the workers paragraph, then the team paragraph');
   ok(o.people.find((p) => p.person === 300).tasks.some((t) => t.id === 'T-009') && o.people.every((p) => !p.here === (p.as_of !== null)), 'people with their tasks, and as of when', o.people);
   const bad = await plan(ana, A, { base_version: 2, text: tasks('- [ ] T-011 x | status: todo | by: @nobody-x\n') });
   ok(bad.reason === 'unknown-person' && bad.people.includes('@ben-demo') && bad.tasks[0].id === 'T-011', 'unknown-person names who there is', bad);
@@ -237,7 +238,8 @@ section('§7 the short handoff');
   await W.round();
   ok(JSON.stringify(W.hub.branches[`u200/${ben.id}`].files[`${P}tasks/T-001.md`] || '').includes('HANDOFFMARK'), 'and it goes to the team');
   const desc = MCP.saveWorkingStateDefinition;
-  ok(/handoff\?/.test(desc.inputSchema.properties.tasks.description) && Buffer.byteLength(JSON.stringify(desc)) < 3200, `the tool description names it and is ${Buffer.byteLength(JSON.stringify(desc))} bytes`);
+  // v4.26.0 (docs/architecture-workers.md): ceiling raised for this ONE tool from 3200 to 3800 bytes for `workers` and `plans`.
+  ok(/handoff\?/.test(desc.inputSchema.properties.tasks.description) && Buffer.byteLength(JSON.stringify(desc)) < 3800, `the tool description names it and is ${Buffer.byteLength(JSON.stringify(desc))} bytes`);
 }
 
 section('§7b what the one who plans is told about other people\'s tasks');

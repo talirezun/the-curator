@@ -872,10 +872,11 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
     const dom = readFileSync(join(NEXT, 'views/domains.js'), 'utf8');
     // v3.71.1: "Handoffs " lived only in the old PROJECTS_INFO_HTML ⓘ prose,
     // which is an explainer now. v4.20.0 (F62): the project's delete card left
-    // this file for the one ··· menu, so the noun's surviving use here is the
-    // domain delete's list: "(briefs, Handoffs and Save history)".
-    ok(/its project’s page, under What they know at the start\./.test(dom) && /briefs, Handoffs and Save history/.test(dom),
-      'CONTROL: views/domains.js really does carry the new nouns');
+    // this file for the one ··· menu, so the noun's surviving use here was the
+    // domain delete's list; v4.26.0: that list is the one delete card's (shared/delete-card.js).
+    const card = readFileSync(join(NEXT, 'shared/delete-card.js'), 'utf8');
+    ok(/its project’s page, under What they know at the start\./.test(dom) && /'handoff', 'handoffs'/.test(card),
+      'CONTROL: views/domains.js and the delete card really do carry the new nouns');
   }
 }
 

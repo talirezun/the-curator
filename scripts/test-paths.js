@@ -159,6 +159,12 @@ const DGR = (await import(pathToFileURL(path.join(ROOT, 'src/brain/sync.js')).hr
 ok(Array.isArray(DGR) && DGR.includes('.curator-trash/'),
   'DOMAINS_GITIGNORE_RULES carries .curator-trash/ for the pathological domainsPath === user-data-dir install');
 
+// v4.26.0 — the start-list store: resolves under user-data dir, outside domains/, pure resolver.
+eq(paths.getStartDir(), path.join(OLD_ROOT, '.start'),
+  'getStartDir() resolves under the user-data dir');
+ok(path.relative(getDomainsDir(), paths.getStartDir()).startsWith('..'),
+  'getStartDir() is OUTSIDE the domains folder (never backed up, never indexed)');
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2  Install-form detection — against a REALISTICALLY built tree');
 // ═══════════════════════════════════════════════════════════════════════════
@@ -469,7 +475,7 @@ ok(joiners.length === 0,
 const SNAPSHOTTABLE = [
   'getCuratorConfigFile', 'getSyncConfigFile', 'getSyncGitDir',
   'getSharedBrainConfigFile', 'getDefaultDomainsDir', 'getUserDataDir', 'userDataPath',
-  'getMcpUsageLogPath', 'getTrashDir',
+  'getMcpUsageLogPath', 'getTrashDir', 'getStartDir',
 ];
 const snapshots = [];
 for (const f of serverFiles) {

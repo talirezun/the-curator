@@ -405,19 +405,20 @@ Every call an agent makes to The Curator is noted on this computer: the tool's n
 
 ### Trash
 
-Deleting a domain, a project or an agent's handoffs moves them to The Curator's trash. The tab shows how many things are in it, newest first: what each is, when it was deleted, what it held and how big it is. The end of the tab's ⓘ (**Folder paths**) says the trash folder and each item's origin.
+Deleting a domain, a project, an agent's handoffs or a conversation in Ask moves them to The Curator's trash. The tab shows how many things are in it, newest first: what each is, when it was deleted, what it held and how big it is. The end of the tab's ⓘ (**Folder paths**) says the trash folder and each item's origin.
+
+From v4.26.0 everything that goes to the Trash asks with **one card**: a short question, what goes to the Trash and what stays, **Keep it** and a red **Delete**. Nothing is typed. One line afterwards has **Undo**. Only **Delete forever**, here, asks you to type a name (or `delete` for a conversation, or `idea` for a phone idea).
 
 Nothing empties the trash by itself. **Not everything you delete comes here:**
 
 | What you removed | How to get it back |
 |---|---|
-| A domain, a project, handoffs | **Restore**, here, on the computer where you deleted it |
+| A domain, a project, handoffs, a conversation in Ask | **Restore**, here, on the computer where you deleted it |
 | A page that Health merged away | **Health › Recent changes › Undo**, for 30 days, on that computer |
 | A change that Setup made to an agent harness | **Undo** in Setup, for 30 days, on that computer |
-| A conversation in Ask | Not in the app |
 | A brief you replaced by saving a new one | Not in the app |
 
-For the last two, if a backup ran before, the old version is still in the history of your GitHub repository ([how to look back](sync.md#what-if-you-forget-to-back-up)).
+For the last one, if a backup ran before, the old version is still in the history of your GitHub repository ([how to look back](sync.md#what-if-you-forget-to-back-up)).
 
 **Restore** puts it back where it was. It never overwrites:
 
@@ -430,7 +431,7 @@ For the last two, if a backup ran before, the old version is still in the histor
 
 While something is being written to that domain, wait. **The trash is on this computer only**; Backup never sees it. What you restore is in your knowledge folder again, so the next backup carries it.
 
-**Delete forever**, the bin on a row, is the one thing in The Curator that erases data for good. It says how much goes, and you type the name to confirm. There is no button that empties the whole trash.
+**Delete forever**, the bin on a row, is the one thing in The Curator that erases data for good. It says how much goes, and you type the name to confirm. There is no button that empties the whole trash. A private conversation you deleted lies in the Trash of this computer until you do this; a version that a backup already sent also stays in the history of your GitHub repository.
 
 **Restoring by hand.** The trash is a hidden folder, `.curator-trash`, in your Curator data folder; **Folder paths** (the end of the tab's ⓘ) shows its path. (In Finder, **⇧⌘.** shows hidden folders.)
 
@@ -439,6 +440,7 @@ While something is being written to that domain, wait. **The trash is on this co
 | `domains/<folder name>--<time>/` | your knowledge folder | the folder name |
 | `projects/<domain>--<project>--<time>/` | `domains/<domain>/state/` | the project name |
 | `scopes/<domain>--<project>--<name>--<time>/` (handoffs) | `domains/<domain>/state/<project>/`, or `domains/<domain>/state/` for the domain's own project | the name they were saved under |
+| `conversations/<domain>--<uuid>--<time>/<uuid>.json` | `domains/<domain>/conversations/` | `<uuid>.json` |
 
 A small `<entry>.origin.json` beside it says where it came from; you can delete that file afterwards.
 

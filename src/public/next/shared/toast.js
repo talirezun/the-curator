@@ -49,6 +49,8 @@
 // Text is set with `textContent`, never innerHTML: a toast can quote a path, a
 // project name or a server message, and none of them may become markup.
 
+import { icon } from './icons.js';
+
 export const TOAST_MS = 30000;
 export const TOAST_RESUME_FLOOR_MS = 4000;
 export const TOAST_MAX_VISIBLE = 3;
@@ -83,6 +85,7 @@ export function createToaster(env) {
   }
 
   function arm(rec, ms) {
+    if (rec.sticky) return;
     disarm(rec);
     rec.deadline = now() + ms;
     rec.timer = setT(() => { rec.timer = null; dismiss(rec.key); }, ms);
@@ -149,7 +152,10 @@ export function createToaster(env) {
    * dismissed or fading message back.
    *
    * @param {{key?: string, tone?: 'success'|'neutral'|'attention',
-   *          title: string, lines?: string[], durationMs?: number}} o
+   *          title: string, lines?: string[], durationMs?: number,
+   *          sticky?: boolean, icon?: string, action?: {html: string, onPress: Function}}} o
+   *   v4.26.0 — `action.html`: one button of the kit (shared/button.js), made by the caller, never from data. `sticky`: no clock. What a delete did, with its Undo, is not a message that may vanish (above):
+   *   it stays until it is closed, used, or replaced by the next one of its key.
    * @returns {string|null} the key, or null when there was nothing to show
    */
   function show(o) {
@@ -169,6 +175,7 @@ export function createToaster(env) {
     const el = doc.createElement('div');
     el.className = 'cur-toast cur-toast-' + tone;
     el.setAttribute('data-toast-key', key);
+    if (o.icon) { const i = doc.createElement('span'); i.className = 'cur-toast-icon'; i.innerHTML = icon(o.icon, { size: 18 }); el.appendChild(i); }
     const body = doc.createElement('div');
     body.className = 'cur-toast-body';
     const t = doc.createElement('div');
@@ -187,9 +194,17 @@ export function createToaster(env) {
     x.setAttribute('aria-label', 'Dismiss: ' + title);
     x.textContent = '×';
     el.appendChild(body);
+    if (o.action && typeof o.action.onPress === 'function') {
+      const b = doc.createElement('span');
+      b.className = 'cur-toast-act';
+      b.innerHTML = o.action.html;
+      b.addEventListener('click', () => o.action.onPress());
+      el.className += ' has-act';
+      el.appendChild(b);
+    }
     el.appendChild(x);
 
-    const rec = { key, el, duration, timer: null, deadline: 0, remaining: null,
+    const rec = { key, el, duration, sticky: o.sticky === true, timer: null, deadline: 0, remaining: null,
       hovered: false, focused: false };
     x.addEventListener('click', () => dismiss(key));
     el.addEventListener('mouseenter', () => { rec.hovered = true; pause(rec); });

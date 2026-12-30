@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.25.0` | "The cloud records": Claude and ChatGPT on the phone and the web can save notes, plans, pages and new brains on your own server, and Back up now brings them home. |
 | `v4.24.1` | "Every map, every handoff": the Map is one press from every brain, every handoff is kept in full and read day by day, the menu bar dot lights only for what waits for you, and an agent can be marked Not used in this project. |
 | `v4.24.0` | "Ready for everybody": Pro has its live pictures back (Home, All projects, three tabs of a project), one short list of models with one price, Continue… hands the words to another agent, the first ten minutes for a new brain, a kept Cloudflare token, and signing prepared but off. |
 | `v4.23.0` | "Simple": two levels (Pro off: your knowledge and the next thing to do; Pro on: the work of all agents over time), one version of every other page, a project on one page, Backup on one page, Every save as rows, Update of the phone server waits for Cloudflare, and picks move on from a vanished OpenRouter model. |

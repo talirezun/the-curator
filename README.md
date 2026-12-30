@@ -57,7 +57,7 @@ Later updates arrive inside the app, without these warnings.
 
 ## See your agents at work
 
-Turn on **Pro** and the same app draws it: who is working where, what got saved this week, and how your knowledge moves.
+Turn on **Pro** and the same app draws it: who is working where, on your computers and in the cloud, what got saved this week, and how your knowledge moves. What an agent in the cloud does, and what is left of each plan, show once your agents report it.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-pro-home-dark.png"><img src="docs/images/curator-pro-home.png" alt="Pro's Home: the computers and agents at work, the week of handoffs, and how your knowledge moves" width="860"></picture></p>
 
@@ -77,6 +77,8 @@ flowchart LR
     G -->|"reads; saves if on"| PH["Claude & ChatGPT<br/>on your phone"]
 ```
 
+With two computers, **Keep your computers in step** brings your agents' handoffs to the other one in about 2 minutes ([how](docs/user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180)).
+
 **On your phone or the web:** when you switch saving on, Claude and ChatGPT can save notes, plans, pages and new brains on your own server, and **Back up now** on your computer brings them home.
 
 **Why files, and why a wiki?** A search looks through your documents again for every question. The Curator reads each source once and keeps what it learned, so the next source has something to build on. The files open in any editor, and in Obsidian as a graph. If you stop using The Curator, you keep everything.
@@ -91,6 +93,7 @@ flowchart LR
 | repair links and double pages | [Wiki health](docs/user-guide-reference.md#17-wiki-health) |
 | use my brain on my phone | [Claude & ChatGPT, step by step](docs/user-guide-phone.md) |
 | **Agents** | |
+| start a new project by talking to your agent | [Just talk](docs/user-guide.md#5j-just-talk-start-a-new-project-by-saying-it) |
 | give one agent one job | [One job for one agent](docs/guide/agents-together.md) |
 | go on when one agent reaches its limit | [Continue…](docs/multi-harness-guide.md#continue-pick-up-where-an-agent-stopped) |
 | let one agent plan and others build | [Let one agent plan](docs/multi-harness-guide.md#let-one-agent-plan-orchestrate) |
@@ -99,7 +102,7 @@ flowchart LR
 | build one wiki together | [Shared Brain guide](docs/shared-brain-user-guide.md) · [for the admin](docs/shared-brain-admin.md) |
 | work on one project with others | [Team projects](docs/multi-harness-guide.md#situation-3-several-people-a-team-project) |
 | **Everyday** | |
-| see what is new, and where things are now | [What is new in v4.25.0](docs/user-guide.md#5i-step-by-step-what-is-new-in-v4250) · [in v4.24.1](docs/user-guide.md#5h-step-by-step-what-is-new-in-v4241) |
+| see what is new, and where things are now | [What is new in v4.26.0](docs/user-guide-whats-new.md#5k-step-by-step-what-is-new-in-v4260) · [in v4.25.0](docs/user-guide.md#5i-step-by-step-what-is-new-in-v4250) |
 | back up, or add a second computer | [Backup](docs/sync.md) · [several computers](docs/multi-harness-guide.md#situation-2-one-person-two-or-three-computers) |
 | know what it costs | [Cost and keys](docs/user-guide.md#19-api-keys-cost--free-tier) |
 | choose which AI model is used | [Choosing your AI model](docs/user-guide-reference.md#16b-choosing-your-ai-model) |
@@ -121,7 +124,7 @@ flowchart LR
 
 ## What it does not do
 
-- **It cannot make an agent save its work.** If one forgets, the previous handoff stays: old, never damaged. In our test Claude Code saved in **0 of 4** headless runs with the skill alone, and 3 of 4 with the short section **Copy agent instructions** gives (Setup also writes it) ([the measurement](docs/working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
+- **It cannot make an agent save its work.** If one forgets, the previous handoff stays: old, never damaged. In our first test Claude Code saved in **0 of 4** headless runs with the skill alone, and 3 of 4 with the short section **Copy agent instructions** gives (Setup also writes it); in a later test it was 1 of 4 and 0 of 4, and 4 of 4 with hooks ([the measurement](docs/working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
 - **It cannot start an agent in another app.** You open it and say what to do.
 - **It finds words and figures, not every meaning.** Check a number that matters: its source is one press away.
 - **Team projects** are not yet tested by two real people working together.

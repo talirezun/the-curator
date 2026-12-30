@@ -915,7 +915,7 @@ section('§10  A WARNING IS NEVER BEHIND THE MARK');
     /domains\.page-mirror/.test(read('views/domain/page.js')) && /const MIRROR_WARNING = /.test(d));
   ok('the DATA-LOSS half is the warning half',
     /const MIRROR_WARNING = '[^']*overwritten on the next Get updates/.test(d));
-  ok('...and it renders as a kit notice, in the body, in both modes',
+  ok('...and it renders in the body, in both modes (v4.26.0: a caution, so the amber card stays, never the quiet line)',
     /notice\(\{ tone: 'attention', title: '[^']+', line: MIRROR_WARNING \}\)/.test(d));
   ok('...and is NOT what the header hides',
     !/explainer[A-Za-z]*\([^)]*MIRROR_WARNING/.test(d) && !/info: MIRROR_WARNING/.test(d));

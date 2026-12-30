@@ -102,11 +102,29 @@ export function cardLine(t, p) {
   return arr(t.extras).length ? { text: t.extras[0].charAt(0).toUpperCase() + t.extras[0].slice(1), tone: '' } : { text: '', tone: '' };
 }
 
+const MERGE_SKEW_MS = 5 * 60 * 1000;
+function validAt(v, now = Date.now()) {
+  const s = str(v);
+  if (!s || s.length > 40) return '';
+  const ms = Date.parse(s);
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  if (Number.isFinite(now) && ms > now + MERGE_SKEW_MS) return '';
+  return s;
+}
+
 /** When a finished task was merged, as far as anybody knows: GitHub's time, else when the plan first said it. → { at, from } */
-export function mergedWhen(t, since) {
-  if (t.github && str(t.github.mergedAt)) return { at: t.github.mergedAt, from: 'github' };
-  if (t.state === 'done' && str(t.since)) return { at: t.since, from: 'report' };
-  const s = since && typeof since.get === 'function' ? since.get(t.id) : null;
+export function mergedWhen(t, since, now = Date.now()) {
+  const gh = t && t.github ? validAt(t.github.mergedAt, now) : '';
+  if (gh) return { at: gh, from: 'github' };
+  if (t && t.state === 'done') {
+    const d = validAt(t.since, now);
+    if (d) return { at: d, from: 'report' };
+  }
+  if (t && t.state === 'merged') {
+    const m = validAt(t.since, now);
+    if (m) return { at: m, from: t.source === 'github' ? 'github' : 'plan' };
+  }
+  const s = since && typeof since.get === 'function' ? validAt(since.get(t && t.id), now) : '';
   return s ? { at: s, from: 'plan' } : { at: null, from: '' };
 }
 
@@ -200,7 +218,7 @@ export function filterWord(p) {
 }
 
 const firstly = (p) => (a, b) => Number(p.needIds.has(b.id)) - Number(p.needIds.has(a.id)) || Number(b.state === 'blocked') - Number(a.state === 'blocked') || Number(!!b.offeredTo) - Number(!!a.offeredTo);
-const byMerge = (p, list) => list.map((t, i) => ({ t, i, at: Date.parse(mergedWhen(t, p.since).at || '') || 0 })).sort((a, b) => b.at - a.at || b.i - a.i).map((x) => x.t);
+const byMerge = (p, list) => list.map((t, i) => ({ t, i, at: Date.parse(mergedWhen(t, p.since, p.now).at || '') || 0 })).sort((a, b) => b.at - a.at || b.i - a.i).map((x) => x.t);
 
 // ═══ THE MARKUP ════════════════════════════════════════════════════════════
 
@@ -236,7 +254,7 @@ export function cardHtml(t, p, i = 0, full = false) {
 /** One finished task as a line: number, title, who (or its pull request), when. */
 function lineHtml(t, p, o = {}) {
   const r = p.rows.find((x) => x.id === t.row);
-  const w = mergedWhen(t, p.since);
+  const w = mergedWhen(t, p.since, p.now);
   const merged = isFinished(t);
   const when = !merged ? ageOf(t, p) : !w.at ? (o.day ? '' : 'time not kept') : o.day ? clockOf(w.at) : shortAt(w.at, p.now);
   const who = o.person === false ? (t.pr && str(t.pr.label) ? '<span class="pn-f-pr">' + esc(t.pr.label) + '</span>' : '') : r ? faceHtml(r) + '<span>' + esc(r.name) + '</span>' : '<span>Nobody yet</span>';
@@ -329,7 +347,7 @@ function stateList(p) {
   const into = (key, head, sub, t) => { let g = groups.find((x) => x.key === key); if (!g) groups.push(g = { key, head, sub, list: [] }); g.list.push(t); };
   for (const t of list) {
     if (col !== 'merged') { const r = p.rows.find((x) => x.id === t.row) || NOBODY; into(r.id, r.name, '', t); continue; }
-    const at = mergedWhen(t, p.since).at;
+    const at = mergedWhen(t, p.since, p.now).at;
     if (at) into(String(dayStartOf(at)), dayHead(at, p.now), '', t);
     else into('before', p.keptFrom ? 'Before ' + dayOf(p.keptFrom, p.now) : 'Time not known', p.keptFrom ? 'the time of a merge is kept since then' : 'the app has kept it since v4.20.0', t);
   }
@@ -385,6 +403,16 @@ function deskLine(t, p) {
   return r ? r.text + (r.kind === 'asked' ? ' it. Nothing for you yet.' : '.') : 'Waits for its merge.';
 }
 
+/** One box of "Who builds what", here and on a start list (views/start/page.js): who, a grey word, a mark, what it does. `tile`, `mark` and `inner` are trusted markup. */
+export function boxHtml(o) {
+  return '<li class="lv-b" data-k="' + esc(o.k) + '"' + (o.open ? ' data-pn-open="' + esc(o.open) + '"' : '') + '>' + o.tile
+    + '<span class="lv-b-n"><strong>' + esc(o.name) + '</strong>' + esc(o.sub) + '</span>' + (o.mark || '') + (o.inner || '') + '</li>';
+}
+/** The goal, the lines (tasks-wire.js drawFlow) and the boxes: the one picture of who builds what. Trusted markup. */
+export function flowHtml(card, who) {
+  return '<div class="kit-ho-main">' + card + '<span class="lv-flow" aria-hidden="true"><svg data-pn-flow data-morph-owned focusable="false"></svg></span><div class="lv-who">' + who + '</div></div>';
+}
+
 /** One builder's box. A press anywhere on it is the press on its task in the goal's progress (`data-pn-open`, tasks-wire.js), so a task stays ONE control. */
 function builderHtml(b, p, finished) {
   const { a } = b;
@@ -401,10 +429,8 @@ function builderHtml(b, p, finished) {
   const mk = idle ? marker('off', { word: 'No task' }) : finished ? marker('ready', { word: finishedWord(p).toLowerCase(), count: b.won.length, countFirst: true }) : cant ? marker('error', { word: 'Can’t work' })
     : asks ? marker('needs-you', { word: 'Asks you' }) : t ? marker(t.mark.kind, { word: t.mark.word }) : marker('off', { word: p.tasks.length ? 'No task' : 'Ready to start' });
   const line = t && !finished ? deskLine(t, p) : '';
-  return '<li class="lv-b" data-k="' + k + '"' + (t && !finished ? ' data-pn-open="' + esc(t.id) + '"' : '') + '>' + monoTile(b.mono)
-    + '<span class="lv-b-n"><strong>' + esc(b.name) + '</strong>' + esc(where) + '</span>' + mk
-    + (t && !finished ? '<p class="lv-t">' + esc(t.title) + '</p>' + (line ? '<p class="lv-then">' + codeWords(line) + '</p>' : '') : '')
-    + (finished ? '' : b.also.map((x) => '<p class="lv-then">also ' + esc(x.title) + '</p>').join('') + (b.next ? '<p class="lv-then">' + (t ? 'then ' : 'next ') + esc(b.next.title) + '</p>' : '')) + '</li>';
+  return boxHtml({ k, open: t && !finished ? t.id : '', tile: monoTile(b.mono), name: b.name, sub: where, mark: mk, inner: (t && !finished ? '<p class="lv-t">' + esc(t.title) + '</p>' + (line ? '<p class="lv-then">' + codeWords(line) + '</p>' : '') : '')
+    + (finished ? '' : b.also.map((x) => '<p class="lv-then">also ' + esc(x.title) + '</p>').join('') + (b.next ? '<p class="lv-then">' + (t ? 'then ' : 'next ') + esc(b.next.title) + '</p>' : '')) });
 }
 
 /** The text that starts a plan, or the next one: the person finishes its last sentence. */
@@ -439,7 +465,7 @@ function oneHtml(p) {
   const live = p.tasks.filter((t) => t.state !== 'canceled');
   const done = live.filter(isFinished).length;
   const finished = live.length > 0 && done === live.length;
-  const last = finished ? live.map((t) => Date.parse(mergedWhen(t, p.since).at || '') || 0).sort((a, b) => b - a)[0] : 0;
+  const last = finished ? live.map((t) => Date.parse(mergedWhen(t, p.since, p.now).at || '') || 0).sort((a, b) => b - a)[0] : 0;
   const start = !past && !p.tasks.length && !str(m.goal);
   const goal = past ? past.goal : plainGoal(m.goal) || 'Not written yet.';
   const by = start ? planner + ' plans' : [past ? planner + '’s plan ' + past.version + ', saved ' + atWords(past.savedAt, p.now) : planner + ' plans',
@@ -451,8 +477,7 @@ function oneHtml(p) {
         : press({ cls: 'lv-goal-t', id: 'prj-goal', attrs: 'data-kit-row-open="goal" aria-haspopup="dialog"', inner: '<span class="visually-hidden">Open the plan: </span>' + codeWords(goal) }))
     + (p.tasks.length ? progressHtml(p) : '') + '</div>';
   const bs = buildersOf(p);
-  return '<div class="kit-ho-main">' + card + '<span class="lv-flow" aria-hidden="true"><svg data-pn-flow data-morph-owned focusable="false"></svg></span><div class="lv-who">'
-    + (bs.length ? '<ul class="lv-bs" aria-label="' + (finished ? 'Who built it' : 'Who builds') + '">' + bs.map((b) => builderHtml(b, p, finished)).join('') + '</ul>' : '<p class="prj-sub">No other agent has saved here yet.</p>') + '</div></div>';
+  return flowHtml(card, bs.length ? '<ul class="lv-bs" aria-label="' + (finished ? 'Who built it' : 'Who builds') + '">' + bs.map((b) => builderHtml(b, p, finished)).join('') + '</ul>' : '<p class="prj-sub">No other agent has saved here yet.</p>');
 }
 
 /** The search field of a large board. */

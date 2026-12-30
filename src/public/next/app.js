@@ -309,6 +309,7 @@ import { initPro, proSwitchHtml, PRO_TOOLTIP } from './shared/pro.js';
 // view. Aborts and Responses pass untouched. net.js imports no app.js: no cycle.
 import { installFetchTranslation, errorDetailHtml } from './shared/net.js';
 import { watchChanges, tellChanged } from './shared/changed.js';
+import { wirePutAway, readPutAway, followBackup, PUT_AWAY } from './shared/put-away.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
@@ -3043,6 +3044,7 @@ function applySyncStatusReading(r) {
   try { applySyncBadge(); } catch { /* rail missing/detached — nothing to show */ }
 }
 onSyncStatus(applySyncStatusReading);
+onSyncStatus((r) => { followBackup(r).catch(() => {}); });
 
 const SYNC_BADGE_CHECKING_HOLD_MS = 150;
 let _syncBadgeReads = 0;
@@ -4351,6 +4353,8 @@ function boot() {
   installFetchTranslation();
   try { watchKnowledgeFolderSwitch(window); } catch (err) { console.error('[next] folder-switch watch failed', err); }
   // v4.22.0: the ONE place that notices a press that changed something (shared/changed.js).
+  // OK and Not now of every warning: one listener, one reading; the page on screen draws itself when it is there.
+  try { wirePutAway(); readPutAway().then((k) => { if (k) document.dispatchEvent(new CustomEvent(PUT_AWAY)); }); } catch (err) { console.error('[next] put away failed', err); }
   try { watchChanges(window); } catch (err) { console.error('[next] change watch failed', err); }
   // v4.2 — Pro mode, FIRST, before anything paints: initPro()'s synchronous
   // prologue sets <html data-pro> from its mirror, so the first frame already

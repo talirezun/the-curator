@@ -454,12 +454,13 @@ section('§m the minors');
   // 8. deleting the open conversation clears a stale "Stopped." notice.
   const st8 = { activeConversationId: 'c1', activeDomain: 'd', thread: [{ role: 'user', content: 'q' }], cancelNotice: { text: 'Stopped.' },
     selectedConvKeys: new Set(), searchQuery: '', domains: [] };
-  let loaded = 0;
-  const del = new Function('state', 'confirmThen', 'fetch', 'isCurrentMount', 'convKey', 'loadConversationList', 'focusOffBody', 'domainLabel',
+  let loaded = 0, done8 = null;
+  const del = new Function('state', 'openDeleteCard', 'askServer', 'conversationCard', 'inTheTrash', 'isCurrentMount', 'convKey', 'loadConversationList', 'selectConversation', 'focusOffBody', 'myMountToken',
     extract(CHAT, 'deleteConversationRow') + '\nreturn deleteConversationRow;')(
-    st8, async (o) => { await o.onConfirm(); }, async () => ({ ok: true }), () => true, (d, i) => d + '/' + i,
-    async () => { loaded++; }, () => {}, (s) => s);
+    st8, (o) => { done8 = o.done({ ok: true, trash: { kind: 'conversations', id: 'x' } }); }, async () => ({ ok: true }), (p) => p, () => {}, () => true, (d, i) => d + '/' + i,
+    async () => { loaded++; }, async () => {}, () => {}, 1);
   await del('c1', 'A chat', 'd', 1);
+  await done8;
   ok(st8.cancelNotice === null && st8.activeConversationId === null && loaded === 1, '★ 8. deleting the open conversation drops its "Stopped." notice (no stale notice in the new empty chat)');
   const bulk = stripJs(extract(CHAT, 'deleteSelectedConversations'));
   ok(/state\.thread = \[\];\s*state\.cancelNotice = null;[^\n]*\s*closedActiveThread = true;/.test(bulk), 'SOURCE 8. …and so does a bulk delete that closes it');

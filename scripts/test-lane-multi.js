@@ -236,6 +236,18 @@ try {
     await W.tick(A9); await W.tick(B9);
     const rn = await W.read(B9, 'curator', 'design', { machine: A9.machine });
     ok(/A9-NEW #1/.test(headOf(rn) || ''), 'a work stream saved again after the deletion is shown (delete + recreate, audit M1a)', headOf(rn));
+    // v4.26.0: an idea from the phone lies on B under a name whose work of A is on B only through the lane. Deleted, it hides nothing.
+    await W.save(A9, 'curator', 'shared-name', 'A9', 1); await W.tick(A9); await W.tick(B9); W.activate(B9);
+    const PHONE = 'cloud-a1b2c3-web', ideaAt = '2026-12-28T17:39:00.000Z', ideaDir = W.path.join(B9.domainsDir, 'curator', 'state', 'shared-name', PHONE);
+    ok(!W.existsSync(W.path.dirname(ideaDir)) && (await W.read(B9, 'curator', 'shared-name', { machine: A9.machine })).current.present, 'A\'s work is on B in the lane only');
+    W.mkdirSync(ideaDir, { recursive: true });
+    W.writeFileSync(W.path.join(ideaDir, 'current.md'), `# Working state — shared-name\n\n> A thought\n\n_Machine: ${PHONE} · Scope: shared-name · Saved: ${ideaAt} · Harness: claude_\n`);
+    W.writeFileSync(W.path.join(ideaDir, 'journal.jsonl'), JSON.stringify({ at: ideaAt, harness: 'claude', headline: 'A thought' }) + '\n');
+    const di = await W.ws.deleteIdea('curator', 'curator', { scope: 'shared-name', machine: PHONE, at: ideaAt });
+    ok(di.ok && !W.existsSync(ideaDir), 'B deletes the idea', di);
+    ok((await W.read(B9, 'curator', 'shared-name', { machine: A9.machine })).current.present, 'A\'s work under that name is still there on B');
+    await W.tick(B9); await W.tick(A9);
+    ok((await W.read(A9, 'curator', 'shared-name', { machine: A9.machine })).current.present, 'and on A, after B\'s records came');
     // Restore from the trash lifts the record.
     await W.save(B9, 'curator', 'notes', 'B9', 1);
     W.activate(B9);

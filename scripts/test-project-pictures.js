@@ -195,5 +195,11 @@ section('§6 what is new comes in softly, once');
   ok(nw.after(page({ ...base, title: 'Else' }), 'other') === 0, 'another project, tab or range is no news');
   nw.reset(); nw.after(page({ ...base, tab: '2 of 4 checking…' }), 'k'); ok(nw.after(page({ ...base, tab: '2 of 4 can continue' }), 'k') === 0, 'a check that ended is no news');
 }
+{
+  const css = readFileSync(new URL(V + 'pictures/pictures.css', import.meta.url), 'utf8');
+  const narrow = css.slice(css.indexOf('@container (max-width: 640px)'));
+  ok(/\.pp-cell\s+small\s+b\s*\{[^}]*white-space:\s*normal/.test(narrow) && /\.pp-cell\s+small\s*\{[^}]*max-width:\s*calc\(100% - /.test(narrow),
+    'narrow container lets .pp-cell small b wrap so plan labels do not overlap');
+}
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -93,8 +93,13 @@ router.get('/status', async (req, res) => {
     // handoff last travelled by the fast lane (this computer's own files; no git, no request).
     // `phone`: the copy that follows an automatic backup too short to be seen going.
     const status = await getStatus();
-    const { running: job, phone } = getSyncJob();
-    res.json({ ...status, auto, job, phone, lastHandoff: await lastHandoff() });
+    const { running: job, last, phone } = getSyncJob();
+    // `lastTry`: a person's backup that failed, so that Home knows it after the page was loaded again (a kind, a code and a time).
+    // Not the question before a deletion: only Backup asks that again, and Cancel there is not known here.
+    const lastTry = last && last.state === 'failed' && (last.kind === 'sync' || last.kind === 'push') && !isDeletionCode(last.code)
+      ? { kind: last.kind, ok: false, code: typeof last.code === 'string' && last.code ? last.code : null, at: last.finishedAt || null }
+      : null;
+    res.json({ ...status, auto, job, phone, lastHandoff: await lastHandoff(), lastTry });
   } catch (err) {
     res.status(500).json(describeSyncError(err));
   }

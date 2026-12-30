@@ -50,13 +50,17 @@ export const IN_USE_NOW = 'in use now';
 /** Followed by an age ("used 3 days ago"). */
 export const USED = 'used';
 
-/** Snooze — optional needs only, this computer only. */
+/** Putting a warning away (shared/put-away.js), this computer only. */
 export const NOT_NOW = 'Not now · back in 3 days';
-/** `day` is already formatted by the caller ("Tue 8 Dec"). */
-export const SNOOZED = (n, day) => n + ' snoozed · back ' + day;
+/** What may cost data, money or an agent's work: one day. */
+export const NOT_NOW_SERIOUS = 'Not now · back tomorrow';
+export const OK_WORD = 'OK';
+export const SNOOZED = (n, day) => n + ' snoozed on this computer only · back ' + day;
 
 /** Another computer: never live, always as of its backup. */
-export const AS_OF_BACKUP = (age) => 'as of its backup ' + age;
+export const BACKUP_TIME_NOT_KNOWN = 'backup time not known';
+export const SAVE_TIME_NOT_KNOWN = 'save time not known';
+export const AS_OF_BACKUP = (age) => (age ? 'as of its backup ' + age : BACKUP_TIME_NOT_KNOWN);
 export const AUTO_BACKUP = 'Back up automatically while The Curator is open · every 15 min · sends only';
 
 export const ASK_AGENT_DRAFT = 'Ask your agent to draft them';
@@ -543,12 +547,31 @@ export const HOME_WORDS = Object.freeze({
 
 // ── What Claude and ChatGPT saved, in Home's "Needs you" ──────────────────
 const savesWords = (n) => n + (n === 1 ? ' save' : ' saves');
+/** v4.26.0: an idea from the phone, on the project's page (views/projects/ideas.js) and on Home. */
+export const IDEA_WORDS = Object.freeze({
+  title: (n) => (n === 1 ? 'An idea from your phone' : 'Ideas from your phone'), rowTitle: (n) => (n === 1 ? 'An idea from your phone' : n + ' ideas from your phone'),
+  unseen: 'no agent has seen it', copied: (when) => 'copied ' + when, earlier: (n) => n + ' earlier under this name',
+  give: 'Give it to my agent', giveAgain: 'Give it again', remove: 'Delete', all: 'Read it all', less: 'Show less',
+  more: (n) => (n === 1 ? 'Show 1 more idea' : 'Show ' + n + ' more ideas'), fewer: 'Show fewer',
+  long: (max) => 'Its first ' + max + ' characters fit into the message. Read it all here.',
+});
+/** v4.26.0: Home (Pro) merge rows — whether the work was checked, and whether GitHub says it clashes. */
+export const MERGE_CHECK_WORDS = Object.freeze({
+  clashTitle: (id, base) => (base ? id + ' clashes with ' + base : id + ' clashes on GitHub'),
+  clashDetail: 'GitHub cannot merge it',
+  closedDetail: 'closed on GitHub without a merge',
+  passed: (by) => (by ? cleanName(by) + ' checked it: passed' : 'checked: passed'),
+  asks: (by) => (by ? cleanName(by) + ' asks for changes' : 'asks for changes'),
+  changed: 'changed since the check',
+  none: 'not checked',
+});
+
 export const CLOUD_NEEDS = Object.freeze({
   unread: 'what waits at ' + PHONE_AND_WEB, look: 'Look', orchestrate: 'Orchestrate it', openProject: 'Open project',
   waits: (n) => savesWords(n) + ' from ' + PHONE_AND_WEB + (n === 1 ? ' waits' : ' wait'), waitsLine: 'The automatic backup does not fetch them.',
   alsoFetches: (n) => 'Back up now also fetches ' + savesWords(n) + ' from ' + PHONE_AND_WEB,
   held: (name) => name + ' fetched some', heldLine: 'They are not in your backup yet. Open it there and press Back up now.',
-  came: (r) => (joinList([r.brains ? r.brains + ' new ' + (r.brains === 1 ? 'brain' : 'brains') : '', r.pages ? r.pages + (r.pages === 1 ? ' page' : ' pages') : '']) || savesWords(r.saves)) + ' from ' + PHONE_AND_WEB,
+  came: (r) => (joinList([r.brains ? r.brains + ' new ' + (r.brains === 1 ? 'brain' : 'brains') : '', r.pages ? r.pages + (r.brains ? '' : ' new') + (r.pages === 1 ? ' page' : ' pages') : '']) || savesWords(r.saves)) + ' from your phone',
   planUnread: (name) => name + ' has a plan you have not read', planUnreadLine: 'Until then agents see it as unread.',
   plan: (project) => projectRow(project) + ' has a plan', planLine: (r) => r.tasks + (r.tasks === 1 ? ' task' : ' tasks') + (r.apps.length ? ', for ' + joinList(r.apps) : ''),
   planWaitLine: (r) => r.tasks + (r.tasks === 1 ? ' task. You can share it out' : ' tasks. You can share them out') + ' once two agents have worked here, one of them on a computer.',
@@ -557,8 +580,8 @@ export const CLOUD_NEEDS = Object.freeze({
 export const LOOK_WORDS = Object.freeze({
   title: 'From ' + PHONE_AND_WEB, none: 'Nothing new from ' + PHONE_AND_WEB + '.', since: (n, at) => savesWords(n) + ', the newest ' + at,
   plan: (name) => 'The plan of ' + name, planUnread: 'not read by you yet', planBy: (app) => 'From ' + app, briefNow: 'Yours, as it is now', briefKept: 'Yours is not lost: a copy of it is kept beside the plan.',
-  read: 'I have read it', isRead: 'You have read the plan.', isReadLine: 'It is the brief of the project now.', started: 'new brain', own: 'a project you have', gone: 'A brain that is not here', twice: 'A brain that is here twice', beside: (name) => 'You changed this page while a backup was cut off. Your text is kept beside it, as ' + name + '.', aPlan: 'A plan', note: 'A note', noteLow: 'note', save: 'A save', undo: 'Undo', undoOff: 'Undo is off', pages: (n) => n + (n === 1 ? ' page: ' : ' pages: '), summaryOnly: 'Its summary', more: (n) => 'and ' + n + ' more', older: (n) => 'Show ' + n + ' more',
-  latestOnly: 'not kept: you keep only the latest handoff', waits: 'waits: nothing was made of it yet', deleted: 'you deleted it', projectGone: 'its project is gone', left: 'This text could not become a page', notMade: 'nothing was made of it',
+  read: 'I have read it', isRead: 'You have read the plan.', isReadLine: 'It is the brief of the project now.', started: 'new brain', own: 'a project you have', gone: 'A brain that is not here', twice: 'A brain that is here twice', beside: (name) => 'You changed this page while a backup was cut off. Your text is kept beside it, as ' + name + '.', aPlan: 'A plan', note: (idea) => (idea ? 'An idea' : 'A handoff'), noteLow: (idea) => (idea ? 'idea' : 'handoff'), save: 'A save', undo: 'Undo', undoOff: 'Undo is off', pages: (n) => n + (n === 1 ? ' page: ' : ' pages: '), summaryOnly: 'Its summary', more: (n) => 'and ' + n + ' more', older: (n) => 'Show ' + n + ' more',
+  latestOnly: 'not kept: you keep only the latest handoff', waits: 'waits: nothing was made of it yet', deleted: 'you deleted it', projectGone: 'its project is gone', left: 'Nothing could be made of this text', notMade: 'nothing was made of it',
   undone: 'Undone.', tookBack: 'You took it back.', undoneUnread: 'Whether you took it back cannot be read now.', undoneThen: 'After the next Back up now its text is only in GitHub’s history.', notUndone: 'Nothing was undone.',
   undoOffThen: (name) => 'These pages stay. The whole brain can still go to the Trash: Your brain, ' + name + ', ···.', back: 'Bring it back', isBack: 'It is back.', moved: 'The text changed since you opened this. Read it again, then press.', nothingChanged: 'Nothing was changed.',
   unsure: 'Nobody can say what became of this press.', unsureLine: 'The Curator gave no clear answer. What is written here is the list as it can be read now.', unread: 'This cannot be read now.', listOld: 'The list could not be read again.', listOldLine: 'It is the one from before your press.',
@@ -907,7 +930,7 @@ export const SKILLS_PART = (agent, missing) => agent + ' has 1 of the 2 Curator 
 /** One of the two skills is here: the same three phrasings on the project page (title, line, Pro row) as everywhere. */
 export const SKILLS_PART_WORDS = Object.freeze({ title: (agent) => agent + ' has 1 of the 2 Curator skills', line: 'add the missing one', row: 'One of its two skills is missing' });
 /** F34 (v4.20.0): an older skill by its name, and what the newest one adds. `version` is the stamp in both SKILL.md (test-skills-older.js): a new stamp needs a new sentence. */
-export const SKILLS_NEW = Object.freeze({ version: '4.25.0', text: 'New in them: an agent knows what it can save from Claude or ChatGPT on your phone, once you switch saving on.' });
+export const SKILLS_NEW = Object.freeze({ version: '4.26.0', text: 'New in them: an agent can put a new project in front of you as a list, and you start it with one press.' });
 export const SKILLS_OLDER = (names) => {
   const l = (Array.isArray(names) ? names : []).filter((n) => typeof n === 'string' && n);
   const who = l.length > 1 ? 'Its skills ' + l.join(' and ') + ' are' : l.length ? 'Its skill ' + l[0] + ' is' : 'Its Curator skills are';
@@ -1024,3 +1047,22 @@ export const DELETE_TEAM = Object.freeze({
   unread: 'The Curator could not check whether other people work in this domain. If they do, they will not be told, and your open tasks stay with you.',
   unreadOk: 'Delete it anyway',
 });
+
+const HEALTH_WRITE_LABELS = new Set([
+  'health-fix', 'index-rebuild-apply', 'broken-links-apply',
+  'orphan-rescue-apply', 'semantic-dupe-merge', 'semantic-dupes-merge-batch',
+]);
+
+/** What another write is, and where, as a person says it (its label is a program's word: "ingest"). */
+export function writingWords(label, domain) {
+  const l = String(label || '').trim();
+  const d = typeof domain === 'string' ? domain.trim() : '';
+  if (l === 'ingest' || l === 'batch add') return d ? 'A source is being added to ' + d : 'A source is being added';
+  if (HEALTH_WRITE_LABELS.has(l)) return d ? 'Wiki health is changing pages in ' + d : 'Wiki health is changing pages';
+  if (l === 'delete-domain') return d ? d + ' is being deleted' : 'A domain is being deleted';
+  if (l === 'rename-domain') return d ? d + ' is being renamed' : 'A domain is being renamed';
+  if (l === 'project-delete') return d ? 'A project in ' + d + ' is being deleted' : 'A project is being deleted';
+  if (l === 'project-rename') return d ? 'A project in ' + d + ' is being renamed' : 'A project is being renamed';
+  if (l.startsWith('sharedbrain-')) return d ? 'A Shared Brain action is writing to ' + d : 'A Shared Brain action is writing';
+  return d ? 'Something else is being saved in ' + d : 'Something else is being saved';
+}

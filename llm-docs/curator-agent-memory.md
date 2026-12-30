@@ -1,6 +1,6 @@
 # The Curator: project context (working state and foundations)
 
-This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.25.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
+This file explains projects, handoffs, briefs, foundations and the agent tools, for version 4.26.0. The presses for connecting an agent, a first project, a second computer and a team are in the user guide file.
 
 ## What is project context?
 
@@ -181,7 +181,7 @@ Two conventions, both legitimate: **one name per agent harness** (the default an
 
 **How the app shows them.** A project's page shows **The last handoff** as text; **Read it all ›** opens it whole, **All handoffs ›** (since 4.24.1) has the older ones, day by day, with a search over all of them; **Earlier work (N)**, the latest handoff of earlier work, is at its foot. The latest handoff of each harness on each computer is kept in full, and so is the one before it. An older text can often still be read there: it is then marked **from your backup**, because it was found in Backup's history on this computer. Else it says **only the headline was kept**. Agents get the latest handoff, never the older ones.
 
-**Every handoff is kept in full from 4.24.1 on.** Each save is also added to a readable Markdown file in the project's folder `handoffs`, one per day, agent and computer (`2026-12-24_claude-code_my-mac-a1b2c3.md`). To turn it off: **Settings › General › Keep every handoff in full**, choose **Latest only** (this computer; **Keep all** is the start): from then on only an agent's last two handoffs stay in full, and files already kept stay. To delete old ones: **All handoffs › Show in Finder** (Windows: Show in Explorer; on Linux the foot names the folder instead), then delete the files there; the headlines stay, Backup removes them from the other computers and asks first when there are more than five. Not deleted by it: the last two handoffs, and what GitHub's history already has, so a leaked key must be changed at its provider. An agent that was open during the update saves the old way until it is quit and opened again. Another thing is **Delete this handoff and its Save history…** at the foot of the latest handoff (under an older one: **Delete all handoffs saved under “‹name›”…**): it removes everything saved under that name, on every computer (typed confirm, restorable from the trash), not the texts in the day files. There is no bulk delete. Pro's Home shows the handoffs of all projects by day; press a bar to read them.
+**Every handoff is kept in full from 4.24.1 on.** Each save is also added to a readable Markdown file in the project's folder `handoffs`, one per day, agent and computer (`2026-12-24_claude-code_my-mac-a1b2c3.md`). To turn it off: **Settings › General › Keep every handoff in full**, choose **Latest only** (this computer; **Keep all** is the start): from then on only an agent's last two handoffs stay in full, and files already kept stay. To delete old ones: **All handoffs › Show in Finder** (Windows: Show in Explorer; on Linux the foot names the folder instead), then delete the files there; the headlines stay, Backup removes them from the other computers and asks first when there are more than five. Not deleted by it: the last two handoffs, and what GitHub's history already has, so a leaked key must be changed at its provider. An agent that was open during the update saves the old way until it is quit and opened again. Another thing is **Delete this handoff and its Save history…** at the foot of the latest handoff (under an older one: **Delete all handoffs saved under “‹name›”…**): it opens one delete card (**Delete** or **Keep it**, nothing typed) and moves everything saved under that name, on every computer, to the Trash (with **Undo**), not the texts in the day files. There is no bulk delete. Pro's Home shows the handoffs of all projects by day; press a bar to read them.
 
 ## How should I set up scopes for the way I work?
 
@@ -193,6 +193,8 @@ Each handoff is one file per project, scope and computer, with its Save history 
 | A new scope name | A new handoff and a new row |
 | Same scope, another computer | That computer gets its own copy; neither overwrites the other |
 | Same scope, two agent harnesses on one computer | They overwrite each other |
+
+**Deleting an agent's handoffs:** **Delete this handoff and its Save history…** at the foot of the latest handoff opens one card that says how many go ("Delete Claude's 14 saves?"): everything saved under that name, from every computer, goes to the Trash. **Delete** or **Keep it**, nothing typed; then one line with **Undo**. If an agent saves there meanwhile, nothing is deleted and the card shows the new number. The full texts in the project's folder `handoffs` stay.
 
 Scopes are created only by saving (`save_working_state`, or `my-curator save --scope <name>`). There is no rename; stop using one and it goes dormant. Agents cannot delete a scope.
 
@@ -312,7 +314,7 @@ The working-state tools:
 
 An agent that saves pages made from a text can pass the text as `source_text`: the reply names the figures, dates and identifiers that are on none of the pages, and the text is kept beside the summary and goes to the user's GitHub with Backup (never pass passwords). `search_wiki` answers with the line that matches and says which details stand on no page.
 
-The MCP server has 25 tools in total; the rest are about your wiki (search, pages, tags, backlinks, traversal, cross-domain search, the original source, compiling a conversation into pages, wiki health). Every read and save reports where it landed: domain, project, and how the name was resolved.
+The MCP server has 27 tools in total; the rest are about your wiki (search, pages, tags, backlinks, traversal, cross-domain search, the original source, compiling a conversation into pages, wiki health) and starting a new project by talking (`propose_start` puts a start list in front of you in The Curator and makes nothing until you press **Yes, start** there; `get_start` reads which agent harnesses and computers are here, which lists wait, and whether one was started). Neither tool can press **Yes, start**, and a start list is a plan that never widens what an agent may do. Every read and save reports where it landed: domain, project, and how the name was resolved.
 
 ## How do I make my agent remember where we left off?
 
@@ -501,7 +503,17 @@ The presses are in the user guide file ("How do I orchestrate several agents on 
 - **Reading the plan in the app** (v4.21.1): the **Plan** tile on the project's page, or its goal, then **Read the whole plan**. Read only: to change it, tell the agent that plans. The picture counts it as **Plan**. In a Team project where another person plans, only their goal, decisions and tasks are there, named as theirs.
 - **The check-in rule.** Nothing wakes a running agent, so after every finished step a worker calls `get_project_context` with its project, its own `scope`, `include: "index"` and the `seen_hashes` it holds. An unchanged Spec answers `spec: {version, sha256, unchanged: true}` and the task states only, so a check-in is cheap.
 
-The task states are To do, In progress, In review, Merged, Blocked, Canceled and Done (reported by the agent); Merged and Canceled come only from the Spec, except that the app also shows a task In review as Merged once GitHub says its pull request was merged (it asks read-only, when the project's page opens or its window comes back; the plan file stays as it is, and the agent gets it as `orchestration.merged_on_github`), and Blocked shows as Needs you at once. With orchestration on, the task is the unit of continuity: `get_project_context` with your own scope returns `orchestration` (your role, the Spec, `your_tasks`), each open task with the newest handoff tagged with it by its assignee, the orchestrator, or an earlier assignee. The orchestrator assigns each review to an agent from a different lab and merges ordinary pull requests after it; anything touching money, security or your data (`merge: you`) waits for you. The Spec is delegated work: the brief and the owner outrank it. The Tasks tab and Home show the result: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
+The task states are To do, In progress, In review, Merged, Blocked, Canceled and Done (reported by the agent); Merged and Canceled come only from the Spec, except that the app also shows a task In review as Merged once GitHub says its pull request was merged (it asks read-only, when the project's page opens or its window comes back; the plan file stays as it is, and the agent gets it as `orchestration.merged_on_github`), and Blocked shows as Needs you at once. For merged tasks, The Curator keeps the real merge time (from GitHub or when it was marked merged in the plan) rather than the plan's last save time; when none was recorded, no merge time is invented. With orchestration on, the task is the unit of continuity: `get_project_context` with your own scope returns `orchestration` (your role, the Spec, `your_tasks`), each open task with the newest handoff tagged with it by its assignee, the orchestrator, or an earlier assignee. The orchestrator assigns each review to an agent from a different lab and merges ordinary pull requests after it; anything touching money, security or your data (`merge: you`) waits for you. The Spec is delegated work: the brief and the owner outrank it. The Tasks tab and Home show the result: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13f-orchestrate-a-project-several-agents-one-plan
+
+## How does a leading agent report workers and what is left of each plan?
+
+In an orchestrated project (v4.26.0), the leading agent (the orchestrator) reports each agent it hands work to — on this computer, on another computer or in a vendor's cloud — using `workers` on `save_working_state`, and reports again when it hears from the worker or when the worker ends (`finished`, `failed` or `stopped`). Before it hands out work, the leading agent reads what is left of its own plan, if it can, and sends it (`plans`) with the hand-out; when The Curator has no reading from the last hour, what it tells the agent at the start names the way (Antigravity `agy usage --json`, Claude app its plan limits tool, Claude Code in a terminal `claude -p /usage`). The agent never estimates and never searches files, keys or logs for it. Your agent app may ask you whether that command may run; you can say no. If it cannot read it, or you or your settings refuse, Home says *not known*. Do not count on it every time: in our trial with invented data Antigravity sent it in 3 of 3 runs and Claude in 2 of 3. The Curator itself asks no vendor. Sending `headline: ""` with no other handoff fields sends only this report and leaves the handoff untouched.
+
+On the leading agent's next session, `get_project_context` returns its own open `workers` list (up to 10, with no links) so it checks open work before handing out more; a worker without news is not finished. The report is stored in `workers.json` beside the leading agent's handoff and travels only with your own Backup to your other computers — it never goes to a Team project branch, to another agent, or to the phone copy.
+
+The report keeps each worker's place (this computer, another computer, or "In the cloud"), when it started and was last heard from ("started 35 min ago", "no news for …"), and what is "Left of each plan". Home with Pro on shows them under "Who is working where"; with Pro off Home does not draw that map (its top line only adds how many are in the cloud when agents are on tasks).
+
+Limits, stated honestly: agents that nobody reports are not shown; The Curator never asks Anthropic, Google or OpenAI, so a plan figure can be some hours old. A computer with an older Curator can say "a save waits" after such a report until its own backup; update all computers together.
 
 ## How do handoffs from two computers stay apart?
 
@@ -550,13 +562,14 @@ Notices on the project's page, never folded (a healthy save shows none):
 
 | Notice | Means |
 |---|---|
-| Part of the last handoff did not survive the save. | Content was cut; ask the agent to save it again |
-| The last handoff's summary or a label was shortened. | Nothing lost; clears on the next save that fits |
+| ‹Agent›'s last handoff lost some words. | Part of it was cut. **Ask ‹agent› to save it again** copies the words; paste them into that agent's chat. **OK** puts this one away for good |
 | The last save replaced a larger handoff. | Nothing it sent was lost. The longer text, saved with v4.24.1 or later and **Keep all** on, is in **All handoffs ›** |
 | Two agents are writing the same handoff. | Have each agent harness save under its own name |
 | There is newer state in this project. | A handoff saved under another name holds something more recent |
 | ‹computer› saved after this computer. | Back up now before you continue |
 | An agent saved here since you opened this page. | Press Reload |
+
+A shortened summary or label shows no notice, and nor does a command for checking a fact again that was too long (over 600 characters, or with no room left in a full handoff, it is left out, never cut, and the save's answer tells the agent). One plain line inside the opened handoff says it; the handoff itself is whole.
 
 The page is read-only apart from the brief and foundations: a browser write into a handoff would make the app a second writer. A domain's **Pages** tab, as **Table**, has a **Wiki · Foundations · All** lens listing each project's brief, latest handoffs and foundations, opened in the same reader as a wiki page.
 

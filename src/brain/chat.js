@@ -3340,6 +3340,25 @@ export function withConversationLock(domain, id, fn) {
   return run;
 }
 
+// ── IN-PROCESS HOLD (v4.26.0): refuse DELETE while answering or compiling ──
+const _heldConversations = new Map();
+export function holdConversation(domain, id) {
+  if (!domain || !id) return () => {};
+  const key = `${domain}::${id}`;
+  _heldConversations.set(key, (_heldConversations.get(key) || 0) + 1);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    const n = (_heldConversations.get(key) || 0) - 1;
+    if (n <= 0) _heldConversations.delete(key);
+    else _heldConversations.set(key, n);
+  };
+}
+export function isConversationHeld(domain, id) {
+  return (_heldConversations.get(`${domain}::${id}`) || 0) > 0;
+}
+
 /**
  * Store a conversation's saved views (already validated by the route) under the
  * lock. Returns `{ ok: true, views }` or `{ ok: false, status: 404 }`.
@@ -3709,6 +3728,13 @@ function normalizePinnedRecord(r) {
 }
 
 export async function sendMessage(domain, conversationId, userMessage, opts = {}) {
+  // Held from BEFORE the file is read until its last write: a delete in between would be undone by that write (v4.26.0).
+  const releaseHold = opts.persist !== false && opts.tryOnce !== true && conversationId
+    ? holdConversation(domain, conversationId)
+    : () => {};
+  try {
+  // A delete that had already begun is let finish first: read before it, the conversation would be written back after it.
+  if (opts.persist !== false && opts.tryOnce !== true && conversationId) await withConversationLock(domain, conversationId, () => {});
   const loaded = await loadTurn(domain, conversationId, userMessage, opts);
   // PLAN, THEN READ (2026-12-08): an unpinned send on a wiki larger than the
   // answer's budget makes TWO priced calls — choose the pages from cards, then
@@ -4084,6 +4110,9 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     // the same object that went to disk, present only when one resolved.
     ...(readTitles ? { readTitles: conversation.messages[conversation.messages.length - 1].readTitles || readTitles } : {}),
   };
+  } finally {
+    releaseHold();
+  }
 }
 
 // Exported for tests (v3.0.1-beta.11+)

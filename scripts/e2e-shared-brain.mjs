@@ -759,12 +759,12 @@ try {
   await delay(600);
   await shot('h1-running');
   const hw = await mainWords();
-  const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
+  const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hn-need:not(.hn-put-item)[data-level="red"], .hn-need:not(.hn-put-item)[data-level="amber"]').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
   step('Home: the rail ◆ N equals the Needs you rows', hm.rows === 0 ? hm.badge === '' : hm.badge === String(hm.rows), JSON.stringify(hm));
   step('Home: Ask is the one filled button of the page\'s size', await page.evaluate(() => [...document.querySelectorAll('.hm-page .btn-primary:not(.btn-xs)')].map((b) => b.id).join()) in { '': 1, 'hm-ask': 1 });
   step('Home never says "In sync"', !IN_SYNC.test(hw));
-  if (await page.evaluate(() => !!document.querySelector('.hm-need [data-hm-act="send"]'))) {
-    await press('.hm-need [data-hm-act="send"]');
+  if (await page.evaluate(() => !!document.querySelector('.hn-need [data-hm-act="send"]'))) {
+    await press('.hn-need [data-hm-act="send"]');
     await until('the Shared Brain page with Send’s confirm open', () => !!document.querySelector('.tb-brain .sbp-confirm'), null, 15000);
     step('Home’s Send opens the Shared Brain page with its priced confirm open (never skipped)', /Nothing has been sent yet/.test(await mainWords()));
     await press('.sbp-confirm [data-sb-action="push-cancel"]');

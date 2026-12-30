@@ -25,16 +25,22 @@
 //     pull ever reaches Needs you, and Home never says "In sync".
 //   · Read-only Shared Brain mirrors (`shared-*`) are not Your brain domains.
 
+import { homeStartRows } from '../start/model.js';
 import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js';
 import { BACK_UP_NOW } from '../../shared/verbs.js';
 import { arrivals } from '../../shared/arrivals.js';
-import { NOT_NOW, SNOOZED, TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP, HOME_U3, CLOUD_NEEDS, projectRow } from '../../shared/words.js';
+import { backDay } from '../../shared/put-away.js';
+import { isSerious, keyId, cantItem, backupItem, askItem, teamStoppedItem, SERIOUS_REASONS, SNOOZABLE_REASONS } from '../../shared/needs-snooze-rule.js';
+import { TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP, HOME_U3, CLOUD_NEEDS, IDEA_WORDS, MERGE_CHECK_WORDS, projectRow } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
 import { sectionMarker } from '../setup/model.js';
 import { faceOf } from '../setup/left.js';
 import { atWords } from '../projects/moments.js';
+import { BACKS_UP, needBacksUp, BACKUP_NEED_TITLES, BACKUP_NEED_DETAIL, backupNeedTitle, isAutoPaused } from './backup-state.js';
+
+export { BACKUP_NEED_TITLES, backupNeedTitle };
 
 /** A need Setup has no step for: Home's press opens the project (its row says what to copy). */
 export const OPEN_THE_PROJECT = 'Open the project';
@@ -332,12 +338,13 @@ export function homeNeeds(o = {}) {
   bneeds.forEach((n) => {
     // Only a need Back up now itself answers carries Back up now; the rest
     // (a refused token, a secret in the repository) open Backup.
-    const backs = BACKS_UP.has(n.id) && !(n.id === 'last-run-failed' && /token/.test(str(n.code)));
+    const backs = needBacksUp(n);
     const fold = backs && theirNotes && !folded;
     if (fold) folded = true;
     out.push({
       key: 'backup:' + n.id, brain: 'backup',
       title: backupNeedTitle(n),
+      put: (({ key, ...x }) => x)(backupItem(n)),
       detail: [BACKUP_NEED_DETAIL[n.id] || '', fold ? 'Back up now also brings in ' + theirNotes : ''].filter(Boolean).join(' · '),
       // v4.20.0: a refused token is replaced in one place, Setup › GitHub access.
       fix: backs ? { kind: 'back-up-now', label: BACK_UP_NOW } : n.id === 'token-refused' ? { kind: 'door', label: FIX_IN_SETUP, door: { section: 'github', flow: 'github-token', args: { row: 'backup' } } } : { kind: 'backup', label: 'Open Backup' },
@@ -362,12 +369,13 @@ export function homeNeeds(o = {}) {
   out.push(...laneNeedRows(o.presence, now), ...modelNeedRows(o.modelNeeds));
   // v4.18.0 (contract §6 needs, §7): ONE row per orchestrated project with ◆ tasks;
   // v4.19.0: then what a Team project adds (GET /api/needs), drawn exactly as the server words it.
-  out.push(...taskNeedRows(o.taskNeeds), ...teamNeedRows(o.taskNeeds));
+  out.push(...taskNeedRows(o.taskNeeds, { split: o.split === true }), ...teamNeedRows(o.taskNeeds));
   // ONE Back up now on the page: a row that has it already says what else it fetches.
   const cloud = cloudNeedRows(o.taskNeeds, { nameOf, now }); const backUp = out.find((x) => x.fix.kind === 'back-up-now');
   const waiting = backUp && cloud.find((x) => x.fix.kind === 'back-up-now');
   if (waiting) backUp.detail = [backUp.detail, CLOUD_NEEDS.alsoFetches(waiting.waiting)].filter(Boolean).join(' · ');
   out.push(...cloud.filter((x) => x !== waiting));
+  out.push(...homeStartRows(o.starts, now));   // v4.26.0: a start list that waits for a yes
   // v4.17.0 (storyboard s05b, SIMPLIFY #1): NO Setup chip on Home — a
   // required Setup section that is not ready is an ordinary Needs-you row with
   // ONE "Fix in Setup". Agents' brain and Backup are not repeated here: their
@@ -402,13 +410,25 @@ export const REVIEW = 'Review…';
 /** A question as far as one row shows it; the task's page has all of it. */
 export const QUESTION_MAX = 160;
 const cutQuestion = (q) => (q.length > QUESTION_MAX ? q.slice(0, QUESTION_MAX - 1).trimEnd() + '…' : q);
+const CHECK_STATES = new Set(['passed', 'asks', 'changed', 'none']);
+const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
+function checkOf(raw) {
+  const state = raw && typeof raw === 'object' && CHECK_STATES.has(raw.state) ? raw.state : 'none';
+  const by = state !== 'none' && raw && typeof raw.by === 'string' && raw.by.trim() ? raw.by.trim() : '';
+  const words = state === 'passed' ? MERGE_CHECK_WORDS.passed(by)
+    : state === 'asks' ? MERGE_CHECK_WORDS.asks(by)
+      : state === 'changed' ? MERGE_CHECK_WORDS.changed
+        : MERGE_CHECK_WORDS.none;
+  return { state, by, words };
+}
 /**
  * v4.18.0 (contract §6 `kind: "tasks"`, A1): GET /api/needs `rows` → Home
- * rows, ONE per project, never per task; its press opens the project's Tasks
- * tab (id `now`) at the first task named. A row that names no project, or a
- * project twice, is dropped (the first wins). PURE.
+ * rows, ONE per project when `split` is false, or in Pro (`split: true`) one
+ * row for a project's questions and one row per merge task with its check and
+ * clash state. A row that names no project, or a project twice, is dropped
+ * (the first wins). PURE.
  */
-export function taskNeedRows(rows) {
+export function taskNeedRows(rows, { split = false } = {}) {
   const out = [];
   const seen = new Set();
   for (const r of Array.isArray(rows) ? rows : []) {
@@ -419,6 +439,41 @@ export function taskNeedRows(rows) {
     if (!domain || !project || seen.has(domain + '/' + project)) continue;
     seen.add(domain + '/' + project);
     const named = (Array.isArray(r.tasks) ? r.tasks : []).filter((x) => x && TASK_ID_RE.test(str(x.id)) && TASK_NEED_WORDS[x.why]);
+    const lastExtra = r.open === 'last' && str(t.stream) && str(t.machine) ? { stream: t.stream, machine: t.machine, ...(str(t.at) ? { at: t.at } : {}) } : {};
+    const fixKind = r.open === 'last' ? 'last' : 'tasks';
+    if (split) {
+      const asks = named.filter((x) => x.why === 'blocked');
+      const merges = named.filter((x) => x.why === 'merge');
+      const others = named.filter((x) => x.why !== 'blocked' && x.why !== 'merge');
+      if (asks.length || others.length || !merges.length) {
+        const qNamed = asks.concat(others);
+        const words = qNamed.map((x, i) => (i === 0 && x.why === 'blocked' && str(x.question) ? x.id + ' asks: “' + cutQuestion(x.question) + '”' : TASK_NEED_WORDS[x.why](x.id)));
+        const detail = words.length ? words.slice(0, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : '') : str(r.detail);
+        const task = asks[0] ? asks[0].id : (TASK_ID_RE.test(str(t.task)) ? t.task : (qNamed[0] ? qNamed[0].id : ''));
+        out.push({
+          key: 'tasks:' + domain + '/' + project, brain: 'agents', cls: 'tasks', level: 'amber',
+          title: HOME_WORDS.needsProject(project), short: project, detail,
+          ...(asks.length ? { question: true, asking: asks.map((x) => ({ id: x.id, q: str(x.question) })), waits: [] } : {}),
+          ...(asks.length && str(asks[0].question) ? { ask: { id: asks[0].id, q: cutQuestion(asks[0].question), also: words.slice(1, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : ''), ...(asks[0].asker && str(asks[0].asker.label) ? { asker: asks[0].asker } : {}) } } : {}),
+          fix: { kind: fixKind, label: REVIEW, target: { domain, project, task, ...lastExtra } },
+        });
+      }
+      for (const x of merges) {
+        const clash = x.clash === true;
+        const base = typeof x.base === 'string' && BRANCH_RE.test(x.base) ? x.base : '';
+        out.push({
+          key: 'tasks:' + domain + '/' + project + ':' + x.id, brain: 'agents', cls: 'tasks', level: 'amber', merge: true,
+          ...(clash ? { clash: true } : {}),
+          ...(x.pr === true ? { pr: true } : {}),
+          title: clash ? MERGE_CHECK_WORDS.clashTitle(x.id, base) : TASK_NEED_WORDS.merge(x.id),
+          short: project, project,
+          detail: clash ? project + ' · ' + MERGE_CHECK_WORDS.clashDetail : x.closed === true ? project + ' · ' + MERGE_CHECK_WORDS.closedDetail : project,
+          check: checkOf(x.check),
+          fix: { kind: fixKind, label: clash ? OPEN_THE_PROJECT : REVIEW, target: { domain, project, task: x.id, ...lastExtra } },
+        });
+      }
+      continue;
+    }
     // v4.22.0 (C1 F8): a question comes first, in its own words (quoted: they are the agent's).
     const asks = named.filter((x) => x.why === 'blocked');
     const words = asks.concat(named.filter((x) => x.why !== 'blocked'))
@@ -427,10 +482,10 @@ export function taskNeedRows(rows) {
     const task = TASK_ID_RE.test(str(t.task)) ? t.task : (named[0] ? named[0].id : '');
     out.push({
       key: 'tasks:' + domain + '/' + project, brain: 'agents', cls: 'tasks', level: 'amber',
-      title: HOME_WORDS.needsProject(project), short: project, detail, ...(asks.length ? { question: true } : {}),
+      title: HOME_WORDS.needsProject(project), short: project, detail, ...(asks.length ? { question: true, asking: asks.map((x) => ({ id: x.id, q: str(x.question) })), waits: named.filter((x) => x.why !== 'blocked').map((x) => x.id) } : {}),
       // v4.23.0: the same question in its parts, for a row that shows it large; `also` = what else waits there.
       ...(asks.length && str(asks[0].question) ? { ask: { id: asks[0].id, q: cutQuestion(asks[0].question), also: words.slice(1, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : ''), ...(asks[0].asker && str(asks[0].asker.label) ? { asker: asks[0].asker } : {}) } } : {}),
-      fix: { kind: r.open === 'last' ? 'last' : 'tasks', label: REVIEW, target: { domain, project, task, ...(r.open === 'last' && str(t.stream) && str(t.machine) ? { stream: t.stream, machine: t.machine, ...(str(t.at) ? { at: t.at } : {}) } : {}) } },   // `last`: nobody orchestrates there, so the Tasks have no such row
+      fix: { kind: fixKind, label: REVIEW, target: { domain, project, task, ...lastExtra } },   // `last`: nobody orchestrates there, so the Tasks have no such row
     });
   }
   return out;
@@ -442,6 +497,7 @@ export function cloudNeedRows(rows, o) {
   const draw = (r) => {
     if (r.key === 'cloud:waits') return r.heldByName ? [W.waits(r.waiting), W.held(r.heldByName) + '. ' + W.heldLine, { kind: 'backup', label: 'Open Backup' }] : [W.waits(r.waiting), W.waitsLine, { kind: 'back-up-now', label: BACK_UP_NOW }];
     if (r.key === 'cloud:came') return [W.came(r), [listed(r.domains.slice(0, 3).map(o.nameOf).concat(r.domains.length > 3 ? fmtCount(r.domains.length - 3) + ' more' : [])), atWords(r.at, o.now)].filter(Boolean).join(' · '), { kind: 'look', label: W.look }];
+    if (r.key.startsWith('cloud:idea:')) return [IDEA_WORDS.rowTitle(r.ideas), [r.project, r.headline].filter(Boolean).join(' · '), { kind: 'idea', label: 'Open', target: { domain: r.domain, project: r.project } }];
     if (r.key.startsWith('cloud:unread:')) return came ? null : [W.planUnread(o.nameOf(r.domain)), W.planUnreadLine, { kind: 'look', label: W.look }];
     const ready = r.canOrchestrate !== false;
     return [W.plan(r.project), ready ? W.planLine(r) : W.planWaitLine(r), { kind: 'plan', label: ready ? W.orchestrate : W.openProject, target: { domain: r.domain, project: r.project, sha: r.sha } }];
@@ -481,6 +537,24 @@ export function laneNeedRows(presence, now = Date.now()) {
   const door = { section: 'backup', item: 'backup', flow: 'lane' };
   return [{ key: 'backup:lane', brain: 'backup', title: KEEP_COMPUTERS_IN_STEP, short: KEEP_COMPUTERS_IN_STEP, detail: c.words,
     fix: { kind: 'door', label: FIX_IN_SETUP, door, target: door } }];
+}
+
+/** An agent nobody heard from for this long is no longer said to work (the pictures' rule too). */
+export const QUIET_MS = 2 * 60 * 60 * 1000;
+/** Reported agents at work in the cloud, for Simple's sentence: the ones Pro's picture calls "started …", without loading it. PURE. */
+export function cloudAtWork(presence, now = Date.now()) {
+  const items = presence && presence.workers && Array.isArray(presence.workers.items) ? presence.workers.items : [];
+  return items.filter((w) => {
+    if (!w || !str(w.id) || (w.where !== 'cloud' && w.place !== 'cloud') || w.ended || !['started', 'works', 'last-heard'].includes(str(w.state))) return false;
+    const signs = [w.started, w.heard, w.at].map((t) => Date.parse(t || '')).filter(Number.isFinite);
+    return !signs.length || now - Math.max(...signs) < QUIET_MS;
+  }).length;
+}
+/** How this computer's connection and backup stand, for Simple's last line: what Pro's picture says of them (whoModel), without loading it. PURE. */
+export function backupPlace(presence, now = Date.now()) {
+  if (!presence || presence.ok !== true) return null;
+  return { connection: arrivals({ lane: presence.lane, now, computers: (Array.isArray(presence.others) ? presence.others : []).filter((c) => c && str(c.name)) }).connection,
+    backupConnected: !!(presence.lane && presence.lane.backupConnected === true) };
 }
 
 /**
@@ -572,110 +646,94 @@ export function reasonId(word) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// v4.13.0 — SNOOZE ("Not now · back in 3 days", N-8; CONTRACT §1.8, §6-3)
+// NOT NOW (v4.13.0 N-8; v4.26.0, the owner's rule: every warning can be put away)
 // ═══════════════════════════════════════════════════════════════════════════
-// THIS COMPUTER ONLY. The rule is shared/needs-snooze-rule.js (P1's, pure; the
-// server refuses the same keys). Home is given it as `rule` so this file stays
-// importable without it: no rule, or no snooze reading → nothing is snoozable
-// and nothing is snoozed (the fail-safe direction: nothing leaves the list).
-//
-// BELT AND BRACES: only a Your-brain or Agents'-brain row can ever carry a
-// snooze key here. A Backup need, a Team's send (a cost), a failure or a
-// refusal is never offered "Not now", whatever a rule says.
-const SNOOZE_BRAINS = new Set(['you', 'agents']);
+// THIS COMPUTER ONLY. The rule is shared/needs-snooze-rule.js (the server refuses the same keys). Home is given it with
+// the reading as { rule, items }: without either nothing is put off and nothing offers it.
 
-/** What the rule's fingerprint is taken over — ONE item shape with P1's rule
- *  (shared/needs-snooze-rule.js fingerprintOf: { key, count?, word? }) and the
- *  world fixture: a Health need's choice COUNT, a harness need's P7-4 reason
- *  WORD. Never an age or a "checked …" line (that would bring a need back
- *  every time it is re-read), never the title (a domain renamed is the same
- *  need). The domain page keys its grey line the same way (views/domains.js). */
+const knownReason = (k) => { const r = String(k || '').split(':').pop(); return SERIOUS_REASONS.includes(r) || SNOOZABLE_REASONS.includes(r); };
+/**
+ * A row as the rule knows it: { key, count?, word?, detail?, n? }. The key names the matter, the words what about it.
+ * Never an age or a "checked …" line (they would bring a row back at every reading). The project page keys the same
+ * matters the same way (views/memory.js), Backup too (views/sync.js). PURE.
+ */
 export function snoozeItemOf(it) {
-  const o = { key: it.snoozeKey };
-  if (Number.isFinite(it.snoozeCount)) o.count = it.snoozeCount;
-  if (typeof it.snoozeWord === 'string' && it.snoozeWord) o.word = it.snoozeWord;
-  return o;
+  if (str(it.snoozeKey) && (it.brain === 'you' || knownReason(it.snoozeKey))) {
+    const o = { key: it.snoozeKey };
+    if (Number.isFinite(it.snoozeCount)) o.count = it.snoozeCount;
+    if (typeof it.snoozeWord === 'string' && it.snoozeWord) o.word = it.snoozeWord;
+    return o;
+  }
+  const key = str(it.key);
+  if (key === 'left:github:backup' && it.stopped === true) return backupItem({ id: 'token-refused' });
+  if (/^backup:/.test(key) && it.put) return { key, ...it.put };
+  if (/^left:(harness:)/.test(key) && it.level === 'red') return cantItem(key.slice('left:harness:'.length), it.detail);
+  // A question: an agent stands still. One alone has the project page's own key; several, or a merge beside it, are one row here.
+  if (it.question && it.asking) {
+    const p = it.fix.target, one = it.asking.length === 1 && !it.waits.length ? it.asking[0] : null;
+    return one ? askItem(p.domain, p.project, one.id, one.q) : { key: 'asks:' + keyId(p.domain + '/' + p.project), word: it.asking.map((x) => x.id + ' ' + x.q).join('\n'), detail: it.waits.join(' ') };
+  }
+  // A split merge row (Pro): own stable key; title + check words so a clash or check change brings it back.
+  if (it.merge) {
+    const p = (it.fix && it.fix.target) || {};
+    const own = p.domain && p.project && p.task
+      ? 'tasks:' + keyId(p.domain + '/' + p.project + ':' + p.task)
+      : (/^tasks:[A-Za-z0-9._/@#+:-]{1,170}$/.test(key) ? key : 'tasks:' + keyId(key));
+    const word = [str(it.title), it.check && str(it.check.words)].filter(Boolean).join(' · ');
+    return { key: own, word, ...(str(it.detail) ? { detail: str(it.detail) } : {}) };
+  }
+  if (it.cls === 'team-stopped') return teamStoppedItem(it.domain, it.project, it.teamReason, it.detail);
+  const t = it.fix && it.fix.target;
+  // An agent's row has only its place in the list as its key: what it is about names it here.
+  const own = it.brain === 'agents' && /:(incoming:)?\d+$/.test(key) && t && t.project ? 'need:' + keyId(t.domain + '/' + t.project + ':' + (str(it.cls) && it.cls !== 'other' ? it.cls : keyId(it.title)))
+    : key === 'agents:incoming' && it.projects ? key : /^[a-z-]+(:[A-Za-z0-9._/@#+:-]{1,170})?$/.test(key) ? key : key.split(':')[0] + ':' + keyId(key);
+  // What the second line says is part of the matter, except where it only tells a time.
+  const says = /^(left|models|tasks|agents|not-sent|backup):?/.test(own) && !/ago\b/.test(str(it.detail)) ? str(it.detail) : '';
+  return { key: own, word: str(it.title), ...(says ? { detail: says } : {}) };
 }
-
-/** "Tue 8 Dec" (the snoozed line's day). */
-export function fmtBackDay(iso) {
-  const t = typeof iso === 'number' ? iso : Date.parse(iso);
-  if (!Number.isFinite(t)) return '';
-  const d = new Date(t);
-  const W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return W[d.getDay()] + ' ' + d.getDate() + ' ' + M[d.getMonth()];
-}
+export const fmtBackDay = backDay;
 
 /**
- * Split Home's needs into what counts and what is snoozed. PURE.
- *   needs  homeNeeds()'s list
- *   o.rule  { isSnoozable(key), isSnoozed(item, entry, now) } or null
- *   o.items GET /api/needs/snooze `items` (null = not read: nothing snoozed)
- * → { active: [...] (each `snoozable`; the first is the one primary),
- *     snoozed: [...] (each with `until`), back: the earliest `until` | null }
- * The ◆ counts are `needsCount(active)` (Home's band, the rail, the sentence): a grouped row counts its N.
+ * What is put off now, and what is not. PURE.
+ *   rows; o.rule { isSnoozable(key), isSnoozed(item, entry, now) } or null; o.items GET /api/needs/snooze `items` (null = not read)
+ * → { active: [...] (each `snoozable`; the first is the one primary), snoozed: [...] (each with `until`) }
  */
 export function applySnooze(needs, o = {}) {
   const list = Array.isArray(needs) ? needs : [];
   const rule = o.rule && typeof o.rule.isSnoozable === 'function' && typeof o.rule.isSnoozed === 'function' ? o.rule : null;
   const items = Array.isArray(o.items) ? o.items : null;
   const now = num(o.now) !== null ? o.now : Date.now();
-  const can = (it) => !!(rule && items && SNOOZE_BRAINS.has(it.brain) && str(it.snoozeKey) && rule.isSnoozable(it.snoozeKey));
   const active = [];
   const snoozed = [];
   for (const it of list) {
-    const ok = can(it);
-    const entry = ok ? items.find((x) => x && x.key === it.snoozeKey) : null;
-    if (entry && rule.isSnoozed(snoozeItemOf(it), entry, now)) snoozed.push({ ...it, snoozable: true, until: entry.until, primary: false });
-    else active.push({ ...it, snoozable: ok });
+    // A row that only says "Not yet" is not a warning; its press is Setup's.
+    const item = rule && items && it.quiet !== true ? snoozeItemOf(it) : null;
+    const ok = !!item && rule.isSnoozable(item.key);
+    const entry = ok ? items.find((x) => x && x.key === item.key) : null;
+    const said = ok ? { snoozable: true, putItem: item } : { snoozable: false };
+    if (entry && rule.isSnoozed(item, entry, now)) snoozed.push({ ...it, ...said, serious: isSerious(item.key), until: entry.until, primary: false });
+    else active.push({ ...it, ...said });
   }
-  const back = snoozed.map((x) => Date.parse(x.until)).filter(Number.isFinite).sort((a, b) => a - b)[0];
-  return { active: active.map((it, i) => ({ ...it, primary: i === 0 })), snoozed, back: Number.isFinite(back) ? new Date(back).toISOString() : null };
+  return { active: active.map((it, i) => ({ ...it, primary: i === 0 })), snoozed };
 }
 
-/** The quiet line under Needs you: "2 snoozed · back Tue 8 Dec" + what they
- *  are (the first two, then "+N"). null when nothing is snoozed. PURE. */
-export function snoozedLine(split) {
-  const s = split && Array.isArray(split.snoozed) ? split.snoozed : [];
-  if (!s.length) return null;
-  const names = s.slice(0, 2).map((x) => str(x.short) || x.title);
-  return { count: s.length, words: SNOOZED(fmtCount(s.length), fmtBackDay(split.back) || 'later'),
-    what: names.join(' · ') + (s.length > 2 ? ' · +' + fmtCount(s.length - 2) : '') };
+const levelKeys = (lv) => (!lv ? [] : Array.isArray(lv) ? lv.map((x) => (x.putItem || snoozeItemOf(x)).key) : ['red', 'amber', 'grey', 'put'].flatMap((k) => (lv[k] || []).map((x) => (x.putItem || snoozeItemOf(x)).key)));
+/**
+ * The keys whose matter is over: put off, and not among the rows any more. Only for a whole reading (`sure`): the same
+ * thing happening again later is then a new row, not one still put off. Backup's needs are left alone (a backup that worked
+ * ends their Not now at the server), but for a secret or a folder that is gone: the next one is another. A question put
+ * off on its project's page (`asks:‹project›:‹task›`) has no row of its own here, so it is left too. When `other` holds
+ * the other level's wording (`split` flipped) of the same reading, a task/ask key present in either wording stays. PURE.
+ */
+export function overKeys(levels, items, sure, other) {
+  if (!sure || !Array.isArray(items)) return [];
+  const have = new Set(levelKeys(levels));
+  const also = new Set(levelKeys(other));
+  const sbRefused = [...have].some((k) => /^left:github:sb:/.test(k));
+  return items.map((e) => e.key).filter((k) => /^(?:(?:cant|left|models|cloud|tasks|need|refused|team|offer|held-back|not-sent|team-stopped):|asks:[^:]+$|backup:(?:secret-in-repo|nested-repo)$)/.test(k) && !have.has(k) && !(/^(?:tasks|asks?):/.test(k) && also.has(k)) && k !== 'cloud:waits' && !(sbRefused && /^refused:/.test(k)));   // how many wait is asked beside the reading
 }
 
-export { NOT_NOW };
-
-/** The Backup needs Back up now itself answers (C-10; views/sync/model.js needItems). */
-const BACKS_UP = new Set(['stale-changes', 'never-backed-up', 'merge-stopped', 'last-run-failed']);
-
-/** C-10's needs, in a person's words (the row's title). */
-export function backupNeedTitle(n) {
-  const id = n && n.id;
-  if (id === 'stale-changes') {
-    const c = num(n.count); const d = num(n.days);
-    // D5: the same words as Backup's need — it counts the OLDEST change.
-    return (c === null ? 'Changes' : fmtCount(c) + (c === 1 ? ' change' : ' changes')) + ' not backed up' + (d === null ? '' : ' · the oldest is ' + fmtCount(d) + (d === 1 ? ' day' : ' days') + ' old');
-  }
-  return BACKUP_NEED_TITLES[id] || 'Your backup needs you';
-}
-export const BACKUP_NEED_TITLES = Object.freeze({
-  'never-backed-up': 'This computer has never backed up',
-  'last-run-failed': 'The last backup failed',
-  'token-refused': 'GitHub refused the saved GitHub token for Backup',
-  'merge-stopped': 'A backup stopped part-way',
-  'secret-in-repo': 'A secret is in your backup',
-  'nested-repo': 'A folder with its own git history isn’t backed up',
-});
-const BACKUP_NEED_DETAIL = Object.freeze({
-  'never-backed-up': 'connected, nothing sent yet',
-  'last-run-failed': 'nothing is moving until it is fixed',
-  'token-refused': 'nothing is moving until it is replaced',
-  'merge-stopped': 'nothing is moving until it finishes',
-  'stale-changes': 'a lost disk would lose them',
-  'secret-in-repo': 'see what was held back',
-  'nested-repo': 'see which folder',
-});
+/** Backup need titles, BACKS_UP and isAutoPaused live in views/home/backup-state.js (re-exported above). */
 
 /**
  * How many of each brain's sources The Curator could not say anything about: a domain never
@@ -735,19 +793,15 @@ export function footNote(s, hasBrain) {
   if (!s) return null;
   if (s.configured === false) return hasBrain ? { kind: 'only-here', words: 'only on this computer', press: 'Back up…' } : null;
   if (s.configured !== true) return null;
-  const a = s.auto && typeof s.auto === 'object' && s.auto.enabled === true ? s.auto : null;
-  // The server's `paused` is the authority; the last outcome is the fallback for an older server.
-  const paused = a && ((typeof a.paused === 'string' && !!a.paused) || AUTO_PAUSED.has(a.lastOutcome));
-  return paused ? { kind: 'auto-paused', words: 'automatic backup paused', press: 'Open Backup' } : null;
+  return isAutoPaused(s) ? { kind: 'auto-paused', words: 'automatic backup paused', press: 'Open Backup' } : null;
 }
-const AUTO_PAUSED = new Set(['needs-you-deletions', 'waiting-for-back-up-now']);
 
 /**
  * The line under "Home". When an agent can't work it says so and how much more waits ("An agent
  * can’t work. Seven more things need you."), counted from the levels the page lists. Else who is at
  * work, from a real task (aliveSentence). Else nothing: what works stays quiet. PURE.
  */
-export function homeLine(levels, m) {
+export function homeLine(levels, m, o) {
   const red = levels ? needsCount(levels.red) : 0;
   if (red) {
     const more = Math.max(0, (levels.badge || 0) - red);
@@ -755,7 +809,9 @@ export function homeLine(levels, m) {
       + (more ? ' ' + numberWord(more) + (more === 1 ? ' more thing needs you.' : ' more things need you.') : '');
   }
   const alive = aliveSentence(m);
-  return alive ? alive + '.' : '';
+  if (!alive) return '';
+  const cloud = o && Number.isInteger(o.cloud) && o.cloud > 0 ? o.cloud : 0;
+  return alive + (cloud ? ', ' + fmtCount(cloud) + ' in the cloud' : '') + '.';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -850,11 +906,13 @@ export const ASKS_YOU = 'asks you';
 export function taskLineOf(t) {
   if (!t || typeof t !== 'object' || !TASK_ID_RE.test(str(t.id)) || !TASK_MARK[t.state]) return null;
   const [kind, word] = TASK_MARK[t.state];
+  const movedAt = str(t.movedAt) && Number.isFinite(Date.parse(t.movedAt)) ? str(t.movedAt) : '';
   return { id: t.id, title: str(t.title).slice(0, 120), state: t.state, kind,
     // A reviewer's line reads "reviewing ‹title›" only when the server says it reviews it.
     verb: t.as === 'review' && t.state === 'in-review' ? 'reviewing' : '',
     // v4.19.0: in a Team project somebody else plans (`from` = whose words the task is), so its question is theirs.
-    word: t.state === 'blocked' && !t.from && t.asks !== 'planner' ? word + ' · ' + ASKS_YOU : word, project: str(t.project) };
+    word: t.state === 'blocked' && !t.from && t.asks !== 'planner' ? word + ' · ' + ASKS_YOU : word, project: str(t.project),
+    ...(movedAt ? { movedAt } : {}) };
 }
 
 const numberWord = (n) => (n >= 0 && n <= 10 ? NUMBER_WORDS[n] : fmtCount(n));
@@ -957,16 +1015,16 @@ export function leftRow(item) {
 }
 
 /**
- * Home's rows in three levels. `active` = applySnooze(homeNeeds(…)).active;
- * `left` = views/setup/left.js leftModel(…). → { red, amber, grey, badge, tone, setupRows }
- * `badge` (the rail's Home figure) counts red + amber; `tone` is 'error' when
- * an agent can't work. `setupRows` = the red and amber rows that open Setup, counted
- * as listed; it must equal left.count (test-setup-left.js). PURE.
+ * Home's rows in three levels. `needs` = homeNeeds(…); `left` = views/setup/left.js leftModel(…); `off` = { rule, items, now }
+ * (what is put off, applySnooze). → { red, amber, grey, put, badge, tone, setupRows }
+ * `badge` (the ONE number: Home, the rail, the widget, the menu bar) counts red + amber, and those put off that are
+ * serious, while they last; `tone` is 'error' when an agent can't work. `setupRows` = the red and amber rows that open
+ * Setup, counted as listed; it must equal left.count (test-setup-left.js). PURE.
  */
-export function homeLevels(active, left) {
+export function homeLevels(needs, left, off = null) {
   const out = { red: [], amber: [], grey: [] };
   const L = left && left.known ? left : null;
-  for (const it of Array.isArray(active) ? active : []) {
+  for (const it of Array.isArray(needs) ? needs : []) {
     if (L && ownedBySetup(it, L)) continue;
     if (it.brain === 'you' && it.fix && it.fix.kind === 'review') {
       out.grey.push({ ...it, level: 'grey', title: 'Your brain · ' + (it.name || it.short || ''), detail: fmtCount(it.choices || 0) + ((it.choices || 0) === 1 ? ' choice waits' : ' choices wait') + ' in Health', primary: false });
@@ -975,10 +1033,15 @@ export function homeLevels(active, left) {
     const lv = it.later ? 'grey' : 'amber';
     out[lv].push({ ...it, level: lv, primary: false });
   }
-  if (L) for (const item of L.items) out[item.level].push(leftRow(item));
+  // What a project's GitHub was asked about (`sent`) stands in Setup only, as a grey card (owner, 2026-12-28). A folder without a remote and a Team project (`commit`) are rows here, as before.
+  if (L) for (const item of L.items) if (item.kind !== 'sent') out[item.level].push(leftRow(item));
   // An agent's question first (v4.22.0); then Setup's items in Setup's own order; then the rest.
   const rank = (x) => (x.question ? 0 : x.setup ? 1 : 2);
   for (const k of ['amber', 'grey']) out[k].sort((a, b) => rank(a) - rank(b));
-  const badge = needsCount(out.red) + needsCount(out.amber);
-  return { ...out, badge, tone: out.red.length ? 'error' : badge ? 'needs-you' : null, setupRows: out.red.concat(out.amber).filter((r) => r.setup).length };
+  const setupRows = out.red.concat(out.amber).filter((r) => r.setup).length;
+  const put = [];
+  if (off) for (const k of ['red', 'amber', 'grey']) { const s = applySnooze(out[k], off); out[k] = s.active.map((x) => ({ ...x, primary: false })); put.push(...s.snoozed.map((x) => ({ ...x, level: k }))); }
+  const counted = put.filter((x) => x.serious && x.level !== 'grey');
+  const badge = needsCount(out.red) + needsCount(out.amber) + needsCount(counted);
+  return { ...out, put, badge, tone: out.red.length || counted.some((x) => x.level === 'red') ? 'error' : badge ? 'needs-you' : null, setupRows };
 }

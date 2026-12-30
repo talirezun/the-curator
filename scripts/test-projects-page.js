@@ -24,6 +24,7 @@
  *
  * Every guard here is proven by mutation (see the contract report).
  */
+import * as SNOOZE_RULE from '../src/public/next/shared/needs-snooze-rule.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -266,7 +267,7 @@ section('§2 the header\'s one status sentence');
 section('§3 the Now tab\'s warnings — every one a kit notice');
 {
   const all = M.nowNotices({
-    readonly: true, staleWrite: true, lastSaveKind: 'trimmed', lastSaveNote: 'body: 52,000 bytes over',
+    readonly: true, staleWrite: true, lastSaveKind: 'trimmed', lastSaveNote: 'nextSteps: truncated to 600 chars (was 812)', saveBy: 'Cursor', project: 'my-app', projectKey: 'work/my-app', saveId: 'work/my-app/main/m1', saveAt: '2026-12-28T20:00:00Z',
     sharedHandoffs: [{ scope: 'main', who: 'Cursor and Claude Code' }],
     elsewhere: { machine: 'studio-mac', scope: 'setup', age: '2 hr ago' },
     unlisted: { reason: '2 directory entries are not addressable by name.' }, truncated: true, sanitised: true,
@@ -275,7 +276,7 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
   for (const [want, tone] of [
     ['This is a read-only copy of a Shared Brain.', 'info'],
     ['An agent saved here since you opened this page.', 'attention'],
-    ['Part of the last handoff did not survive the save.', 'error'],
+    ['Cursor’s last handoff lost some words.', 'error'],
     ['Two agents are writing the same handoff.', 'error'],
     ['studio-mac saved after this computer.', 'attention'],
     ['Some state here is on disk but is not being read.', 'attention'],
@@ -285,14 +286,75 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
     const n = all.find((x) => x.title === want);
     ok(n && n.tone === tone, '"' + want + '" is a ' + tone + ' notice', JSON.stringify(n));
   }
-  ok(all.find((x) => x.title.startsWith('Part of')).line.includes('body: 52,000 bytes over'), 'the store\'s own note is kept in the line');
+  // v4.26.0 (picture 9): plain words on the card; the store's own note goes whole to the agent, in the words the press copies.
+  const cut = all.find((x) => /lost some words/.test(x.title));
+  ok(/^The end of a next step was cut\./.test(cut.line) && /copies/.test(cut.line) && !/truncated|chars/.test(cut.line), '★ the cut handoff: what was cut in plain words, and that the button only copies', cut.line);
+  ok(cut.actions.length === 1 && cut.actions[0].label === 'Ask Cursor to save it again' && cut.actions[0].primary === true && cut.actions[0].attrs['data-words'].includes('nextSteps: truncated to 600 chars (was 812)') && /save_working_state/.test(cut.actions[0].attrs['data-words']), '★ one press that gets the words for that agent, the store’s note whole in them', cut.actions[0]);
+  ok(cut.ok.matter === 'handoff-cut' && cut.ok.says === '2026-12-28T20:00:00Z', 'its OK is for this very save');
+  ok(M.lostWords(['decisions: 2 item(s) omitted over the state size budget', 'nextSteps: truncated to 600 chars (was 812)', 'x']) === 'Some decisions were left out. The end of a next step was cut.' && M.lostWords([]) === 'Part of it was cut or left out.', 'several, and none that names a part');
+  ok(all.find((x) => /Two agents/.test(x.title)).later.key.startsWith('clash:'), 'two agents over one handoff: only Not now, never OK');
   ok(all.every((n) => n.title.split(/\s+/).length <= 12), 'every title is at most 12 words', titles.join(' | '));
   ok(all.find((x) => x.title === 'An agent saved here since you opened this page.').actions[0].attrs['data-prj-act'] === 'reload', 'the stale notice offers Reload');
   ok(all.find((x) => x.title.endsWith('saved after this computer.')).actions[0].attrs['data-setup-act'] === 'sync', 'the newer-elsewhere notice offers Back up now');
   ok(M.nowNotices({}).length === 0, 'nothing to say → no notice');
+  // Quiet cut notice: clipped saves (recheck-only or headline-only) show NO card at all.
+  const recheckNew = 'recheck: omitted the command of 1 observation(s), longer than 600 characters: “84 suites green” (712 characters). A cut command cannot be run, so it was left out whole — send a shorter command on your next save';
+  const recheckOld = 'observations: truncated the recheck of 2 observation(s) to 200 chars';
+  const hlClip = 'headline: truncated to 200 chars (was 244)';
+  ok(M.nowNotices({ lastSaveKind: 'clipped', lastSaveNotes: [recheckNew] }).length === 0, 'no card for a recheck-only clipped save');
+  ok(M.nowNotices({ lastSaveKind: 'clipped', lastSaveNotes: [hlClip] }).length === 0, 'no card for a headline-only clipped save');
+  ok(M.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: [recheckOld] }).length === 0, 'no red card for a legacy old-shape recheck-only save');
+  // Red card stays for a nextSteps loss and never quotes the recheck note.
+  const redMixed = M.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: [recheckNew, 'nextSteps: 1 item(s) omitted over the state size budget'] });
+  ok(redMixed.length === 1 && redMixed[0].tone === 'error'
+    && /next steps/.test(redMixed[0].line) && !/check command|recheck/.test(redMixed[0].line),
+    'red card stays for nextSteps loss and does not quote the recheck note', JSON.stringify(redMixed));
+  // Receipt card with a recheck note must not say "The summary or a label was also shortened".
+  const recCard = M.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: ['foundationsRead: dropped 1 entry', recheckNew] });
+  ok(recCard.length === 1 && !/summary or a label was also shortened/.test(recCard[0].line),
+    'receipt card with a recheck note does not say a summary or label was shortened', JSON.stringify(recCard));
+  // savedNotedLine: plain sentences (no raw note text) for clipped in Simple AND Pro; '' for trimmed.
+  ok(M.savedNotedLine('clipped', [recheckNew], false) === 'One check command was too long and was left out. The handoff itself is whole.',
+    'savedNotedLine (Simple): new-shape recheck (1)', M.savedNotedLine('clipped', [recheckNew], false));
+  ok(M.savedNotedLine('clipped', [recheckNew.replace('1 observation(s)', '3 observation(s)')], true) === '3 check commands were too long and were left out. The handoff itself is whole.',
+    'savedNotedLine (Pro): new-shape recheck (3)');
+  ok(M.savedNotedLine('clipped', [recheckOld], false) === '2 check commands were cut short in this save. The handoff itself is whole.',
+    'savedNotedLine (Simple): old-shape recheck (2)', M.savedNotedLine('clipped', [recheckOld], false));
+  ok(M.savedNotedLine('clipped', [hlClip], false) === 'The summary or a label was shortened. Nothing in the handoff was lost.',
+    'savedNotedLine (Simple): label-only');
+  const bothLine = M.savedNotedLine('clipped', [recheckNew, hlClip], true);
+  ok(/One check command was too long and was left out\./.test(bothLine)
+    && /The summary or a label was shortened\./.test(bothLine)
+    && (bothLine.match(/whole|Nothing in the handoff was lost/g) || []).length === 1
+    && !bothLine.includes('recheck:') && !bothLine.includes('headline:'),
+    'savedNotedLine: both recheck and label, without saying nothing lost twice and no raw note', bothLine);
+  ok(M.savedNotedLine('trimmed', ['nextSteps: 1 item(s) omitted over the state size budget'], true) === '',
+    'savedNotedLine stays empty under trimmed');
+  // journalNotes: true label for recheck notes with or without kind.
+  ok(M.journalNotes([recheckNew], 'clipped').startsWith('A check command or a label did not fit (the handoff itself is whole): '),
+    'journalNotes with kind clipped names check command when recheck note is present', M.journalNotes([recheckNew], 'clipped'));
+  ok(!/Some content was dropped or truncated/.test(M.journalNotes([recheckNew]))
+    && !/Some content was dropped or truncated/.test(M.journalNotes([recheckOld]))
+    && !/Some content was dropped or truncated/.test(M.journalNotes([hlClip])),
+    'journalNotes without kind does not claim content was dropped for recheck/label-only notes');
+  // A larger handoff replaced in a save that also cut a label or command still shows its card.
+  const overNote = 'handoff: this save overwrote a larger saved handoff (replace: true)';
+  for (const [cut, what] of [[hlClip, 'label'], [recheckNew, 'command']]) {
+    const c = M.nowNotices({ lastSaveKind: 'clipped', lastSaveNote: cut, lastSaveNotes: [cut, overNote] });
+    ok(c.length === 1 && c[0].title === 'The last save replaced a larger handoff.' && c[0].tone === 'info' && c[0].line.includes(overNote),
+      'replaced card shows when a ' + what + ' was cut too', JSON.stringify(c));
+  }
+  ok(M.savedNotedLine('clipped', ['recheck: omitted the command of 2 observation(s), the handoff being over its size budget: “a”, “b”'], false)
+    === '2 check commands were left out because the handoff was full. The handoff itself is whole.', 'savedNotedLine: commands left out for room');
+  ok(M.savedNotedLine('clipped', ['recheck: omitted the command of 1 observation(s), it was not text: “a”. Send the command as one text on your next save'], false)
+    === 'One check command was left out because the agent did not send it as text. The handoff itself is whole.', 'savedNotedLine: a command that was no text');
+  // The user guide's notice table: its last row still belongs to it (after a paragraph it would print as raw text).
+  const guide = readFileSync(join(ROOT, 'docs/user-guide.md'), 'utf8').split('\n');
+  const last = guide.findIndex((l) => l.startsWith('| **This is a read-only copy of a Shared Brain.**'));
+  ok(last > 0 && guide[last - 1].startsWith('| **'), 'user guide: the last row of the notice table is not cut off from it', guide[last - 1]);
   // Rendered, every one is a kit notice (role status/alert)…
   const html = nowOf({ notices: all });
-  ok((html.match(/class="kit-notice /g) || []).length === all.length, 'each warning renders as ONE kit notice', (html.match(/class="kit-notice /g) || []).length);
+  ok((html.match(/class="kit-notice /g) || []).length === all.length - 1 && (html.match(/class="kit-said"/g) || []).length === 1, 'each warning renders as ONE kit notice; a handoff cut only on screen is one quiet line', (html.match(/class="kit-notice /g) || []).length);
   ok(/role="alert"/.test(html) && /role="status"/.test(html), 'errors are role=alert, the rest role=status');
   // …and release 6.1 (P6-V6): the view (memory.js prjSplitNotices, REAL)
   // turns a warning that asks for a PRESS into a needs-you item with that ONE
@@ -1613,8 +1675,8 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const nowNeeds = SPLIT(M.nowNotices({ staleWrite: true, newer: null, elsewhere: { machine: 'studio-mac', scope: 'setup', age: '2 hr ago' } }), 'now:').needs;
     ok(nowNeeds.length >= 2, 'CONTROL: the stale-write and newer-elsewhere warnings ask for a press', nowNeeds.length);
     const env = { setupFor: () => ({ data: demo() }), prjKitNeeds: () => [], prjNowSplit: () => ({ needs: nowNeeds }), needsItems: M.needsItems, needTitle: M.needTitle, COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, isPro: () => false, thisMachine: () => 'Mac',
-      needFix: DR.needFix, classOfNeed: DR.classOfNeed, reasonWordOfItem: M.reasonWordOfItem, prjReasonWord: () => null, state: { activeDomain: 'work', activeProject: 'my-app' } };
-    const got = liftMem(['prjNeeds'], env).prjNeeds({ scopes: read().scopes });
+      needFix: DR.needFix, classOfNeed: DR.classOfNeed, reasonWordOfItem: M.reasonWordOfItem, prjReasonWord: () => null, prjHarnessItem: () => null, SNOOZE_RULE, putOffUntil: () => null, state: { activeDomain: 'work', activeProject: 'my-app' } };
+    const got = liftMem(['prjNeeds', 'prjPutItem', 'prjSplitPut'], env).prjNeeds({ scopes: read().scopes });
     ok(nowNeeds.every((n) => got.some((g) => g.reason === n.reason && g.fix.label === n.fix.label)),
       'V4: Now\'s warnings that ask for a press (Back up now, Reload) are needs-you items in the band (the REAL prjNeeds)', JSON.stringify(got.map((g) => g.reason)));
   }
@@ -1881,6 +1943,14 @@ section('v4.18.0 the instruction update is said once (Agent harnesses tab)');
   const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   ok((text.match(/Update available/g) || []).length === 1 && (text.match(/still works/g) || []).length === 1, 'the instructions drawer says "Update available · still works" once: ' + text.slice(0, 200));
   ok(!/\bold instructions\b[^.]*\bold instructions\b/.test(text) && !/: (Update available|Needs you)/.test(text), 'no file line repeats its state word');
+}
+// v4.26.0 (walk of 28 December): a task report in a wrong form is said in a person's words, never in the form an agent sends.
+{
+  const { sanitiseTaskReports } = await import('../src/brain/spec.js');
+  const real = sanitiseTaskReports([{ id: 'T-001', state: 'needs-review' }]).notes;
+  const card = M.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: real })[0];
+  ok(card.tone === 'error' && card.line.startsWith('A task report was in a wrong form and was not kept. ') && !/\{|id:|"|tasks:/.test(card.line) && card.actions[0].attrs['data-words'].includes(real[0]), 'the red card says it in plain words, and the words for the agent keep the exact note: ' + card.line);
+  ok(!/\{|tasks:/.test(M.journalNotes(real, 'trimmed')) && M.noteWords('tasks: T-004 commit dropped, it is not 7 to 40 hex characters') === 'One detail of the report on T-004 was in a wrong form and was not kept.', 'and so does the History line: ' + M.journalNotes(real, 'trimmed'));
 }
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

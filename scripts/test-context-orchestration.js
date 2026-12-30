@@ -150,9 +150,21 @@ section('§4 the cheap check-in');
 
 section('§5 no scope');
 {
+  const AI = await import(W.mod('src/public/next/shared/agent-instructions.js'));
   const r = await MCP.getProjectContextHandler({ domain: D, project: P }, STORAGE);
   ok(r.orchestration && r.orchestration.role === null && !('your_tasks' in r.orchestration) && r.orchestration.spec.text, 'the Spec, no your_tasks', r.orchestration && Object.keys(r.orchestration));
-  ok(/Pass your own scope to get your tasks\./.test(r.report), 'report: pass your own scope');
+  ok(/Call again with your scope: it says whether you plan or build, and gives you your tasks\./.test(r.report), 'report: call again with your scope', r.report);
+  ok(r.agent_instructions.text.endsWith(AI.ORCHESTRATION_PARAGRAPH_NO_SCOPE)
+    && !r.agent_instructions.text.includes(AI.ORCHESTRATION_PARAGRAPH_WORKER),
+    'no scope ends with the NO_SCOPE paragraph and not the worker paragraph');
+  const latest = await MCP.getProjectContextHandler({ domain: D, project: P, scope: 'latest' }, STORAGE);
+  ok(latest.orchestration.role === null && latest.agent_instructions.text.endsWith(AI.ORCHESTRATION_PARAGRAPH_NO_SCOPE), 'scope "latest" names nobody: the same words', latest.orchestration.role);
+  const orchR = await MCP.getProjectContextHandler({ domain: D, project: P, scope: 'claude-code' }, STORAGE);
+  const workR = await MCP.getProjectContextHandler({ domain: D, project: P, scope: 'codex' }, STORAGE);
+  ok(orchR.agent_instructions.text.includes(AI.ORCHESTRATION_PARAGRAPH_ORCHESTRATOR)
+    && !orchR.agent_instructions.text.includes(AI.ORCHESTRATION_PARAGRAPH_NO_SCOPE)
+    && workR.agent_instructions.text.endsWith(AI.ORCHESTRATION_PARAGRAPH_WORKER),
+    'orchestrator and worker scopes keep their own paragraphs');
 }
 
 section('§6 v4.19.0: without other people, nothing of a Team project');

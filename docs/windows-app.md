@@ -133,9 +133,10 @@ running under your own account could read it.
 
 ## Simple and Pro
 
-The **Pro** switch on the left rail, directly above **Settings**, changes **Home** only: off shows your
-knowledge and the next thing to do; on shows the work of all your agents over time. Every other page is
-one version. It is free, and saved on this computer only. Full description:
+The **Pro** switch on the left rail, above the theme button and **Settings**, shows live pictures of your
+agents on **Home**, **All projects** and each project's three tabs, plus extra details in Ask, Your brain
+and Team's brain. With Pro off, Home stays calm: what needs you, a box to ask, and Carry on. Nothing is
+locked behind Pro; it is free and saved on this computer only. Full description:
 [user guide §7c](user-guide.md#7c-simple-and-pro).
 
 ---

@@ -46,6 +46,7 @@
 //             or an Undo ends the row by itself.
 
 import { noEntryState } from '../../shared/status.js';
+import { fmtDayMonth } from '../../shared/format.js';
 import { TEAM_SEAT, SKILLS_WORDS, SKILLS_PART, SKILLS_NONE } from '../../shared/words.js';
 import { rowName } from '../../shared/agent-name.js';
 import { githubNeeds, githubFace } from './github.js';
@@ -226,7 +227,7 @@ function projectEntry(it, x) {
     Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true }, item.group === 'copy' ? { needClass: 'copy' } : {});
     return { line, item: Object.assign(item, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target(item.group === 'copy' ? 'folder' : item.adds ? 'instructions' : null) }) };
   }
-  if (c) return { line: Object.assign(line, { word: commitWord(c), markKind: 'needs-you', sub: 'Agent instructions updated' }), item: null };
+  if (c && !c.ask) return { line: Object.assign(line, { word: commitWord(c), markKind: 'needs-you', sub: 'Agent instructions updated' }), item: null };
   if (pf && pf.team.length && settled) return { line: Object.assign(line, { sub: LEFT_WORDS.teamLeft }), item: null };
   // v4.22.0: the person just changed this project and its check has not answered yet: said so, never the state from before.
   if (it.checking === true) return { line: Object.assign(line, { word: 'Checking…', markKind: 'working' }), item: null };
@@ -339,7 +340,7 @@ function commitOfItem(it) {
   const c = it && it.commit;
   const names = (l) => (Array.isArray(l) ? l.filter((f) => str(f)) : []);
   const files = c ? names(c.files) : [];
-  return files.length && it.folderSet !== false ? { folder: str(c.folder), files, push: names(c.push).filter((f) => files.includes(f)), ...(c.local === true ? { local: true } : {}) } : null;
+  return files.length && it.folderSet !== false ? { folder: str(c.folder), files, push: names(c.push).filter((f) => files.includes(f)), ...(c.local === true ? { local: true } : {}), ...(c.ask === true ? { ask: true } : {}) } : null;
 }
 /** Its one word: Not sent yet, or (a project with no place on GitHub) Not saved in git yet. */
 export const commitWord = (c) => (c.local ? LEFT_WORDS.unsaved : LEFT_WORDS.unsent);
@@ -397,22 +398,127 @@ export function commitWaits(list) {
   }).join(' · ');
 }
 
+/**
+ * The request an agent is given when GitHub has a newer text of the named files. A project is asked about only when
+ * its section here is not committed, or not pushed, so "clean, then pull" could never bring anything in:
+ *   1–2 the branch is GitHub's main one, and nothing of these files is staged, deleted or new;
+ *   3 only The Curator's section differs here (any other word of the person's stops it);
+ *   4 these files alone go into git's stash, which keeps them; every other change stays where it is;
+ *   5 a fast-forward: git refuses it when a commit here is not on GitHub, or when it would overwrite other work;
+ *     then the files are put back as they were, and the person is asked.
+ * scripts/test-setup-commit-request.js §6 follows this text on real repositories.
+ * `list` = [{folder, files}]. Pure.
+ */
+export function newerPrompt(list) {
+  const all = (Array.isArray(list) ? list : []).filter((x) => x && Array.isArray(x.files) && x.files.length);
+  if (!all.length) return '';
+  return `GitHub has newer agent instructions than the folders named here. Bring GitHub’s text into these folders, and keep all my own work.
+
+${all.map((x) => `- ${x.folder}: ${filesOf(x.files)}`).join('\n')}
+
+Do these steps in order in each folder; <files> are its files above. Use only the git commands written here. Never commit, push, force or reset. If a command fails, stop, unless its step says otherwise. "Stop" means: change nothing more in that folder, do step 6 there, and go on with the next.
+
+1. Run \`git fetch origin\`, then \`git status --porcelain --branch -- <files>\`. Go on only if the first line begins with \`## X...origin/X\` (the same branch X twice). Stop if any other line does not begin with a space and \`M\`.
+2. Run \`git ls-remote --symref origin HEAD\`. Stop if it does not name \`refs/heads/X\`: the newer text is on another branch.
+3. Stop if \`git diff --no-relative HEAD -- <files>\` shows a change outside The Curator’s section ("Working state"). All of .curator-project is The Curator’s.
+4. If step 1 listed a file, run \`git stash push -m "The Curator section before the update" -- <files>\`. This puts only these files aside, and git keeps them.
+5. Run \`git merge --ff-only --no-autostash --no-overwrite-ignore "@{u}"\`. If git refuses, run \`git stash pop\` (only if you did step 4) and stop.
+6. Tell me in one line what you did or why you stopped. If you put a text aside, say that it is still in \`git stash list\`. If you stopped, show me both versions of <files> and ask me which one to keep.
+`;
+}
+
 /** The one thing left for these projects: one request for an agent. Several: What is left's shared card; one: that project's own. Pure. */
 export function commitEntry(list) {
-  if (!Array.isArray(list) || !list.length) return null;
-  const names = list.map((p) => p.title || p.project || p.folder).filter(Boolean);
-  const local = list.every((p) => p.local);
-  const files = [...new Set(list.flatMap((p) => p.files))];
+  const real = Array.isArray(list) ? list.filter((p) => p && p.ask !== true) : [];
+  if (!real.length) return null;
+  const names = real.map((p) => p.title || p.project || p.folder).filter(Boolean);
+  const local = real.every((p) => p.local);
+  const files = [...new Set(real.flatMap((p) => p.files))];
   return { key: 'commit', kind: 'commit', level: 'amber', word: local ? LEFT_WORDS.unsaved : LEFT_WORDS.unsent, markKind: 'needs-you', local,
     title: namesOf(names) + (names.length === 1 ? ' has a note' : ' have notes') + (local ? ' to save in git' : ' to send'),
     // The card's own words: what changed, where, and what the agent does with it.
     head: local ? 'The change is only in this folder' : 'Your other computers don’t have this yet',
-    says: 'The Curator’s note for your agents changed in ' + filesOf(files) + (list.length > 1 ? ' of ' + list.length + ' projects' : '') + '. Your agent ' + (local ? 'saves it in git' : 'sends it to GitHub') + ', and nothing else.',
-    detail: local ? 'Your agent saves it in git, and nothing else' : 'Your agent sends it to GitHub, and nothing else', verb: 'Copy', group: 'commit', prompt: commitPrompt(list), list, names,
-    projects: list.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
+    says: 'The Curator’s note for your agents changed in ' + filesOf(files) + (real.length > 1 ? ' of ' + real.length + ' projects' : '') + '. Your agent ' + (local ? 'saves it in git' : 'sends it to GitHub') + ', and nothing else.',
+    detail: local ? 'Your agent saves it in git, and nothing else' : 'Your agent sends it to GitHub, and nothing else', verb: 'Copy', group: 'commit', prompt: commitPrompt(real), list: real, names,
+    projects: real.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } };
 }
 /** v4.21.1: one project's own request (`key` = 'project:<domain>/<project>'), or null. Pure. */
 export const commitOf = (m, key) => commitEntry((m && Array.isArray(m.toCommit) ? m.toCommit : []).filter((p) => 'project:' + p.domain + '/' + p.project === key));
+
+function oldestSince(list) {
+  let best = null;
+  let bestMs = Infinity;
+  for (const p of list) {
+    const t = typeof p.since === 'string' ? Date.parse(p.since) : NaN;
+    if (Number.isFinite(t) && t < bestMs) { bestMs = t; best = p.since; }
+  }
+  return best;
+}
+
+/** Remote-checked grey "When you have time" cards from GET /api/setup/connect/sent, only for ask projects. Pure. */
+export function sentEntries(toAsk, sent) {
+  if (!Array.isArray(toAsk) || !toAsk.length || !Array.isArray(sent) || !sent.length) return [];
+  const byKey = new Map();
+  for (const s of sent) if (s && str(s.domain) && str(s.project)) byKey.set(s.domain + '/' + s.project, s);
+  const onlyHere = [];
+  const newer = [];
+  for (const p of toAsk) {
+    const s = byKey.get(p.domain + '/' + p.project);
+    if (!s) continue;
+    if (s.verdict === 'only-here') onlyHere.push({ ...p, since: typeof s.since === 'string' ? s.since : null });
+    else if (s.verdict === 'newer') newer.push({ ...p, since: typeof s.since === 'string' ? s.since : null });
+  }
+  const out = [];
+  if (onlyHere.length) {
+    const names = onlyHere.map((p) => p.title || p.project || p.folder).filter(Boolean);
+    const date = fmtDayMonth(oldestSince(onlyHere));
+    const title = 'New agent instructions, only here';
+    const says = namesOf(names) + (date ? ', since ' + date : '') + '. Your agents work fine meanwhile.';
+    out.push({ key: 'sent:only-here', kind: 'sent', verdict: 'only-here', level: 'grey', word: LEVEL_WORDS.grey, markKind: 'update',
+      title, head: title, says, detail: says, verb: 'Copy', group: 'sent', prompt: commitPrompt(onlyHere), list: onlyHere, names,
+      projects: onlyHere.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } });
+  }
+  if (newer.length) {
+    const names = newer.map((p) => p.title || p.project || p.folder).filter(Boolean);
+    const date = fmtDayMonth(oldestSince(newer));
+    // One project is named in the title; of several the line names them, as the other card does.
+    const one = names.length === 1;
+    const title = one ? 'GitHub has a newer ' + names[0] : 'GitHub has newer agent instructions';
+    const says = (one ? (date ? 'Since ' + date + '. ' : '') : namesOf(names) + (date ? ', since ' + date : '') + '. ') + 'Nothing is lost.';
+    out.push({ key: 'sent:newer', kind: 'sent', verdict: 'newer', level: 'grey', word: LEVEL_WORDS.grey, markKind: 'update',
+      title, head: title, says, detail: says, verb: 'Copy', group: 'sent', prompt: newerPrompt(newer), list: newer, names,
+      projects: newer.map((p) => ({ domain: p.domain, project: p.project })), target: { section: 'agents-brain', item: null, flow: null, args: {} } });
+  }
+  return out;
+}
+/** One project's own remote-checked card (`key` = 'project:<domain>/<project>'), or null. Pure. */
+export function sentOf(m, key) {
+  const list = m && Array.isArray(m.toAsk) ? m.toAsk.filter((p) => 'project:' + p.domain + '/' + p.project === key) : [];
+  return sentEntries(list, m && m.sent)[0] || null;
+}
+
+/** Projects /sent could not check on GitHub (verdict 'unknown'), and their one quiet sentence. Pure. */
+export function sentUnknown(toAsk, sent) {
+  if (!Array.isArray(toAsk) || !toAsk.length || !Array.isArray(sent) || !sent.length) return { list: [], names: [], sentence: '' };
+  const byKey = new Map();
+  for (const s of sent) if (s && str(s.domain) && str(s.project)) byKey.set(s.domain + '/' + s.project, s);
+  const list = [];
+  for (const p of toAsk) {
+    const s = byKey.get(p.domain + '/' + p.project);
+    if (s && s.verdict === 'unknown') list.push(p);
+  }
+  const names = list.map((p) => p.title || p.project || p.folder).filter(Boolean);
+  const sentence = !names.length ? '' : names.length === 1
+    ? 'GitHub could not be asked whether ' + names[0] + '’s agent instructions were sent.'
+    : 'GitHub could not be asked whether the agent instructions of ' + namesOf(names) + ' were sent.';
+  return { list, names, sentence };
+}
+
+/** One project's own quiet sentence when /sent answered 'unknown' (`key` = 'project:<domain>/<project>'), or ''. Pure. */
+export function sentUnknownOf(m, key) {
+  const list = m && Array.isArray(m.toAsk) ? m.toAsk.filter((p) => 'project:' + p.domain + '/' + p.project === key) : [];
+  return sentUnknown(list, m && m.sent).sentence;
+}
 
 // ── Start, GitHub and Team (v4.22.0): one line each, in place of the nine section rows ──
 const sectionOf = (ov, id) => ov.sections.find((s) => s && s.id === id) || null;
@@ -460,7 +566,7 @@ function githubLayerFace(backup, rows) {
 
 const RANK = { red: 0, amber: 1, grey: 2 };
 // One order inside a level (picture 01b): projects, then agents, then the commit row.
-const KIND_RANK = { section: 0, project: 1, agent: 2, github: 2, commit: 3 };
+const KIND_RANK = { section: 0, project: 1, agent: 2, github: 2, commit: 3, sent: 3 };
 
 /**
  * THE ANSWER. → { known, items (every one, ordered red > amber > grey; projects,
@@ -472,18 +578,19 @@ const KIND_RANK = { section: 0, project: 1, agent: 2, github: 2, commit: 3 };
 export function leftModel(ov, x) {
   const xx = x || {};
   if (!ov || ov.ok === false || ov.v !== 2 || !Array.isArray(ov.sections)) {
-    return { known: false, items: [], needs: [], later: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], ownAgents: [], layers: [], teams: [], messages: false, toCommit: [], fixAll: [] };
+    return { known: false, items: [], needs: [], later: [], count: 0, red: 0, amber: 0, grey: 0, projects: [], agents: [], hiddenAgents: [], ownAgents: [], layers: [], teams: [], messages: false, toCommit: [], toAsk: [], sent: null, sentUnknown: { list: [], names: [], sentence: '' }, fixAll: [] };
   }
   const projects = [];
   const agents = [];
   const items = startItems(ov);
   const toCommit = [];
+  const toAsk = [];
   for (const it of projectItems(ov)) {
     const e = projectEntry(it, xx);
     projects.push(e.line);
     if (e.item) items.push(e.item);
     const c = commitOfItem(it);
-    if (c) toCommit.push({ ...c, domain: e.line.domain, project: e.line.project, title: e.line.title });
+    if (c) (c.ask ? toAsk : toCommit).push({ ...c, domain: e.line.domain, project: e.line.project, title: e.line.title });
   }
   for (const it of harnessItems(ov)) {
     const e = agentEntry(it);
@@ -498,6 +605,8 @@ export function leftModel(ov, x) {
   const hiddenAgents = (conn && Array.isArray(conn.hidden) ? conn.hidden : []).map((h) => ({ harness: str(h && h.harness), title: str(h && h.title) })).filter((h) => h.harness && h.title);
   const c = commitEntry(toCommit);
   if (c) items.push(c);
+  const sent = Array.isArray(xx.sent) ? xx.sent : null;
+  for (const s of sentEntries(toAsk, sent)) items.push(s);
   // v4.20.0 (F66): GitHub access counts each token that needs something, once and only there.
   const github = sectionOf(ov, 'github');
   const rows = github && Array.isArray(github.rows) ? github.rows : [];
@@ -527,7 +636,7 @@ export function leftModel(ov, x) {
   return {
     known: true, checking: !needs.length && (sectionOf(ov, 'agents-brain') || {}).firstCheck === true, items, needs, later: items.filter((i) => !isNeed(i) && !offer(i)), count: needs.length, red: n('red'), amber: n('amber'), grey: n('grey'),
     projects: projects.sort(byName), agents: agents.map((l, i) => ({ l, i })).sort((a, b) => (place(a.l) - place(b.l)) || (a.i - b.i)).map((y) => y.l),
-    hiddenAgents, ownAgents: (conn && Array.isArray(conn.own) ? conn.own : []).map(str).filter(Boolean), layers, teams, messages: !!(sectionOf(ov, 'messaging') && sectionOf(ov, 'messaging').state === 'ready'), toCommit,
+    hiddenAgents, ownAgents: (conn && Array.isArray(conn.own) ? conn.own : []).map(str).filter(Boolean), layers, teams, messages: !!(sectionOf(ov, 'messaging') && sectionOf(ov, 'messaging').state === 'ready'), toCommit, toAsk, sent, sentUnknown: sentUnknown(toAsk, sent),
     // One press, no choice: connects, instruction updates outside a team's repository, skills.
     fixAll: items.filter((i) => !offer(i) && (i.group === 'connect' || i.group === 'skills' || (i.group === 'instructions' && !i.team && !i.adds))),
   };
@@ -570,10 +679,13 @@ export function itemName(it) {
 export function restWords(m, card) {
   const covered = new Set(card ? card.items.map((i) => i.key) : []);
   const more = m.needs.filter((i) => !covered.has(i.key));
-  const ups = m.later.filter((i) => i.markKind === 'update').length;
-  const rest = m.later.length - ups;
+  const later = m.later.filter((i) => i.kind !== 'sent');   // the grey cards are never counted
+  const ups = later.filter((i) => i.markKind === 'update').length;
+  const rest = later.length - ups;
   if (more.length === 1 && more[0].group === 'start' && !m.later.length) return 'Then: ' + more[0].title.charAt(0).toLowerCase() + more[0].title.slice(1);
-  return [more.length ? more.length + ' more' : '', ups ? ups + (ups === 1 ? ' update' : ' updates') : '', rest ? rest + ' when you have time' : ''].filter(Boolean).join(' · ');
+  // Behind a card, the grey cards are named without a number (with no card they stand on level one themselves).
+  const hints = card && !rest && m.later.length > later.length ? 'when you have time' : '';
+  return [more.length ? more.length + ' more' : '', ups ? ups + (ups === 1 ? ' update' : ' updates') : '', rest ? rest + ' when you have time' : '', hints].filter(Boolean).join(' · ');
 }
 
 /**

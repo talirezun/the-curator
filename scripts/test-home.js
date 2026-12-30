@@ -10,11 +10,16 @@
  *   the ask box, "Carry on", the first steps and the foot, each only when true;
  *   Pro's side column holds the same rows as Default.
  */
+import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
+const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));} export function openReader(){} export function currentMountToken(){return 1;}`;
+register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+
 const HM = await import('../src/public/next/views/home/model.js');
 const HP = await import('../src/public/next/views/home/page.js');
+const NN = await import('../src/public/next/views/home/needs-near.js');
 const CARRY = await import('../src/public/next/views/home/carry.js');
 
 let pass = 0;
@@ -27,8 +32,9 @@ const section = (t) => console.log('\n' + t);
 const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
 
 /** Home as views/home.js composes it, from homeNeeds()' rows. */
-const model = (needs, o = {}) => ({ loading: false, levels: HM.homeLevels(needs, null), unchecked: HM.uncheckedSources(o.data || {}), missing: [], ask: null, carry: [], folder: '~/Curator', sentence: '', ...o });
-const page = (needs, o) => HP.homePageHtml(model(needs, o));
+const model = (needs, { off = null, ...o } = {}) => { const lv = HM.homeLevels(needs, null, off); return { loading: false, levels: lv, put: lv.put, unchecked: HM.uncheckedSources(o.data || {}), missing: [], ask: null, carry: [], folder: '~/Curator', sentence: '', ...o }; };
+const page = (needs, o) => HP.homePageHtml(model(needs, o), o && o.nearUi);
+const proNeeds = (needs, o) => { const m = model(needs, o); return NN.needsNearHtml(m, (o && o.nearUi) || {}, { presence: m.presence, askerOf: HM.askerOf, fmtDay: HM.fmtBackDay }); };
 /** The filled buttons of a page: [of the page's size, in a row]. */
 const primaries = (h) => { const all = h.match(/class="btn btn-primary[^"]*"/g) || []; const sm = all.filter((x) => /btn-xs/.test(x)).length; return [all.length - sm, sm].join(); };
 const ASK = { draft: '', slot: 1, name: 'Early Computing', button: { label: 'Ask', paid: { low: 0.001, high: 0.009, exact: true } } };
@@ -90,8 +96,8 @@ section('§2 one press per row, one filled button of the page’s size');
   eq(primaries(html), '1,1', 'Ask is the page’s one primary; the first need’s press is filled in its row');
   ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(words(html)), 'Send 23 has its price ON it', words(html).slice(0, 400));
   ok(/Ask ≈ \$0\.001\d*–\$0\.009/.test(words(html)), 'and so has Ask', words(html));
-  const lis = html.split('<li class="hm-need').slice(1);
-  ok(lis.length === n.length && lis.every((l) => (l.split('</li>')[0].match(/<button /g) || []).filter(Boolean).length === 1), 'one press per row', lis.length);
+  const lis = page(n, { nearUi: { more: true } }).split('<li class="hn-need').slice(1);
+  ok(lis.length === n.length && lis.every((l) => ((l.split('</li>')[0].split('<span class="hn-acts">')[1] || '').match(/<button /g) || []).length === 1), 'one press per row', lis.length);
   const door = page(HM.homeNeeds({ projects: [PROJECTS[0]], now: NOW }));
   ok(/data-setup-door/.test(door) && primaries(door) === '0,0', 'a door into Setup is never filled, first or not (one face everywhere)', primaries(door));
   const quiet = page([]);
@@ -104,20 +110,23 @@ section('§3 the page: what needs you, ask, carry on, what can wait, one quiet l
   const carry = CARRY.carryCards({ now: NOW, domains: DOMAINS, projects: PROJECTS, conversations: [{ id: 'c-1', domain: 'night-sky', title: 'Which stars?', updatedAt: ago(1) }], added: { domain: 'fresh', row: { title: 'Notes', pagesWritten: 2, pages: ['entities/a.md', 'summaries/b.md'] } } });
   const o = { ask: ASK, carry, data: DATA, note: HM.footNote({ configured: false }, true) };
   const h = page(HM.homeNeeds(DATA), o);
-  const at = ['data-level="amber"', 'id="hm-askbox"', 'class="hm-carry"', 'data-level="grey"', 'class="kit-band-quiet"'].map((t) => h.indexOf(t));
+  const at = ['class="hm-near"', 'id="hm-askbox"', 'class="hm-carry"', 'class="kit-band-quiet"'].map((t) => h.indexOf(t));
   ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), '★ in the picture’s order', at);
   ok(!/Who is working where|How your knowledge moves|Activity|This computer:|Rename|The Curator \/ Home|since your last backup|More detail in Pro|Turn on/.test(words(h)), 'what the owner took away is gone', words(h));
   ok(!/\bin[\s-]+sync\b|\bfine\b/i.test(words(h)), 'Home never says "In sync", nor "fine"');
-  ok(/Needs you 3/.test(words(h)) && /When you have time 2/.test(words(h)), 'each group says its count once', words(h).slice(0, 200));
+  // v4.26.0: Simple uses needsNearHtml — counts in head, grey rows in the in-place fold, no See all.
+  ok(/Needs you 3/.test(words(h)) && /2 when you have time/.test(words(h)) && !/See all /.test(words(h)), 'Needs you says its count once, and the fold says what has time', words(h).slice(0, 300));
+  const openH = words(page(HM.homeNeeds(DATA), { ...o, nearUi: { more: true } }));
+  ok(/Needs you 3 /.test(openH) && /When you have time/.test(openH), 'the open fold has When you have time', openH.slice(0, 400));
   // Pro shows the same needs beside its page: the same rows, words and presses, in the same order.
-  const side = HP.needsHtml(model(HM.homeNeeds(DATA), o));
-  const rows = (x) => [...x.matchAll(/<li class="hm-need[\s\S]*?<\/li>/g)].map((m) => m[0]);
-  ok(rows(side).length === 5 && JSON.stringify(rows(side)) === JSON.stringify(rows(h)), '★ Pro’s side column holds exactly Default’s rows', [rows(side).length, rows(h).length]);
+  const side = proNeeds(HM.homeNeeds(DATA), o);
+  const needKeys = (x) => [...x.matchAll(/data-need="([^"]+)"/g)].map((m) => m[1]);
+  ok(needKeys(side).length === 5 && JSON.stringify(needKeys(side)) === JSON.stringify(needKeys(h)), '★ Pro’s side column holds exactly Default’s rows', [needKeys(side), needKeys(h)]);
   const loading = HP.homePageHtml({ loading: true });
   ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)) && !/Nothing needs you/.test(words(loading)), 'loading: a place with words for a screen reader, never "Nothing needs you"');
   const missing = page([], { missing: ['team'] });
   ok(/Team’s brain could not be read just now/.test(words(missing)) && /Check again/.test(words(missing)), 'a part that could not be read is said, with its re-read');
-  ok(/could not be read just now/.test(words(HP.needsHtml(model([], { missing: ['team'] })))), '...in Pro too');
+  ok(/could not be read just now/.test(words(proNeeds([], { missing: ['team'] }))), '...in Pro too');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -204,7 +213,7 @@ section('§6 reaudit N1 — never a ✓ over sources nobody checked');
   ok(!/Nothing needs you right now/.test(words(html)), 'the page never says "Nothing needs you" while sources are unchecked', words(html).slice(0, 300));
   // RETIRED BY NAME (v4.12.0 integration, screen note C4): '…it says "Nothing found · 3 not checked"'.
   ok(/Nothing needs you · 2 domains and 1 project not checked yet/.test(words(html)), '…it says "Nothing needs you · 2 domains and 1 project not checked yet"', words(html).slice(0, 400));
-  ok(/<div class="hm-body"><p class="hm-clear"/.test(html) && /Nothing needs you · 2 domains/.test(words(HP.needsHtml(model([], { unchecked: counts })))), '…first on the page, and in Pro’s side column');
+  ok(/<div class="hm-body"><div class="hm-near"><div class="hn-card" data-tone="none"><p class="hm-clear hn-clear"/.test(html) && /Nothing needs you · 2 domains/.test(words(proNeeds([], { unchecked: counts }))), '…first on the page, and in Pro’s side column');
   ok(/data-hm-clear="unknown"/.test(html) && !/data-hm-clear="ready"/.test(html), '…in the neutral state, never the ready one');
   // Counted over ALL sources, not only some of them.
   const many = { now, domains: Array.from({ length: 5 }, (_, i) => ({ slug: 'd' + i, displayName: 'D' + i, health: null })) };
@@ -331,7 +340,8 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
 // The REAL rule, so Home's item shape (snoozeItemOf) and the server's fingerprint are one.
 const RULES = [{ ...(await import('../src/public/next/shared/needs-snooze-rule.js')), name: 'real rule' }];
 
-section('§12 v4.13.0 N-8 — snooze: "Not now · back in 3 days" on optional needs only');
+(await import('../src/public/next/shared/put-away.js')).__setPutAway({ items: [], oks: [] });   // read, nothing put away: the presses are offered
+section('§12 Not now on every need: one day for what is serious, three for the rest (v4.26.0)');
 for (const RULE of RULES) {
   console.log('  — with the ' + RULE.name);
   const proj = { domain: 'projects', project: 'exhibit-site', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['x', 'y'], resumes: false,
@@ -351,54 +361,86 @@ for (const RULE of RULES) {
   ok(noRule.active.every((x) => !x.snoozable), 'no rule → nothing offered');
   const s0 = HM.applySnooze(all, { rule: RULE, items: [], now: NOW });
   const by = (re) => s0.active.find((x) => re.test(x.title));
-  ok(by(/choices wait/).snoozable && by(/Instructions old/).snoozable, 'a Health choice and "Instructions old" offer Not now (v4.17.0 A9: "Skills old" is never a need at all)');
-  ok(!by(/Saves under another name/).snoozable, '§6-3: "Saves under another name" (writes go to the wrong place) is never snoozable');
-  ok(!by(/not backed up/).snoozable && !by(/ready to send/).snoozable, 'a Backup need and a Team’s send (a cost) never offer Not now');
-  // Belt and braces: even a rule that said yes to everything never snoozes a Backup row.
-  const yes = { ...RULE, isSnoozable: () => true, isSnoozed: () => true };
-  const forced = HM.applySnooze(all.map((x) => ({ ...x, snoozeKey: x.snoozeKey || 'backup:' + x.key })), { rule: yes, items: all.map((x) => ({ key: x.snoozeKey || 'backup:' + x.key, until: ago(-48) })), now: NOW });
-  ok(forced.active.some((x) => x.brain === 'backup' && !x.snoozable) && forced.active.some((x) => x.brain === 'team' && !x.snoozable) && !forced.snoozed.some((x) => x.brain === 'backup' || x.brain === 'team'),
-    'a Backup need or a send is never snoozed, whatever a rule says (the view’s own guard)', forced.snoozed.map((x) => x.key));
-  // Snooze two: they leave the ◆ count, they stay visible.
-  const it1 = by(/choices wait/);
-  const it2 = by(/Instructions old/);
-  const until = new Date(NOW + 48 * 3600 * 1000).toISOString(); // derived from NOW, never a calendar date (a fixed date went stale on 2026-12-08)
-  const items = [it1, it2].map((x) => ({ key: x.snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(x)), snoozedAt: ago(1) }));
-  const s1 = HM.applySnooze(all, { rule: RULE, items, now: NOW });
-  eq(s1.active.length, all.length - 2, 'two snoozed: the ◆ count drops by two');
-  eq(s1.snoozed.length, 2, 'the two are kept, as snoozed');
-  ok(s1.active[0].primary === true && s1.active.filter((x) => x.primary).length === 1, 'the first counted row keeps the one primary');
-  const line = HM.snoozedLine(s1);
-  ok(line && line.count === 2 && line.words === '2 snoozed · back ' + HM.fmtBackDay(until) && /Early Computing · 3 choices · OpenCode · Instructions old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
-  // A change brings it back early (its fingerprint differs).
+  // v4.26.0 (owner, 2026-12-28): every warning can be put away. What is serious only for one day, and it stays in the number.
+  ok(s0.active.every((x) => x.snoozable), '★ every row of the list offers Not now', s0.active.filter((x) => !x.snoozable).map((x) => x.key));
+  const page0 = page(all, { off: { rule: RULE, items: [], now: NOW } });
+  const clockLabel = (re) => {
+    const li = page0.split('<li class="hn-need').find((x) => re.test(x)) || '';
+    return (/aria-label="(Not now · back [^"]+)"/.exec(li) || ['', ''])[1];
+  };
+  ok(/back tomorrow$/.test(clockLabel(/not backed up/)) && /back tomorrow$/.test(clockLabel(/Saves under another name/)), '★ a backup need and a save in the wrong place: back tomorrow', [clockLabel(/not backed up/), clockLabel(/Saves under/)]);
+  ok(/back in 3 days/.test(clockLabel(/ready to send/)) && /back in 3 days/.test(clockLabel(/Instructions old/)), 'the rest: back in 3 days', [clockLabel(/ready to send/), clockLabel(/Instructions old/)]);
+  const putRow = (x, h = 20) => ({ key: x.putItem.key, until: new Date(NOW + h * 3600 * 1000).toISOString(), fingerprint: RULE.fingerprintOf(x.putItem), snoozedAt: ago(1), ...(x.putItem.n ? { n: x.putItem.n } : {}) });
+  const it1 = by(/choices wait/), it2 = by(/Instructions old/), it3 = by(/not backed up/);
+  const items = [it1, it2, it3].map((x) => putRow(x));
+  const lv = (needs, list = items, now = NOW) => HM.homeLevels(needs, null, { rule: RULE, items: list, now });
+  const l0 = lv(all, []), l1 = lv(all);
+  eq(l1.put.length, 3, 'three put off: all are kept, as put off');
+  eq(l1.badge, l0.badge - 1, '★ the number loses "Instructions old" only: the backup need still counts, a Health choice never did');
+  ok(!l1.amber.some((x) => /not backed up/.test(x.title)), 'and its row is off the list');
+  // The matter changes, or gets worse: it is back at once. A little more of the same is the same matter.
   const more = HM.homeNeeds({ ...base, domains: [{ ...DOMAINS[0], health: { ...DOMAINS[0].health, choices: 5 } }] });
-  const s2 = HM.applySnooze(more, { rule: RULE, items, now: NOW });
-  ok(s2.active.some((x) => /5 choices wait/.test(x.title)) && s2.snoozed.length === 1, 'the Health choices changed (3 → 5): it comes back early, the other stays snoozed');
-  // A re-read hours later (its "checked ‹age›" detail moved on) is the SAME need: still snoozed.
+  ok(lv(more).grey.some((x) => /5 choices/.test(x.detail)) && lv(more).put.length === 2, 'the Health choices changed (3 → 5): back early, the others stay put off');
+  const stale = (count, days = 4) => HM.homeNeeds({ ...base, sync: { ...base.sync, needs: [{ id: 'stale-changes', count, days }] } });
+  const back = (needs) => lv(needs).amber.some((x) => /not backed up/.test(x.title));
+  ok(!back(stale(23, 5)), '★ three changes more, a day older: the same matter, still put off');
+  ok(back(stale(41)), '★ twice as many: worse, back at once');
+  ok(!HM.homeLevels(HM.homeNeeds({ ...base, sync: { ...base.sync, lastSync: ago(0.1) } }), null, { rule: RULE, items, now: NOW }).amber.some((x) => /not backed up/.test(x.title)), 'a failed try moves the time of the last fetch: that alone brings nothing back');
+  ok(back(HM.homeNeeds({ ...base, sync: { ...base.sync, needs: [{ id: 'last-run-failed', code: 'sync-push-refused' }, { id: 'stale-changes', count: 41, days: 4 }] } })), 'and another need beside it hides nothing');
+  // A re-read hours later (its "checked ‹age›" detail moved on) is the SAME need.
   const later = HM.homeNeeds({ ...base, now: NOW + 5 * 3600 * 1000 });
-  ok(later.find((x) => /choices wait/.test(x.title)).detail !== it1.detail
-    && HM.applySnooze(later, { rule: RULE, items, now: NOW + 5 * 3600 * 1000 }).snoozed.length === 2, 'an age that moved on does not bring it back (the fingerprint is over key and title only)');
-  // Expiry.
-  const s3 = HM.applySnooze(all, { rule: RULE, items, now: Date.parse(until) + 1 });
-  eq(s3.snoozed.length, 0, 'past its day, a snoozed need is back in the count');
-  // Page: Not now only on snoozable rows; the snoozed line in BOTH modes.
-  const m12 = model(s1.active, { snoozed: line });
-  const simple = HP.homePageHtml(m12);
-  const sw = words(simple);
-  const notNowIn = (re) => { const li = simple.split('<li class="hm-need"').find((x) => re.test(x)); return !!li && /Not now · back in 3 days/.test(li); };
-  ok(!notNowIn(/not backed up/) && !notNowIn(/ready to send/) && !notNowIn(/Saves under another name/), 'the page draws no Not now on a Backup, send or "Saves under another name" row');
-  ok(/2 snoozed · back/.test(sw) && /Early Computing · 3 choices/.test(sw) && /\bShow\b/.test(sw), 'never-hide: the snoozed needs stay visible on the page (the line and Show)');
-  ok(/Needs you\s*◆?\s*\d/.test(sw) || /data-state="needs-you"/.test(simple), 'Needs you keeps its count');
-  ok((sw.match(/2 snoozed/g) || []).length === 1 && (words(HP.needsHtml(m12)).match(/2 snoozed · back/g) || []).length === 1, 'said once, in Default and in Pro’s side column');
-  ok(/hm-snoozed/.test(page(s1.active.filter((x) => x.brain !== 'you'), { snoozed: line })), '...also when nothing stands under "When you have time"');
-  // The drawer: each snoozed need with its day and Show again.
-  const dr = HP.snoozedDrawerBody(s1.snoozed, HM.fmtBackDay);
-  ok((dr.match(/data-hm-unsnooze=/g) || []).length === 2 && /Show again/.test(dr) && words(dr).includes('back ' + HM.fmtBackDay(until)), 'Show: the drawer lists both, each with its day and Show again');
-  // All snoozed: the clear line and the snoozed line, never a silent list.
+  ok(later.find((x) => /choices wait/.test(x.title)).detail !== it1.detail && lv(later, items, NOW + 5 * 3600 * 1000).put.length === 3, 'an age that moved on does not bring it back');
+  eq(lv(all, items, NOW + 21 * 3600 * 1000).put.length, 0, 'past its time, it is back');
+  // Over: its Not now goes with it, so the same thing next time is a new row. Never from half a reading.
+  const calm = lv(HM.homeNeeds({ ...base, sync: { ...base.sync, needs: [] } }));
+  const red = { key: 'cant:codex', until: items[0].until, fingerprint: 'f1-00000000' };
+  eq(HM.overKeys(calm, [...items, red], true).join(), 'cant:codex', '★ the agent works again: its Not now is forgotten; Backup’s stays, the next backup that works ends it');
+  ok(!HM.overKeys(calm, [...items, red], false).length && !HM.overKeys(l1, items, true).length, 'but not after half a reading, and not while it lasts');
+  // The in-place fold holds put-off rows (no See all, no .kit-put line in Simple).
+  const off = { rule: RULE, items, now: NOW };
+  const simple = page(all, { off }), sw = words(simple);
+  ok(!/kit-put|hm-see-all|See all /.test(simple) && /3 put off, back (today|tomorrow|[A-Z])/.test(sw), '★ the fold button says all three put-off rows, with no See all or .kit-put', sw.slice(0, 500));
+  const openSimple = page(all, { off, nearUi: { more: true } });
+  ok((openSimple.match(/id="hm-unsnooze-/g) || []).length === 3 && /Show again/.test(openSimple), 'the fold lists all three, each with Show again');
+  // Only one serious amber row, put off (no grey row): never "Nothing needs you"; the head keeps its number; fold holds it with Show again.
+  const onlyB = HM.homeNeeds({ domains: [], now: NOW, sync: base.sync });
+  const bOff = { rule: RULE, items, now: NOW };
+  const pb = page(onlyB, { off: bOff });
+  ok(!/Nothing needs you/.test(words(pb)) && /Needs you\s*1\b/.test(words(pb)) && /1 put off, back/.test(words(pb)) && HM.homeLevels(onlyB, null, bOff).badge === 1, '★ the only need put off: the number stays 1, says put off in the fold, and nothing is called clear', words(pb).slice(0, 300));
+  ok((pb.match(/id="hm-unsnooze-/g) || []).length === 1 && /Show again/.test(words(pb)) && /data-put-back=/.test(pb), '★ the fold lists that one row with Show again', words(pb));
+  // Only what has time put off: nothing needs you, and the fold button still says it.
   const onlyOpt = HM.homeNeeds({ domains: [DOMAINS[0]], now: NOW });
-  const sAll = HM.applySnooze(onlyOpt, { rule: RULE, items: [{ key: onlyOpt[0].snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(onlyOpt[0])) }], now: NOW });
-  const ph = page(sAll.active, { snoozed: HM.snoozedLine(sAll) });
-  ok(sAll.active.length === 0 && /1 snoozed · back/.test(words(ph)), 'everything snoozed: the snoozed line still says it (never hidden)');
+  const po = page(onlyOpt, { off: bOff });
+  ok(/Nothing needs you/.test(words(po)) && /1 put off, back/.test(words(po)), 'only a Health choice put off: clear, and the fold button says it', words(po).slice(0, 300));
+  // The reading of 28 December, 2: a red one put off beside an amber one. Home's heads add up to the rail's number.
+  const L = { known: true, needs: [], later: [], count: 1, red: 1, amber: 0, grey: 0, items: [{ key: 'harness:codex', kind: 'agent', level: 'red', title: 'Codex', detail: 'It can’t save.' }] };
+  const redIt = RULE.cantItem('codex', 'It can’t save.');
+  const lr = HM.homeLevels(onlyB, L, { rule: RULE, items: [{ key: redIt.key, until: items[0].until, fingerprint: RULE.fingerprintOf(redIt), snoozedAt: ago(1) }], now: NOW });
+  const hr = NN.needsNearHtml({ levels: lr, unchecked: {}, missing: [] });
+  const heads = [...hr.matchAll(/hm-lvl-count[^"]*"[^>]*>(?:<svg[\s\S]*?<\/svg>)?(\d+)/g)].reduce((n, x) => n + Number(x[1]), 0);
+  ok(lr.badge === 2 && heads === 2 && /1 can’t work/.test(words(hr)), '★ one red put off, one amber there: Home says 2, as the rail does', [lr.badge, heads, words(hr)]);
+}
+
+section('§12b what is the same matter, and what is a new one (the reading of 28 December)');
+{
+  const R = RULES[0];
+  const T = (tasks) => HM.taskNeedRows([{ kind: 'tasks', domain: 'd', project: 'p', tasks }])[0];
+  const it = (x) => HM.snoozeItemOf(x), fp = (x) => R.fingerprintOf(it(x));
+  const q1 = T([{ id: 'T-007', why: 'blocked', question: 'Which  colour?' }]);
+  ok(it(q1).key === 'asks:d/p:T-007' && R.isSerious(it(q1).key) && R.snoozeMs(it(q1).key) === R.SERIOUS_MS, '★ an agent’s question: the agent stands still, so back tomorrow and still counted', it(q1));
+  ok(JSON.stringify(it(q1)) === JSON.stringify(R.askItem('d', 'p', 'T-007', '“Which colour?”')), '★ the same key and words as on its project’s page');
+  ok(!R.isSerious(it(T([{ id: 'T-007', why: 'merge' }])).key), 'a merge that waits is not: 3 days');
+  const two = (q) => T([{ id: 'T-007', why: 'blocked', question: 'Which colour?' }, { id: 'T-009', why: 'blocked', question: q }]);
+  ok(R.isSerious(it(two('a')).key) && fp(two('a')) !== fp(two('b')) && it(two('a')).key !== it(q1).key, 'two questions are one row here; either one changing brings it back');
+  const NS = (tasks) => HM.teamNeedRows([{ kind: 'not-sent', key: 'not-sent:d/p', title: 'Project p', detail: 'The handoff for ' + tasks + ' was not sent', domain: 'd', project: 'p', fix: { kind: 'page', label: 'Open Tasks…', target: { view: 'projects' } } }])[0];
+  ok(it(NS('T-1')).key === it(NS('T-2')).key && fp(NS('T-1')) !== fp(NS('T-2')), '★ a second handoff that stayed here is a new matter');
+  const ST = (reason) => HM.teamNeedRows([{ kind: 'team-stopped', key: 'team-stopped:d/p', reason, title: 'Project p', detail: 'x', domain: 'd', project: 'p', fix: { kind: 'door', label: 'Fix in Setup', target: { section: 'agents-brain' } } }])[0];
+  ok(fp(ST('team-no-access')) !== fp(ST('team-second-writer')) && !R.isSerious(it(ST('team-no-access')).key), '★ a team stopped for another reason is a new matter');
+  ok(it(ST('team-token-refused')).key === 'refused:d/p' && R.isSerious(it(ST('team-token-refused')).key) && JSON.stringify(it(ST('team-token-refused'))) === JSON.stringify(R.teamStoppedItem('d', 'p', 'team-token-refused', 'other words')), '★ a refused Team token: serious, one key with its project’s page');
+  const lane = (detail) => ({ key: 'backup:lane', brain: 'backup', title: 'The fast lane stopped', detail });
+  ok(fp(lane('a')) !== fp(lane('b')), 'the fast lane stopped for another cause: a new matter');
+  const clear = { red: [], amber: [], grey: [], put: [] };
+  eq(HM.overKeys(clear, [{ key: 'backup:secret-in-repo' }, { key: 'backup:nested-repo' }, { key: 'backup:last-run-failed' }, { key: 'asks:d/p' }, { key: 'asks:d/p:T-007' }], true).join(), 'backup:secret-in-repo,backup:nested-repo,asks:d/p', '★ a secret that is gone takes its Not now along: the next one is another');
 }
 
 section('§13 v4.13.0 N-4 / N-6 — who is at work (the sentence, who asks, and the widget)');
@@ -438,10 +480,10 @@ section('§13b v4.19.0 — what a Team project adds to Needs you, as the server 
   ok(needs.length === 5 && needs.every((n, i) => n.key === rows[i].key && n.title === rows[i].title && n.detail === rows[i].detail && n.fix.label === rows[i].fix.label), '★ title, detail, key and button exactly as the server sends them', needs.map((n) => n.title));
   const split = HM.applySnooze(needs, { rule: { isSnoozable: () => true, isSnoozed: () => false }, items: [], now: NOW });
   const lv = HM.homeLevels(split.active, { known: true, items: [], projects: [], count: 0 });
-  ok(lv.amber.length === 5 && lv.badge === 5 && split.active.every((x) => !x.snoozable), 'each is amber, counted once, and never offered "Not now"');
-  const html = HP.levelsHtml(lv);
-  const lis = html.split('<li class="hm-need"').slice(1);
-  ok(lis.every((l) => (l.match(/<button /g) || []).length === 1), '★ one press for each');
+  ok(lv.amber.length === 5 && lv.badge === 5 && split.active.every((x) => x.snoozable && /^(offer|held-back|not-sent|team-stopped):/.test(x.putItem.key)), 'each is amber, counted once, and each can be put off under the server’s own key');
+  const html = NN.needsNearHtml({ levels: lv, unchecked: {}, missing: [] }, { more: true });
+  const lis = html.split('<li class="hn-need').slice(1);
+  ok(lis.every((l) => ((l.split('<span class="hn-acts">')[1] || '').split('</span></div>')[0].match(/<button /g) || []).length === 2 && (l.match(/data-put-away=/g) || []).length === 1), '★ one fix for each, and Not now beside it');
   ok(!/<b>Highlight/.test(html) && /&lt;b&gt;Highlight/.test(html), 'a task’s title is another person’s text: drawn as text');
   ok(/data-hm-act="tasks"[^>]*data-hm-task="T-009"/.test(lis[0]) && /data-hm-plan="1"/.test(lis[1]) && /data-hm-held="200-1a2b3c4d"/.test(lis[2]) && /data-hm-task="T-007"/.test(lis[3]), 'the press says where: the task, the role offered, the change held back', lis.map((l) => (/<button [^>]*>/.exec(l) || [''])[0]));
   ok(/data-setup-door="[^"]*&quot;flow&quot;:&quot;team&quot;/.test(lis[4]) && /Fix in Setup/.test(lis[4]), 'a team that stopped: its door into Setup');
@@ -524,9 +566,10 @@ section('§16 v4.13.0 fix round (audit F4/F5) — ONE snooze rule on Your brain 
   const b0 = badge({ choices: 3 }, T, false);
   const b1 = badge({ choices: 3 }, T, false, until);
   ok(/data-state="needs-you"/.test(b0) && /data-state="off"/.test(b1) && /3/.test(b1) && /snoozed/.test(b1), 'F4: Your brain’s sidebar row: ◆ 3 → a grey 3 “snoozed”', b1);
-  // Agents' brain: prjSnoozedUntil, the same key and item as Home.
-  const prj = (items) => new Function('SNOOZE_RULE', 'prjSnoozes', 'harnessState', 'snoozeReasonId', 'Date',
-    functionSource(MEMORY_SRC, 'prjSnoozedUntil') + '\nreturn prjSnoozedUntil;')(RULE16, items, () => ({ word: 'Skills old' }), HM.reasonId, { now: () => T, parse: Date.parse });
+  // Agents' brain: prjHarnessItem, the same key and item as Home; the reading is shared/put-away.js's.
+  const PA16 = await import('../src/public/next/shared/put-away.js');
+  const item16 = (word) => new Function('SNOOZE_RULE', 'harnessState', 'snoozeReasonId', functionSource(MEMORY_SRC, 'prjHarnessItem') + '\nreturn prjHarnessItem;')(RULE16, () => ({ word }), HM.reasonId);
+  const prj = (items) => (it, d, dom, p) => { PA16.__setPutAway({ items, oks: [] }); return PA16.putOffUntil(item16('Skills old')(it, d, dom, p), T); };
   const hk = RULE16.harnessNeedKey('projects', 'exhibit-site', 'opencode', 'skills-old');
   const data = { tools: [{ id: 'opencode' }] };
   const g = prj([entry(hk, { key: hk, word: 'Skills old' })]);
@@ -544,12 +587,14 @@ section('§16b fix round 2 (re-audit R2) — a project that is NOT open drops a 
   const PM = await import('../src/public/next/shared/project-mark.js');
   const DRS = await import('../src/public/next/views/projects/doors.js');
   const src = 'const prjRowState = () => null;\n' + ['prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(SRC, n)).join('\n');
-  const mark = (snoozedTool) => new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker',
-    'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState', 'prjNeedsSummary', 'prjSnoozes',
+  const RULE16b = await import('../src/public/next/shared/needs-snooze-rule.js');
+  const mark = (snoozedTool, reason = 'instructions-old') => new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'putOffUntil', 'prjNeeds', 'kitCount', 'kitMarker',
+    'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState', 'prjNeedsSummary', 'putAwayItems', 'prjHarnessItem', 'SNOOZE_RULE', 'prjPutNow',
     src + '\nreturn prjMarkOf;')(
     (d, p) => d + '/' + p, { setup: null, activeDomain: 'projects', activeProject: 'other', projectRead: {} }, new Map([['projects/exhibit-site', { tools: [] }]]), new Map([['projects/exhibit-site', new Date().toISOString()]]),
-    () => items, () => 'Mac', (it) => (it.tool === snoozedTool ? '2026-12-09T00:00:00Z' : null), () => [],
-    (n) => '<count ' + n + '>', () => '', PM.projectMark, DRS.classOfNeed, () => null, () => null, () => ({ word: 'Instructions old' }), null, null)({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
+    () => items, () => 'Mac', (x) => (x.key.includes(':' + snoozedTool + ':') ? '2026-12-09T00:00:00Z' : null), () => [],
+    (n) => '<count ' + n + '>', () => '', PM.projectMark, DRS.classOfNeed, () => null, () => null, () => ({ word: 'Instructions old' }), null, () => null, (it, data, d, p) => ({ key: 'agents:' + d + '/' + p + ':' + it.tool + ':' + reason }), RULE16b, [])({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
+  ok(mark('opencode', 'not-connected').count === 2, '★ v4.26.0: a serious one that was put off stays in the number');
   ok(mark(null).count === 2 && mark('opencode').count === 1, '★ R2: the not-open project’s ◆ leaves out the need snoozed on Home (2 → 1)', mark(null).count + ' / ' + mark('opencode').count);
 }
 
@@ -586,12 +631,12 @@ section('§18 v4.22.0 (C1 F8) — an agent\'s question to the person stands firs
   ok(list[0].key === 'tasks:d/beta' && list[0].primary === true, '...and first in the list the widget reads', list.map((r) => r.key).join());
   // v4.23.0 (picture 1): the row shows the question large, and who asks where the presence reading names the task.
   const pres = (more) => HM.presenceModel({ ok: true, here: [{ id: 'antigravity', label: 'Antigravity', kind: 'harness', inUseNow: true, lastUsedAt: ago(0.1), task: { id: 'T-001', title: 'Offline test <kiosk>', state: 'blocked', project: 'beta', ...more } }] }, { now: NOW });
-  const li = (presence) => /<li class="hm-need is-question"[\s\S]*?<\/li>/.exec(HP.levelsHtml(lv, ['amber'], { presence }))[0];
+  const li = (presence) => /<li class="hn-need is-question"[\s\S]*?<\/li>/.exec(HP.homePageHtml({ levels: lv, presence, unchecked: {}, missing: [], folder: '~/Curator' }))[0];
   const known = words(li(pres()));
-  ok(/^AG Project beta · Offline test <kiosk> “Which floor plan do you want, A or B\? x+…” Antigravity asks you · T-002 waits for your merge Review…$/.test(known), '★ its project and task, the question itself, who asks, and what else waits there', known);
+  ok(/“Which floor plan do you want, A or B\? x+…”/.test(known) && /beta · Antigravity asks you · T-002 waits for your merge/.test(known) && /Project beta · Offline test <kiosk>/.test(known) && /Review…/.test(known), '★ its project and task, the question itself, who asks, and what else waits there', known);
   ok(!/<kiosk>/.test(li(pres())), 'an agent’s words are drawn as text');
   const nobody = words(li(pres({ project: 'alpha' })));
-  ok(/^Project beta “Which/.test(nobody) && /” T-001 asks you · T-002/.test(nobody) && !/Antigravity/.test(nobody), 'the same task number in another project names nobody', nobody);
+  ok(/beta · T-001 asks you · T-002 waits for your merge/.test(nobody) && !/Antigravity/.test(nobody), 'the same task number in another project names nobody', nobody);
   const plain = HM18.taskNeedRows([{ kind: 'tasks', domain: 'd', project: 'p', tasks: [{ id: 'T-001', why: 'blocked' }] }]);
   ok(plain[0].detail === 'T-001 asks you a question', 'a blocked task without words still says it asks', plain[0].detail);
 }

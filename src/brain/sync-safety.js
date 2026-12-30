@@ -212,7 +212,7 @@ export async function writeExcludeBlock(gitDir, lines) {
 // ── Sorting what git left out into what a person can act on ──────────────────
 
 const HOUSEKEEPING_BASENAMES = new Set(['.DS_Store', '.write-lock', '.mcp-write-log.jsonl']);
-const HOUSEKEEPING_TOPS = new Set(['.ingest-queue', '.curator-trash', '.duplicate-checks', '.duplicate-jobs', '.recent-new-pages']);
+const HOUSEKEEPING_TOPS = new Set(['.ingest-queue', '.curator-trash', '.duplicate-checks', '.duplicate-jobs', '.recent-new-pages', '.start']);
 
 /** credential · raw · obsidian · housekeeping · own (the user's own rule) */
 export function classifyLeftOut(rel) {

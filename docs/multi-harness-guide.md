@@ -14,6 +14,7 @@ You do not need to be a programmer. Two words you will meet everywhere:
 | Your situation | Go to |
 |---|---|
 | I want to try it now, with two agents | [Quick start](#quick-start) |
+| Start a new project by talking to my agent | [Just talk](user-guide.md#5j-just-talk-start-a-new-project-by-saying-it) |
 | Several agent harnesses on **one computer** | [Situation 1](#situation-1-several-agent-harnesses-on-one-computer) |
 | I work on **two or three computers** | [Situation 2](#situation-2-one-person-two-or-three-computers) |
 | **Several people** on one project | [Situation 3](#situation-3-several-people-a-team-project) |
@@ -138,7 +139,7 @@ Amber always means **you**. With the keyboard, Tab goes from row to row and the 
 A **pull request** is a finished change that waits on GitHub. To **merge** it means to add it to the project. Five rules worth knowing:
 
 - **You decide the important things.** The orchestrator is told to merge ordinary changes after an agent of **another AI company** has reviewed them. Anything that touches money, security or your data waits for you. These are instructions to the agent, not a lock.
-- **States come from the agents, with one exception: a merge.** While a task is in review and names a pull request, The Curator asks GitHub whether it was merged: when you open the project's page and when you come back to the window, never in the background. It only reads. Merged, the task leaves **Needs you** and shows **Merged on GitHub** with the time. It says nothing about whether the change is already on your website or in your app.
+- **States come from the agents, with one exception: a merge.** While a task is in review and names a pull request, The Curator asks GitHub whether it was merged: when you open the project's page and when you come back to the window, never in the background. It only reads. Merged, the task leaves **Needs you** and shows **Merged on GitHub** with the real merge time GitHub reported (also shown on **All projects** and on a finished plan's *last merge* line, rather than when the plan file was last saved). It says nothing about whether the change is already on your website or in your app.
 - **What the app needs for that.** The project's folder on this computer (or the GitHub repository its foundations come from) and a token for that repository's owner in [Setup › GitHub access](user-guide.md#github-access), under **Your code**. Without them the page says that it cannot see the repository and gives you a text to paste after the merge, and the task's pop-up leads to Setup › GitHub access; it never guesses.
 - **Asked to review is not reviewed** *(v4.20.0)*. A task in review says what the app knows: *Codex is asked to review* until the reviewer reports, then *Codex approved it* or *Codex asks for changes*. The reviewer names the builder's report it read; when the builder reports again after it, the task says *Codex reviewed an earlier state*, and the review must be done again before a merge. Only the agent the plan names as reviewer counts, never the one who built it.
 - **You can read the whole plan from the Plan tile.** Every agent gets the plan when it starts, and the **Plan** tile under **What they know at the start** shows it. Where another person plans, you see their goal, decisions and tasks; the rest of their plan stays on their computer.

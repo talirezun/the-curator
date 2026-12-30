@@ -40,6 +40,9 @@ import { saveWorkingStateDefinition,         saveWorkingStateHandler }         f
 import { saveProjectBriefDefinition,         saveProjectBriefHandler }         from './working-state.js';
 import { saveFoundationDefinition,           saveFoundationHandler }           from './working-state.js';
 import { saveSpecDefinition,                 saveSpecHandler }                 from './working-state.js';
+// v4.26.0: a start by talking. One puts a list in front of the person, one reads what became of it; the press is theirs.
+import { proposeStartDefinition,             proposeStartHandler }             from './start.js';
+import { getStartDefinition,                 getStartHandler }                 from './start.js';
 
 // v3.60.0 — the tool-usage log. Content-free (tool, domain, outcome, duration),
 // local-only, best-effort: it never throws to a caller and is never awaited.
@@ -50,10 +53,10 @@ import { saveSpecDefinition,                 saveSpecHandler }                 f
 import { appendUsage } from '../../src/brain/mcp-usage.js';
 import { readClientName } from '../../src/brain/mcp-clients.js';
 
-// THE COUNT, for every place that quotes one at a user: 25 tools as of
-// v4.19.0 (24 in v3.59.0, 22 in v3.48.0), of which 8 call refuseIfReadonly and so MUTATE
+// THE COUNT, for every place that quotes one at a user: 27 tools as of
+// v4.26.0 (25 in v4.18.0, 24 in v3.59.0, 22 in v3.48.0), of which 9 call refuseIfReadonly and so MUTATE
 // (compile_to_wiki, fix_wiki_issue, dismiss_wiki_issue, undismiss_wiki_issue,
-// save_working_state, save_project_brief, save_foundation, save_spec). Derive the
+// save_working_state, save_project_brief, save_foundation, save_spec, propose_start). Derive the
 // mutator list from the refuseIfReadonly call sites, never from this comment.
 //
 // A tool added here must also get a row in ./catalogue.js (name, capability
@@ -111,6 +114,9 @@ export const tools = [
   { definition: saveFoundationDefinition,         handler: saveFoundationHandler },
   // v4.18.0 — the orchestrator's one write (CONTRACT-v4180 §3.1): 24 → 25.
   { definition: saveSpecDefinition,               handler: saveSpecHandler },
+  // v4.26.0 — 25 → 27. get_start only reads; it stands beside the tool it belongs to.
+  { definition: proposeStartDefinition,           handler: proposeStartHandler },
+  { definition: getStartDefinition,               handler: getStartHandler },
 ];
 
 // Response size cap. 1 MB of JSON is ~250 000 tokens — alone it would saturate
@@ -303,18 +309,24 @@ export function registerTools(server, storage) {
  * project leaves the field absent. `mcp-usage.js` bounds and shape-checks it;
  * nothing here trusts it.
  *
+ * A START LIST (v4.26.0) NEVER ENTERS THE LOG, not even its names: an agent that
+ * sends the list's fields beside `list` instead of in it would put them here.
+ *
  * THE CLIENT is passed through UNVALIDATED on purpose — `appendUsage` is the
  * one place that allow-lists it, so there is exactly one gate rather than two
  * that could disagree. It reaches disk only on the session line.
  */
+const OF_A_LIST = new Set(['propose_start', 'get_start']);
 function recordUsage({ tool, args, result, threw, ms, client }) {
   try {
+    if (OF_A_LIST.has(tool)) { args = null; result = result && typeof result === 'object' ? { ok: result.ok } : null; }
     const obj = result && typeof result === 'object' ? result : null;
     const refused = !threw && obj ? obj.ok === false : false;
     const domain = (obj && (obj.domain || obj.project?.domain)) || (args && args.domain) || null;
     const project = (obj && typeof obj.project === 'string' ? obj.project : null)
       || (args && typeof args.project === 'string' ? args.project : null)
       || null;
+    const small = !threw && !refused && tool === 'save_working_state' && !!(obj && obj.small_report === true);
     // No await, and no .catch() needed: appendUsage's promise always resolves.
     appendUsage({
       tool,
@@ -324,6 +336,7 @@ function recordUsage({ tool, args, result, threw, ms, client }) {
       ms,
       project,
       client,
+      ...(small ? { small: true } : {}),
     });
   } catch { /* observability may never break a tool call */ }
 }

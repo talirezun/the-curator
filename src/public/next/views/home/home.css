@@ -49,11 +49,6 @@
 .hm-clear span { white-space: normal; }
 .hm-quiet { margin: 0; color: var(--text-2); font: var(--type-body-sm); }
 .hm-sk { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4) 0; }
-.hm-snoozed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; color: var(--text-3); font: var(--type-body-sm); }
-.hm-snoozed > svg { flex: none; }
-.hm-snoozed-count { color: var(--text-2); }
-.hm-snoozed-what { min-width: 0; overflow-wrap: anywhere; }
-.hm-snoozed-show { margin-left: auto; }
 /* The snoozed drawer's list is a plain one: nothing in it asks for you. */
 .hm-need-snoozed { flex-wrap: wrap; }
 .hm-need-snoozed .hm-need-text { flex-basis: 180px; }
@@ -146,3 +141,19 @@
 #lk .lk-plan-acts, #lk .lk-said { margin-top: var(--space-6); } #lk > .lk-said { margin-top: 0; } #lk .lk-said p { margin: 0; font: var(--type-body-sm); }
 .lk-text { margin: var(--space-4) 0; padding: var(--space-5); border-radius: var(--radius-md); background: var(--surface-inset); white-space: pre-wrap; font: var(--type-body-sm); }
 .lk-back { margin: 0 0 var(--space-6); }
+
+/* v4.26.0: Simple Home foot line — wraps cleanly and stays compact at 375px. */
+.hm-page > * > p { gap: var(--space-2) var(--space-5); margin-top: var(--space-8); }
+.hm-foot-mk { white-space: normal; font-weight: var(--weight-regular); }
+.hm-foot-mk > svg { align-self: flex-start; margin-top: var(--space-1); }
+
+/* A phone: the backup's words follow the path's last words, so a calm day is no higher than before (375 px). */
+@media (max-width: 520px) {
+  .hm-page > * > p { display: block; }
+  .hm-page > * > p > span { display: inline; }
+  .hm-page > * > p > span + span { margin-left: var(--space-4); }
+}
+@media (max-width: 520px) {
+  .hm-page > * > p { margin-top: var(--space-6); line-height: 1.3; }
+  .hm-page > * > p > span > svg { margin-right: var(--space-3); vertical-align: middle; }
+}

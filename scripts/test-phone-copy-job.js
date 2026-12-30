@@ -297,6 +297,12 @@ section('§9 a press in Setup during a copy');
   const r = await J.runSyncJob('cloud-index', () => { beside = !ended; return CP.sendAfterPress(); }, { record: false });
   ok(stopped && beside === false, '★ the running copy ends before the press begins', { stopped, beside });
   ok(r && r.ok && copyOf().list_domains.domains.join() === 'alpha,tiny', 'and the press sends the newest settings and copy', r);
+  await J.startPhoneJob(async () => ({ ok: false, code: 'offline', line: 'x' }));
+  const was = J.getSyncJob().phone;
+  await J.runSyncJob('cloud-index', async () => ({ ok: false, code: 'offline', line: 'x' }), { record: false });
+  const still = J.getSyncJob().phone;
+  await J.runSyncJob('cloud-index', () => CP.sendAfterPress(), { record: false });
+  ok(was.state === 'failed' && still && still.state === 'failed' && J.getSyncJob().phone === null, '★ a press in Setup that sent the copy ends the word of one that failed; one that failed too does not', J.getSyncJob().phone);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

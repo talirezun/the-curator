@@ -267,7 +267,7 @@ section('§7 the day view');
   execFileSync('git', ['--git-dir=' + GIT, 'init', '-q', '-b', 'main']); g('add', '-A'); g('commit', '-q', '-m', 'one');
   const five = await save('kept five'); g('add', '-A'); g('commit', '-q', '-m', 'two'); await save('kept six'); await save('kept seven');
   writeFileSync(path.join(UD, '.sync-config.json'), JSON.stringify({ repoUrl: 'https://github.com/example/b.git', token: '', gitDir: GIT }));
-  const rows = async () => Object.fromEntries((await H.handoffDays(D, P, {})).rows.map((r) => [r.headline, r.from]));
+  const rows = async (day) => Object.fromEntries((await H.handoffDays(D, P, day ? { day } : {})).rows.map((r) => [r.headline, r.from]));
   const one = (s) => H.handoffText(D, P, { stream: 'claude-code', computer: ME, at: s.savedAt });
   let r = await rows();
   ok(r['kept one'] === 'kept' && r['kept five'] === 'kept' && r['kept seven'] === 'latest', '★ every text is there', r);
@@ -290,9 +290,11 @@ section('§7 the day view');
   ok(JSON.stringify(spawnStats()) === n1, '★ where every text was kept no git is asked at all', [n0, n1]);
   // Another computer: its headline came by the fast lane, its day file comes with the next backup.
   const other = 'travel-mac-cc22dd'; const od = path.join(DOM, D, 'state', P, 'claude-code', other); mkdirSync(od, { recursive: true });
-  const line = (h, m, more) => JSON.stringify({ at: new Date(Date.now() - m * 60000).toISOString(), scope: 'claude-code', machine: other, harness: 'claude-code', headline: h, bytes: 9, ...more }) + '\n';
+  const now = new Date(); const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0, 0).getTime();
+  const midIso = new Date(mid).toISOString(); const midDay = F.dayName(midIso, 'claude-code', other).slice(0, 10);
+  const line = (h, m, more) => JSON.stringify({ at: new Date(mid - m * 60000).toISOString(), scope: 'claude-code', machine: other, harness: 'claude-code', headline: h, bytes: 9, ...more }) + '\n';
   writeFileSync(path.join(od, 'current.md'), current().replace(ME, other)); writeFileSync(path.join(od, 'journal.jsonl'), line('there, deleted', 50, { kept: true }) + line('there, old version', 40, { curator: '4.24.0' }) + line('there, off', 30, { kept: false }));
-  r = await rows();
+  r = await rows(midDay);
   ok(r['there, deleted'] === 'deleted' && r['there, old version'] === 'headline' && r['there, off'] === 'headline', '★ of another computer: what Backup brought and is not there was deleted; what was never kept is a headline', r);
   {
     // The journal lost the line of the latest handoff: it is there once, from its own file, and nobody is called an old version for it.
@@ -305,18 +307,18 @@ section('§7 the day view');
     writeFileSync(J, was);
   }
   H.__setLocalJournalForTest(() => ''); H.__resetHandoffDays();
-  r = await rows(); H.__setLocalJournalForTest(null);
+  r = await rows(midDay); H.__setLocalJournalForTest(null);
   ok(r['there, deleted'] === 'coming', '★ a headline only the fast lane has brought: its text comes with the next backup', r);
   {
-    // The same with that computer's file of today here from its backup this morning: newer headlines came by the lane alone.
-    const today = path.join(dir, F.dayName(new Date().toISOString(), 'claude-code', other));
+    // The same with that computer's file of that day here from its backup this morning: newer headlines came by the lane alone.
+    const dayFile = path.join(dir, F.dayName(midIso, 'claude-code', other));
     const e = (h, m) => JSON.parse(line(h, m, { kept: true })); const l = [e('early', 20), e('lane a', 4), e('lane b', 3), e('lane c', 2), e('lane d', 1)]; const J2 = path.join(od, 'journal.jsonl'); const was = readFileSync(J2, 'utf8');
-    writeFileSync(today, F.dayTitle(new Date().toISOString(), 'Claude Code', other) + F.daySave(l[0].at, '# W\n\n> early\n')); writeFileSync(J2, was + l.map((x) => JSON.stringify(x)).join('\n') + '\n');
+    writeFileSync(dayFile, F.dayTitle(midIso, 'Claude Code', other) + F.daySave(l[0].at, '# W\n\n> early\n')); writeFileSync(J2, was + l.map((x) => JSON.stringify(x)).join('\n') + '\n');
     H.__setLocalJournalForTest((d, rel) => (rel.includes(other) ? was + JSON.stringify(l[0]) + '\n' : readFileSync(path.join(DOM, d, 'state', rel), 'utf8'))); H.__resetHandoffDays();
-    r = await rows(); ok(r.early === 'kept' && ['lane a', 'lane b', 'lane c'].every((h) => r[h] === 'coming'), '★ and with an earlier file of that day here: “coming”, not “deleted”', r);
+    r = await rows(midDay); ok(r.early === 'kept' && ['lane a', 'lane b', 'lane c'].every((h) => r[h] === 'coming'), '★ and with an earlier file of that day here: “coming”, not “deleted”', r);
     ok((await H.handoffText(D, P, { stream: 'claude-code', computer: other, at: l[1].at })).row.from === 'coming' && (await H.searchHandoffs(D, P, 'lane a')).rows[0].from === 'coming', '★ the same in its panel and in the search');
-    H.__setLocalJournalForTest(null); H.__resetHandoffDays(); r = await rows(); ok(r['lane a'] === 'deleted', 'once its headline came with a backup and the text did not: deleted', r);
-    unlinkSync(today); writeFileSync(J2, was); H.__resetHandoffDays();
+    H.__setLocalJournalForTest(null); H.__resetHandoffDays(); r = await rows(midDay); ok(r['lane a'] === 'deleted', 'once its headline came with a backup and the text did not: deleted', r);
+    unlinkSync(dayFile); writeFileSync(J2, was); H.__resetHandoffDays();
   }
   const M = await import('../src/public/next/views/projects/day/model.js');
   ok(M.fromWords({ from: 'deleted' }) === 'deleted from the folder' && M.fromWords({ from: 'kept' }) === '' && /comes with the next backup of Travel MacBook/.test(M.fromWords({ from: 'coming', computer: 'Travel MacBook' })), 'in words');

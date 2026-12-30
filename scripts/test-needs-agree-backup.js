@@ -102,14 +102,14 @@ section('§3 four surfaces, one number (same needs-summary entry)');
   // The sidebar's own functions, lifted from memory.js with their helpers.
   const src = 'const prjRowState = () => null;\n' + ['prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord'].map((n) => functionSource(MEM_SRC, n)).join('\n');
   const sidebarCount = (summary) => {
-    const html = new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker',
-      'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState', 'prjNeedsSummary', 'prjSnoozes',
+    const html = new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'needsItems', 'thisMachine', 'putOffUntil', 'prjNeeds', 'kitCount', 'kitMarker',
+      'projectMark', 'classOfNeed', 'prjHereName', 'reasonWordOfItem', 'harnessState', 'prjNeedsSummary', 'putAwayItems', 'prjHarnessItem', 'prjPutNow',
       src + '\nreturn prjSidebarMark;')(
       (d, p) => d + '\n' + p, { setup: null, activeDomain: 'x', activeProject: 'y', projectRead: null },
       // the page's own kept reading (older than the summary) still holds the stale row
       new Map([[P.domain + '\n' + P.project, { tools: [] }]]), new Map([[P.domain + '\n' + P.project, iso(30 * 60e3)]]),
       () => [{ id: 'fix:0', tool: 'antigravity' }, { id: 'fix:1' }], () => 'Mac', () => null, () => [],
-      (n) => '<count ' + n + '>', (k) => '<mark ' + k + '>', (pr, o) => PM.projectMark(pr, { ...o, now: NOW }), DRS.classOfNeed, () => null, () => null, () => ({ word: 'Saves under another name' }), summary, [])({ ...P, scopeCount: 2 });
+      (n) => '<count ' + n + '>', (k) => '<mark ' + k + '>', (pr, o) => PM.projectMark(pr, { ...o, now: NOW }), DRS.classOfNeed, () => null, () => null, () => ({ word: 'Saves under another name' }), summary, () => [], () => null, [])({ ...P, scopeCount: 2 });
     // v4.23.0 (picture 3): the list marks the project; the number stands on its page.
     return html === '<mark needs-you>';
   };

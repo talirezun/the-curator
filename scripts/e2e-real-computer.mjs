@@ -239,6 +239,7 @@ try {
     // A Health review is a DECISION the person makes (R5: lower urgency): its press
     // must land where the choices are; it is not pressed through on their behalf.
     if (/\bHealth\b/.test(row.detail)) {
+      await ensureInSight(page, row);
       await P.pressSel(page, '#' + CSS_ID(row.fixId)).catch(() => {});
       await delay(400); await P.settled(page, { quiet: 600, max: 15000 });
       const t = await screenText(page);
@@ -296,19 +297,25 @@ async function openHome(page) {
   await P.settled(page, { quiet: 800, max: 20000 });
   // Home re-reads while the needs run computes: wait for it to finish (≤ 30 s).
   for (let i = 0; i < 30; i++) {
-    const busy = await P.evalSafe(page, () => !!document.querySelector('.hm-needs[aria-busy="true"]'));
+    const busy = await P.evalSafe(page, () => !!document.querySelector('.hm-near [aria-busy="true"]'));
     if (busy !== true) break;
     await delay(1000);
   }
 }
 
 async function homeRows(page) {
-  const r = await P.evalSafe(page, () => [...document.querySelectorAll('li.hm-need[data-state="needs-you"]')].map((li) => {
-    const b = li.querySelector('.hm-need-fix button, .hm-need-fix a');
-    return { key: li.getAttribute('data-need'), title: (li.querySelector('.hm-need-title') || {}).textContent || '', detail: ((li.querySelector('.hm-need-detail') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
-      fixId: b && b.id ? b.id : null, fixLabel: b ? b.textContent.replace(/\s+/g, ' ').trim() : null };
+  const r = await P.evalSafe(page, () => [...document.querySelectorAll('li.hn-need[data-state="needs-you"]:not(.hn-put-item)')].map((li) => {
+    const b = li.querySelector('.hn-acts button:not([data-put-away]), .hn-acts a');
+    return { key: li.getAttribute('data-need'), title: (li.querySelector('.hn-full-title') || {}).textContent || '', detail: ((li.querySelector('.hn-full-detail') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+      fixId: b && b.id ? b.id : null, fixLabel: b ? b.textContent.replace(/\s+/g, ' ').trim() : null, inFold: !!li.closest('#hn-fold') };
   }));
   return Array.isArray(r) ? r : [];
+}
+
+async function ensureInSight(page, row) {
+  if (!row.inFold) return;
+  const closed = await P.evalSafe(page, () => document.getElementById('hn-fold')?.getAttribute('data-open') !== 'true' && !!document.getElementById('hn-more'));
+  if (closed) { await P.pressSel(page, '#hn-more'); await delay(400); }
 }
 
 /** The visible text of the screen (Home, Setup's panel, an open drawer or dialog). */
@@ -353,6 +360,7 @@ async function resolveRow(page, row) {
   let presses = 0;
   const words = [];
   try {
+    await ensureInSight(page, row);
     await P.pressSel(page, '#' + CSS_ID(row.fixId));
     presses++; trail.push(row.fixLabel || 'its button');
     await delay(400); await P.settled(page, { quiet: 600, max: 15000 });

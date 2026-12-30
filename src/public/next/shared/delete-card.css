@@ -1,0 +1,32 @@
+/* shared/delete-card.css — the one delete card (v4.26.0). The scrim and the box are shared/confirm.js's (.cfd-*). */
+.cfd-card.dc-card { width: min(500px, 100%); }
+.dc-title { margin: 0 0 var(--space-6); font: var(--weight-semibold) var(--text-lg)/var(--leading-snug) var(--font-sans); color: var(--text); overflow-wrap: anywhere; outline: none; }
+.dc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dc-line { display: grid; grid-template-columns: minmax(0, 1fr) 22px 74px; align-items: center; gap: 12px; }
+.dc-tile { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 12px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface-inset); }
+.dc-tile.is-going { border-style: dashed; border-color: var(--danger); }
+.dc-ico { flex: none; display: flex; }
+.dc-ico.is-agents { color: var(--brain-agents); }
+.dc-ico.is-you { color: var(--brain-you); }
+.dc-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-2); }
+.dc-what > strong { font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--text); }
+.dc-arrow { display: flex; color: var(--text-2); }
+.dc-end { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: var(--text-sm); font-weight: var(--weight-medium); text-align: center; }
+.dc-end.is-going { color: var(--danger-text); }
+.dc-end.is-staying > svg { color: var(--success-text); }
+.dc-end.is-staying { color: var(--text-2); }
+.dc-note, .dc-warn, .dc-said, .dc-error { margin: 14px 0 0; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-2); }
+.dc-note + .dc-note { margin-top: 8px; }
+.dc-note { display: flex; align-items: center; gap: 10px; }
+.dc-note > svg { flex: none; }
+.dc-warn { display: flex; align-items: center; gap: 10px; color: var(--text); }
+.dc-warn > svg { flex: none; color: var(--attention-text); }
+.dc-said { margin: 0 0 14px; }
+.dc-ack { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; font-size: var(--text-sm); color: var(--text); }
+.dc-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 18px; }
+.dc-refusal .dm-lc-teams { margin-top: 0; }
+@media (max-width: 480px) {
+  .dc-line { grid-template-columns: minmax(0, 1fr) 62px; gap: 10px; }
+  .dc-arrow { display: none; }
+  .dc-tile { padding: 11px 12px; gap: 10px; }
+}

@@ -174,6 +174,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
       here: !!n.here,
       role: orch.on ? (a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) ? 'excluded' : 'worker') : null,
       lab: n.lab || null, presence: presenceOf(a.lastSaved, now), lastSaved: a.lastSaved || null,
+      // v4.26.0: named in the list a person started, and has not saved here yet.
+      ...(a.named ? { named: true } : {}),
     };
   };
   // v4.24.1: an agent this project does not use is on no list of agents; `notUsed` keeps its save names, so Orchestrate leaves them out when it is saved.
@@ -182,6 +184,12 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   const every = agentRows(tb.agents.map(agentRow), orch.on ? orch : null);
   const put = every.filter((a) => isNotUsed(away, a));
   const used = put.length ? every.filter((a) => !put.includes(a)) : every;
+  // v4.26.0: who only checks builds nothing: the list a person started says so, or it reviews a task of the plan and has none of its own.
+  if (orch.on && !tb.team) {
+    const does = (role) => new Set(tb.agents.filter((a) => a.inList === role).map((a) => a.agent)); const listed = [does('checks'), does('builds')];
+    const by = new Set((tb.board ? tb.board.tasks : []).map((t) => t.by)); const reviews = new Set((tb.board ? tb.board.tasks : []).map((t) => t.review));
+    for (const a of used) { const has = (s) => namesOf(a).some((n) => s.has(n)); if (a.role === 'worker' && !has(by) && !has(listed[1]) && (has(listed[0]) || has(reviews))) a.checks = true; }
+  }
   const notUsed = put.length ? { notUsed: put.flatMap(namesOf) } : {};
   if (!orch.on) {
     const agents = used;
@@ -218,6 +226,10 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
   };
   // Who asks in a blocked task, decided once (task-asker.js).
   const askedWords = (t) => { const q = askedOf(t, tb.reports, orch.orchestrator); return q ? { asked: { by: q.by, agent: q.agent, name: nameOf(q.agent), text: q.text } } : {}; };
+  // v4.26.0: every new or changed task is seen with who saved it. Another person's plan has no journal here.
+  const last = specPresent && !(tb.team && tb.team.plan && tb.team.plan.source === 'team') ? await ws.readPlanSaved(domain, project, spec) : null;
+  const by = last ? normaliseHarness(last.harness) : null;
+  const planSaved = last ? { planSaved: { at: last.at, harness: by ? by.id : null, scope: last.scope, computer: (nm(last.agent) || {}).computer || null, changed: last.changed } } : {};
   const tasks = (tb.board ? tb.board.tasks : []).map((t) => ({
     id: t.id, title: t.title, state: t.state, needsYou: t.needsYou,
     by: t.by ? nameOf(t.by) : null, byAgent: t.by,
@@ -263,6 +275,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
       ...(tb.team ? { from: fromWire(tb.team.spec.from) } : {}),
     },
     tasks,
+    ...planSaved,
     counts,
     needsYou: tb.board ? tb.board.needsYou : [],
     // Only while there is a pull request the page may ask GitHub about (POST …/tasks/github). Without it the page asks nothing.
@@ -323,6 +336,7 @@ function teamPlanText(view) {
  * `onlyOn`: skip projects that are not orchestrated (Needs you, presence).
  * A project with fewer than two saved pairs is never eligible and is not
  * read further (its row's `savedCopies` says so), so the overview stays cheap.
+ * Except one that two computers started with two lists (v4.26.0): it may have no save yet, and it waits for a person.
  */
 export async function orchestrationOverview({ withBoards = true, onlyOn = false } = {}) {
   let projects = [];
@@ -333,7 +347,7 @@ export async function orchestrationOverview({ withBoards = true, onlyOn = false 
     try {
       const orch = await ws.readOrchestration(p.domain, p.project);
       if (onlyOn && !orch.on) continue;
-      if (!orch.on && Number.isInteger(p.savedCopies) && p.savedCopies < 2) continue;
+      if (!orch.on && orch.error !== 'start-conflict' && Number.isInteger(p.savedCopies) && p.savedCopies < 2) continue;
       const tb = withBoards && orch.on ? withPulls(await ws.readTaskBoard(p.domain, p.project), p.domain, p.project, pulls)
         : { orch, agents: await ws.listProjectAgents(p.domain, p.project, { orchestrator: orch.orchestrator }), board: null, reports: [] };
       out.push({
@@ -707,7 +721,21 @@ export async function presenceOrchestration(now = Date.now()) {
       // v4.22.0: a finished task is shown when nothing is in hand: the person sees that it finished.
       const t = mine.find((x) => x.state !== 'todo' && x.state !== 'done') || reviewing[0] || mine[0] || null;
       const as = !t ? null : t.by === a.agent ? 'build' : 'review';
-      const fact = { role, project: p.project, domain: p.domain, task: t ? { project: p.project, id: t.id, title: t.title, state: t.state, as, ...((askedOf(t, p.reports, p.orch.orchestrator) || {}).by === 'planner' ? { asks: 'planner' } : {}) } : null };
+      let movedAt = null;
+      if (t && Array.isArray(p.reports)) {
+        let bestMs = -Infinity;
+        for (const r of p.reports) {
+          if (!r || !Array.isArray(r.tasks)) continue;
+          const byOwn = typeof t.by === 'string' && t.by !== '' && r.agent === t.by;
+          const byRev = typeof t.review === 'string' && t.review !== '' && r.agent === t.review;
+          if (!byOwn && !byRev) continue;
+          const ms = typeof r.at === 'number' ? r.at : Date.parse(r.at || '');
+          if (!Number.isFinite(ms)) continue;
+          if (r.tasks.some((k) => k && k.id === t.id && (k.state === t.state || (t.state === 'in-review' && t.done === true && k.state === 'done'))) && ms > bestMs) bestMs = ms;
+        }
+        if (Number.isFinite(bestMs)) movedAt = new Date(bestMs).toISOString();
+      }
+      const fact = { role, project: p.project, domain: p.domain, task: t ? { project: p.project, id: t.id, title: t.title, state: t.state, as, ...(movedAt ? { movedAt } : {}), ...((askedOf(t, p.reports, p.orch.orchestrator) || {}).by === 'planner' ? { asks: 'planner' } : {}) } : null };
       const prev = agents.get(a.agent);
       // One agent in several orchestrated projects: the role wins, then a task.
       if (!prev || (!prev.role && role) || (!prev.task && fact.task)) agents.set(a.agent, fact);

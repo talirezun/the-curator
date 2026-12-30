@@ -17,6 +17,7 @@
 //     minutes ago"): it is a cached reading, not a live one.
 
 import { fmtCount, fmtAgeSkew, fmtSize, withAge } from '../../shared/format.js';
+import { backupItem } from '../../shared/needs-snooze-rule.js';
 import { AUTO_BACKUP } from '../../shared/words.js';
 import { tokenLine } from '../setup/github.js';
 import { FIX_IN_SETUP } from '../projects/doors.js';
@@ -342,6 +343,8 @@ export function backupFacts(r) {
     report: ov && ov.report ? ov.report : null,
     // Files Sync never sends (a credential-shaped name): said, never counted.
     heldBack: heldBackCount(st),
+    // v4.26.0: starts that stopped halfway are left out until he finishes or undoes them: their projects' names.
+    starts: (Array.isArray(st.startsWaiting) ? st.startsWaiting : []).filter((x) => x && typeof x.brain === 'string').map((x) => ({ brain: x.brain, name: x.project || x.brain })),
   };
 }
 
@@ -382,35 +385,36 @@ export function stateOfOthers(f, now) {
  */
 export function needItems(f) {
   const from = incomingFromWords(f);
-  return f.needs.map((d) => {
-    const days = Number.isInteger(d.days) ? d.days : null;
-    const count = Number.isInteger(d.count) ? d.count : f.pending;
-    switch (d.id) {
-      case 'stale-changes':
-        // D5: says what it counts — the OLDEST change waiting, not the last
-        // backup (the node beside it says that).
-        return { id: d.id, icon: 'sync', reason: plural(count || 0, 'change', 'changes') + ' not backed up' + (days !== null ? ' · the oldest is ' + plural(days, 'day', 'days') + ' old' : ''),
-          detail: 'a lost or broken disk would lose them' + (f.incoming > 0 && from ? ' · Back up now also brings in ' + fmtCount(f.incoming) + ' from ' + from : ''),
-          fix: { act: 'back-up-now', label: 'Back up now' } };
-      case 'never-backed-up':
-        return { id: d.id, icon: 'sync', reason: 'Not backed up yet', detail: 'nothing from this computer is on GitHub yet', fix: { act: 'back-up-now', label: 'Back up now' } };
-      case 'token-refused':
-        return { id: d.id, icon: 'key', reason: 'GitHub refused the saved GitHub token', detail: 'nothing can be backed up until it is replaced', fix: { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } };
-      case 'last-run-failed': {
-        const tokenCode = d.code === 'sync-token-rejected' || d.code === 'sync-token-no-access';
-        return { id: d.id, icon: 'sync', reason: 'The last backup failed', detail: tokenCode ? 'GitHub did not accept the saved GitHub token' : 'nothing from here reached GitHub',
-          fix: tokenCode ? { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } : { act: 'back-up-now', label: 'Back up now' } };
-      }
-      case 'merge-stopped':
-        return { id: d.id, icon: 'sync', reason: 'A backup stopped halfway', detail: 'Back up now finishes it', fix: { act: 'back-up-now', label: 'Back up now' } };
-      case 'secret-in-repo':
-        return { id: d.id, icon: 'key', reason: 'A key or password is in the backup', detail: 'it is on GitHub; see which file and what to do', fix: { act: 'open-report', label: 'See which file' } };
-      case 'nested-repo':
-        return { id: d.id, icon: 'domain', reason: 'A folder is not backed up', detail: 'it has its own git history, so Back up now cannot copy it', fix: { act: 'open-report', label: 'See which folder' } };
-      default:
-        return { id: d.id, icon: 'choice', reason: 'Backup needs you', detail: 'see what is not backed up', fix: { act: 'open-report', label: 'See what' } };
+  return f.needs.map((d) => ({ ...needItem(f, d, from), putItem: backupItem(d) }));
+}
+function needItem(f, d, from) {
+  const days = Number.isInteger(d.days) ? d.days : null;
+  const count = Number.isInteger(d.count) ? d.count : f.pending;
+  switch (d.id) {
+    case 'stale-changes':
+      // D5: says what it counts — the OLDEST change waiting, not the last
+      // backup (the node beside it says that).
+      return { id: d.id, icon: 'sync', reason: plural(count || 0, 'change', 'changes') + ' not backed up' + (days !== null ? ' · the oldest is ' + plural(days, 'day', 'days') + ' old' : ''),
+        detail: 'a lost or broken disk would lose them' + (f.incoming > 0 && from ? ' · Back up now also brings in ' + fmtCount(f.incoming) + ' from ' + from : ''),
+        fix: { act: 'back-up-now', label: 'Back up now' } };
+    case 'never-backed-up':
+      return { id: d.id, icon: 'sync', reason: 'Not backed up yet', detail: 'nothing from this computer is on GitHub yet', fix: { act: 'back-up-now', label: 'Back up now' } };
+    case 'token-refused':
+      return { id: d.id, icon: 'key', reason: 'GitHub refused the saved GitHub token', detail: 'nothing can be backed up until it is replaced', fix: { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } };
+    case 'last-run-failed': {
+      const tokenCode = d.code === 'sync-token-rejected' || d.code === 'sync-token-no-access';
+      return { id: d.id, icon: 'sync', reason: 'The last backup failed', detail: tokenCode ? 'GitHub did not accept the saved GitHub token' : 'nothing from here reached GitHub',
+        fix: tokenCode ? { act: 'setup', label: FIX_IN_SETUP, door: TOKEN_DOOR } : { act: 'back-up-now', label: 'Back up now' } };
     }
-  });
+    case 'merge-stopped':
+      return { id: d.id, icon: 'sync', reason: 'A backup stopped halfway', detail: 'Back up now finishes it', fix: { act: 'back-up-now', label: 'Back up now' } };
+    case 'secret-in-repo':
+      return { id: d.id, icon: 'key', reason: 'A key or password is in the backup', detail: 'it is on GitHub; see which file and what to do', fix: { act: 'open-report', label: 'See which file' } };
+    case 'nested-repo':
+      return { id: d.id, icon: 'domain', reason: 'A folder is not backed up', detail: 'it has its own git history, so Back up now cannot copy it', fix: { act: 'open-report', label: 'See which folder' } };
+    default:
+      return { id: d.id, icon: 'choice', reason: 'Backup needs you', detail: 'see what is not backed up', fix: { act: 'open-report', label: 'See what' } };
+  }
 }
 
 /** Does a need's fix already carry Back up now? Then the header holds no second one (one primary). */

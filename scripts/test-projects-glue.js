@@ -86,7 +86,10 @@ const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&':
 
 /** The Projects glue, lifted, over a setup payload and a project read. */
 // Retired v4.13.0 (P3, the Handoffs tab): prjSavesPerDay, deleted from memory.js with the old History bars; no lifted function calls it.
-const NAMES = ['prjNowModel', 'prjLast', 'prjCantWork', 'prjWaysHtml', 'prjKnowNotices', 'prjFoot', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
+const SNOOZE_RULE = await import('../src/public/next/shared/needs-snooze-rule.js');
+const PA = await import('../src/public/next/shared/put-away.js');
+const HMOD = await import('../src/public/next/views/home/model.js');
+const NAMES = ['prjNowModel', 'prjLast', 'prjCantWork', 'prjWaysHtml', 'prjKnowNotices', 'prjFoot', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjPutItem', 'prjHarnessItem', 'prjSplitPut', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
   'renderProjectsPage', 'prjCheckingShown', 'prjRowState', 'prjTaskWaits', 'prjReadClasses', 'prjSetupLine', 'prjNeedsPerson', 'prjSidebarMark', 'prjMarkOf', 'prjNeedRow', 'prjReasonWord', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
 function glue(data, read, o = {}) {
   const calls = { page: null };
@@ -103,7 +106,7 @@ function glue(data, read, o = {}) {
     foundationsFacts: () => ({ docs: [], sources: [] }), foundationsBudgetWarning: () => '',
     // Retired v4.13.0 (What they read → read-wire.js): the prjKitFigure stub, its function is deleted and nothing lifted calls it.
     COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, 
-    kitCount: LABELS.count, kitMarker: STATUS.marker, prjNeedsSummary: o.needsSummary || null, prjSnoozes: null,
+    kitCount: LABELS.count, kitMarker: STATUS.marker, prjNeedsSummary: o.needsSummary || null, SNOOZE_RULE, putOffUntil: PA.putOffUntil, putAwayItems: PA.putAwayItems, snoozeReasonId: HMOD.reasonId, prjPutNow: [],
     cachedCatalogue: () => null, loadCatalogue: () => Promise.resolve(null), myMountToken: 1, isCurrentMount: () => false,
     renderCopyOutcome: o.panel || (() => ''), prjTravel: () => o.travel || null, sessionStartFor: () => null, prjTasksResp: () => null, renderMarkdown: (t) => esc(t),
     renderListboxHtml: () => '', prjMoreCfg: () => ({}), prjSentence: () => 'sentence.',
@@ -171,6 +174,7 @@ section('§1b v4.21.1 (P2): the project page says its changes to commit or push,
     const x = payload('ready'); x.toFix = [{ kind, text: '.curator-project', detail: 'x', fix: { kind: 'copy-message', message: 'm', label: 'Copy' } }].concat(x.toFix || []);
     const drawn = (c) => at(x, c).api.prjNeeds(READ).filter((n) => n.id === 'commit' || /marker-un/.test(n.id)).map((n) => n.id).join();
     ok(drawn({ folder: 'exhibit-site', files: ['AGENTS.md', '.curator-project'] }) === 'commit' && drawn(null) === 'fix:' + kind + ':project' && drawn({ folder: 'exhibit-site', files: ['AGENTS.md'] }) === 'fix:' + kind + ':project,commit', '★ never twice: ' + kind + ' is drawn only when the request does not name that file', [drawn({ folder: 'exhibit-site', files: ['AGENTS.md', '.curator-project'] }), drawn(null)]);
+    ok(drawn({ folder: 'exhibit-site', files: ['AGENTS.md', '.curator-project'], ask: true }) === '' && drawn({ folder: 'exhibit-site', files: ['.curator-project'], ask: true }) === '', '★ v4.26.0: GitHub is asked first: no yellow row on the project’s page, also not for ' + kind, drawn({ folder: 'exhibit-site', files: ['AGENTS.md', '.curator-project'], ask: true }));
   }
 }
 
@@ -248,6 +252,13 @@ section('§5 behaviour pins — S1, S7, A5, the step-down');
 {
   // S1: the setup check starts with NO project read yet.
   const calls = [];
+  // v4.26.0: a question and a stopped team have Home's key and Home's weight here too.
+  const itemOf = (n, tr) => liftMem(['prjTaskItem', 'prjPutItem'], { state: { activeDomain: 'd', activeProject: 'p' }, SNOOZE_RULE }).prjTaskItem(n, tr);
+  const qi = itemOf({ id: 'T-007', kind: 'blocked', reason: 'T-007 Labels', ask: { text: '“Which colour?”' } });
+  ok(JSON.stringify(qi) === JSON.stringify(SNOOZE_RULE.askItem('d', 'p', 'T-007', 'Which colour?')) && SNOOZE_RULE.isSerious(qi.key), '★ put off: an agent’s question has one key on Home and here, and is serious');
+  const ti = (reason) => itemOf({ id: 'team-stopped', dom: 'team-stopped', kind: 'stopped', reason: 'x', detail: 'y' }, { team: { connection: { reason } } });
+  ok(ti('team-token-refused').key === 'refused:d/p' && SNOOZE_RULE.isSerious(ti('team-token-refused').key) && ti('team-no-access').key === 'team-stopped:d/p', '★ put off: a refused Team token is serious here too, another stop is not');
+  ok(!SNOOZE_RULE.isSerious(itemOf({ id: 'T-008', kind: 'merge', reason: 'T-008' }).key), 'a merge that waits is a light one');
   const s1 = liftMem(['maybeLoadSetup'], { state: { activeDomain: 'd', activeProject: 'p', projectRead: null }, setupFor: () => null, keyOf: (a, b) => a + '/' + b,
     setupInFlight: null, loadSetup: (dm, pr) => { calls.push(dm + '/' + pr); return Promise.resolve(); }, reportAsyncMountFailure: () => {} });
   s1.maybeLoadSetup(1);
@@ -335,7 +346,7 @@ section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answ
   const { createHash } = await import('crypto');
   const file = join(paths.getSetupReadingsDir(), createHash('sha256').update('work\ndoomed').digest('hex').slice(0, 32) + '.json');
   ok(ex(file), 'control: the kept reading’s file is on disk before the delete');
-  const del = await fetch(mem + '/doomed', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'doomed' }) });
+  const del = await fetch(mem + '/doomed', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'doomed', basis: (await (await fetch(mem + '/doomed/delete-preview')).json()).basis }) });
   ok(del.ok, 'the project is deleted through the route', del.status);
   let gone = false;
   for (let i = 0; i < 40 && !gone; i++) { gone = !ex(file); if (!gone) await new Promise((x) => setTimeout(x, 25)); }

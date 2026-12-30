@@ -48,6 +48,7 @@ let _on = false;          // what the screen shows now
 let _confirmed = false;   // what the server last said (the revert target)
 let _seq = 0;             // bumps on every setPro, so a late answer never wins
 let _initPromise = null;
+let _savePromise = Promise.resolve(false);
 let _delegated = false;
 const _subs = new Set();
 
@@ -57,7 +58,7 @@ let _env = null;
 export function __setProEnv(env) { _env = env || null; }
 /** Tests only: forget all state, as a fresh page load would. */
 export function __resetPro() {
-  _on = false; _confirmed = false; _seq = 0; _initPromise = null; _delegated = false; _subs.clear(); _shimmerTimer = null;
+  _on = false; _confirmed = false; _seq = 0; _initPromise = null; _savePromise = Promise.resolve(false); _delegated = false; _subs.clear(); _shimmerTimer = null;
 }
 
 function g(name) {
@@ -172,45 +173,52 @@ export async function initPro() {
 /** Synchronous: is Pro on right now. */
 export function isPro() { return _on; }
 
+/** Promise of the newest setPro save (resolved before the first). */
+export function proSaved() { return _savePromise; }
+
 /**
  * Turn Pro on or off. The screen changes at once (and listeners hear it
  * before the request is made), then the server's answer is applied. On
  * failure the switch reverts to what the server last confirmed and a toast
  * says so. Resolves to the state in force afterwards.
  */
-export async function setPro(on) {
+export function setPro(on) {
   const want = !!on;
   const seq = ++_seq;
   apply(want, { byPress: true });
-  let failure = null;
-  try {
-    const f = g('fetch');
-    if (typeof f !== 'function') throw new Error('No network here.');
-    const res = await f(ROUTE, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ uiDetail: want ? 'pro' : 'simple' }),
-    });
-    let j = null;
-    try { j = await res.json(); } catch { j = null; }
-    if (res.ok && j && (j.uiDetail === 'pro' || j.uiDetail === 'simple')) {
-      _confirmed = j.uiDetail === 'pro';
-      if (seq === _seq) apply(_confirmed);
-      return _on;
-    }
-    failure = (j && typeof j.error === 'string' && j.error) || 'The Curator could not save it.';
-  } catch (err) {
-    failure = (err && err.message) || 'The Curator could not save it.';
-  }
-  if (seq === _seq) {
-    apply(_confirmed);
-    const t = toastApi();
+  const p = (async () => {
+    let failure = null;
     try {
-      t.showToast({ key: TOAST_FAIL_KEY, tone: 'attention',
-        title: _confirmed ? 'Pro is still on' : 'Pro is still off', lines: [String(failure).slice(0, 240)] });
-    } catch { /* the switch itself already shows the truth */ }
-  }
-  return _on;
+      const f = g('fetch');
+      if (typeof f !== 'function') throw new Error('No network here.');
+      const res = await f(ROUTE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ uiDetail: want ? 'pro' : 'simple' }),
+      });
+      let j = null;
+      try { j = await res.json(); } catch { j = null; }
+      if (res.ok && j && (j.uiDetail === 'pro' || j.uiDetail === 'simple')) {
+        _confirmed = j.uiDetail === 'pro';
+        if (seq === _seq) apply(_confirmed);
+        return _on;
+      }
+      failure = (j && typeof j.error === 'string' && j.error) || 'The Curator could not save it.';
+    } catch (err) {
+      failure = (err && err.message) || 'The Curator could not save it.';
+    }
+    if (seq === _seq) {
+      apply(_confirmed);
+      const t = toastApi();
+      try {
+        t.showToast({ key: TOAST_FAIL_KEY, tone: 'attention',
+          title: _confirmed ? 'Pro is still on' : 'Pro is still off', lines: [String(failure).slice(0, 240)] });
+      } catch { /* the switch itself already shows the truth */ }
+    }
+    return _on;
+  })();
+  _savePromise = p;
+  return p;
 }
 
 /** Subscribe to changes; cb(isPro). Returns the unsubscribe function. */

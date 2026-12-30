@@ -35,7 +35,8 @@ try {
   const words = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const rowsOf = (h, act) => [...String(h).matchAll(new RegExp('<(?:button|label)[^>]*su-opt[\\s\\S]*?</(?:button|label)>', 'g'))].map((x) => x[0]).filter((x) => x.includes('data-su-act="' + act + '"'));
   const flowApi = (posts) => ({ get: async (u) => (/\/tasks$/.test(u) ? OV.tasksPayload(D, P) : null), render() {}, focus: () => true, changed() {}, copy() {},
-    post: async (u, b) => { posts.push(b); const r = await WS.setOrchestration(D, P, b); return { ...r }; } });
+    // The server's two steps (v4.26.0): a ticket for the choice, then the press with it.
+    post: async (u, b) => { if (/\/ticket$/.test(u)) { posts.held = b; return { ok: true, ticket: 't' }; } posts.push(posts.held); const r = await WS.setOrchestration(D, P, posts.held); return { ...r }; } });
   const open = async (posts = []) => { const st = O.flow.init({ args: { domain: D, project: P } }); const api = flowApi(posts); await O.flow.load(st, api); return { st, api, posts, html: () => O.flow.html(st, { wide: true }) }; };
   const el = (v, checked) => ({ checked, getAttribute: () => v });
 

@@ -191,6 +191,8 @@ const MOVED = new Set(Object.keys(client.UI_STATE_KEYS));
 // that is in NEITHER list fails this section, so a key added later cannot
 // quietly inherit "per-device" by default.
 const STAYS = {
+  'curator-start-signed-v1':
+    'v4.26.0: "Done" pressed at a sign-in on a start list\'s page, per run, on THIS computer (the newest 50). Signing in happens in an app on one computer, so another computer must still say it; never a tick. Ids and row names only; its loss shows the row once more',
   'curator-home-looked-v1':
     'v4.24.0 (owner): when THIS person last looked at Pro\'s Home on this computer, for "Since you last looked". A time, no text; another computer has its own last look',
   'curator-handoffs-kept-said-v1':

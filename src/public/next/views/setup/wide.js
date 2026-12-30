@@ -19,7 +19,7 @@ import { BRAINS, railFooter } from '../../shared/brains.js';
 import { nameBeside, placeSign } from '../../shared/agent-place.js';
 import { liveLine } from './page.js';
 import { nextCard, filesSentence, itemName, pageNeedWords } from './left.js';
-import { cardHtml, commitButtonsHtml, commitCardHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
+import { cardHtml, commitButtonsHtml, commitCardHtml, sentCardHtml, sentUnknownHtml, cardOf, copyButton, doneLinesHtml, esc, fixAllLineHtml, heldHtml, hideButtonHtml, levelHead, manualCardHtml, needCardHtml, recentRowsHtml, removeButtonHtml, LEVEL_TEXT, REMOVABLE, REMOVE_TEXT, REPORT_WORDS } from './level.js';
 import { actOf, headHtml, idOf, linesOf, openPartHtml, partsHtml, techHtml } from './parts.js';
 
 // ── The door beside a branch's name ──────────────────────────────────────
@@ -133,7 +133,9 @@ export function projectHtml(line, item, x) {
   const opt = Array.isArray(x.optional) && x.optional.length ? '<div class="su-parts su-parts-own">' + x.optional.map(openPartHtml).join('') + '</div>' : '';
   // v4.21.1 (P1): its own changes to commit or push, the last step; not while a pressed need is open (F63).
   const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, item ? 'su-card-commit' : 'su-card-2', x.here) : '';
-  return needHtml(x) + parts + opt + stepHtml(item, x) + commit;
+  const sent = !commit && x.sent && !(x.need && !x.need.done) && !x.settling ? sentCardHtml(x.sent, { id: item ? 'su-card-sent' : 'su-card-2', here: x.here, about: line.key }) : '';
+  const unknown = !commit && !sent && x.sentUnknown && !(x.need && !x.need.done) && !x.settling ? sentUnknownHtml(x.sentUnknown) : '';
+  return needHtml(x) + parts + opt + stepHtml(item, x) + commit + sent + unknown;
 }
 
 export function agentHtml(line, item, x) {
@@ -176,9 +178,14 @@ export function leftHtml(m, x) {
   const covered = new Set(card ? card.items.map((i) => i.key) : []);
   const said = new Set((x.done || []).filter((d) => d.kind !== 'undone').flatMap((d) => d.runIds || []));
   const runs = Array.isArray(x.runs) ? x.runs.filter((r) => r && r.kind !== 'undo' && !said.has(r.runId)) : [];
+  const sentLater = m.later.filter((i) => i.kind === 'sent');
+  const otherLater = m.later.filter((i) => i.kind !== 'sent');
   return (card ? cardHtml(card, { id: 'su-card', here: x.here, open, flowHtml: open ? x.flowHtml : undefined, flow: x.flow }) : m.needs.length ? '' : nothingHtml(m)) +
     restHtml(m.needs.filter((i) => !covered.has(i.key))) +
-    (m.later.length ? headHtml(LATER) + restHtml(m.later) : '') + fixAllLineHtml(m) +
+    sentLater.map((it) => sentCardHtml(it, { here: x.here })).join('') +   // each card says "When you have time" itself
+    (otherLater.length ? headHtml(LATER) + restHtml(otherLater) : '') +
+    sentUnknownHtml(m.sentUnknown && m.sentUnknown.sentence) +
+    fixAllLineHtml(m) +
     (runs.length ? headHtml(LEVEL_TEXT.recent) + recentRowsHtml(x.runs, said) : '');
 }
 

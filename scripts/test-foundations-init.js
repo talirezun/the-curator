@@ -800,14 +800,15 @@ section('11. Nothing throws on hostile input');
 section('12. The MCP surface did not grow, and the definitions still fit');
 {
   const { tools } = await import('../mcp/tools/index.js');
-  assert(Array.isArray(tools) && tools.length === 25, `the MCP holds 25 tools (v4.18.0: + save_spec) (got ${tools?.length})`);
+  assert(Array.isArray(tools) && tools.length === 27, `the MCP holds 27 tools (v4.26.0: + propose_start, get_start) (got ${tools?.length})`);
   const names = tools.map((t) => t.definition.name);
   assert(!names.includes('init_foundations') && !names.includes('scan_repo') && !names.includes('repo_scan'),
     'no init/scan tool was added — those are app routes (D11)', jstr(names.filter((n) => /init|scan_repo/.test(n))));
   for (const n of ['get_project_context', 'save_foundation', 'get_working_state', 'save_working_state']) {
     const def = tools.find((t) => t.definition.name === n)?.definition;
     const bytes = Buffer.byteLength(jstr(def), 'utf8');
-    assert(bytes > 200 && bytes < 3200, `${n} is ${bytes} B — under the 3,200 B per-turn ceiling`);
+    const ceiling = n === 'save_working_state' ? 3800 : 3200;   // v4.26.0: 3,800 for this ONE tool (`workers`, `plans`), as test-mcp-working-state has it
+    assert(bytes > 200 && bytes < ceiling, `${n} is ${bytes} B — under the ${ceiling} B per-turn ceiling`);
   }
   const ctxDef = tools.find((t) => t.definition.name === 'get_project_context').definition;
   assert(/skeleton/i.test(ctxDef.description), 'get_project_context says what a skeleton is (MCP has no keywords field — the description IS the surface)');
@@ -822,7 +823,7 @@ section('12. The MCP surface did not grow, and the definitions still fit');
     const src = readFileSync(path.join(REPO, 'mcp/tools', f), 'utf8');
     mutators += (src.match(/await refuseIfReadonly\(/g) || []).length;
   }
-  assert(mutators === 8, `the refuseIfReadonly census is 8 mutators (got ${mutators}) — v4.18.0 added save_spec`);
+  assert(mutators === 9, `the refuseIfReadonly census is 9 mutators (got ${mutators}) — v4.26.0 added propose_start`);
 }
 
 console.log(`\n${'═'.repeat(60)}`);

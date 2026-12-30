@@ -133,6 +133,8 @@ import {
   dismissDeletionQuestion, onSyncSteps, syncSteps, isSyncDeletionCode,
 } from '../shared/sync-run.js';
 import { readSyncStatus, onSyncStatus } from '../shared/sync-status.js';
+import { writingWords } from '../shared/words.js';
+import { putOffUntil, PUT_AWAY } from '../shared/put-away.js';
 // v4.2.1: the deletion guard's question, as a card on this page.
 import { deletionListHtml } from '../shared/sync-deletion-card.js';
 // v4.22.0: Backup, live — the picture's model, the steps shown one after the other, the patch in place.
@@ -768,6 +770,7 @@ function sayAutoRun(ran, token) {
 // re-reads at this same moment (app.js), so without this the page and the
 // rail showed one field with two values. Not mid-write: git status is
 // repo-wide, and a count taken while a write is running is already stale.
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener(PUT_AWAY, () => { if (myMountToken && isCurrentMount(myMountToken)) render(myMountToken); });
 function onGateChange(mountToken) {
   if (!isCurrentMount(mountToken)) return;
   // A write starting or ending elsewhere is not a press here: a background
@@ -821,10 +824,7 @@ function activeWriteInfo() {
 
 function crossWriteTitle() {
   const info = activeWriteInfo();
-  return info
-    ? 'A write (' + info.label + ') is running for domain "' + info.domain +
-      '" — wait for it to finish, or it may conflict with this backup.'
-    : 'A write is running in another view — wait for it to finish, or it may conflict with this backup.';
+  return writingWords(info && info.label, info && info.domain) + '. Back up now works again after it.';
 }
 
 async function loadAll(token) {
@@ -1281,8 +1281,8 @@ function renderMain(token) {
 }
 
 /** An error in full, the support line naming only a catalogue code (v3.99.2). */
-function errorHtml(message, detail, code, id) {
-  return SP.errorNotice(message, detail, code && isCatalogueCode(code) ? code : '', id);
+function errorHtml(message, detail, code, id, done) {
+  return SP.errorNotice(message, detail, code && isCatalogueCode(code) ? code : '', id, done);
 }
 
 function renderUnconfigured() { return SP.notConnectedHtml(); }
@@ -1333,10 +1333,10 @@ function renderConfigured(s) {
   // THE ALREADY-SPLIT INSTALL (v3.32.0): said, never self-healed; an adopted
   // install shares the other install's repo by design and is not split.
   if (s.splitSyncRepo && !s.adoptedSyncRepo) alerts.push(SP.attentionNotice(SPLIT_TITLE, splitDetail(), 'sync-split'));
-  if (crossBusy) alerts.push(SP.attentionNotice('Waiting on another write', crossWriteTitle(), 'sync-busy'));
+  if (crossBusy) alerts.push(SP.busyLine(crossWriteTitle(), 'sync-busy'));
   // A run's outcome, its error and the deletion guard's question are the picture's line (v4.22.0); an action that is
   // no run (Disconnect) still says its error here.
-  if (state.actionError && !state.outcome) alerts.push(errorHtml(state.actionError, state.actionErrorDetail, state.actionErrorCode, 'sync-action-error'));
+  if (state.actionError && !state.outcome) alerts.push(errorHtml(state.actionError, state.actionErrorDetail, state.actionErrorCode, 'sync-action-error', () => { state.actionError = null; state.actionErrorDetail = null; state.actionErrorCode = null; }));
   alerts.push(renderDisconnect());
   // Before the server says `needs` (GET /api/sync/overview absent), the
   // report's WARNINGS (a secret in the repository, a folder with its own
@@ -1358,13 +1358,13 @@ function renderConfigured(s) {
     outcome: o, settling: state.settling, extras: data ? runExtras(o.kind, data) : '', gap: data ? (o.kind === 'sync' ? data.pushResult || {} : data).warning || '' : '',
     ask: state.deletionAsk ? state.deletionAsk.details : null,
     note: state.note ? { ...state.note, more: state.note.more || noteAge(state.note.at, now) } : null,
-    once: state.once, phoneJob: phoneJobShown(), catalogue: isCatalogueCode,
+    once: state.once, phoneJob: phoneJobShown(), catalogue: isCatalogueCode, off: putOffUntil,
   });
   // The alerts' own primary (Try again after a failed status read) comes first: the line's and the needs' step down.
   const asks = SP.primaryCount(alertsHtml) > 0;
   let pictureHtml = SP.pictureHtml(p, { rename: !!state.computers, disabled, oneWay: !!state.outcome && state.outcome.ok === false, askDetails: state.deletionAsk ? state.deletionAsk.details : null, checking: checkingNoteHtml(state), figMark: checkingFigureHtml(state) });
   if (asks) pictureHtml = pictureHtml.replace(/btn-primary/g, 'btn-secondary');
-  const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || p.header === 'primary' || SP.primaryCount(pictureHtml) > 0);
+  const needsHtml = SP.backupNeedsHtml(p.band, disabled, asks || p.header === 'primary' || SP.primaryCount(pictureHtml) > 0, p.put);
   const place = p.header;
   const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { auto }), !!(state.acting || crossWriteBusy()));
 
@@ -1806,6 +1806,8 @@ function wirePage(token) {
     const act = t.getAttribute('data-syn-act');
     if (t.getAttribute('aria-disabled') === 'true') return;
     if (act === 'open-shared') navigate('shared');
+    // v4.26.0: the start that Backup left out: its own page has Finish and Undo; Home, when it is not to be found.
+    else if (act === 'open-start') Promise.all([import('./memory.js'), import('./start/client.js')]).then(([mem, st]) => st.readStarts().then(() => { const h = st.keptStarts().halfway.find((x) => x.brain === t.getAttribute('data-start-brain')); if (h) mem.requestStart(h.id); navigate(h ? 'memory' : 'home'); })).catch((err) => console.error('[next] the start could not be opened', err));
     // The name drawer (shared/computer-name.js); a saved name is read again here.
     else if (act === 'rename') {
       openComputerNameDrawer({ returnFocusTo: t.id, token, computers: state.computers,

@@ -28,14 +28,16 @@ if (process.platform !== 'win32') process.env.TZ = 'Europe/Ljubljana';
 console.error = console.warn = () => {};
 (await import('../src/brain/config.js')).__setDomainsDirOverride(D);
 const { createDomain } = await import('../src/brain/files.js');
+const { withCloudMark } = await import('../src/brain/cloud-brain.js');
 const { acquireFileLock } = await import('../src/brain/write-registry.js');
 const W = await import('../src/brain/working-state.js');
 const LR = await import('../src/brain/lane-read.js');
 const PLACE = 'cloud-abc123-web', SERVER = 'curator-abc123';
 const from = (n, savedAt, more = {}) => ({ server: SERVER, n, savedAt, ...more });
 let k = 0;
+/** A brain started on the phone: there every save from it is a handoff. In his own brains one without a task is an idea (test-cloud-ideas.js). */
 async function fresh() {
-  const d = `acme${++k}`; await createDomain(d, d, 'd', 'generic'); await W.saveProjectBriefText(d, d, '# plan\n');
+  const d = `acme${++k}`; await createDomain(d, d, 'd', 'generic'); const own = path.join(D, d, 'CLAUDE.md'); writeFileSync(own, withCloudMark(readFileSync(own, 'utf8'), 'a1b2c3d4')); await W.saveProjectBriefText(d, d, '# plan\n');
   const pair = path.join(D, d, 'state', 'claude', PLACE); const days = path.join(D, d, 'state', 'handoffs');
   return {
     d, pair, days: () => (existsSync(days) ? readdirSync(days).sort() : []), dayText: (n) => readFileSync(path.join(days, n), 'utf8'),

@@ -2452,14 +2452,20 @@ export async function writeConversation(domain, conversation) {
   );
 }
 
-export async function deleteConversation(domain, id) {
+export async function deleteConversation(domain, id, { expect } = {}) {
   const file = path.join(conversationsPath(domain), `${id}.json`);
-  if (existsSync(file)) await unlink(file);
+  if (!existsSync(file)) return { deleted: false, notFound: true };
+  const trashPath = await moveToTrash(
+    file, 'conversations', `${domain}--${id}`,
+    { domain, conversation: id },
+    { file: true, expect },
+  );
+  return { deleted: true, trashPath, trash: { kind: 'conversations', id: path.basename(trashPath) } };
 }
 
 // ── Domain Management ─────────────────────────────────────────────────────────
 
-function generateClaudemd(slug, displayName, description, template) {
+export function generateClaudemd(slug, displayName, description, template) {
   const today = localDateStamp(); // LOCAL calendar day — see ./local-date.js (v3.72.1)
 
   // v3.81.0: every template's entity wording names tools/products. This file
@@ -2787,6 +2793,8 @@ export async function createDomain(slug, displayName, description, template, { c
  *   · The folder is MOVED to `<user data>/.curator-trash/domains/
  *     <slug>--<UTC stamp>/` (see trash.js and paths.js's getTrashDir), never
  *     removed. Returns `{ slug, trashPath }` so the caller can say where.
+ *   · `opts.basis` (v4.26.0) is what the person was shown (trash.js folderBasis);
+ *     a domain that changed since is refused with `code: 'CHANGED'`.
  *   · The cross-process file lock is taken first, so a write the MCP (a
  *     separate process) has in flight refuses the delete rather than racing
  *     it. A thrown error carries `code: 'LOCKED'`. The lock file travels with
@@ -2812,7 +2820,7 @@ export async function deleteDomain(slug, opts = {}) {
   }
   let trashPath;
   try {
-    trashPath = await moveToTrash(src, 'domains', slug, { domain: slug });
+    trashPath = await moveToTrash(src, 'domains', slug, { domain: slug }, { expect: opts.basis });
   } finally {
     await release();   // a no-op once the lock has moved with the folder
   }

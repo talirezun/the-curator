@@ -204,7 +204,7 @@ try {
     const FR = 'foundationsRead: dropped 1 entry — each must be a document slug like architecture.md paired with its 64-hex sha256';
     const BODY = 'nextSteps: truncated to 40 items (was 52)';
     const HEAD = 'headline: truncated to 200 chars (was 244)';
-    const red = (list) => list.find((n) => n.tone === 'error' && /did not survive/.test(n.title));
+    const red = (list) => list.find((n) => n.tone === 'error' && /lost some words/.test(n.title));
     // The store's own verdicts for these notes (the real classifier).
     const kOwner = WS.classifySaveNotes([OBS, FR]);
     const kNoted = WS.classifySaveNotes([OBS]);
@@ -223,10 +223,10 @@ try {
     const lost = PM.nowNotices({ lastSaveKind: WS.classifySaveNotes([OBS, BODY]), lastSaveNotes: [OBS, BODY], lastSaveNote: OBS });
     const r = red(lost);
     ok(!!r, '★ a save whose BODY was cut short keeps the red banner (the other direction)', JSON.stringify(lost));
-    ok(r && r.line.includes(BODY) && !r.line.includes('observation time'), '★ the banner quotes the note that reports the loss, not the first note', r && r.line);
+    ok(r && r.actions[0].attrs['data-words'].includes(BODY) && !r.actions[0].attrs['data-words'].includes('observation time'), '★ the words for the agent quote the note that reports the loss, not the first note', r && r.line);
 
     const clipped = PM.nowNotices({ lastSaveKind: WS.classifySaveNotes([HEAD]), lastSaveNotes: [HEAD] });
-    ok(!red(clipped) && clipped.some((n) => n.tone === 'info' && /shortened/.test(n.title)), 'a clipped headline is the quiet info notice, never the red one', JSON.stringify(clipped));
+    ok(clipped.length === 0 && [true, false].every((pro) => /was shortened\. Nothing in the handoff was lost\./.test(PM.savedNotedLine('clipped', [HEAD], pro))), 'a clipped headline is no card (the owner, 28 December: nothing to fix, no card), and one quiet line in the handoff itself, in Simple and in Pro', JSON.stringify(clipped));
     ok(!!red(PM.nowNotices({ lastSaveKind: 'trimmed' })), 'fail-safe: "trimmed" with no notes to read stays red');
     ok(!!red(PM.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: ['__document: truncated to the budget'] })), 'fail-safe: a loss on no recognised field stays red');
 
@@ -332,6 +332,42 @@ try {
     // A known older section: the quiet "Update available · still works", never ◆ "old".
     ok(JSON.stringify(PM.fileWord({ present: true, hasBlock: true, current: false, updateReady: true, blockState: 'update-ready' })) === JSON.stringify({ kind: 'update', word: 'Update available · still works' }), 'an earlier section: grey "Update available · still works" (one state, one word)');
     ok(SC.instructionLinkTo(path.join(repo, 'AGENTS.md')) === 'CLAUDE.md' && SC.instructionLinkTo(path.join(repo, 'CLAUDE.md')) === null, 'instructionLinkTo: the link names its target; the target is no link');
+  }
+  section('§10 — v4.26.0: CLAUDE.md imports a file with an older section: the need stays, under that file’s name');
+  {
+    const { symlinkSync } = await import('node:fs');
+    const AI = await import('../src/public/next/shared/agent-instructions.js');
+    const SW = await import('../src/brain/setup-install/section-write.js');
+    must(await WS.createProject('work', 'imports'), 'create imports');
+    const old = SW.knownCompositions({ domain: 'work', project: 'imports' }).find((c) => !c.current).text;
+    const rowsOf = async (n, imported, files, links = {}) => {
+      const repo = path.join(TMP, 'imports-' + n);
+      mkdirSync(repo, { recursive: true });
+      writeFileSync(path.join(repo, 'CLAUDE.md'), `@${imported}\n`);
+      for (const [f, t] of Object.entries(files)) writeFileSync(path.join(repo, f), t);
+      for (const [f, to] of Object.entries(links)) symlinkSync(to, path.join(repo, f));
+      cfg.setProjectRepo('work', 'imports', repo);
+      const item = await (await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/item?id=${encodeURIComponent('project:work/imports')}`)).json();
+      return (item.rows || []).filter((r) => /^file:/.test(r.id));
+    };
+    const needs = (r) => !!r && ['update', 'needs-you'].includes(r.state) && !!r.act;
+    const a = await rowsOf('agents', 'AGENTS.md', { 'AGENTS.md': old });
+    ok(a.length === 1 && a[0].id === 'file:AGENTS.md' && needs(a[0]), 'AGENTS.md imported: one row, named AGENTS.md, with the need', a.map((r) => [r.id, r.state]));
+    const g = await rowsOf('gemini', 'GEMINI.md', { 'GEMINI.md': old });
+    const gr = g.find((r) => r.id === 'file:CLAUDE.md');
+    ok(gr && gr.state === 'update' && !gr.act && /in GEMINI\.md/.test(gr.words.simple), '★ GEMINI.md imported (its own row is read-only): a row still says the need and names it, with no press (nothing would be written)', g.map((r) => [r.id, r.state, r.words.simple]));
+    mkdirSync(path.join(TMP, 'imports-docs', 'docs'), { recursive: true });
+    const { scanInstructions } = await import('../src/brain/setup-install/instructions-scan.js');
+    const { defaultIO } = await import('../src/brain/setup-install/common.js');
+    writeFileSync(path.join(TMP, 'imports-docs', 'docs', 'a.md'), old);
+    const d = await rowsOf('docs', 'docs/a.md', {});
+    const dr = d.find((r) => r.id === 'file:CLAUDE.md');
+    const plan = await scanInstructions({ repo: path.join(TMP, 'imports-docs'), domain: 'work', project: 'imports', harnessesHere: ['claude-code'], io: defaultIO(), platform: 'darwin' });
+    ok(plan.recommendation.write.length === 0 && dr && dr.state === 'update' && !dr.act && /in docs\/a\.md/.test(dr.words.simple) && /never edits/.test(dr.sub && dr.sub.simple || ''), '★ docs/a.md imported: its plan writes nothing, so its row names the file and has no Update… press', [plan.recommendation.write, dr]);
+    const l = await rowsOf('link', 'AGENTS.md', { 'GEMINI.md': old }, { 'AGENTS.md': 'GEMINI.md' });
+    const lr = l.find((r) => r.id === 'file:CLAUDE.md');
+    const lp = await scanInstructions({ repo: path.join(TMP, 'imports-link'), domain: 'work', project: 'imports', harnessesHere: ['claude-code', 'codex'], io: defaultIO(), platform: 'darwin' });
+    ok(lp.recommendation.write.length === 0 && lr && lr.state === 'update' && !lr.act && /in AGENTS\.md/.test(lr.words.simple), '★ AGENTS.md is a link (no row of its own): the need stays, with no press (the plan writes nothing)', l.map((r) => [r.id, r.state, r.words.simple]));
   }
   section('§9 — orchestrateItems: cloud is not counted as a computer and cloud-only projects are skipped');
   {

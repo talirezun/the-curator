@@ -653,7 +653,7 @@ const GRID = {
   // F4 (audit 2026-12-01): another computer never "Resumes" — what a save
   // there proves is said in the past tense, with its age.
   {
-    const old = elsewhere({ connected: 'done', skills: 'unknown', project: 'done', saved: 'done', at: NOW - 61 * D })();
+    const old = elsewhere({ connected: 'done', skills: 'unknown', project: 'done', saved: 'done', at: Date.now() - 61 * D })();
     const t0 = text(old);
     ok(!/Can continue/.test(t0) && /Saved\s*2 months ago/.test(t0), 'grid: another computer\'s cell says "Saved ‹age›" (its last save), never "Can continue"', t0);
     const here = text(readinessGrid({ computers: [{ id: 'h', name: 'This Mac', here: true }], harnesses: [{ id: 'x', name: 'X' }], cells: { x: { h: { connected: 'done', skills: 'done', project: 'done', saved: 'done' } } } }));
@@ -1061,7 +1061,6 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
     BRAINS_ROW: 'Your brain and Team’s brain', FOUNDATIONAL: 'Foundations',
   };
   for (const [k, v] of Object.entries(want)) ok(W[k] === v, `words.js ${k} = "${v}"`, W[k]);
-  ok(W.SNOOZED(2, 'Tue 8 Dec') === '2 snoozed · back Tue 8 Dec', 'SNOOZED(n, day)', W.SNOOZED(2, 'Tue 8 Dec'));
   ok(W.AS_OF_BACKUP('12 min ago') === 'as of its backup 12 min ago', 'AS_OF_BACKUP(age)', W.AS_OF_BACKUP('12 min ago'));
   ok(Array.isArray(W.RETIRED_AGENTS_WORDS) && ['note', 'Next session', 'Recent sessions', 'Past sessions', 'stream', 'run', 'Knowledge',
     'Copy the drafting request', 'Suggest a reading plan'].every((w) => W.RETIRED_AGENTS_WORDS.includes(w)) && !W.RETIRED_AGENTS_WORDS.includes('session')

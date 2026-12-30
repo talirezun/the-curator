@@ -6,12 +6,14 @@ import { existsSync, createReadStream, readFileSync, readdirSync as readdirSyncF
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
-import { recordKind, mergeRecordFile, mergeHandoffFile } from './sync-records.js';
+import { recordKind, mergeRecordFile, mergeProjectSince, mergeHandoffFile, WRITE_LOG, joinWrites, holdsWrites } from './sync-records.js';
 import { dayFileOf, splitDay } from './handoff-format.js';
 import { rewriteDay, holdDays, releaseDays } from './handoff-files.js';
 import { clearStaleLock, isFileLocked } from './write-registry.js';
 import { runSyncJob, SyncBusyError, getSyncJob, noteStep } from './sync-job.js';
-import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
+import { APP_ROOT, getStartDir, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
+import { noteBackupLeft, undoneStaysOff, unfinishedStartPaths, unfinishedStarts } from './start-runs.js';
+import { lastFailure } from './last-failure.js';
 import { planGit } from './subprocess-env.js';
 import { runLimited, subcommandOf, callSite, memo, noteWrite, noteFolderChange } from './git-limit.js';
 import { scrubSecrets } from './logger.js';
@@ -19,6 +21,7 @@ import { scrubPaths } from './scrub-paths.js';
 import { clearLaneCache } from './lane-read.js';
 import { createHash } from 'crypto';
 import { toUserError } from './user-errors.js';
+import { WORKERS_FILENAME, validateWorkersFile, parseIsoMs } from './workers.js';
 import { installId as thisInstallId, INSTALL_ID_RE, machineId } from './working-state.js';
 import { publishComputerFile, computerFactsEqual } from './computers.js';
 import { getComputerName } from './config.js';
@@ -486,7 +489,7 @@ export function syncGitFingerprint(gitDir = currentGitDir()) {
 function statusFingerprint() {
   let dir = '';
   try { dir = getDomainsDir(); } catch { dir = ''; }
-  return [refsFingerprint(currentGitDir()), statKey(currentConfigFile()), dir, statKey(dir)].join('#');
+  return [refsFingerprint(currentGitDir()), statKey(currentConfigFile()), dir, statKey(dir), statKey(path.join(getStartDir(), 'runs'))].join('#');
 }
 
 // The knowledge-folder watcher: any change in the folder bumps the epoch.
@@ -1127,14 +1130,14 @@ async function changedSince(base, rev, opts) {
  * A file is written only when it still holds exactly what the merge committed:
  * work that is not in git yet is never overwritten.
  */
-const PAIR_FILE_RE = /^(?:current\.md|task-[^/]+\.md)$/;
+const PAIR_FILE_RE = /^(?:current\.md|task-[^/]+\.md|workers\.json)$/;
 /** The pair a synced path belongs to, or null. */
 export function pairFileOf(p) {
   const s = typeof p === 'string' ? p.split('/') : [];
   if ((s.length !== 5 && s.length !== 6) || s[1] !== 'state' || !PAIR_FILE_RE.test(s[s.length - 1])) return null;
   const scope = s[s.length - 3]; const machine = s[s.length - 2];
   if (scope === 'foundations' || machine === 'foundations' || s.some((x) => !x || x === '.' || x === '..')) return null;
-  return { scope, machine };
+  return { scope, machine, ...(s[s.length - 1] === WORKERS_FILENAME ? { workers: true } : {}) };
 }
 /**
  * The time a pair file says it was saved, in ms, or null: from the handoff's
@@ -1154,9 +1157,41 @@ export function laterSave(ours, theirs, ownPair) {
   if (a !== null && b !== null && a !== b) return a > b ? ours : theirs;
   return ownPair ? ours : theirs;
 }
+function inspectWorkersBuffer(buf) {
+  const text = Buffer.isBuffer(buf) ? buf.toString('utf8') : String(buf ?? '');
+  const res = validateWorkersFile(text);
+  if (res.ok) return { readable: true, v: res.file.v, savedMs: parseIsoMs(res.file.saved) };
+  if (res.newer) {
+    let savedMs = null;
+    try {
+      const obj = JSON.parse(text);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) savedMs = parseIsoMs(obj.saved);
+    } catch { /* ignore */ }
+    return { readable: true, v: res.v, savedMs };
+  }
+  return { readable: false, v: null, savedMs: null };
+}
+/**
+ * Of two versions of one `workers.json`, the winner kept WHOLE (never spliced,
+ * never a `.kept-*` copy): readable over damaged, newer format `v` over older,
+ * later `saved` over earlier; tie keeps ours for ownPair else theirs.
+ */
+export function laterWorkers(ours, theirs, ownPair) {
+  const a = inspectWorkersBuffer(ours);
+  const b = inspectWorkersBuffer(theirs);
+  if (a.readable !== b.readable) return a.readable ? ours : theirs;
+  if (!a.readable && !b.readable) return ownPair ? ours : theirs;
+  if (a.v !== b.v) return a.v > b.v ? ours : theirs;
+  if (a.savedMs !== null && b.savedMs !== null && a.savedMs !== b.savedMs) {
+    return a.savedMs > b.savedMs ? ours : theirs;
+  }
+  if (a.savedMs !== null && b.savedMs === null) return ours;
+  if (a.savedMs === null && b.savedMs !== null) return theirs;
+  return ownPair ? ours : theirs;
+}
 /** Files the settle step never keeps a copy of: one writer, or app bookkeeping. */
 function keptCopyApplies(p) {
-  return !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore';
+  return !/^\.curator\//.test(p) && !isHygieneJunkPath(p) && !/\.kept-[^/]*$/.test(p) && p !== '.gitignore' && !pairFileOf(p)?.workers;
 }
 /** One computer's Claude & ChatGPT settings (cloud-config.js). */
 const CLOUD_SETTINGS_RE = /^\.curator\/cloud\/[0-9a-f]{4,16}\.json$/;
@@ -1621,6 +1656,27 @@ const savesRank = (p) => (!p.startsWith('.curator/cloud-saves/') ? 0 : p.startsW
 const holdsLines = (text, of) => { const has = new Set(rawLinesOf(text)); return rawLinesOf(of).every((l) => has.has(l)); };
 const rawLinesOf = (b) => b.toString('utf8').split('\n').map((l) => l.trim()).filter(Boolean);
 
+/**
+ * project.json with the record of a start (v4.26.0), when HEAD is a stopped merge that a press finished: git's own text at the
+ * stop, so that what was set since is known from what git joined. Asked of the merge itself, not only of this press: the
+ * same merge is settled again by a later press, or by the other computer, and must not take an Undo back there.
+ * → null (an ordinary merge), or (path) => Buffer|null
+ */
+async function textAtStop(ours, theirs, opts) {
+  if (opts.finished !== true) {
+    const { stdout } = await gitArgv(['log', '-1', '--format=%s', 'HEAD'], opts);
+    if (!stdout.startsWith(FINISHED_SUBJECT)) return null;
+  }
+  let tree = opts.finished === true ? _settleNotes.stood : null;
+  try {
+    // An older git does not know this: then null, and mergeProjectSince() goes by the values.
+    if (!tree) tree = /^[0-9a-f]{40,64}/.exec((await gitArgv(['merge-tree', '--write-tree', '--no-messages', '-X', 'theirs', ours, theirs], { ...opts, okCodes: [1] })).stdout)?.[0];
+    const ids = tree ? await blobChanges('', tree, opts) : new Map();
+    return async (p) => (ids.get(p) ? (await readBlobs([ids.get(p)], opts)).get(ids.get(p)) || null : null);
+  } catch { return async () => null; }
+}
+const FINISHED_SUBJECT = 'Auto-save before sync';
+
 async function settleMerge(preMergeHead, opts = {}) {
   const out = { records: [], pairs: [], settings: [], kept: [], renamesUndone: [], replaced: [], sharedIdentity: false };
   let ours; let theirs;
@@ -1672,7 +1728,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     for (const [from, to] of renO) if (other.get(from) && mine.get(to) && other.get(from) !== mine.get(to)) both.push({ p: to, op: to, tp: from, bp: from });
   }
   const named = opts.recordsOnly ? await namedByNewLines(mine, other, opts) : null;
-  const todo = both.filter((x) => (!dayFileOf(x.p) || notes.has(x.p)) && !dirty.has(x.p) && !written.includes(x.p) && (kindOf(x.p) || CLOUD_SETTINGS_RE.test(x.p) || !named || named.has(x.p))).sort((a, b) => savesRank(a.p) - savesRank(b.p) || (a.p < b.p ? -1 : 1));
+  const todo = both.filter((x) => (!dayFileOf(x.p) || notes.has(x.p)) && (!dirty.has(x.p) || kindOf(x.p) === 'writes') && !written.includes(x.p) && (kindOf(x.p) || CLOUD_SETTINGS_RE.test(x.p) || pairFileOf(x.p)?.workers || !named || named.has(x.p))).sort((a, b) => savesRank(a.p) - savesRank(b.p) || (a.p < b.p ? -1 : 1));
   // A ledger git itself brought waits aside as well: a stop before the copies must not leave its lines here as known ones.
   const brought = new Map();
   if (named?.size && !base) for (const p of other.keys()) if (savesRank(p) === 2 && !mine.get(p)) {
@@ -1685,6 +1741,7 @@ async function settleMerge(preMergeHead, opts = {}) {
     const committedId = (p) => (headIds.has(p) ? headIds.get(p) : oursIds.get(p) || null);
     const baseIds = await baseAll();
     const blobs = await readBlobs(todo.flatMap((x) => [mine.get(x.op), other.get(x.tp), committedId(x.p), baseIds.get(x.bp)]), opts);
+    let atStop;
     for (const x of todo) {
       const p = x.p;
       const oid = mine.get(x.op); const tid = other.get(x.tp);
@@ -1708,15 +1765,40 @@ async function settleMerge(preMergeHead, opts = {}) {
           want = mergeRecordFile(kind, b0, o, t, committed);
           // Lines saved after the stop: what the commit adds to the side git preferred.
           if (third && kind !== 'project') want = mergeRecordFile(kind, t, want, committed, committed);
+          // A start, and what was set since the stop. Not where the recovery itself put theirs in place of git's marks.
+          if (kind === 'project' && [o, t, committed].some((x) => x.includes('"started"')) && !(opts.finished === true ? _settleNotes.taken?.has(p) : cid === tid)) {
+            if (atStop === undefined) atStop = await textAtStop(ours, theirs, opts);
+            if (atStop) want = mergeProjectSince(b0, o, t, await atStop(p), committed);
+          }
         } else if (settings) {
           want = laterSettings(o, t);
           if (third) want = laterSettings(want, committed);
+        } else if (pair.workers) {
+          want = laterWorkers(o, t, pair.machine === me);
+          if (third) want = laterWorkers(want, committed, true);
         } else {
           want = laterSave(o, t, pair.machine === me);
           if (third) want = laterSave(want, committed, true);   // the commit's text only when strictly later
         }
-        if (want.equals(committed)) continue;
-        await writeFileAtomic(abs, want);
+        if (kind === 'writes') {
+          // The MCP is a process of its own and adds a line at any moment: what stands there now is a side too.
+          await _writeLogHook('settle', abs);
+          let still = false; let now;
+          try {
+            now = await rewriteDay(abs, (is) => { const next = is === null ? null : is.equals(committed) ? want : mergeRecordFile(kind, committed, want, is, is); still = is === null || next.equals(is); return next; });
+          } catch (err) {
+            // A link is not followed and not replaced: it stays as git left it and holds up no other file. Anything else (a full
+            // disk) still stops the press: the next one settles this merge again, with every line.
+            if (err.code !== 'ELOOP' && err.code !== 'EMLINK') throw err;
+            console.error('[sync] a write log is a link, left as it is:', p);
+            continue;
+          }
+          if (!now && !still) console.error('[sync] a write log did not stand still, this computer’s lines were not joined in:', p);
+          if (!now && want.equals(committed)) continue;
+        } else {
+          if (want.equals(committed)) continue;
+          await writeFileAtomic(abs, want);
+        }
         written.push(p);
         (kind ? out.records : pair ? out.pairs : out.settings).push(p);
         continue;
@@ -1769,6 +1851,46 @@ async function settleMerge(preMergeHead, opts = {}) {
     await guardedCommit(`Backup: ${parts.join('; ')}`, opts);
   }
   return out;
+}
+
+/**
+ * v4.26.0: before, two computers whose backup carries the write log left this computer's whole file beside it at every
+ * meeting, and an older version on the other computer still does. The lines of such a copy go into the file, and the copy
+ * goes only after every line of it was read back from the file, and it is still the copy that was read. Anything else, and
+ * anything that fails, leaves it for the next press. Only where the backup carries the file: elsewhere it stays on its
+ * computer. Not a `.kept-here-` copy: Backup promised not to send that one.
+ * Two a press at most: an older version on the other computer asks from three deleted files on (sync-deletions.js).
+ */
+let _writeLogHook = async () => {};
+const WRITE_LOG_COPY_RE = /^([^/.][^/]*)\/\.mcp-write-log\.jsonl\.kept-(?!here-)[^/]+$/;
+async function foldWriteLogCopies() {
+  const root = getDomainsDir(); const gone = [];
+  // One domain that cannot be read or joined into never holds up another.
+  const waits = (err) => console.error('[sync] a kept copy of the write log waits for the next backup:', scrubPaths(String((err && err.message) || err)).slice(0, 200));
+  try {
+    const found = [];
+    for (const d of (await readdir(root, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.'))) {
+      let files = [];
+      try { files = await readdir(path.join(root, d.name), { withFileTypes: true }); } catch (err) { waits(err); }
+      for (const f of files.filter((e) => e.isFile())) if (WRITE_LOG_COPY_RE.test(`${d.name}/${f.name}`)) found.push([d.name, f.name]);
+    }
+    if (!found.length) return gone;
+    const carried = new Set((await gitArgv(['--literal-pathspecs', 'ls-files', '-z', '--', ...new Set(found.map(([d]) => `${d}/${WRITE_LOG}`))])).stdout.split('\0').filter(Boolean));
+    for (const [d, name] of found.sort()) {
+      if (gone.length === 2) break;
+      const file = path.join(root, d, WRITE_LOG); const copy = path.join(root, d, name);
+      if (!carried.has(`${d}/${WRITE_LOG}`)) continue;
+      try {
+        const lines = await readFile(copy);
+        await rewriteDay(file, (now) => (now === null ? null : joinWrites(now, lines)));
+        await _writeLogHook('joined', file, copy);
+        if (!holdsWrites(await readFile(file), lines) || !(await readFile(copy)).equals(lines)) continue;
+        await unlink(copy);
+        gone.push(`${d}/${name}`);
+      } catch (err) { waits(err); }
+    }
+  } catch (err) { waits(err); }
+  return gone;
 }
 
 /**
@@ -1861,6 +1983,8 @@ const DOMAINS_GITIGNORE_RULES = [
   '.duplicate-checks/',
   '.duplicate-jobs/',
   '.recent-new-pages/',
+  // v4.26.0: lists an agent sent and starts of this computer (paths.js getStartDir). The same reasoning.
+  '.start/',
   // The Map beside Ask's layout cache (Constellation, paths.js
   // getConstellationDir: <user data>/.constellation/<domain>.json). Same
   // reasoning as the trash and the queue above: outside getDomainsDir() by
@@ -2910,14 +3034,16 @@ async function scanForSafety(opts = {}) {
   return scan;
 }
 
+const excludeLines = (scan) => [
+  ...MACHINE_LOCAL_EXCLUDES,
+  ...scan.nestedRepos.map((p) => anchoredIgnoreLine(p, { dir: true })),
+  ...scan.secretPluginFiles.map((p) => anchoredIgnoreLine(p)),
+];
+
 /** Start of every push, pull and connect: walk, then refresh the machine-local excludes. */
 async function refreshSyncSafety(opts = {}) {
   const scan = await scanForSafety(opts);
-  await writeExcludeBlock(opts.gitDir || currentGitDir(), [
-    ...MACHINE_LOCAL_EXCLUDES,
-    ...scan.nestedRepos.map((p) => anchoredIgnoreLine(p, { dir: true })),
-    ...scan.secretPluginFiles.map((p) => anchoredIgnoreLine(p)),
-  ]);
+  await writeExcludeBlock(opts.gitDir || currentGitDir(), excludeLines(scan));
   return { ...scan, repaired: [], heldBack: [], opts };
 }
 
@@ -2964,9 +3090,102 @@ async function dropUnsafeFromIndex(safety) {
   }
 }
 
+// ── v4.26.0: a start that is half made waits ─────────────────────────────────
+//
+// What "Yes, start" (or its Undo) has not finished is in no backup: the whole new brain, or only the one project in a
+// brain he had (start-runs.js). WHAT GIT HOLDS ALREADY GOES ALONG AS ALWAYS: it was sent once, an Undo's "off" must reach
+// the other computers, and a changed file left out would stop every later merge that touches it. So only what is new there
+// waits. The rest of the knowledge, also of that brain, is backed up. Home says "Stopped halfway"; Finish or Undo ends it.
+export const START_NOTES_UNREADABLE = 'The Curator cannot read its notes about what it was starting (the folder .start in its own folder), so nothing was sent. Nothing was changed. Backup goes on by itself when they can be read again.';
+/** The half-made paths, `/` on every system. The notes cannot be listed: refused, never a guess. */
+function heldStarts() {
+  try { return unfinishedStartPaths(); } catch { throw refusal('sync-start-unreadable', START_NOTES_UNREADABLE); }
+}
+const isUnder = (p, dirs) => dirs.some((d) => p === d || p.startsWith(d + '/'));
+const allBut = (held) => ['--', ':(top)', ...held.map((p) => `:(top,exclude,literal)${p}`)];
+const onlyThese = (held) => ['--', ...held.map((p) => `:(top,literal)${p}`)];
+
 async function stageAll(safety) {
-  await git(['add', '-A'], safety.opts);
+  const held = heldStarts();
+  if (!held.length) await git(['add', '-A'], safety.opts);
+  else {
+    await gitArgv(['add', '-A', ...allBut(held)], safety.opts);
+    const { stdout } = await gitArgv(['ls-files', '-z', ...onlyThese(held)], safety.opts);
+    if (stdout) await gitArgv(['add', '-u', ...onlyThese(held)], safety.opts);
+  }
   await dropUnsafeFromIndex(safety);
+}
+
+/**
+ * A merge while a start stands half made. git refuses to write over a new file that is not ignored, so a brain of the same
+ * name from another computer would stop every backup until Finish or Undo. For the merge alone the half-made paths count as
+ * left out, like an original: mergeKeepingUntracked copies such a file beside itself, then GitHub's takes its place. Cut off
+ * in between, the next press writes the block anew.
+ */
+async function mergeBesideStarts(safety, merge) {
+  const held = heldStarts();
+  if (!held.length) return merge();
+  const gitDir = safety.opts.gitDir || currentGitDir();
+  await writeExcludeBlock(gitDir, [...excludeLines(safety), ...held.map((p) => anchoredIgnoreLine(p, { dir: true }))]);
+  try { return await merge(); } finally { await writeExcludeBlock(gitDir, excludeLines(safety)); }
+}
+
+/** `git status --porcelain`, as lines, without what waits: an automatic backup that counted it would commit its own status every time. */
+async function workLines() {
+  const held = heldStarts();
+  if (!held.length) return (await git(['status', '--porcelain'])).stdout.split('\n').filter(Boolean);
+  const lines = async (args) => (await gitArgv(['status', '--porcelain', ...args])).stdout.split('\n').filter(Boolean);
+  return [...await lines(allBut(held)), ...await lines(['--untracked-files=no', ...onlyThese(held)])];
+}
+
+/** What waits, for the result of a backup and the Backup page: [{brain, project|null, undo?}], only what is there. `undo`: an Undo that stopped. */
+function startsWaiting() {
+  let held;
+  try { held = [...unfinishedStarts()]; } catch { return []; }
+  return held.filter(([p]) => existsSync(path.join(getDomainsDir(), p))).map(([p, end]) => { const [brain, , project = null] = p.split('/'); return { brain, project, ...(end === 'undo' ? { undo: true } : {}) }; });
+}
+function startsWaitingWarning(list) {
+  if (!list.length) return null;
+  const say = (l, why) => (l.length ? [`Not backed up yet: ${nameJoin(l.map((x) => x.project || x.brain))}. ${why}`] : []);
+  return [...say(list.filter((x) => !x.undo), 'The start stopped halfway. Finish or undo it on this computer.'), ...say(list.filter((x) => x.undo), 'Undo stopped before it was through. Press Undo again.')].join(' ');
+}
+
+const foldPath = (p) => String(p).normalize('NFC').toLowerCase();
+/**
+ * Does Backup hold `relPath` (`<brain>` or `<brain>/state/<project>`) now: in HEAD, or in GitHub's main as last fetched?
+ * Names without case. Not connected → 'no'; no answer → 'unknown'. Reads only, never fetches.
+ */
+export async function heldByBackup(relPath) {
+  if (!isConfigured()) return 'no';
+  try {
+    const want = String(relPath).split('/');
+    for (const rev of ['HEAD', 'refs/remotes/origin/main']) {
+      if ((await gitArgv(['rev-parse', '--verify', '-q', rev], { okCodes: [1] })).code !== 0) continue;
+      let dirs = [''];
+      for (const [i, name] of want.entries()) {   // level by level: two spellings of a folder can stand side by side there
+        const next = [];
+        for (const d of dirs) {
+          for (const line of zSplit((await gitArgv(['ls-tree', '-z', d ? `${rev}:${d}` : rev])).stdout)) {
+            const n = line.slice(line.indexOf('\t') + 1);
+            if (foldPath(n) === foldPath(name) && (i === want.length - 1 || / tree /.test(line.slice(0, 13)))) next.push(d ? `${d}/${n}` : n);
+          }
+        }
+        dirs = next;
+      }
+      if (dirs.length) return 'yes';
+    }
+    return 'no';
+  } catch { return 'unknown'; }
+}
+
+/** Was `relPath` ever in a commit this computer knows: also one not pushed yet, one deleted since, the fast lane's? */
+export async function sentBefore(relPath) {
+  const now = await heldByBackup(relPath);
+  if (now !== 'no' || !isConfigured()) return now;
+  try {
+    const { stdout } = await gitArgv(['log', '-1', '--all', '--format=%H', '--', `:(top,icase,literal)${relPath}`]);
+    return stdout.trim() ? 'yes' : 'no';
+  } catch { return 'unknown'; }
 }
 
 /**
@@ -3197,6 +3416,9 @@ export function savesWaitingFrom(paths, isTheirs) {
   const out = new Map();
   for (const p of Array.isArray(paths) ? paths : []) {
     if (!p || !Array.isArray(p.segs) || p.segs[0] === 'foundations') continue;
+    // v4.26.0 (W4): workers.json* (including .unreadable, .kept-*) is not a handoff save and never creates a waiting-save need.
+    const leaf = p.segs[p.segs.length - 1];
+    if (typeof leaf === 'string' && leaf.startsWith(WORKERS_FILENAME)) continue;
     let hit = null;
     if (p.segs.length >= 4 && isTheirs(p.segs[2])) hit = { project: p.segs[0], scope: p.segs[1], machine: p.segs[2] };
     else if (p.segs.length >= 3 && isTheirs(p.segs[1])) hit = { project: p.domain, scope: p.segs[0], machine: p.segs[1] };
@@ -3302,14 +3524,17 @@ function notBackedUpWarning(report) {
 
 /** Report on a finished operation. A report that fails never fails the sync that succeeded. */
 async function finishWithBackup(result, safety) {
+  await undoneStaysOff();   // v4.26.0: what came in may hold a start that was undone here (start-runs.js)
   let backup = null;
   try { backup = await buildBackupReport(safety, safety.opts); } catch { /* unknown, so say nothing */ }
   if (backup) keepReport(backup);
+  const waits = startsWaiting();
   return {
     ...result,
+    ...(waits.length ? { startsWaiting: waits } : {}),
     backup,
     partial: !!(backup && backup.nestedRepos.length),
-    warning: notBackedUpWarning(backup),
+    warning: [notBackedUpWarning(backup), startsWaitingWarning(waits)].filter(Boolean).join(' ') || null,
     repairedLinks: safety.repaired,
     heldBack: safety.heldBack,
   };
@@ -3772,7 +3997,10 @@ async function readUp() {
     for (const p of zList(stdout)) work.set(p, 'new');
   }
   const { stdout: untracked } = await gitRead(['ls-files', '-z', '--others', '--exclude-standard']);
-  for (const p of zList(untracked)) work.set(p, 'new');
+  // A start that stopped halfway waits: it is not pending, startsWaiting() says it.
+  let halfMade = [];
+  try { halfMade = unfinishedStartPaths(); } catch { /* the press refuses */ }
+  for (const p of zList(untracked)) if (!isUnder(p, halfMade)) work.set(p, 'new');
   return { head, haveOrigin, unpushedCommits, work, committed: new Map(committed) };
 }
 /** The half of readUp() that only the git dir's own files decide (keptByRefs). `whole`: every question was answered, none by its failure. */
@@ -3895,6 +4123,8 @@ async function computeStatus() {
       // holding a key). NOT in changesCount — the one rule the sentence, the
       // Up row, Pro's Up and By domain all keep — but said, never hidden.
       heldBack: pending.heldBack,
+      // v4.26.0: starts that stopped halfway, not backed up yet; absent when there is none.
+      ...((w) => (w.length ? { startsWaiting: w } : {}))(startsWaiting()),
       // v4.12.0 (C-10), additive: the needs (◆), computed WITHOUT walking the
       // folder (the report rules read the last report built in this process).
       ...(await statusNeeds({ pending: pending.files, lastSync, up })),
@@ -4849,14 +5079,14 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // v4.22.0: no shared history, so the guard above read no lists; read them.
     const trees = assessed.trees || (mergedRemote
       ? { base: new Map(), remote: await treeEntries(mergedRemote, gitDir), index: await indexEntries(gitDir), baseCommit: null } : null);
-    const { kept: keptHere } = await mergeKeepingUntracked(trees, mergedRemote, () =>
+    const { kept: keptHere } = await mergeBesideStarts(safety, () => mergeKeepingUntracked(trees, mergedRemote, () =>
       git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
         { gitDir, timeout: 120000 }).catch(async (err) => {
         // Stopped part-way (a file here, a folder of that name there): put back,
         // so a connect that failed leaves the folder as it found it.
         await git(['merge', '--abort'], { gitDir }).catch(() => {});
         throw err;
-      }), { gitDir });
+      }), { gitDir }));
     // `-X ours` drops the remote side's records the same way; keep both.
     keptHere.push(...(await reconcileRecordFiles(localHead.trim(), { gitDir })).kept);
     await saveConfig(repoUrl, token, adoptedDir);
@@ -5149,8 +5379,8 @@ async function assessDeletions(remote, { gitDir, fromHead = false } = {}) {
   // v4.20.0 (F62): a project was renamed. Its files are gone from the old folder
   // and stand, byte for byte, in a new one of the same domain: moved, not lost,
   // so nobody is asked whether to delete them.
-  out = await notReplaced(notMoved(out, index, baseTree), index, { gitDir });
-  inc = await notReplaced(notMoved(inc, onRemote, baseTree), onRemote, { gitDir });
+  out = await notJoined(await notReplaced(notMoved(out, index, baseTree), index, { gitDir }), index, { gitDir });
+  inc = await notJoined(await notReplaced(notMoved(inc, onRemote, baseTree), onRemote, { gitDir }), onRemote, { gitDir });
   return {
     // What the guard read, for the merge that follows it (mergeKeepingUntracked).
     trees: { base: baseTree, remote: onRemote, index, baseCommit: base },
@@ -5172,6 +5402,17 @@ async function notReplaced(entries, after, opts) {
   try { blobs = await readBlobs(found.flatMap((x) => [x.oid, ...x.by.map(([, oid]) => oid)]), opts); } catch { return entries; }
   const replaced = new Set(found.filter((x) => isSourceText(x.path, blobs.get(x.oid)) && x.by.some(([p, oid]) => isSourceText(p, blobs.get(oid)))).map((x) => x.path));
   return entries.filter(([p]) => !replaced.has(p));
+}
+
+/** The entries without the write log's kept copies whose every line stands in the log on the side that keeps going (foldWriteLogCopies). */
+async function notJoined(entries, after, opts) {
+  const found = entries.map(([p, oid]) => ({ p, oid, of: WRITE_LOG_COPY_RE.exec(p) })).filter((x) => x.of)
+    .map((x) => ({ ...x, log: after.get(`${x.of[1]}/${WRITE_LOG}`) })).filter((x) => x.log);
+  if (!found.length) return entries;
+  let blobs;
+  try { blobs = await readBlobs(found.flatMap((x) => [x.oid, x.log]), opts); } catch { return entries; }
+  const joined = new Set(found.filter((x) => blobs.get(x.oid) && blobs.get(x.log) && holdsWrites(blobs.get(x.log), blobs.get(x.oid))).map((x) => x.p));
+  return entries.filter(([p]) => !joined.has(p));
 }
 
 /** The entries whose exact content is NOT at a new path under the same domain's `state/`. `after`: path → id on the side that keeps going. Pure.
@@ -5357,9 +5598,8 @@ async function pushCore(opts = {}) {
       await publishThisComputer({ syncConfigured: true, reason: 'push' });
       const own = syncInstallId();
       ownComputerRel = own ? `.curator/computers/${own}.json` : null;
-      const { stdout: before } = await git(['status', '--porcelain']);
       const isOwnLine = (l) => { const p = porcelainPath(l); return !!ownComputerRel && (p === ownComputerRel || p === '.curator/' || p === '.curator/computers/'); };
-      const beforeLines = before.split('\n').filter(Boolean);
+      const beforeLines = await workLines();
       ownDirty = beforeLines.some(isOwnLine);
       sendsOther = beforeLines.some((l) => !isOwnLine(l));
       // …or commits GitHub lacks: Back up now's pull half auto-saves the
@@ -5374,8 +5614,7 @@ async function pushCore(opts = {}) {
   } catch { /* never fails a backup */ }
 
   // Stage and commit any uncommitted changes
-  const { stdout } = await git(['status', '--porcelain']);
-  const uncommittedCount = stdout.split('\n').filter(Boolean).length;
+  const uncommittedCount = (await workLines()).length;
 
   if (uncommittedCount > 0) await stageAll(safety);
   // THE DELETION GUARD, after staging and before the commit (see above): what
@@ -5739,8 +5978,7 @@ async function pullCore(opts = {}) {
   // auto-save would commit and the next push would send) and on this
   // computer (what the remote removed). Over the threshold and unconfirmed:
   // the index goes back to HEAD and nothing is committed or merged.
-  const { stdout } = await git(['status', '--porcelain']);
-  let dirty = !!stdout.trim() || finishing;
+  let dirty = (await workLines()).length > 0 || finishing;
   if (dirty) await stageAll(safety);
   const { trees } = await guardDeletions(target, confirmed, ['out', 'in'], gitignoreBefore);
 
@@ -5752,7 +5990,7 @@ async function pullCore(opts = {}) {
     throw await halfMadeRefusal(press.failed);
   }
   if (press.changed) {
-    dirty = !!(await git(['status', '--porcelain'])).stdout.trim() || finishing;
+    dirty = (await workLines()).length > 0 || finishing;
     if (dirty) await stageAll(safety);
     if (trees) trees.index = await indexEntries();   // the merge asks it what is tracked here
   }
@@ -5763,7 +6001,7 @@ async function pullCore(opts = {}) {
   // (v4.20.0: before, its records were never re-merged and a line was lost).
   if (dirty) {
     const date = new Date().toLocaleString();
-    await guardedCommit(`Auto-save before sync — ${date}`);
+    await guardedCommit(`${FINISHED_SUBJECT} — ${date}`);
   }
   const settledStopped = finishing ? await settleMerge(null, { finished: true }) : null;
 
@@ -5826,7 +6064,7 @@ async function pullCore(opts = {}) {
   const comesIn = commitsPulled > 0 || !incomingCounted;
   if (comesIn) noteStep('in', incomingCounted ? { n: filesPulled } : {});
   const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-m', commitMessage(MERGE_SUBJECT), target];
-  const { value: pullOut, kept: keptHere } = await mergeKeepingUntracked(trees, target, async () => { try {
+  const { value: pullOut, kept: keptHere } = await mergeBesideStarts(safety, () => mergeKeepingUntracked(trees, target, async () => { try {
     return (await git(mergeArgs, { timeout: 120000 })).stdout;
   } catch (err) {
     // Even with the reordering above, the SAME preflight check (or a
@@ -5840,7 +6078,7 @@ async function pullCore(opts = {}) {
     // hygiene junk files — never for anything that could be real wiki
     // content.
     return recoverHygieneMergeConflict(err, mergeArgs);
-  } });
+  } }));
 
   // The settle step: records of both computers, the later handoff, this
   // computer's text kept beside a file both changed. Before any later commit,
@@ -5874,15 +6112,15 @@ async function pullCore(opts = {}) {
   await cleanupStaleLocalLocks();
   // The merge can have brought a gitlink another computer pushed.
   await dropUnsafeFromIndex(safety);
+  const folded = await foldWriteLogCopies();
 
   // If the post-merge untrack staged anything, commit it now so pull() still
   // fully self-heals in one call — matches push()'s existing behaviour of
   // bundling the untrack into a real commit, instead of leaving the user
   // with dangling uncommitted changes after a "Pull only" click.
-  const { stdout: postStatus } = await git(['status', '--porcelain']);
-  if (postStatus.trim()) {
+  if ((await workLines()).length) {
     await stageAll(safety);
-    await guardedCommit(`Sync hygiene cleanup — ${new Date().toLocaleString()}`);
+    await guardedCommit(folded.length ? `Backup: joined ${folded.length} kept cop${folded.length === 1 ? 'y' : 'ies'} of the write log into it` : `Sync hygiene cleanup — ${new Date().toLocaleString()}`);
   }
 
   // Prune ghost domain directories. When another machine deletes a domain, the
@@ -6142,11 +6380,12 @@ export function mergeRefusedMessage(paths) {
 export const MERGE_NOT_PUT_BACK = 'A backup stopped part-way and could not be put back. Nothing was sent. Ask for help before backing up again.';
 
 export const STOPPED_PART_WAY = 'A backup stopped part-way. Press Back up now to finish it.';
+const STOPPED_PART_WAY_UNCONNECTED = 'A backup stopped part-way. Connect Backup in Setup, then press Back up now to finish it.';
 /** What passes by itself, or with a disk that has room again: the next press is fine, and nobody has to help. */
 const PASSES = new Set(['half', 'EACCES', 'EPERM', 'EBUSY', 'EROFS', 'ENOSPC', 'EDQUOT', 'EMFILE', 'ENFILE']);
 /** Half-made saves of Claude and ChatGPT are in the folder, so nothing is sent. `cause`: from cloud-backup.js. */
 async function halfMadeRefusal(cause) {
-  const said = cause === 'locked' ? (await import('./cloud-look.js')).BACKUP_RUNS.error : PASSES.has(cause) ? STOPPED_PART_WAY : MERGE_NOT_PUT_BACK;
+  const said = cause === 'locked' ? (await import('./cloud-look.js')).BACKUP_RUNS.error : PASSES.has(cause) ? (isConfigured() ? STOPPED_PART_WAY : STOPPED_PART_WAY_UNCONNECTED) : MERGE_NOT_PUT_BACK;
   return refusal('sync-merge-refused', said, { cause });
 }
 
@@ -6565,6 +6804,9 @@ export async function disconnect() {
   // those two agree for reasons that have nothing to do with adoption.
   const adopted = configuredGitDir();
   const dir = currentGitDir();
+  // v4.26.0: git's memory of what was sent goes with its folder, and the Undo of a start asks for it. Not written: Undo may
+  // take a project that was sent, and undoneStaysOff() still keeps it off when it comes back.
+  if (isConfigured()) await noteBackupLeft().catch((err) => console.error(`[sync] disconnect could not be noted: ${(err && err.code) || 'failed'}`));
   if (!adopted && existsSync(dir)) await rm(dir, { recursive: true, force: true });
   if (existsSync(currentConfigFile())) await unlink(currentConfigFile());
   // Audit F7: Disconnect turns automatic backup OFF (and forgets its pause), so
@@ -6924,6 +7166,7 @@ export { friendlyError };
 // point. Production code never imports this. Mirrors the __testing pattern
 // already used by atomic-write.js and write-registry.js.
 export const __testing = {
+  setWriteLogHook(f) { _writeLogHook = f || (async () => {}); },
   git,
   checkConnectInput,
   assertSyncedFolderUnchanged,
@@ -6973,6 +7216,7 @@ export const __testing = {
   isCleanIndexError,
   buildBackupReport,
   recoverHygieneMergeConflict,
+  lastRunOf,
   isHygieneJunkPath,
   extractUntrackedOverwritePaths,
   pruneGhostDomainDirs,
@@ -7311,6 +7555,7 @@ export async function personNeededSentence() {
   }
   if (lead) return rest ? lead.replace(', then backs up.', '.') + ' Then: ' + rest : lead;
   if (rest) return rest;
+  try { heldStarts(); } catch (err) { return err.message; }
   if (gitStateNeedsPerson()) return 'The backup’s git folder could not be read. Press Back up now to see why.';
   return null;
 }
@@ -7355,6 +7600,9 @@ export async function oldestPendingAt({ lastSync = null, up = null } = {}) {
 
 function lastRunOf() {
   try {
+    // v4.26.0: a failed backup stands until one worked, also over a restart (last-failure.js) and over a run that sent nothing.
+    const failed = lastFailure();
+    if (failed) return { kind: failed.kind, ok: false, code: failed.code, at: failed.at };
     const { last } = getSyncJob();
     if (!last) return null;
     return { kind: last.kind || null, ok: last.state !== 'failed', code: typeof last.code === 'string' ? last.code : null, at: last.finishedAt || null };
@@ -7468,7 +7716,7 @@ export async function getSyncOverview() {
     configured: true,
     // "Backed up" only when nothing waits, nothing needs you and nothing is
     // held back (a credential-shaped file Sync never sends) — audit F2.
-    headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0 && !needsUnknown && !(Number.isInteger(st.heldBack) && st.heldBack > 0), originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
+    headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0 && !needsUnknown && !(Number.isInteger(st.heldBack) && st.heldBack > 0) && !st.startsWaiting, originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
     thisComputer: { lastBackupAt: st.lastSync || null, pending: pendingCount, pendingDomains, oldestPendingAt: ns.oldestPendingAt },
     remote,
     token: { state: ns.token, checkedAt: ns.tokenCheckedAt, endsAt: ns.tokenEndsAt || null },

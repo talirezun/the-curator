@@ -18,10 +18,12 @@
  *   'lines'  each non-blank line is one record (JSONL). Manifest, Health
  *            dismissals, working-state journals, a person's answers to a team, and
  *            what became of the saves of Claude and ChatGPT (v4.25.0, cloud-ledger.js).
+ *   'writes' `<domain>/.mcp-write-log.jsonl` (v4.26.0), where a backup carries it: one JSON line per write over the MCP, by
+ *            the time in it, then its text. Both computers come to the same bytes, whichever merges.
  *   'project' project.json: key by key (v4.20.0): a setting only one computer
  *            changed keeps that change, one both changed keeps git's (theirs),
  *            `formerNames` is merged as a set, `notUsedHarnesses` agent by agent (v4.24.1); its `team` (a person's presses in a
- *            Team project) is decided by team-merge.js.
+ *            Team project) is decided by team-merge.js, and last of all `started` (v4.26.0) by start-record.js.
  *   'log'    each `## ` heading outside a code fence starts one entry block,
  *            kept whole. log.md.
  *   'handoffs' a day file of kept handoffs (v4.24.1, handoff-format.js): each save is one record. A side that
@@ -33,7 +35,7 @@
  *   both added (d>0, e>0)    b + max(d, e)   an identical append on both is kept once
  *   both removed (d<0, e<0)  b + min(d, e)
  *   otherwise                b + d + e        (never below 0)
- * The result is OURS, byte for byte, with the occurrences that must go removed
+ * The result ('writes' and 'handoffs' are put in the order of time) is OURS, byte for byte, with the occurrences that must go removed
  * (last first) and the ones that must be added appended in THEIRS' order. So an
  * addition on either side is never lost, a deletion on either side (an
  * undismiss, a prune) is respected, and nothing that did not change is rewritten.
@@ -46,9 +48,13 @@
  */
 
 import { mergeProjectFile } from './team-merge.js';
+import { mergeStarted, mergeStartedFile, normaliseStarted } from './start-record.js';
 import { dayFileOf, splitDay } from './handoff-format.js';
 
 const SAVES_RE = /^\.curator\/cloud-saves\/(?:kept\/)?[^/]+\.jsonl$/i;
+
+/** The MCP's list of what it wrote into a domain (mcp/storage/local.js appendToWriteAudit: its one writer, and it only adds). */
+export const WRITE_LOG = '.mcp-write-log.jsonl';
 
 /** Which merge a synced path gets, or null. Wiki pages and index.md are never listed. */
 export function recordKind(p) {
@@ -63,6 +69,7 @@ export function recordKind(p) {
     if (s[2] === 'log.md') return 'log';
     return null;
   }
+  if (s.length === 2 && s[1] === WRITE_LOG && !s[0].startsWith('.')) return 'writes';
   if (s.length >= 4 && s[1] === 'state' && s[s.length - 1] === 'journal.jsonl') return 'lines';
   if (dayFileOf(p)) return 'handoffs';
   // v4.19.0: a person's answers to a team, one file per computer of theirs,
@@ -122,21 +129,47 @@ function mergeItems(base, ours, theirs) {
 
 /** Concatenate raw pieces, giving any piece that lacks one a line ending before the next. */
 function join(pieces, eol) {
-  let out = '';
+  // Asked of the last piece, never of the text so far: that made every line cost as much as the whole file.
+  const out = []; let last = '\n';
   for (const p of pieces) {
     if (!p) continue;
-    if (out && !out.endsWith('\n')) out += eol;
-    out += p;
+    if (!last.endsWith('\n')) out.push(eol);
+    out.push(p); last = p;
   }
-  return out;
+  return out.join('');
 }
 const eolOf = (t) => (/\r\n/.test(t) ? '\r\n' : '\n');
 
+const items = (t) => rawLines(t).map((raw) => ({ key: lineKey(raw).trim() ? lineKey(raw) : '', raw }));
 export function mergeLineRecords(base, ours, theirs) {
-  const items = (t) => rawLines(t).map((raw) => ({ key: lineKey(raw).trim() ? lineKey(raw) : '', raw }));
   const o = asText(ours);
   const out = mergeItems(items(asText(base)), items(o), items(asText(theirs)));
   return Buffer.from(join(out.map((i) => i.raw), eolOf(o)), 'latin1');
+}
+
+/** By the time in each line, then its text. A line without a time that can be read (a half-written one) comes first, as it is. */
+function byTime(list, eol) {
+  const at = (key) => { try { const t = Date.parse(JSON.parse(key).ts); return Number.isFinite(t) ? t : -Infinity; } catch { return -Infinity; } };
+  const l = list.filter((i) => i.key !== '').map((i) => ({ ...i, at: at(i.key) }));
+  l.sort((x, y) => (x.at === y.at ? 0 : x.at < y.at ? -1 : 1) || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+  // Always with an ending: the MCP adds its next line right behind it.
+  const out = join(l.map((i) => i.raw), eol);
+  return Buffer.from(out && !out.endsWith('\n') ? out + eol : out, 'latin1');
+}
+export function mergeWrites(base, ours, theirs) {
+  const o = asText(ours);
+  return byTime(mergeItems(items(asText(base)), items(o), items(asText(theirs))), eolOf(o));
+}
+/** The file with the lines of a copy that lay beside it: each as often as the one that has it more often. Nothing new: the same bytes. */
+export function joinWrites(file, copy) {
+  if (holdsWrites(file, copy)) return file;
+  const o = asText(file);
+  return byTime(mergeItems([], items(o), items(asText(copy))), eolOf(o));
+}
+/** Does `file` hold every line of `copy`, as often? */
+export function holdsWrites(file, copy) {
+  const has = counts(items(asText(file)));
+  return [...counts(items(asText(copy)))].every(([k, n]) => (has.get(k) || 0) >= n);
 }
 
 /** A log: the text before the first entry, then one block per `## ` heading outside a fence. */
@@ -199,7 +232,8 @@ export function mergeHandoffFile(base, ours, theirs) {
 /** Buffers in, a Buffer out. `base` is null when the two sides share no base; `committed` is git's own result. */
 export function mergeRecordFile(kind, base, ours, theirs, committed) {
   if (kind === 'handoffs') return mergeHandoffFile(base, ours, theirs);
-  if (kind === 'project') return mergeProjectFile(base, ours, theirs, mergeProjectKeys(base, ours, theirs, committed));
+  if (kind === 'writes') return mergeWrites(base, ours, theirs);
+  if (kind === 'project') return mergeProject(base, ours, theirs, committed);
   return kind === 'log' ? mergeLogBlocks(base, ours, theirs) : mergeLineRecords(base, ours, theirs);
 }
 
@@ -219,6 +253,39 @@ function mergeNotUsed(b, o, t) {
     if (v !== undefined) out[id] = v;
   }
   return Object.keys(out).length ? out : undefined;
+}
+const projectSteps = (base, ours, theirs, committed) => mergeStartedFile(base, ours, theirs, mergeProjectFile(base, ours, theirs, mergeProjectKeys(base, ours, theirs, committed)));
+/**
+ * project.json. Two starts that disagree (v4.26.0) are the one case in which two computers can each make this merge before
+ * they meet, so there every setting, and the order of the keys, must not depend on which side is "ours": it is made both
+ * ways, and one of the two is taken by its text.
+ */
+function mergeProject(base, ours, theirs, committed) {
+  const O = parseJson(ours); const T = parseJson(theirs);
+  if (!O || !T || normaliseStarted(mergeStarted(null, O.started, T.started)).state !== 'conflict') return projectSteps(base, ours, theirs, committed);
+  const [x, y] = [projectSteps(base, ours, theirs, theirs), projectSteps(base, theirs, ours, ours)];
+  return Buffer.compare(x, y) <= 0 ? x : y;
+}
+/**
+ * project.json after a merge that stood stopped and was finished (v4.26.0): what a person set since, an Undo above all, is
+ * put on top of what the two sides make together. `stood` is git's own text at the stop, or null when git cannot say it:
+ * then a value that is also one of the sides' counts as git's, and any other as the person's.
+ */
+export function mergeProjectSince(base, ours, theirs, stood, committed) {
+  const made = mergeProject(base, ours, theirs, stood || committed);
+  const C = parseJson(committed);
+  if (!C || (stood && stood.equals(committed))) return made;
+  let was = stood && parseJson(stood) ? stood : null;
+  if (!was) {
+    const sides = [ours, theirs, base].map(parseJson).filter(Boolean);
+    const guess = { ...parseJson(made) };
+    for (const k of new Set([...Object.keys(guess), ...Object.keys(C)])) {
+      if (!sides.some((s) => same(s[k], C[k]))) continue;
+      if (C[k] === undefined) delete guess[k]; else guess[k] = C[k];
+    }
+    was = Buffer.from(JSON.stringify(guess));
+  }
+  return projectSteps(was, made, committed, committed);
 }
 /**
  * project.json, key by key (v4.20.0, AUDIT420-NORENAME N5): before, a reading

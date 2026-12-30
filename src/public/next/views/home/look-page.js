@@ -53,21 +53,23 @@ function pagesHtml(s, st) {
   if (!pages.length) return all.length ? to(all[0], W.summaryOnly) : '';
   return esc(W.pages(pages.length)) + shown.map((p) => to(p, p.name)).join(' · ') + (shown.length < pages.length ? ' · ' + link(W.more(pages.length - shown.length), 'more', key) : '');
 }
+/** A note into a brain of his own is an idea; in a brain started there it is a handoff. */
+const ownNote = (s) => String(s.brain || '').startsWith('home:');
 const isNote = (s) => s.undone !== true && !['by-setting', 'waits', 'deleted', 'left'].includes(s.state) && !['page-gone', 'project-gone', 'plan'].includes(s.why) && !isPages(s);
 function becameHtml(s, st, noteOnApp) {
   // Left out only beside "Undone.": after a lost answer or a refusal this line alone says that it is.
   if (s.undone === true) return st.said.get(saveKey(s))?.title === W.undone ? '' : line(`${W.undone} ${s.backNo || W.tookBack}`);
   const back = s.why === 'page-gone' && s.backNo === 'Its pages are there.';
-  const became = s.state === 'by-setting' ? esc(W.latestOnly) : s.state === 'waits' ? esc(W.waits) : back ? '' : s.state === 'deleted' || s.why === 'page-gone' ? esc(W.deleted) : s.why === 'project-gone' ? esc(W.projectGone) : s.state === 'left' && s.why !== 'plan' ? esc(NOT_PAGE.has(s.why) ? W.left : W.notMade) : isPages(s) ? pagesHtml(s, st) : s.why === 'plan' || noteOnApp ? '' : esc(W.noteLow);   // a plan's title says it
+  const became = s.state === 'by-setting' ? esc(W.latestOnly) : s.state === 'waits' ? esc(W.waits) : back ? '' : s.state === 'deleted' || s.why === 'page-gone' ? esc(W.deleted) : s.why === 'project-gone' ? esc(W.projectGone) : s.state === 'left' && s.why !== 'plan' ? esc(NOT_PAGE.has(s.why) ? W.left : W.notMade) : isPages(s) ? pagesHtml(s, st) : s.why === 'plan' || noteOnApp ? '' : esc(W.noteLow(ownNote(s)));   // a plan's title says it
   return (became && `<p class="lk-line">${became}</p>`) + (s.undone === null ? line(W.undoneUnread) : '') + (s.backNo ? line(s.backNo) : '');
 }
 function saveHtml(s, st, offAt) {
   // Without lines left out there is no press to hide a text: then none is open.
   const key = saveKey(s), t = s.leftOut && s.why !== 'plan' ? st.texts.get(key) : null, words = t ? textWords(t) : '';
-  const title = s.title || (s.why === 'plan' ? W.aPlan : s.why === 'project-gone' || s.files.some((f) => /[/\\]state[/\\]/.test(f)) ? W.note : W.save);
+  const title = s.title || (s.why === 'plan' ? W.aPlan : s.why === 'project-gone' || s.files.some((f) => /[/\\]state[/\\]/.test(f)) ? W.note(ownNote(s)) : W.save);
   const acts = (s.undo ? press(st, W.undo, 'undo', key, 'secondary', 'undo') : '') + (s.back ? press(st, W.back, 'back', key) : '');
   const at = atWords(s.at, st.now), head = acts ? `<b>${esc(title)}</b>` : `<div class="lk-top"><b>${esc(title)}</b><time class="lk-at">${esc(at)}</time></div>`;
-  const sub = acts ? `${s.app} · ${at}` : isNote(s) ? `${s.app} · ${W.noteLow}` : s.app;
+  const sub = acts ? `${s.app} · ${at}` : isNote(s) ? `${s.app} · ${W.noteLow(ownNote(s))}` : s.app;
   // Nothing to show for a plan: the whole of it always stands above, or in the brief.
   const kept = s.leftOut && s.why !== 'plan' ? link(t ? W.hide : s.state === 'made' ? W.lines(s.leftOut) : W.text, 'text', key) : '';
   return `<li class="lk-save" tabindex="-1" data-save="${esc(key)}">${monoTile(monogram(null, s.app))}<div class="lk-what">${head}<p class="lk-line">${esc(sub)}</p>${becameHtml(s, st, !acts)}${(s.beside || []).map((name) => line(W.beside(name))).join('')}${kept}`

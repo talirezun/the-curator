@@ -30,6 +30,14 @@ import {
 import { connectedClaudeRows, saveNamesFrom } from '../brain/save-names.js';
 import { keptAnswer } from '../brain/git-limit.js';
 import { asksMark, liveMarks } from '../brain/live-marks.js';
+import { fmtAge } from '../public/next/shared/format.js';
+import { readWorkersFile } from '../brain/workers-file.js';
+import { loadLaneView } from '../brain/lane-read.js';
+import { readThisComputerRoom } from '../brain/room.js';
+import {
+  pruneWorkers, workerState, countWorkers, mergePlans, ageRoom, cleanWorkerLink, workerLinkHost, parseIsoMs,
+  AT_FUTURE_MAX_MS, OPEN_HOME_TTL_MS,
+} from '../brain/workers.js';
 
 export const presenceRouter = Router();
 const router = Router();
@@ -43,7 +51,7 @@ const seenAnswer = keptAnswer(PRESENCE_TTL_MS);
 export function invalidatePresence() { for (const a of [presenceAnswer, machinesAnswer, seenAnswer]) a.forget(); }
 /** TEST-ONLY: plant a cached presence answer / ask whether one is held. */
 export function __setPresenceCacheForTest(value) { presenceAnswer.put(value); }
-export function __presenceCacheHeld() { return !!presenceAnswer.peek(); }
+export function __presenceCacheHeld(now) { return !!presenceAnswer.peek(now); }
 
 async function syncFacts() {
   const sync = await import('../brain/sync.js');
@@ -83,30 +91,76 @@ async function hereFacts() {
   return { own, installIds, machineIds };
 }
 
-/** Every save of every project (≤ 200 projects × the scope index), grouped. */
-async function allSaves() {
+const isCloudPairMachine = (machine) => isCloudMachine(machine) || (typeof machine === 'string' && machine.toLowerCase().startsWith('cloud-'));
+const HANDOFF_FUTURE_MAX_MS = 60 * 1000;
+
+/** Newest handoff timestamp (ms) of a listWorkingScopes pair, ignoring clock-ahead saves (> now + 60 s). PURE. */
+export function lastHandoffAtOf(pair, now = Date.now()) {
+  if (!pair || typeof pair !== 'object') return null;
+  const maxAt = now + HANDOFF_FUTURE_MAX_MS;
+  const times = Array.isArray(pair.saveTimes) ? pair.saveTimes : [];
+  let lastHandoffAt = null;
+  for (const t of times) {
+    if (Number.isFinite(t) && t <= maxAt && (lastHandoffAt === null || t > lastHandoffAt)) lastHandoffAt = t;
+  }
+  if (lastHandoffAt === null && typeof pair.writtenAt === 'string') {
+    const t = Date.parse(pair.writtenAt);
+    if (Number.isFinite(t) && t <= maxAt) lastHandoffAt = t;
+  }
+  return lastHandoffAt;
+}
+
+/** Every save of every project (≤ 200 projects × the scope index), plus the
+ *  writable non-cloud (domain, project, scope, machine) pairs with a handoff so
+ *  presence reads workers.json inside the same walk (W5, no second walk). */
+async function allSavesAndPairs(now = Date.now()) {
   const ws = await import('../brain/working-state.js');
+  const { isDomainReadonly } = await import('../brain/files.js');
   let projects = [];
   try { const r = await ws.listAllProjects(); projects = (r && r.projects) || r || []; } catch { projects = []; }
   if (!Array.isArray(projects)) projects = [];
-  const out = [];
+  const saves = [];
+  const pairs = [];
+  const seenPairs = new Set();
+  const readonlyByDomain = new Map();
+  const isReadonlyDomain = async (domain) => {
+    if (typeof domain !== 'string' || !domain) return true;
+    if (domain.toLowerCase().startsWith('shared-')) return true;
+    if (readonlyByDomain.has(domain)) return readonlyByDomain.get(domain);
+    let ro = false;
+    try { ro = await isDomainReadonly(domain); } catch { ro = false; }
+    readonlyByDomain.set(domain, ro);
+    return ro;
+  };
   const { normaliseHarness } = await import('../brain/harness-names.js');
   for (const p of projects.slice(0, 200)) {
     let idx;
     try { idx = await ws.listWorkingScopes(p.domain, { project: p.project, withSaveTimes: true }); } catch { continue; }
+    const skipWorkers = await isReadonlyDomain(p.domain);
     for (const pair of (idx && idx.ok && idx.scopes) || []) {
       const times = Array.isArray(pair.saveTimes) ? pair.saveTimes : [];
       const hs = Array.isArray(pair.saveHarnesses) ? pair.saveHarnesses : [];
+      const lastHandoffAt = lastHandoffAtOf(pair, now);
+      if (!skipWorkers && pair && typeof pair.scope === 'string' && pair.scope
+          && typeof pair.machine === 'string' && pair.machine && !isCloudPairMachine(pair.machine)) {
+        const key = `${p.domain}\0${p.project}\0${pair.scope}\0${pair.machine}`;
+        if (!seenPairs.has(key)) {
+          seenPairs.add(key);
+          pairs.push({ domain: p.domain, project: p.project, scope: pair.scope, machine: pair.machine, lastHandoffAt });
+        }
+      }
       for (let i = 0; i < times.length; i++) {
         let h = null;
         try { const n = normaliseHarness(hs[i] ?? pair.harness ?? ''); h = n && n.id ? n.id : null; } catch { h = null; }
         if (!h || !Number.isFinite(times[i])) continue;
-        out.push({ at: times[i], harnessId: h, label: hs[i] || pair.harness || h, domain: p.domain, project: p.project, machine: pair.machine, scope: pair.scope });
+        saves.push({ at: times[i], harnessId: h, label: hs[i] || pair.harness || h, domain: p.domain, project: p.project, machine: pair.machine, scope: pair.scope });
       }
     }
   }
-  return out;
+  return { saves, pairs };
 }
+
+async function allSaves() { return (await allSavesAndPairs()).saves; }
 
 function groupsFor({ files, here, trailers, machinesSeen, hereName }) {
   const groups = groupComputers2({
@@ -333,7 +387,265 @@ async function openHere() {
 
 const newestOf = (list, ...more) => [...list, ...more].filter((x) => typeof x === 'string' && Number.isFinite(Date.parse(x))).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
 
-export async function presencePayload(now = Date.now()) {
+// Side-car map from cached base presence payload → raw workers/plans/otherRooms
+// read during that 60 s pass. WeakMap keeps base payloads clean and byte-identical
+// when no workers.json exists, while allowing send-time ageing and live room.
+const workersRawByPayload = new WeakMap();
+
+const WORKER_STATE_ORDER = {
+  works: 0,
+  started: 1,
+  'last-heard': 2,
+  'no-news': 3,
+  finished: 4,
+  failed: 5,
+  stopped: 6,
+  'task-merged': 7,
+  'not-known': 8,
+};
+
+/**
+ * One attempt to read `workers.json` per scope that has a handoff, using the
+ * pairs already discovered by `allSavesAndPairs()` (no second walk). Returns
+ * null when no valid `workers.json` exists anywhere.
+ */
+async function readWorkersForPairs({ pairs, comp, orchFacts, hereMachines, labelOf, now = Date.now() }) {
+  const localPairs = pairs.filter((pair) => pair && !isCloudPairMachine(pair.machine));
+  if (!localPairs.length) return null;
+  let laneView = null;
+  try { laneView = await loadLaneView(); } catch { laneView = null; }
+  const ownMachine = comp._here && comp._here.machineIds && comp._here.machineIds[0] ? comp._here.machineIds[0] : null;
+
+  const orchByKey = new Map();
+  for (const p of (orchFacts && Array.isArray(orchFacts.projects) ? orchFacts.projects : [])) {
+    if (p && p.domain && p.project) orchByKey.set(`${p.domain}\0${p.project}`, p);
+  }
+
+  const computerForMachine = (machine) => {
+    if (hereMachines.has(machine)) {
+      return { key: comp.thisComputer.key, name: comp.thisComputer.name, here: true, cloud: false };
+    }
+    const inst = installIdOfMachine(machine);
+    const g = (comp._groups || []).find((x) => !x.here && ((x.machineIds || []).includes(machine) || (inst && (x.installIds || []).includes(inst))));
+    if (!g) return { key: null, name: UNNAMED_COMPUTER, here: false, cloud: isCloudMachine(machine) };
+    const n = (comp._names && comp._names.get(g.key)) || { name: UNNAMED_COMPUTER };
+    return { key: g.key, name: n.name || UNNAMED_COMPUTER, here: false, cloud: !!g.cloud };
+  };
+
+  let foundAny = false;
+  const entries = [];
+  const plans = [];
+  const otherRoomsByKey = new Map();
+
+  const results = await Promise.all(localPairs.map(async (pair) => {
+    try {
+      const res = await readWorkersFile(pair.domain, {
+        project: pair.project,
+        scope: pair.scope,
+        machine: pair.machine,
+        view: laneView,
+        ...(ownMachine ? { own: ownMachine } : {}),
+      });
+      return { pair, res };
+    } catch {
+      return { pair, res: null };
+    }
+  }));
+
+  for (const { pair, res } of results) {
+    if (!res || !res.ok || !res.present || !res.file) continue;
+    foundAny = true;
+    const cInfo = computerForMachine(pair.machine);
+    const leadAgent = `${pair.scope}/${pair.machine}`;
+    const orchProj = orchByKey.get(`${pair.domain}\0${pair.project}`) || null;
+
+    for (const w of res.file.workers || []) {
+      const evidence = {};
+      let taskTitle = null;
+      if (w.task && orchProj) {
+        const taskObj = orchProj.board && Array.isArray(orchProj.board.tasks)
+          ? orchProj.board.tasks.find((t) => t && t.id === w.task)
+          : null;
+        if (taskObj) {
+          evidence.taskState = taskObj.state;
+          const since = taskObj.since ?? (orchProj.orch && orchProj.orch.spec ? orchProj.orch.spec.saved : null);
+          if (since !== null && since !== undefined) evidence.taskStateAt = since;
+          if (typeof taskObj.title === 'string') {
+            const oneLine = taskObj.title.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+            if (oneLine) taskTitle = oneLine.slice(0, 120);
+          }
+        }
+        if (Array.isArray(orchProj.reports)) {
+          let newestOtherMs = -Infinity;
+          for (const r of orchProj.reports) {
+            if (!r || r.agent === leadAgent) continue;
+            const mentions = (Array.isArray(r.tasks) && r.tasks.some((k) => k && k.id === w.task))
+              || (Array.isArray(r.reviews) && r.reviews.some((k) => k && k.id === w.task));
+            if (!mentions) continue;
+            const ms = typeof r.at === 'number' ? r.at : parseIsoMs(r.at);
+            if (ms !== null && Number.isFinite(ms) && ms > newestOtherMs) newestOtherMs = ms;
+          }
+          if (Number.isFinite(newestOtherMs)) evidence.otherReportAt = newestOtherMs;
+        }
+      }
+      entries.push({
+        raw: w,
+        domain: pair.domain,
+        project: pair.project,
+        lead: {
+          scope: pair.scope,
+          machine: pair.machine,
+          computerKey: cInfo.key,
+          computerName: cInfo.name,
+          here: cInfo.here,
+        },
+        leadLastHandoffAt: Number.isFinite(pair.lastHandoffAt) ? pair.lastHandoffAt : null,
+        harnessLabel: w.harness ? labelOf(w.harness) : 'an agent',
+        taskTitle,
+        evidence,
+      });
+    }
+
+    for (const p of res.file.plans || []) {
+      plans.push(p);
+    }
+
+    if (res.file.room && !cInfo.here && !cInfo.cloud && cInfo.key) {
+      const atMs = parseIsoMs(res.file.room.at);
+      if (atMs !== null && atMs <= now + AT_FUTURE_MAX_MS) {
+        const prev = otherRoomsByKey.get(cInfo.key);
+        const isFuture = atMs > now;
+        const prevValid = prev && prev.atMs <= now;
+        if (!prev || (!isFuture && (!prevValid || atMs > prev.atMs)) || (isFuture && !prevValid && atMs < prev.atMs)) {
+          otherRoomsByKey.set(cInfo.key, { key: cInfo.key, name: cInfo.name, snapshot: res.file.room, atMs });
+        }
+      }
+    }
+  }
+
+  if (!foundAny) return null;
+  return {
+    entries,
+    plans,
+    otherRooms: [...otherRoomsByKey.values()].map(({ key, name, snapshot }) => ({ key, name, snapshot })),
+    labelOf,
+  };
+}
+
+// A leader's handoff more than 60 s after a worker's end was told clears failed-helper display on Home
+// (the same call that reports the failure may also save the handoff: that one does not clear it).
+const HANDOFF_GRACE_MS = 60 * 1000;
+
+/**
+ * Compute send-time worker states/ages, merged plans, and live room (this
+ * computer read outside the 60 s store; other computers aged at `now`).
+ * Returns `base` untouched when no `workers.json` exists (byte-identical).
+ */
+function finalizePresence(base, now = Date.now(), { includeLinks = true } = {}) {
+  if (!base || typeof base !== 'object') return base;
+  const raw = workersRawByPayload.get(base);
+  if (!raw) return base;
+
+  const liveWorkers = new Set(pruneWorkers(raw.entries.map((e) => e.raw), now, { mode: 'home' }));
+  for (const entry of raw.entries) {
+    if (liveWorkers.has(entry.raw) || entry.raw.ended) continue;
+    const otherMs = entry.evidence && entry.evidence.otherReportAt !== undefined
+      ? (typeof entry.evidence.otherReportAt === 'number' ? entry.evidence.otherReportAt : parseIsoMs(entry.evidence.otherReportAt))
+      : null;
+    const startedMs = parseIsoMs(entry.raw.started);
+    if (otherMs !== null && Number.isFinite(otherMs) && startedMs !== null
+        && otherMs > startedMs && otherMs <= now && now - otherMs <= OPEN_HOME_TTL_MS) {
+      liveWorkers.add(entry.raw);
+    }
+  }
+  const items = [];
+  const countInputs = [];
+  for (const entry of raw.entries) {
+    if (!liveWorkers.has(entry.raw)) continue;
+    const w = entry.raw;
+    const st = workerState(w, now, entry.evidence);
+    const where = typeof w.where === 'string' && w.where ? w.where : null;
+    const place = where === 'cloud'
+      ? 'cloud'
+      : where === 'here'
+        ? entry.lead.computerName
+        : where;
+    const link = includeLinks && w.link ? cleanWorkerLink(w.link) : null;
+    const linkHost = link ? workerLinkHost(link) : null;
+    const endedMs = w.ended && w.ended.at ? parseIsoMs(w.ended.at) : null;
+    // An end told late counts from when it was told: the leader knew of it no earlier.
+    const toldMs = endedMs === null ? null : Math.max(endedMs, parseIsoMs(w.ended.reported) ?? endedMs);
+    const handedOff = toldMs !== null && Number.isFinite(entry.leadLastHandoffAt) && entry.leadLastHandoffAt - toldMs > HANDOFF_GRACE_MS;
+    items.push({
+      id: w.id,
+      domain: entry.domain,
+      project: entry.project,
+      lead: entry.lead,
+      harness: w.harness || null,
+      harnessLabel: entry.harnessLabel,
+      model: w.model || null,
+      where,
+      place: st.placeUnknown ? null : place,
+      placeUnknown: st.placeUnknown === true,
+      task: w.task || null,
+      ...(entry.taskTitle ? { taskTitle: entry.taskTitle } : {}),
+      ...(link && linkHost ? { link, linkHost } : {}),
+      state: st.state,
+      started: w.started,
+      heard: w.heard,
+      ended: w.ended ? { at: w.ended.at, how: w.ended.how } : null,
+      at: st.at || null,
+      age: st.at ? fmtAge(st.at, now) : null,
+      grey: st.grey === true,
+      out: st.out === true,
+      movement: st.movement,
+      ...(st.reason ? { reason: st.reason } : {}),
+      ...(st.taskState ? { taskState: st.taskState } : {}),
+      ...(handedOff ? { handedOff: true } : {}),
+    });
+    countInputs.push({ status: st, where: where === 'cloud' ? 'cloud' : (place || undefined) });
+  }
+  items.sort((a, b) => {
+    const ra = WORKER_STATE_ORDER[a.state] ?? 9;
+    const rb = WORKER_STATE_ORDER[b.state] ?? 9;
+    if (ra !== rb) return ra - rb;
+    return (Date.parse(b.at || b.started || 0) || 0) - (Date.parse(a.at || a.started || 0) || 0);
+  });
+  const counts = countWorkers(countInputs);
+
+  const plans = mergePlans(raw.plans, now).map((p) => ({
+    ...p,
+    harnessLabel: raw.labelOf(p.harness),
+  }));
+
+  const hereRoom = {
+    key: base.thisComputer ? base.thisComputer.key : null,
+    name: base.thisComputer ? base.thisComputer.name : null,
+    ...readThisComputerRoom({ nowMs: now }),
+  };
+  const otherRooms = raw.otherRooms.map((o) => ({
+    key: o.key,
+    name: o.name,
+    ...ageRoom(o.snapshot, now),
+  }));
+
+  return {
+    ...base,
+    now: new Date(now).toISOString(),
+    workers: {
+      items,
+      counts,
+      emptyLabel: 'No worker reported',
+    },
+    plans,
+    room: {
+      here: hereRoom,
+      others: otherRooms,
+    },
+  };
+}
+
+async function readPresenceBase(now = Date.now()) {
   let records = [];
   try {
     const { readUsageLinesUnion } = await import('../brain/mcp-usage.js');
@@ -341,7 +653,7 @@ export async function presencePayload(now = Date.now()) {
     records = (u && u.records) || [];
   } catch { records = []; }
   const sessions = sessionsFromUsage(records);
-  const saves = await allSaves();
+  const { saves, pairs } = await allSavesAndPairs(now);
   const machinesSeen = [...new Set(saves.map((s) => s.machine))];
   const comp = await computersPayload({ machinesSeen });
   const here = comp._here;
@@ -531,7 +843,8 @@ export async function presencePayload(now = Date.now()) {
     const sv = e.domain ? null : saves.find((x) => String(x.project).toLowerCase() === e.project.toLowerCase());
     return { domain: e.domain || (sv ? sv.domain : null), project: e.project, inUseNow: e.inUseNow, lastUsedAt: e.lastUsedAt, harnesses: e.harnesses };
   }).sort((a, b) => Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt));
-  return {
+  const workersRaw = await readWorkersForPairs({ pairs, comp, orchFacts, hereMachines, labelOf, now });
+  const base = {
     ok: true,
     now: new Date(now).toISOString(),
     projects,
@@ -542,7 +855,11 @@ export async function presencePayload(now = Date.now()) {
     activity: { from: new Date(from).toISOString(), bucketMs: HOUR, here: [...strips].map(([id, buckets]) => ({ id, buckets })), others: othersStrip },
     logCovers: { from: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null, full14d: Number.isFinite(oldest) && now - oldest >= USED_WINDOW_MS },
     // v4.18.0 (§6): what moved in the last 2 minutes (Home's one authored motion).
-    events: orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id })).concat(backedUpEvent(comp.thisComputer && comp.thisComputer.lastBackupAt, now)),
+    events: keepMoved(
+      orchFacts.events.map(({ kind, at, from, to, id }) => ({ kind, at, from, to, id }))
+        .concat(backedUpEvent(comp.thisComputer && comp.thisComputer.lastBackupAt, now)),
+      now,
+    ),
     // v4.21.0: the cloud connector, from this computer's own record (brain/cloud-connector-state.js).
     cloud: await cloudState(),
     // v4.19.0 (F3, F4): the fast lane as shared/arrivals.js takes it, so "kept in step" and the
@@ -552,17 +869,52 @@ export async function presencePayload(now = Date.now()) {
     // v4.19.0: Home's node per way to travel; absent without a Team project.
     ...(teams.length ? { teams } : {}),
   };
+  if (workersRaw) workersRawByPayload.set(base, workersRaw);
+  return base;
+}
+
+export async function presencePayload(now = Date.now()) {
+  return finalizePresence(await readPresenceBase(now), now);
 }
 
 /** v4.21.0: a backup that ran in the last 2 minutes is ONE real event (Home's map plays it once). PURE. */
 export const BACKED_UP_WINDOW_MS = 2 * 60 * 1000;
+const MOVED_MAX = 50;
+/** What moved in the last two minutes. Every reader gets all of it: a page plays each event once itself (its key). */
+const moved = new Map();   // key → event
+let movedDir = null;       // drop held events when the knowledge folder switches
+function syncMovedDir() {
+  const dir = getDomainsDir();
+  if (dir !== movedDir) { moved.clear(); movedDir = dir; }
+}
+export function keepMoved(list, now = Date.now()) {
+  syncMovedDir();
+  for (const e of Array.isArray(list) ? list : []) {
+    if (!e || typeof e.kind !== 'string' || typeof e.at !== 'string' || !Number.isFinite(Date.parse(e.at))) continue;
+    const ev = { kind: e.kind, at: e.at, from: e.from ?? null, to: e.to ?? null, id: e.id ?? null };
+    moved.set([ev.kind, ev.at, ev.id, ev.from, ev.to].join('|'), ev);
+  }
+  return movedNow(now);
+}
+export function movedNow(now = Date.now()) {
+  syncMovedDir();
+  const live = [];
+  for (const [k, ev] of moved) {
+    const t = Date.parse(ev.at);
+    if (!Number.isFinite(t) || now - t > BACKED_UP_WINDOW_MS) { moved.delete(k); continue; }
+    live.push([k, ev, t]);
+  }
+  live.sort((a, b) => b[2] - a[2]);
+  for (const [k] of live.slice(MOVED_MAX)) moved.delete(k);
+  return live.slice(0, MOVED_MAX).map(([, ev]) => ({ ...ev }));
+}
 export function backedUpEvent(lastBackupAt, now = Date.now()) {
   const t = Date.parse(lastBackupAt || '');
   if (!Number.isFinite(t) || now - t > BACKED_UP_WINDOW_MS || t - now > 60 * 1000) return [];
   return [{ kind: 'backed-up', at: new Date(t).toISOString(), from: null, to: null, id: null }];
 }
 async function cloudState() {
-  try { const c = await cloudConnectorState(); return c && c.setUp === true ? c : { setUp: false }; } catch { return { setUp: false }; }
+  try { return await cloudConnectorState(); } catch { return { setUp: false }; }
 }
 
 let presenceAsks = '';   // the usage log's mark the kept answer was read at
@@ -578,7 +930,11 @@ function forgetIfAsked(now = Date.now()) {
   presenceAsks = m; presenceWho = who; presenceAnswer.forget();
 }
 /** The presence answer, kept for 60 s: Home's route and the widget (brain/glance.js) read the same one. */
-export function presenceKept(now = Date.now()) { forgetIfAsked(now); return presenceAnswer.get(() => presencePayload(now), now); }
+export async function presenceKept(now = Date.now()) {
+  forgetIfAsked(now);
+  const base = await presenceAnswer.get(() => readPresenceBase(now), now);
+  return finalizePresence(base, now);
+}
 
 // v4.24.0: did anything change since the last look? Stats and counters only (live-marks.js), every 5 s from a picture on screen.
 presenceRouter.get('/marks', (req, res) => { res.json({ ok: true, ...liveMarks() }); });
@@ -586,12 +942,11 @@ presenceRouter.get('/marks', (req, res) => { res.json({ ok: true, ...liveMarks()
 presenceRouter.get('/', async (req, res) => {
   try {
     const now = Date.now();
-    // v4.18.0: an event fires ONCE — a cached answer is served without the
-    // events it already carried (never replayed).
+    // Events stay for two minutes so a cached read by another route (glance, all-projects) does not swallow them; each page plays an event once by its key.
     forgetIfAsked(now);
     const had = presenceAnswer.peek(now);
-    if (had) return res.json({ ...had, events: [] });
-    res.json(await presenceKept(now));
+    const base = had || await presenceAnswer.get(() => readPresenceBase(now), now);
+    res.json({ ...finalizePresence(base, now), events: movedNow(now) });
   } catch (err) {
     console.error('[presence]', err && err.message);
     res.status(500).json({ ok: false, code: 'presence-failed', error: 'The Curator could not read who is working where.' });

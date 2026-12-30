@@ -602,8 +602,8 @@ section('§7d a person’s second computer: Backup brings the Team project, the 
     ok(item && item.level === 'amber' && item.detail === needs && homeRows.length === 1 && homeRows[0].setup === true, role + ': ★ Setup counts it as one thing left, and Home shows it once', [item, lv.amber.map((r) => [r.title, r.detail])]);
     const resp = await say(c, 'GET', `/api/memory/${d}/${PJ}/tasks`); const pm = PT.teamModel(resp, { domain: d, project: PJ });
     ok(pm.needs.filter((n) => n.reason === needs && /"flow":"team"/.test(n.fix.attrs['data-setup-door'])).length === 1 && !pm.needs.some((n) => n.reason === WD.TEAM_PAGE.stopped), role + ': ★ the project page says it too, with the same door', pm.needs);
-    if (process.env.U1_DUMP && first === ana) { const HP = await import('../src/public/next/views/home/page.js'); const TP = await import('../src/public/next/views/projects/tasks.js');
-      writeFileSync(path.join(process.env.U1_DUMP, 'home-second.html'), HP.levelsHtml(lv, null)); writeFileSync(path.join(process.env.U1_DUMP, 'project-second.html'), TP.tasksPanel(TP.tasksModel(resp, { domain: d, project: PJ }), {})); }
+    if (process.env.U1_DUMP && first === ana) { const HN = await import('../src/public/next/views/home/needs-near.js'); const TP = await import('../src/public/next/views/projects/tasks.js');
+      writeFileSync(path.join(process.env.U1_DUMP, 'home-second.html'), HN.needsNearHtml({ levels: lv }, {}, { simple: true })); writeFileSync(path.join(process.env.U1_DUMP, 'project-second.html'), TP.tasksPanel(TP.tasksModel(resp, { domain: d, project: PJ }), {})); }
     // Setup: the card, then the one step.
     await be(c); await page(d, PJ); look('second-card');
     ok(body().includes(needs) && /Add the GitHub token…/.test(body()) && !el('su-li-team-' + d + '-' + PJ) && !/agent instructions/.test(body()), role + ': the project’s card in Setup', body());

@@ -408,11 +408,12 @@ mcp/              — My Curator: local read+write MCP server bridging the wiki 
   util.js         — shared helpers: isValidDomain, isValidSlug, normaliseSlug, resolveNodeSlug
   tools/
     index.js      — tool registration hub (the `tools` array is the authoritative
-                    tool list) + response-size guard (MAX_RESPONSE_BYTES = 400 KB,
+                    tool list: 27 tools in v4.26.0) + response-size guard (MAX_RESPONSE_BYTES = 400 KB,
                     ~100 k tokens, with progressive trim)
+    catalogue.js  — pure data list of the 27 tools (name, capability group, mutates, short purpose)
     domains.js, index-tool.js (get_index: views, paging, slugs — v3.83.0), search.js, nodes.js, connected.js, summary.js,
     cross.js, overview.js, tags.js, backlinks.js, raw-source.js   — read tools
-    compile.js, health.js, dismissed.js, working-state.js         — write tools
+    compile.js, health.js, dismissed.js, working-state.js, start.js (propose_start, get_start — v4.26.0) — write-block tools
 desktop/          — the Electron shell (macOS .dmg and, since 2026-11-20, the Windows NSIS .exe). Own
                     package.json (Electron + electron-builder, devDependencies only). See desktop/README.md
   main.js         — main process: imports src/server.js in-process, one window, menu, tray, updater hooks
@@ -590,6 +591,7 @@ scripts/check-built-app.mjs     : the BUILT Mac or Windows app against the repos
 cloud/dist/worker.mjs           : the built server, committed; scripts/build-cloud.mjs builds it (`--check` fails when stale)
 src/brain/github-access-seen.js : what GitHub last said about each saved token, kept on this computer (`github-access-seen.json`); no token in it, no network
 src/public/next/shared/github-step.js : the three steps that make and enter a GitHub token, the address of GitHub's form, and the check in words (v4.20.0)
+src/brain/remote-instructions.js: asks a project's own remote, by content, whether it holds the agent instructions of this folder (v4.26.0); reached only from GET …/connect/sent while Setup is open; in the app's own bare copy (`<user data>/remote-check/`), no program of a repository runs, nothing asks to sign in
 src/brain/pull-check.js         : asks GitHub, read-only, whether the pull requests of tasks in review were merged (v4.20.0); reached only from POST …/tasks/github
 src/brain/pull-seen.js          : that answer as kept in `<user data>/pull-requests-seen.json`, and the one place it meets the board (`withPulls`); no network
 src/brain/team-choices.js       : this computer's own choices about Team projects, kept in `<user data>/setup-team-choices.json` (`left`: "Leave it as it is"; `apart`: "Not on this computer", a project whose GitHub token this computer will not have)
@@ -689,5 +691,37 @@ desktop/signing/ : signing, ready and off (plan, signed config, build, dry run; 
 scripts/check-signing.mjs, free-port.sh, model-test-round.mjs, model-round/{guard,world}.mjs
 scripts/test-{home-who,home-map,project-pictures,agent-rows,old-save-names,all-projects,live-marks,continue,first-ten,agent-proof,orchestrate-start,agent-place,short-list,cloud-token,edges-v4240,desktop-signing,model-choice,model-chooser,model-round,no-raw-hex}.js
 scripts/e2e-{all-projects,home-pictures,real-shape}.mjs, test-helpers/{squeezed,yaml-mini}.*
+```
+
+## v4.26.0 additions — start lists, workers, compact Home, live flow, one delete card, put-away
+
+```
+mcp/tools/start.js               : propose_start (write) and get_start (read); cannot import start-run, start-undo or routes/start
+src/brain/start-list.js          : closed schema validation and local store (<user data>/.start/lists/) for start lists
+src/brain/start-check.js         : read-only checks and basis hashing for a start list
+src/brain/start-page.js          : page payload for a start list and cross-computer seen tracking (.start/seen.json)
+src/brain/start-run.js           : executes start-list steps from the ticket's snapshot; Finish resumes unproven steps
+src/brain/start-runs.js          : local run notes (<user data>/.start/runs/) and unfinishedStartPaths() gate
+src/brain/start-undo.js          : 30-day Undo of a start run (sets started off, undoes installer runs, trashes untouched targets)
+src/brain/start-record.js        : pure read and symmetric merge of project.json's started key
+src/brain/workers.js             : pure rules for workers.json (cleaning, caps, 5-min gate, TTLs, ageing, worker states)
+src/brain/workers-file.js        : read/write <scope>/<machine>/workers.json with cross-process lock under .workers-locks/
+src/brain/room.js                : samples this computer's CPU load and free memory (room snapshot)
+src/brain/last-failure.js        : persists the last backup failure across restarts (<user data>/last-backup-failed.json, 0600)
+src/brain/delete-facts.js        : otherComputersFollow() — whether another computer backs up to the same knowledge repo
+src/routes/start.js              : /api/start/* (list overview, page, ticket, press, put-away, parent, seen)
+src/routes/press-gate.js         : one-use in-memory press tickets (ownPage, issueTicket, takeTicket, isTicketRequest)
+src/public/next/shared/live-flow.js : browser half of shared/live-steps.js (layLines, elbowPath, curvePath, journey, glow, slideIn)
+src/public/next/shared/delete-card.{js,css} : one delete card for everything moved to the Trash, plus Undo line
+src/public/next/shared/put-away.js : "OK" and "Not now" for every warning, shared page state and one listener
+src/public/next/views/start/     : model.js, page.js, wire.js, client.js, start.css — the page of one start list
+src/public/next/views/home/needs-near.js : compact Needs you card and in-place fold (Pro and Simple)
+src/public/next/views/home/backup-state.js : pure Backup state model shared by Pro's "Your backup" card and Needs you / foot
+src/public/next/views/home/pull-asker.js : on-view GitHub merge-PR checker for Pro's Home (cap 5, least-recently-asked)
+src/public/next/views/home/work/day-line.js : one-line day track (up to 7 stops) and "you stopped here" bookmark
+src/public/next/views/home/pictures/plans.js : "Left of each plan" strip (5 h / week figures, Most room now)
+src/public/next/views/home/pictures/who-flow.js : lines, pointing and real-event motion for "Who is working where"
+src/public/next/views/projects/all/facts.js : All projects agent/worker facts derived through Home's whoModel / plansModel
+src/public/next/views/projects/ideas.js, ideas-wire.js : phone ideas on a project page (Give it, Delete via delete-card)
 ```
 

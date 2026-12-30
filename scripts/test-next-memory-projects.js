@@ -524,6 +524,7 @@ const EXPECTED = [
   ['get', '/:domain/projects'],
   ['post', '/:domain/projects'],
   ['patch', '/:domain/projects/:project'],
+  ['get', '/:domain/projects/:project/delete-preview'],
   ['delete', '/:domain/projects/:project'],
   // v3.75.0 — ONE WORK-STREAM: the delete preview (read-only) and the
   // delete (typed `{confirm}`, moved to the trash). FIVE and FOUR segments
@@ -531,6 +532,7 @@ const EXPECTED = [
   // the three-segment project routes above or the foundations rows below.
   ['get', '/:domain/:project/scopes/:scope/delete-preview'],
   ['delete', '/:domain/:project/scopes/:scope'],
+  ['delete', '/:domain/:project/ideas/:scope'],   // v4.26.0: an idea from the phone, to the Trash
   // v3.65.0. WHICH WIKIS A PROJECT'S KNOWLEDGE LIVES IN — curator metadata
   // about the project (`state/[<project>/]project.json`), so the app is its
   // one writer and no tier-2/3 rule is touched. FOUR SEGMENTS, and here the
@@ -553,6 +555,7 @@ const EXPECTED = [
   ['get', '/:domain/:project/plan'],   // v4.21.1 (P9): the plan's whole text, to read; writes nothing
   ['post', '/:domain/:project/tasks/github'],   // v4.20.0 (F58): GitHub is asked about the waiting pull requests, when a person looks
   ['post', '/:domain/:project/not-used'],   // v4.24.1: an agent harness this project does not use
+  ['post', '/:domain/:project/orchestration/ticket'],   // v4.26.0: what the press will do, and its ticket; writes nothing
   ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],
@@ -820,13 +823,13 @@ routerMod.__setWorkingStateStoreForTest(null);
   ok('...and the project is still on disk', existsSync(join(st, 'lumina-ai')));
 
   const gone = await call('delete', '/:domain/projects/:project',
-    { params: { domain: 'alpha', project: 'lumina-ai' }, body: { confirm: 'lumina-ai' } });
+    { params: { domain: 'alpha', project: 'lumina-ai' }, body: { confirm: 'lumina-ai', basis: (await call('get', '/:domain/projects/:project/delete-preview', { params: { domain: 'alpha', project: 'lumina-ai' } })).body.basis } });
   eq('a correctly-confirmed delete answers 200', gone.status, 200);
   ok('...and the directory is really gone', !existsSync(join(st, 'lumina-ai')));
   ok('...while the domain own project is untouched', existsSync(join(st, 'project.md')));
 
   const deleteDefault = await call('delete', '/:domain/projects/:project',
-    { params: { domain: 'alpha', project: 'alpha' }, body: { confirm: 'alpha' } });
+    { params: { domain: 'alpha', project: 'alpha' }, body: { confirm: 'alpha', basis: 'x' } });
   eq('the domain OWN project cannot be deleted either', deleteDefault.status, 400);
   eq('...with the store own named reason', deleteDefault.body.reason, 'default-project');
   ok('...and its state root survives', existsSync(join(st, 'project.md')));
@@ -1451,7 +1454,7 @@ section('S7 -- DELETE: the typed confirmation is enforced at the ROUTE');
 {
   const stub = install();
   const r = await call('delete', '/:domain/projects/:project',
-    { params: { domain: 'alpha', project: 'lumina' }, body: { confirm: 'lumina' } });
+    { params: { domain: 'alpha', project: 'lumina' }, body: { confirm: 'lumina', basis: 'seen' } });
   eq('a correctly-confirmed delete answers 200', r.status, 200);
   ok('...and the project is gone', !stub.__data.alpha.lumina);
   eq('...and the confirmation was passed to the store as well',
@@ -1490,7 +1493,7 @@ section('S7 -- DELETE: the typed confirmation is enforced at the ROUTE');
   const done = registerWrite('alpha', 'test-ingest');
   try {
     const r = await call('delete', '/:domain/projects/:project',
-      { params: { domain: 'alpha', project: 'lumina' }, body: { confirm: 'lumina' } });
+      { params: { domain: 'alpha', project: 'lumina' }, body: { confirm: 'lumina', basis: 'x' } });
     eq('a delete during an active write on that domain is a 409', r.status, 409);
     eq('...and never reached the store', stub.__calls.filter((c) => c.name === 'deleteProject').length, 0);
   } finally { done(); }

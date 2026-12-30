@@ -249,7 +249,7 @@ export function sessionsFromUsage(records) {
       newest(s.touches, domain, r.project, at);
       if (r.ok === true && domain && READ_TOOLS.includes(r.tool)) newest(s.proofs, domain, r.project, at);
     }
-    if (r.tool === SAVE_TOOL) s.saveAts.push(at);
+    if (r.tool === SAVE_TOOL && r.small !== true) s.saveAts.push(at);
   }
   return [...by.values()].filter((s) => s.calls > 0).map((s) => ({ ...s, projects: [...s.projects], touches: [...s.touches.values()], proofs: [...s.proofs.values()] }));
 }

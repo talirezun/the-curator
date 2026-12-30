@@ -243,7 +243,7 @@ These read tools have the same names, words and answers as on your computer, so 
 
 *(v4.25.0)* Once your server is set up, you can let **Claude** and **ChatGPT** save from your phone or the web. They can keep notes, plans, pages and new brains. A save waits on your own Cloudflare server until you press **Back up now** on your computer. If you do not switch saving on, nothing changes.
 
-A **note** here means a handoff: a short report of where a piece of work stands.
+A **note** here means a handoff: a short report of where a piece of work stands. In a project you started on the phone it is that project's work. In a project you have at home it is **an idea**: it stands on the project's page, and no agent gets it until you give it one ([An idea from your phone](#an-idea-from-your-phone-v4260)).
 
 #### 1. A first example
 
@@ -290,7 +290,7 @@ Ask in your own words, in Claude or ChatGPT on your phone or the web. For exampl
 - *"Start a new project called Wedding season, with this plan."* This makes a new brain and a project of the same name.
 - *"Add a page about the florist to Wedding season."* Pages go only into brains started from the phone or web.
 - *"Change the brief of Wedding season."* This also works only for a project started there.
-- *"Note where we stand on the website project."* A note can also go into a project you already have at home.
+- *"I have an idea for the website project: …"* An idea can also go into a project you already have at home.
 
 Your scheduled tasks can save too.
 
@@ -345,24 +345,44 @@ On **Home**, **Needs you** shows rows as saves move through. Several can stand t
 |---|---|---|
 | Saves wait on your server | *7 saves from Claude & ChatGPT wait*, *The automatic backup does not fetch them.* If a Backup row is already there, it adds *Back up now also fetches 7 saves from Claude & ChatGPT* instead | **Back up now** |
 | Another computer fetched some | *7 saves from Claude & ChatGPT wait*, *‹Computer› fetched some. They are not in your backup yet. Open it there and press Back up now.* | **Open Backup** |
-| Saves came home | *1 new brain and 9 pages from Claude & ChatGPT*, or *3 saves from Claude & ChatGPT* when only notes or a plan came | **Look** |
+| Saves came home | *1 new brain and 9 pages from your phone*, *2 new pages from your phone*, or *3 saves from your phone* when only handoffs or a plan came | **Look** |
+| An idea for a project you have came home | *An idea from your phone* (or *2 ideas from your phone*), then *‹project› · the newest idea's title* | **Open** |
 | A plan you have not read | *‹name› has a plan you have not read*, *Until then agents see it as unread.* | **Look** |
 | A plan you have read, and it can start | *Project ‹name› has a plan*, *3 tasks, for Claude and ChatGPT* | **Orchestrate it** |
 | A plan you have read, but it cannot start yet | *Project ‹name› has a plan*, *3 tasks. You can share them out once two agents have worked here, one of them on a computer.* | **Open project** |
 | Claude or ChatGPT in the cloud asks you something | *Project ‹name›*, the question in the agent's own words, and who asks (for example *Claude in the cloud asks you*) | **Review…** |
 
-**Look** clears the row about what came home. While that row is there, the unread plan has no second row, because Look shows both. The row about a plan you have not read stays until you press **I have read it**. A row about a plan you have read clears when you press its button.
+**Look** clears the row about what came home. While that row is there, the unread plan has no second row, because Look shows both. An idea's row stays after **Look** and **Open** until you copy its words (**Give it to my agent**) or **Delete** it; the idea itself stays on its project's page until you delete it. The row about a plan you have not read stays until you press **I have read it**. A row about a plan you have read clears when you press its button.
 
 **To answer a question:** tell the one who asked (Claude or ChatGPT) your answer, on your phone or on your computer. It writes the answer into its next note, and the question goes away after **Back up now**.
 
-In **Pro**, **Who is working where** shows **Claude & ChatGPT** beside your computers, with a cloud sign. It is never counted as a computer. On the project's page its notes show as *Claude · in the cloud* or *ChatGPT · in the cloud*.
+In **Pro**, **Who is working where** shows **Claude & ChatGPT** beside your computers, with a cloud sign. It is never counted as a computer. On the page of a project you started there its handoffs show as *Claude · in the cloud* or *ChatGPT · in the cloud*.
+
+#### An idea from your phone (v4.26.0)
+
+**An example.** You are on a walk. Your agent at home works on *holiday-flat*. You tell Claude on your phone: *"For holiday-flat: ask for a balcony with evening sun. It matters more than the distance to the water."* In the evening you press **Back up now**.
+
+1. **Home** says *An idea from your phone*, *holiday-flat · Ask for a balcony with evening sun*. Press **Open**.
+2. The project's page shows **The last handoff** as before: your agent's last work. Below it stands **An idea from your phone**, in a frame of its own: *Claude · today at 18:39 · no agent has seen it*. (The exact words of the time can differ.)
+3. Press **Give it to my agent**. The window **Continue** opens. **Something else…** is chosen and the words are already in the box. Change them if you like.
+4. Press **Copy for Claude** (or for another agent), then paste the words into a new conversation in the project's folder. Your agent has the idea now.
+
+**After Copy** the idea stays on the page, but quiet: *copied today at 18:52*, with **Give it again** and **Delete**. It asks for nothing more. The Curator cannot know whether you really pasted it, so it never removes it by itself. The time of copying is known on this computer only.
+
+**Delete** asks once. The idea goes to the Trash: **Undo** in the line afterwards, or **Settings › Trash**, brings it back. Your agents' work is never touched, also when it was saved under the same name.
+
+**Several ideas:** the newest first, two on the page, the rest behind **Show ‹N› more ideas**. Two ideas are always two, also when your phone gave them the same name and also when you keep only the latest handoff. The same words saved twice stand there once. Only where v4.25.0 already put a newer idea over an older one does the card say how many earlier ones there are; **All handoffs** has what was kept of them.
+
+**What agents see: nothing.** No agent gets an idea when it starts or continues, and it is not in your week or in the count of handoffs. Notes that already lay in your projects from v4.25.0 are ideas now too; no file was moved. One thing is different: a report on a task of a plan (*T-003 is done*) is work, not an idea, and your planning agent gets it as before. Claude on your phone does not see an idea either, once it came home.
+
+**Update all your computers.** A computer with an older version still shows the idea as the last handoff and gives it to agents.
 
 #### 6. Look, and its limited Undo
 
 Look is the page that answers *what did Claude and ChatGPT save while I was away?* Press **Look** on Home, **Look** on a project page, or **Look at what came in** on Backup. It opens on the right with the title **From Claude & ChatGPT** and a line such as *7 saves, the newest today 08:12*.
 
 - Saves are grouped by brain and project, newest first. A group says **new brain** or **a project you have**. After 8 saves of one group you see **Show ‹N› more**. Look holds at most 200 saves.
-- Each row shows the title, the app, the time, and what became of it. For example *5 pages: Table flowers · Price per table · and 3 more*, or *Its summary*, or *note*.
+- Each row shows the title, the app, the time, and what became of it. For example *5 pages: Table flowers · Price per table · and 3 more*, or *Its summary*, or *idea* (in a project you have), or *handoff* (in a brain you started there).
 - Other words you may see: *not kept: you keep only the latest handoff*, *waits: nothing was made of it yet*, *you deleted it*, *its project is gone*, *This text could not become a page*, and *nothing was made of it*.
 - **A brain that is not here** heads the saves of a brain you deleted. **A brain that is here twice** heads those of a brain that lies in your knowledge folder in two copies: The Curator does not guess which one you mean. Move one of the two out of the folder.
 - If the power went during a backup and you then changed a page it was making, your text is never lost. Look says on the line of that save: *You changed this page while a backup was cut off. Your text is kept beside it, as rose.md.kept-…* When you delete that file, the line goes too.

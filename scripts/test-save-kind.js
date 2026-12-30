@@ -130,6 +130,24 @@ eq('harness-only clip is CLIPPED',
   classifySaveNotes(['harness: truncated to 80 chars (was 95)']), 'clipped');
 eq('model-only clip is CLIPPED',
   classifySaveNotes(['model: truncated to 80 chars (was 95)']), 'clipped');
+eq('new-shape recheck omission note is CLIPPED',
+  classifySaveNotes(['recheck: omitted the command of 1 observation(s), longer than 600 characters: “suite green” (712 characters). A cut command cannot be run, so it was left out whole — send a shorter command on your next save']),
+  'clipped');
+eq('old-shape journal recheck truncation note is CLIPPED',
+  classifySaveNotes(['observations: truncated the recheck of 1 observation(s) to 200 chars']),
+  'clipped');
+eq('old-shape recheck note plus a headline clip is CLIPPED',
+  classifySaveNotes([
+    'observations: truncated the recheck of 2 observation(s) to 200 chars',
+    'headline: truncated to 200 chars (was 244)',
+  ]), 'clipped');
+eq('recheck note alongside a nextSteps loss is TRIMMED (worst wins)',
+  classifySaveNotes([
+    'recheck: omitted the command of 1 observation(s), longer than 600 characters: “suite green” (712 characters)',
+    'nextSteps: 1 item(s) omitted over the state size budget',
+  ]), 'trimmed');
+eq('non-recheck observations truncation stays TRIMMED',
+  classifySaveNotes(['observations: truncated to 600 chars (was 700)']), 'trimmed');
 eq('a body-section truncation (nowState, the handoff prose) is TRIMMED',
   classifySaveNotes(['nowState: truncated to 8000 chars (was 9000)']), 'trimmed');
 eq('a body-section list truncation (nextSteps) is TRIMMED',
@@ -332,14 +350,15 @@ section('§6 — the Projects page\'s words: what it must say, and what it must 
   const MODEL = await import('../src/public/next/views/projects/model.js');
   const say = (kind, note) => MODEL.nowNotices({ lastSaveKind: kind, lastSaveNote: note || '' })
     .map((n) => n.title + ' ' + (n.line || '')).join(' | ');
-  const clipped = say('clipped', 'headline: truncated to 200 chars (was 244)');
-  // v4.13.0 (N-9) supersedes H7 of v4.12.0: "handoff", never "note", on Agents' brain.
-  ok('a CLIPPED save says nothing in the handoff was lost', /Nothing in the handoff was lost/.test(clipped) && !/\bnote\b/.test(clipped), clipped);
+  const clippedCards = MODEL.nowNotices({ lastSaveKind: 'clipped', lastSaveNote: 'headline: truncated to 200 chars (was 244)' });
+  ok('a CLIPPED save shows NO notice card on the project page', clippedCards.length === 0, JSON.stringify(clippedCards));
+  const quiet = MODEL.savedNotedLine('clipped', ['headline: truncated to 200 chars (was 244)'], false);
+  ok('...and its quiet line inside the opened handoff says nothing in the handoff was lost (no raw note text)',
+    /Nothing in the handoff was lost/.test(quiet) && !/\bnote\b/.test(quiet) && !quiet.includes('truncated to 200 chars'), quiet);
   ok('...and NEVER claims loss ("did not survive", "incomplete", "missing", "dropped")',
-    !/did not survive|incomplete|missing|dropped/i.test(clipped), clipped);
-  ok('...and keeps the store\'s own note, so the owner can read what was shortened', clipped.includes('truncated to 200 chars'), clipped);
+    !/did not survive|lost some|incomplete|missing|dropped/i.test(quiet), quiet);
   const trimmed = say('trimmed', 'nowState: trimmed 2,000 chars');
-  ok('a TRIMMED save says part of it did not survive', /did not survive the save/.test(trimmed), trimmed);
+  ok('a TRIMMED save says some words were lost', /lost some words/.test(trimmed) && /Part of where it stands was left out\./.test(trimmed), trimmed);
   ok('...and is an ERROR notice (role=alert), never an info line',
     MODEL.nowNotices({ lastSaveKind: 'trimmed' })[0].tone === 'error');
   const replaced = say('replaced');

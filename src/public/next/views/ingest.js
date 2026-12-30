@@ -165,7 +165,9 @@ import { button, costText, infoTip } from '../shared/button.js';
 import { row } from '../shared/row.js';
 import { tag } from '../shared/labels.js';
 import { marker, statusChip } from '../shared/status.js';
-import { notice } from '../shared/notice.js';
+import { notice, said } from '../shared/notice.js';
+import { PUT_AWAY } from '../shared/put-away.js';
+import { writingWords } from '../shared/words.js';
 import { icon as kitIcon } from '../shared/icons.js';
 import { skeletonBar, skeletonBlock, skeletonRows } from '../shared/skeleton.js';
 import { drawerContent, drawerSection, drawerFacts, drawerNote } from '../shared/drawer.js';
@@ -347,6 +349,7 @@ let state = freshState();
 // async work (see app.js's isCurrentMount doc comment, and sync.js's
 // file-header comment for the concrete failure this avoids).
 let myMountToken = 0;
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener(PUT_AWAY, () => { if (myMountToken && isCurrentMount(myMountToken)) render(myMountToken); });
 
 // Delay-gated loading indicator for this view's entry load. Built in
 // onEnter, cancelled in the teardown. See shared/loading-gate.js.
@@ -5582,8 +5585,8 @@ function stagedModel() {
 }
 
 /** One kit notice (shared/notice.js); `kind` is its tone: info · attention · error. */
-function addNotice(kind, title, line, actions) {
-  return notice({ tone: kind, title, line, actions });
+function addNotice(kind, title, line, actions, done) {
+  return notice({ tone: kind, title, line, actions, ...(done ? { ok: { matter: 'not-done', done: done } } : {}) });
 }
 
 /** A row's price in words: the same formatter as the button's cost segment. */
@@ -5805,11 +5808,10 @@ function addStagedHtml(m) {
       [{ label: 'Try again', attrs: { 'data-ing-reprice': '1' } }]));
   }
   if (press.why === 'busy' && !isRemoteIngestRunning()) {
-    notes.push(addNotice('attention', 'Waiting on another write in this domain',
-      'A write (' + (getDomainWriteLabel(state.domain) || 'write') + ') is running here. Add becomes available when it finishes.'));
+    notes.push(said({ busy: true, words: writingWords(getDomainWriteLabel(state.domain), state.domain) + '. Add works again after it.' }));
   }
   if (state.queueSubmitError) {
-    notes.push(addNotice('error', 'These files could not be added', String(state.queueSubmitError)));
+    notes.push(addNotice('error', 'These files could not be added', String(state.queueSubmitError), undefined, () => { state.queueSubmitError = null; }));
   }
 
   // The cost caveat stays visible (a cost is never behind a

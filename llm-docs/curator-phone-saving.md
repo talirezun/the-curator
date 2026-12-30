@@ -37,12 +37,13 @@ Claude and ChatGPT can start a new project with a brain of its own, add pages or
 **On Home (Needs you)** (a computer without the pairing codes says nothing about waiting saves):
 - Saves wait: *7 saves from Claude & ChatGPT wait* — *The automatic backup does not fetch them.* — **Back up now** (or added to an existing Backup row as *Back up now also fetches 7 saves from Claude & ChatGPT*).
 - Another computer fetched some: *7 saves from Claude & ChatGPT wait* — *‹Computer› fetched some. They are not in your backup yet. Open it there and press Back up now.* — **Open Backup**.
-- After **Back up now**: *1 new brain and 9 pages from Claude & ChatGPT* (or *3 saves from Claude & ChatGPT*) — **Look** (opening **Look** clears it).
+- After **Back up now**: *1 new brain and 9 pages from your phone* (or *3 saves from your phone*) — **Look** (opening **Look** clears it).
+- An idea for a project you already have at home: *An idea from your phone*, with the project and the idea's title — **Open** (v4.26.0). The row stays until you copy the idea's words or delete it. On the project's page it stands under **An idea from your phone**, apart from **The last handoff**; no agent gets it. **Give it to my agent** opens **Continue** with the words filled in under **Something else…**: press **Copy for …** and paste them into a new conversation with your agent. Afterwards the idea stays, quiet, as *copied today at …*, until you press **Delete** (one delete card, **Delete** or **Keep it**, nothing typed; to the Trash, and **Undo** in the line afterwards, or Settings › Trash, where it stands as *An idea from your phone* with its first words and its project, brings it back). Two different ideas are always two, also under one name and also when only the latest handoff is kept; the same words saved twice stand there once. A project started on the phone has no ideas: its saves there are its handoffs. A report on a task of a plan is no idea either: the planning agent gets it.
 - Unread plan: *‹name› has a plan you have not read* — *Until then agents see it as unread.* — **Look** (not repeated beside the arrived row; stays after you close that row until you press **I have read it**).
 - After reading a plan (no orchestration yet): once two agents have worked on the project, one on a computer, *Project ‹name› has a plan* — **Orchestrate it**; until then, *3 tasks. You can share them out once two agents have worked here, one of them on a computer.* — **Open project**.
 - Question from Claude or ChatGPT in the cloud: *Project ‹name›*, the question in the agent's own words, and who asks (such as *ChatGPT in the cloud asks you*) — **Review…**.
 
-In **Pro**, **Who is working where** shows **Claude & ChatGPT** with a cloud icon (never counted as a computer), and its handoffs show as *Claude · in the cloud* or *ChatGPT · in the cloud*.
+In **Pro**, **Who is working where** shows **Claude & ChatGPT** with a cloud icon (never counted as a computer; it stands when set up or while an idea or save from the phone is here, dashed if removed), its handoffs show as *Claude · in the cloud* or *ChatGPT · in the cloud*, and ideas show on that box as *left an idea ‹age›*.
 
 ## How do I review what came in (Look), read a plan, or undo a save?
 
@@ -52,7 +53,7 @@ Each row shows title, app, time and outcome: page links (for example *5 pages: �
 
 **After a power cut** during **Back up now** the app may say *A backup stopped part-way. Press Back up now to finish it.* Press it; until then nothing from the knowledge folder is sent.
 
-**If you keep only the latest handoff** (**Settings › General › Keep every handoff in full › Latest only**) on the computer that brings saves home, an older note from the phone is not kept once two newer notes of the same project and name have come home; its headline stays in the history. Pages and plans are always kept.
+**If you keep only the latest handoff** (**Settings › General › Keep every handoff in full › Latest only**) on the computer that brings saves home, an older note in a brain started there, or an older report on a task, is not kept once two newer ones of the same project and name have come home; its headline stays in the history. Ideas, pages and plans are always kept.
 
 **Undo is limited:** it appears only on the **newest page save of a brain**, **only for pages**, for **30 days**, and **only on this computer**. Pressing **Undo** shows **Undone.** — *After the next Back up now its text is only in GitHub’s history.* If one **Back up now** brings home several page saves of one brain, only the newest can be undone; for the earlier ones Look says **Undo is off.** It refuses if any file changed since. When unavailable, Look shows **Undo is off.** once for that brain with the reason and *These pages stay. The whole brain can still go to the Trash: Your brain, ‹brain›, ···.*
 

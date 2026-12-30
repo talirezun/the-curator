@@ -555,8 +555,8 @@
    views/trash-list.js). The row's delete is the ONE neutral `.row-act`
    (shared/row-action.css) — no colour here; red appears only on the
    Delete-forever card's own button. A row's status line (the name is taken,
-   the parent is gone) is a warning, so it is unfolded and amber, the
-   attention pair every caution uses. */
+   the parent is gone) is a fact with nothing to do beside Restore,
+   so it is unfolded and quiet (v4.26.0). */
 .trash-list { margin: 0; padding: 0; list-style: none; }
 .trash-row + .trash-row { border-top: 1px solid var(--border-subtle); }
 .trash-status,
@@ -568,10 +568,7 @@
   color: var(--text);
   line-height: var(--leading-relaxed);
 }
-.trash-status {
-  border: 1px solid var(--attention-text);
-  background: var(--attention-tint);
-}
+.trash-status { padding: 0; color: var(--text-2); }
 .trash-error {
   border: 1px solid var(--danger-border);
   background: var(--danger-tint);

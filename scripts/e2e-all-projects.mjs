@@ -84,7 +84,7 @@ try {
   console.log('\n2. an agent reports: the same sign moves');
   const mark = () => page.evaluate(() => { window.__sign = document.querySelector('#ap-projects-exhibit-site-T-002 .ap-car'); });
   await mark();
-  step('not started: it says what to do', /^To do Type “continue” in Codex on Travel MacBook\./.test((await line('T-002')).now), await line('T-002'));
+  step('not started: it says what to do', /^To do Codex can take it now\./.test((await line('T-002')).now), await line('T-002'));
   report([{ id: 'T-002', state: 'in-progress' }], 'Took T-002'); let t0 = Date.now();
   await until('the sign at Built', () => /is-at-1/.test(document.getElementById('ap-projects-exhibit-site-T-002').className), null, 90000);
   const secs = (Date.now() - t0) / 1000;
@@ -98,7 +98,7 @@ try {
   report([{ id: 'T-002', state: 'in-review', pr: '#41' }], 'T-002 is ready'); t0 = Date.now(); await come();
   await until('the sign at Checked', () => /is-at-2/.test(document.getElementById('ap-projects-exhibit-site-T-002').className), null, 8000);
   console.log('    when one comes back to the window: ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
-  step('coming back to the window shows it at once', Date.now() - t0 < 3000 && /#41 waits to be checked/.test((await line('T-002')).now), await line('T-002'));
+  step('coming back to the window shows it at once', Date.now() - t0 < 3000 && /#41 waits for Claude.* to check it/.test((await line('T-002')).now), await line('T-002'));
 
   console.log('\n3. since you last looked');
   await delay(1200); await K.pressSel(page, '.rail-btn', 'Home'); await until('Home', () => !document.querySelector('.ap-page'));

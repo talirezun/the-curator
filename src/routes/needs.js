@@ -1,29 +1,28 @@
 /**
- * /api/needs/snooze — v4.13.0 (N-8, CONTRACT §1.8): "Not now · back in 3 days".
+ * /api/needs/snooze — v4.13.0 (N-8, CONTRACT §1.8): what this person put away.
  *
- *   GET    → { ok, now, items:[{ key, until, fingerprint, snoozedAt }] }  (expired pruned on read)
- *   PUT    { key, fingerprint } → { ok, item }
- *   DELETE { key }              → { ok }
+ *   GET    → { ok, now, items:[{ key, until, fingerprint, snoozedAt, n? }], oks:[{ key, fingerprint, ok:true, at }] }
+ *   PUT    { key, fingerprint, n? }        Not now: until = one day for a serious key, three for another
+ *   PUT    { key, fingerprint, ok: true }  OK (v4.26.0): that very happening, for good
+ *   DELETE { key }                         back at once
  *
- * THIS COMPUTER ONLY: one file in the user-data folder (paths.js
- * getNeedsSnoozePath), never under domains/, never synced. The rule is
- * shared/needs-snooze-rule.js — the SAME module the views use — so the server
- * refuses exactly what a view must never offer: 400 `not-snoozable` for a
- * Backup need (`backup:*`), a Team's brain send (`team:*`), a failure, a
- * refusal, a cost, or any key outside the grammar; 400 `invalid-body`; at most
- * SNOOZE_MAX_ITEMS live entries (409 `too-many`).
+ * THIS COMPUTER ONLY: one file in the user-data folder (paths.js getNeedsSnoozePath), never under domains/, never
+ * synced; so both hold after a restart. The rule is shared/needs-snooze-rule.js — the SAME module the views use — so
+ * the server refuses exactly what a view must never offer: 400 `not-snoozable` for a key outside the grammar, 400
+ * `never-for-good` for an OK on anything but the closed list of things that happened; 400 `invalid-body`; at most
+ * SNOOZE_MAX_ITEMS live entries (409 `too-many`); of the OKs the newest OK_MAX_ITEMS are kept.
  *
- * A snooze hides nothing: the need stays listed as "N snoozed · back ‹day›";
- * it only leaves the ◆ counts. A file that cannot be read reads as no snoozes
- * (every need shows), and is replaced by the next write.
+ * Not now hides nothing: a small line says it, and a serious one stays in the ◆ counts. Nothing starts by it and
+ * nothing is spent. A file that cannot be read reads as empty (every need shows), and is replaced by the next write.
  */
 import { Router } from 'express';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { getNeedsSnoozePath } from '../brain/paths.js';
 import { writeFileAtomic } from '../brain/atomic-write.js';
+import { onBackupWorked } from '../brain/sync-job.js';
 import { widgetSignal } from '../brain/widget-signal.js';
-import { SNOOZE_MS, SNOOZE_MAX_ITEMS, isSnoozable, isFingerprint } from '../public/next/shared/needs-snooze-rule.js';
+import { SNOOZE_MAX_ITEMS, OK_MAX_ITEMS, tooFar, isSnoozable, isOkKey, snoozeMs, isFingerprint } from '../public/next/shared/needs-snooze-rule.js';
 
 const router = Router();
 const MAX_FILE_BYTES = 256 * 1024;
@@ -38,35 +37,54 @@ function cleanEntry(e) {
   const until = Date.parse(e.until);
   const at = Date.parse(e.snoozedAt);
   if (!Number.isFinite(until) || !Number.isFinite(at)) return null;
-  // A hand-edited "until" far in the future is held to the rule's 3 days.
-  const capped = Math.min(until, at + SNOOZE_MS);
-  return { key: e.key, until: new Date(capped).toISOString(), fingerprint: e.fingerprint, snoozedAt: new Date(at).toISOString() };
+  // A hand-edited "until" far in the future is held to the rule's one or three days.
+  const capped = Math.min(until, at + snoozeMs(e.key));
+  return { key: e.key, until: new Date(capped).toISOString(), fingerprint: e.fingerprint, snoozedAt: new Date(at).toISOString(), ...(isCount(e.n) ? { n: e.n } : {}) };
+}
+const isCount = (n) => Number.isInteger(n) && n >= 0;
+function cleanOk(e) {
+  const at = e && typeof e === 'object' && e.ok === true && isOkKey(e.key) && isFingerprint(e.fingerprint) ? Date.parse(e.at) : NaN;
+  return Number.isFinite(at) ? { key: e.key, fingerprint: e.fingerprint, ok: true, at: new Date(at).toISOString() } : null;
 }
 
-/** The live entries (expired ones dropped). Never throws. */
-export async function readSnoozes(now = clock()) {
+async function readFileItems() {
   let data = null;
   try {
     const text = await readFile(getNeedsSnoozePath(), 'utf8');
     if (text.length <= MAX_FILE_BYTES) data = JSON.parse(text);
   } catch { data = null; }
-  const list = data && Array.isArray(data.items) ? data.items : [];
-  const out = [];
+  return data && typeof data === 'object' ? data : {};
+}
+/** One entry per key: the first of a list. */
+function firstPerKey(list, clean) {
   const seen = new Set();
-  for (const raw of list) {
-    const e = cleanEntry(raw);
-    if (!e || seen.has(e.key) || Date.parse(e.until) <= now) continue;
-    seen.add(e.key);
-    out.push(e);
-  }
-  return out.slice(0, SNOOZE_MAX_ITEMS);
+  return (Array.isArray(list) ? list : []).map(clean).filter((e) => e && !seen.has(e.key) && seen.add(e.key));
+}
+/** The live entries (expired ones dropped). Never throws. */
+export async function readSnoozes(now = clock(), data = null) {
+  return firstPerKey((data || await readFileItems()).items, cleanEntry).filter((e) => Date.parse(e.until) > now && !tooFar(e.key, Date.parse(e.until), now)).slice(0, SNOOZE_MAX_ITEMS);
+}
+async function readBoth(now) {
+  const data = await readFileItems();
+  return { items: await readSnoozes(now, data), oks: firstPerKey(data.oks, cleanOk).slice(0, OK_MAX_ITEMS) };
 }
 
-async function writeSnoozes(items) {
+async function writeBoth({ items, oks }) {
   const file = getNeedsSnoozePath();
   await mkdir(path.dirname(file), { recursive: true });
-  await writeFileAtomic(file, JSON.stringify({ v: 1, items }, null, 2) + '\n', 'utf8');
+  await writeFileAtomic(file, JSON.stringify({ v: 1, items, oks }, null, 2) + '\n', 'utf8');
 }
+/** One write at a time: two quick presses must not lose one another. */
+let turn = Promise.resolve();
+function change(fn) {
+  const run = turn.then(async () => { const all = await readBoth(clock()); const next = await fn(all); if (next) await writeBoth({ ...all, ...next }); });
+  turn = run.catch(() => {});
+  return run;
+}
+
+/** A backup worked: what was put off about the backup before it is over (a secret or a folder in it is not). */
+const ENDED_BY_A_BACKUP = /^backup:(?:last-run-failed|merge-stopped|never-backed-up|stale-changes|token-refused)$/;
+onBackupWorked(() => change(({ items }) => (items.some((e) => ENDED_BY_A_BACKUP.test(e.key)) ? { items: items.filter((e) => !ENDED_BY_A_BACKUP.test(e.key)) } : null)));
 
 const bad = (res, code, error, status = 400) => res.status(status).json({ ok: false, code, error });
 
@@ -87,17 +105,17 @@ router.get('/', async (req, res) => {
   }
 });
 
-/** { at } or { plan }: what of Claude & ChatGPT he has seen, on this computer. */
+/** { at }, { plan } or { copied: key }: what of Claude & ChatGPT he has seen, on this computer. */
 router.put('/seen', async (req, res) => {
   try {
-    return Object.keys(req.body || {}).length === 1 && await (await import('../brain/cloud-home.js')).noteSeen(req.body) ? res.json({ ok: true }) : bad(res, 'invalid-body', 'Send { at } or { plan }.');
+    return Object.keys(req.body || {}).length === 1 && await (await import('../brain/cloud-home.js')).noteSeen(req.body) ? res.json({ ok: true }) : bad(res, 'invalid-body', 'Send { at }, { plan } or { copied }.');
   } catch { return bad(res, 'seen-failed', 'This could not be noted.', 500); }
 });
 
 router.get('/snooze', async (req, res) => {
   const now = clock();
   try {
-    res.json({ ok: true, now: new Date(now).toISOString(), items: await readSnoozes(now) });
+    res.json({ ok: true, now: new Date(now).toISOString(), ...await readBoth(now) });
   } catch {
     res.status(500).json({ ok: false, code: 'snooze-failed', error: 'The snoozed needs could not be read.' });
   }
@@ -105,18 +123,28 @@ router.get('/snooze', async (req, res) => {
 
 router.put('/snooze', async (req, res) => {
   const body = req.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return bad(res, 'invalid-body', 'Send { key, fingerprint }.');
-  const extra = Object.keys(body).filter((k) => k !== 'key' && k !== 'fingerprint');
-  if (extra.length || typeof body.key !== 'string' || !isFingerprint(body.fingerprint)) return bad(res, 'invalid-body', 'Send { key, fingerprint }.');
-  if (!isSnoozable(body.key)) return bad(res, 'not-snoozable', 'This one can’t wait — it needs you now.');
+  const say = 'Send { key, fingerprint }.';
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return bad(res, 'invalid-body', say);
+  const extra = Object.keys(body).filter((k) => !['key', 'fingerprint', 'n', 'ok'].includes(k));
+  if (extra.length || typeof body.key !== 'string' || !isFingerprint(body.fingerprint)
+    || (body.n !== undefined && !isCount(body.n)) || (body.ok !== undefined && body.ok !== true)) return bad(res, 'invalid-body', say);
+  if (body.ok && !isOkKey(body.key)) return bad(res, 'never-for-good', 'This one cannot be put away for good.');
+  if (!body.ok && !isSnoozable(body.key)) return bad(res, 'not-snoozable', 'This one can’t wait — it needs you now.');
   const now = clock();
+  const at = new Date(now).toISOString();
+  const item = body.ok ? { key: body.key, fingerprint: body.fingerprint, ok: true, at }
+    : { key: body.key, until: new Date(now + snoozeMs(body.key)).toISOString(), fingerprint: body.fingerprint, snoozedAt: at, ...(isCount(body.n) ? { n: body.n } : {}) };
+  let full = false;
   try {
-    const items = (await readSnoozes(now)).filter((e) => e.key !== body.key);
-    if (items.length >= SNOOZE_MAX_ITEMS) return bad(res, 'too-many', 'Too many needs are snoozed on this computer.', 409);
-    const item = { key: body.key, until: new Date(now + SNOOZE_MS).toISOString(), fingerprint: body.fingerprint, snoozedAt: new Date(now).toISOString() };
-    items.push(item);
-    await writeSnoozes(items);
+    await change(({ items, oks }) => {
+      if (body.ok) return { oks: [item, ...oks.filter((e) => e.key !== body.key)].slice(0, OK_MAX_ITEMS) };
+      const rest = items.filter((e) => e.key !== body.key);
+      full = rest.length >= SNOOZE_MAX_ITEMS;
+      return full ? null : { items: [...rest, item] };
+    });
+    if (full) return bad(res, 'too-many', 'Too many needs are snoozed on this computer.', 409);
     res.json({ ok: true, item });
+    widgetSignal('home');
   } catch {
     res.status(500).json({ ok: false, code: 'snooze-failed', error: 'The snooze could not be saved.' });
   }
@@ -128,10 +156,9 @@ router.delete('/snooze', async (req, res) => {
     return bad(res, 'invalid-body', 'Send { key }.');
   }
   try {
-    const items = await readSnoozes();
-    const next = items.filter((e) => e.key !== body.key);
-    if (next.length !== items.length) await writeSnoozes(next);
+    await change(({ items }) => (items.some((e) => e.key === body.key) ? { items: items.filter((e) => e.key !== body.key) } : null));
     res.json({ ok: true });
+    widgetSignal('home');
   } catch {
     res.status(500).json({ ok: false, code: 'snooze-failed', error: 'The snooze could not be removed.' });
   }

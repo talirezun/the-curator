@@ -333,6 +333,28 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
   return { action: 'add', basis: cur.sha, diff: { before: null, after: current }, _range: { start: bytes.length, end: bytes.length }, _insert: f.insert, _next: f.next };
 }
 
+/** The one line of a file that only leads to another: Claude Code reads CLAUDE.md and, with this line, that file too. */
+export const leadLine = (to) => `@${to}`;
+
+/**
+ * v4.26.0: plan a file that LEADS to the one that holds the section (CLAUDE.md with `@AGENTS.md`), never a second copy of it.
+ * Not there → made with that one line. There, and it leads already or holds a section of its own → nothing. Else the line is
+ * added after its last one. The same item shape as `planSection`, so the same writer, backup and Undo carry it out.
+ */
+export function planLead({ file, to, domain, project, domainNeeded, io, platform, repo = null }) {
+  const own = planSection({ file, domain, project, domainNeeded, io, platform, repo });
+  if (own.action !== 'add') return own.action === 'update' ? { action: 'none', basis: own.basis } : own;
+  const line = leadLine(to);
+  if (own.basis === ABSENT) return { ...own, diff: { before: null, after: `${line}\n` }, _insert: Buffer.from(`${line}\n`), _next: Buffer.from(`${line}\n`) };
+  const old = readExact(file, io, { platform });
+  if (old.state !== 'ok' || old.sha !== own.basis) return { action: 'refuse', reason: 'config_changed', basis: own.basis };
+  const text = decodeUtf8(old.bytes);
+  if (text.split(/\r?\n/).some((l) => [line, `@./${to}`].includes(l.replace(/^\uFEFF/, '').trim()))) return { action: 'none', basis: own.basis };
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const insert = Buffer.from(`${!text || text.endsWith(eol + eol) ? '' : text.endsWith('\n') ? eol : eol + eol}${line}${eol}`);
+  return { ...own, diff: { before: null, after: `${line}\n` }, _insert: insert, _next: Buffer.concat([old.bytes, insert]) };
+}
+
 const wsc = (t) => String(t).replace(/\s+/g, ' ').trim();
 
 /**

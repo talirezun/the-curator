@@ -10,7 +10,7 @@
  * EACH PART STANDS ALONE (`part`): a ledger, a brief or a CLAUDE.md nobody can open now takes away its own row, not the others.
  * TEXTS OF AGENTS ARE DATA: titles and questions are escaped where they are drawn, and no path is made of one.
  * WHAT HE HAS SEEN is of this computer alone (cloud-seen.json, never synced), as is `came`: it tells of THIS computer's presses.
- * Lost, the rows show once more. Checked by scripts/test-cloud-home-rows.js.
+ * Lost, the rows show once more. AN IDEA is not done by being seen: its row stands until he copies its words or deletes it. Checked by scripts/test-cloud-home-rows.js.
  */
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -22,7 +22,7 @@ import { readLedger } from './cloud-ledger.js';
 import { cloudMark, isCloudPlace } from './cloud-brain.js';
 import { listDomains, parseReadonlyFlag, readSchema } from './files.js';
 import { writeFileAtomic } from './atomic-write.js';
-import { collectTaskReports, installId, readProjectBrief, stateRoot, PLAN_FILE } from './working-state.js';
+import { collectTaskReports, installId, isIdeaScope, listIdeas, readProjectBrief, stateRoot, PLAN_FILE } from './working-state.js';
 import { PHONE_AND_WEB } from '../public/next/shared/words.js';
 
 /** As in cloud-fold.js, which alone would load ten files at every Home (test-light-start.js holds the two equal). */
@@ -42,11 +42,38 @@ const tasksOf = (text) => [...String(text || '').matchAll(/^- (?:\[[ x]\] )?(T-\
 
 async function readSeen() {
   const d = await part(async () => JSON.parse(await readFile(getCloudSeenPath(), 'utf8')), null);
-  return { at: typeof d?.at === 'string' ? d.at : '', plans: Array.isArray(d?.plans) ? d.plans.filter((x) => SHA_RE.test(x)) : [] };
+  return { at: typeof d?.at === 'string' ? d.at : '', plans: Array.isArray(d?.plans) ? d.plans.filter((x) => SHA_RE.test(x)) : [], ideas: d?.ideas && typeof d.ideas === 'object' && !Array.isArray(d.ideas) ? d.ideas : {} };
 }
+/** One idea as it stood. Its place is that of its text (ideaScope): saved once more it is the one he has seen. Under a name of v4.25.0 a newer one is another idea, so there its time counts. */
+export const ideaKey = (domain, project, x) => [domain, project, x.scope, x.machine, isIdeaScope(x.scope) ? 'text' : x.at].join('/');
+const IDEA_KEY_RE = /^(?:[^/]{1,200}\/){4}(?:text|\d{4}-\d\d-\d\dT[\d:.]+Z)$/, IDEAS_MAX = 200;
+/** key → { copied }: when he copied its words. (An `opened` of an earlier build says nothing any more.) */
+export const ideasSeen = async () => (await readSeen()).ideas;
 let turn = Promise.resolve();   // one after the other: of two presses at once the later one would drop the first one's mark
-/** `{ at }`: Look was open, with everything up to that press. `{ plan }`: he opened this plan's project. → was it one of the two? */
-export function noteSeen({ at, plan } = {}) {
+/** He copied the words of this one. A mark only; the idea stays where it is. */
+function noteCopied(key) {
+  if (typeof key !== 'string' || !IDEA_KEY_RE.test(key)) return Promise.resolve(false);
+  return (turn = turn.catch(() => {}).then(async () => {
+    const seen = await readSeen(), had = new Map(Object.entries(seen.ideas));
+    had.delete(key);
+    had.set(key, { copied: new Date().toISOString() });
+    seen.ideas = Object.fromEntries([...had].slice(-IDEAS_MAX));
+    await writeFileAtomic(getCloudSeenPath(), `${JSON.stringify(seen)}\n`, 'utf8');
+  }).then(() => true));
+}
+/** He deleted this idea: its mark goes too, so the same words sent again are a new idea to look at. */
+export function forgetIdea(domain, project, x) {
+  const key = ideaKey(domain, project, x);
+  return (turn = turn.catch(() => {}).then(async () => {
+    const seen = await readSeen();
+    if (!Object.hasOwn(seen.ideas, key)) return;
+    delete seen.ideas[key];
+    await writeFileAtomic(getCloudSeenPath(), `${JSON.stringify(seen)}\n`, 'utf8');
+  }));
+}
+/** `{ at }`: Look was open, with everything up to that press. `{ plan }`: he opened this plan's project. `{ copied: key }`: an idea's words. → was it one of these? */
+export function noteSeen({ at, plan, copied } = {}) {
+  if (copied !== undefined) return noteCopied(copied);
   const iso = typeof at === 'string' && Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null;
   if (!iso === !(typeof plan === 'string' && SHA_RE.test(plan))) return Promise.resolve(false);
   return (turn = turn.catch(() => {}).then(async () => {
@@ -106,10 +133,43 @@ export async function lastWaiting() {
   const settings = await part(readCloudSettings, null), row = settings?.on ? (await waitsRow({ settings, keepLast: true }))[0] : null;
   return row && !row.heldByName ? row.waiting : 0;
 }
-async function cameRow({ lines, seen, folderOf }) {
+/** The folder of a note into a brain of his own: [, project, name, place], or null. */
+const noteOf = (l) => (l.state === 'made' && l.brain.startsWith('home:') ? l.files.map((f) => NOTE_RE.exec(f)).find((m) => m && isCloudPlace(m[3])) || null : null);
+/** Projects where a note from the phone ever landed, from ledger lines. */
+function ideaPlaces(lines) {
+  const places = new Map();
+  for (const l of lines) {
+    const [, inner, , machine] = noteOf(l) || [];
+    if (!machine) continue;
+    const domain = l.brain.slice(5), project = inner || domain;
+    places.set(`${domain}/${project}`, { domain, project });
+  }
+  return [...places.values()];
+}
+/**
+ * The ideas he has neither given (copied) nor deleted, one row per project. Not what is new: an idea stays until he has
+ * dealt with it, whoever's press brought it, also after Look and also one from before this version. The ledgers only say
+ * in which projects a note from the phone ever landed; which ideas are there, the project says itself.
+ */
+async function ideaRows({ lines, seen, ideasIn }) {
+  const out = [];
+  for (const { domain, project } of ideaPlaces(lines)) {
+    const open = (await ideasIn(domain, project)).filter((x) => !seen.ideas[ideaKey(domain, project, x)]?.copied);
+    if (open.length) out.push({ kind: 'cloud', key: `cloud:idea:${domain}/${project}`, domain, project, ideas: open.length, headline: open[0].headline || '' });
+  }
+  return out;
+}
+/** Has this save its own row as an idea, or did he delete it? A note that is there and no idea (a report on a task) came like any save. */
+async function isIdeaLine(l, ideasIn) {
+  const [file, inner, scope, machine] = noteOf(l) || [], domain = l.brain.slice(5);
+  return !!machine && (!existsSync(path.join(getDomainsDir(), path.dirname(file))) || (await ideasIn(domain, inner || domain)).some((x) => x.scope === scope && x.machine === machine));
+}
+async function cameRow({ lines, seen, folderOf, ideasIn }) {
   // A line that says what became of an EARLIER save (a page deleted, a note a newer one pushed out) is nothing that came.
   const isFirst = (l) => l.state !== 'deleted' && lines.find((o) => o.server === l.server && o.n === l.n) === l;
-  const came = lines.filter((l) => l.mine && l.made > seen.at && (l.state === 'made' || isFirst(l))), made = came.filter((l) => l.state === 'made'), domains = [];
+  const came = [], domains = [];
+  for (const l of lines) if (l.mine && l.made > seen.at && (l.state === 'made' || isFirst(l)) && !await isIdeaLine(l, ideasIn)) came.push(l);
+  const made = came.filter((l) => l.state === 'made');
   let brains = 0;
   for (const brain of new Set(made.map((l) => l.brain))) {
     const folder = folderOf(brain);
@@ -181,12 +241,42 @@ async function readBrains() {
 
 /** The rows. `on`: the orchestrated projects, [{ domain, project }]; `asksOnly`: only the questions; `keepLast`: widget keeps last known count beyond 10 min. Never throws, asks no server. */
 export async function cloudRows(on = [], { settings: read, asksOnly = false, keepLast = false, checkPlan } = {}) {
-  const settings = read ?? await part(readCloudSettings, null);
-  if (!settings?.on) return [];
-  const lines = await readLines(), out = asksOnly ? [] : await part(() => waitsRow({ settings, keepLast }));
-  if (asksOnly && !lines.length) return out;   // only a question needs a ledger: an unread plan shows by its own file
+  const settings = read ?? await part(readCloudSettings, null), off = !settings?.on;
+  // Removed (or its settings cannot be read): an idea lies on this computer all the same, so it alone keeps its row.
+  if (off && (asksOnly || !existsSync(savesDir()))) return [];
+  const lines = await readLines(), out = asksOnly || off ? [] : await part(() => waitsRow({ settings, keepLast }));
+  if ((asksOnly || off) && !lines.length) return out;   // only a question needs a ledger: an unread plan shows by its own file
   const brains = await part(readBrains, { folderOf: () => null, own: [] });
-  const all = { ...brains, lines, seen: await readSeen(), appName, checkPlan, isOn: (domain, project) => on.some((p) => p.domain === domain && p.project === project) };
-  for (const rows of asksOnly ? [questionRows] : [cameRow, planRows, questionRows]) out.push(...await part(() => rows(all)));
+  const kept = new Map();   // each project's ideas once for both rows
+  const ideasIn = (domain, project) => { const k = `${domain}/${project}`; if (!kept.has(k)) kept.set(k, part(() => listIdeas(domain, project))); return kept.get(k); };
+  const all = { ...brains, ideasIn, lines, seen: await readSeen(), appName, checkPlan, isOn: (domain, project) => on.some((p) => p.domain === domain && p.project === project) };
+  for (const rows of asksOnly ? [questionRows] : off ? [ideaRows] : [ideaRows, cameRow, planRows, questionRows]) out.push(...await part(() => rows(all)));
   return out;
+}
+
+/** Newest ideas from the phone across projects, one per app and project (copied included; no text or headline). Never throws. */
+export async function phoneIdeas(max = 4) {
+  try {
+    if (!existsSync(savesDir())) return [];
+    const lines = await readLines();
+    if (!lines.length) return [];
+    const { listIdeas: readIdeas } = await import('./working-state.js');
+    const byKey = new Map();
+    for (const { domain, project } of ideaPlaces(lines)) {
+      const items = await part(() => readIdeas(domain, project));
+      for (const x of items) {
+        if (!x || typeof x.at !== 'string' || !Number.isFinite(Date.parse(x.at))) continue;
+        const raw = typeof x.harness === 'string' ? x.harness.trim() : '';
+        const low = raw.toLowerCase();
+        const fromScope = typeof x.scope === 'string' ? x.scope.split('-')[0].toLowerCase() : '';
+        const harness = APPS.has(low) ? low : low || (APPS.has(fromScope) ? fromScope : 'app');
+        const label = APPS.has(harness) ? appName(harness) : raw || appName('');
+        const k = `${harness}\0${domain}\0${project}`;
+        const prev = byKey.get(k);
+        if (!prev || Date.parse(x.at) > Date.parse(prev.at)) byKey.set(k, { domain, project, at: x.at, harness, label });
+      }
+    }
+    const cap = Number.isInteger(max) && max > 0 ? max : 4;
+    return [...byKey.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, cap);
+  } catch { return []; }
 }

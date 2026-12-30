@@ -329,7 +329,7 @@ section('§7  THE CONSEQUENCE TIER HAS CONSUMERS — a variant nobody reaches is
 
 ok(BUTTONS.length > 100, `CONTROL: the emitted-button scan sees the tree (${BUTTONS.length} <button> sites)`);
 /* A FLOOR OF ONE IS NOT PROVABLE BY MUTATION, and that is why it is not the
-   floor. `btn-danger-solid` has three markup consumers; breaking one left
+   floor. `btn-danger-solid` has two markup consumers (three until v4.26.0); breaking one left
    this section green, so the first draft of this check could be satisfied by
    two thirds of the app's filled reds silently reverting. The floors below
    are the counts that exist TODAY, named per variant, so ANY consumer
@@ -338,8 +338,9 @@ ok(BUTTONS.length > 100, `CONTROL: the emitted-button scan sees the tree (${BUTT
 const TIER_CONSUMERS = {
   // compile · single ingest · batch start · quick-maintenance AI · SB push · SB synthesize
   'btn-ai': 6,
-  // delete project · delete domain · Shared Brain revoke   (+ confirm.js at RUNTIME, below)
-  'btn-danger-solid': 3,
+  // Shared Brain revoke · delete forever in the Trash   (+ confirm.js at RUNTIME, below). Deleting a domain is the one
+  // delete card since v4.26.0 (shared/delete-card.js), whose red press comes from the kit.
+  'btn-danger-solid': 2,
 };
 for (const [variant, floor] of Object.entries(TIER_CONSUMERS)) {
   const users = BUTTONS.filter((b) => hasClass(b.classes, variant));
@@ -482,7 +483,7 @@ section('§10  ONE LABEL, ONE TIER — Cancel');
    scope by construction rather than by an exception. */
 {
   const cancels = BUTTONS.filter((b) => />Cancel$/.test(b.slice));
-  ok(cancels.length >= 13, // v4.24.0: Settings' key field draws its Cancel through the kit (views/settings/ai-tab.js)
+  ok(cancels.length >= 12, // v4.26.0: the domain's delete card says Keep it. v4.24.0: Settings' key field draws its Cancel through the kit (views/settings/ai-tab.js)
    
     `CONTROL: ${cancels.length} buttons whose literal visible label is exactly "Cancel"`);
   /* ONE RECORDED EXCEPTION, with its owner. views/memory.js is not this

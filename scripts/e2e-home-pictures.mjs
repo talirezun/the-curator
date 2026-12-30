@@ -13,7 +13,7 @@
  *   node scripts/e2e-home-pictures.mjs [--shots <dir>]
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,6 +49,43 @@ const child = spawn(process.execPath, [path.join(REPO, 'src', 'server.js')], { c
 let log = ''; child.stderr.on('data', (d) => { log += d; });
 const origin = `http://localhost:${port}`;
 
+/** One real save through mcp/server.js over stdio JSON-RPC, as an agent harness makes it. */
+async function mcpSave(headline) {
+  const proc = spawn(process.execPath, [path.join(REPO, 'mcp', 'server.js'), '--domains-path', domains], { cwd: REPO, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  let buf = ''; let err = ''; let id = 0;
+  const waiters = new Map();
+  proc.stdout.on('data', (d) => {
+    buf += d;
+    for (let i; (i = buf.indexOf('\n')) >= 0;) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 1);
+      try { const m = JSON.parse(line); if (m.id !== undefined && waiters.has(m.id)) { waiters.get(m.id)(m); waiters.delete(m.id); } } catch { /* not JSON */ }
+    }
+  });
+  proc.stderr.on('data', (d) => { err += d; });
+  const rpc = (method, params) => new Promise((resolve, reject) => {
+    const my = ++id;
+    const t = setTimeout(() => reject(new Error('MCP ' + method + ' timed out: ' + err.slice(-400))), 20000);
+    waiters.set(my, (m) => { clearTimeout(t); resolve(m); });
+    proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: my, method, params }) + '\n');
+  });
+  const usagePath = path.join(ud, '.mcp-usage.jsonl');
+  const saveLines = () => {
+    try { return readFileSync(usagePath, 'utf8').split('\n').filter((l) => l.includes('"tool":"save_working_state"')).length; }
+    catch { return 0; }
+  };
+  try {
+    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '1.0.0' } });
+    proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+    const before = saveLines();
+    const res = await rpc('tools/call', { name: 'save_working_state', arguments: { domain: 'projects', project: 'exhibit-site', scope: 'claude-code', harness: 'Claude Code', headline, now_state: headline, next_steps: ['Continue'] } });
+    // The server appends the usage line without waiting; wait for it to land before SIGTERM (a real harness keeps the server running).
+    for (const end = Date.now() + 5000; saveLines() <= before && Date.now() < end;) await delay(20);
+    return res;
+  } finally {
+    proc.kill('SIGTERM');
+  }
+}
+
 let browser = null; let conn = null;
 try {
   for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
@@ -70,15 +107,42 @@ try {
 
   console.log('\nA the page');
   await open();
-  const order = await page.evaluate(() => ['.kit-op-status', '.hm-presence', '.wk-grid', '.wk-line', '.hm-map-sec'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)));
+  const order = await page.evaluate(() => ['.kit-op-status', '.hm-presence', '.wk-grid', '.dl-card', '.hm-map-sec'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top)));
   step('in this order: all your projects · Who is working where · the saves · the chosen day · How your knowledge moves', order.every((y, i) => !i || y > order[i - 1]), order);
-  const side = await page.evaluate(() => { const a = document.querySelector('.wk-side').getBoundingClientRect(), b = document.querySelector('.wk-main').getBoundingClientRect(); return Math.abs(a.top - b.top) < 2 && a.left > b.right; });
+  const side = await page.evaluate(() => { const a = document.querySelector('.hn-card').getBoundingClientRect(), b = document.querySelector('.wk-grid').getBoundingClientRect(); return Math.abs(a.top - b.top) < 2 && a.left > b.right; });
   step('the needs stand at the side of the saves', side);
-  const day = await page.evaluate(() => [...document.querySelectorAll('.wk-story')].map((l) => ({ p: l.querySelector('h3').textContent, h: l.querySelectorAll('.wk-line').length, n: l.querySelector('[data-wk-act="saves"]').textContent })));
+  const pressAt = async (sel, i = 0) => { const h = await page.evaluate((x) => { const e = document.querySelectorAll(x[0])[x[1]]; if (!e) return { ok: false }; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const X = r.left + Math.min(40, r.width / 2), Y = r.top + r.height / 2; const hit = document.elementFromPoint(X, Y); return { X, Y, ok: !!hit && (hit === e || e.contains(hit)) }; }, [sel, i]); if (!h.ok) throw new Error('covered or missing: ' + sel); await page.click(h.X, h.Y); };
+  await pressAt('#wk-day-all');
+  await until('day fold open', () => document.getElementById('wk-day-more')?.getAttribute('data-open') === 'true' && document.querySelectorAll('#wk-day-more .wk-story').length > 0);
+  await delay(350);
+  const day = await page.evaluate(() => [...document.querySelectorAll('#wk-day-more .wk-story')].map((l) => ({ p: l.querySelector('h3').textContent, h: l.querySelectorAll('.wk-line').length, n: l.querySelector('[data-wk-act="saves"]').textContent })));
   step('the chosen day: each project once, with its telling headlines (' + day.map((d) => d.p + ' ' + d.n).join(', ') + ')', day.length > 0 && new Set(day.map((d) => d.p)).size === day.length && day.every((d) => d.h >= 1 && d.h <= 3), day);
-  const dead = await page.evaluate(() => [...document.querySelectorAll('.hm-map-node, .hm-pc-agent, .hm-pc-title, .hm-pc-link-node strong')].filter((e) => e.getAttribute('role') !== 'link' || e.tabIndex !== 0 || !(e.dataset.hmAct || e.dataset.setupDoor)).map((e) => e.textContent.slice(0, 40)));
+  await pressAt('#wk-day-all');
+  await until('day fold closed', () => document.getElementById('wk-day-more')?.getAttribute('data-open') === 'false');
+  const dead = await page.evaluate(() => [...document.querySelectorAll('.hm-map-node, .hm-pc-agent, .hm-pc-title, .hw-cur, .hw-backup > b')].filter((e) => e.getAttribute('role') !== 'link' || e.tabIndex !== 0 || !(e.dataset.hmAct || e.dataset.setupDoor)).map((e) => e.textContent.slice(0, 40)));
   step('every place in both pictures is a door, for the pointer and the keyboard', !dead.length, dead);
-  const pressAt = async (sel, i = 0) => { const h = await page.evaluate((x) => { const e = document.querySelectorAll(x[0])[x[1]]; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); const X = r.left + Math.min(40, r.width / 2), Y = r.top + r.height / 2; const hit = document.elementFromPoint(X, Y); return { X, Y, ok: hit === e || e.contains(hit) }; }, [sel, i]); if (!h.ok) throw new Error('covered: ' + sel); await page.click(h.X, h.Y); };
+  {
+    const pt = await page.evaluate(() => {
+      const el = document.querySelector('.hw-map [data-hw="a:claude-code"]');
+      if (!el) return null;
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    if (pt) {
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+      await delay(150);
+      const pointed = await page.evaluate(() => ({
+        pointing: document.querySelector('.hw-map')?.classList.contains('is-pointing'),
+        lit: [...document.querySelectorAll('.hw-map .kl-flow path.kl-line.is-pointed')].map((p) => p.getAttribute('data-line')),
+        say: (document.querySelector('.hw-map .hw-say') || {}).textContent?.trim() || '',
+      }));
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+      await delay(150);
+      const cleared = await page.evaluate(() => !document.querySelector('.hw-map.is-pointing') && !(document.querySelector('.hw-map .hw-say') || {}).textContent?.trim());
+      step('pointing at a place lights its lines and says one sentence', pointed.pointing && pointed.lit.includes('a:claude-code') && pointed.say.length > 5 && cleared, { pointed, cleared });
+    } else step('a place [data-hw="a:claude-code"] exists on Who is working where', false);
+  }
   await pressAt('.is-here .hm-pc-agent');
   step('an agent opens its project', await until('the project', () => /exhibit-site/.test((document.querySelector('.prj-page h1') || {}).textContent || '')));
   await open();
@@ -115,10 +179,142 @@ try {
   }
 
   console.log('\nC what moves');
-  await page.setViewport(1440, 1700, 1); await open(); await delay(9000);
+  await page.setViewport(1440, 1700, 1); await open();
+  // First reading after opening moves nothing on the flow layer.
+  await page.evaluate(() => {
+    window.__firstMoved = false;
+    const layer = document.querySelector('.hw-map .kl-flow');
+    if (layer && layer.querySelector('.kl-sign, .kl-glow, .kl-line.is-lit')) window.__firstMoved = true;
+    if (layer) {
+      window.__firstMo = new MutationObserver(() => { if (layer.querySelector('.kl-sign, .kl-glow, .kl-line.is-lit')) window.__firstMoved = true; });
+      window.__firstMo.observe(layer, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    }
+  });
+  await delay(1500);
+  const firstMoved = await page.evaluate(() => { if (window.__firstMo) window.__firstMo.disconnect(); return window.__firstMoved; });
+  step('the first reading after opening moves nothing', !firstMoved);
+  await until('at rest after initial breathe', () => document.getAnimations().filter((a) => a.playState === 'running').length === 0, null, 9000);
   const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => (a.animationName || 'script') + ' ' + (a.effect.target.className || a.effect.target.tagName)));
   let r = await running();
   step('at rest, once the sign of the agent in use has breathed: nothing is animated', !r.length, r);
+
+  // Real MCP save: within 9 s a .kl-sign travels on a:claude-code in the right direction, and 3 s after end nothing runs.
+  const startTripSampler = (lineId, markSame = false) => page.evaluate(([lid, mark]) => {
+    window.__trip = { started: false, ended: false, sawSign: false, sameNode: true, pts: [], lineLen: 0, signW: 0 };
+    let firstNode = null;
+    const tick = () => {
+      const sign = document.querySelector('.hw-map .kl-flow .kl-sign[data-sign="' + lid + '"]');
+      const p = document.querySelector('.hw-map .kl-flow path.kl-line[data-line="' + lid + '"]');
+      if (sign && p) {
+        if (!firstNode) { firstNode = sign; if (mark) sign.__same = 1; }
+        else if (mark && sign.__same !== 1) window.__trip.sameNode = false;
+        const svg = p.ownerSVGElement.getBoundingClientRect();
+        const total = p.getTotalLength();
+        const p0 = p.getPointAtLength(0);
+        const p1 = p.getPointAtLength(total);
+        const sx = svg.left + p0.x, sy = svg.top + p0.y;
+        const ex = svg.left + p1.x, ey = svg.top + p1.y;
+        const dx = ex - sx, dy = ey - sy;
+        const len = Math.hypot(dx, dy);
+        const sr = sign.getBoundingClientRect();
+        if (sr.width > 0 && sr.height > 0 && len > 0) {
+          const mx = sr.left + sr.width / 2, my = sr.top + sr.height / 2;
+          const proj = ((mx - sx) * dx + (my - sy) * dy) / len;
+          window.__trip.lineLen = len;
+          window.__trip.signW = Math.max(window.__trip.signW, sr.width);
+          window.__trip.pts.push({ proj, mx, my });
+        }
+        window.__trip.started = true;
+        window.__trip.sawSign = true;
+      } else if (window.__trip.started && !sign) {
+        window.__trip.ended = true;
+        return;
+      }
+      if (!window.__trip.ended) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, [lineId, markSame]);
+
+  const evalTrip = () => page.evaluate(() => {
+    const t = window.__trip || { pts: [] };
+    const pts = t.pts || [];
+    const first = pts[0] ? pts[0].proj : 0;
+    const last = pts.length ? pts[pts.length - 1].proj : 0;
+    const span = last - first;
+    // live-flow.js tripShift insets the sign by half its width at each end so it never overlaps a box; max middle travel is lineLen - signW.
+    const travelable = Math.max(1, (t.lineLen || 0) - (t.signW || 0));
+    return { sawSign: !!t.sawSign, ended: !!t.ended, sameNode: !!t.sameNode, frames: pts.length, first: Math.round(first * 10) / 10, last: Math.round(last * 10) / 10, span: Math.round(span * 10) / 10, lineLen: Math.round((t.lineLen || 0) * 10) / 10, signW: Math.round((t.signW || 0) * 10) / 10, pct: Math.round((span / travelable) * 100) };
+  });
+
+  await startTripSampler('a:claude-code', false);
+  const save1 = await mcpSave('Real MCP save on the line');
+  step('a real MCP process saves a handoff', !!(save1 && save1.result && !save1.result.isError), save1 && save1.result);
+  await until('sign finishes travelling within 9 s', () => window.__trip && window.__trip.ended, null, 9000);
+  const tr1 = await evalTrip();
+  step('within 9 s a .kl-sign travels on that agent’s line (≥ 60 % in the right direction)', tr1.sawSign && tr1.frames >= 4 && tr1.span > 0 && tr1.pct >= 60, tr1);
+  await until('sign and glow leave', () => !document.querySelector('.hw-map .kl-flow .kl-sign, .hw-map .kl-flow .kl-glow'), null, 5000);
+  await delay(3500);
+  const afterSave = await page.evaluate(() => ({ anims: document.getAnimations().length, signs: document.querySelectorAll('.kl-sign').length, glows: document.querySelectorAll('.kl-glow').length }));
+  step('3 s after its end nothing runs (no animations, no .kl-sign, no .kl-glow)', afterSave.anims === 0 && afterSave.signs === 0 && afterSave.glows === 0, afterSave);
+
+  // Repaint half way does not stop it.
+  await startTripSampler('a:claude-code', true);
+  await mcpSave('Real MCP save through a repaint');
+  await until('sign mid-flight', () => window.__trip && window.__trip.sawSign, null, 9000);
+  await pressAt('[data-kit-seg="month"]');
+  await until('sign finishes after repaint', () => window.__trip && window.__trip.ended, null, 6000);
+  const tr2 = await evalTrip();
+  step('a repaint half way does not stop the travelling sign', tr2.sawSign && tr2.sameNode && tr2.frames >= 4 && tr2.span > 0 && tr2.pct >= 60, tr2);
+  await pressAt('[data-kit-seg="week"]');
+  await until('back to week and idle', () => document.querySelector('.wk-grid')?.getAttribute('data-range') === 'week' && !document.querySelector('.kl-sign, .kl-glow'), null, 6000);
+  await delay(500);
+
+  // With reduced motion: no sign at all, and the words change.
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const beforeReduced = await page.evaluate(() => {
+    window.__sawReduced = false;
+    const layer = document.querySelector('.hw-map .kl-flow');
+    if (layer) {
+      window.__redMo = new MutationObserver(() => { if (layer.querySelector('.kl-sign, .kl-glow')) window.__sawReduced = true; });
+      window.__redMo.observe(layer, { childList: true, subtree: true });
+    }
+    return (document.querySelector('.wk-said') || {}).textContent || '';
+  });
+  await mcpSave('Real MCP save under reduced motion');
+  await until('words change under reduced motion', (prev) => ((document.querySelector('.wk-said') || {}).textContent || '') !== prev, beforeReduced, 9000);
+  await delay(500);
+  const redRes = await page.evaluate(() => {
+    if (window.__redMo) window.__redMo.disconnect();
+    return { saw: window.__sawReduced, signs: document.querySelectorAll('.kl-sign, .kl-glow').length, said: (document.querySelector('.wk-said') || {}).textContent || '' };
+  });
+  step('with reduced motion: no sign at all and the words change', !redRes.saw && redRes.signs === 0 && redRes.said !== beforeReduced, { beforeReduced, redRes });
+  await page.send('Emulation.setEmulatedMedia', { features: [] }); await delay(300);
+
+  // With the window hidden: no sign at all.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.__sawHidden = false;
+    const layer = document.querySelector('.hw-map .kl-flow');
+    if (layer) {
+      window.__hidMo = new MutationObserver(() => { if (layer.querySelector('.kl-sign, .kl-glow')) window.__sawHidden = true; });
+      window.__hidMo.observe(layer, { childList: true, subtree: true });
+    }
+  });
+  await mcpSave('Real MCP save while window is hidden');
+  await delay(6500);
+  const hidRes = await page.evaluate(() => {
+    if (window.__hidMo) window.__hidMo.disconnect();
+    const out = { saw: window.__sawHidden, signs: document.querySelectorAll('.kl-sign, .kl-glow').length };
+    delete document.hidden; delete document.visibilityState;
+    document.dispatchEvent(new Event('visibilitychange'));
+    return out;
+  });
+  step('with the window hidden: no sign at all', !hidRes.saw && hidRes.signs === 0, hidRes);
+  await until('idle after unhiding', () => !document.querySelector('.kl-sign, .kl-glow'), null, 8000);
+  await delay(500);
+
   await page.evaluate(async () => {
     window.__job = { running: { id: 1, kind: 'sync', startedAt: new Date().toISOString(), steps: [] }, last: null, phone: null };
     window.__do = (id, n) => { for (const s of window.__job.running.steps) if (s.state === 'doing') s.state = 'done'; window.__job.running.steps.push({ id, state: 'doing', startedAt: new Date().toISOString(), ...(n ? { n } : {}) }); };
@@ -134,14 +330,15 @@ try {
   await until('Backup on the map', () => /Waiting/.test(document.querySelector('[data-map-node="backup"]').textContent));
   await page.evaluate(() => { window.__do('look'); });
   await pressAt('#hm-back-up-here');
-  const st = () => page.evaluate(() => ({ backup: document.querySelector('[data-map-node="backup"]').textContent, box: document.querySelector('.hm-pc-link-node').className, words: document.querySelector('.hm-pc-link-node').textContent, run: (document.querySelector('.hm-run-host .kl-run') || {}).className || '', label: (document.querySelector('.hm-run-host .kl-run') || {}).textContent || '' }));
+  const st = () => page.evaluate(() => ({ backup: document.querySelector('[data-map-node="backup"]').textContent, box: document.querySelector('.hw-backup[data-hw="backup"]').className, words: document.querySelector('.hw-backup[data-hw="backup"]').textContent, run: (document.querySelector('.hm-run-host .kl-run') || {}).className || '', label: (document.querySelector('.hm-run-host .kl-run') || {}).textContent || '' }));
   await until('Backing up', () => /Backing up…/.test(document.querySelector('[data-map-node="backup"]').textContent)); await delay(700);
   let s = await st();
   step('it looks for changes here: both pictures say so, the box breathes, nothing travels', /is-busy/.test(s.box) && !s.run && /Looking for changes here…/.test(s.words), s);
   await page.evaluate(() => window.__do('send', 3)); await until('the runner', () => document.querySelector('.hm-run-host .kl-run.is-going')); s = await st();
   const pos = []; for (let i = 0; i < 8; i++) { pos.push(await page.evaluate(() => Math.round(document.querySelector('.hm-run-host .kl-run > span').getBoundingClientRect().left * 10) / 10)); await shot('run-' + i); await delay(170); }
   step('it sends 3 changes: the Backup page’s runner goes along the wire with its number (' + pos.join(' ') + ')', s.label === '3' && new Set(pos).size > 3 && /Sending 3 changes/.test(s.words), { s, pos });
-  await page.evaluate(() => { document.querySelector('.hm-run-host .kl-run').__same = 1; document.querySelector('[data-kit-seg="month"]').click(); }); await delay(700);
+  await page.evaluate(() => { document.querySelector('.hm-run-host .kl-run').__same = 1; });
+  await pressAt('[data-kit-seg="month"]'); await delay(700);
   step('a repaint does not start the journey again', await page.evaluate(() => document.querySelector('.hm-run-host .kl-run').__same === 1));
   await page.evaluate(() => window.__end()); await until('the end', () => !document.querySelector('.hm-run-host .kl-run') && !/Backing up…/.test(document.querySelector('[data-map-node="backup"]').textContent)); await delay(1500);
   r = await running();

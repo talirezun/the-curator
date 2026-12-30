@@ -65,17 +65,18 @@ export function wireBars(host, find) {
     const x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)); const y = r.top - h - 22 > 4 ? r.top - h - 22 : r.bottom + 20;
     pop.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px';
   };
-  const barOf = (t) => (t && typeof t.closest === 'function' ? t.closest('[data-wk-bar]') : null);
+  const barOf = (t) => (t && typeof t.closest === 'function' ? t.closest('[data-wk-bar], [data-dl-stop]') : null);
   const byKeys = () => document.documentElement.getAttribute('data-input') === 'key' && barOf(document.activeElement);
   const heard = [
-    [host, 'pointermove', (e) => { if (e.pointerType === 'touch') return; const n = barAt(e); if (n) show(n); else if (!byKeys()) hide(); }],
+    [host, 'pointermove', (e) => { if (e.pointerType === 'touch') return; const n = barAt(e) || (e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-dl-stop]') : null); if (n) show(n); else if (!byKeys()) hide(); }],
     [host, 'pointerleave', () => { if (!byKeys()) hide(); }],
     [host, 'focusin', (e) => { const b = barOf(e.target); if (b && document.documentElement.getAttribute('data-input') === 'key') show(b); else if (!b) hide(); }],
     [host, 'focusout', hide],
     [document, 'scroll', hide, true],
     [document, 'keydown', (e) => { if (e.key === 'Escape' && on) { hide(); e.stopPropagation(); } }, true],
     [host, 'keydown', (e) => {
-      const b = barOf(e.target); if (!b || !/^(?:Arrow(?:Left|Right)|Home|End)$/.test(e.key)) return;
+      const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-wk-bar]') : null;
+      if (!b || !/^(?:Arrow(?:Left|Right)|Home|End)$/.test(e.key)) return;
       const l = [...b.closest('.wk-boxes').querySelectorAll('[data-wk-bar]')]; const i = l.indexOf(b);
       const to = e.key === 'Home' ? l[0] : e.key === 'End' ? l[l.length - 1] : l[i + (e.key === 'ArrowRight' ? 1 : -1)];
       e.preventDefault(); if (!to) return;

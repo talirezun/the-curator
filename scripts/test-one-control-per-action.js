@@ -83,7 +83,8 @@ const LVL = await import('../src/public/next/views/setup/level.js');
 const SS = await import('../src/public/next/views/setup-step.js');
 const { renderListboxHtml } = await import('../src/public/next/shared/listbox.js');
 const HM = await import('../src/public/next/views/home/model.js');
-const { homePageHtml, sideHtml } = await import('../src/public/next/views/home/page.js');
+const { homePageHtml } = await import('../src/public/next/views/home/page.js');
+const { needsNearHtml, backUpInSight } = await import('../src/public/next/views/home/needs-near.js');
 const CARRY = await import('../src/public/next/views/home/carry.js');
 const BM = await import('../src/public/next/views/sync/model.js');
 const BP = await import('../src/public/next/views/sync/page.js');
@@ -416,10 +417,13 @@ section('§3 Home and Backup (Simple and Pro)');
   const work = (range) => workView({ now: NOW, working: [{ domain: 'projects', project: 'tidepool', agents: [{ id: 'codex', name: 'Codex', at: new Date(NOW).toISOString() }] }],
     projects: [{ domain: 'projects', project: 'tidepool', unread: false, cutFrom: null, saves: [60, 26, 2, 1].map((h, i) => save(h, i % 2 ? CX : CC, i !== 1)).concat(Array.from({ length: 9 }, (x, i) => save(0.5 - i / 100, CX, true))) }, { domain: 'reading', project: 'kiosk', unread: true, cutFrom: null, saves: [save(30, CC, false)] }] }, { range });
   const homeScreen = (name, DATA, levels) => {
-    const needsHtml = sideHtml({ levels, unchecked: HM.uncheckedSources(DATA), missing: [], presence: HM.presenceModel(DATA.presence || null), note: HM.footNote(DATA.sync, true), folder: '~/Curator' });
+    const presM = HM.presenceModel(DATA.presence || null);
+    const nearUi = { more: false, key: '' };
+    const needsHtml = needsNearHtml({ levels, unchecked: HM.uncheckedSources(DATA), missing: [], presence: presM, note: HM.footNote(DATA.sync, true), folder: '~/Curator' }, nearUi, { presence: presM, askerOf: HM.askerOf, fmtDay: HM.fmtBackDay });
+    const backUpNear = backUpInSight(levels, nearUi);
     for (const range of ['day', 'week', 'month']) {
-      const html = screen(name + ' · Pro, ' + range, () => workPageHtml({ data: work(range), range, needsHtml, now: NOW, home: { missing: [], projects: [], domains: [], team: null, sync: null, presence: { ok: true, here: [], others: [], lane: {} }, ...DATA, known: ['you', 'team', 'agents', 'backup', 'presence'], projectCount: 2 } }), true);
-      ok(/data-wk-act="read"/.test(html) && /hm-presence/.test(html) && /hm-map-sec/.test(html) && /class="wk-using"/.test(html), 'control: ' + name + ' · Pro, ' + range + ' drew its rows, the day’s lines and both pictures');
+      const html = screen(name + ' · Pro, ' + range, () => workPageHtml({ data: work(range), range, needsHtml, backUpNear, now: NOW, home: { missing: [], projects: [], domains: [], team: null, sync: null, presence: { ok: true, here: [], others: [], lane: {} }, ...DATA, known: ['you', 'team', 'agents', 'backup', 'presence'], projectCount: 2 } }), true);
+      ok(/data-wk-act="sign"/.test(html) && /hm-presence/.test(html) && /hm-map-sec/.test(html) && /class="wk-using"/.test(html), 'control: ' + name + ' · Pro, ' + range + ' drew its rows, the day’s line and both pictures');
     }
     return defaultHome(name, DATA, levels);
   };

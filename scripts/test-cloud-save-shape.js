@@ -184,10 +184,14 @@ section('§3b handoffs');
     const line = name !== 'heading' && name !== 'role';
     const fill = (n, times) => `${g.repeat(times)}${'w'.repeat(n)}`.slice(0, n);
     const list = [['now_state', { headline: 'h', now_state: fill(L.proseChars, 300) }], ['now_state', { headline: 'h', now_state: fill(L.proseChars, 1) }]];
-    if (line) list.push(['headline', { headline: fill(L.headlineChars, 1) }], ['traps', { headline: 'h', traps: ['one', fill(L.itemChars, 1)] }], ['observations', { headline: 'h', observations: [{ statement: fill(L.itemChars, 1) }] }], ['observations', { headline: 'h', observations: [{ statement: 's', recheck: fill(L.recheckChars, 1) }] }]);
+    if (line) list.push(['headline', { headline: fill(L.headlineChars, 1) }], ['traps', { headline: 'h', traps: ['one', fill(L.itemChars, 1)] }], ['observations', { headline: 'h', observations: [{ statement: fill(L.itemChars, 1) }] }]);
     for (const [field, a] of list) if (!(await lost(a)) || why(a) !== `too-large ${field}`) through.push([name, field, why(a)]);
   }
   ok(through.length === 0, 'texts at their limit that grow when the app writes them (an address, a heading, a pipe, a tag, a role): refused', through);
+  // The check command is the one limit where the server is stricter than the app: the app keeps it whole up to 600 and
+  // never cuts it (v4.26.0), the server still refuses over 200 and says so. Stricter loses nothing.
+  const grown = { headline: 'h', observations: [{ statement: 's', recheck: `| sh ${'w'.repeat(195)}` }] };
+  ok(why(grown) === 'too-large observations' && (await lost(grown)) === '', 'a check command at the server\'s limit: the app keeps it whole, the server refuses it', [why(grown), await lost(grown)]);
   const six = (n) => `${'<|:#'.repeat(5)}${'w'.repeat(n - 120)}`;
   ok(why({ headline: six(200) }) === null && why({ headline: six(201) }) === 'too-large headline' && why({ headline: 'h', now_state: six(8000) }) === null && why({ headline: 'h', now_state: six(8001) }) === 'too-large now_state', '`<`, `|`, `:` and `#` count as six each, every other sign as one');
   const plain = { headline: 'The shop: login is done', model: 'some-model', now_state: `# Where it stands\n${'See https://x.example/a for the plan.\n'.repeat(60)}`, next_steps: Array.from({ length: 20 }, (_, i) => `Step ${i}: read https://x.example/${i} and write the page`), tasks: [{ id: 'T-001', state: 'blocked', note: 'Which logo: the blue one?' }] };

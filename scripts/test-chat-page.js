@@ -397,7 +397,7 @@ section('§8 one version: nothing in Ask asks which mode is on; every task has i
   ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New conversation and search');
   ok(/data-src-row=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a cited page opens its page (data-src-row)');
   const del = extract(CHAT, 'deleteConversationRow');
-  ok(/confirmThen\(/.test(del), 'delete asks its confirm ');
+  ok(/openDeleteCard\(/.test(del), 'delete asks its delete card');
   const start = extract(CHAT, 'startCompile');
   ok(/confirmThen\(/.test(start) && /\/api\/compile\/estimate/.test(start), 'Save to wiki estimates and confirms its cost first');
 }
@@ -491,8 +491,8 @@ section('§10b focus is never left on <body> after a press\'s outcome');
   for (const [fn, re] of [
     ['startCompile', /await confirmThen\([\s\S]*\}\);\s*\/\/[^\n]*\n[^\n]*\n\s*focusOffBody\('#chat-compile-btn', '#chat-input'\);\s*\}$/],
     ['runCompile', /finally \{[\s\S]*focusOffBody\('#chat-compile-btn', '#chat-input'\);\s*\}\s*\}$/],
-    ['deleteConversationRow', /\}\);\s*focusOffBody\('\.chat-conv-pane \[data-conv-select\]', '#chat-new-btn'\);\s*\}$/],
-    ['deleteSelectedConversations', /\}\);\s*focusOffBody\('#chat-bulk-delete', '#chat-select-btn'/],
+    ['deleteConversationRow', /focusAfter:\s*\(\)\s*=>\s*focusOffBody\('\.chat-conv-pane \[data-conv-select\]', '#chat-new-btn'\)/],
+    ['deleteSelectedConversations', /focusAfter:\s*\(\)\s*=>\s*focusOffBody\('#chat-bulk-delete', '#chat-select-btn'/],
   ]) ok(re.test(extract(CHAT, fn)), `${fn}: focus is put back off <body> after its outcome (save, cancel, delete)`);
 }
 

@@ -7,9 +7,10 @@
  *   · only pull requests of tasks IN REVIEW, only by a checked number, only in
  *     the repository THIS COMPUTER knows the project by. An address an agent
  *     wrote is never followed;
- *   · only when a person looks: the project page calls the route when it opens
- *     and when its window comes back. Nothing here starts by itself, and no
- *     timer, MCP tool, Home read or widget reaches this module;
+ *   · only when a person looks: the project page, All projects and Home (Pro
+ *     only) call the route when they open and when the window comes back.
+ *     Nothing here starts by itself, and no timer, MCP tool, Simple Home or
+ *     widget reaches this module;
  *   · one request at a time for a pull request, PAUSE_MS between two, and
  *     silence for as long as GitHub asks for it.
  *
@@ -43,7 +44,8 @@ async function ask(client, repo, n) {
     const p = await client.getPull(owner, name, n);
     const head = p.head ? { head: p.head } : {};
     if (p.merged) return { state: 'merged', mergedAt: p.mergedAt, ...head };
-    return p.state === 'closed' ? { state: 'closed', closedAt: p.closedAt, ...head } : { state: 'open', ...head };
+    if (p.state === 'closed') return { state: 'closed', closedAt: p.closedAt, ...head };
+    return { state: 'open', ...(p.mergeable === false ? { clash: true, ...(p.base ? { base: p.base } : {}) } : {}), ...head };
   } catch (err) {
     const code = err && err.code;
     if (code === READ_ERROR_CODES.RATE_LIMIT || (err && (err.status === 429 || err.waitMs))) {

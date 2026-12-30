@@ -23,6 +23,7 @@ import path from 'path';
 import { readFile } from 'fs/promises';
 import { getDomainsDir } from './config.js';
 import { loadLaneView, laneResolveRead, laneSafeSegment } from './lane-read.js';
+import { WORKERS_FILENAME } from './workers.js';
 
 const lf = (b) => b.toString('utf8').replace(/\r\n/g, '\n');
 
@@ -57,6 +58,9 @@ export async function arrivedByLane(files) {
     for (const f of Array.isArray(files) ? files : []) {
       const p = pairOf(f);
       if (!p || !view.pairs.has(p.dir)) continue;
+      // v4.26.0 (W4): workers.json* (including .unreadable, .kept-*) is not a handoff save — never counted as an arrived save
+      // and never blocks a pair whose handoff already arrived by lane.
+      if (p.name.startsWith(WORKERS_FILENAME)) continue;
       if (!pairs.has(p.dir)) pairs.set(p.dir, { ...p, files: [] });
       pairs.get(p.dir).files.push({ path: f, name: p.name });
     }

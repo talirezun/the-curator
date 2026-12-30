@@ -9,13 +9,17 @@
 import { onSyncSteps, syncSteps, currentSyncRun, onSyncRunChange, adoptServerSyncJob } from '../../../shared/sync-run.js';
 import { onSyncStatus, readSyncStatus } from '../../../shared/sync-status.js';
 import { followLive } from '../../../shared/live-marks.js';
-import { pace, route } from '../../../shared/live-steps.js';
+import { pace, route, TRIP_MS } from '../../../shared/live-steps.js';
+import { TRIP_ONCE_MS } from '../../../shared/live-flow.js';
+import { reducedMotion } from '../../../shared/row-motion.js';
 import { fmtCount } from '../../../shared/format.js';
 import { viewSteps, runLine, TRIPS } from '../../sync/live.js';
 
 /** One journey (live-steps' 0.8 s), then the runner leaves the page. */
 const ONCE_MS = 900;
 const NEWS_MS = 2 * 60 * 1000;
+/** A step that travels is said as long as its sign is on its way (who-flow.js followRun): the words never run ahead of it. */
+const waitForSign = (ms) => new Promise((r) => { setTimeout(r, ms === TRIP_MS && !document.hidden && !reducedMotion() ? TRIP_ONCE_MS + 50 : ms); });
 const isNews = (iso, now) => { const t = Date.parse(iso || ''); return Number.isFinite(t) && now - t < NEWS_MS; };
 
 /**
@@ -29,8 +33,11 @@ export function liveView({ frame = null, auto = false, phone = null, once = null
   const s = (frame || []).find((x) => x.state === 'doing') || null;
   const trip = s && TRIPS.includes(s.id);
   const back = trip && s.id === 'in';
+  const words = frame ? runLine(frame, { auto, now }).words : '';
+  const stepRaw = frame ? runLine(frame, { auto: false, now }).words : '';
+  const step = frame && stepRaw && stepRaw !== 'Backing up…' && stepRaw !== 'Automatic backup…' ? stepRaw : '';
   return {
-    going: !!frame, words: frame ? runLine(frame, { auto, now }).words : '', busy: !!(frame && !trip), phone: !!goes,
+    going: !!frame, auto: !!auto, words, step, busy: !!(frame && !trip), phone: !!goes,
     run: trip ? { icon: s.id === 'ask' ? 'ask' : 'page', label: Number.isFinite(s.n) ? fmtCount(s.n) : '', how: s.quick ? (back ? 'back' : 'there') : back ? 'coming' : 'going' }
       : frame ? null : sends ? { icon: 'phone', how: 'going' } : once,
   };
@@ -51,7 +58,7 @@ export function watchLive(repaint, happened = null) {
       const steps = viewSteps(s.ended ? s.ended.steps : s.steps);
       if (steps.some((x) => x.state !== 'waiting')) {
         if (!pacer) {
-          const mine = pace({ trips: TRIPS, show: (f) => { if (pacer === mine) { frame = f; paint(); } } });
+          const mine = pace({ trips: TRIPS, wait: waitForSign, show: (f) => { if (pacer === mine) { frame = f; paint(); } } });
           pacer = mine; seenRun = Date.now();
         }
         pacer.push(steps);

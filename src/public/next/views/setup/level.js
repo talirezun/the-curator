@@ -15,7 +15,7 @@
 // kit's `asks`) and the press that writes is "Connect" / "Update".
 
 import { button } from '../../shared/button.js';
-import { notSentHtml } from './net.js';
+import { notSentHtml, onlyHereNetHtml, behindNetHtml } from './net.js';
 import { proofSlot } from './proof/model.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
@@ -23,7 +23,7 @@ import { ROW_CHEVRON } from '../../shared/row.js';
 import { allButton, found, searchField, shortOf } from '../../shared/short-list.js';
 import { copyLabelHtml, copiedNow } from '../../shared/copy.js';
 import { setupHeldWords, TEAM_SETUP, SKILLS_OLDER } from '../../shared/words.js';
-import { itemName, leftTitle, leftSentence, namesOf, filesSentence, labelOfHarness } from './left.js';
+import { itemName, leftTitle, leftSentence, namesOf, filesSentence, labelOfHarness, LEVEL_WORDS } from './left.js';
 import { liveLine, optionButton, headTools } from './page.js';
 
 export function esc(s) {
@@ -131,6 +131,30 @@ export function commitButtonsHtml(it, size) {
 export function commitCardHtml(c, line, id, here) {
   const it = Object.assign({}, c, { about: line.key });
   return cardHtml({ key: line.key, items: [it], first: it, title: c.title, level: c.level, word: c.word, markKind: c.markKind, verb: c.verb }, { id, here });
+}
+
+/**
+ * Grey "When you have time" card from GET /api/setup/connect/sent (only-here or newer).
+ * No amber, no "Check again", no file name in its visible words.
+ */
+export function sentCardHtml(it, o) {
+  if (!it) return '';
+  const opts = o || {};
+  const about = opts.about || it.key || '';
+  const pic = it.verdict === 'newer' ? behindNetHtml() : onlyHereNetHtml();
+  const id = opts.id || ('su-' + idOf(it.key || 'sent'));
+  return '<section class="su-nextcard is-later" id="' + esc(id) + '" data-su-card="' + esc(it.key) + '" aria-label="' + esc(it.title) + '">' +
+    '<p class="su-card-k">' + marker('update', { word: LEVEL_WORDS.grey }) + '</p>' +
+    '<p class="su-card-t">' + esc(it.title) + '</p>' +
+    '<p class="su-card-s">' + esc(it.says) + '</p>' +
+    pic +
+    '<div class="su-card-acts">' + copyButton({ id: id + '-copy', size: 'md', kind: 'secondary', label: LEVEL_TEXT.commitCopy, done: LEVEL_TEXT.commitCopied, attrs: { 'data-su-act': 'copy-sent', 'data-su-value': about } }) + '</div>' +
+  '</section>';
+}
+
+/** Quiet sentence when /sent answered 'unknown' for one or more projects (no card, no button, no amber). */
+export function sentUnknownHtml(sentence) {
+  return sentence ? '<p class="su-card-s" data-never-pro>' + esc(sentence) + '</p>' : '';
 }
 
 /** What a card says under its title. */
@@ -246,9 +270,9 @@ export function fixAllLineHtml(m) {
 /** One line that only opens a page: "1 more · 1 update", "Recent changes". */
 export const doorLineHtml = (key, title) => optionButton({ cls: 'su-tn su-door', id: 'su-li-' + idOf(key), act: 'open-line', value: key, inner: '<b>' + esc(title) + '</b>' + ROW_CHEVRON });
 
-/** The narrow first level. `x` = { done, card (its HTML; '' when nothing is left: the head above says it), rest (restWords), tree (treeHtml), recent }. */
+/** The narrow first level. `x` = { done, card (its HTML; '' when nothing is left: the head above says it), rest (restWords), sentUnknown?, tree (treeHtml), recent }. */
 export function levelOneHtml(x) {
-  return doneLinesHtml(x.done) + x.card + (x.rest ? doorLineHtml('left', x.rest) : '') + x.tree + (x.recent ? doorLineHtml('recent', LEVEL_TEXT.recent) : '');
+  return doneLinesHtml(x.done) + x.card + (x.rest ? doorLineHtml('left', x.rest) : '') + (x.sentUnknown || '') + x.tree + (x.recent ? doorLineHtml('recent', LEVEL_TEXT.recent) : '');
 }
 
 /** Level 2's crumb: a real Back button and the page's title. */

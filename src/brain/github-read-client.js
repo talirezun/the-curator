@@ -55,6 +55,7 @@
 
 import { readFileSync, existsSync } from 'fs';
 import { appPath, getCuratorConfigFile, getSyncConfigFile } from './paths.js';
+import { isBranchName } from './pull-seen.js';
 
 export const GITHUB_API = 'https://api.github.com';
 
@@ -526,7 +527,8 @@ export function createGitHubReadClient(cfg = {}) {
     },
 
     /**
-     * v4.20.0 — one pull request: `{state: 'open'|'closed', merged, mergedAt, closedAt, head}` (`head`: its newest commit, or null).
+     * v4.20.0 — one pull request: `{state: 'open'|'closed', merged, mergedAt, closedAt, head, mergeable, base}`
+     * (`head`: its newest commit, or null; `mergeable`: true, false, or null; `base`: target branch name, or null).
      * `merged` is GitHub's own explicit word; an answer without it, or about
      * another number, is malformed and never read as "not merged".
      */
@@ -539,7 +541,15 @@ export function createGitHubReadClient(cfg = {}) {
         throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub's answer about pull request ${number} of ${owner}/${repo} was not one.`);
       }
       const when = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null);
-      return { state: body.state, merged: body.merged, mergedAt: when(body.merged_at), closedAt: when(body.closed_at), head: body.head && /^[0-9a-f]{40,64}$/.test(body.head.sha) ? body.head.sha : null };
+      return {
+        state: body.state,
+        merged: body.merged,
+        mergedAt: when(body.merged_at),
+        closedAt: when(body.closed_at),
+        head: body.head && /^[0-9a-f]{40,64}$/.test(body.head.sha) ? body.head.sha : null,
+        mergeable: typeof body.mergeable === 'boolean' ? body.mergeable : null,
+        base: body.base && isBranchName(body.base.ref) ? body.base.ref : null,
+      };
     },
 
     /** How many HTTP requests this client has made. For disclosure, not control. */

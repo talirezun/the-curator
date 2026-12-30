@@ -187,7 +187,7 @@ async function layoutOf(domain, project) {
 }
 
 async function readProject(domain, project, layout) {
-  const r = await ws.listProjectSaves(domain, { project, tailBytes: JOURNAL_BYTES });
+  const r = await ws.listProjectSaves(domain, { project, tailBytes: JOURNAL_BYTES, ideas: true });
   if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'io' };
   // A handoff whose journal lost its line (a damaged or missing file) is there all the same. It says nothing about `kept`: that is no old version.
   const told = new Set(r.saves.filter((s) => s.kind !== 'spec').map((s) => `${s.scope}/${s.machine}/${s.at}`));

@@ -14,7 +14,9 @@
 .cur-toast-region {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  /* Ask keeps its box at the bottom (v4.26.0): views/chat.js measures it, 0px in every other view. The wrap has 28px of
+     fade above the box, so 20px less leaves a gap of 8. */
+  bottom: max(20px, calc(var(--ask-composer-h) - 20px));
   /* Above the listbox menus (60) and the view's own sticky bars; BELOW the
      modal sheets' scrims (200+), which are the one thing that may cover it. */
   z-index: 150;
@@ -69,6 +71,11 @@
   min-width: 0;
   flex: 1 1 auto;
 }
+
+/* v4.26.0: a sign before the words and one press after them ("… is in the Trash" · Undo). */
+.cur-toast.has-act { align-items: center; }
+.cur-toast-icon { flex: none; display: flex; color: var(--text-2); }
+.cur-toast-act { flex: none; }
 
 .cur-toast-title {
   font-family: var(--font-sans);

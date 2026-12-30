@@ -158,6 +158,7 @@ section('§2 — THE CENSUS: text coloured by tone may only SHRINK, per file');
 const BASELINE = {
   'shell.css':            { okwarn: 1, danger: 2 },
   'shared/model-chooser.css': { okwarn: 1, danger: 0 }, // a price that rises, amber in words: the owner's approved pictures 1, 2 and 6 (2026-12-23)
+  'shared/delete-card.css': { okwarn: 0, danger: 1 }, // the word "Trash" under its red mark: the owner's approved pictures 1 and 1b (2026-12-28)
   'views/chat.css':       { okwarn: 0, danger: 4 },   // v3.66.0 D: the four success/attention TEXT rules converted
   'views/health-review.css': { okwarn: 0, danger: 1 }, // "Goes away", once, in words: the one word on the desk that must not be missed (DESIGN §4, rule 5)
   'views/domains.css':    { okwarn: 0, danger: 3 },   // v3.66.0 E: all five success/attention TEXT rules converted

@@ -131,7 +131,7 @@ export function markdownLinks(text) {
 
 
 // ── A page's file name can end in a date and a hash (fix round V) ─────────
-const DATE_HASH_TAIL = /-\d{4}-\d{2}-\d{2}-[0-9a-f]{4}(?:\.md)?$/i;
+const DATE_HASH_TAIL = /-\d{4}-\d{2}-\d{2}-(?:[0-9a-f]{4}|[0-9a-f]{12})(?:\.md)?$/i;
 function nearMissByTail(path, isPage, pagePaths) {
   const m = /^((?:entities|concepts|summaries))\/([^/\s]+)$/.exec(path);
   if (!m) return null;
@@ -154,16 +154,17 @@ function nearMissByTail(path, isPage, pagePaths) {
 export function cleanPageTitle(title) {
   const s = String(title == null ? '' : title).trim();
   // a humanised slug: "… Research Paper 2026 12 04 99e9"
-  const w = /\s+\d{4}\s+\d{2}\s+\d{2}\s+[0-9a-f]{4}$/i.exec(s);
+  const w = /\s+\d{4}\s+\d{2}\s+\d{2}\s+(?:[0-9a-f]{4}|[0-9a-f]{12})$/i.exec(s);
   if (w && w.index > 0) return s.slice(0, w.index).trim();
-  const d = /-\d{4}-\d{2}-\d{2}-[0-9a-f]{4}$/i.exec(s);
+  const d = /-\d{4}-\d{2}-\d{2}-(?:[0-9a-f]{4}|[0-9a-f]{12})$/i.exec(s);
   if (d && d.index > 0) return s.slice(0, d.index);
   return s;
 }
 
 /** The humanised file name of a page path, tail removed ("Knowledge Accumulates …"). */
 export function slugTitle(path) {
-  const slug = String(path == null ? '' : path).split('/').pop().replace(/\.md$/i, '').replace(DATE_HASH_TAIL, '');
+  const raw = String(path == null ? '' : path).split('/').pop().replace(/\.md$/i, '');
+  const slug = raw.replace(DATE_HASH_TAIL, '') || raw;
   return slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : String(path == null ? '' : path);
 }
 

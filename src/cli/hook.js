@@ -364,7 +364,7 @@ export function tallyUsageLines(lines, { since, domain, project }) {
     if (!Number.isFinite(at) || at < since) continue;
     if (r.project !== undefined && r.project !== null && !wanted.has(r.project)) continue;
     anyCall++;
-    if (r.tool === SAVE_TOOL && r.ok === true && r.refused !== true) saves++;
+    if (r.tool === SAVE_TOOL && r.ok === true && r.refused !== true && r.small !== true) saves++;
     if (BOOTSTRAP_TOOLS.has(r.tool)) bootstraps++;
   }
   return { saves, bootstraps, anyCall };

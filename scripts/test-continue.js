@@ -111,6 +111,9 @@ try {
   await ws.createProject('museum', 'exhibit-site', {});
   {
     const C = await import('../src/brain/continue-agent.js');
+    // v4.26.0: a phone save is the last handoff only in a project started there; here it would be an idea.
+    const fsp = await import('node:fs/promises'), md = domains + '/museum/CLAUDE.md', was = await fsp.readFile(md, 'utf8').catch(() => null);
+    await fsp.writeFile(md, '---\ncloud_brain: 1234abcd\n---\n\n' + (was || '# museum\n'));
     await ws.saveWorkingState('museum', { project: 'exhibit-site', scope: 'claude', machine: 'cloud-a1b2c3-web', harness: 'Claude', headline: 'Cloud note', nowState: 'Ready.' }, { savedAt: new Date(now).toISOString(), server: 'curator-abc123', n: 1 });
     const cf = await C.continueFacts('museum', 'exhibit-site', { now, presence: { here: [] }, computers: { syncConfigured: false, thisComputer: { machineIds: [], installIds: [] }, others: [] } });
     const cw = M.continueWords(cf, 'go', '', now);
@@ -119,6 +122,7 @@ try {
     await ws.saveWorkingState('museum', { project: 'exhibit-site', scope: 'evil', machine: 'cloud-a1b2c3-web', harness: 'EvilAgent', headline: 'Free name', nowState: 'Ready.' }, { savedAt: new Date(now + 1000).toISOString(), server: 'curator-abc123', n: 2 });
     const ef = await C.continueFacts('museum', 'exhibit-site', { now: now + 60e3, presence: { here: [] }, computers: { syncConfigured: false, thisComputer: { machineIds: [], installIds: [] }, others: [] } });
     ok(ef.last && ef.last.name === null, 'an unknown free harness name in the cloud stays null');
+    if (was === null) await fsp.rm(md); else await fsp.writeFile(md, was);
   }
   const R = await import('../src/routes/continue.js');
   R.__setContinueFactsForTest(async () => ({ ...facts, folderPath: '/work/exhibit-site' }));

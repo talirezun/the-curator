@@ -12,13 +12,26 @@ export { counted, handoffs };
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const RANGES = Object.freeze([{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }]);
+/** Projects shown at rest before the fold. */
+export const ROWS_NEAR = 3;
 /** Projects shown before "Show all". */
 export const ROWS_FIRST = 12;
 /** in-use.js IN_USE_NOW_MS: "in use now" is a call in the last ten minutes, judged again at every paint. */
 export const IN_USE_MS = 10 * 60 * 1000;
 
+/** Words for "new since you last looked" marks on Pro's Home. */
+export const MARKS_WORDS = Object.freeze({
+  newPrefix: 'New since you last looked: ',
+  stopped: 'you stopped here',
+  stoppedTitle: 'You last looked on ',
+  stoppedSpoken: 'You last looked here',
+});
+
 const p2 = (n) => String(n).padStart(2, '0');
 const arr = (v) => (Array.isArray(v) ? v : []);
+const rowKey = (r) => r.domain + '/' + r.project;
+const usingNow = (r, now) => arr(r && r.now).some((a) => now - Date.parse(a && a.at) <= IN_USE_MS);
+
 /** The local day a 'YYYY-MM-DD' names. */
 export function dateOf(day) { const [y, m, d] = String(day).split('-').map(Number); return new Date(y, m - 1, d); }
 /** The local day of a moment. */
@@ -30,6 +43,69 @@ export function dayWords(day) { const d = dateOf(day); return WEEKDAYS[d.getDay(
 export const timeWords = (iso) => { const d = new Date(iso); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
 /** "Tue 22 Dec, 18:20" */
 export function momentWords(iso) { const d = new Date(iso); return WEEKDAYS[d.getDay()].slice(0, 3) + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3) + ', ' + timeWords(iso); }
+
+/** The newest `last.at` of a row's bars ('' when none). Pure. */
+export function newestOf(r) {
+  let best = '';
+  for (const b of arr(r && r.boxes)) {
+    const list = b && (b.parts || b.bars) ? (b.parts || b.bars) : [b];
+    for (const p of list) {
+      const at = p && p.last && typeof p.last.at === 'string' ? p.last.at : '';
+      if (at && at > best) best = at;
+    }
+  }
+  return best;
+}
+
+/** Sort `d.rows`: in-use now first, then newest handoff first; with `order` (kept keys), known rows keep their places and new ones follow. Pure. */
+export function nearFirst(d, order = null, now = Date.now()) {
+  const rows = arr(d && d.rows).slice();
+  const cmpFresh = (a, b) => {
+    const ua = usingNow(a, now) ? 1 : 0;
+    const ub = usingNow(b, now) ? 1 : 0;
+    if (ua !== ub) return ub - ua;
+    const na = newestOf(a);
+    const nb = newestOf(b);
+    if (na !== nb) return nb > na ? 1 : -1;
+    return 0;
+  };
+  const kept = order ? [...order] : [];
+  if (!kept.length) return rows.sort(cmpFresh);
+  const pos = new Map();
+  kept.forEach((k, i) => { if (!pos.has(k)) pos.set(k, i); });
+  return rows.sort((a, b) => {
+    const pa = pos.has(rowKey(a)) ? pos.get(rowKey(a)) : Infinity;
+    const pb = pos.has(rowKey(b)) ? pos.get(rowKey(b)) : Infinity;
+    if (pa !== pb) return pa - pb;
+    return cmpFresh(a, b);
+  });
+}
+
+/** The fold line under the first ROWS_NEAR projects: { label, names, alert? } or null when nothing is folded. Pure. */
+export function moreLine(rows, d, fresh = '') {
+  const list = arr(rows);
+  const quiet = arr(d && d.quiet);
+  const q = quiet.length;
+  const others = d ? othersLine(d) : '';
+  if (list.length) {
+    const all = arr(d && d.rows).length ? arr(d.rows) : list;
+    const nameOf = (r) => {
+      const two = r.two || all.some((x) => x && x !== r && x.project === r.project && x.domain !== r.domain);
+      return two && r.domain ? r.project + ' (domain ' + r.domain + ')' : r.project;
+    };
+    const label = fmtCount(list.length) + (list.length === 1 ? ' more project' : ' more projects');
+    const hit = fresh ? list.find((r) => (r.key || rowKey(r)) === fresh) : null;
+    if (hit) return { label, names: nameOf(hit) + ' has a new handoff', alert: true };
+    const items = list.map((r) => ({ key: r.key || rowKey(r), name: nameOf(r) }));
+    const tail = q ? 'and ' + fmtCount(q) + ' without a handoff' : '';
+    const parts = items.map((x) => x.name);
+    if (tail) parts.push(tail);
+    return { label, names: parts.join(' · '), items, tail, alert: false };
+  }
+  if (q) return { label: fmtCount(q) + (q === 1 ? ' project' : ' projects') + ' without a handoff', names: quiet.join(' · '), alert: false };
+  if (others) return { label: 'Other computers', names: others, alert: false };
+  return null;
+}
 
 /** The four shades: where each starts, and what the darkest one means. One box of a month is a whole day. */
 export const SHADES = Object.freeze({
@@ -160,12 +236,39 @@ export function dayStory(d) {
 
 /** What happened since the person last looked: [{ domain, project, time, mono, words, title }] from the answer's `since`. */
 export function sinceLines(d, now = Date.now()) {
-  return arr(d && d.since && d.since.rows).map((r) => {
+  return arr(d && d.since && d.since.rows).filter((r) => r && typeof r === 'object' && typeof r.at === 'string' && Number.isFinite(Date.parse(r.at))).map((r) => {
     const who = r.agent || 'An agent harness';
     const title = r.plan !== null && r.plan !== undefined ? planTitle(r) : r.headline || '';
     return { domain: r.domain, project: r.project, mono: monogram(r.agentId, who), title, time: dayOf(Date.parse(r.at)) === dayOf(now) ? timeWords(r.at) : momentWords(r.at),
       words: who + (r.here ? '' : ' ' + whereWords(r.computer)) + (r.hands > 1 ? ' and ' + (r.hands === 2 ? 'one more' : (r.hands - 1) + ' more') : '') + ' · ' + (r.n === 1 ? 'saved once' : 'saved ' + fmtCount(r.n) + ' times') };
   });
+}
+
+/** Map 'domain/project' → one sentence for each project that moved since the person last looked. PURE. */
+export function movedSince(d, now = Date.now()) {
+  const out = new Map();
+  for (const x of sinceLines(d, now)) {
+    if (typeof x.domain !== 'string' || !x.domain || typeof x.project !== 'string' || !x.project) continue;
+    const key = x.domain + '/' + x.project;
+    if (out.has(key)) continue;
+    out.set(key, MARKS_WORDS.newPrefix + x.words + ' · ' + x.time + (x.title ? ' · ' + x.title : ''));
+  }
+  return out;
+}
+
+/** Where to place the "you stopped here" bookmark in `stops` (oldest first): 0..stops.length-1 (before stops[i]), or -1. PURE. */
+export function stoppedAt(d, stops) {
+  const from = Date.parse((d && d.since && d.since.from) || '');
+  if (!Number.isFinite(from) || !d || typeof d.day !== 'string' || !Array.isArray(stops) || !stops.length) return -1;
+  const sinceDay = dayOf(from);
+  if (d.day < sinceDay) return -1;
+  const firstAfter = stops.findIndex((s) => {
+    const t = Date.parse((s && (s.at || (s.rows && s.rows[0] && s.rows[0].at))) || '');
+    return Number.isFinite(t) && t > from;
+  });
+  if (firstAfter < 0) return -1;
+  if (d.day > sinceDay) return d.day === d.today ? 0 : -1;
+  return firstAfter;
 }
 
 /** What this page cannot know, said: [{ tone, title, line }]. */

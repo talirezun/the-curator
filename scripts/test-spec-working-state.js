@@ -164,7 +164,7 @@ section('§4  The budget table, against the live constants');
     .map((r) => ({ label: r[0], value: firstInt(r[1]), constant: tick(r[2]), behaviour: r[3] }))
     .filter((r) => r.constant && /^[A-Z][A-Z0-9_]+$/.test(r.constant));
 
-  const EXPECTED_ROWS = 14;   // every constant the spec promises a number for (v3.67.0: + READING_BUDGET_MIN_BYTES)
+  const EXPECTED_ROWS = 15;   // every constant the spec promises a number for (+ MAX_RECHECK_CHARS)
   ok(parsed.length === EXPECTED_ROWS,
     `the table names ${parsed.length} constants (expected ${EXPECTED_ROWS} — a row that stops parsing must red, not vanish)`);
 

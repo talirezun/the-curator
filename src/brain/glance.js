@@ -20,6 +20,7 @@
  * was written (git-limit.js writeEpoch) and at most KEEP_MS; everything else is
  * read each time. A part that cannot be read adds nothing and is named in `missing`.
  */
+import { getUiDetail } from './config.js';
 import { writeEpoch } from './git-limit.js';
 import { sharedNeedsSummary, readNeedsRows } from './needs-summary.js';
 import * as HM from '../public/next/views/home/model.js';
@@ -68,7 +69,9 @@ export async function glanceFacts(now = Date.now()) {
   ]);
   let settled = new Set();
   try { settled = new Set((await import('./team-choices.js')).readTeamLeft()); } catch { settled = new Set(); }
-  return { now, presence, rows, snoozes, overview, plan, team, sync, settled, summary, models, missing: [...new Set(missing)] };
+  let split = false;
+  try { split = getUiDetail() === 'pro'; } catch { split = false; }
+  return { now, presence, rows, snoozes, overview, plan, team, sync, settled, summary, models, split, missing: [...new Set(missing)] };
 }
 /** What GET /api/sharedbrain/list says of the pages waiting to be sent (Home's Team row). */
 async function sharedBrains() {
@@ -102,16 +105,17 @@ function levelsOf(f) {
   const projects = entries.map((e) => HM.mergeNeedsSummary({ domain: e.domain, project: e.slug, needs: null, needRows: null, resumes: null, keptAt: null, savedAnywhere: undefined }, e));
   const hereName = f.presence && f.presence.thisComputer ? f.presence.thisComputer.name : '';
   const list = HM.homeNeeds({
-    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks' || r.kind === 'cloud'), modelNeeds: f.models,
+    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks' || r.kind === 'cloud'), modelNeeds: f.models, split: f.split === true,
   });
-  const active = HM.applySnooze(list, { rule: SNOOZE, items: f.snoozes, now: f.now }).active;
-  // A team's rows are final as the server wrote them (needs-summary.js teamNeedsRows); once Home draws them itself they are in `active` by their key.
-  for (const r of f.rows) if (r.kind !== 'tasks' && r.kind !== 'cloud' && !active.some((x) => x.key === r.key)) active.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
-  return HM.homeLevels(active, leftModel(f.overview, { plan: f.plan, settled: f.settled }));
+  // A team's rows are final as the server wrote them (needs-summary.js teamNeedsRows); once Home draws them itself they are in the list by their key.
+  for (const r of f.rows) if (r.kind !== 'tasks' && r.kind !== 'cloud' && !list.some((x) => x.key === r.key)) list.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
+  return HM.homeLevels(list, leftModel(f.overview, { plan: f.plan, settled: f.settled }), { rule: SNOOZE, items: f.snoozes, now: f.now });
 }
-/** Home's red and amber rows over the facts; `waits`: does it light the icon's dot (shared/waits-for-you.js). Pure. */
+/** Home's red and amber rows over the facts, and the serious ones that were put off: they stay in the number, so they stay
+ *  in this list too, which says until when; `waits`: does it light the icon's dot (shared/waits-for-you.js). Pure. */
 export function needsOf(f, levels = levelsOf(f)) {
-  return [...levels.red, ...levels.amber].map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.detail || '', ...(it.from ? { from: it.from } : {}), waits: waitsForYou(it), target: targetOf(it) }));
+  const off = (levels.put || []).filter((it) => it.serious && it.level !== 'grey');
+  return [...levels.red, ...levels.amber, ...off].map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.until ? 'Not now · back ' + HM.fmtBackDay(it.until, f.now) : it.detail || '', ...(it.from ? { from: it.from } : {}), waits: waitsForYou(it), target: targetOf(it) }));
 }
 
 /** Who works where: agents of this computer, the other computers, other people. Newest first. Pure. */
@@ -159,6 +163,17 @@ export function heardOf(f) {
   });
 }
 
+/** Reported workers from presence, with links stripped (never sent to the widget/tray). Pure. */
+export function workersOf(f) {
+  const w = f && f.presence && f.presence.workers;
+  if (!w || typeof w !== 'object') return null;
+  return {
+    items: (Array.isArray(w.items) ? w.items : []).map(({ link: _l, linkHost: _lh, ...rest }) => rest),
+    counts: w.counts,
+    emptyLabel: w.emptyLabel || 'No worker reported',
+  };
+}
+
 /** THE ANSWER: GET /api/glance. Never throws. */
 export async function glance(now = Date.now()) {
   const f = await glanceFacts(now);
@@ -167,6 +182,9 @@ export async function glance(now = Date.now()) {
   const needs = levels ? needsOf(f, levels) : [];
   const w = guard(() => workingOf(f), { rows: [], last: null });
   const heard = guard(() => heardOf(f), arrivals({ now }));
+  const workers = guard(() => workersOf(f), null);
+  const plans = f.presence && Array.isArray(f.presence.plans) ? f.presence.plans : null;
+  const room = f.presence && f.presence.room && typeof f.presence.room === 'object' ? f.presence.room : null;
   return {
     ok: true, readAt: new Date(now).toISOString(),
     needs, badge: levels ? levels.badge : null, tone: levels ? levels.tone : null, working: w.rows, lastWorking: w.last,
@@ -174,5 +192,8 @@ export async function glance(now = Date.now()) {
     alone: !(f.presence && f.presence.others && f.presence.others.length) && !heard.others.length,
     setup: { known: f.summary.known === true, computing: f.summary.computing === true },
     missing: f.missing,
+    ...(workers ? { workers } : {}),
+    ...(plans ? { plans } : {}),
+    ...(room ? { room } : {}),
   };
 }

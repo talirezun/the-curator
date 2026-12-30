@@ -12,11 +12,11 @@
  *       In a list it is drawn on hover, on keyboard focus and on the chosen row
  *       (sidebar.css); it keeps its place always, so no row moves.
  *       `tab: false` takes it out of the Tab order: a tree has one row in it at a time.
- *   onProjectChanged(fn) → fn({ action: 'renamed'|'deleted', domain, project,
+ *   onProjectChanged(fn) → fn({ action: 'renamed'|'deleted'|'restored', domain, project,
  *       to? }) after it happened; returns a stop function. The host reads its
  *       list again and puts focus on a project that exists.
  *   menuOptionsFor(domain, project) → { options, foot } (PURE).
- *   renameDrawerContent(s) · deleteDrawerContent(s) → openReader payloads (PURE).
+ *   renameDrawerContent(s) → an openReader payload (PURE). Delete is shared/delete-card.js.
  *
  * WHAT CANNOT BE RENAMED OR DELETED SAYS WHY, in the menu: the domain's own
  * project (it goes with its domain) and a read-only copy of a Shared Brain.
@@ -40,10 +40,6 @@ export const MENU_ID = (place, domain, project) => 'pm-' + [place, domain, proje
 export const OWN_PROJECT_WORDS = 'This is the domain’s own project. It is renamed or deleted with its domain, in Your brain.';
 export const READ_ONLY_WORDS = 'This is a read-only copy of a Shared Brain, so its projects are not changed here.';
 export const RENAME_WORDS = 'Its handoffs, documents and settings come along. An agent that still uses the old name opens it too, and your other computers get the new name with their next backup.';
-export const DELETE_WORDS = 'Its brief, its documents and every agent’s handoffs and history go to the Trash. You can bring them back in Settings › Trash. The wiki pages of this domain are not touched.';
-// v4.21.0 (F3): what Delete never touches, said before the press.
-export const DELETE_FOLDER_WORDS = 'Its code folder is not touched: The Curator’s section in CLAUDE.md and AGENTS.md and the .curator-project file stay there until you remove them.';
-
 /**
  * v4.21.0 (F3): after the delete, ONE plain sentence on what is left in the
  * project's code folder on this computer and what to do (the route's
@@ -56,8 +52,6 @@ export function folderLeftWords(left) {
   const list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
   return 'Its folder ' + String(left.display || '') + ' still has ' + list + ', so an agent opened there looks for a project that is gone: remove ' + (parts.length === 1 ? 'it' : 'them') + ' there, or use Undo in Setup › Recent changes while it is offered.';
 }
-
-export const DELETE_BACKUP_WORDS = 'With Backup on, your next backup also removes it from GitHub, and your other computers then remove it too. If an agent on one of them saves here before that, that one handoff comes back as a project with this name.';
 
 /** The menu's entries, and the sentence under them when the project cannot be renamed or deleted. PURE. */
 export function menuOptionsFor(domain, project) {
@@ -122,19 +116,6 @@ export function renameDrawerContent(s) {
   });
 }
 
-/** s = { domain, project, typed, busy?, error?, teamHtml?, returnFocusTo? } */
-export function deleteDrawerContent(s) {
-  const head = { kicker: 'Project', brain: 'agents', title: 'Delete “' + s.project + '”?', returnFocusTo: s.returnFocusTo || undefined };
-  // v4.19.0: a live Team project is left or stopped first, in Setup: one door, nothing to type.
-  if (s.teamHtml) return drawerContent({ ...head, body: s.teamHtml, footer: { end: [cancel] } });
-  return drawerContent({
-    ...head,
-    body: drawerSection({ label: 'What happens', body: '<p class="cn-hint">' + escapeHtml(DELETE_WORDS) + '</p><p class="cn-hint">' + escapeHtml(DELETE_FOLDER_WORDS) + '</p><p class="cn-hint">' + escapeHtml(DELETE_BACKUP_WORDS) + '</p>' }) +
-      field({ id: 'pa-confirm', labelHtml: 'Type <span class="mono">' + escapeHtml(s.project) + '</span> to confirm', value: s.typed, busy: s.busy, bad: !!s.error, msg: s.error || '' }),
-    footer: { end: [cancel, { kind: 'destructive', solid: true, inConfirm: true, label: s.busy ? 'Deleting…' : 'Delete project', id: 'pa-go', disabled: !!s.busy || s.typed !== s.project }] },
-  });
-}
-
 // ── The press ─────────────────────────────────────────────────────────────
 
 const listeners = new Set();
@@ -183,7 +164,7 @@ const fieldKeys = (input, onInput, go) => {
 };
 const says = (m) => {
   const p = document.getElementById('pa-msg');
-  const input = document.getElementById('pa-name') || document.getElementById('pa-confirm');
+  const input = document.getElementById('pa-name');
   if (!p || !input) return;
   p.textContent = m.msg;
   p.className = m.bad ? 'cn-error' : 'cn-hint';
@@ -224,38 +205,27 @@ export async function openRenameProject({ domain, project, returnFocusTo }) {
   }).catch(() => { /* the server refuses a taken name */ });
 }
 
+/** The one delete card (shared/delete-card.js), then the one line with Undo. */
 export async function openDeleteProject({ domain, project, returnFocusTo }) {
-  const s = { domain, project, typed: '', busy: false, error: null, teamHtml: '', returnFocusTo };
-  const d = await drawerFor(s, deleteDrawerContent, () => {
-    const input = document.getElementById('pa-confirm');
-    if (input) fieldKeys(input, () => { s.typed = input.value; if (s.error) { s.error = null; says({ msg: '', bad: false }); } goEnabled(s.typed === project); }, go);
-    const b = document.getElementById('pa-go');
-    if (b) b.addEventListener('click', go);
+  const { openDeleteCard, inTheTrash, projectCard, askServer } = await import('./delete-card.js');
+  const team = async (role) => ({ refusalHtml: (await import('../views/projects/team.js')).teamBeforeDeleteHtml(domain, project, role === 'owner' ? 'owner' : 'member') });
+  let first = null;   // v4.19.0: a live Team project is left or stopped first, in Setup
+  openDeleteCard({
+    title: 'Delete ' + project + '?',
+    read: async () => { const p = await askServer(urlOf(domain, project) + '/delete-preview'); first = p.team ? await team(p.team) : null; return p; },
+    model: projectCard,
+    state: () => first,
+    remove: async (p) => {
+      const release = (await import('../app.js')).beginDomainWrite(domain, 'project-delete');
+      try { return await askServer(urlOf(domain, project), 'DELETE', { confirm: project, basis: p.basis }); } finally { release(); }
+    },
+    refused: (err) => (err.body && err.body.reason === 'team-live' ? team(err.body.role) : null),
+    focusAfter: () => { const b = document.getElementById(returnFocusTo) || document.getElementById('main'); if (b) b.focus({ preventScroll: true }); },
+    done: (r) => {
+      inTheTrash({ name: project, trash: r.trash, note: folderLeftWords(r.folderLeft), onRestored: () => done({ action: 'restored', domain, project }) });
+      done({ action: 'deleted', domain, project });
+    },
   });
-  async function go() {
-    if (s.busy || s.typed !== project) return;
-    s.busy = true; s.error = null; d.paint('pa-confirm');
-    const release = d.app.beginDomainWrite(domain, 'project-delete');
-    let err = null;
-    // The typed name is SENT: the route checks it too.
-    let answer = null;
-    try { answer = await ask(urlOf(domain, project), send('DELETE', { confirm: s.typed })); } catch (e) { err = e; } finally { release(); }
-    s.busy = false;
-    if (err) {
-      if (err.body && err.body.reason === 'team-live') {
-        const { teamBeforeDeleteHtml } = await import('../views/projects/team.js');
-        s.teamHtml = teamBeforeDeleteHtml(domain, project, err.body.role === 'owner' ? 'owner' : 'member');
-        d.paint('prj-team-first'); return;
-      }
-      s.error = await sentenceOf(err); d.paint('pa-confirm'); return;
-    }
-    if (d.isOpen()) d.app.closeReader();
-    const { showToast } = await import('./toast.js');
-    const left = folderLeftWords(answer && answer.folderLeft);
-    showToast({ key: 'project-changed', tone: 'success', title: 'Project “' + project + '” deleted', lines: ['It is in Settings › Trash. Restore brings it back.', ...(left ? [left] : [])] });
-    done({ action: 'deleted', domain, project });
-  }
-  d.paint('pa-confirm');
 }
 
 /** Focus never lands on nothing: the main column at once, then where the host puts it. Setup and Home read again by the one rule (shared/changed.js). */

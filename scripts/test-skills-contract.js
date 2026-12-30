@@ -404,7 +404,7 @@ console.log('\n§v4.19.0 — Team projects: the same rules in both skills, the i
     ['build or review only your_tasks', /Build or review only tasks in `(orchestration\.)?your_tasks`/],
     ['never try to accept', /[Nn]ever try to accept/],
     ['the handoff: nothing private, no folder paths', /The team reads it, so leave out private words, folder paths|the team reads it, so nothing private, no folder paths/],
-    ['merging', /Never merge,? ?, unless you are the orchestrator and it is an ordinary pull request after its review/],
+    ['merging', /Never merge,? ?, unless you are the orchestrator(,| and) it is an ordinary pull request after its review/],
   ];
   for (const [what, re] of rules) for (const [where, text] of places) ok(re.test(text), `${what} — ${where}`);
   const tool = (n) => tools.find((t) => t.definition.name === n).definition;

@@ -710,7 +710,8 @@ const revealSrc = extractFunction(src, 'revealMessage');
 ok(/if \(r\.top >= 0 && r\.bottom <= window\.innerHeight\) return false;/.test(revealSrc),
    'revealMessage is a NO-OP when the message is already fully in view — it must not yank the page under someone who can already read it');
 ok(/typeof el\.scrollIntoView === 'function'/.test(revealSrc), 'it degrades safely if scrollIntoView is unavailable');
-for (const fn of ['runCreateDomain', 'runRenameDomain', 'runDeleteDomain']) {
+// Deleting is the one delete card since v4.26.0: its refusal stands in the card itself, in front of the page (test-delete-card.js).
+for (const fn of ['runCreateDomain', 'runRenameDomain']) {
   ok(/revealMessage\('\.dm-lc-refusal, \.dm-lc-error'\)/.test(extractFunction(src, fn)),
      fn + ' reveals its refusal/error too');
 }

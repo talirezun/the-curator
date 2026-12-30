@@ -26,7 +26,7 @@ import {
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -347,7 +347,7 @@ export async function startRealServer(world, { preload = [], extraEnv = {}, time
   const port = await freePort();
   Object.assign(env, world.env, extraEnv, { PORT: String(port) });
   const args = [];
-  for (const p of [SERVER_STUB, ...preload]) args.push('--import', p);
+  for (const p of [SERVER_STUB, ...preload]) args.push('--import', /^(?:file|data|node):/.test(p) ? p : pathToFileURL(p).href);   // a bare C:\… is no address to node
   // `prefix`: a command the server runs under (the resource gate's slow-computer profile).
   const [file, ...argv] = [...prefix, process.execPath, ...args, path.join(REPO, 'src', 'server.js')];
   const child = spawn(file, argv, { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe', ...(ipc ? ['ipc'] : [])] });

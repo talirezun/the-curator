@@ -227,7 +227,7 @@ export function needFix(it, domain, project, cls) {
  * (views/setup/left.js commitOf): the same state the sidebar and Setup show, with the same door. null when none waits. Pure.
  */
 export function commitNeed(c, domain, project) {
-  if (!c) return null;
+  if (!c || c.ask === true) return null;
   const files = c.list[0].files;
   const names = files.length > 1 ? files.slice(0, -1).join(', ') + ' and ' + files[files.length - 1] : files[0];
   const reason = c.local ? 'Its note for your agents is not saved in git yet.' : 'Your other computers don’t have its note for your agents yet.';

@@ -103,6 +103,8 @@ section('§4b found in the audit');
 }
 section('§5 a place that holds only saves from the server');
 {
+  // Started on the phone: only there are such saves handoffs (elsewhere they are ideas, and no list for an agent has them; test-cloud-ideas.js).
+  writeFileSync(path.join(DOMAINS, 'work', 'CLAUDE.md'), '---\ncloud_brain: a1b2c3d4\n---\n# work\n');
   const PLACE = 'cloud-abc123-web', T0 = Date.parse('2026-12-01T10:00:00Z'), iso = (m) => new Date(T0 + m * 60000).toISOString();
   const jOf = (p, m = PLACE) => path.join(DOMAINS, 'work', 'state', p, 'claude', m, 'journal.jsonl');
   const save = async (p, n, min, more = {}) => { const r = await WS.saveWorkingState('work', { project: p, scope: 'claude', machine: PLACE, harness: 'Claude', headline: `note ${n}`, nowState: 'x', replace: true, ...more }, { server: 'curator-abc123', n, savedAt: iso(min) }); if (!r.ok) throw new Error(r.message); };

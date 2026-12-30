@@ -35,7 +35,8 @@ try {
   await h.press('[data-need="cloud-plan"] button'); ok((await h.text('#reader-root #lk')).length === 1, 'Look opens on the right', await h.text('#reader-root'));
 
   log('\nHe has read it');
-  await page.evaluate(async () => { const p = (await (await fetch('/api/cloud-saves')).json()).plans[0]; await fetch('/api/cloud-saves/plan-read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ domain: p.domain, sha: p.sha, briefSha: p.briefSha }) }); });
+  await kit.pressSel(page, '#reader-root button', 'I have read it'); await until(async () => /You have read the plan/.test((await h.text('#reader-root'))[0] || '')); ok(/You have read the plan/.test((await h.text('#reader-root'))[0] || ''), 'I have read it, pressed: Look says so', (await h.text('#reader-root'))[0]);
+  await kit.pressSel(page, '#reader-root button', '^\\s*(Close|Done)').catch(() => kit.key(page, 'Escape')); await kit.settled(page);
   await until(async () => !(await need())); ok(!(await need()), 'the page follows by itself, without a reload', await need()); await open('memory', PROJECT); await h.shot('project-read-alone');
   ok(!(await need()) && !/No save yet/.test(await main()) && /Three steps/.test(await main()) && /3 tasks/.test(await main()) && /two agents/.test(await main()), 'no agent has worked here: the steps, and what the plan waits for; no “No save yet”, no button that leads to a “no”', (await main()).slice(0, 700));
   await w.add(S.note('Five town halls asked', { app: 'chatgpt', ago: 9e4 })); await w.add(S.note('Prices are done', { ago: 6e4 })); await w.press(); await open('memory', PROJECT);
@@ -45,8 +46,14 @@ try {
   await open('memory', PROJECT); await h.shot('project-can-start');
   ok(/^Its plan can start 3 tasks, for Claude and ChatGPT Orchestrate it$/.test(await need()) && /Prices checked on this Mac/.test(await main()), 'with a save from a computer: it can start, and the last handoff stands below', await need());
   await h.press('[data-need="cloud-plan"] button'); await wait(1200); ok(/wedding-season · Orchestrate this project/.test((await h.text('.su-body'))[0] || ''), 'Orchestrate it: its page in Setup opens', (await h.text('.su-body'))[0]); await h.shot('orchestrate');
-  const t = await srv.call('GET', '/memory/wedding-season/wedding-season/tasks'), on = await srv.call('POST', '/memory/wedding-season/wedding-season/orchestration', { on: true, orchestrator: t.agents[0].agent, excluded: [], expect: t.version }); await open('memory', PROJECT);
-  ok(on.ok && !(await need()), 'orchestrated: the row is gone', on);
+  // First: where do his agents work? Then who plans, then who builds.
+  const seen = (sel) => page.evaluate((q) => !!document.querySelector(q), sel);
+  await until(() => seen('#su-orch-s-one, #su-orch-s-computers, [id^="su-orch-p-"]')); if (await seen('#su-orch-s-one')) { await h.press('#su-orch-s-one'); await until(() => seen('[id^="su-orch-p-"]')); }
+  if (!(await seen('[id^="su-orch-p-"]'))) throw new Error('no choice of who plans: ' + (await h.text('.su-body'))[0]);
+  await h.press('[id^="su-orch-p-"]:not([disabled])'); if (await page.evaluate(() => !!document.getElementById('su-orch-next'))) await h.press('#su-orch-next');
+  await h.press('#su-orch-go'); await until(async () => page.evaluate(() => !!document.querySelector('#su-orch-change, #su-orch-continue')));
+  const on = await srv.call('GET', '/memory/wedding-season/wedding-season/tasks'); await h.shot('orchestrated'); await h.press('#setup-dock [data-su-close]'); await until(async () => !(await need()));
+  ok(on.on === true && !(await need()), 'Orchestrate, pressed: it is on, and the row is gone by itself', on);
 
   log('\nPro, dark, narrow');
   await w.add(['save_project_brief', { domain: 'wedding-season', project: 'wedding-season', text: '# Second plan\n\n- T-009 | Ribbon | claude | needs:\n' }, { ago: 1000 }]); await w.press();

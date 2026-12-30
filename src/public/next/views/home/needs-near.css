@@ -1,0 +1,678 @@
+/* views/home/needs-near.css — PRO'S HOME: compact Needs you card (v4.26.0).
+   Owns the `hn-` prefix. Colours and sizes through tokens only; no `.kit-` selector. */
+
+.hn-head {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-md);
+  min-width: 0;
+}
+
+.hn-head .hm-sec-head {
+  margin: 0;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.hn-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 18px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  font: var(--weight-medium) var(--text-xs)/1 var(--font-mono);
+  font-variant-numeric: var(--numeric-tabular);
+}
+
+.hn-count[data-level="amber"] {
+  background: var(--status-attn-tint);
+  color: var(--text);
+}
+
+.hn-count[data-level="amber"] > svg {
+  color: var(--st-need);
+}
+
+.hn-count[data-level="red"] {
+  background: var(--status-err-tint);
+  color: var(--st-fail);
+}
+
+/* ── Card ──────────────────────────────────────────────────────────────── */
+.hn-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.hn-card[data-tone="amber"] {
+  border-color: var(--status-attn-border);
+  background: var(--status-attn-tint);
+}
+
+.hn-card[data-tone="red"] {
+  border-color: var(--status-err-border);
+  background: var(--status-err-tint);
+}
+
+.hn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hn-card > .hn-list {
+  flex: 1 1 auto;
+}
+
+/* Top rows share any spare height while the card aligns with Handoffs. */
+.hn-card > .hn-list > .hn-need {
+  flex: 1 1 auto;
+}
+
+.hn-extra:not(:empty) {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.hn-card[data-tone="amber"] .hn-extra:not(:empty) {
+  border-top-color: var(--status-attn-border);
+}
+
+.hn-card[data-tone="red"] .hn-extra:not(:empty) {
+  border-top-color: var(--status-err-border);
+}
+
+/* ── Compact item ──────────────────────────────────────────────────────── */
+.hn-need {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: var(--space-3);
+  row-gap: 0;
+  align-items: center;
+  align-content: center;
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.hn-need + .hn-need {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.hn-card[data-tone="amber"] .hn-list > .hn-need + .hn-need {
+  border-top-color: var(--status-attn-border);
+}
+
+.hn-card[data-tone="red"] .hn-list > .hn-need + .hn-need {
+  border-top-color: var(--status-err-border);
+}
+
+.hn-need:hover {
+  background: var(--mat-row-hover);
+}
+
+.hn-sign {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--text-2);
+}
+
+.hn-sign .hm-mono {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  font-size: var(--text-2xs);
+  border-radius: var(--radius-sm);
+}
+
+.hn-sign .hm-need-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hn-sign svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Sentence button covers the whole item via ::after; action buttons sit above it. */
+.hn-what {
+  grid-column: 2;
+  grid-row: 1;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  font: var(--weight-medium) var(--text-sm)/1.3 var(--font-sans);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.hn-what::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.hn-need.is-question .hn-what {
+  font-weight: var(--weight-semibold);
+}
+
+.hn-what:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+  border-radius: var(--radius-xs);
+}
+
+.hn-meta {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  min-width: 0;
+}
+
+.hn-need.has-sub .hn-sign {
+  grid-row: 1 / span 3;
+}
+
+.hn-sub {
+  grid-column: 2;
+  grid-row: 2;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.hn-need.has-sub .hn-meta {
+  grid-row: 3;
+}
+
+.hn-need.is-merge .hn-meta {
+  flex-wrap: wrap;
+}
+
+.hn-need.is-offer .hn-what,
+.hn-need.is-offer .hn-sub,
+.hn-need.is-split .hn-what,
+.hn-need.is-split .hn-sub {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Quiet check stamp on merge rows — never amber; state colour comes from markerShape. */
+.hn-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: var(--weight-medium) var(--text-2xs)/1.3 var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+  flex: none;
+}
+
+.hn-check[data-check="asks"],
+.hn-check[data-check="changed"],
+.hn-check[data-check="none"] {
+  color: var(--text-3);
+}
+
+.hn-check-txt {
+  white-space: nowrap;
+  flex: none;
+}
+
+/* Round person mark for colleague offers — never an agent square. */
+.hn-person {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  flex: none;
+}
+
+.hn-person svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.hn-small {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hn-acts {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+
+/* Keep a paid button's price whole in 20rem without clipping. */
+.hn-acts > [data-kit-cost] {
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+
+.hn-acts > [data-kit-cost] > span:first-child {
+  gap: var(--space-1);
+}
+
+.hn-acts > [data-kit-cost] > span:last-child {
+  gap: var(--space-1);
+  font-size: var(--text-2xs);
+}
+
+.hn-acts > [data-put-away] {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  flex: none;
+  color: var(--text-3);
+}
+
+.hn-acts > [data-put-away]:hover {
+  color: var(--text);
+}
+
+.hn-acts > [data-put-away] svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Always-visible line (Send's AI-summary notice, model costs, token refusals). */
+.hn-always {
+  grid-column: 2;
+  grid-row: 3;
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* Expanded item detail inside .wk-fold. */
+.hn-full {
+  grid-column: 2;
+  grid-row: 4;
+  min-width: 0;
+}
+
+.hn-full-body {
+  padding-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.hn-full-title,
+.hn-full-q {
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+
+.hn-full-snooze {
+  color: var(--text-3);
+  font-size: var(--text-2xs);
+  margin-top: var(--space-1);
+}
+
+/* ── Bottom toggle line and fold ───────────────────────────────────────── */
+.hn-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-2);
+  font: var(--weight-medium) var(--text-xs)/1.3 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.hn-card[data-tone="amber"] .hn-more {
+  border-top-color: var(--status-attn-border);
+}
+
+.hn-card[data-tone="red"] .hn-more {
+  border-top-color: var(--status-err-border);
+}
+
+.hn-more:hover {
+  background: var(--mat-row-hover);
+  color: var(--text);
+}
+
+.hn-more:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.hn-more-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hn-more-mark {
+  flex: none;
+  display: inline-flex;
+  color: var(--st-fail);
+}
+
+/* When you have time + Put off: plain surface, never amber or red tint. */
+.hn-later {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.hn-subhead {
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  font: var(--weight-semibold) var(--text-2xs)/1.2 var(--font-sans);
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.hn-later > .hn-subhead:first-child {
+  border-top: 0;
+}
+
+.hn-put-note {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-3);
+}
+
+.hn-later-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hn-later-list > .hn-need {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.hn-later-list > .hn-need:first-child {
+  border-top: 0;
+}
+
+/* ── Clear, loading, and quiet notices inside the card ─────────────────── */
+.hn-clear {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+}
+
+.hn-sk {
+  padding: var(--space-4) 0;
+}
+
+.hn-quiet {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.hn-card[data-tone="amber"] .hn-quiet {
+  border-top-color: var(--status-attn-border);
+}
+
+.hn-card[data-tone="red"] .hn-quiet {
+  border-top-color: var(--status-err-border);
+}
+
+.hn-quiet:first-child {
+  border-top: 0;
+}
+
+.hn-path {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--text-3);
+  font: var(--weight-regular) var(--text-2xs)/1.35 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* ── Simple Home (.hm-near): wide compact rows and calm day ────────────── */
+.hm-near {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.hm-near > .hn-head {
+  margin-bottom: var(--space-3);
+}
+
+.hm-near:has(.hn-clear) > .hn-head {
+  display: none;
+}
+
+.hm-near .hn-card:has(> .hn-clear) {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-clear {
+  flex: 1 1 auto;
+  padding: 0;
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-more {
+  flex: 0 0 auto;
+  width: auto;
+  border-top: 0;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-fold,
+.hm-near .hn-card:has(> .hn-clear) > .hn-quiet {
+  flex: 1 0 100%;
+  width: 100%;
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-fold[data-open="true"] {
+  margin-top: var(--space-4);
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-fold > div > .hn-later {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-quiet {
+  border-top: 0;
+  padding: var(--space-3) 0 0;
+}
+
+@container (min-width: 521px) {
+  .hm-near .hn-need {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    column-gap: var(--space-4);
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .hm-near .hn-meta {
+    display: contents;
+  }
+
+  .hm-near .hn-sign {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .hm-near .hn-need.has-sub .hn-sign {
+    grid-row: 1 / span 2;
+  }
+
+  .hm-near .hn-need:has(.hn-always) .hn-sign,
+  .hm-near .hn-need.is-merge .hn-sign {
+    grid-row: 1 / span 3;
+  }
+
+  .hm-near .hn-what {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .hm-near .hn-small {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: var(--space-1);
+  }
+
+  .hm-near .hn-check {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: var(--space-1);
+  }
+
+  .hm-near .hn-always {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: var(--space-1);
+  }
+
+  .hm-near .hn-acts {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin-left: 0;
+  }
+
+  .hm-near .hn-need:has(.hn-always) .hn-acts,
+  .hm-near .hn-need.is-merge .hn-acts {
+    grid-row: 1 / span 3;
+  }
+
+  .hm-near .hn-full {
+    grid-column: 2 / -1;
+    grid-row: 4;
+  }
+}
+
+/* Simple: a put-off row’s “back <day>” is never cut (the reading of 30 December). */
+.hm-near .hn-put-item .hn-small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Simple has the width: a row's words are read whole, on a phone too. */
+.hm-near .hn-what,
+.hm-near .hn-small,
+.hm-near .hn-sub {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* The calm day's one press reads as a link, beside the clear line (375 px too). */
+.hm-near .hn-card:has(> .hn-clear) {
+  column-gap: var(--space-2);
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-clear {
+  flex: 0 1 auto;
+}
+
+.hm-near .hn-card:has(> .hn-clear) > .hn-more {
+  margin-left: auto;
+  padding: 0;
+  color: var(--accent-text);
+}

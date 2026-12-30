@@ -461,10 +461,11 @@ function phoneState(ans, ticked) {
   return ans;
 }
 
-async function buildProjects(ticked, problems) {
+async function buildProjects(ticked, problems, hidden) {
   const phone = { brains: ticked };
   const all = await listAllProjects();
-  const rows = (all.projects || []).filter((r) => ticked.has(r.domain));
+  const here = (r) => ticked.has(r.domain) && !hidden.has(`${r.domain}/${r.project}`);
+  const rows = (all.projects || []).filter(here);
   const items = [];
   for (const r of rows) {
     const base = { project: r.project, domain: r.domain };
@@ -489,29 +490,33 @@ async function buildProjects(ticked, problems) {
   // answer when no row of an unticked domain was in it, else the same answer
   // over the ticked rows.
   const perDomain = [];
-  for (const d of [...ticked].sort(byCodeUnits)) perDomain.push([d, await listProjectsHandler({ domain: d }, gatedListStorage(ticked))]);
+  for (const d of [...ticked].sort(byCodeUnits)) {
+    const ans = await listProjectsHandler({ domain: d }, gatedListStorage(ticked));
+    const held = (ans.projects || []).filter((p) => !here(p)).length;
+    perDomain.push([d, held ? restrictProjectList(ans, here, { truncated: ans.truncated }, d) : ans]);
+  }
   let everyDomain = await listProjectsHandler({}, null);
-  const foreign = (all.projects || []).some((p) => !ticked.has(p.domain)) || (everyDomain.projects || []).some((p) => !ticked.has(p.domain)) || !!everyDomain.layout_warning || !!everyDomain.unlistedEntries;
-  if (foreign) everyDomain = restrictProjectList(everyDomain, ticked, all);
+  const foreign = (all.projects || []).some((p) => !here(p)) || (everyDomain.projects || []).some((p) => !here(p)) || !!everyDomain.layout_warning || !!everyDomain.unlistedEntries;
+  if (foreign) everyDomain = restrictProjectList(everyDomain, here, all);
   return { items, list: { all: everyDomain, domains: sortedObject(perDomain) } };
 }
 /** list_projects({domain}) validates the domain against storage.listDomains. */
 function gatedListStorage(ticked) {
   return { listDomains: async () => [...ticked].sort(byCodeUnits), baseExists: async () => true, getBase: () => '' };
 }
-function restrictProjectList(answer, ticked, all) {
-  const projects = answer.projects.filter((p) => ticked.has(p.domain));
+function restrictProjectList(answer, here, all, domain = null) {
+  const projects = answer.projects.filter(here);
   const out = { ...answer, projects, total: projects.length, truncated: all.truncated === true };
   delete out.layout_warning;
   delete out.truncated_note;
   delete out.unlistedEntries;
   // The same sentences as listProjectsHandler (mcp/tools/working-state.js).
   out.report = projects.length
-    ? `${projects.length} project${projects.length === 1 ? '' : 's'} with saved state, newest first. `
+    ? `${projects.length} project${projects.length === 1 ? '' : 's'} with saved state${domain ? ` in '${domain}'` : ''}, newest first. `
       + `Most recent: '${projects[0].project}' in '${projects[0].domain}'`
       + (projects[0].newestScope ? ` / scope '${projects[0].newestScope}'` : '')
       + '. Ask the user which one they mean, then call get_working_state — do not guess.'
-    : 'No project has saved working state in any domain yet. '
+    : `No project has saved working state ${domain ? `in '${domain}'` : 'in any domain'} yet. `
       + 'Ask the user which project this is; a first save creates it under the domain they name.';
   return out;
 }
@@ -546,11 +551,13 @@ function previousIds(prevFiles, d, was) {
  * @param {object} [o.cloud]     what this computer tells the server about its saves (cloud-manifest.js
  *                               cloudPart), written into the manifest as it is; without it the manifest is
  *                               byte for byte what it was before v4.25.0
+ * @param {string[]} [o.hidden]  projects that wait, as `<domain>/<project>`: a start that is half made (cloud-publish.js). No
+ *                               answer names them
  * @param {(n: number, of: number) => void} [o.onDomain] told after each domain: n of all are done
  * @returns {Promise<{files: Map<string,string>, manifest: object, leftOut: object[],
  *   problems: object[], reused: string[]}>}
  */
-export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [], cloud = null, onDomain = null } = {}) {
+export async function buildCloudIndex({ domains = [], asOf = null, previous = null, source = null, timeZones = [], cloud = null, hidden = [], onDomain = null } = {}) {
   const root = getDomainsDir();
   const base = createStorageAdapter({ domainsPath: root });
   if (path.resolve(base.getBase()) !== path.resolve(root)) {
@@ -599,7 +606,7 @@ export async function buildCloudIndex({ domains = [], asOf = null, previous = nu
 
   const problems = [];
   const tickedSet = new Set(ticked);
-  const { items, list } = await buildProjects(tickedSet, problems);
+  const { items, list } = await buildProjects(tickedSet, problems, new Set(hidden));
   const asOfMs = asOf ? Date.parse(asOf) : newestTime(items.flatMap((i) => [i.context, i.state]));
   for (const it of items) {
     for (const [key, pages] of Object.entries(it.context)) files.set(paths.context(it.domain, it.project, key), JSON.stringify(normaliseSnapshot(pages, asOfMs)));

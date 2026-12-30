@@ -151,21 +151,7 @@ section('§3  F14 — save_foundation\'s size is derived, not typed');
   ok(text.includes(`${Math.round(WS.MAX_FOUNDATION_BYTES / 1024)} KB`), '...the same figure its `text` argument names');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-section('§4  F15 — computer folders sharing an install id are named in the delete preview');
-{
-  const WSD = await import('../src/public/next/views/ws-delete.js');
-  const groups = WSD.sharedInstallIds([{ machine: 'laptop-9a8b7c' }, { machine: 'mac-9a8b7c' },
-    { machine: 'studio-9f3c1a' }, { machine: 'no-id-here' }]);
-  eq(JSON.stringify(groups), '[{"id":"9a8b7c","machines":["laptop-9a8b7c","mac-9a8b7c"]}]',
-    '★ two host names with one install id are grouped; distinct ids and id-less names are not');
-  const html = WSD.wsDeleteCardHtml({ scope: 'main', preview: { total: 3, machines: [
-    { machine: 'laptop-9a8b7c', hasCurrent: true }, { machine: 'mac-9a8b7c', hasCurrent: true },
-    { machine: 'studio-9f3c1a', hasCurrent: true }] } });
-  ok(/laptop-9a8b7c and mac-9a8b7c share one install id \(9a8b7c\) — probably the same computer under two names\./.test(html),
-    '★ the card says so in words', html.slice(0, 400));
-  ok(/This removes 3 saved copies/.test(html), '...and still counts every folder, because every one of them goes');
-}
+// §4 (two folder names of one computer in the delete preview): the card names no computer folders since v4.26.0.
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§5  The default scope — no scope + a harness → that tool\'s own scope');
@@ -197,8 +183,8 @@ section('§5  The default scope — no scope + a harness → that tool\'s own sc
   ok(r3.scope === 'main' && r3.scope_chosen_by === 'given' && !/No scope/.test(r3.report), '...and says nothing extra for an explicit scope');
   const desc = tools.saveWorkingStateDefinition.inputSchema.properties.scope.description;
   ok(/your agent harness's scope/.test(desc) && !/Default 'main'/.test(desc), 'the scope argument\'s description states the new default');
-  ok(Buffer.byteLength(JSON.stringify(tools.saveWorkingStateDefinition), 'utf8') <= 3200,
-    'save_working_state stays under the 3,200-byte tool ceiling');
+  ok(Buffer.byteLength(JSON.stringify(tools.saveWorkingStateDefinition), 'utf8') < 3800,   // v4.26.0: 3,800 for this ONE tool (`workers`, `plans`); every other tool stays at 3,200
+    'save_working_state stays under the 3,800-byte tool ceiling');
 
   // READS ARE UNCHANGED: no scope → the newest work-stream.
   const c = await tools.getProjectContextHandler({ domain: 'acme', project: 'sluice' }, STORAGE);

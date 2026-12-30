@@ -115,7 +115,8 @@ import { FOUNDATIONS_BUDGET_BYTES } from '../shared/foundations-init.js';
 // outcome sentence. A DOM-free module so its suite imports the real builders
 // (scripts/test-work-stream-delete.js); this file owns the state, the two
 // requests and the listeners.
-import { deleteAllPress, wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteOutcomeText } from './ws-delete.js';
+import { deleteAllPress } from './ws-delete.js';
+import { openDeleteCard, closeDeleteCardIfOpen, inTheTrash, handoffsCard, askServer } from '../shared/delete-card.js';
 // v3.77.0 — step 5 "Setup": the words live in a DOM-free module (its suite
 // imports the real builders); this view owns the state, the request and the
 // listeners. See views/setup-step.js for the six-rules walk-through.
@@ -139,6 +140,11 @@ import { projectMark, needClass } from '../shared/project-mark.js';
 // v4.17.1 (UI2, C3/C5, pictures 07a/07b): Setup's ONE answer — the sidebar's word per project and the agents page.
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
 import { CHANGED } from '../shared/changed.js';
+import { ideasModel } from './projects/ideas-wire.js';
+import { mountStartPage, wireStartMenus } from './start/wire.js';
+import { keptStarts, putAway, readStarts } from './start/client.js';
+import { sideStarts, startedOf } from './start/model.js';
+import { startMenu } from './start/page.js';
 import { AGENT_USE } from './projects/agent-use.js';
 import { commitOf } from './setup/left.js';
 import { projectMenu, onProjectChanged } from '../shared/project-actions.js';
@@ -182,7 +188,8 @@ import { createTeamPage, TEAM_DRAWERS } from './projects/team-wire.js';
 // v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
 // Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
-import { reasonId as snoozeReasonId, fmtBackDay, leftRow } from './home/model.js';
+import { reasonId as snoozeReasonId, leftRow } from './home/model.js';
+import { putAwayItems, putOffUntil, putLine, PUT_AWAY } from '../shared/put-away.js';
 import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 
@@ -370,12 +377,12 @@ function freshState() {
     //     busy, error }
     // STAMPED with its pair like every other in-flight question here: the
     // card renders only while (domain, project) is the one on screen.
-    wsDelete: null,
+
     // ── ITS OUTCOME, IN THE HANDOFFS FOLD WHERE THE CARD STOOD ────────────
     //   { domain, project, text }
     // An outcome, so never behind a chevron and never on a timer: it names
     // the trash folder, which a toast would take away before it was copied.
-    wsDeleteOutcome: null,
+
     // The UNSCOPED read for activeProject: brief + the full scope index.
     // Cached across scope switches so changing scope costs one request.
     projectRead: null,
@@ -491,19 +498,11 @@ let state = freshState();
 let pendingFocusId = null;
 
 const FOCUSABLE_IDS = [
-  // The confirm card of Delete this handoff (v3.75.0): a poll repaints the page while the
-  // person types the name, so the field and both buttons come back.
-  'mem-ws-del-input', 'mem-ws-del-go', 'mem-ws-del-no', 'mem-ws-del-dismiss',
   'mem-ws-active', 'mem-new-project', 'mem-fnd-to-domains',
 ];
 
 // Where focus goes when the exact control did not come back.
 const FOCUS_FALLBACK = {
-  // Keep it and Dismiss remove themselves: the handoff they were about is where the keyboard
-  // lands; a finished Delete is replaced by its outcome, whose Dismiss is next.
-  'mem-ws-del-no': '#prj-now-h',
-  'mem-ws-del-dismiss': '#prj-now-h',
-  'mem-ws-del-go': '#mem-ws-del-dismiss',
 };
 
 // Same mount-token discipline as chat.js / domains.js / sync.js: captured as
@@ -575,8 +574,20 @@ function prjGoTo(at) {
   const band = document.getElementById('prj-band');
   if (band) { if (typeof band.scrollIntoView === 'function') band.scrollIntoView({ block: 'nearest' }); prjFocus('prj-band'); } else if (page) prjFocus('prj-earlier');
 }
+/** A question and a stopped team have one key with Home's row: put off there is put off here. */
+function prjTaskItem(n, tr) {
+  const d = state.activeDomain, p = state.activeProject;
+  if (n.kind === 'blocked') return SNOOZE_RULE.askItem(d, p, n.id, n.ask ? n.ask.text : '');
+  if (n.kind === 'stopped') return SNOOZE_RULE.teamStoppedItem(d, p, tr && tr.team && tr.team.connection && tr.team.connection.reason, n.detail);
+  return prjPutItem('task:' + (n.dom || n.id) + ':' + (n.kind || ''), n.reason);
+}
 function prjTasksModel(tr) {
-  return tasksModel(tr, { domain: state.activeDomain, project: state.activeProject });
+  const m = tasksModel(tr, { domain: state.activeDomain, project: state.activeProject });
+  // What waits on you in a task can be put off like any other need (v4.26.0): the task itself stays as it is in the picture.
+  const s = prjSplitPut(m.needs.map((n) => (n.id && n.reason ? Object.assign(n, { putItem: prjTaskItem(n, tr) }) : n)));
+  m.needs = s.active;
+  m.put = s.put;
+  return m;
 }
 /** v4.19.0: a Team project's drawers and presses (views/projects/team-wire.js owns what a press may do). */
 const teamPage = createTeamPage({
@@ -793,7 +804,7 @@ registerView('memory', {
   // A project request waiting for this arrival (requestProject) is going
   // somewhere specific: the shell starts it at the top instead of at the
   // remembered scroll (app.js navigationRequestPending; audit M1, v4.5.1).
-  hasPendingRequest: () => pendingProject !== null,
+  hasPendingRequest: () => pendingProject !== null || pendingStart !== null,
   onEnter(mountToken) {
     state = freshState();
     myMountToken = mountToken;
@@ -831,14 +842,17 @@ registerView('memory', {
       tickAges();   // the clock stood still while the window was hidden
       askWaits(mountToken);
       if (allPage) allPage.back();
+      askStarts(mountToken);
       revalidateReadings(mountToken);
       refreshIndex(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
     };
     if (typeof window !== 'undefined') window.addEventListener('focus', wakeHandler);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeHandler);
     prjWaitsDue = true;
-    changedHandler = () => { if (isCurrentMount(mountToken)) { askWaits(mountToken); if (allPage) allPage.look(true); if (state.projectRead && state.projectRead.cloudPlan) reloadActive(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); } };
-    offPro = onProChange(() => { if (!isCurrentMount(mountToken)) return; if (allWanted && !isPro()) { closeAll(); const x = arrivalPick(null); if (x) selectProject(x.domain, x.project, mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); else render(mountToken); } else render(mountToken); });
+    askStarts(mountToken);
+    wireStartMenus((id, token) => { if (startWanted === id && allPage) { allPage.away(id); return; } putAway(id).then(() => askStarts(token)).then(() => { if (allPage && startWanted) allPage.look(true); }); });
+    changedHandler = () => { if (isCurrentMount(mountToken)) { askWaits(mountToken); askStarts(mountToken); if (allPage) allPage.look(true); if (state.projectRead && (state.projectRead.cloudPlan || state.projectRead.ideas)) reloadActive(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); } };
+    offPro = onProChange(() => { if (!isCurrentMount(mountToken)) return; if (allWanted && !startWanted && !isPro()) { closeAll(); const x = arrivalPick(null); if (x) selectProject(x.domain, x.project, mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); else render(mountToken); } else render(mountToken); });
     if (typeof document !== 'undefined') document.addEventListener(CHANGED, changedHandler);
     // v4.24.1: an agent was put away or brought back (the check and the tasks are read again), or could not be (it is said).
     useHandler = (e) => {
@@ -880,6 +894,7 @@ registerView('memory', {
       closeAllListboxes();
       // v3.67.0: the helper's cost gate is a view-owned overlay too.
       closeConfirmIfOpen();
+      closeDeleteCardIfOpen();
       if (offLeft) { offLeft(); offLeft = null; }
       if (offPro) { offPro(); offPro = null; }
       closeAll();
@@ -968,6 +983,7 @@ function schedulePoll(token) {
     if (hidden) { schedulePoll(token); return; }
     revalidateReadings(token);
     if (allPage) allPage.look();
+    askStarts(token);
     refreshIndex(token)
       .catch((err) => reportAsyncMountFailure(token, err))
       .finally(() => { if (isCurrentMount(token)) schedulePoll(token); });
@@ -1458,8 +1474,15 @@ let pendingProject = null;
 let allWanted = false;
 let allPage = null;
 let offPro = null;
-function closeAll() { allWanted = false; if (allPage) { allPage.stop(); allPage = null; } }
-function openAll(token) { if (allWanted) return; closeReader(); state.activeDomain = null; state.activeProject = null; allWanted = true; render(token); }
+// v4.26.0 — A START LIST (views/start/) takes the same place while it is open: `allWanted` with `startWanted` naming the list. In Simple too.
+let startWanted = null;
+let pendingStart = null;
+/** Home's "Look" at a list, consumed by the arrival that follows, as requestProject's. */
+export function requestStart(id) { pendingStart = typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : null; pendingProject = null; }
+function openStart(id, token) { if (startWanted === id) return; closeReader(); closeAll(); state.activeDomain = null; state.activeProject = null; allWanted = true; startWanted = id; render(token); }
+function askStarts(token) { return readStarts().then((r) => { if (r.changed && isCurrentMount(token)) render(token, 'idle'); }); }
+function closeAll() { allWanted = false; startWanted = null; if (allPage) { allPage.stop(); allPage = null; } }
+function openAll(token) { if (allWanted && !startWanted) return; closeReader(); closeAll(); state.activeDomain = null; state.activeProject = null; allWanted = true; render(token); }
 
 /**
  * ASK THIS VIEW TO OPEN ONE PROJECT ON ITS NEXT ARRIVAL.
@@ -1536,7 +1559,9 @@ function maybeLoadComputers(token, force) {
 function takePendingProject() {
   const want = pendingProject;
   pendingProject = null;
-  allWanted = !want && isPro();
+  startWanted = want ? null : pendingStart;
+  pendingStart = null;
+  allWanted = !want && (startWanted !== null || isPro());
   return want;
 }
 
@@ -1736,7 +1761,6 @@ async function selectProject(domain, project, token, opts = {}) {
   if (changed && typeof document !== 'undefined' && typeof CustomEvent === 'function') { try { document.dispatchEvent(new CustomEvent('curator:viewed-project')); } catch { /* never blocks */ } }
   lastOpened = { domain, project };
   // v3.75.0: a half-asked "Delete work-stream?" belongs to its project too.
-  state.wsDelete = null;
   // Same rule, same reason: a copy confirmation is about the project it was
   // pressed on. The stamp on `state.copied` would already stop it rendering
   // here, but leaving it set would make it reappear the moment the user came
@@ -1908,7 +1932,8 @@ function applyProjectRead(data, at) {
   // which is exactly what it did before this option existed. The fallback is
   // also what an older server gets, and what a `null` open (a project whose
   // inner read failed) gets.
-  const pick = workStreamOrder(scopes)[0];
+  // v4.26.0: a phone save beside work (`besideWork`) is not the one to open, here as in the route.
+  const pick = workStreamOrder(scopes.filter((s) => s.besideWork !== true))[0] || workStreamOrder(scopes)[0];
   const pre = data && data.open;
   if (pre && pre.scope === pick.scope && (pre.machine || null) === (pick.machine || null)) {
     state.scope = pick.scope;
@@ -2327,7 +2352,7 @@ function restoreFocus() {
       // A text field of the add panel (v3.68.0) keeps typing where it left
       // off: a render rebuilt the field, and a caret at 0 would put the next
       // keystroke at the front of the path.
-      if (/^(fadd-|mem-ws-del-input$|mem-setup-repo-input$|mem-setup-custom-input$)/.test(String(el.id || '')) && el.type === 'text' && typeof el.setSelectionRange === 'function') {
+      if (/^(fadd-|mem-setup-repo-input$|mem-setup-custom-input$)/.test(String(el.id || '')) && el.type === 'text' && typeof el.setSelectionRange === 'function') {
         try { const n = String(el.value || '').length; el.setSelectionRange(n, n); } catch { /* ignore */ }
       }
       return;
@@ -2423,15 +2448,15 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
       data: { 'mem-domain': p.domain, 'mem-project': p.project, ...(o.last === true && effectiveSave(p).at && formatAge(effectiveSave(p).seconds) ? { 'age-at': effectiveSave(p).at } : {}) },
     });
   };
-  const group = (name, part, moreHtml = '') => renderSidebarGroup({ eyebrow: o.long && part.length ? name + ' · ' + fmtCount(part.length) : name, alias: 'mem',
-    rowsHtml: (moreHtml ? part.slice(0, IDLE_SHOWN) : part).map(rowHtml).join('') }) + moreHtml;
+  const group = (name, part, moreHtml = '', lead = '') => renderSidebarGroup({ eyebrow: o.long && part.length ? name + ' · ' + fmtCount(part.length) : name, alias: 'mem',
+    rowsHtml: lead + (moreHtml ? part.slice(0, IDLE_SHOWN) : part).map(rowHtml).join('') }) + moreHtml;
   const need = o.long ? list.filter((x) => x.need) : [];
   const rest = o.long ? list.filter((x) => !x.need) : list;
   const idle = rest.filter((x) => !x.live);
   // The open project is never behind "N more".
   const open = idle.findIndex((x) => x.p.domain === activeDomain && x.p.project === activeProject);
   const cut = o.long && o.allIdle !== true && idle.length > IDLE_SHOWN + 1 && open < IDLE_SHOWN;
-  return group('Need you', need) + group(o.last === true ? 'Active · last 24 h' : 'Active', rest.filter((x) => x.live))
+  return group('Need you', need) + group(o.last === true ? 'Active · last 24 h' : 'Active', rest.filter((x) => x.live), '', o.lead || '')
     + group('Idle', idle, cut ? '<p class="prj-idle-more">' + linkButton({ label: fmtCount(idle.length - IDLE_SHOWN) + ' more', attrs: { id: 'mem-more-idle' } }) + '</p>' : '');
 }
 
@@ -2519,13 +2544,13 @@ function prjMarkOf(p) {
   if (sum && Array.isArray(sum.needs) && (!Number.isFinite(keptMs) || Date.parse(sum.checkedAt) >= keptMs)) {
     const mk = projectMark({ domain: p.domain, project: p.project, savedAnywhere, inUse: sum.inUse === true,
       knowledgeOnly: sum.knowledgeOnly === true, needs: sum.needs, checkedAt: sum.checkedAt },
-    { hereName: prjHereName() || '', snoozed: Array.isArray(prjSnoozes) ? prjSnoozes : [], lastSyncAt: prjNeedsSummary.lastSyncAt });
+    { hereName: prjHereName() || '', snoozed: putAwayItems() || [], lastSyncAt: prjNeedsSummary.lastSyncAt });
     return { ...mk, inUse: sum.inUse === true };
   }
   let items = null;
   try {
-    items = isOpen ? prjNeeds(state.projectRead)
-      : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).filter((it) => !prjSnoozedUntil(it, data, p.domain, p.project)) : null);
+    items = isOpen ? prjNeeds(state.projectRead).concat(prjPutNow.filter((x) => x.serious))
+      : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).filter((it) => { const x = prjHarnessItem(it, data, p.domain, p.project); return !x || SNOOZE_RULE.countsWhilePutAway(x.key) || !putOffUntil(x); }) : null);
   } catch { items = null; }
   const checkedAt = isOpen || (open && open.data) ? new Date().toISOString() : (setupKeptAt.get(key) || null);
   const inUse = data && data.projectUse && typeof data.projectUse.inUse === 'boolean' ? data.projectUse.inUse : undefined;
@@ -2648,8 +2673,10 @@ function renderSidebar(token) {
     }), token);
     return;
   }
+  const starts = sideStarts(keptStarts()).map((l) => renderSidebarRow({ id: 'mem-start-' + l.id, alias: 'mem', name: l.name, figure: l.twice || '', badgesHtml: l.need ? kitMarker('needs-you', { solo: true }) : '',
+    active: startWanted === l.id, ariaCurrent: startWanted === l.id, data: { 'start-id': l.id }, asideHtml: l.live ? startMenu(l.id, 'list', l.name) : '' })).join('');
   if (!state.projects.length) {
-    setSidebar(head +
+    setSidebar(head + (starts ? renderSidebarGroup({ eyebrow: 'Active', alias: 'mem', rowsHtml: starts }) : '') +
       renderDescription(state.domainsScanned === 0
         ? 'No domains yet. A project lives inside a domain; create one in Your brain first.'
         : 'No projects yet. + New project adds one to a domain.'),
@@ -2664,14 +2691,16 @@ function renderSidebar(token) {
   // From LONG_LIST projects on: a search over the names of projects and domains.
   const long = state.projects.length >= LONG_LIST;
   const q = long ? String(state.projectFilter || '').trim().toLowerCase() : '';
-  const listed = q ? state.projects.filter((p) => p && (String(p.project) + ' ' + String(p.domain)).toLowerCase().includes(q)) : state.projects;
+  // A project whose start stopped halfway stands there once, as its list: Finish or Undo comes before anything else.
+  const halves = (keptStarts() || {}).halfway || [];
+  const listed = q || halves.length ? state.projects.filter((p) => p && !halves.some((h) => h.brain === p.domain && h.project === p.project)).filter((p) => p && (String(p.project) + ' ' + String(p.domain)).toLowerCase().includes(q)) : state.projects;
   const find = long
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Find a project"'
       + ' aria-label="Find a project" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
-  const first = isPro() ? '<div class="cur-sb-list prj-all">' + renderSidebarRow({ id: 'mem-all-projects', name: 'All projects', active: allWanted, ariaCurrent: allWanted }) + '</div>' : '';
-  const rows = find + first + (listed.length ? renderProjectGroups(listed, state.activeDomain, state.activeProject, state.domainIdentity, { last: !!prjPro(),
+  const first = isPro() ? '<div class="cur-sb-list prj-all">' + renderSidebarRow({ id: 'mem-all-projects', name: 'All projects', active: allWanted && !startWanted, ariaCurrent: allWanted && !startWanted }) + '</div>' : '';
+  const rows = find + first + (listed.length ? renderProjectGroups(listed, startWanted && allPage && allPage.at() ? allPage.at().domain : state.activeDomain, startWanted && allPage && allPage.at() ? allPage.at().project : state.activeProject, state.domainIdentity, { last: !!prjPro(), lead: starts,
     markOf: prjSidebarMark, doorOf: prjSidebarDoor, needs: prjNeedsPerson, long, allIdle: !!q || state.sidebarAllIdle === true,
-    menuOf: (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }) }) : renderDescription('No project has “' + (state.projectFilter || '').trim() + '” in its name.'));
+    menuOf: (p) => projectMenu({ domain: p.domain, project: p.project, place: 'list' }) }) : !q ? (starts ? renderSidebarGroup({ eyebrow: 'Active', alias: 'mem', rowsHtml: starts }) : '') : renderDescription('No project has “' + (state.projectFilter || '').trim() + '” in its name.'));
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -2827,7 +2856,7 @@ function maybeLoadSaves(token) {
     if (got.resp) lastSaves.set([d, p, days].join('\n'), got.resp);
     if (isCurrentMount(token) && state.activeDomain === d && state.activeProject === p) {
       if (prjDrawerOpen && ['save', 'older', 'task'].includes(prjDrawerOpen.kind)) refreshPrjDrawer(token);
-      if (!prjPro() && !keptSaid() && got.resp) render(token, 'idle');
+      if (prjPro() ? prjTab() === 'now' : (!keptSaid() && got.resp)) render(token, 'idle');
       document.dispatchEvent(new CustomEvent('curator:day-page'));   // the day view's foot says how much earlier work there is
     }
   });
@@ -2844,7 +2873,7 @@ function prjKeeping(read) {
   const k = resp && resp.keeping;
   if (!k) return null;
   const d = k.on && k.keptSince ? new Date(k.keptSince) : null;
-  return { since: d ? d.getDate() + ' ' + d.toLocaleString('en-GB', { month: 'long' }) : '', said, oldWay: Array.isArray(k.oldWay) ? k.oldWay : [] };
+  return { since: d ? d.getDate() + ' ' + d.toLocaleString('en-GB', { month: 'long' }) : '', before: k.before !== false, said, oldWay: Array.isArray(k.oldWay) ? k.oldWay : [] };
 }
 /** The saves reply the page draws: the route's, or the fallback's (null while out). */
 function prjSavesResp(read) {
@@ -2987,6 +3016,10 @@ function prjNowSplit(read) {
       .map((x) => ({ scope: x.scope, who: (x.harnesses || []).slice(0, 4).join(' and ') })),
     elsewhere: els ? { machine: prjMachineName(els.machine), scope: els.scope, age: formatAge(effectiveSave(els).seconds) } : null,
     unlisted: (n || machines) ? { reason: unlistedReason + (machines ? ' ' + machines + ' computer folder' + (machines === 1 ? ' is' : 's are') + ' also unreadable.' : '') } : null,
+    // Whose save it was, and which one: OK on the cut card is for this very save.
+    projectKey: state.activeDomain + '/' + state.activeProject, project: state.activeProject,
+    saveBy: (newest && (newest.harnessLabel || newest.harness)) || harnessOf(nd) || '', saveAt: src.writtenAt || '',
+    saveId: newest ? [state.activeDomain, state.activeProject, newest.scope, newest.machine].filter(Boolean).join('/') : '',
     truncated: !!(cur && cur.truncated),
     sanitised: !!(cur && cur.sanitisedOnRead),
   }), 'now:');
@@ -3060,7 +3093,7 @@ function prjCantWork(data) {
   try { L = setupLeftNow(); } catch { L = null; }
   const mine = new Set(((data && data.tools) || []).filter((t) => t && toolInUse(t) !== false).map((t) => t.id));
   return (L && L.known && Array.isArray(L.items) ? L.items : []).filter((i) => i && i.level === 'red' && i.kind === 'agent' && mine.has(String(i.key).replace(/^[a-z]+:/, '')))
-    .map((i) => { const row = leftRow(i); return { id: 'red:' + i.key, tool: String(i.key).replace(/^[a-z]+:/, ''), icon: 'harness', reason: row.title, detail: row.detail, fix: { label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(row.fix.door) } } }; });
+    .map((i) => { const row = leftRow(i); return { id: 'red:' + i.key, putItem: SNOOZE_RULE.cantItem(String(i.key).replace(/^[a-z]+:/, ''), row.detail), tool: String(i.key).replace(/^[a-z]+:/, ''), icon: 'harness', reason: row.title, detail: row.detail, fix: { label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(row.fix.door) } } }; });
 }
 
 /** A way this project's text travels that is broken (a token GitHub refused, a computer no longer kept in step): said on the page, with its door. */
@@ -3068,7 +3101,8 @@ function prjWaysHtml() {
   const t = prjTravel();
   return (t && Array.isArray(t.lanes) ? t.lanes : []).filter((l) => l && l.state === 'broken').map((l) => {
     const said = String((l.words && (l.words.simple || l.words.pro)) || (typeof l.words === 'string' ? l.words : '')).replace(/ · Fix in Setup$/, '');
-    return notice({ tone: 'attention', title: said || 'This project does not reach your other computers.', ...(l.fix ? { actions: [{ label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(l.fix) } }] } : {}) });
+    const words = said || 'This project does not reach your other computers.';
+    return notice({ tone: 'attention', title: words, later: { key: 'way:' + SNOOZE_RULE.keyId(state.activeDomain + '/' + state.activeProject + ':' + (l.id || l.kind || '')), word: words }, ...(l.fix ? { actions: [{ label: FIX_IN_SETUP, attrs: { 'data-setup-door': JSON.stringify(l.fix) } }] } : {}) });
   }).join('');
 }
 
@@ -3089,24 +3123,23 @@ function prjNowModel(read) {
     notices: prjNowSplit(read).rest.slice(),
     error: state.detailError && !nd ? state.detailError : null,
     red: prjCantWork(data),
-    deleteHtml: (!readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '')
-      + (onThis(state.wsDeleteOutcome)
-        ? '<div class="mem-wsdel-outcome" role="status"><span>' + escapeHtml(state.wsDeleteOutcome.text) + '</span>'
-          + '<button type="button" class="btn btn-ghost btn-xs" id="mem-ws-del-dismiss">Dismiss</button></div>'
-        : ''),
     waysHtml: prjWaysHtml(),
     knowNotices: prjKnowNotices(read),
     foot: prjFoot(data, s, !!read.cloudPlan),
     cloudPlan: read.cloudPlan || null,
+    // v4.26.0: apart from the work, and also in a project where nothing else was saved yet.
+    ideas: Array.isArray(read.ideas) && !readonly ? ideasModel(state.activeDomain, state.activeProject, read.ideas.map((x) => ({ ...x, text: splitHandoffPreamble(x.text || '').body })), { md: renderMarkdown, changed: ((d, p) => (scope) => handoffsChanged(d, p, scope))(state.activeDomain, state.activeProject) }) : null,
   };
   const cp = read.cloudPlan ? cloudPlanModel(read.cloudPlan, tasksStore.get(state.activeDomain, state.activeProject)?.data || null,
     { section: 'orchestrate', item: 'orchestrate:' + state.activeDomain + '/' + state.activeProject, flow: 'orchestrate', args: { domain: state.activeDomain, project: state.activeProject } }) : { need: null, note: '' };
   m.needs = prjNeeds(read);
   if (cp.need) m.needs.unshift(cp.need);
-  m.snoozedHtml = prjSnoozedLineHtml();
   // One thing said once: an agent that can't work is not a need of the amber list too.
   const cant = new Set(m.red.map((x) => x.tool));
+  const redPut = prjSplitPut(m.red);
+  m.red = redPut.active;
   if (cant.size) m.needs = m.needs.filter((n) => !(n.tool && cant.has(n.tool) && classOfNeed(n, prjReasonWord(n, data)) === 'connect'));
+  m.put = redPut.put.concat(prjPutNow.filter((n) => !(n.tool && cant.has(n.tool) && classOfNeed(n, prjReasonWord(n, data)) === 'connect')));
   if (s && s.error && !data) m.notices.push({ tone: 'info', title: 'Could not check this ' + word + '.', line: String(s.error) });
   // Owner Q2: "Folder not set" is a quiet line, never a need: out of the list and out of the count, its door stays. Before the
   // first save too, or the page counts a need that Setup, Home and the list do not.
@@ -3237,7 +3270,7 @@ async function projectChanged(change) {
     .map((b) => ({ domain: b.dataset.memDomain, project: b.dataset.memProject }));
   const at = rows.findIndex((r) => r.domain === change.domain && r.project === change.project);
   const wasOpen = state.activeDomain === change.domain && state.activeProject === change.project;
-  const next = change.action === 'renamed' ? { domain: change.domain, project: change.to } : rows[at + 1] || rows[at - 1] || null;
+  const next = change.action === 'renamed' ? { domain: change.domain, project: change.to } : change.action === 'restored' ? { domain: change.domain, project: change.project } : rows[at + 1] || rows[at - 1] || null;
   forgetProject(change.domain, change.project);
   setupKept.delete(keyOf(change.domain, change.project));
   const got = await fetchIndex(token);
@@ -3248,7 +3281,7 @@ async function projectChanged(change) {
     if (lastIndex) lastIndex = { ...lastIndex, projects: got.projects, domainsScanned: got.domainsScanned };
   }
   const real = next && state.projects.find((p) => p && p.domain === next.domain && p.project === next.project);
-  if (wasOpen && real) await selectProject(real.domain, real.project, token);
+  if ((wasOpen || change.action === 'restored') && real) await selectProject(real.domain, real.project, token);
   else {
     if (wasOpen) { state.activeDomain = null; state.activeProject = null; lastOpened = null; }
     render(token);
@@ -3300,35 +3333,33 @@ function prjRouteFacts() {
  *  press — ONE home, the top of Next session. Each item's title says the
  *  EFFECT with the harness's name (P7-4's reason, in a sentence); the
  *  server's sentence is its detail; its › opens the drawer with the steps. */
-// ── SNOOZED NEEDS (audit F4) ─────────────────────────────────────────────
-// This computer's snoozes (GET /api/needs/snooze), read at most every 30 s.
-let prjSnoozes = null;
-let prjSnoozesAt = 0;
-function loadPrjSnoozes(token) {
-  if (typeof fetch !== 'function' || Date.now() - prjSnoozesAt < 30000) return;
-  prjSnoozesAt = Date.now();
-  fetch('/api/needs/snooze').then((r) => r.json().then((d) => ({ r, d }))).then(({ r, d }) => {
-    const items = r.ok && d && d.ok === true && Array.isArray(d.items) ? d.items : null;
-    const changed = JSON.stringify(items) !== JSON.stringify(prjSnoozes);
-    prjSnoozes = items;
-    if (changed && items && items.length && isCurrentMount(token)) render(token, 'idle');
-  }).catch(() => { prjSnoozes = null; });
+// ── PUT OFF WITH NOT NOW (audit F4; v4.26.0 for every need) ───────────────
+// The rule is shared/needs-snooze-rule.js, the reading and the press shared/put-away.js (one for the whole page).
+/** A need of this page as the rule knows it; an age never belongs to its words. */
+function prjPutItem(id, words) {
+  return { key: 'prj:' + SNOOZE_RULE.keyId(state.activeDomain + '/' + state.activeProject + ':' + id), word: String(words || '') };
 }
-/** The `until` of a harness need snoozed now on this computer, else null —
- *  the key and item Home snoozed it with (`agents:<d>/<p>:<harness>:<reason>`,
- *  { key, word: the harness's P7-4 word }). */
-function prjSnoozedUntil(it, data, domain, project) {
-  if (!Array.isArray(prjSnoozes) || !prjSnoozes.length || !it || !it.tool || !data) return null;
-  const t = (Array.isArray(data.tools) ? data.tools : []).find((x) => x && x.id === it.tool);
+/** A harness's need under the key and words Home gives it (`agents:<d>/<p>:<harness>:<reason>`), so it is put off on both; else null. */
+function prjHarnessItem(it, data, domain, project) {
+  const t = it && it.tool && data ? (Array.isArray(data.tools) ? data.tools : []).find((x) => x && x.id === it.tool) : null;
   let w = null;
   try { w = t ? harnessState(t, data).word : null; } catch { w = null; }
-  if (!w) return null;
-  const key = SNOOZE_RULE.harnessNeedKey(domain, project, it.tool, snoozeReasonId(w));
-  const e = prjSnoozes.find((x) => x && x.key === key);
-  return e && SNOOZE_RULE.isSnoozed({ key, word: w }, e, Date.now()) ? e.until : null;
+  const key = w ? SNOOZE_RULE.harnessNeedKey(domain, project, it.tool, snoozeReasonId(w)) : '';
+  return SNOOZE_RULE.isSnoozable(key) ? { key, word: w } : null;
 }
-/** The snoozed needs of the open project (drawn grey under the list). */
-let prjSnoozedNow = [];
+/** → { active, put (each with `until`, `serious`) } */
+function prjSplitPut(items) {
+  const active = [];
+  const put = [];
+  for (const it of items) {
+    const until = it.putItem ? putOffUntil(it.putItem) : null;
+    if (until) put.push({ ...it, until, serious: SNOOZE_RULE.countsWhilePutAway(it.putItem.key) }); else active.push(it);
+  }
+  return { active, put };
+}
+/** What of the open project's own list is put off (prjNeeds sets it). */
+let prjPutNow = [];
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener(PUT_AWAY, () => { if (isCurrentMount(myMountToken) && state.activeProject) render(myMountToken, 'idle'); });
 
 function prjNeeds(read) {
   const s = setupFor();
@@ -3336,19 +3367,23 @@ function prjNeeds(read) {
   const kit = prjKitNeeds(read);
   const now = read && Array.isArray(read.scopes) && read.scopes.length ? prjNowSplit(read).needs : [];
   const items = needsItems(data || null, { pro: false, machineWord: thisMachine(), extra: now.concat(kit), hereName: prjHereName(), names: prjComputerNames() });
-  const snoozedOut = [];
-  if (typeof prjSnoozedNow !== 'undefined') prjSnoozedNow = snoozedOut;
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
   const tools = (data && data.tools) || [];
   // v4.21.1 (P2): changes to commit or push, from Setup's one answer. Its row names the project file too, so that file's own row is not drawn beside it.
   let commit = null;
   let own = null;
+  // v4.26.0 (owner): a project whose GitHub is asked first (`toAsk`) has no row here at all, also not the project file's
+  // own: only the grey card in Setup, after the answer.
+  let said = [];
   try {
-    commit = commitOf(setupLeftNow(), 'project:' + state.activeDomain + '/' + state.activeProject);
+    const left = setupLeftNow();
+    commit = commitOf(left, 'project:' + state.activeDomain + '/' + state.activeProject);
     own = commitNeed(commit, state.activeDomain, state.activeProject);
+    const asked = (left.toAsk || []).find((p) => p.domain === state.activeDomain && p.project === state.activeProject);
+    said = commit ? commit.list[0].files : asked ? asked.files : [];
   } catch { commit = null; }
-  const covered = (it) => !!commit && commit.list[0].files.includes('.curator-project') && /^fix:marker-un(committed|pushed):/.test(it.id);
-  return items.map((it) => {
+  const covered = (it) => said.includes('.curator-project') && /^fix:marker-un(committed|pushed):/.test(it.id);
+  const drawn = items.map((it) => {
     const m = /^fix:(\d+)$/.exec(String(it.id || ''));
     const f = m ? toFix[Number(m[1])] : null;
     const t = it.tool ? tools.find((x) => x && x.id === it.tool) : null;
@@ -3370,21 +3405,11 @@ function prjNeeds(read) {
     const cls = classOfNeed(it, f ? reasonWordOfItem(f) : prjReasonWord(it, data));
     return { ...it, rawId: it.id, id, cls, reason: title || it.reason, detail, fix: needFix({ ...it, fix, reason: title || it.reason, detail }, state.activeDomain, state.activeProject, cls), opens };
   }).filter((it) => !covered(it)).concat(own || []).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
-    // Audit F4: a need snoozed on Home leaves this list's ◆ too; it is said below it, grey.
-    .filter((it) => {
-      const until = typeof prjSnoozedUntil === 'function' ? prjSnoozedUntil(it, data, state.activeDomain, state.activeProject) : null;
-      if (until) { snoozedOut.push({ ...it, until }); return false; }
-      return true;
-    });
-}
-
-/** "N snoozed on this computer · back ‹day› — ‹what›" (grey; audit F4). '' when none. */
-function prjSnoozedLineHtml() {
-  const list = Array.isArray(prjSnoozedNow) ? prjSnoozedNow : [];
-  if (!list.length) return '';
-  const back = list.map((x) => Date.parse(x.until)).filter(Number.isFinite).sort((a, b) => a - b)[0];
-  return '<p class="prj-sub prj-snoozed" data-state="off">' + kitMarker('off', { word: list.length + ' snoozed on this computer' + (Number.isFinite(back) ? ' · back ' + fmtBackDay(back) : '') })
-    + ' <span>' + escapeHtml(list.map((x) => x.reason).filter(Boolean).join(' · ')) + '</span></p>';
+    // One matter, one Not now: a harness's under Home's own key. The folder is a quiet line, never a warning.
+    .map((it) => (it.rawId === 'folder' ? it : { ...it, putItem: prjHarnessItem(it, data, state.activeDomain, state.activeProject) || prjPutItem(it.id, it.reason) }));
+  const split = prjSplitPut(drawn);
+  prjPutNow = split.put;
+  return split.active;
 }
 
 /** What they read's needs-you items (both are attention in v4.x, with a press).
@@ -3609,7 +3634,6 @@ function renderProjectsPage() {
   const domain = String(state.activeDomain || '');
   const project = String(state.activeProject || '');
   const tr = prjTasksResp();
-  if (typeof loadPrjSnoozes === 'function') loadPrjSnoozes(myMountToken);
   const pro = prjPro();
   const m = {
     title: project, domain, project,
@@ -3637,6 +3661,9 @@ function renderProjectsPage() {
   }
   // Its place is kept while the names are read: nothing under it moves when they land.
   if (pro) m.computerHtml = pro.computerLineHtml(computersRead) || '<p class="pp-here" aria-hidden="true">\u200b</p>';
+  // v4.26.0: a project made from a start list: the way back to that page, and to its Undo.
+  const from = typeof startedOf === 'function' ? startedOf(keptStarts(), domain, project) : null;
+  if (from) m.computerHtml = (m.computerHtml || '') + linkButton({ label: 'Started from a list', attrs: { id: 'prj-start-list', 'data-start-id': from.id } });
   if (pro && read) m.pro = (model) => pro.body(model, prjProInput(read, model, s));
   return projectPage(m);
 }
@@ -3740,7 +3767,6 @@ function noteDrawer(w = {}) {
       earlier: earlierN > 0 ? fmtCount(earlierN) + ' earlier save' + (earlierN === 1 ? '' : 's') + ' from ' + who + ' in' : '',
       // v4.18.0 (P13): how the save was normalised, one quiet line, here and nowhere else.
       savedNote: savedNotedLine((cur || newest).lastSaveKind || null, (cur || newest).lastSaveNotes, true),
-      deleteHtml: !readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '',
     }),
     footer: {
       start: readonly ? [] : [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': newest.scope, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + newest.scope + '”)' } }],
@@ -3865,7 +3891,7 @@ setDayPage(() => {
   const readonly = !!read.readonly;
   return { domain: state.activeDomain, project: state.activeProject, pro: !!prjPro(), removeLabel: DELETE_HANDOFF, older: prjOlder(prjSavesResp(read)).total,
     tasksAt: prjTasksResp() && !prjPanel().at ? prjGoTo : null,
-    remove: readonly || prjPanel().at ? null : (scope, all) => { openWorkStreamDelete(scope, myMountToken, all).catch((err) => reportAsyncMountFailure(myMountToken, err)); },
+    remove: readonly || prjPanel().at ? null : (scope) => { openWorkStreamDelete(scope, myMountToken).catch((err) => reportAsyncMountFailure(myMountToken, err)); },
     openOlder: (back) => showPrjDrawer({ kind: 'older', from: 'history', back }, myMountToken) };
 }, (d, p) => { requestProject(d, p); navigate('memory'); });
 
@@ -4032,7 +4058,7 @@ function showPrjDrawer(which, token) {
     const scope = b.getAttribute('data-ws-delete');
     if (!scope) return;
     closeReader();
-    openWorkStreamDelete(scope, token, b.hasAttribute('data-ws-delete-all')).catch((err) => reportAsyncMountFailure(token, err));
+    openWorkStreamDelete(scope, token).catch((err) => reportAsyncMountFailure(token, err));
   }));
   const steps = root.querySelector('[data-fold-key="prj-drawer-steps"]');
   if (steps) steps.addEventListener('toggle', () => { state.prjDrawerSteps = !!steps.open; });
@@ -4182,6 +4208,7 @@ function renderMain(token) {
   let body;
   if (allWanted && !state.indexError) {
     if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = null;
+    if (!allPage && startWanted) allPage = mountStartPage({ id: startWanted, token, moved() { askStarts(token); refreshIndex(token).then(() => { if (isCurrentMount(token)) renderSidebar(token); }).catch((err) => reportAsyncMountFailure(token, err)); } });
     if (!allPage) allPage = mountAllProjects({ token, open(d, p, o) { closeReader(); if (o) { requestProject(d, p, o); pendingProject = null; } selectProject(d, p, token).catch((err) => reportAsyncMountFailure(token, err)); } });
     return;
   }
@@ -5405,169 +5432,52 @@ async function writeContextSettings(body) {
 // A caller whose button has no `<tr>` (a stub, an unforeseen markup) keeps the
 // old button-only binding rather than binding nothing.
 function bindWorkStreamDelete(root, token) {
-  const byId = (id) => (typeof root.getElementById === 'function' ? root.getElementById(id) : null);
-  const delInput = byId('mem-ws-del-input');
-  if (delInput) {
-    // Write into state and flip ONLY the button's disabled state on the live
-    // node — never repaint, which would rebuild the field and lose the caret.
-    // The same pattern as the Delete-domain card (views/domains.js).
-    delInput.addEventListener('input', () => {
-      if (!state.wsDelete) return;
-      state.wsDelete.confirmText = delInput.value;
-      const go = byId('mem-ws-del-go');
-      if (go) go.disabled = !wsDeleteCanSubmit(state.wsDelete);
-    });
-  }
-  byId('mem-ws-del-go')?.addEventListener('click', () => {
-    runWorkStreamDelete(token).catch((err) => reportAsyncMountFailure(token, err));
-  });
-  // Keep it / Dismiss: focus goes back to the press that opened the card
-  // (audit minor: it went to <body> — the old target, the Handoffs fold, is
-  // gone), else to the Now card's heading, else to the tab.
-  const backToPress = () => {
-    const sel = state.wsDeleteOpener;
-    const doc = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document : null;
-    const el = doc ? ((sel && doc.querySelector('#view-root ' + sel)) || doc.getElementById('prj-now-h') || doc.getElementById('prj-setup')) : null;
-    if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: false }); } catch { el.focus(); } }
-  };
-  byId('mem-ws-del-no')?.addEventListener('click', () => {
-    if (state.wsDelete && state.wsDelete.busy) return;
-    state.wsDelete = null;
-    pendingFocusId = null;
-    render(token);
-    backToPress();
-  });
-  byId('mem-all-projects')?.addEventListener('click', () => openAll(token));
-  byId('mem-ws-del-dismiss')?.addEventListener('click', () => {
-    state.wsDeleteOutcome = null;
-    pendingFocusId = null;
-    render(token);
-    backToPress();
-  });
+  const all = typeof root.getElementById === 'function' ? root.getElementById('mem-all-projects') : null;
+  if (all) all.addEventListener('click', () => openAll(token));
+  if (typeof root.querySelectorAll === 'function') root.querySelectorAll('[data-start-id]').forEach((b) => b.addEventListener('click', () => openStart(b.getAttribute('data-start-id'), token)));
 }
 
 /**
- * OPEN "DELETE WORK-STREAM?" for one scope (v3.75.0).
- *
- * The card paints in the frame of the press, saying it is reading; then the
- * delete PREVIEW is read fresh — every machine's copy of the scope, which is
- * what the delete takes — and the card repaints with it. Nothing is deleted
- * until the card's own button is pressed with the scope's name typed.
- *
- * STAMPED: a preview that lands after the owner moved on (another project, or
- * another row's trash) is dropped rather than painted onto a different card.
+ * DELETE AN AGENT'S HANDOFFS (v3.75.0; the one card since v4.26.0). A scope is one name agents save under, and the
+ * delete takes ALL of it, from every computer: the card says how many, from the server's preview, and the press
+ * carries that preview's `basis`. Afterwards every figure is read again, after Undo too, never patched.
  */
-async function openWorkStreamDelete(scope, token, all = false) {
+async function openWorkStreamDelete(scope, token) {
   const domain = state.activeDomain;
   const project = state.activeProject;
   if (!domain || !project || !scope) return;
-  // e2e M7: whose notes (the agent that saved this work-stream), and where
-  // the press was, so Keep it / Dismiss put focus back on it.
-  // Re-audit 2 item 3: the card names the notes and, from the preview, who
-  // saved them; `thisWord` is the page's word for this computer.
-  const del = {
-    domain, project, scope, all: all === true, preview: null, loading: true, loadError: null,
-    confirmText: '', busy: false, error: null,
-    thisWord: typeof thisMachine === 'function' ? 'this ' + thisMachine() : 'this computer',
-  };
-  state.wsDelete = del;
-  state.wsDeleteOutcome = null;
-  state.wsDeleteOpener = '[data-ws-delete="' + String(scope).replace(/["\\]/g, '\\$&') + '"]';
-  pendingFocusId = 'mem-ws-del-input';
-  render(token);
-  // The card is AT the press; bring it (and its typed field) into view.
-  if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-    const card = document.querySelector('.mem-wsdel-card');
-    if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center' });
-  }
-
-  let data = null;
-  let error = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' +
-      encodeURIComponent(project) + '/scopes/' + encodeURIComponent(scope) + '/delete-preview');
-    try { data = await res.json(); } catch { /* non-JSON error page */ }
-    if (!res.ok || !data || data.ok !== true) error = failText(data, res.status, 'What would be deleted could not be read.');
-  } catch (err) {
-    error = plainError(err);
-  }
-  if (!isCurrentMount(token) || state.wsDelete !== del) return;
-  del.loading = false;
-  if (error) del.loadError = String(error);
-  else del.preview = data;
-  pendingFocusId = 'mem-ws-del-input';
-  render(token);
+  const url = '/api/memory/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/scopes/' + encodeURIComponent(scope);
+  openDeleteCard({
+    title: 'Delete these handoffs?',
+    read: () => askServer(url + '/delete-preview'),
+    model: (p) => handoffsCard(p),
+    remove: (p) => askServer(url, 'DELETE', { confirm: scope, basis: p.basis }),
+    focusAfter: () => { const el = document.querySelector('#view-root [data-ws-delete]') || document.getElementById('prj-now-h') || document.getElementById('main'); if (el) el.focus({ preventScroll: true }); },
+    done: (r, p) => {
+      const card = handoffsCard(p);
+      const one = card.title === 'Delete this handoff?';
+      const who = /^Delete (.+)\?$/.exec(card.title);
+      inTheTrash({ name: one ? 'The handoff' : who[1].charAt(0).toUpperCase() + who[1].slice(1), plural: !one, trash: r.trash,
+        note: r.recreated ? 'A new handoff was saved in that moment. It is still here.' : '', onRestored: () => handoffsChanged(domain, project, scope) });
+      handoffsChanged(domain, project, scope).catch((err) => reportAsyncMountFailure(token, err));
+    },
+  });
 }
 
-/**
- * THE DELETE ITSELF. The typed text is SENT as `{confirm}` — the route refuses
- * without an exact match, so a client that skipped the box deletes nothing.
- *
- * On success the card is replaced by its OUTCOME, in the same place, from the
- * server's answer (where it went, how to restore it, and a save that landed
- * during the move, if one did). Then every figure is re-read rather than
- * patched: the Handoffs table and its counts (`reloadActive`) and the rail's
- * project rows (`refreshIndex`). The menu-bar and tray widget reads when it is
- * opened and needs nothing from here.
- */
-async function runWorkStreamDelete(token) {
-  const del = state.wsDelete;
-  if (!del || !wsDeleteCanSubmit(del) || !wsDeleteConfirmMatches(del)) return;
-  const { domain, project, scope } = del;
-  del.busy = true;
-  del.error = null;
-  render(token);
-
-  let ok = false;
-  let error = null;
-  let data = null;
-  try {
-    const res = await fetch('/api/memory/' + encodeURIComponent(domain) + '/' +
-      encodeURIComponent(project) + '/scopes/' + encodeURIComponent(scope), {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: wsDeleteBody(del),
-    });
-    try { data = await res.json(); } catch { /* non-JSON error page */ }
-    ok = res.ok && !!(data && data.ok);
-    if (!ok) error = failText(data, res.status, 'The handoff was not deleted.');
-  } catch (err) {
-    error = plainError(err);
-  }
-
-  if (!isCurrentMount(token) || state.wsDelete !== del) return;
-  del.busy = false;
-  if (!ok) {
-    // THE CARD STAYS OPEN WITH THE REASON IN IT. A refusal that closed the
-    // question would leave the row exactly as it was with nothing said.
-    del.error = String(error);
-    render(token);
-    return;
-  }
-  state.wsDelete = null;
-  state.wsDeleteOutcome = { domain, project, text: wsDeleteOutcomeText(data, scope) };
-  // The open handoff may have been one of the copies that went. Dropped, so
-  // the re-read below falls back to the freshest remaining work-stream (what
-  // reloadActive does when the kept scope is gone) instead of re-asking for it.
-  if (state.scope === scope) {
-    state.scope = null;
-    state.machine = null;
-    state.detail = null;
-  }
-  pendingFocusId = 'mem-ws-del-dismiss';
+/** An agent's handoffs went, or came back: what this page shows of the project is read again. */
+async function handoffsChanged(domain, project, scope) {
   forgetProject(domain, project);
-  if (activeKey() === keyOf(domain, project)) {
-    await reloadActive(token);
-    refreshIndex(token).catch((err) => reportAsyncMountFailure(token, err));
-    // e2e M7: every count agrees afterwards — the sidebar (above), the header
-    // and tiles (the reload), the Agents list (an agent known only from its
-    // saves leaves it; one set up here stays, with its setup state) and the
-    // 7-day saves (the capture re-read).
-    maybeLoadSetup(token, true, true);
-    loadCapture(domain, project, token, { maxAgeMs: 0 }).catch((err) => reportAsyncMountFailure(token, err));
-  } else {
-    render(token);
-  }
+  const token = myMountToken;
+  if (!state || !isCurrentMount(token)) return;
+  // The open handoff may have been one of those that went: the freshest one that is left is read instead.
+  if (state.scope === scope) { state.scope = null; state.machine = null; state.detail = null; }
+  if (activeKey() !== keyOf(domain, project)) { render(token); return; }
+  await reloadActive(token);
+  refreshIndex(token).catch((err) => reportAsyncMountFailure(token, err));
+  // e2e M7: every count agrees afterwards: the sidebar, the page, the Agents list and the 7-day saves.
+  maybeLoadSetup(token, true, true);
+  loadCapture(domain, project, token, { maxAgeMs: 0 }).catch((err) => reportAsyncMountFailure(token, err));
+  if (isCurrentMount(token) && document.activeElement === document.body) prjFocus('main');
 }
 
 
@@ -5696,6 +5606,7 @@ function wireProjects(token) {
     if (act === 'budget-open') { prjOpenKit('budget', token); return; }
     if (teamPage.press(act, b, e)) return;
     if (taskPress(act, b)) return;
+    if (act === 'ask-again') { prjCopy(b, b.getAttribute('data-words') || '').catch(() => {}); return; }
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'history-open') { showPrjDrawer({ kind: 'history', back: b.id || null }, token); return; }
     if (act === 'documents-open') { prjOpenKit('documents', token); return; }

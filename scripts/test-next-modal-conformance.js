@@ -193,16 +193,17 @@ ok(modals.every((m) => m.cls),
 // This is deliberately an EQUALITY, not a floor: a sixth modal must come
 // past this suite, and a deleted one must be noticed too.
 // v3.85.0: four — the MCP wizard (mcpw-card) was retired; the panel in block 5 replaced it.
-const EXPECTED_MODAL_COUNT = 3;
+// v4.26.0: four again — the one delete card (shared/delete-card.js, the owner's yes to pictures 1 and 1b) stands in the confirm's own scrim and box.
+const EXPECTED_MODAL_COUNT = 4;
 ok(modals.length === EXPECTED_MODAL_COUNT,
   `exactly ${EXPECTED_MODAL_COUNT} modal surfaces in /next (got ${modals.length}) — a sixth must be conformed, not merely added`);
 
 // §1c — and they are the five we think they are, by class.
 const classes = modals.map((m) => m.cls).sort();
 // v4.24.0: chat-browse left with the old model list; the one list opens in the shell's reader panel.
-const EXPECTED = ['cfd-card', 'reader-panel', 'sbw-card'];
+const EXPECTED = ['cfd-card', 'cfd-card', 'reader-panel', 'sbw-card'];
 ok(JSON.stringify(classes) === JSON.stringify(EXPECTED),
-  `the three are ${EXPECTED.join(', ')} (got ${classes.join(', ')})`);
+  `the four are ${EXPECTED.join(', ')} (got ${classes.join(', ')})`);
 
 // ── Build a comment-free view of every CSS rule in /next ────────────────
 // Declarations are collected per class token. Deliberately textual: see the
@@ -417,8 +418,8 @@ for (const cls of SCRIMS) {
   ok(declares(cls, 'background', /var\(\s*--modal-scrim\s*\)/),
     `…and paints var(--modal-scrim), not a literal`);
 }
-ok(SCRIMS.length === EXPECTED_MODAL_COUNT,
-  'one scrim per modal surface — the sets are the same size, so a modal cannot gain a card rule without a scrim rule');
+ok(SCRIMS.length === new Set(classes).size,
+  'one scrim per modal card (the confirm and the delete card share theirs) — the sets are the same size, so a modal cannot gain a card rule without a scrim rule');
 
 // No per-file light override may reappear: the theme split lives at the
 // token now, and a second one here is the five-copies drift one level down.

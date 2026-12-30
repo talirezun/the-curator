@@ -108,21 +108,7 @@ section('§2 the press');
   ok(T.gates.every((g) => g.released), 'the write gate is released');
   ok(doc.activeElement && doc.activeElement !== doc.body, 'focus is on something');
 
-  const del = await pressMenu('early-computing', 'tide-tables', 'page');
-  answer = () => ({ ok: true, deleted: true, trashPath: 'x' });
-  del.cfg.onChange('delete'); await tick();
-  const html = doc.getElementById('reader-root').innerHTML;
-  ok(/Settings › Trash/.test(html) && /next backup also removes it from GitHub/.test(html) && /wiki pages of this domain are not touched/.test(html) && /comes back/.test(html), 'Delete says: the Trash, Backup, the wiki, another computer', html);
-  ok(doc.getElementById('pa-go').disabled && /btn-danger-solid/.test(doc.getElementById('pa-go').className), 'the red button waits for the name');
-  for (const near of ['tide-table', 'Tide-Tables', 'tide-tables ']) { await type('pa-confirm', near); ok(doc.getElementById('pa-go').disabled, '“' + near + '” does not arm it'); }
-  await type('pa-confirm', 'tide-tables');
-  ok(!doc.getElementById('pa-go').disabled, 'the exact name does');
-  await go();
-  const d = sent.find((x) => x.method === 'DELETE');
-  ok(d && d.body.confirm === 'tide-tables' && d.url.endsWith('/projects/tide-tables'), 'the typed name is sent', d);
-  ok(last(told).action === 'deleted' && /Settings › Trash/.test(last(T.toasts).lines[0]), 'the outcome says where to restore it', last(T.toasts));
-  ok(doc.activeElement && doc.activeElement !== doc.body, 'focus is on something');
-
+  // Delete… opens the one delete card: test-delete-card.js and e2e-delete-card.mjs (v4.26.0).
   const c = await pressMenu('early-computing', 'lecture-series');
   c.cfg.onChange('copy-marker'); await tick();
   ok(T.copied === 'early-computing/lecture-series' && /\.curator-project/.test(last(T.toasts).lines[0]), 'Copy marker line', T.copied);
@@ -139,20 +125,6 @@ section('§3 refusals stay in the drawer');
   r.cfg.onChange('rename'); await tick();
   await type('pa-name', 'tickets'); await go();
   ok(T.open && /keeps its name/.test(msg()) && doc.getElementById('pa-name').value === 'tickets', 'a Team project keeps its name, in the server’s sentence; what was typed stays', msg());
-  const d = await pressMenu('early-computing', 'ticket-search');
-  answer = () => ({ ok: false, status: 409, reason: 'team-live', role: 'member', error: 'x' });
-  d.cfg.onChange('delete'); await tick();
-  await type('pa-confirm', 'ticket-search'); await go();
-  // The team-live answer first imports views/projects/team.js (a cold module graph, setup/page.js included):
-  // under a loaded machine that takes longer than go()'s 60 ms, so wait for the door (up to 3 s), never a fixed time.
-  for (let t = 0; t < 60 && !/data-setup-door=/.test(doc.getElementById('reader-root').innerHTML); t++) await tick(50);
-  const html = doc.getElementById('reader-root').innerHTML;
-  ok(/data-setup-door=/.test(html) && !doc.getElementById('pa-confirm') && !doc.getElementById('pa-go'), 'delete of a Team project: one door to leave it first, nothing to type', html);
-  const n = await pressMenu('early-computing', 'harbor-docs');
-  answer = () => 'down';
-  n.cfg.onChange('delete'); await tick();
-  await type('pa-confirm', 'harbor-docs'); await go();
-  ok(T.open && msg().length > 10 && !doc.getElementById('pa-go').disabled, 'no answer: said, and it can be pressed again', msg());
   ok(told.length === before && T.gates.every((g) => g.released), 'nobody is told of a change that did not happen');
 }
 

@@ -102,6 +102,13 @@ section('§3 no mark on a computer or a person; check and change never swapped')
   // U3: when that time is its newest SAVE (a save arrived with a backup), the words say save, as the project page does: one time, one wording
   const offSave = A({ on: false, backupConnected: true }, { computers: [{ name: 'Mac mini', backupAt: ago(2), backupKind: 'save' }] });
   ok(offSave.others[0].words === 'as of its newest save, 2 min ago', '★ lane off, the time is a save: "as of its newest save, 2 min ago", never "backup" over a save\'s time', offSave.others[0].words);
+  // unknown backup/save times: short and true, never "as of its backup a time not known"
+  const unkBackup = A({ on: false, backupConnected: true }, { computers: [{ name: 'Mac mini' }] });
+  ok(unkBackup.others[0].words === 'backup time not known' && unkBackup.others[0].age === null, '★ lane off, unknown backup time: "backup time not known"', unkBackup.others[0].words);
+  const unkSave = A({ on: false, backupConnected: true }, { computers: [{ name: 'Mac mini', backupKind: 'save' }] });
+  ok(unkSave.others[0].words === 'save time not known' && unkSave.others[0].age === null, '★ lane off, unknown save time: "save time not known"', unkSave.others[0].words);
+  const unkCloud = A({ on: false, backupConnected: true }, { computers: [{ name: 'Claude & ChatGPT', cloud: true }] });
+  ok(unkCloud.others[0].words === 'save time not known' && unkCloud.others[0].age === null, '★ cloud with unknown save time: "save time not known"', unkCloud.others[0].words);
   // second review 6: the lane is on but this computer has not sent yet: the known backup time stays, in the lane-off words
   const noSent = A({ ...lane }, { computers: [{ name: 'Mac mini', backupAt: ago(31) }] });
   ok(noSent.others[0].words === 'as of its backup 31 min ago' && noSent.others[0].changeAt, '★ lane on, no change time yet: "as of its backup 31 min ago", not "last change not known"', noSent.others[0].words);

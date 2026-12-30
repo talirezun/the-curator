@@ -129,8 +129,13 @@ async function backOf(s) {
   if (!s.made.length) return not('not-possible', 'Only pages can be brought back. Its text can be copied.');
   if (s.undone === null) return not('brain-unreadable', UNREAD);
   if (!s.folder) return not('brain-gone', 'Its brain is gone, or it is here twice.');
-  for (const f of s.made) if (await lstat(path.join(getDomainsDir(), ...f.split(/[\\/]/))).then(() => false, isMissing)) return not(null);
-  return not('there-already', 'Its pages are there.');
+  let unread = false;
+  for (const f of s.made) {
+    const r = await lstat(path.join(getDomainsDir(), ...f.split(/[\\/]/))).then(() => 'there', (err) => (isMissing(err) ? 'missing' : 'unread'));
+    if (r === 'missing') return not(null);
+    if (r === 'unread') unread = true;
+  }
+  return unread ? not('brain-unreadable', UNREAD) : not('there-already', 'Its pages are there.');
 }
 
 /** The unread plan of a brain, or null. A read-only copy of a Shared Brain has none: nothing is ever written there. */

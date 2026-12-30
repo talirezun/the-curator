@@ -37,6 +37,7 @@ const L = await import('../src/public/next/views/setup/left.js');
 const V = await import('../src/public/next/views/setup/level.js');
 const HM = await import('../src/public/next/views/home/model.js');
 const HP = await import('../src/public/next/views/home/page.js');
+const NN = await import('../src/public/next/views/home/needs-near.js');
 const { countedNeedsOf } = await import('../src/routes/setup-overview.js');
 
 let passed = 0, failed = 0;
@@ -130,7 +131,7 @@ ok(lv.grey.filter((r) => /^Your brain · /.test(r.title)).length === 2 && lv.gre
 ok(lv.red.length === 1 && lv.red[0].title === 'OpenCode' && lv.amber.filter((r) => r.setup).map((r) => r.title).join(',') === 'Project kite-relay,Project silver-harbor', 'red: OpenCode · amber: Project kite-relay, Project silver-harbor (picture 01b; second review 16: a project is named as one)');
 ok(lv.badge === 3 && lv.tone === 'error', 'the rail\'s Home badge counts red + amber (3) in the red tone');
 ok([...lv.red, ...lv.amber, ...lv.grey].filter((r) => r.setup).every((r) => r.fix.kind === 'door' && r.fix.label === 'Fix in Setup' && r.fix.door.item === r.key.slice(5)), 'one landing: every Setup row\'s Fix in Setup opens THAT item (level 2)');
-const hp = HP.levelsHtml(lv);
+const hp = NN.needsNearHtml({ levels: lv, unchecked: {}, missing: [] }, { more: true });
 ok(!/btn-primary/.test(hp), 'every Fix in Setup is secondary (the level carries the urgency)');
 ok((hp.match(/data-level="red"/g) || []).length >= 1 && /An agent can’t work/.test(hp) && /When you have time/.test(hp), 'Home draws the three levels with their heads');
 ok(HM.homeLine(lv, null) === 'An agent can’t work. Two more things need you.', 'Home\'s line says an agent can\'t work, and how much more waits', HM.homeLine(lv, null));

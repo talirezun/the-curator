@@ -42,6 +42,7 @@ export const LIGHTS_THE_DOT = Object.freeze({
   'setup:project': false,
   'setup:harness': false,
   'setup:commit': false,               // notes to send
+  'setup:sent': false,                 // the grey cards about agent instructions (v4.26.0): counted nowhere
   'setup:github': false,               // a token that a Shared Brain or a private document needs, or Backup's that still works and ends soon
   'setup:section': false,
   'setup:start': false,

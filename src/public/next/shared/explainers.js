@@ -675,7 +675,7 @@ const E = {
   'settings.trash': {
     label: 'About Trash',
     title: 'Trash',
-    lead: 'Where a deleted domain, project or set of handoffs waits, on this computer only, until you restore or delete it.',
+    lead: 'Where a deleted domain, project, handoff or conversation waits, on this computer only, until you restore or delete it.',
     points: [
       { icon: 'refresh', text: '**Restore** puts it back where it was.' },
       { icon: 'check', text: 'A name in use now gets a new one, beside the other.' },
@@ -785,16 +785,26 @@ const E = {
   },
 
   // v4.24.0: Pro's Home has its pictures again (views/home/pictures), and their v4.22.0 ⓘ.
+  // v4.26.0: the legend left the foot and lives here, with the dial, battery and reported-only note.
   'home.presence': {
     label: 'About who is working where',
     title: 'Who is working where',
-    lead: 'Which agent harnesses use The Curator on this computer, and what your other computers saved.',
+    lead: 'What your agents here and your other computers do. Hollow and grey: no news for 2 hours, perhaps coding.',
+    visual: {
+      type: 'steps',
+      caption: 'Signs on the picture',
+      steps: [
+        '**in use now**: called recently; open now: connected.',
+        'used 3 days ago: last call (log: 14 days).',
+        'T-004: task an agent is on.',
+        'kept in step: arrives in ~2 min.',
+        'Dashed line: not set up here.',
+      ],
+    },
     points: [
-      // H8 (fix round 2): "in use now" is defined here, the one place.
-      { icon: 'agent', text: '**in use now**: it called The Curator here within ten minutes.' },
-      // E2: the log's reach is this ⓘ's, never prose on the page.
-      { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
-      { icon: 'computer', text: 'Other computers: what they saved, as of their last change or backup.' },
+      { icon: 'gauge', text: 'Dial: room for heavy work — free, busy, or not known.' },
+      { icon: 'clock', text: 'Battery: what an app showed, with time; The Curator asks no vendor.' },
+      { icon: 'agent', text: 'Only agents that the leading agent told The Curator about.' },
     ],
     guide: { key: 'home.presence', heading: 'What travels between your computers, and how' },
   },

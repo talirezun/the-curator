@@ -42,6 +42,7 @@ flowchart LR
 | try it with two of my AI agents, today | [Quick start](multi-harness-guide.md#quick-start) |
 | let several AI agents work on one project | [One computer](multi-harness-guide.md#situation-1-several-agent-harnesses-on-one-computer) |
 | let one agent plan and the others build | [Let one agent plan](multi-harness-guide.md#let-one-agent-plan-orchestrate) |
+| start a new project by talking to my agent | [§5j Just talk](#5j-just-talk-start-a-new-project-by-saying-it) |
 | go on when the plan of one AI has reached its limit | [When a plan reaches its limit](multi-harness-guide.md#when-a-plan-reaches-its-limit) |
 | work on two or three computers | [Several computers](multi-harness-guide.md#situation-2-one-person-two-or-three-computers) |
 | work on a project with other people | [A Team project](multi-harness-guide.md#situation-3-several-people-a-team-project) |
@@ -63,7 +64,7 @@ flowchart LR
 
 [**Start here: The Curator in five minutes**](#start-here-the-curator-in-five-minutes). The chapters keep their numbers; they are grouped by path.
 
-Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5i) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
+Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5i, and 5k) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
 
 **GET IT RUNNING — everyone**
 
@@ -72,7 +73,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 3. [Installation](#3-installation) · 3b. [The Mac app and the browser install](#3b-the-mac-app-and-the-browser-install)
 4. [Get your API key (Gemini, Claude or OpenRouter)](#4-get-your-api-key-gemini-claude-or-openrouter)
 5. [First run — the Setup panel](#5-first-run--the-setup-panel)
-   5c–5i. [**Step by step: what is new (v4.20.0–v4.25.0)**](#5c5i-step-by-step-what-is-new) — on [what is new, step by step](user-guide-whats-new.md)
+   5c–5k. [**Step by step: what is new (v4.20.0–v4.26.0)**](#5c5i-step-by-step-what-is-new) — on [what is new, step by step](user-guide-whats-new.md) (and [5j](#5j-just-talk-start-a-new-project-by-saying-it) below)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -99,6 +100,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 **Start here: [One project, several AI agents](multi-harness-guide.md)**, then, when you need the details:
 
 5b. [Connect an agent harness: what it needs, and what you do](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) — the one chapter on connecting
+5j. [Just talk: start a new project by saying it](#5j-just-talk-start-a-new-project-by-saying-it) — start a new project from a sentence to your agent
 13b. [Working state — carrying context between sessions](#13b-working-state--carrying-context-between-sessions)
 13c. [Making capture real — the command, the hooks and the meter](#13c-making-capture-real--the-command-the-hooks-and-the-meter)
 13e. [What the project page shows about agent harnesses](#13e-connecting-an-agent-harness-in-the-app)
@@ -797,7 +799,7 @@ Setup shows the same six blocks in the same order, in the narrow panel and in th
 
 A row says a word only when something is not fine. **Start**, **GitHub and your computers** and **Team** are pages of their own: one press opens them. **Agents** and **Projects** are lists: press a row to open its setup, and press the head to close the list. In your domains' place, **Your brain** lists them: domains are no longer rows in Setup.
 
-**What is left.** The number beside it and in the head counts only what needs you: each project and agent that needs something, changes to commit or push (once for all projects), a GitHub token that stopped, ends within 14 days or misses a repository, a Backup that has not backed up here while another computer has, and on a new install the first steps. **Updates** stand under **When you have time** and are in no number. An agent harness you never connected is not listed there: its row under **Agents** has an empty ring. On a first day the head says *Two steps to begin.* (or three). The same number stands under **Setup** on the rail; its ring stands still.
+**What is left.** The number beside it and in the head counts only what needs you: each project and agent that needs something, a GitHub token that stopped, ends within 14 days or misses a repository, a Backup that has not backed up here while another computer has, and on a new install the first steps. **Updates** stand under **When you have time** and are in no number. An agent harness you never connected is not listed there: its row under **Agents** has an empty ring. On a first day the head says *Two steps to begin.* (or three). The same number stands under **Setup** on the rail; its ring stands still.
 
 **The head says what is true** (v4.19.0): *Your agents work.* (or *Your agent works.*) only when a connected agent harness has worked on this computer; *Your agent is connected, but none has worked here yet.*; or *No agent is connected on this computer yet.*
 
@@ -821,7 +823,8 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 
 #### After a change: commit or push
 
-- **Not sent yet.** After instruction files change in a git repository, ONE row says the projects your other computers do not have yet. **Copy the request for my agent** copies one request that commits only those files; paste it into an agent that can use git. **They're committed** clears the row. *(Since v4.21.0 the row is read from git each time: it goes by itself once the work is done, or the project is deleted; **They're committed** asks git again at once.)*
+- **When you have time: agent instructions** *(v4.26.0)*. After instruction files change in a git repository, a project whose folder has a remote (GitHub, for example) gets a grey card in Setup. Your agents work fine meanwhile, so it is counted nowhere, and Home, the list of projects and the project's page say nothing about it. While Setup is open, The Curator first asks that remote, without changing anything in your folder; only then a card stands there. **New agent instructions, only here**: your other computers do not have them; the card copies one request that commits only those files. **GitHub has a newer ‹project›**: another computer already sent a newer text; the card copies a request that brings it in and keeps your own work. Paste the request into an agent that can use git. When GitHub cannot be asked without a question to you, or does not answer, there is no card. 
+- **Not sent yet, Not saved in git yet.** A Team project, and a folder without a remote, are not asked about. There it needs you, as before: one amber row on Home and in Setup, counted once, a press beside the project in the list (**Send**, or **Save** where the folder has no remote), and a row on the project's own page. Each opens Setup with the request to copy. It goes by itself once the work is done.
 - **Commit or push, project by project** *(v4.21.1)*. A project whose files wait shows a small amber button in the projects list: **Commit** (changed, not committed yet) or **Push** (committed, but not pushed, so your other computers can't get it). Press it and Setup opens on that project, with a request for that project's folder only. The project's own page says the same under **Needs you**. When several projects wait, **What is left** has one request for all of them, and they count as one thing.
   1. Press **Commit** or **Push** beside the project.
   2. Press **Copy the request for my agent** and paste it into an agent that can use git.
@@ -832,7 +835,7 @@ A row says a word only when something is not fine. **Start**, **GitHub and your 
 
 - **Outcomes and Undo.** Each thing done while Setup is open is one line with its own **Undo**. After you close Setup, **Recent changes** (at the foot of the narrow panel, and on **What is left** in the wide one) lists every change Setup made on this computer in the last 30 days, each with **Undo**.
 - **Remove from this computer** (v4.18.0): one red outline button on an agent harness's own item, the reverse of Connect, with a preview and Undo for 30 days; see [§5b](#remove-from-this-computer-v4180).
-- **Home in three levels.** **An agent can't work** (red — a connect that failed), **Needs you** (amber — a team repository waiting for your choice, changes to commit or push, a backup need), **When you have time** (grey — Update available, Not connected, Health reviews titled *Your brain · ‹domain›*). One row per project or agent. The rail's Home badge counts red + amber, red when an agent can't work. While a required part of Setup is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup**.
+- **Home in three levels.** **An agent can't work** (red — a connect that failed), **Needs you** (amber — a team repository waiting for your choice, changes to commit or push in a Team project or a folder without a remote, a backup need), **When you have time** (grey, behind the one line under the first rows since v4.26.0 — Update available, Not connected, Health reviews titled *Your brain · ‹domain›*). One row per project or agent (in Pro, each merge task has its own row). The rail's Home badge counts red + amber, red when an agent can't work. While a required part of Setup is not ready, Home shows ONE row, **Setup: N steps left**, with one **Fix in Setup**.
 - **Home waits for Setup's first reading.** Right after launch, Home's rows that open Setup appear once Setup has read this computer, so a row never shows and then changes or disappears.
 - **A drawer closes before Setup opens.** A **Fix in Setup** door inside a page's drawer closes the drawer first, so Setup is never opened behind it.
 - **Connected · entry not found.** An agent harness that called The Curator from this computer in the last 3 days, or whose connection is open now, but whose settings entry The Curator cannot find, reads **Connected · entry not found**: it is working, so it is not counted and Setup offers no second Connect. Once it has made no call for 3 days and its connection is closed, it **Needs you**: Setup lists **<Agent> lost its connection**, and **Reconnect** opens its Connect step. The project page says the same (**Lost its connection**, with **Fix in Setup** opening that same Connect step), and an older save from this computer no longer counts as proof that it is connected.
@@ -1196,8 +1199,9 @@ Exit codes: 0 done or nothing to do, 1 a part was refused (the first refusal's r
 
 ## 5c–5i. Step by step: what is new
 
-All seven chapters live on their own page, [what is new, step by step](user-guide-whats-new.md):
+These chapters live on their own page, [what is new, step by step](user-guide-whats-new.md) (with [5j. Just talk](#5j-just-talk-start-a-new-project-by-saying-it) right below):
 
+- <a id="5k-step-by-step-what-is-new-in-v4260"></a>[**5k. v4.26.0**](user-guide-whats-new.md#5k-step-by-step-what-is-new-in-v4260) — Just talk ([5j](#5j-just-talk-start-a-new-project-by-saying-it)), compact Home in Pro and Simple, cloud workers and what is left of each plan, the **Your backup** card, All projects with who/where/since when, real merge times, one delete card with Undo, putting warnings off, and ideas from your phone
 - <a id="5i-step-by-step-what-is-new-in-v4250"></a>[**5i. v4.25.0**](user-guide-whats-new.md#5i-step-by-step-what-is-new-in-v4250) — saving from Claude and ChatGPT on your phone or the web, Back up now, Look, Orchestrate it, Remove while saves wait
 - <a id="5h-step-by-step-what-is-new-in-v4241"></a>[**5h. v4.24.1**](user-guide-whats-new.md#5h-step-by-step-what-is-new-in-v4241) — the Map from every brain, older handoffs day by day, *Not used in this project*, what the icon's dot means
 - <a id="5g-step-by-step-what-is-new-in-v4240"></a>[**5g. v4.24.0**](user-guide-whats-new.md#5g-step-by-step-what-is-new-in-v4240) — live pictures in Pro, All projects, Continue…, choosing a model, **where things are now**
@@ -1205,6 +1209,163 @@ All seven chapters live on their own page, [what is new, step by step](user-guid
 - <a id="5e-step-by-step-what-is-new-in-v4220"></a>[**5e. v4.22.0**](user-guide-whats-new.md#5e-step-by-step-what-is-new-in-v4220) — exact figures and names, PDF tables, the full text of a source, the handoff before this one, Team's brain
 - <a id="5d-step-by-step-what-is-new-in-v4210"></a>[**5d. v4.21.0**](user-guide-whats-new.md#5d-step-by-step-what-is-new-in-v4210) — <a id="your-brain-on-your-phone-and-on-the-web"></a>your brain on your phone, <a id="claude-code-in-the-terminal-is-its-own-agent-harness"></a>Claude Code in the terminal, <a id="rename-or-delete-a-project-that-has-a-code-folder"></a>renaming or deleting a project with a code folder, <a id="homes-new-order-and-its-map"></a>Home's map, <a id="the-agent-harnesses-tab-two-sections"></a>the Agent harnesses tab, <a id="one-look-for-everything-you-can-do-the-action-chip"></a>the action chip, <a id="settings-simpler"></a>Settings
 - <a id="5c-step-by-step-what-is-new-in-v4200"></a>[**5c. v4.20.0**](user-guide-whats-new.md#5c-step-by-step-what-is-new-in-v4200) — <a id="the-wide-setup-a-map-of-everything"></a>the wide Setup, <a id="github-access-step-by-step"></a>GitHub tokens, <a id="connect-backup-step-by-step"></a><a id="when-both-computers-changed-the-same-file-a-kept-copy"></a>Backup, <a id="the-tasks-page-step-by-step"></a><a id="read-the-whole-plan"></a><a id="merged-on-github-how-the-app-sees-your-merge"></a>the Tasks page, <a id="reviews-asked-approved-and-reviewed-an-earlier-state"></a>reviews, <a id="new-rename-and-delete-a-project"></a><a id="hide-an-agent-harness-you-dont-use-step-by-step"></a><a id="another-copy-of-a-project-step-by-step"></a><a id="which-skill-is-old-and-how-to-update-it"></a>projects, <a id="a-team-project-from-the-first-day"></a>Team projects
+
+---
+
+## 5j. Just talk: start a new project by saying it
+
+*(v4.26.0)* You can start a new project without filling in forms. Tell your connected agent what you want in one sentence. The agent sends a **start list** to The Curator. You read it there, and nothing is made until you press **Yes, start**.
+
+```
+You (in your agent) ──► agent sends start list ──► The Curator shows it ──► you press "Yes, start"
+                                                                                  │
+                                                                                  ▼
+                                                   folder · brain · project · connections · instructions
+                                                                                  │
+You ("continue") ──► planning agent writes the first tasks (and private repo) ◄───┘
+```
+
+### What you need first
+
+You need at least one **agent harness** (the app an AI agent runs in — Claude Code, the Claude app, Codex, Antigravity, or OpenCode) connected to The Curator on this computer. Connect it in **Setup › Agents** ([§5b](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do)).
+
+This works on your computer only. Claude and ChatGPT on your phone or the web cannot send a start list.
+
+### What you say to your agent
+
+Open a chat in your connected agent harness and say what you want to build in one everyday sentence:
+
+> *"Start a new project: a booking page for my yoga class."*
+
+The agent looks up which agent harnesses and computers The Curator knows here (`get_start`) and asks at most two questions — usually what the project is for, and whether it should go into a new brain or one you already have. Then it sends the start list (`propose_start`), tells you *"The list is in The Curator, press Yes, start there"*, and stops.
+
+While the agent is still asking questions, the list is a draft and cannot be started yet. Until you press **Yes, start**, the agent makes no folder and no repository.
+
+### Where the list appears in The Curator
+
+Open The Curator. The waiting list appears in two places:
+
+- **Home**, under **Needs you**: *"‹project› waits for your yes"* (*‹agent›’s list is ready*), with one button, **Look**.
+- **Agents' brain**, in the project list on the left: press the project name to open the list's page. (A draft that is not complete yet shows only here, as **Not ready yet**, and does not appear on Home.)
+
+Simple and Pro show the exact same page for a start list.
+
+### What each part of the list means
+
+At the top, the page shows the project name and the status **Waits for your yes** (*The Curator has made nothing yet.*). Below it are three sections:
+
+| Section | What it shows |
+|---|---|
+| **What gets made** | Tiles for the new brain (if new), the project, the new folder, and **Private repository** (if the list asks for one — made next by the planning agent, not by The Curator; otherwise *No repository*). Under the tiles: which agent harnesses get connected (*it can read and write all your brains*), and *The usual instructions for agents, in the folder* with **Show** (opens the exact text The Curator will write to `AGENTS.md` or `CLAUDE.md` and `.curator-project`). |
+| **Who builds what** | The goal card (*‹planner› plans · this computer*, the goal, the planned task count, and *Sent as ‹agent›*), one box per agent harness that builds or checks (with its planned first tasks), and a box for **You** (*merge*). At the foot: *They are told: at most N at once*, which agents the planner may start, and *The tasks are ‹agent›’s words. Later ones need no new yes*. |
+| **Left for you** | **Once**: anything only you can do afterwards (*Sign in to ‹harness›*, *Sign in to GitHub*), plus *‹agent›’s note* if the agent added one. **The agents are told to ask you first**: *Costs extra*, *Goes public*, *Merging*, *Someone new*, with the line *An agreement, not a lock. Your plans’ credits are used without asking.* |
+
+If you want something changed before starting, do not press **Yes, start** — go back and tell your agent (*No, or something else? Tell ‹agent›.*).
+
+### A new brain or a brain you already have
+
+A start list can either create a **new brain** or put the new project into a **brain you already have**.
+
+- **New brain:** the name uses small letters `a` to `z`, digits, and single hyphens (at most 40 characters).
+- **Existing brain:** the project goes into `state/<project>/` inside that brain. If that brain is open to Claude & ChatGPT on your phone, a line under **What gets made** tells you: *This brain is open to Claude & ChatGPT: the project goes there too.*
+- In both cases, the project name must differ from the brain name (and from any existing brain or project).
+- A start list cannot put a project into a read-only copy of a Shared Brain, nor into a brain started from Claude or ChatGPT on your phone.
+- The Curator never adopts or overwrites a brain, project, or folder that already exists. If a name is taken, the page tells you under **Needs you** so you can ask the agent to change it, then press **Check again**.
+
+### Choosing the folder if asked
+
+The first time you start a project this way (or if your projects folder moved), **Needs you** at the top of the list says *"Choose the folder for your projects first."* with **Choose folder…**.
+
+Pick the parent folder where your code projects live. The Curator creates the new project folder inside it and remembers that parent folder for next time. Your home folder itself, your knowledge folder, the settings folders of agent apps, and folders outside your home folder are refused.
+
+### Pressing "Yes, start"
+
+At the bottom of the page sits **Yes, start**.
+
+- **Why the button is pale for a moment:** **Yes, start** stays pale for two seconds after the page opens and never takes keyboard focus on load, so an accidental click or Enter key cannot start anything before you have seen the list. It also stays pale while the list is still **Not ready yet** or while a problem stands under **Needs you**.
+- **If the list changed while you looked:** if the agent updates the list after you opened it, the status turns to **Changed after you looked**, each changed line is marked **New** (showing what it *was*), and **Yes, start** turns pale. A row beside it names what changed with **I have seen it**. Read the change, press **I have seen it**, wait the two-second pause, and **Yes, start** comes alive again.
+
+### What is made
+
+When you press **Yes, start**, the status turns to **In progress** and the live steps show what The Curator makes on this computer:
+
+1. **The folder** — a new empty folder inside your chosen projects folder.
+2. **The brain** — only if the list asked for a new brain.
+3. **The project** — `project.md` with the goal as the initial brief, linked to the new folder.
+4. **‹agents› get connected** — if any named agent harness is not connected yet, Setup connects it.
+5. **The instructions** — Setup writes The Curator's short section into `AGENTS.md` or `CLAUDE.md` and `.curator-project` in the new folder. When the section is in `AGENTS.md` and Claude Code or the Claude app is on the list, the folder also gets a `CLAUDE.md` with the one line `@AGENTS.md`, so that Claude finds it.
+6. **Who builds what** — writes the start record and turns orchestration on in `project.json`. This is the last write into the brain; until it finishes, nothing is in force.
+
+The Curator does **not** create files inside your code folder (beyond the instruction files) and does **not** create the GitHub repository. When finished, the top line reads *Started at ‹time› on ‹computer›*, with **Undo**, **Continue…**, and **Setup for this project**.
+
+### "Left for you"
+
+Once the start finishes, anything only you can do stands under **Needs you** at the top of the page:
+
+- If Setup could not connect one of the agent harnesses, a row **Connect ‹agent›** opens Setup for it.
+- Each sign-in (*Sign in to ‹harness›*, *Sign in to GitHub*) has **Show me**. It opens a short guide; your password stays between you and that app. Press **Done** when you have signed in (The Curator cannot see sign-ins; an agent harness sign-in also clears on its own once that harness saves in the project).
+
+### Go back to your agent and say "continue"
+
+Return to your agent chat and say **"continue"** (or **"go"**).
+
+The agent calls `get_start`. Only `started` in that answer counts, never what was said in chat.
+
+- **If this agent plans the project:** it calls `get_project_context`, writes the first tasks into the plan with `save_spec` (`merge: you` on every task), and — if the list asked for a repository — creates a **private** GitHub repository using the sign-in it already has. If it is not signed in to GitHub, it asks you rather than searching for keys. Making anything public is always your own word.
+- **If another agent harness plans the project:** this agent writes no plan and tells you to open the planning agent harness and say **"continue"** there. (`claude-desktop` and `claude-code` count as two separate harnesses here.)
+
+### One agent alone or several
+
+A start list works for one agent or a team of agents:
+
+- **One agent alone:** one agent harness can both plan and build, with nobody checking.
+- **Several agents:** 1 to 4 builders and 0 to 4 checkers (an agent that plans or builds cannot also check), 1 to 12 first tasks, and at most 4 tasks running at once.
+
+### Put away
+
+If you do not want a waiting list, open the **···** menu on its page (or beside it in the project list) and press **Put away**. Nothing is made, the status becomes **Put away**, and the agent can send a new list. An agent can also take back its own list before you press. A waiting list that nobody presses expires after one day (**Ended**).
+
+### Two lists at once
+
+If two waiting lists name the same project, both show **Two lists for one project** (*Neither can start. Put one away.*) and Home shows *"Two lists for ‹project›"*. Neither can start until you press **Put away** on one of them. At most five lists can wait at once.
+
+### Stopped halfway and Finish
+
+If a step fails or The Curator quits mid-run, the run stops as **Stopped halfway** (*Nothing goes on by itself.*). Home shows *"‹project› stopped halfway — Finish it, or undo it"* (**Look**).
+
+Open the list's page and choose one of two presses:
+
+- **Finish** — runs only the remaining steps, checking each earlier step first so nothing already proven is done twice. (If it was an Undo that stopped, only **Undo** is offered.)
+- **Undo** — takes back what was made.
+
+While a start is running or stopped halfway, Backup, the fast lane, and the phone copy (for a ticked brain) hold back that half-made brain or project so nothing incomplete leaves this computer. In a brain you already had, only the new project waits; everything else goes on. The phone's line in Backup says *Not on your phone yet:* with its name. Another start cannot begin until the halfway one is finished or undone.
+
+### Undo and what stays
+
+**Undo** stays on the list's page for **30 days** on the computer that started it (and at any time for a start that stopped halfway). Pressing **Undo** shows a confirmation naming what goes to the Trash and what stays:
+
+- **Turned off first:** the start record is marked off (at a higher version, so nothing arriving from Backup later turns it back on) and orchestration is turned off.
+- **Setup's changes:** the instructions and harness connections that this start added are undone by Setup's installer (anything you changed in those files since stays). An agent harness that this start connected is disconnected again, unless another project has used it since: then it stays connected, together with the others that the same press connected. The confirmation and the answer name each one that goes and each one that stays.
+- **The brain or project:** goes to the **Trash** only if nothing else was written into it and it has not been backed up, sent by the fast lane, or copied to your phone. If it was backed up or changed since, it **stays**, and you can delete it yourself with **Delete** if you want. It also stays when Backup was connected and then disconnected since the start, because The Curator can no longer know what was sent.
+- **It stays undone:** if you take the project out of the Trash on this computer, or connect Backup again, the start stays off here. Restored from the Trash on another computer, it is on there until this computer has backed up twice and the other one once after that.
+- **Always stays:** your code folder on disk, any GitHub repository the agent created, and anything already backed up.
+
+### What the press protects and what it does not
+
+- **What it protects:** the MCP server's tools (`propose_start`, `get_start`) cannot reach or call the start runner or Undo. The server only acts on a one-use ticket bound to the exact list and checks shown on screen, after the two-second pause, from the app's own page. Agents are told never to open or press The Curator's page with a browser or screen tool, and a start list never widens what your agent harness asks you about.
+- **What it does not protect:** as with any press in The Curator ([what a press proves](architecture.md#what-a-press-proves)), a program or an agent with a terminal on the same computer runs as you and can send local requests or change files directly. The **"The agents are told to ask you first"** items (*Costs extra*, *Goes public*, *Merging*, *Someone new*) are **an agreement, not a lock** — real limits live at your AI provider (spending limits) and on GitHub (token permissions and branch rules).
+
+### You merge
+
+In every project started from a start list, **you merge**. The list shows **You** as `merge`, every task gets `merge: you`, and the planning agent's instructions tell it *Never merge: your person does, unless they tell you otherwise themselves, in this chat* — even in a Team project.
+
+### Update The Curator on all your computers
+
+When you back up after starting a project, the start record travels in `project.json` to your other computers. On another computer, Home shows *"Started on ‹computer› at ‹time›"* with **Open** until you open the project there.
+
+If you start the same project on two computers with two different lists before backing up, Backup marks the record as a conflict and neither list is in force; the page tells you to press **Undo** on one of them and choose who plans in Setup.
+
+**Update The Curator on all your computers.** An older version does not know about start lists. It does not show the Home row, and agents on that computer are not told the rule that the planning agent never merges.
 
 ---
 
@@ -1328,7 +1489,7 @@ flowchart LR
 
   | The dot lights | The dot stays dark; the menu still lists it under **Needs you** |
   |---|---|
-  | An agent asks you something, or its task is blocked | Notes to send, skills to add or update, an app update |
+  | An agent asks you something, or its task is blocked | Skills to add or update, an app update |
   | A task waits for your merge | Choices in Health, pages ready for a Shared Brain |
   | A person asks you to take or check a task, or to plan | A newer handoff from another computer that waits in your backup |
   | The last backup failed or stopped part-way, or GitHub refuses its token | A backup token that still works and ends within 14 days |
@@ -1436,7 +1597,6 @@ The look says what kind of press it is, the same on every screen:
 | **Plain text, no box** | Reversible or dismissive | **Cancel**, **Close** |
 | **Violet with a ✦ and a price** | This one makes a paid AI call, and the estimate is on the button | **Add 2 to the wiki**, **Save to wiki** |
 | **Red** | Deletes or removes something. Filled red appears only where you confirm it | **Delete…**, **Delete domain** |
-
 | **◆ action ›** in amber *(v4.21.0)* | Something you can do to fix or update a thing. The word is the action | **◆ Set folder ›**, **◆ Update ›**, **◆ Connect ›**, **◆ Add skills ›** |
 
 The mouse pointer turns into a **hand** over anything you can press, and into **not allowed** over a control you cannot use right now.
@@ -1494,7 +1654,7 @@ Which agent can continue here: 2 of 2 ›  ·  How much they read: 2.1% of their
 1. **Read the sentence under the name.** It says whose handoff is the newest and who can continue, or that one agent plans and others build.
 2. **Look at Needs you.** One row per problem, each with one press. An agent that cannot work stands above, in red, under **An agent can't work**. An agent's question stands there in its own words: press **Copy a reply for ‹planner›**, add your answer, and paste it into the agent that plans.
 3. **Look at Who builds what** (only while [one agent plans](multi-harness-guide.md#let-one-agent-plan-orchestrate)). The goal box says who plans and how much is done; the bar has one part per task (press a part to open the task). Each agent has a box with its task and the next one. **Earlier ›** (from the second plan on) shows the plan as it was. With several people, or more than 12 tasks, you see a table with one row per person or agent instead.
-4. **Read The last handoff.** The last agent's own words: where the work stands and what comes next. *Only the beginning is shown.* means there is more: **Read it all ›** opens the whole handoff in the panel on the right, word for word, with **Copy** and **Delete**. **All handoffs ›** has the older ones, day by day ([how](#all-handoffs)).
+4. **Read The last handoff.** The last agent's own words: where the work stands and what comes next. *Only the beginning is shown.* means there is more: **Read it all ›** opens the whole handoff in the panel on the right, word for word, with **Copy** and **Delete**. **All handoffs ›** has the older ones, day by day ([how](#all-handoffs)). If Claude or ChatGPT on your phone or the web left a note in this project, it stands below **The last handoff** under **An idea from your phone**, separate from your agents' work, with **Give it to my agent** and **Delete** ([step by step](user-guide-phone.md#an-idea-from-your-phone-v4260)).
 5. **Look at What they know at the start:** the **Brief**, the **Plan**, your **documents**, your **domains**, and **Add** for a document or a brain. Press a tile to read or change it.
 6. **Press a line at the foot.** **Which agent can continue here: n of m ›** opens the list of agent harnesses on this computer and on your other computers, with **Check again**, the instruction files and the skills. **How much they read: …% of their memory ›** opens the figures, with **Change window or budget…**.
 7. **At the top, Continue…** asks what should happen and with whom, and copies the words for your agent ([how](multi-harness-guide.md#continue-pick-up-where-an-agent-stopped)); **Setup for this project** opens [Setup](#5b-connect-an-agent-harness-what-it-needs-and-what-you-do) at this project; **···** holds **Rename…**, **Delete…** and the other project actions.
@@ -1529,11 +1689,11 @@ At the top of the page, one row per problem: what is wrong as the title (*"Antig
 
 **Another copy of ‹project› is on this computer** *(v4.20.0)* means a second checkout of the same repository was found. **Fix in Setup** asks one question: which of them is the project's folder. **Keep this folder** is an answer too. Once you choose, the copies that are there now are remembered on this computer and never asked about again; only a copy that appears later asks once more. Two spellings of one folder (for example `~/projects/app` and `~/Projects/app` on a Mac) are one folder, never "another copy". The need counts in Setup's **N left** until it is answered.
 
-The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put aside on Home (**Not now · back in 3 days**) stays visible here in grey.
+The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put off with **Not now**, here or on Home, stays as one small line ([how](#put-away)).
 
 #### The sidebar
 
-**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Then your projects. Those that need you come first, with an amber mark or a press (**Set folder**, **Not sent yet**, **Update**). From 12 projects on there is a **Find a project** field, and the list is grouped, with counts: **Need you**, **Active**, **Idle**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). To **rename or delete** a project, use its small **···** menu at the right end of its row, or beside its name on its page ([§10](#projects-inside-a-domain)).
+**+ New project** is at the top; it asks only for a name and a domain, then **Create project**. Then your projects. Those that need you come first, with an amber mark or a press (**Set folder**, **Send**, **Update**). From 12 projects on there is a **Find a project** field, and the list is grouped, with counts: **Need you**, **Active**, **Idle**. A word that asks for something is its own press: it opens Setup at the step that solves it ([one word per state](#5-first-run--the-setup-panel)). To **rename or delete** a project, use its small **···** menu at the right end of its row, or beside its name on its page ([§10](#projects-inside-a-domain)).
 
 <a id="status-markers"></a>
 
@@ -1637,7 +1797,7 @@ The names on disk and in the MCP tools never change when a word on screen does. 
 | **Project** | `domains/<domain>/state/<project>/` | the `project` argument |
 | **Handoff** · **The last handoff** | `<project>/<scope>/<machine>/current.md` | the `current` field |
 | **Saved under**; older texts say *work-stream* | the `<scope>/` folder | the `scope` argument |
-| **Save** · **Save history** · **All handoffs** | one line in, or all of, `journal.jsonl` | one `save_working_state` call · the `journal` field |
+| **Save** · **Save history** · **All handoffs** | `journal.jsonl` (the lines) and `handoffs/` (the full texts) | one `save_working_state` call · the `journal` field |
 | **Agent harness** | the `harness` field of a save | the `harness` argument |
 | **Brief** | `<project>/project.md` | `save_project_brief`, the `brief` field |
 | **Foundations** | the `foundations/` folder and its `manifest.json` | `save_foundation` |
@@ -1888,10 +2048,13 @@ A handoff is named after the agent harness that wrote it. Different spellings (`
 
 **Delete this handoff and its Save history…** is at the foot of the latest handoff; under an older one it reads **Delete all handoffs saved under “‹name›”…**. Both delete **everything saved under that name**, of every computer. The brief, your other handoffs, the foundations and the wiki stay. So do the full texts among the [kept handoffs](#kept-in-full) of their day; [delete them in their folder](#kept-in-full).
 
-1. A card opens in the drawer: *"Delete the handoffs of “main”?"* (from an older one: *"Delete all handoffs saved under “main” in this project, not only the one you opened?"*), who saved them, and every computer's copy with its headline and age. If a copy came from another computer it says that Backup will remove it there too.
-2. Type the name it shows. **Delete these handoffs** works only when it matches exactly; **Keep it** closes the card.
+1. One card opens (v4.26.0). The question says whose and how many: *Delete this handoff?* for a single save, *Delete Claude's 14 saves?* for more. The picture under it shows the last handoff going to the **Trash**, and the one that is **Last again** afterwards. With Backup on and another computer known, it says *Your other computers follow at the next backup.* With the fast lane on, a save that another computer sent ahead of a backup is counted too; a line says how many of them are only hidden here and not in the Trash.
+2. Press **Delete**, or **Keep it**. Nothing is typed. If an agent saves there while the card is open, nothing is deleted: the card shows the new number and you press again.
+3. One line says *Claude's 14 saves are in the Trash*. **Undo** beside it brings every save back in one press. The line stays until you close it.
 
-It is moved to The Curator's trash, not erased. **To restore it**, open **Settings › [Trash](#trash)** and press **Restore**. If a handoff of that name was saved since, it comes back as `<name>-restored`. The trash exists only on the computer where you deleted, and nothing empties it by itself. With Backup on, the deletion reaches GitHub and your other computers.
+Later you bring them back in **Settings › [Trash](#trash)** with **Restore**. Nothing is ever overwritten: if an agent saved under that name since, Undo says so and leaves both, and the Trash offers `<name>-restored`. The files Finder or Explorer leave in a folder (`.DS_Store`, `Thumbs.db`, `desktop.ini`) do not stand in the way. A deleted idea from your phone is listed by its own first words and its project. The trash exists only on the computer where you deleted, and nothing empties it by itself.
+
+**Two computers.** With Backup on, the deletion reaches GitHub and your other computers at the next backup. A handoff that another computer saves before it hears of the deletion is kept: a new save beats a deletion.
 
 Only you can do this. Agents have no tool to delete a handoff.
 
@@ -1932,18 +2095,19 @@ Everything that qualifies the last save is a notice on the project's page, never
 
 | Notice | When | What to do |
 |---|---|---|
-| **Part of the last handoff did not survive the save.** | Content was cut; the notice says what | Ask the agent to save it again |
+| **Antigravity's last handoff lost some words.** (or another agent's name) | Part of it was cut; the notice says which part | **Ask Antigravity to save it again** copies the words; paste them into that agent's chat while it still knows the work. Or **OK**: this one is gone for good |
 | **The last handoff was saved in full.** | Only some entries of its list of documents read were not kept | Nothing |
-| **The last handoff's summary or a label was shortened.** | Usually a headline over 200 characters | Nothing |
 | **The last save replaced a larger handoff.** | The agent chose to replace a much longer one | Nothing it sent was lost. The longer text, saved with v4.24.1 or later and **Keep all** on, is in **[All handoffs ›](#all-handoffs)** |
 | **Two agents are writing the same handoff.** | Two agent harnesses save under one name | Give each its own ([how](#several-agent-tools-on-one-computer)) |
 | **There is newer state in this project.** | A newer handoff stands under another name | Look in **All handoffs › Earlier work** |
 | **‹computer› saved after this computer.** | Another computer saved more recently | **Back up now** before you continue |
 | **An agent saved here since you opened this page.** | What you see may not be the latest | **Reload** |
 | **Some state here is on disk but is not being read.** | A file could not be read by name | The notice says which |
-| **This handoff is longer than the state budget.** | It is over the size a read returns | The end is not shown |
+| **This handoff is longer than the state budget.** | It is over the size a read returns | The end is not shown (one quiet line) |
 | **Protocol-shaped text in this handoff was neutralised on read.** | Text looked like instructions to an agent | The words are unchanged |
 | **This is a read-only copy of a Shared Brain.** | Others of your group may have written what you read | Nothing |
+
+A shortened summary or label is not a notice, and nor is a command for checking a fact again that was too long (over 600 characters, or with no room left in a full handoff, it is left out, never cut; the agent is told). One plain line inside the opened handoff says it, and the handoff itself is whole.
 
 > **There are two clocks behind every age on this page.** The **agent's clock** is the time it recorded when it saved; the **file's clock** is when the file last changed on this disk, which after a backup means when it *arrived*. The file's clock is used only when the agent recorded no time. The page knows when the last save happened, never whether something changed since.
 
@@ -2025,25 +2189,24 @@ Home is your first page. It shows **your knowledge and the next thing to do**. W
 ```text
 Home
 NEEDS YOU ◆1
-  18 changes not backed up · the oldest is 4 days old         [Back up now]
+  18 changes not backed up · the oldest is 4 days old    [Back up now] ◷
+  1 when you have time                                                  ⌄
 ┌ Ask your brain anything…                                                ┐
 │ ● Early Computing ⌄            [+ Add a source]   [✦ Ask · ≈ $0.001–$0.009] │
 └─────────────────────────────────────────────────────────────────────────┘
 CARRY ON
  [ Conversation  ①②③ ]   [ Project  2 of 5 done ]   [ Added  23 pages ]
-WHEN YOU HAVE TIME
-  Your brain · Early Computing · 1 choice waits in Health     [Review…]
-your knowledge folder · plain markdown, yours
+your knowledge folder · plain markdown, yours   ◆ 18 changes not backed up
 ```
 
 **Walk through it, step by step.**
 
-1. **Needs you comes first.** **An agent can't work** (red), then **Needs you** (amber). One row, one press. An agent's question stands there in its own words, with its project, its task and who asks; **Review…** opens the project at that task. It comes with the other computer's backup (or within a minute or so with **Keep your computers in step**), and Home shows it without a reload. A model in use that is gone or gets dearer is a row too: **Choose a model** or **Look at it** opens **Settings › AI model & keys**. **Not now · back in 3 days** puts an optional row aside.
+1. **Needs you comes first.** **An agent can't work** (red), then **Needs you** (amber). One row, one press. An agent's question stands there in its own words, with its project and who asks (press the row to read which task); **Review…** opens the project at that task. It comes with the other computer's backup (or within a minute or so with **Keep your computers in step**), and Home shows it without a reload. A model in use that is gone or gets dearer is a row too: **Choose a model** or **Look at it** opens **Settings › AI model & keys**. The small clock beside a button is **Not now**: it puts the row aside (point at it to read until when).
 2. **Ask.** Choose the domain under the box, type your question, and press **Ask** (or **Cmd/Ctrl + Enter**). The price on the button is the price Ask shows. It starts a new conversation on [Ask](#9-ask-your-brain) in that domain and asks at once. If something came in between (the price moved, another answer is still coming, the domain is gone), your question waits in Ask's box and a line says why: press **Ask** there.
 3. **Add a source** opens the **Add** tab of the domain in the box. **Map** beside it opens the whole map of that domain. What you typed stays while you visit another page.
 4. **Carry on** takes you back where you were: the last **Conversation** (with the numbered pages its last answer quotes), the last **Project** (how much of its plan is done, and how many agents are at work; without a plan, when it was saved) and the last source **Added** (its pages by kind). Without projects you see your last two conversations.
-5. **When you have time** holds updates and Health choices. Nothing there is counted on the rail.
-6. **The last line** says where your knowledge lives. It adds **only on this computer · Back up…** while there is no backup, and **automatic backup paused · Open Backup** when it stopped to ask you.
+5. *(v4.26.0)* **Simple and Pro use the same compact Needs you card and fold.** At rest, **Needs you** shows three rows (plus every red, refused, failed-backup, cost and Send row; in Simple also what stopped: the exchange with a team, a held-back change, the handoffs between your computers, a start halfway, and a key in your backup). When more needs, **When you have time** (updates, Health choices) or **Put off** items exist, one line under the card counts them and unfolds them in place. Nothing under **When you have time** is counted on the rail.
+6. **The last line** shows your backup's state (such as *backed up 12 min ago*, *2 changes not backed up*, *backup failed · Open Backup*, *automatic backup paused*, or *only on this computer · Back up…*), using the same reading as Pro's **Your backup** card, with a link to **Backup** when attention is needed, beside where your knowledge lives.
 
 **When Home could not read something**, it says what (*Your brain and Backup could not be read just now…*), with **Check again**. It then never says that nothing needs you, and what it knew before stays on the list. Until Setup's first check has answered, the line reads *Nothing needs you · Setup not checked yet*.
 
@@ -2054,11 +2217,16 @@ Below the needs, the rules:
 | List | What is in it |
 |---|---|
 | **An agent can't work** (red) | Connecting an agent failed |
-| **Needs you** (amber) | What only you can do: a step in Setup, changes not sent yet, a task somebody asks you to accept, an agent's question (also from another computer), your merge, pages to send, a backup that failed or waits for 3 days, a save under another name, a model in use that is gone or gets dearer |
-| **When you have time** (grey) | Updates that are available, choices in Health |
+| **Needs you** (amber) | What only you can do: a step in Setup, changes not sent yet (a Team project, or a folder without a remote), a task somebody asks you to accept, an agent's question (also from another computer), your merge, pages to send, a backup that failed or waits for 3 days, a save under another name, a model in use that is gone or gets dearer |
+| **When you have time** (grey, in the fold) | Updates that are available, choices in Health |
 
 - The number on **Home** in the rail counts the red and amber rows.
-- **Not now · back in 3 days** (Health choices, old instructions) puts a row aside on this computer. A backup, a failure, anything that costs money and a save under another name cannot be put aside. It stays visible as *1 snoozed*, with **Show**, and comes back early if it changes.
+- <a id="put-away"></a>**Putting a warning away** *(v4.26.0)*. Every warning first offers its fix. Beside it stands the quiet way out:
+  - **Not now · back tomorrow** on what is serious: a backup that failed, a refused key, a password in the backup, an agent that can't work or waits for your answer, a model that costs more. The number at **Needs you** keeps counting it, here, in the rail and in the menu bar. For example: *The last backup failed*, you are in a meeting, press **Not now**. Tomorrow the row is back, unless a backup worked in between.
+  - **Not now · back in 3 days** on everything else. It leaves the number for that time.
+  - **OK** on what happened once, such as a handoff that lost some words, or a press that did not work. That one is gone for good; if it happens again, you see it again.
+
+  After **Not now**, Home counts it on the line under the needs (*1 put off, back tomorrow*): open that line and press **Show again**. On other pages a small line stays, **◆ 1 snoozed on this computer only · back tomorrow**, what it is, and **Show**, which brings it back at once. It also comes back by itself as soon as the matter changes or gets worse. **Not now** never means yes: nothing starts and nothing is spent. It counts for this computer only and holds after a restart. Where there is nothing for you to do, there is no card, only one quiet line. In **Setup**, and where something could not be read, there is no **Not now** yet. Setup goes on listing what you put off here, so its **N left** can be higher.
 - **An agent harness counts as in use here** when it is connected now, called The Curator in the last 14 days, or saved the project from here in the last 30. Only those can need you. Others read **Set up later**.
 - **Nothing is guessed.** A domain or project never checked on this computer reads *Not checked*, and Home says so instead of *Nothing needs you right now*. The free Health check runs by itself, one domain at a time, while the app is idle.
 
@@ -2122,26 +2290,70 @@ Nothing is locked behind Pro: a warning, a cost, a refusal, a question and the r
 
 ### Pro's Home, from top to bottom
 
-1. **One sentence** says who is working.
-2. **Who is working where**: your computers side by side, the agents on each, and your backup between them. *In use now* means it asked The Curator here in the last ten minutes; *open now* means connected and not asking. For another computer you see its state as of its newest save. **Back up now** stands in the box **Your backup** while changes wait, and you see it run there.
-3. **Handoffs** (below), with what needs you beside them.
-4. **How your knowledge moves**: agents, The Curator's small program, your knowledge folder, GitHub, your other computers, the phone. A solid line travels now, a dashed one is not set up. Point at a place to read what goes there, press it to go there.
-5. **Since you last looked**: at most five lines of what changed. It appears once something has changed since your last visit, and is remembered in this browser only.
+1. **One sentence** says who is working. **Ask**, **Map** and **Add a source** stand at the top.
+2. **Who is working where**: this computer on the left with its agents and **The Curator**, then **Your backup** and your other computers, **Claude & ChatGPT** (with a cloud icon; it stands when it is set up, and also while an idea or a save from the phone is there — even after the connection is removed, with a dashed line), and any team. *In use now* means an agent asked The Curator here in the last ten minutes; *open now* means connected and not asking. Another computer is shown as of its newest save. **Your backup** is a fixed-size card that shows its state sign and words first (*All backed up*, *N changes waiting*, *Backup failed*, *Handoffs stopped*, or the live step while a backup runs), two short lines under it, **Back up now** when a backup answers the state and no row in sight in **Needs you** has that button, a plain **Keep computers in step…** link when offered, and the repository and handoff details on hover or focus (and on the ⓘ button). If the phone copy failed, the card also says *phone copy failed* beside *All backed up*, and the Backup page says why. When an agent reports a cloud worker or a plan, the picture also shows **In the cloud**, a room dial on each computer, and **Left of each plan** at the foot. There is no legend under the picture any more.
+3. **Handoffs** on the left (three projects at rest, and a day line below them), paired with **Needs you** on the right (in a narrow window **Needs you** stands first, above **Who is working where**).
+4. **What moved since you last looked**: small dots beside projects and tasks that moved since your last visit, and a **you stopped here** bookmark on the day line, kept in this browser only. (There is no separate five-line list any more.)
+5. **How your knowledge moves**: agents, The Curator, your knowledge folder, GitHub, your other computers and your phone. A solid line is set up; a dashed one is not. Point at a place to read what goes there, or press it to open it.
 
-Press an agent to open its project; press a computer to open Backup's **Connection**. A line moves only while something really travels on it; with "reduce motion" everything stands still.
+Press an agent to open its project, or a computer to open Backup's **Connection**. Nothing moves on the first paint, in a hidden window, or with "reduce motion".
 
 **Read Pro's Home, step by step.**
 
-1. **One line per project**, the one with most handoffs first: *74 handoffs and 3 plans · changed hands 6×*. (A save of the plan is no handoff, so it is counted apart. Changed hands means two saves of a project after each other by another agent or on another computer.)
-2. **Choose Day, Week or Month.** In Week and Month there is **one box per day**; inside, a bar for each two hours with a handoff (Month: one bar per day). **Day** shows the 24 hours of one day. The stronger the colour, the more handoffs (1 to 8 or more; for Month, 1 to 20 or more). A bar with only an edge is a save of the plan alone. In a narrow window Month leaves out some of the day numbers; every day still has its box to press.
-3. **Point at a bar** *(v4.24.1)*. It says when, how many, which agent, on which computer, with which model, and the newest headlines. The nearest bar answers. **Press it** and those handoffs open, [day by day](#all-handoffs), over Home; **×** brings you back.
-4. **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. In Week, two changes within a few hours stand together: *CA→AG*. The same letters again further on usually mean another computer. Letters without room are left out, the newest stay. Pointing at the bar always names the agent and the computer.
-5. **Under a bar** a green ✓ means a task was merged or done there, an amber ◆ that an agent was blocked and asked. They come only from what agents reported in a [plan](multi-harness-guide.md#let-one-agent-plan-orchestrate); without one, none.
-6. **At the end of a line** (in a narrow window: under it) stand the project's next step, from its last handoff (point at it to read all of it), **Continue…**, and **Open ›**. An agent that uses the project now stands under its name (**in use now**).
-7. **Press a day** (its name, or its box beside a bar). Below, the day tells its story: for each project its last handoff, those that changed a task, and the last one before a longer pause, three together. Press one to read it; **All … of the day ›** opens the rest, the project's name the project. **‹** and **›** go one day back and on, up to 30 days. **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. **… projects without a handoff this week ›** opens All projects.
-8. **What needs you** stands beside the handoffs, the same list as with Pro off, with the same last line (*only on this computer · Back up…*). **Ask**, **Map** and **Add a source** are at the top.
+1. **Follow the lines and signs in Who is working where.** Lines link each agent on this computer to **The Curator**, **The Curator** to **Your backup** and any team, and **Your backup** to your other computers and **Claude & ChatGPT**. A dashed line is not set up on this computer. A sign travels along a line only when a new reading reports a real event: `?` then a page when an agent asks, a handoff sign when it saves, a task number when a task moves, a handoff or phone sign when news arrives from another computer, a teammate or your phone, and a moving sign on the backup line while a backup runs.
+2. **Point at any place, or reach it with the keyboard.** Move your pointer or press **Tab** onto an agent, computer, backup or teammate. Its lines light up, and one line at the foot of the picture says what travels there and what a press opens. On this computer, pointing at an agent row or focusing it with the keyboard also opens a small panel beside the row with its small 24-hour call bars (for example, *asked 14× in 24 h*). Nothing on the page shifts. A screen reader always hears the count (*asked 14 times in 24 hours*). *Example:* you press **Tab** onto Claude Code on this computer and see the small bar panel appear beside it reading *asked 14× in 24 h*, showing that most of its calls happened in the last two hours.
+3. **Spot a quiet agent.** If an agent has a task in progress and The Curator has heard nothing from it for **2 hours**, its row turns **grey** with a dashed border and says *no news for ‹age›*. Point at it to read: *The Curator has not heard from it since ‹time›. It may still be coding.* On this computer, that happens when the agent is neither live nor open and its newest read, call or save is at least 2 hours old. On another computer (or a colleague's computer), it happens only when that computer itself was heard from within the last 2 hours and the agent's last save is at least 2 hours older than that moment. If that other computer has not been heard from lately, the agent is not marked quiet. *Example:* Codex on your Studio Mac started T-012 three hours ago, Studio Mac backed up ten minutes ago, and Codex has not saved since. Its row turns grey and reads *no news for 3 hr*. It may still be coding.
+4. **Read In the cloud, the computer dial and Left of each plan.** All three of these appear **only when an agent reported a cloud worker or a plan**.
+   - **In the cloud.** The Curator starts no agent and asks no vendor. The leading agent tells The Curator about its cloud workers in its own report (and small letter tiles on the leading agent's row, such as *leads AG CC*, show who it leads). Each cloud worker row shows the agent, its task or project, and its state: *started 35 min ago* while running (pointing adds *last heard …* if heard later), *back 10 min ago, to check* when it returned work waiting for a check, or *no news for 2 hr* in grey when quiet (and *failed*, *stopped*, *‹task› merged* or *not known* when reported). Up to 5 cloud workers stand as rows; any further ones sit on one quiet `+N more` line at the bottom of the box. A helper that failed on this or another computer stands under its leading agent there, until that agent's next handoff, at most a day. Agents that nobody told The Curator about are not there. *Example:* Claude Code on your laptop starts two cloud helpers and reports them. The **In the cloud** box shows *T-019 · started 35 min ago* and *T-018 · back 10 min ago, to check*. A cloud run you started yourself and never reported does not appear.
+   - **The dial on each computer.** A small dial in each computer's header shows how much room it has for heavy work (never amber). Its three words are **free for heavy work**, **busy**, and **full** (or *not known now* when there is no fresh reading). This computer shows the word beside the dial; other computers show it when you point or use a screen reader, together with load, cores, free memory and the reading's age. *Example:* your Mac mini is running a long build, so its dial points right and pointing at it reads *Room for heavy work: full · load 9.4 of 10 cores · 1.2 GB free · 1 min ago*, telling you to send the next build to another computer.
+   - **Left of each plan.** At the foot of **Who is working where**, small meters show what is left of each plan as each app showed its own agent (*5 h* and *week*), with the time it was read (one shared age beside the heading when all apps were read within 5 minutes, or *as of HH:MM* on older greyed figures, and `?` when a reset time passed without a new read). The Curator asks no vendor: figures appear only when an agent reports them. An app present on the page with no report shows `?` and *not known*. Up to 4 plans appear, with `+N more` for any extra. **Most room now:** names the app with the most room left only when at least two apps have fresh figures and one clearly leads (on a tie, it says nothing). *Example:* Claude shows 5 h at 40 % and week at 65 %, while Antigravity shows 5 h at 85 % and week at 80 %. The foot reads *Most room now: Antigravity*, based on what each app showed its agent 2 min ago.
+5. **Read the three projects under Handoffs.** At rest, three projects stand in view (agents in use now first, then newest handoff). The rest sit behind **`N more projects`** with their names beside it; press that line to unfold them, and **Show fewer** to close. If a folded project gets a new handoff while you look, that line glows and names it.
+   - **One line per project** (three at rest, agents in use now first, then newest handoff): *74 handoffs and 3 plans · changed hands 6×*. A save of the plan is no handoff, so it is counted apart. *Changed hands* means two saves of a project after each other by another agent or on another computer.
+   - **Choose Day, Week or Month.** In Week and Month there is **one box per day**; inside, a bar for each two hours with a handoff (Month: one bar per day). **Day** shows the 24 hours of one day. The stronger the colour, the more handoffs (1 to 8 or more; for Month, 1 to 20 or more). A bar with only an edge is a save of the plan alone. In a narrow window Month leaves out some of the day numbers; every day still has its box to press.
+   - **Point at a bar** *(v4.24.1)*. It says when, how many, which agent, on which computer, with which model, and the newest headlines. The nearest bar answers. **Press it** and those handoffs open, [day by day](#all-handoffs), over Home; **×** brings you back.
+   - **The letters over a bar** say which agent begins there: where they stand, the work changed hands. *CA* then *AG* means Antigravity went on from the Claude app. In Week, two changes within a few hours stand together: *CA→AG*. The same letters again further on usually mean another computer. Letters without room are left out, the newest stay. Pointing at the bar always names the agent and the computer.
+   - **Under a bar** a green ✓ means a task was merged or done there, an amber ◆ that an agent was blocked and asked. They come only from what agents reported in a [plan](multi-harness-guide.md#let-one-agent-plan-orchestrate); without one, none.
+   - **At the end of a line** (in a narrow window: under it) stand the project's next step, from its last handoff (point at it to read all of it), **Continue…**, and **Open ›**. An agent that uses the project now stands under its name (**in use now**). When you open **Continue…** and another agent or a colleague saved in this project recently, a quiet line at the top says so (for example, *Codex on Mac mini saved here 4 min ago* or *Ana’s Codex saved here 6 min ago*). It warns and never blocks, so you can still choose what should happen and copy or open for any agent. *Example:* you press **Continue…** on `lumina` and see *Codex on Studio Mac saved here 3 min ago* above the choices. Nothing is locked, so you can wait or still copy the words for Claude Code.
+   - **All agents** and **All computers** filter the page when there is more than one; while one is chosen, *changed hands* is not said. Inside the fold, **… projects without a handoff this week ›** opens All projects.
+6. **Use the day line, the dots and the bookmark.** Under the handoffs card stands one line for the chosen day (**Today**, **Yesterday** or the weekday, with **‹** and **›** up to 30 days). Up to 7 project signs sit along it, oldest left, newest right (with **`+N` earlier** on the left when more projects saved). Each sign shows the agent's letters, a small ✓ or ◆ if a task changed or blocked, the project name and the time. Point at a sign for its headlines. Press a sign to unfold that project's telling headlines right below, or press **`All N`** to unfold every project of that day. When a new handoff arrives on that day, its sign glides into place on the right.
+   - **Dots and the bookmark, and when they go.** A small coloured dot stands beside each project name in **Handoffs** (including folded project names) and beside each task in **Who is working where** that moved since you last looked. On the day line, a **you stopped here** bookmark sits right before the first project saved after your last visit. The Curator records that time in this browser when you leave Pro's Home or hide the window. Stepping away for less than one minute keeps the same time, so the dots and bookmark stay. Leaving for at least one minute moves the mark when you return: older dots and the old bookmark go, and only what moved since then is marked (none if nothing new arrived). *Example:* you hide the window at 14:00 and return at 16:30. Projects that saved after 14:00 carry a dot, and the day line puts *you stopped here* right before the first 14:15 sign. After you leave again for a few minutes and return with no new saves, the dots and bookmark are gone.
+   - **Press a day** (its name, or its box beside a bar) to choose that day on the day line; **‹** and **›** go one day back and on, up to 30 days.
+   - **What the day tells.** Behind a project sign, or behind **`All N`** for every project of that day, the day tells its story: for each project its last handoff, those that changed a task, and the last one before a longer pause, three together. Press a headline to read it; **All … of the day ›** opens the rest, and the project's name opens the project.
+7. **Check the needs beside Handoffs.** At rest, **Needs you** shows three rows, ordered red, refused GitHub tokens, a failed backup, agent questions, merges, colleague tasks, then the rest. Press a row's sentence to unfold its full text. Numbers in the heading, prices on buttons, what a send shares, a cost and a refusal are never hidden behind a press. The quiet foot under the card says when nothing is backed up or automatic backup is paused; every other state of the backup stands on the **Your backup** card.
+   - **The merge row.** In Pro, each merge task has its own row (while questions stay on one row per project). It shows the task, its project, and what is known about its check: *‹agent› checked it: passed*, *not checked*, *changed since the check*, or *‹agent› asks for changes*. **Passed means an agent approved it, not that it is right.** Press **Review…** to open the project at that task. When GitHub says the pull request cannot merge cleanly, the row reads *‹task› clashes with main* (the branch your pull request goes into, by its own name) with *GitHub cannot merge it*, and its button is **Open the project**. Home in Pro asks GitHub about open merge pull requests (up to 5 projects) once when Home opens and once when you come back to the window, never in the background. *Example:* *T-014 waits for your merge* shows *Claude checked it: passed* and **Review…**. You still read the change before merging, because passed only means Claude approved it. If `main` moved and broke the merge, the row reads *T-014 clashes with main* with **Open the project**.
+   - **A colleague's task.** In a Team project, a task a colleague asks you to do or review has its own row with a person icon, right after questions and merges. It names who asks, the task and the project, and its button (**Read the task…**) opens the project at that task so you can accept or decline. Your agents do nothing until you accept. *Example:* Ana assigns you T-009 in project `docs-site`. Home shows a person icon, *Ana asks you to do T-009 …*, and **Read the task…**.
+   - **What never folds.** Some rows stay in view at rest, however many rows stand before them: every red row (**An agent can't work**), every refused GitHub token row, a **failed backup**, every row that says a **price or cost** (a model that is gone or costs more), and every **Send** row (pages ready to send to a Shared Brain). When three or more urgent rows stand on top, one agent question also stays outside the fold. *Example:* even when a failed backup, a refused token and two red connection errors stand on top, a fifth row saying a model costs more or pages are ready to Send still stays visible and never hides behind the fold.
+8. **Open the line under the needs.** When more needs, **When you have time** items or **Put off** items exist, one line under the three needs counts them (for example, *2 more need you · 1 when you have time · 1 put off, back tomorrow*). Press it to unfold them inside the card.
+9. **Use the clock and Show again.** Press the clock button beside a row's fix to put it off (tomorrow for serious ones, 3 days for the rest). Open the line under the needs to see it under **Put off** with when it comes back, and press **Show again** to bring it back at once.
+10. **What stays when you put a serious one off.** Putting a serious warning off (a failed backup, a refused key, a password in the backup, an agent that can't work or waits for your answer, a model that costs more) never hides its count: its number stays in the **Needs you** heading, on the rail and in the menu bar. If it is red, a red ✕ mark stays on the fold line. It comes back tomorrow, or sooner if something changes.
 
-**What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line under the boxes says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
+**What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line inside the projects fold says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.
+
+<a id="the-your-backup-card-on-pros-home"></a>
+### The "Your backup" card on Pro's Home
+
+*(v4.26.0)* When Backup is connected, **Your backup** sits inside **Who is working where** as a fixed-size card. Point at it, tab to it, or press **ⓘ** to see the GitHub repository, how handoffs travel, and whether automatic backup is off. Press **Your backup** at the top of the card to open the Backup page.
+
+| The card says | Lines under it | What to do |
+|---|---|---|
+| **Backing up…** / **Automatic backup…** | The live step running now | Wait for it to finish |
+| **All backed up** (green ✓) | *last ‹age›* · *in step*, *in step: waiting*, or *automatic off* | Nothing to do |
+| **N change(s) waiting** | *last ‹age›* · optional *N file(s) held back* or *automatic off* | Press **Back up now** on the card when you want to send them (hidden if **Needs you** already shows a **Back up now** button in sight) |
+| **N change(s) waiting** (amber ◆) | *oldest N day(s) old* · optional *automatic paused* or *automatic off* | Press **Back up now** so a lost disk cannot lose those changes |
+| **Not backed up yet** | *connected, nothing sent yet* | Press **Back up now** to send your first backup |
+| **Automatic paused** | *last ‹age›* · *Back up now resumes* | Press **Back up now** (or open Backup) to decide and resume automatic backup |
+| **N file(s) held back** / **N start(s) held back** | *last ‹age›* · optional *automatic off* | Press **Your backup** to see which files or unfinished starts are held back |
+| **Stopped half-way** (amber ◆) | *nothing moves until it is finished* | Press **Back up now** to finish the interrupted backup |
+| **Backup failed** (red ✕) | *nothing reached GitHub* · *last ‹age›* | Press **Back up now** to try again, or open Backup to see why it failed |
+| **GitHub refused token** (red ✕) | *nothing can be sent* · *see Needs you* (or *see Backup*) | Replace the token in **Setup › GitHub access** |
+| **Key in backup** (amber ◆) | *it is on GitHub* · *see Needs you* (or *see Backup*) | Open Backup to see the file, replace the key, and remove it |
+| **Folder left out** (amber ◆) | *it has its own git* · *see Needs you* (or *see Backup*) | Open Backup to see which folder has its own `.git` |
+| **Handoffs stopped** (red ✕) | *last ‹age›* · *see Needs you* (or *see Backup*) | Restart **Keep your computers in step** in Setup; regular Backup still works |
+| **Can't check now** | *last ‹age›* · optional *N changes waiting* | Open Backup and check again |
+
+Four extra notices can appear on the second line: *last try failed* (red — a manual backup failed since the last good one; press **Back up now** or open Backup), *asks before deleting* (amber, with *see Backup* — open Backup to answer), or a red ✕ *handoffs stopped*  when the fast lane stopped alongside another state. The fourth is *phone copy failed* (red — your knowledge is backed up, but the copy your phone reads could not be made; the Backup page says why and what to do).
+
+*Example:* after an hour on your `yoga-booking` project, **Your backup** shows **4 changes waiting** and *last 2 hr ago*. Point at the card to check the repository name, press **Back up now** right on the card, watch the card show **Backing up…** with each step, and finish on **All backed up** with a green ✓.
 
 
 <a id="all-projects-every-project-at-once"></a>
@@ -2151,7 +2363,7 @@ With Pro on, the first entry of **Agents' brain** is **All projects**.
 
 ![All projects: each task on its line from Planned to Merged, then the projects without a plan](images/curator-all-projects.png)
 
-**Projects with a plan.** Each open task is one line with four stops, **Planned → Built → Checked → Merged**, and under each stop who does it and on which computer. One sign stands on the line:
+**Projects with a plan.** Each open task is one line with four stops, **Planned → Built → Checked → Merged**. Under each stop sits **who** has that step, **where** it runs (the computer's name, or **in the cloud** with a cloud sign), and **since when** (*in use now*, *started 35 min ago*, *back 10 min ago, to check*, or *no news for 2 hr* when the sign turns hollow). An unassigned stop reads *nobody yet* (or *no check asked* at Checked). One sign stands on the line:
 
 | The sign | It means |
 |---|---|
@@ -2160,17 +2372,20 @@ With Pro on, the first entry of **Agents' brain** is **All projects**.
 | Amber ◆ | It waits for you |
 | Green | Merged |
 
-When you come back to the page, the signs start where you last saw them and glide to where they are now; **Show again** repeats it. A finished plan keeps its lines for 14 days.
+A violet ring stands only where there is a real sign of life. A task not started says **has room** only when that is known: for a cloud builder a fresh reported figure for what is left of its plan (at least 15 %), for a builder on a computer a fresh room dial that says it is free. Up to six open tasks stand on the page, more only when more than six wait for you. When the planner gave a task to an agent but did not change the plan yet, the task says **Handed out. The plan still says To do.** or **It came back. The plan still says To do.**
+
+When you come back to the page, the signs start where you last saw them and glide to where they are now; **Show again** repeats it. Merged tasks show their **real merge time** (for example *By you, 2 hr ago.*) when GitHub reported it, rather than when the plan file was last saved. A **finished plan** collapses to one line reading **Plan finished**, its task count, how many computers worked on it (when more than one), and *last merge ‹age›* (when known); **All ‹N›** unfolds its tasks in place. It stays on the page for 14 days.
 
 **Projects without a plan** are one row each: who had it last, the next step from the last handoff, and the last save.
 
 **Last sign of life** says when each agent last read or saved. What it does in between, the app cannot see.
 
-**Try it:**
+**Try it (example: `yoga-booking`):**
 
-1. Read the amber button at the top (*1 waits for you*) and press **Answer** on that line. A panel opens with the question: press **Copy a reply for ‹agent›**, paste it into the agent that plans and add your answer.
-2. On a *To do* line, type "continue" in the named agent on the named computer, or open the project (its name) and press **Continue…** there.
-3. Merge a change on GitHub and come back: the sign glides to **Merged**.
+1. Open **Agents' brain** with Pro on: **All projects** opens first. Under `yoga-booking`, T-004 shows Codex under **Built** (*Studio Mac · started 25 min ago*) and Antigravity under **Checked** (*in the cloud*).
+2. Read the amber button at the top (*1 waits for you*) and press **Answer** on the blocked line. A panel opens with the question: press **Copy a reply for ‹agent›**, paste it into the agent that plans and add your answer.
+3. On a *To do* line that says *‹agent› can take it now*, press **Continue…** and choose what should happen and with whom.
+4. Merge T-004 on GitHub and come back: its sign glides to **Merged** with the real merge time. Once every task is merged, `yoga-booking` becomes one **Plan finished** line with *last merge …*; press **All 6** to unfold all six tasks in place.
 
 <a id="a-project-in-pro-three-tabs"></a>
 ### A project in Pro: three tabs
@@ -2998,7 +3213,7 @@ For context that survives across sessions and computers, see [working state](#13
 
 - **Open** one by pressing its row.
 - **Find** one with **Search conversations**. It reads the messages, not only the titles, in every domain. **Esc** clears it. If you type a question there by mistake, it offers **Ask this in a new conversation** and moves your text to the question box; it does not send it.
-- **Delete** one with the bin on its row. **···** beside the search field lets you select several. **This cannot be undone**: a deleted conversation does not go to the trash, and the next backup removes it from GitHub and your other computers too. Pages you saved from it stay.
+- **Delete** one with the bin on its row. **···** beside the search field lets you select several. One card shows what goes to the Trash and what stays; press **Delete** (nothing is typed). **Undo** in the line afterwards brings it back, or restore it later from **Settings → [Trash](#trash)**. A conversation being answered or saved to your wiki cannot be deleted until that finishes. If Backup is on, the next backup removes it from GitHub and your other computers too. Pages you saved from it stay. *Example:* you finish a quick test chat in *Early Computing*, press the bin on its row, check the card showing the conversation going to the Trash and *Your pages · Stay*, and press **Delete**. One line says *‹title› is in the Trash* with **Undo** in case you change your mind.
 
 ### Good questions to ask
 
@@ -3311,7 +3526,7 @@ always on the project you have open), and beside the project's name on its page.
 | **New project** | Here under the list, and in **Agents' brain**. Give it a name; the domain under it is filled in and only says where the project is stored: your agents can use other domains too. The brief and the documents can wait. The name uses lowercase letters, digits, dot, hyphen and underscore |
 | **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Agents' brain**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
 | **Rename…** | Gives the project another name; its handoffs, documents and settings come along. Nothing is lost on the way: an agent that still says the old name opens the same project, and what another computer saved under the old name joins it with the next backup. If the project's code folder still names the old one, the project shows that as a need and Setup shows the change before it makes it. Refused: a name that is taken, and a **Team project**, which keeps its name while people work on it together |
-| **Delete…** | Removes the project's brief, documents, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0), with its code folder on this computer (v4.21.0) — and if you back up, GitHub and your other computers follow. Its code folder is never touched: the message after the delete says what The Curator left there. If an agent on another computer saves here before that computer has heard of it, that one handoff comes back as a project with this name |
+| **Delete…** | Removes the project's brief, documents, handoffs and journals from the project list. One card shows what goes to the Trash and what stays; press **Delete** (nothing is typed since v4.26.0). **Undo** in the line afterwards brings it back. The folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0), with its code folder on this computer (v4.21.0) — and if you back up, GitHub and your other computers follow. Its code folder is never touched: The Curator's section in CLAUDE.md and AGENTS.md and the `.curator-project` file stay there until you remove them. If an agent on another computer saves here before that computer has heard of it, that one handoff comes back as a project with this name |
 | **Copy marker line** | Puts one line on your clipboard — always `domain/project`, `acme/acme` included for a domain's own project — to paste into a `.curator-project` file at the root of the repository this project is about. An agent that starts in that folder then knows which project it is in without asking ([§13b](#resuming--the-one-line-to-learn)) |
 | **Copy agent instructions** | Puts the short section for `CLAUDE.md` or `AGENTS.md` on your clipboard, with this project's names filled in, so that an agent opens the project first. Setup writes it for you; this is for pasting by hand. It matters: measured, an agent on Claude Code saved in **0 of 4** headless runs with the skill alone and **3 of 4** with it ([§13b](#making-sure-your-agent-actually-does-it)) |
 
@@ -3339,9 +3554,9 @@ the wiki, in the same commit, with no separate step.
 
 - **New domain** — give it a **Name**, an optional **Description**, and pick a **Template**: **Generic** (a balanced starting schema, the good default) · **Tech** · **Business** · **Personal**. The template writes the domain's starting schema, which tells the AI how to categorise what you add — you can edit it later. Nothing is written until you click **Create domain**.
 - **Rename** — **··· › Rename…** changes the display name immediately. The folder name is chosen by the server and only changes if your new name produces a different one; wiki pages, conversations, and Obsidian links are preserved either way. A **read-only Shared Brain cannot be renamed** — its name is not yours to set, it comes from the Shared Brain it read-only copies, and its folder name is also what marks it as a read-only copy — and the app says so instead of letting you try. There is no rename control on the Shared Brain page either; the name changes when the group's does.
-- **Delete** — open the domain and choose **··· › Delete…**. The confirmation counts what goes with it — its pages, its projects (briefs, handoffs and save history), its saved conversations and its sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
+- **Delete** — open the domain and choose **··· › Delete…**. One card shows what goes to the Trash: its pages, original files and conversations, and its projects by name. If it has original files, a line says that they are only on this computer. Press **Delete**, or **Keep it** (nothing is typed since v4.26.0). If something changes in the domain while the card is open, nothing is deleted and the card shows the new figures.
 
-*Since v3.73.0,* a deleted domain is **moved to The Curator's trash, not erased**: a hidden `.curator-trash` folder in your Curator data folder. The message after the delete shows its full path.
+*Since v3.73.0,* a deleted domain is **moved to The Curator's trash, not erased**: a hidden `.curator-trash` folder in your Curator data folder. One line afterwards says *‹domain› is in the Trash*, with **Undo**. A domain that Claude & ChatGPT could read is ticked again by hand after it came back.
 
 **To bring it back, open Settings → [Trash](#trash) and press Restore** (v3.76.0) — for a deleted domain or a deleted project alike. It never overwrites: if the name is taken now, it offers to restore under `<name>-restored` instead. Moving the folder back by hand still works, and the [Trash](#trash) section says how. Nothing empties the trash automatically.
 
@@ -3548,9 +3763,9 @@ Open your knowledge folder in Obsidian to see clusters and connections, and to e
 - **repair your wiki**: *"check my wiki for problems"*; it asks before a merge that deletes;
 - **go on where another agent stopped** ([§13b](#13b-working-state--carrying-context-between-sessions)).
 
-It has **25 tools: 17 that read and 8 that write**. Seven of them are about projects, not pages.
+It has **27 tools: 18 that read and 9 that write**. Nine of them are about projects, not pages.
 
-**Which AIs can use it:** every agent harness that can start a local MCP server, with all 25 tools. Claude and ChatGPT on your phone and on the web cannot start a program on your computer; since v4.21.0 they can **read** your brain (13 of the read tools) through **Claude & ChatGPT**, a small server of your own on Cloudflare that reads your last backup, and they can save there once you switch **May save** on ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)). Everything else stays on your computer, except what your agent itself sends to its model.
+**Which AIs can use it:** every agent harness that can start a local MCP server, with all 27 tools. Claude and ChatGPT on your phone and on the web cannot start a program on your computer; since v4.21.0 they can **read** your brain (13 of the read tools) through **Claude & ChatGPT**, a small server of your own on Cloudflare that reads your last backup, and they can save there once you switch **May save** on ([§15c](#15c-your-brain-on-your-phone-claude--chatgpt)). Everything else stays on your computer, except what your agent itself sends to its model.
 
 **Exact details, through an agent** *(v4.22.0)*:
 
@@ -4051,6 +4266,21 @@ agent only reports on its own tasks when it saves. Only the setting you make in 
 **Turn it off** the plan is shown nowhere and an agent that tries to save one is told why. With it on, an agent gets for each of its open tasks the
 newest handoff of that task, also when another agent wrote it before. With it off, it gets the newest handoff of any agent. The **Plan** tile and the goal's panel open it: [read the whole plan](user-guide-whats-new.md#read-the-whole-plan).
 
+### Reporting workers and what is left of each plan *(v4.26.0)*
+
+When one agent leads an orchestrated project, it can report each worker it starts and what is left of each plan:
+
+1. **When it hands work out** — on this computer, on another computer or in a vendor's cloud — it tells The Curator right away (`workers` on `save_working_state`).
+2. **When it hears from a worker or the worker ends**, it reports that too. Sending an empty headline (`headline: ""`) sends only this report and leaves its handoff unchanged.
+3. **Before it hands out work**, the leading agent reads what is left of its own plan, if it can, and sends it (`plans`) with the hand-out; when The Curator has no reading from the last hour, what it tells the agent at the start names the way (Antigravity `agy usage --json`, Claude app its plan limits tool, Claude Code in a terminal `claude -p /usage`). The agent never estimates and never searches files, keys or logs for it. Your agent app may ask you whether that command may run; you can say no. If it cannot read it, or you or your settings refuse, Home says *not known*. Do not count on it every time: in our trial with invented data Antigravity sent it in 3 of 3 runs and Claude in 2 of 3. The Curator itself asks no vendor.
+4. **In its next session**, The Curator hands back the leading agent's own open workers so it checks them before handing out more. A worker without news is not finished.
+
+**What the report keeps.** Each worker's place (this computer, another computer, or **In the cloud**), when it started and was last heard from (for example **started 35 min ago** or **no news for …**), and what is **Left of each plan**. All of it stays in `workers.json` beside the leading agent's handoff. It travels with your own Backup to your other computers, and is never sent to a team or to the phone copy. Home with Pro on shows them under **Who is working where** (**In the cloud**, the dials and **Left of each plan**); with Pro off Home does not.
+
+**Limits, stated plainly.** Agents that nobody reports are not shown. The Curator never asks Anthropic, Google or OpenAI, so a plan figure can be some hours old.
+
+A computer with an older Curator can say "a save waits" after such a report until its own backup; update all computers together.
+
 ---
 
 ## 13g. Team projects: working with other people *(v4.19.0)*
@@ -4152,7 +4382,7 @@ Here is the recommended way to use The Curator day-to-day:
 
 **"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer.
 
-**If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
+**If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *A source is being added. Back up now works again after it.* Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
 
 #### Files Backup leaves out are never replaced without a copy *(v4.22.0)*
 
@@ -4272,6 +4502,15 @@ Your wiki pages and conversations arrive from GitHub. You don't need to create a
 **If you connected with Send this computer’s folder by mistake** (it is the first choice on the Backup page and in Setup), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work.
 
 ### The fast lane: keep your computers in step *(v4.18.0)*
+
+**In plain words.** Think of a postal service between your computers.
+- **One switch per computer.** Switch it on in **Setup › GitHub and your computers**, on each computer. It then serves every project.
+- **Three different switches.** *Keep your computers in step* carries your agents' notes. *Orchestration* is switched on per project and adds one plan and task reports; the postal service works without it. *Automatic backup* only sends your knowledge folder to GitHub every 15 minutes; it brings nothing in.
+- **Letterboxes.** In your private Backup repository each computer has its own letterbox, a branch named `curator-state/<computer>`. Only that computer writes into it. **Never merge these branches.** If GitHub shows a yellow **Compare & pull request** bar for one, ignore it.
+- **Who does what.** Your agent asks the receptionist (The Curator's connection, the MCP). The receptionist reads the filing cabinet (the files on this computer, with what has arrived). The postman (The Curator app) carries letters between computers, about every 90 seconds. A save by an agent is also sent at once. To receive, keep The Curator open.
+- **Whiteboard and diary.** The plan (`SPEC.md`) and the latest handoff (`current.md`) are a whiteboard: each new one replaces the old. For the handoff, one earlier copy is also kept (`previous.md`). The history (`journal.jsonl`) is a diary: it only grows. The daily files with every handoff in full travel with **Back up now**, not by post; your agents do not read them.
+- **A new computer.** Press **Back up now** on it, then **Back up now** on your other computers. From then on they read its letterbox.
+- **Nobody is woken.** Say `continue` to the agent on the other computer.
 
 **Back up now** is a decision, so two computers that are both in use wait for each other: a handoff reaches the other one only after **Back up now** on both. The **fast lane** removes that wait for the small things an agent needs.
 
@@ -4651,6 +4890,10 @@ The Curator is **free software**. What costs money is the AI provider behind you
 | **Verify AI connection** (about $0.0001) | The **MCP**: your agent's own plan pays for your agent |
 
 **Every paid action shows its price before you press**, on its button or in the question it asks, and afterwards what it really cost.
+
+### What a press protects, and what it does not
+
+A press in The Curator protects you against foreign web pages, against mistakes and against eager helpers: another web page cannot press for you, and you see what will happen first. It does **not** protect against a program, or an agent with a terminal, on the same computer. Such a program runs as you: it can do what you can do, also without the app. So do not let a press alone guard what costs money, becomes public or merges a pull request. Set a spending limit at your AI provider, on the provider's own page, give a GitHub token only the rights it needs, and give a terminal only to an agent you trust with this computer.
 
 ### What is sent to your AI provider
 

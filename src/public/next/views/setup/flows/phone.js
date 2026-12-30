@@ -89,6 +89,7 @@ export const PHONE_WORDS = Object.freeze({
   notBackedUp: Object.freeze({ title: 'Nothing is backed up yet.', line: 'Claude and ChatGPT read the copy Backup keeps on GitHub. Back up once first, then come back.' }),
   openBackup: 'Open Backup',
   domainsLead: 'Your domains, all ticked. Untick the ones your phone must not read.',
+  domainsEditLead: 'Choose the domains your phone may read.',
   sharedNever: 'Shared Brain copies are never included.',
   noDomain: 'Tick at least one domain.',
   ghSaved: 'Saved in GitHub access as “Claude & ChatGPT”',
@@ -315,7 +316,7 @@ function domainPick(st) {
 
 /** v4.21.0: the ticked domains, changed after set-up (the same list as step 1). Back (the row's page) is the one way out. */
 function domainsEditHtml(st) {
-  return '<p class="su-lead">' + esc(PHONE_WORDS.domainsLead) + '</p>' + domainPick(st) + '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.sharedNever) + '</p>' +
+  return '<p class="su-lead">' + esc(PHONE_WORDS.domainsEditLead) + '</p>' + domainPick(st) + '<p class="su-line" data-never-pro>' + esc(PHONE_WORDS.sharedNever) + '</p>' +
     (st.error ? refusalHtml(st.error, false) : '') +
     mainActs({ label: st.busy ? 'Sending…' : PHONE_WORDS.domainsSave, id: 'su-ph-domains-save', disabled: st.busy || !st.domains.length, attrs: act('ph-domains-save') });
 }
@@ -610,7 +611,11 @@ function removeHtml(st) {
   if (r) {
     const done = new Map((r.effects || []).map((e) => [e.id, e.done]));
     if (r.tokenGone !== undefined) done.set('token', r.tokenGone);
-    return '<ul class="su-steps" data-never-pro>' + REMOVE_EFFECTS.map((e) => '<li>' + markerShape(done.get(e.id) ? 'ready' : 'error', 16) + '<span>' + esc(e.words) + '</span></li>').join('') + '</ul>' +
+    return '<ul class="su-steps" data-never-pro>' + REMOVE_EFFECTS.map((e) => {
+      const ok = !!done.get(e.id);
+      const label = ok ? e.words : e.words.replace(/ is deleted\.$/, ' is not deleted yet.').replace(/^This computer forgot/, 'This computer still keeps');
+      return '<li>' + markerShape(ok ? 'ready' : 'error', 16) + '<span>' + esc(label) + '</span></li>';
+    }).join('') + '</ul>' +
       (r.ok ? '' : refusalHtml({ simple: (r.words || 'Some parts could not be removed yet.') + ' ' + (r.fix || '') })) +
       (r.said ? '<p class="su-line" data-never-pro>' + esc(r.said) + '</p>' : '') +
       '<h4 class="su-eyebrow">' + esc(PHONE_WORDS.byHand) + '</h4><div class="su-ph-addrs" data-never-pro>' +

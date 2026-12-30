@@ -167,12 +167,12 @@ export const MAX_LOG_BYTES = 1024 * 1024;
  * v3.61.0 rule for `via` applied to the new field for the same reason: a key
  * set is a contract and an always-present null is a second thing to explain.
  */
-export const LINE_KEYS = ['ts', 'tool', 'domain', 'ok', 'refused', 'ms', 'sid', 'project', 'via'];
+export const LINE_KEYS = ['ts', 'tool', 'domain', 'ok', 'refused', 'ms', 'sid', 'project', 'via', 'small'];
 
 /** The seven keys every tool line carries. `LINE_KEYS` minus the optionals. */
 export const LINE_KEYS_ALWAYS = LINE_KEYS.slice(0, 7);
 
-/** The two keys a tool line carries only when there is something to say. */
+/** The optional keys a tool line carries only when there is something to say. */
 export const LINE_KEYS_OPTIONAL = LINE_KEYS.slice(7);
 
 /** The SESSION line's keys, in emission order. `via` is optional here too. */
@@ -484,6 +484,12 @@ export function buildUsageLine(entry, nowIso) {
   if (project) rec.project = project;
   const via = normaliseVia(e.via);
   if (via) rec.via = via;
+  // v4.26.0 (W3): a successful small workers/plans report on save_working_state.
+  // Absent on every other line; gated on tool + ok + !refused so the worst-case
+  // line stays bounded at 291 bytes (< MAX_LINE_BYTES = 300).
+  if (e.small === true && tool === 'save_working_state' && rec.ok === true && !rec.refused) {
+    rec.small = true;
+  }
   return JSON.stringify(rec);
 }
 
@@ -832,6 +838,7 @@ function parseLines(text) {
       // null on a line written before v3.63.0 — a LEGACY line, never a session.
       sid,
       project: typeof rec.project === 'string' && PROJECT_SLUG_RE.test(rec.project) ? rec.project : null,
+      ...(rec.small === true ? { small: true } : {}),
     });
   }
   return { records: out, malformed };
@@ -950,7 +957,7 @@ export async function readUsage(opts = {}) {
     if (r.tool === 'get_project_context' || r.tool === 'get_working_state') {
       if (!lastBootstrapAt || r.at >= Date.parse(lastBootstrapAt)) lastBootstrapAt = r.ts;
     }
-    if (r.tool === 'save_working_state') {
+    if (r.tool === 'save_working_state' && r.small !== true) {
       if (!lastSaveAt || r.at >= Date.parse(lastSaveAt)) lastSaveAt = r.ts;
     }
   }
@@ -1202,7 +1209,7 @@ export function summariseSessions(records, opts = {}) {
     if (okCall && (raw.tool === 'get_project_context' || raw.tool === 'get_working_state')) {
       if (s.firstReadAt === null || at < s.firstReadAt) s.firstReadAt = at;
     }
-    if (okCall && raw.tool === 'save_working_state') {
+    if (okCall && raw.tool === 'save_working_state' && raw.small !== true) {
       s.saved = true;
       if (s.firstSaveAt === null || at < s.firstSaveAt) s.firstSaveAt = at;
     }

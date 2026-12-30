@@ -182,7 +182,7 @@ export async function planAll(choices = {}) {
   let domainsDir = dep('domainsDir') || null;
   if (!domainsDir) { try { domainsDir = getDomainsDir(); } catch { domainsDir = null; } }
   const repos = dep('repos') || getProjectRepos();
-  const listed = dep('listed') || workingState.projectIsListed;
+  const listed = dep('listed') || workingState.projectIsListed, layouts = new Map();   // one look per domain and plan
   const facts = dep('gitFacts') || defaultGitFacts;
   const yourOwner = await backupOwner();
   let ambiguous = dep('ambiguous') || null;
@@ -195,7 +195,7 @@ export async function planAll(choices = {}) {
     const [domain, project] = key.split('/');
     if (!domain || !project) continue;
     // v4.21.0 (F2): a folder kept for a project that is not here (deleted, in the Trash) is never planned or written.
-    if (!await listed(domain, project)) continue;
+    if (!await listed(domain, project, layouts)) continue;
     const v = vetRepo(repos[key], { io, platform, home, domainsDir });
     const row = { domain, project, folder: path.basename(String(repos[key] || '')), files: [], ownership: 'none' };
     if (!v.ok) { row.skipped = v.reason; projects.push(row); continue; }

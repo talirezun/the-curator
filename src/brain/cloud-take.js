@@ -48,11 +48,11 @@ export async function takeSaves({ ask, unsent, server, by, proven, force = false
   async function hear(action, json) {
     const r = await ask(action, json);
     const b = r?.body;
-    if (r?.ok !== true || !isObject(b)) return { bad: no('no-answer', { status: r?.status }) };
+    if (r?.ok !== true || !isObject(b)) return { bad: no('no-answer', { status: r?.status, body: b }) };
     // The address can lead to another server from one piece to the next. Its save 5 is not ours. (A refusal may name none.)
     if (b.server !== server && (b.ok === true || b.server !== undefined)) return { bad: no('other-server') };
     // It never gave the number we go on from: a new store under the old name, which counts from 1 again.
-    if (b.ok !== true) return { bad: b.error === 'after-unknown' ? no('other-store') : no('no-answer', { status: r.status }) };
+    if (b.ok !== true) return { bad: b.error === 'after-unknown' ? no('other-store') : no('no-answer', { status: r.status, body: b }) };
     if (!isCount(b.settled) || !isCount(b.highest) || b.settled > b.highest) return { bad: no('bad-answer') };
     return { body: b };
   }

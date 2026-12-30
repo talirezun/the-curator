@@ -103,6 +103,7 @@ export const ALLOW = [
     why: 'a foundation can be mirrored from a folder or a GitHub repository: `mirror` is that mode\'s argument value (copy | mirror), not a Shared Brain read-only copy' },
   { file: /^mcp\/tools\/health\.js$|^mcp\/tools\/dismissed\.js$|^mcp\/tools\/catalogue\.js$|^mcp\/tools\/overview\.js$/, text: /\borphan(Link|Slug|s)\b|\borphanFiles\b/, why: 'type keys and argument names of the Health tools' },
   { file: /^src\/brain\/health[a-z-]*\.js$|^src\/brain\/duplicate-[a-z]+\.js$/, text: /\borphan(s|ed)?\b/i, why: 'Health issue type keys and log tags' },
+  { file: /^src\/brain\/start-undo\.js$/, text: /^# Ingest Log — \$\{\}\s*$/, why: 'the heading a new brain\'s log.md is written with (the page format): Undo compares the file with it, nobody reads it' },
   { file: /^src\/brain\/files\.js$/, text: /\bmachine learning\b/, why: 'an example domain description' },
   { file: /^src\/brain\/diagnostics\.js$|^src\/brain\/sync[a-z-]*\.js$/, text: /^(The Curator sync|Initial The Curator sync|Auto-save before sync|Sync hygiene cleanup|Local wiki, before connecting sync|Merge branch 'main' of GitHub \(The Curator sync\)|Sync: kept both computers' records|# >>> The Curator: left out of sync)|\[sync\]/,
     why: 'git commit subjects and a file marker already written into users\' repositories; Backup reads them back (readBackupTrailers, isBackupCommit), so they keep their words' },
@@ -190,6 +191,7 @@ const SKILL_ALLOW = [
   { text: /\borphan/i, why: 'the Health scan category is `orphans` and its fixer type is `orphanLink`; the skills say once what they are (pages nothing links to) and then use the type keys' },
   { text: /`mirror`|mirrored (from|document)|mirrors a repo|source\.kind|checkout/i, why: 'a foundation mirrored from a folder or repository (the `mirror` mode and the `mirror` authority value), not a Shared Brain copy' },
   { text: /\bmachine: |`machine`|\bmachine:"/, why: 'the `machine` field and argument of the tools' },
+  { text: /unless they tell you otherwise themselves, in this chat/, why: 'v4.26.0: the conversation the agent is in, not the app\'s old Chat page' },
   { text: /\bjournal\b.*\b(domain|slug)\b|`journal`|journal\.jsonl|'journal'/, why: 'the field `journal` / the file journal.jsonl / an example domain called journal' },
 ];
 export function scanSkills(root = ROOT, files = skillFiles(root)) {
@@ -245,11 +247,11 @@ if (isMain) {
   }
 
   // ── §3 the MCP surface ─────────────────────────────────────────────────────
-  section('§3 the MCP has 25 tools');
+  section('§3 the MCP has 27 tools');
   const idx = readFileSync(path.join(ROOT, 'mcp/tools/index.js'), 'utf8');
   const cat = readFileSync(path.join(ROOT, 'mcp/tools/catalogue.js'), 'utf8');
   const names = [...cat.matchAll(/name: '([a-z_]+)'/g)].map(m => m[1]);
-  ok(names.length === 25 && new Set(names).size === 25, 'the catalogue lists 25 distinct tool names (v4.18.0: + save_spec)', names.length);
+  ok(names.length === 27 && new Set(names).size === 27, 'the catalogue lists 27 distinct tool names (v4.26.0: + propose_start, get_start)', names.length);
   ok(['get_node', 'save_working_state', 'compile_to_wiki', 'get_raw_source', 'dismiss_wiki_issue'].every(n => names.includes(n)) && idx.length > 0, 'the tool names the skills and docs use are unchanged');
 
   console.log(`\n${passed} passed, ${failed} failed`);

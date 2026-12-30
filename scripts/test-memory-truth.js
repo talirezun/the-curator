@@ -617,7 +617,9 @@ section('§7 — "SAVED" MAY NEVER BE SAID OVER AN INCOMPLETE SAVE');
   eq('a healthy save paints NOTHING here', clean, '');
   const trimmed = say({ lastSaveKind: 'trimmed', lastSaveNote: 'nextSteps: 3 item(s) omitted over the state size budget' });
   ok('a TRIMMED save is an ERROR notice (role=alert, never folded)', /^error: /.test(trimmed), trimmed);
-  ok('...and the store\'s own note is quoted rather than paraphrased', trimmed.includes('nextSteps: 3 item(s) omitted over the state size budget'), trimmed);
+  // v4.26.0 (picture 9): the card says it in plain words; the store's own note goes whole to the agent, in the words the press copies.
+  const act = MODEL.nowNotices({ lastSaveKind: 'trimmed', lastSaveNote: 'nextSteps: 3 item(s) omitted over the state size budget' })[0].actions[0];
+  ok('...it says in plain words what is missing, and the store\'s own note is quoted in the words for the agent', /Some next steps were left out\./.test(trimmed) && act.attrs['data-words'].includes('nextSteps: 3 item(s) omitted over the state size budget'), trimmed);
   const replaced = say({ lastSaveKind: 'replaced', lastSaveNote: 'replace: deliberately overwrote a larger handoff' });
   ok('a deliberate REPLACE is stated but NOT called a loss, and not in the error tone',
     /replaced a larger handoff/.test(replaced) && /^info: /.test(replaced) && !/did not survive/.test(replaced), replaced);

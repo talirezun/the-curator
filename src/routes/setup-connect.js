@@ -1164,12 +1164,19 @@ router.get('/checklist', sameSiteOnly, async (req, res) => {
           r = { id: 'instructions', state: 'off', words: { simple: 'This project\'s folder is not set on this computer', pro: 'No recorded folder (repo_not_set)' }, copyStep: { kind: 'command', text: cmd('instructions') } };
         } else {
           const file = path.join(repo, names[0]);
-          const info = inspectInstructionFile(file, { domain, project, template: TEMPLATE, cap: row && row.instructionCap ? row.instructionCap : null, domainNeeded: false });
+          const opts = { domain, project, template: TEMPLATE, cap: row && row.instructionCap ? row.instructionCap : null, domainNeeded: false };
+          let info = inspectInstructionFile(file, { ...opts, followImports: harness === 'claude-code' });
+          const isCurrent = (x) => x.present && x.hasBlock && x.current && !x.wrongProject;
+          if (harness === 'claude-desktop' && !isCurrent(info)) {
+            const claudeInfo = inspectInstructionFile(path.join(repo, 'CLAUDE.md'), { ...opts, followImports: true });
+            if (claudeInfo.importedName && (isCurrent(claudeInfo) || !info.present || !info.hasBlock || info.wrongProject)) info = claudeInfo;
+          }
+          const shown = info.importedName || names[0];
           r = info.present && info.hasBlock && info.current && !info.wrongProject
-            ? { id: 'instructions', state: 'ready', words: { simple: `Current in ${names[0]}`, pro: `${names[0]}: the section is current` } }
+            ? { id: 'instructions', state: 'ready', words: { simple: `Current in ${shown}`, pro: `${shown}: the section is current` } }
             : info.present && info.hasBlock && !info.wrongProject
-              ? { id: 'instructions', state: 'waiting', words: { simple: `Update available in ${names[0]}`, pro: `${names[0]}: the section differs from the current text` }, copyStep: { kind: 'command', text: cmd('instructions') } }
-              : { id: 'instructions', state: 'off', words: { simple: `Missing in ${names[0]}`, pro: `${names[0]}: no The Curator section${info.wrongProject ? ' for this project' : ''}` }, copyStep: { kind: 'command', text: cmd('instructions') } };
+              ? { id: 'instructions', state: 'waiting', words: { simple: `Update available in ${shown}`, pro: `${shown}: the section differs from the current text` }, copyStep: { kind: 'command', text: cmd('instructions') } }
+              : { id: 'instructions', state: 'off', words: { simple: `Missing in ${shown}`, pro: `${shown}: no The Curator section${info.wrongProject ? ' for this project' : ''}` }, copyStep: { kind: 'command', text: cmd('instructions') } };
         }
         rows.push(r);
       }

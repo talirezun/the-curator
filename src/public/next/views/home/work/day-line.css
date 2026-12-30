@@ -1,0 +1,312 @@
+/* views/home/work/day-line.css — THE DAY IN ONE LINE OF SIGNS (v4.26.0, Pro's Home).
+   Owns `dl-`. Colours and sizes only through tokens/*.css; no `.kit-` selectors. */
+
+.dl-card {
+  container: strip / inline-size;
+}
+
+.dl-card .dl {
+  position: relative;
+  border-top: 0;
+}
+
+.dl-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-5) var(--space-5);
+  box-sizing: border-box;
+  max-height: 88px;
+}
+
+.dl-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.dl-head-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dl-head-top h2 {
+  margin: 0 var(--space-1) 0 0;
+  font: var(--weight-semibold) var(--text-base)/1.2 var(--font-sans);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.dl-head-top h2:focus {
+  outline: none;
+}
+
+.dl-date {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.dl-mid {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.dl-empty {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.dl-track {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-2);
+  min-width: 0;
+}
+
+.dl-track.has-stopped {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.dl-track.has-stopped .dl-stop {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.dl-stopped {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 9px;
+  user-select: none;
+}
+
+.dl-stopped-svg {
+  display: block;
+  width: 10px;
+  height: 13px;
+  color: var(--accent);
+  flex: none;
+}
+
+.dl-stopped-lbl {
+  display: block;
+  margin-top: var(--space-1);
+  font: var(--weight-medium) var(--text-2xs)/var(--leading-tight) var(--font-sans);
+  color: var(--accent-text);
+  text-align: center;
+  max-width: 48px;
+  overflow-wrap: break-word;
+}
+
+.dl-rail {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-4);
+  top: 15px;
+  height: 2px;
+  background: var(--text-3);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dl-now {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--text-3);
+  background: var(--surface);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.dl-stop {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  border-radius: var(--radius-sm);
+}
+
+.dl-stop.is-lit {
+  z-index: 2;
+}
+
+.dl-stop:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+
+.dl-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dl-tile > span:first-child {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono);
+  color: var(--text-2);
+}
+
+.dl-stop:hover .dl-tile > span:first-child,
+.dl-stop.is-pointed .dl-tile > span:first-child {
+  border-color: var(--text-2);
+  color: var(--text);
+}
+
+.dl-stop.is-open .dl-tile > span:first-child,
+.dl-stop[aria-expanded="true"] .dl-tile > span:first-child {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.dl-stop.is-lit .dl-tile > span:first-child {
+  border-color: transparent;
+}
+
+.dl-lit {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  display: inline-grid;
+  place-items: center;
+  font: inherit;
+  font-style: normal;
+  pointer-events: none;
+}
+
+.dl-mk {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.dl-stop b {
+  display: block;
+  max-width: 100%;
+  font: var(--weight-medium) var(--text-xs)/1.2 var(--font-sans);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dl-stop time {
+  display: block;
+  font: var(--weight-regular) var(--text-xs)/1.1 var(--font-mono);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.dl-all {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: var(--weight-medium) var(--text-md)/1.3 var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+}
+
+.dl-all:hover {
+  color: var(--text-link-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dl-all:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-focus);
+}
+
+.dl-more[data-open="true"] {
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Narrow card: day name and All on top, track below; phone width: newest four stops only. */
+@container strip (max-width: 640px) {
+  .dl-line {
+    grid-template-columns: minmax(0, 1fr) auto;
+    max-height: none;
+    row-gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+  }
+  .dl-mid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .dl-head {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
+  }
+}
+
+@container strip (max-width: 520px) {
+  .dl-stop:nth-last-child(n+5),
+  .dl-over,
+  .dl-stopped {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-line,
+  .dl-stop,
+  .dl-all {
+    transition: none;
+  }
+}

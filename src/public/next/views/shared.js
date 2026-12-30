@@ -221,6 +221,7 @@ import * as SBM from './shared-brain/model.js';
 import * as SBP from './shared-brain/page.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import { notice } from '../shared/notice.js';
+import { PUT_AWAY } from '../shared/put-away.js';
 import { statusChip } from '../shared/status.js';
 import { writeClipboard, markCopied } from '../shared/copy.js';
 
@@ -267,6 +268,7 @@ let state = freshState();
 
 // Same discipline as sync.js/ingest.js — see the file-header comment above.
 let myMountToken = 0;
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener(PUT_AWAY, () => { if (myMountToken && isCurrentMount(myMountToken)) render(myMountToken); });
 
 // Delay-gated loading indicator for this view's entry load. Built in
 // onEnter, cancelled in the teardown. See shared/loading-gate.js.
@@ -1383,7 +1385,9 @@ function sbOutcomeHtml(card) {
   // rotated. …" — minor 7).
   let line = text;
   if (line.startsWith(title)) line = line.slice(title.length).trim();
-  return notice({ tone, title, line })
+  // What this press answered; a next press answers anew.
+  const forget = () => { card.message = null; card.error = false; };
+  return notice({ tone, title, line, ...(tone === 'info' || card.lastAction === 'revoke' ? {} : { ok: domainsFailed > 0 && card.pushedCount > 0 ? { matter: 'done-partly', done: forget } : { matter: 'not-done', done: forget } }) })
     + (card.error ? errorDetailHtml(card.message) : '');
 }
 
@@ -1462,7 +1466,7 @@ function sbBlock(conn, kind) {
   if (pushBusyDomain) blocked.push(pushBusyDomain);
   if (mirrorBusy) blocked.push(mirror);
   if (blocked.length) {
-    notices.push(notice({ tone: 'attention', title: 'Another write is already running.',
+    notices.push(notice({ tone: 'attention', said: 'busy', title: 'Another write is already running.',
       line: 'It is writing ' + SBM.listWords(blocked) + '. Send and Get updates come back on their own when it finishes.' }));
   }
   const verdict = card.tokenCheck;
@@ -1562,7 +1566,7 @@ function sbBlock(conn, kind) {
     if (invite.show) {
       const ir = SBM.inviteRow();
       const helperErr = card.inviteError && !card.inviteHelperOpen
-        ? notice({ tone: 'error', title: 'The invite code could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError)
+        ? notice({ tone: 'error', title: 'The invite code could not be made.', line: groupWords(card.inviteError), ok: { matter: 'not-done', done: () => { card.inviteError = null; } } }) + errorDetailHtml(card.inviteError)
         : '';
       adminItems.push({
         key: 'invite', title: ir.title, meta: ir.meta,
@@ -1651,7 +1655,7 @@ function renderSharedTab() {
   const words = SBM.emptyWords({ enabled: state.enabled });
   m.words = SBM.emptyWords({ enabled: true });
   const flowErr = state.flowError
-    ? notice({ tone: 'error', title: 'Shared Brain could not be turned on.', line: state.flowError }) + errorDetailHtml(state.flowError)
+    ? notice({ tone: 'error', title: 'Shared Brain could not be turned on.', line: state.flowError, ok: { matter: 'not-done', done: () => { state.flowError = null; } } }) + errorDetailHtml(state.flowError)
     : '';
   if (state.loading) {
     m.state = 'loading';
@@ -4461,7 +4465,7 @@ function teamListModel() {
       line: 'Your knowledge files stayed as they were; only the connection was removed from this computer.' });
   }
   const flowErr = tb.flowError || state.flowError;
-  m.flowErrorHtml = flowErr ? notice({ tone: 'error', title: 'Shared Brain could not be turned on.', line: flowErr }) + errorDetailHtml(flowErr) : '';
+  m.flowErrorHtml = flowErr ? notice({ tone: 'error', title: 'Shared Brain could not be turned on.', line: flowErr, ok: { matter: 'not-done', done: () => { tb.flowError = null; state.flowError = null; } } }) + errorDetailHtml(flowErr) : '';
   m.flowBusy = !!(tb.flowBusy || state.flagFlow);
   if (state.loading) { m.state = 'loading'; return m; }
   if (state.flagError) {
@@ -4533,7 +4537,7 @@ function teamBrainModel(conn) {
   if (pushBusyDomain) blocked.push(pushBusyDomain);
   if (mirrorBusy) blocked.push(mirror);
   if (blocked.length) {
-    notices.push(notice({ tone: 'attention', title: 'Another write is already running.',
+    notices.push(notice({ tone: 'attention', said: 'busy', title: 'Another write is already running.',
       line: 'It is writing ' + SBM.listWords(blocked) + '. Send and Get updates come back on their own when it finishes.' }));
   }
   const verdict = card.tokenCheck;
@@ -4735,7 +4739,7 @@ function teamDrawerContent(d) {
     return TP.inviteDrawer({
       name: conn.label || 'this Shared Brain', collaboratorsUrl: repo.collaboratorsUrl, repoPath: repo.label,
       code: card.inviteToken || '', loading: !!card.inviteLoading, copied: !!d.copied,
-      errorHtml: card.inviteError ? notice({ tone: 'error', title: 'The invite code could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError) : '',
+      errorHtml: card.inviteError ? notice({ tone: 'error', title: 'The invite code could not be made.', line: groupWords(card.inviteError), ok: { matter: 'not-done', done: () => { card.inviteError = null; } } }) + errorDetailHtml(card.inviteError) : '',
       cautionHtml: sbInviteCaution(conn, card),
     });
   }

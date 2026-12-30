@@ -19,7 +19,7 @@ export function modelNoticeHtml(n) {
   if (n.agree) actions.push({ label: n.agree.label, primary: true, attrs: { 'data-mdl-agree': JSON.stringify([n.agree.id, n.agree.input, n.agree.output]) } });
   if (n.use) actions.push({ label: 'Use ' + n.use.label + ', ' + n.use.price, primary: true, attrs: { 'data-mdl-tested': n.use.provider + '|' + n.use.id } });
   if (n.key) actions.push({ label: 'Keep it', attrs: { 'data-mdl-keep': n.key } });
-  return notice({ tone: 'attention', title: n.title, line: n.text, actions });
+  return notice({ tone: 'attention', title: n.title, line: n.text, actions, said: n.kind === 'fixed' });
 }
 
 const send = async (path, body, fallback) => {

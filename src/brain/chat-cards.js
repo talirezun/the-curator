@@ -50,7 +50,7 @@
  */
 import { readdir, readFile, stat } from 'fs/promises';
 import path from 'path';
-import { deriveTitle, parseFrontmatter } from './wiki-read.js';
+import { deriveTitle, parseFrontmatter, titleFromSlug } from './wiki-read.js';
 import { readLogFirstDates, datedSummaries } from './chat-recency.js';
 import { statedDateInSummary, statedDateInSource, PUBLISHED_VALUE_RE, readDateAt, validStatedDate } from './published-date.js';
 import { localDateStamp } from './local-date.js';
@@ -139,8 +139,8 @@ export function cardTitleOf(pagePath, frontmatter, body) {
   return clip(slugTitleOf(pagePath), TITLE_MAX);
 }
 
-/** The MCP's `-YYYY-MM-DD-xxxx` slug suffix (a date and a 4-hex hash). */
-export const SLUG_DATE_HASH_RE = /-\d{4}-\d{2}-\d{2}-[0-9a-f]{4}$/;
+/** The MCP's `-YYYY-MM-DD-xxxx` (4 or 12 hex) slug suffix. */
+export const SLUG_DATE_HASH_RE = /-\d{4}-\d{2}-\d{2}-(?:[0-9a-f]{4}|[0-9a-f]{12})$/;
 /**
  * A page with no title of its own, titled from its slug: the MCP's date-hash
  * suffix dropped and each word's first letter upper case, as deriveTitle titles a slug
@@ -148,8 +148,7 @@ export const SLUG_DATE_HASH_RE = /-\d{4}-\d{2}-\d{2}-[0-9a-f]{4}$/;
  * "… 2026 12 04 99e9"). chat.js titles Sources and "Also read" the same way.
  */
 export function slugTitleOf(pagePath) {
-  const slug = String(pagePath).split('/').pop().replace(/\.md$/, '').replace(SLUG_DATE_HASH_RE, '');
-  return slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return titleFromSlug(String(pagePath).split('/').pop().replace(/\.md$/, ''));
 }
 
 // ── The page's OWN date from its text (fix round R, 2026-12-08) ──────────
@@ -518,7 +517,7 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
   let id = 0;
   const entityTitle = (slug) => {
     for (const f of ['entities', 'concepts']) { const q = `${f}/${slug}.md`; if (byPath.has(q)) return factsOf(byPath.get(q), today).title; }
-    return slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    return titleFromSlug(slug);
   };
   for (const p of scope) {
     id++;

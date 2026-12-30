@@ -25,7 +25,7 @@ const MAX_MS = 30000;
 
 export function createLiveMarks(env) {
   const followers = new Set();
-  let timer = null; let was = null; let looking = false;
+  let timer = null; let was = null; let looking = false; let again = false;
   const told = { asks: -Infinity, writes: -Infinity }; let cost = 0;   // when each was last told, and what the readings took
   const visible = () => !env.hidden();
   const arm = (ms) => { if (timer !== null) env.clearTimeout(timer); timer = followers.size && visible() ? env.setTimeout(look, ms) : null; };
@@ -54,6 +54,8 @@ export function createLiveMarks(env) {
         }
       }
     } catch { /* the server is away: the next look asks again */ } finally { looking = false; }
+    // The pages read by themselves while this look was under way: learn at once, not at the next look.
+    if (again) { again = false; arm(0); return; }
     arm(Math.min(MAX_MS, Math.max(LOOK_MS, took * NEWS_DUTY)));
   }
   return {
@@ -65,8 +67,8 @@ export function createLiveMarks(env) {
     },
     /** The window came or went: hidden, nothing is armed; back, it looks at once. */
     seen() { was = null; arm(0); },
-    /** The pages read by themselves (they came back, or a press here told them): what changed until now is known to them. */
-    known() { was = null; },
+    /** The pages read by themselves: look at once to learn what was there when they began, so a change right after is told. */
+    known() { was = null; if (looking) again = true; else arm(0); },
   };
 }
 

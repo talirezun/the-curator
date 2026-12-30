@@ -15,6 +15,7 @@ import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = await import('../src/public/next/views/home/model.js');
 const HM = { ...BASE, ...await import('../src/public/next/views/home/pictures/who-model.js') };
+const BS = await import('../src/public/next/views/home/backup-state.js');
 const { WAITING_FOR_GITHUB } = await import('../src/public/next/shared/words.js');
 const HP = await import('../src/public/next/views/home/pictures/who.js');
 
@@ -38,15 +39,13 @@ console.log('\n§1 "in use now" — only from inUseNow');
   const m = HM.whoModel(PRES, { now: NOW });
   ok(m.chips.filter((c) => c.live).map((c) => c.id).join() === 'codex', 'Codex (inUseNow) is the one live chip, and it is first', m.chips.map((c) => c.id + ':' + c.live));
   const h = homeHtml(PRES, false);
-  // v4.13.0 (m1): the legend says each live word once, so the count is over
-  // the ROWS (the legend's "in use now" is its meaning, not a state).
-  const rowsText = (x) => text(x.replace(/<p class="hm-pc-legend"[^]*?<\/p>/, ''));
-  ok((rowsText(h).match(/in use now/g) || []).length === 1, 'the rows say "in use now" once', rowsText(h));
-  ok(/in use now asked The Curator in the last 10 min/.test(text(h)) && /open now connected, not asking yet/.test(text(h)) && /used 3 days ago when it last asked \(an example\)/.test(text(h)),
-    'the legend says what each live word means (m1)', text(h));
+  // v4.26.0: the legend moved behind the section's ⓘ (home.presence); no legend under the picture.
+  ok((text(h).match(/in use now/g) || []).length === 1, 'the rows say "in use now" once', text(h));
+  ok(!/hm-pc-legend|data-pc-legend/.test(h) && /data-explainer="home\.presence"/.test(h),
+    'no legend under the picture — its words stand behind the section ⓘ (home.presence)', h.slice(-300));
   const p2 = clone(PRES);
   p2.here.forEach((x) => { x.inUseNow = false; x.inUse = true; });
-  ok(!/in use now/.test(rowsText(homeHtml(p2, false))), 'in use (14 days) but no call within 10 min → never "in use now"');
+  ok(!/in use now/.test(text(homeHtml(p2, false))), 'in use (14 days) but no call within 10 min → never "in use now"');
   const p3 = clone(PRES);
   p3.here.find((x) => x.id === 'claude-desktop').inUseNow = true;
   ok(!HM.whoModel(p3, { now: NOW }).chips.find((c) => c.id === 'claude-desktop').live, 'a chat app is never drawn "in use now" (C-13: its own word)');
@@ -61,7 +60,7 @@ console.log('\n§2 another computer says only what its saves prove');
   const t = text(other);
   // RETIRED BY NAME (v4.13.0, N-5 / words.js AS_OF_BACKUP): "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   ok(/as of its backup 20 min ago/.test(t), '"as of its backup 20 min ago"', t);
-  ok(/Claude Code exhibit-site · last save 25 min ago/.test(t), 'its one save: "exhibit-site · last save 25 min ago" (its own age, because the head says another)', t);
+  ok(/Claude Code exhibit-site last save 25 min ago/.test(t) && /class="hw-o1"[^>]*>[\s\S]*?exhibit-site[\s\S]*?<\/span>[\s\S]*?last save 25 min ago/.test(other), 'its one save: "exhibit-site" on line 1, "last save 25 min ago" on line 2 (its own age, because the head says another)', t);
   // RETIRED BY NAME (v4.12.0 integration, screen note C6): 'the honesty line is on the node' (prose).
   ok(/data-explainer="home\.other-computer"/.test(other) && /we only know what they saved — not their setup/.test(t) && !/hm-pc-honest/.test(other),
     'the honesty is the node\u2019s ⓘ (home.other-computer), not a prose line');
@@ -115,7 +114,7 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   const S = await import('../src/public/next/shared/status.js');
   const W = await import('../src/public/next/shared/words.js');
   const m = HM.whoModel(P8, { now: NOW8 });
-  const h = HP.whoHtml(m, { link: { where: 'GitHub · demo/knowledge-folder' } });
+  const h = HP.whoHtml(m, { backup: BS.backupState({ sync: { configured: true, repoUrl: 'https://github.com/demo/knowledge-folder', lastSync: P8.now, changesCount: 0, auto: { enabled: true } }, connection: m.connection, now: NOW8 }) });
   const chipText = (agent) => { const i = h.indexOf('data-pc-agent="' + agent + '"'); const li = h.slice(h.lastIndexOf('<li', i), h.indexOf('</li>', i)); return text(li); };
 
   // Task lines.
@@ -151,14 +150,12 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   // v4.19.0 (contract §9.1): RETIRED BY NAME '"kept in step · 1 min ago" on the computer', 'the aside … say kept in step' and
   // '"kept in step · every 2 min"': a computer says its last change, the connection its last check, and the line at the right is gone.
   ok(/last change 1 min ago/.test(text(mini)) && !/kept in step/.test(text(mini)) && /hm-pc-instep/.test(mini), 'the other computer reads "last change 1 min ago", never "kept in step"', text(mini));
-  ok(/Your backup GitHub · demo\/knowledge-folder kept in step · checked 1 min ago/.test(text(h)) && !/every 2 min|this computer: live/.test(text(h)), 'your backup\'s node says the connection: "kept in step · checked 1 min ago"', text(h).slice(0, 200));
+  ok(/Your backup All backed up/.test(text(h)) && /in step/.test(text(h)) && /GitHub · demo\/knowledge-folder\. Kept in step · checked 1 min ago\./.test(text(h)) && !/every 2 min|this computer: live/.test(text(h)), 'your backup\'s card says the state and its tooltip says the connection: "Kept in step · checked 1 min ago."', text(h).slice(0, 300));
   const pb = clone(P8); pb.others[0].route = 'backup'; pb.lane = { on: false, backupConnected: true };
   { const tb = text(HP.whoHtml(HM.whoModel(pb, { now: NOW8 }), {}));
     ok(/Mac mini as of its backup 3 hr ago/.test(tb) && !/kept in step|last change/.test(tb), 'the lane off → "as of its backup 3 hr ago" (retired: "as of its newest save")', tb.slice(0, 300)); }
-  ok(/T-006 the task an agent is on/.test(text(h)), 'the legend explains a task line with a REAL one on screen');
-  const leg = text(h.slice(h.indexOf('<p class="hm-pc-legend"')));
-  ok(/in use now/.test(leg) && /kept in step arrives/.test(leg) && !/open now|used 3 days ago/.test(leg), 'orchestration on: the legend is the picture\'s (in use now · the task · kept in step)', leg);
-  ok(/open now connected/.test(text(HP.whoHtml(HM.whoModel(PRES, { now: NOW }), {}))), 'orchestration off: the legend is today\'s');
+  ok(!/hm-pc-legend|data-pc-legend/.test(h) && !/hm-pc-legend|data-pc-legend/.test(HP.whoHtml(HM.whoModel(PRES, { now: NOW }), {})) && !/hm-pc-legend|data-pc-legend/.test(HP.whoWait()),
+    'v4.26.0: no legend under the picture (with or without orchestration, and in whoWait)');
   ok(HM.aliveSentence(m) === 'Four agents are working on project ticket-search', 'the sentence above the map: "Four agents are working on project ticket-search"', HM.aliveSentence(m));
   ok(HM.aliveSentence(HM.whoModel(PRES, { now: NOW })) === null, 'no orchestration → no such sentence (Home keeps today\'s)');
   // v4.19.0 (C2): the first sentence says where the agents are, from the map's own rows; never "working".
@@ -193,31 +190,36 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
   const pr = HM.motionPlan(m, { reduced: true });
   ok(pr.length === 1 && pr.every((s) => s.kind === 'update'), 'reduced motion: the plan has NO travel step, only the end state', pr);
 
-  // Reduced motion in the CSS: no token, no offset-path animation, a still ring.
+  // Reduced motion in the CSS: no old token, a still ring, no offset-path animation.
   const css = readFileSync(join(ROOT, 'src/public/next/views/home/pictures/pictures.css'), 'utf8');
   const red = (css.match(/@media \(prefers-reduced-motion: reduce\) \{[^]*?\n\}/g) || []).join('\n');
-  ok(/\.hm-pc-token \{ display: none; animation: none; \}/.test(red) && !/is-live[^}]*animation/.test(css), 'home.css under reduced motion: the token is not drawn; the ring is still always (v4.19.1)', red.slice(0, 300));
+  ok(!/\.hm-pc-token/.test(css) && /\.hm-pc-task\.is-landed/.test(red) && !/is-live[^}]*animation/.test(css), 'pictures.css under reduced motion: no old token, landed line fades, the ring is still always (v4.26.0)', red.slice(0, 300));
   // (outline-offset is the live ring's breath, not a motion path — v4.18.0 gate.)
-  ok(!/offset-path|offset-distance|hm-pc-travel/.test(red) && !/@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test(css), 'home.css under reduced motion animates no offset-path');
+  ok(!/offset-path|offset-distance|hm-pc-travel/.test(red) && !/@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test(css), 'pictures.css under reduced motion animates no offset-path');
   ok(/@keyframes x \{ to \{ offset-distance: 100%; \} \}/.test('@keyframes x { to { offset-distance: 100%; } }') && /@keyframes[^{]*\{[^}]*(?<!outline-)offset/.test('@keyframes x { to { offset-distance: 100%; } }'), '…the cross-check: that regex still catches an offset-distance keyframe');
   // v4.18.0 gate (e2e-setup-wide "Home beside wide Setup: .hm-pc-mono scrollWidth 31>26"): the live
   // ring never overflows the 26 px tile's box — no negative inset, no transform; it is an outline.
   const ring = (css.match(/\.hm-pc-agent\.is-live \.hm-pc-mono::after \{[^}]*\}/) || [''])[0];
   ok(/outline:/.test(ring) && /inset: 0;/.test(ring) && !/inset: -/.test(ring) && !/transform|scale/.test(ring), 'the live ring is an outline on the tile (no negative inset, no transform): it never counts as the mono tile\'s overflow', ring);
 
-  // Reduced motion in the DOM: views/home/pictures/motion.js makes NO token, sets NO offset-path — even handed a travel step.
+  // Reduced motion & hidden window in the DOM: who-flow.js playWho + shared/live-flow.js flow layer.
   const made = [];
   const fakeEl = (cls, attrs = {}, kids = [], rect = { l: 0, t: 0, w: 100, h: 20 }) => {
     const el = {
-      cls: new Set(cls.split(' ')), attrs, kids, parent: null, style: {}, isConnected: true, offsetParent: {}, clientLeft: 0, clientTop: 0,
-      classList: { add: (c) => el.cls.add(c), remove: (c) => el.cls.delete(c), contains: (c) => el.cls.has(c) },
-      getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => { attrs[k] = v; },
+      className: cls, cls: new Set(cls.split(' ').filter(Boolean)), attrs, kids, parent: null, style: {}, isConnected: true, offsetParent: {}, clientLeft: 0, clientTop: 0,
+      classList: {
+        add: (c) => el.cls.add(c),
+        remove: (c) => el.cls.delete(c),
+        toggle: (c, v) => (v ? el.cls.add(c) : el.cls.delete(c)),
+        contains: (c) => el.cls.has(c),
+      },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      setAttribute: (k, v) => { attrs[k] = String(v); },
       getBoundingClientRect: () => ({ left: rect.l, top: rect.t, right: rect.l + rect.w, bottom: rect.t + rect.h, width: rect.w, height: rect.h }),
       getClientRects: () => [1],
-      addEventListener: (ev, fn) => { if (ev === 'animationend') setTimeout(fn, 1); },
       appendChild: (c) => { kids.push(c); made.push(c); return c; },
       remove: () => {},
-      animate: (kf, opts) => { el.kf = kf; el.opts = opts; return { finished: Promise.resolve(), cancel() {} }; },
+      animate: (kf, opts) => { el.kfs = (el.kfs || []).concat([kf]); el.kf = kf; el.opts = opts; return { finished: Promise.resolve(), cancel() {} }; },
       closest: () => null,
       querySelector: (q) => el.querySelectorAll(q)[0] || null,
       querySelectorAll: (q) => {
@@ -225,6 +227,8 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
         const want = q.replace(':scope > ', '').trim().split(' ').pop();
         const a1 = /^\[([\w-]+)\]$/.exec(want);
         if (a1) return all.filter((n) => n.attrs && a1[1] in n.attrs);
+        const p1 = /^path\.([\w-]+)$/.exec(want);
+        if (p1) return all.filter((n) => n.attrs && n.attrs.tag === 'path' && n.cls.has(p1[1]));
         const m1 = /^\.([\w-]+)(?:\[([\w-]+)="([^"]*)"\])?$/.exec(want);
         if (!m1) return [];
         return all.filter((n) => n.cls && n.cls.has(m1[1]) && (!m1[2] || n.attrs[m1[2]] === m1[3]));
@@ -232,30 +236,36 @@ console.log('\n§13 v4.18.0 — task lines, the Orchestrator tag, kept in step, 
     };
     return el;
   };
-  const line = (id) => fakeEl('hm-pc-task', { 'data-task': id, 'data-k': 'waiting' });
-  const ccRow = fakeEl('hm-pc-agent', { 'data-pc-agent': 'claude-code/macbook-pro-862f5b' }, [line('T-006')]);
-  const ocRow = fakeEl('hm-pc-agent', { 'data-pc-agent': 'opencode/mac-mini-4b1e' }, [line('T-009')], { l: 600, t: 0, w: 200, h: 20 });
-  const fakeMap = () => fakeEl('hm-pc-map', {}, [fakeEl('hm-pc-node is-here', {}, [ccRow]), fakeEl('hm-pc-node', { 'data-computer': 'install:4b1e00' }, [ocRow])]);
-  const step = { ...plan[0], kind: 'travel' };
-  globalThis.document = { visibilityState: 'visible', createElement: (t) => fakeEl('', { tag: t }) };
+  const makeFlowMap = () => {
+    const taskLine = fakeEl('hm-pc-task', { 'data-task': 'T-006', 'data-k': 'waiting' });
+    const ccRow = fakeEl('hm-pc-agent', { 'data-hw': 'a:claude-code', 'data-pc-agent': 'claude-code/macbook-pro-862f5b' }, [taskLine]);
+    const pathEl = fakeEl('kl-line', { tag: 'path', 'data-line': 'a:claude-code', d: 'M100 10C150 10 150 10 200 10' });
+    const linesEl = fakeEl('kl-lines', {}, [pathEl]);
+    const signsEl = fakeEl('kl-signs', {}, []);
+    const layer = fakeEl('kl-flow', {}, [linesEl, signsEl], { l: 0, t: 0, w: 800, h: 300 });
+    return fakeEl('hm-pc-map hw-map', {}, [layer, ccRow], { l: 0, t: 0, w: 800, h: 300 });
+  };
+  const story = { key: 'task:claude-code|T-006', steps: [{ line: 'a:claude-code', back: true, label: 'T-006' }], slide: 'a:claude-code' };
+  globalThis.document = { hidden: false, visibilityState: 'visible', documentElement: {}, createElement: (t) => fakeEl('', { tag: t }) };
   globalThis.window = globalThis;
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  const WF = await import('../src/public/next/views/home/pictures/who-flow.js');
   const MO = await import('../src/public/next/views/home/pictures/motion.js');
   globalThis.matchMedia = () => ({ matches: false });
   made.length = 0;
-  await MO.playMotion(fakeMap(), [step]);
-  const tokNormal = made.filter((x) => x.className === 'hm-pc-token');
-  ok(tokNormal.length === 1 && Array.isArray(tokNormal[0].kf) && /^path\('M/.test(tokNormal[0].kf[0].offsetPath || '') && tokNormal[0].opts.duration === 1500, 'normal motion: one token, travelling an offset-path built from the real boxes for 1.5 s (v4.24.0: the Backup page’s runner’s journey) (the cross-check that the fake can make one)', tokNormal.map((x) => x.kf));
+  await WF.playWho(makeFlowMap(), [story]);
+  const signNormal = made.filter((x) => x.className === 'kl-sign');
+  ok(signNormal.length === 1 && Array.isArray(signNormal[0].kfs[0]) && /^path\('M/.test(signNormal[0].kfs[0][0].offsetPath || '') && signNormal[0].opts.duration === 1500, 'normal motion: one sign on the flow layer, travelling an offset-path for 1.5 s (the cross-check that the fake can make one)', signNormal.map((x) => x.kfs));
   globalThis.matchMedia = (q) => ({ matches: /prefers-reduced-motion: reduce/.test(q) });
   made.length = 0;
-  const landedMap = fakeMap();
-  await MO.playMotion(landedMap, [step]);
-  ok(made.length === 0 && !made.some((x) => x.kf), 'reduced motion: playMotion makes NO token and sets NO offset-path, even handed a travel step', made.map((x) => x.className));
-  ok(ccRow.cls.has('is-landed') || landedMap.querySelectorAll('.hm-pc-task').some((x) => x.cls.has('is-landed')), 'reduced motion: the receiver\'s line still updates (the 200 ms fade class)');
-  globalThis.document = { visibilityState: 'hidden', createElement: (t) => fakeEl('', { tag: t }) };
+  await WF.playWho(makeFlowMap(), [story]);
+  ok(made.filter((x) => x.className === 'kl-sign').length === 0 && !made.some((x) => x.kf), 'reduced motion: playWho makes NO travelling sign and sets NO offset-path', made.map((x) => x.className));
+  globalThis.document = { hidden: true, visibilityState: 'hidden', documentElement: {}, createElement: (t) => fakeEl('', { tag: t }) };
   globalThis.matchMedia = () => ({ matches: false });
   made.length = 0;
-  ok(await MO.playMotion(fakeMap(), [step]) === false && made.length === 0, 'a hidden page plays nothing (loops and travel stop when Home is not visible)');
-  delete globalThis.document; delete globalThis.matchMedia;
+  await WF.playWho(makeFlowMap(), [story]);
+  ok(made.filter((x) => x.className === 'kl-sign').length === 0 && !made.some((x) => x.kf), 'a hidden page plays nothing (travel stops when Home is not visible)');
+  delete globalThis.document; delete globalThis.matchMedia; delete globalThis.getComputedStyle;
   // B5: a wire starts on the box's own edge; a card lower than the box is reached through the gap, never from the air
   const bx = (l, t, w, h) => ({ l, t, r: l + w, b: t + h, cx: l + w / 2, cy: t + h / 2, w, h });
   const box0 = bx(0, 0, 100, 60);
@@ -278,8 +288,13 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
     others: [{ key: 'm', name: 'Mac mini', named: true, sentAt: ago(9), backupAt: ago(1200), saves: [sv('opencode', 'OpenCode', 9, { agent: 'opencode/mini' })] }] };
   const OFF = { on: false, trouble: null, backupConnected: true };
   const ON = { on: true, trouble: null, sentAt: ago(3), checkedAt: ago(1), arrivedAt: ago(9), backupConnected: true };
-  const link = { where: 'GitHub · demo/knowledge-folder' };
-  const draw = (p, o = {}) => HP.whoHtml(HM.whoModel(o.teams ? { ...p, teams: o.teams } : p, { now: N }), { link, pro: o.pro });
+  const draw = (p, o = {}) => {
+    const m = HM.whoModel(o.teams ? { ...p, teams: o.teams } : p, { now: N });
+    return HP.whoHtml(m, {
+      backup: BS.backupState({ sync: { configured: true, repoUrl: 'https://github.com/demo/knowledge-folder', lastSync: ago(3), changesCount: 0, auto: { enabled: true } }, connection: m.connection, now: N }),
+      pro: o.pro,
+    });
+  };
   const doors = (h) => [...h.matchAll(/<button[^>]*data-setup-door="([^"]*)"/g)].map((x) => JSON.parse(x[1].replace(/&quot;/g, '"')));
   const nodeOf = (h, name) => nodes(h).find((n) => n.includes('>' + name + '</strong>')) || '';
 
@@ -289,27 +304,27 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
 
   // The one door: Backup connected, another computer known, the lane off.
   const h0 = draw({ ...base, lane: OFF });
-  ok(doors(h0).length === 1 && JSON.stringify(doors(h0)[0]) === JSON.stringify({ section: 'backup', item: 'backup', flow: 'lane' }) && text(h0).includes('handoffs travel only when you back up ' + W.HOME_WORDS.door), '★ off: the node says why, and holds the one door to the lane’s card in Setup', text(h0));
+  ok(doors(h0).length === 1 && JSON.stringify(doors(h0)[0]) === JSON.stringify({ section: 'backup', item: 'backup', flow: 'lane' }) && text(h0).includes('Handoffs travel only when you back up.') && text(h0).includes(W.HOME_WORDS.door), '★ off: the card tooltip says why, and its foot holds the one door to the lane’s card in Setup', text(h0));
   ok(doors(draw({ ...base, lane: { ...OFF, backupConnected: false } })).length === 0, 'Backup not connected: no door');
-  ok(doors(draw({ ...base, others: [], lane: OFF })).length === 0 && !/Your backup/.test(text(draw({ ...base, others: [], lane: OFF }))), 'one computer: no door, no node, nothing new');
+  ok(doors(draw({ ...base, others: [], lane: OFF })).length === 0 && !/Your backup/.test(text(HP.whoHtml(HM.whoModel({ ...base, others: [], lane: { ...OFF, backupConnected: false } }, { now: N }), {}))), 'one computer: no lane door; without backup connected, no Your backup box');
   ok(doors(draw({ ...base, lane: ON })).length === 0, 'the lane on: no door');
   // Three lines that are gone, in every state of the connection.
   for (const [k, lane] of Object.entries({ off: OFF, on: ON, waiting: { ...ON, arrivedAt: null }, quiet: { ...ON, checkedAt: ago(50) }, stopped: { ...ON, trouble: 'paused' } })) for (const pro of [false, true]) {
     const p = clone({ ...base, lane }); p.others[0].savesWaiting = 2;
     const t = text(draw(p, { pro }));
-    ok(!/backed up|this computer: live|newer handoff|every 2 min/.test(t) && !/hm-sec-aside/.test(draw(p, { pro })), k + (pro ? ' (Pro)' : '') + ': none of the three removed lines');
+    ok(!/this computer: live|newer handoff|every 2 min/.test(t) && !/hm-sec-aside/.test(draw(p, { pro })), k + (pro ? ' (Pro)' : '') + ': none of the three removed lines');
   }
   ok(text(nodeOf(draw({ ...base, lane: ON }), 'Mac mini')).includes(W.LAST_CHECK_HOW) && !text(nodeOf(h0, 'Mac mini')).includes(W.LAST_CHECK_HOW), 'the lane on: another computer’s ⓘ says when its changes come; off, they come with its backup');
-  // Every state: the node’s words are arrivals()’ own.
+  // Every state: the card’s words and tooltip follow arrivals()’ own.
   const say = (lane) => text(draw({ ...base, lane }));
-  ok(say(ON).includes('kept in step · checked 1 min ago') && say(ON).includes('Mac mini last change 9 min ago'), 'in step: the connection says its check, the computer its last change');
+  ok(say(ON).includes('in step') && say(ON).includes('Kept in step · checked 1 min ago.') && say(ON).includes('Mac mini last change 9 min ago'), 'in step: the card says in step, the tooltip its check, the computer its last change');
   const w = say({ ...ON, arrivedAt: null });
-  ok(w.includes('on · waiting for your other computers') && !/kept in step/.test(w), '★ nothing has arrived yet: never "kept in step", not in the legend either', w);
-  ok(say({ ...ON, checkedAt: ago(50) }).includes('kept in step · last checked 50 min ago'), 'an old check says its age');
-  // Stopped: ONE need, with the one press; the node does not repeat the sentence.
+  ok(w.includes('in step: waiting') && w.includes('On · sent 3 min ago · nothing has arrived yet.') && !/kept in step/i.test(w), '★ nothing has arrived yet: never "kept in step", not in the legend either', w);
+  ok(say({ ...ON, checkedAt: ago(50) }).includes('in step: waiting') && say({ ...ON, checkedAt: ago(50) }).includes('Kept in step · last checked 50 min ago.'), 'an old check says waiting on the card and its age in the tooltip');
+  // Stopped: ONE need, with the one press; the card says Handoffs stopped and where to act, never "All backed up".
   const stop = { ...base, lane: { ...ON, trouble: 'paused' } };
   const need = HM.homeNeeds({ presence: stop, now: N });
-  ok(need.length === 1 && need[0].detail === W.LANE_TROUBLE.paused.simple && need[0].fix.door.flow === 'lane' && !text(draw(stop)).includes(W.LANE_TROUBLE.paused.simple) && text(draw(stop)).includes(W.HOME_U3.nodeStopped), 'stopped: one Needs-you row says why and opens the lane’s card; the node only says that it is', need);
+  ok(need.length === 1 && need[0].detail === W.LANE_TROUBLE.paused.simple && need[0].fix.door.flow === 'lane' && text(draw(stop)).includes('Handoffs stopped') && text(draw(stop)).includes('see Needs you') && !text(draw(stop)).includes('All backed up'), 'stopped: one Needs-you row says why and opens the lane’s card; the card says Handoffs stopped and never All backed up', need);
   ok(HM.homeNeeds({ presence: { ...base, lane: ON }, now: N }).length === 0 && HM.homeNeeds({ presence: { ...base, lane: { ...ON, checkedAt: ago(50) } }, now: N }).length === 0, 'in step or merely quiet: no need');
   // A computer nobody named.
   const un = clone({ ...base, lane: OFF }); un.others.push({ key: 'u', name: 'Unnamed computer', named: false, backupAt: ago(4320), saves: [sv('codex', 'Codex', 4320)] });
@@ -330,9 +345,9 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   const teams = [{ domain: 'work', project: 'ticket-search', brain: { id: 'c1', label: 'Platform team' }, repo: 'acme-demo/platform-brain', checkedAt: ago(1) }];
   const P9 = { ...base, lane: ON, people };
   const h9 = draw(P9, { teams }); const t9 = text(h9);
-  const routes = h9.split(/<div class="hm-pc-route"[^>]*>/).slice(1);
+  const routes = h9.split(/<div class="hw-route"[^>]*>/).slice(1);
   ok(routes.length === 2 && /Your backup/.test(text(routes[0])) && /Mac mini/.test(text(routes[0])) && !/Ben Ito/.test(text(routes[0])) && text(routes[1]).includes('Shared Brain “Platform team” your team’s tasks come and go here GitHub · acme-demo/platform-brain checked 1 min ago') && /Ben Ito[^]*Cara Lund/.test(text(routes[1])) && !/Mac mini/.test(text(routes[1])), '★ one node per way to travel, each beside what travels on it', routes.map(text));
-  ok(t9.includes('Ben Ito as of their last update, 14 min ago') && /Codex ThinkPad · ticket-search T-009 Highlight matches In progress/.test(t9) && !/(Ben|Cara)[^.]{0,60}(live|in use now|kept in step)/.test(t9), '★ a person is as of their last update, never live, never in step', t9);
+  ok(t9.includes('Ben Ito as of their last update, 14 min ago') && /Codex ticket-search · ThinkPad T-009 Highlight matches In progress/.test(t9) && !/(Ben|Cara)[^.]{0,60}(live|in use now|kept in step)/.test(t9), '★ a person is as of their last update, never live, never in step', t9);
   ok(t9.includes('as of their last update, 3 days ago · waiting for GitHub to confirm'), 'a copy GitHub has not confirmed yet: the last confirmed one, said quietly');
   const dan = nodeOf(h9, 'dan-demo');
   ok(text(dan).trim() === 'dan-demo ' + WAITING_FOR_GITHUB && !/data-tx-info|hm-pc-empty|hm-pc-agents/.test(dan), 'never confirmed (owner C3): the name and Setup\'s own words under it, nothing else', text(dan));
@@ -348,8 +363,8 @@ console.log('\n§14 v4.19.0 — the one door, other people, one node per way to 
   const two = { ...P9, people: [people[0], { ...people[1], saves: [{ ...people[1].saves[0], project: 'docs-site' }] }] };
   const m2 = HM.whoModel({ ...two, teams: [...teams, { domain: 'work', project: 'docs-site', brain: { id: 'c2', label: 'Docs' }, repo: 'a/b', checkedAt: null }] }, { now: N });
   ok(m2.teamRoutes.length === 2 && m2.teamRoutes[1].title === 'Shared Brain “Docs”' && m2.teamRoutes[1].checked === '' && m2.teamRoutes[1].people[0].name === 'Cara Lund', 'two Shared Brains: two nodes; a check that never was is not invented', m2.teamRoutes);
-  ok(HM.whoModel(P9, { now: N }).teamRoutes[0].known === false && !/hm-pc-link[^>]*data-pc-team/.test(draw(P9)) && /Ben Ito/.test(text(draw(P9))), 'the Shared Brain could not be read: the people stay, no node is guessed');
-  ok(draw({ ...base, lane: OFF, people: [] }) === draw({ ...base, lane: OFF }) && !/hm-pc-team|data-person/.test(h0), '★ no Team project: byte for byte the same map');
+  ok(HM.whoModel(P9, { now: N }).teamRoutes[0].known === false && !/data-pc-team/.test(draw(P9)) && /Ben Ito/.test(text(draw(P9))), 'the Shared Brain could not be read: the people stay, no node is guessed');
+  ok(draw({ ...base, lane: OFF, people: [] }) === draw({ ...base, lane: OFF }) && !/hw-team|data-pc-team|data-person/.test(h0), '★ no Team project: byte for byte the same map');
   // Another person’s text is text.
   const evil = '<img src=x onerror=alert(1)>';
   const hx = draw({ ...P9, people: [{ ...people[0], name: evil, saves: [{ ...people[0].saves[0], label: evil, computer: evil, project: evil, task: { ...task('T-009', evil, 'in-progress') } }] }] }, { teams: [{ ...teams[0], brain: { id: 'c1', label: evil } }], pro: true });
@@ -370,21 +385,27 @@ console.log('\n§15 v4.24.0 — every place is a door');
   const { controlsOf, screenFaults } = await import('./test-helpers/screen-controls.js');
   const P8 = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/presence-v418/presence.json'), 'utf8'));
   for (const [name, p, now] of [['v4.12', PRES, NOW], ['v4.18', P8, Date.parse(P8.now)]]) {
-    const m = HM.whoModel(p, { now }); const h = HP.whoHtml(m, { link: { where: 'GitHub · a/b', when: '' } });
-    const places = [...h.matchAll(/<li class="hm-pc-agent[^>]*>|<strong class="hm-pc-title"[^>]*>|<span class="hm-pc-link-node">.*?<strong[^>]*>/g)].map((x) => x[0]);
-    ok(places.length >= m.chips.length + 1 && places.every((x) => /role="link" tabindex="0" title="Open [^"]+" data-(hm-act|setup-door)="/.test(x)), name + ': each agent, computer and way between them is a door that says where it leads (' + places.length + ')', places.filter((x) => !/role="link"/.test(x)));
+    const m = HM.whoModel(p, { now });
+    const h = HP.whoHtml(m, { backup: BS.backupState({ sync: { configured: true, repoUrl: 'https://github.com/a/b', lastSync: new Date(now).toISOString(), changesCount: 0 }, connection: m.connection, now }) });
+    const places = [...h.matchAll(/<li class="hm-pc-agent[^>]*>|<strong class="hm-pc-title"[^>]*>|<div class="kl-place hw-cur"[^>]*>|<span class="hwb-cap"[^>]*>|<div class="kl-place hw-backup hw-team[^>]*>.*?<b[^>]*>/g)].map((x) => x[0]);
+    ok(places.length >= m.chips.length + 1 && places.every((x) => /role="link" tabindex="0" title="(?:[^"]+ · )?Open [^"]+" data-(hm-act|setup-door)="/.test(x)), name + ': each agent, computer and way between them is a door that says where it leads (' + places.length + ')', places.filter((x) => !/role="link" tabindex="0" title="(?:[^"]+ · )?Open [^"]+" data-(hm-act|setup-door)="/.test(x)));
     ok(!screenFaults(h).length && controlsOf(h).length >= places.length, name + ': no two of them the same press', screenFaults(h));
   }
   const m = HM.whoModel(P8, { now: Date.parse(P8.now) }); const h = HP.whoHtml(m, {});
   const on = m.chips.concat(...m.others.map((c) => c.saves)).filter((c) => c.task && c.on);
   ok(on.length > 1 && on.every((c) => new RegExp('data-pc-agent="' + c.agent + '"[^>]*data-hm-act="open" data-hm-domain="' + c.on.domain + '" data-hm-project="' + c.on.project + '" data-hm-task="' + c.task.id + '"').test(h)), '★ an agent on a task opens its project at that task', on.map((c) => [c.agent, c.on, c.task.id]));
-  // Rows 5 and 7 of what v4.23.0 had lost.
+  // v4.26.0: call bars live in an aria-hidden hover/focus panel inside the row, with visually-hidden words for screen readers.
   const act = HM.whoModel({ ...PRES, activity: { here: [{ id: 'codex', buckets: Array.from({ length: 24 }, (x, i) => (i > 20 ? 7 : 0)) }], others: [] } }, { now: NOW });
   const ah = HP.whoHtml(act, {});
-  ok((ah.match(/hm-pc-act/g) || []).length === 1 && /asked 21× in 24 h/.test(text(ah)) && /Codex, calls to The Curator per hour, last 24 hours/.test(ah), '★ how often an agent asked your brain, hour by hour, in its own row; none for one that did not ask');
-  const box = (s, o) => HP.whoHtml(HM.whoModel(P8, { now: Date.parse(P8.now) }), { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/a/b', lastSync: P8.now, changesCount: 3, ...s }, Date.parse(P8.now)), backUp: true, ...o });
+  ok((ah.match(/hm-pc-act/g) || []).length === 1 && /class="hm-pc-act hw-act" aria-hidden="true"/.test(ah) && /asked 21× in 24 h/.test(text(ah)) && /asked 21 times in 24 hours/.test(text(ah)) && /Codex, calls to The Curator per hour, last 24 hours/.test(ah), '★ how often an agent asked your brain, hour by hour, in its row panel + hidden words; none for one that did not ask');
+  const box = (s, o = {}) => {
+    const now8 = Date.parse(P8.now);
+    const m = HM.whoModel(P8, { now: now8 });
+    const sy = { configured: true, repoUrl: 'https://github.com/a/b', lastSync: P8.now, changesCount: 3, ...s };
+    return HP.whoHtml(m, { backup: BS.backupState({ sync: sy, connection: m.connection, live: o.live, now: now8 }), backUp: true, ...o });
+  };
   ok(/data-hm-act="back-up-here"/.test(box({})) && /3 changes waiting/.test(text(box({}))) && !/back-up-here/.test(box({ changesCount: 0 })) && !/back-up-here/.test(box({}, { backUp: false })) && !/back-up-here/.test(box({}, { live: { going: true, words: 'Backing up…' } })), '★ Back up now stands in the box of the backup while changes wait: not when nothing waits, when a need already has it, or while it goes');
-  ok(/automatic backup is off on this computer/.test(text(box({ auto: { enabled: false } }))) && !/automatic/.test(text(box({ auto: { enabled: true } }))), 'automatic backup off is said there');
+  ok(/automatic off/.test(text(box({ auto: { enabled: false } }))) && /Automatic backup is off on this computer\./.test(text(box({ auto: { enabled: false } }))) && !/automatic/i.test(text(box({ auto: { enabled: true } }))), 'automatic backup off is said there');
   const lone = HP.whoHtml(HM.whoModel({ ok: true, here: [{ id: 'codex', label: 'Codex', state: 'in-use-now', inUseNow: true, lastUsedAt: new Date().toISOString(), project: null }], others: [] }), {});
   ok(/data-presence="codex"[^>]*data-setup-door="[^"]*harness:codex/.test(lone), 'an agent on no project opens its own page in Setup');
 }

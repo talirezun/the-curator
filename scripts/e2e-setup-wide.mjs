@@ -105,7 +105,7 @@ function wideWorld() {
 // ellipsis), a box that scrolls on purpose (overflow-x auto/scroll) and the
 // text inside it, visually-hidden text, and anything not rendered.
 const CHECK = `(() => {
-  const CARD = '.kit-file,.kit-files-line,.su-nextcard,.su-tn,.su-node,.su-part,.su-sec,.kit-diff,.su-diff,.su-opt,.su-pick,.su-total,.su-fixall,.su-head,.su-card-acts,.su-done-line,.su-crumb,.kit-drawer-grp,.kit-row,.cur-row,.btn,.kit-btn,.kit-link,.hm-need,.kit-band,.kit-op-head';
+  const CARD = '.kit-file,.kit-files-line,.su-nextcard,.su-tn,.su-node,.su-part,.su-sec,.kit-diff,.su-diff,.su-opt,.su-pick,.su-total,.su-fixall,.su-head,.su-card-acts,.su-done-line,.su-crumb,.kit-drawer-grp,.kit-row,.cur-row,.btn,.kit-btn,.kit-link,.hn-need,.kit-band,.kit-op-head';
   const name = (el) => (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.') : el.tagName.toLowerCase());
   const scrollsX = (el) => { for (let a = el; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o === 'auto' || o === 'scroll') return a; } return null; };
   const truncates = (el) => { for (let a = el; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible') return true; } return false; };

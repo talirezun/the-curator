@@ -169,7 +169,7 @@ try {
   await delay(1500);
   const h = await page.evaluate(() => ({
     status: ((document.querySelector('.hm-page .kit-op-status') || {}).textContent || '').replace(/\s+/g, ' '),
-    needs: [...document.querySelectorAll('.hm-need')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+    needs: [...document.querySelectorAll('.hn-need')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
     body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
   }));
   // v4.22.0: 16, not 15 — previous.md is kept on EVERY overwrite, so Antigravity's save just now
@@ -186,7 +186,7 @@ try {
   // these old changes 40 px below, with the press, so the chip is away while it does (a waiting change with no need: §Q0 (a)).
   step('h1 G2: the sentence never says "last backup" or "backed up", and no chip repeats what Needs you says', !/\b(last backup|backed up)\b/.test(sentenceOnly) && !/since your last backup/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
   step('h1 D5: the Backup need says what it counts — "17 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /17 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
-  step('h1 H8/E1: the newer handoffs are folded into ONE Backup row with Back up now — no "saved newer handoffs" row of its own', !h.needs.some((n) => /saved newer (notes|handoffs)/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer handoffs/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
+  step('h1 H8/E1: the newer handoffs are folded into ONE Backup row with Back up now — no "saved newer handoffs" row of its own', !h.needs.some((n) => /saved newer (notes|handoffs)/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer handoffs/.test(n) && /Back up now/.test(n)), JSON.stringify(h.needs));
   // v4.23.0: RETIRED BY NAME every check of Who is working where: the picture left Home. test-presence-view.js holds what it said.
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
   // v4.12.1 Q0 (F1): ONE count — the rail, and the need on Home.
@@ -342,8 +342,9 @@ try {
     return {
       // Fix round 1 (audit F2): the 'backup:incoming' filter is REMOVED — no row
       // tagged Backup at all when the backup has no need.
-      needs: document.querySelectorAll('.hm-need[data-brain="backup"]').length,
-      stale: [...document.querySelectorAll('.hm-need')].filter((n) => /saved newer notes/.test(n.textContent)).length , body: document.querySelector('.hm-page').innerText };
+      needs: document.querySelectorAll('.hn-need[data-brain="backup"]').length,
+      stale: [...document.querySelectorAll('.hn-need')].filter((n) => /saved newer notes/.test(n.textContent)).length,
+      foot: document.querySelector('.hm-page [data-hm-note]')?.textContent?.trim() || '', body: document.querySelector('.hm-page').innerText };
   });
   const ar = await railBadge();
   step('F2: after Back up now brought MacBook Pro’s notes in, no "saved newer notes" row is left on Home', a.stale === 0, JSON.stringify(a));
@@ -352,12 +353,12 @@ try {
     const homeBadge = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need');
     // v4.17.1 (A31 rule 1, picture 01b): "N things need you" counts the red + amber rows (the rail's
     // Home badge too); grey rows ("When you have time") are listed, never counted there.
-    return { urgent: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length,
+    return { urgent: document.querySelectorAll('.hn-need[data-level="red"], .hn-need[data-level="amber"]').length,
       badge: homeBadge ? Number(homeBadge.textContent.replace(/\D/g, '')) || 0 : 0,
     };
   });
   step('R1: after Back up now the red + amber rows and the rail\'s Home badge agree', after.badge === after.urgent, JSON.stringify(after));
-  step('Q0 (a): a fresh change, no need → no row tagged Backup, and Home says no number of its own', a.needs === 0 && !/\d+ changes?/.test(a.body), JSON.stringify(a));
+  step('Q0 (a): a fresh change, no need → no row tagged Backup, foot says the waiting count', a.needs === 0 && /\d+ changes? not backed up/.test(a.foot), JSON.stringify(a));
   step('Q0 (a): the rail draws a GREY count, never ◆, never amber', ar.state === 'waiting' && Number(ar.text) > 0, JSON.stringify(ar));
   await shot('h3-home-pending');
   await shotRail('rail-a-pending');
@@ -460,23 +461,30 @@ try {
   }
   await setPro(false);
   await go('home', homeReady);
-  const nightRow = '.hm-need[data-need="you:night-sky"]';
-  step('m1 N-8: a changed need comes back early — Night Sky’s choice (now 1, snoozed at 3) is in Needs you with "Not now · back in 3 days"',
-    await page.evaluate((s) => !!document.querySelector(s) && /Not now · back in 3 days/.test(document.querySelector(s).textContent), nightRow));
-  if (await page.evaluate((s) => !!document.querySelector(s + ' [data-hm-act="snooze"]'), nightRow)) {
-    await pressAt(nightRow + ' [data-hm-act="snooze"]');
-    await until('the row left the count', (s) => !document.querySelector(s) && !!document.querySelector('.hm-snoozed'), nightRow, 15000).catch(() => null);
+  const beforeFold = await page.evaluate(() => ({
+    put: !!document.querySelector('.hm-page .hn-put-item'),
+    more: !!document.querySelector('#hn-more'),
+  }));
+  step('m1 N-8: before anything is pressed, Home has no put-off row and has #hn-more', !beforeFold.put && beforeFold.more, JSON.stringify(beforeFold));
+  const nightRow = '.hn-need[data-need="you:night-sky"]:not(.hn-put-item)';
+  await pressAt('#hn-more');
+  await until('Night Sky row in the fold', (s) => document.getElementById('hn-fold')?.getAttribute('data-open') === 'true' && !!document.querySelector(s), nightRow, 15000).catch(() => null);
+  step('m1 N-8: a changed need comes back early — Night Sky’s choice (now 1, snoozed at 3) is in the fold with "Not now · back in 3 days"',
+    await page.evaluate((s) => !!document.querySelector(s) && /Not now · back in 3 days/.test(document.querySelector(s + ' [data-put-away]')?.getAttribute('aria-label') || ''), nightRow));
+  if (await page.evaluate((s) => !!document.querySelector(s + ' [data-put-away]'), nightRow)) {
+    await pressAt(nightRow + ' [data-put-away]');
+    await until('Home shows put-off row in fold', () => !!document.querySelector('.hm-page .hn-put-item[data-need="you:night-sky"]'), null, 15000).catch(() => null);
     await delay(600);
   }
   const m1 = await page.evaluate(() => ({
-    snoozed: ((document.querySelector('.hm-snoozed') || {}).textContent || '').replace(/\s+/g, ' '),
-    backupRowsWithNotNow: [...document.querySelectorAll('.hm-need[data-brain="backup"]')].filter((r) => r.querySelector('[data-hm-act="snooze"]')).length,
-    notNow: document.querySelectorAll('.hm-need [data-hm-act="snooze"]').length,
+    snoozed: ((document.querySelector('.hm-page .hn-put-item[data-need="you:night-sky"]') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
     body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
   }));
   SCREEN_TEXT.home = m1.body;
-  step('m1 N-8: Night Sky’s snoozed choices leave the count but are said: "1 snoozed · back ‹day›"', /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}/.test(m1.snoozed) && !/Night Sky · \d+ choices?\s*Review/.test(m1.body.replace(m1.snoozed, '')), m1.snoozed);
-  step('m1 N-8: no Backup row offers "Not now"', m1.backupRowsWithNotNow === 0);
+  step('m1 N-8: Night Sky’s snoozed choice moves to Put off with its day and Show again', /Night Sky.*back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}.*Show again/.test(m1.snoozed), m1.snoozed);
+  // v4.26.0: every warning can be put away, so 'no Backup row offers "Not now"' is retired; the press put off this one need only.
+  const putKeys = await page.evaluate(async () => (await (await fetch('/api/needs/snooze')).json()).items.map((x) => x.key));
+  step('m1 N-8: the press put off this one need and nothing else', JSON.stringify(putKeys) === '["you:night-sky:health-choices"]', JSON.stringify(putKeys));
   await shot('m1-home-presence-snooze');
   // The domain page says the same snooze in grey (domains.js → healthMark).
   await page.evaluate(async () => { const app = await import('/next/app.js'); app.requestDomain('night-sky'); app.navigate('domains'); });

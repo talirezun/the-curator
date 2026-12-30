@@ -1,9 +1,12 @@
 import { Router } from 'express';
 import { existsSync } from 'fs';
+import path from 'path';
 import { listDomains, createDomain, deleteDomain, renameDomain, getDomainStats, generateUniqueSlug, isDomainReadonly, domainPath, countRawSources } from '../brain/files.js';
 import { isConfigured } from '../brain/sync.js';
 import { listProjects } from '../brain/working-state.js';
 import { getTrashDir } from '../brain/paths.js';
+import { folderBasis } from '../brain/trash.js';
+import { otherComputersFollow } from '../brain/delete-facts.js';
 import { liveTeamsIn } from '../brain/orchestration-view.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import { identityMap, recordDomainIdentities } from '../brain/domain-identity.js';
@@ -263,10 +266,12 @@ router.get('/:domain/delete-preview', async (req, res) => {
     }
     // A figure that cannot be read is `null` (shown as nothing), never 0 —
     // "0 raw sources" over a folder we failed to read is a false promise.
+    // v4.26.0: read FIRST. Whatever changes while the rest is counted, or while the card is open, refuses the press.
+    const basis = await folderBasis(domainPath(domain));
     const [stats, rawSources, projects, live] = await Promise.all([
       getDomainStats(domain),
       countRawSources(domain).catch(() => null),
-      listProjects(domain).then((r) => (r && r.ok ? r.total : null)).catch(() => null),
+      listProjects(domain).then((r) => (r && r.ok ? r : null)).catch(() => null),
       liveTeamsIn(domain),
     ]);
     res.json({
@@ -276,7 +281,10 @@ router.get('/:domain/delete-preview', async (req, res) => {
       pageCount: stats.pageCount,
       conversationCount: stats.conversationCount,
       rawSources,
-      projects,
+      projects: projects ? projects.total : null,
+      projectNames: projects ? projects.projects.map((p) => p.project) : [],
+      basis,
+      othersFollow: await otherComputersFollow(),
       trashDir: getTrashDir(),
       syncConfigured: isConfigured(),
       // v4.19.0: the live Team projects in it, or null when that cannot be told; absent when there is none.
@@ -295,7 +303,8 @@ router.get('/:domain/delete-preview', async (req, res) => {
 // skips." Until v3.73.0 this route took none, and the domain was `rm -rf`'d;
 // on 2026-09-25 that lost the maintainer's `projects` domain to one click.
 //
-// Body: `{ "confirm": "<slug>" }` — the folder name, exactly. The SLUG and not
+// Body: `{ "confirm": "<slug>", "basis": "<the preview's>" }` — the folder name, exactly
+// (v4.26.0: the card sends it, nobody types it; `basis` proves the person was shown what goes). The SLUG and not
 // the display name, because it is the thing that is deleted (`domains/<slug>/`),
 // it is unique where display names need not be, it has no case, whitespace or
 // Unicode-normalisation ambiguity to argue about, and it is what the confirm
@@ -321,6 +330,11 @@ router.delete('/:domain', async (req, res) => {
       error: `Type the domain's folder name to confirm. Expected "${domain}".`,
     });
   }
+  // v4.26.0: what the person was shown (`basis` of the delete-preview). A delete nobody was shown is refused.
+  const basis = req.body && typeof req.body.basis === 'string' ? req.body.basis : '';
+  if (!basis) {
+    return res.status(400).json({ ok: false, reason: 'preview_required', error: 'Read what would be deleted first (delete-preview), then send its "basis".' });
+  }
   // v3.0.1-beta.8: refuse to delete a domain that has an active write
   // operation in THIS process; deleteDomain() takes the cross-process file
   // lock for writes in another one (the MCP).
@@ -342,16 +356,18 @@ router.delete('/:domain', async (req, res) => {
   }
   try {
     const dropTick = tickOfRename(domain);
-    const { trashPath } = await deleteDomain(domain, { confirm });
+    const { trashPath } = await deleteDomain(domain, { confirm, basis });
     // If the tick could not be taken away, a new domain with the same name would be ticked at once and go to the phone.
     const tickDropped = dropTick(null);   // never throws
     await forgetHealthSummary(domain);
     await removeLayoutCache(domain);
-    res.json({ deleted: true, trashPath, syncWarning: isConfigured(), ...(tickDropped === true ? {} : { tickNotMoved: true }) });
+    res.json({ deleted: true, trashPath, trash: { kind: 'domains', id: path.basename(trashPath) }, syncWarning: isConfigured(), ...(tickDropped === true ? {} : { tickNotMoved: true }) });
   } catch (err) {
     if (err.code === 'CONFIRM_REQUIRED') {
       return res.status(400).json({ ok: false, reason: 'confirm_required', error: err.message });
     }
+    if (err.code === 'CHANGED') return res.status(409).json({ ok: false, reason: 'changed', error: err.message });
+    if (err.code === 'LEFT_BEHIND') return res.status(500).json({ ok: false, reason: 'left-behind', error: err.message });
     if (err.code === 'LOCKED') {
       return res.status(409).json({ error: `Another process is already writing to "${domain}" (file lock held). Nothing was deleted.`, conflict: 'file_lock' });
     }

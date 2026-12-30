@@ -80,7 +80,7 @@ const LIFT = [
   'pagesRowsNow', 'otherCountNow', 'columnsCfg', 'pagesPanelHtml', 'ensureBrowseStats', 'activeFiles', 'loadFiles', 'ensureFilesShown',
   'domainFilesModel', 'projectsPanelHtml', 'tabLabelFor', 'projectCount', 'focusId', 'switchDomainTab',
   'openDomainDetail', 'closeDomainDetail', 'openDomainTab', 'onDomainMenu', 'onGoesTo', 'currentItemsForFocus', 'activeBrowse',
-  'activeProjects', 'browseWindow', 'renderBanner', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
+  'activeProjects', 'browseWindow', 'renderBanner', 'renderLifecycleCard', 'pluralize',
   'focusOffBody', 'sharedBrainOfDomain', 'readPagesView', 'pagesAsTable',
 ];
 const sandboxSrc = `

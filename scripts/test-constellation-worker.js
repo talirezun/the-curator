@@ -322,9 +322,17 @@ section('§7 a domain the map asked for with no layout yet is arranged at once (
   const t0 = await jobs.tick();
   ok(t0.domain === null && (t0.why === 'starting' || t0.why === 'recent-activity'), 'CONTROL: not asked for, it waits for a quiet moment', JSON.stringify(t0));
   jobs.requestLayout('waiting');
+  spawned = 0;
   const t1 = await jobs.tick();
+  ok(spawned === 0 && t1.mode === 'full', '★ v4.26.0: 60 pages are arranged without starting a worker (0.2 s of CPU for 5 ms of arithmetic)', { spawned, t1 });
   ok(t1.domain === 'waiting' && t1.outcome === 'written', '★ asked for by the map, it is arranged now (only hard busy signals hold it)', JSON.stringify(t1));
   ok(!!(await cache.readLayoutCache('waiting')), 'its layout exists');
+  {
+    const gw = await (await import('../src/brain/constellation-graph.js')).buildDomainGraph('waiting');
+    const viaWorker = await new Promise((resolve, reject) => { const w = realSpawn({ mode: 'full', graph: { nodes: gw.nodes.map((n) => ({ path: n.path })), edges: gw.edges }, prev: null, seed: 0x5eed0001 }); w.once('message', resolve); w.once('error', reject); });
+    const here = (await cache.readLayoutCache('waiting')).nodes;
+    ok(viaWorker.ok && here.length === 60 && here.every((n, i) => n.x === viaWorker.positions[3 * i] && n.y === viaWorker.positions[3 * i + 1] && n.z === viaWorker.positions[3 * i + 2]), 'and it is exactly the picture a worker would have made');
+  }
 
   // R3: a STALE domain asked for earlier never holds up an empty one asked for after it
   writeSyntheticDomain(DOMAINS, 'empty-now', 40, { seed: 17 });

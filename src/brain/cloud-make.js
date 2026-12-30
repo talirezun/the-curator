@@ -43,9 +43,11 @@ import { recordDomainIdentities } from './domain-identity.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { acquireFileLock } from './write-registry.js';
 import {
-  briefTemplate, saveProjectBriefText, saveWorkingState, slugSegment,
+  briefTemplate, ideaScope, saveProjectBriefText, saveWorkingState, slugSegment,
   BRIEF_FILENAME, CURRENT_FILENAME, JOURNAL_FILENAME, PLAN_FILE, PREVIOUS_FILENAME, STATE_DIRNAME,
 } from './working-state.js';
+import { sanitiseTaskReports } from './spec.js';
+import { isFromApps } from './brain-label.js';
 import { HANDOFFS_DIRNAME, dayName, savesOfDay } from './handoff-format.js';
 import { harnessId } from './harness-names.js';
 import { cloudPlaceOf } from './cloud-brain.js';
@@ -59,7 +61,8 @@ const left = (why) => ({ ok: false, state: 'left', why });
 const stop = (why) => ({ ok: false, state: 'stop', why });
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 /** Signs nobody sees, and those that turn a line round: gone from a name that goes where the owner's words stand. */
-const visible = (v) => (typeof v === 'string' ? v.replace(/\p{Cf}/gu, '') : v);
+// The joiner inside an emoji or a word stays; at an end it is nothing, so a name of joiners alone is no name.
+const visible = (v) => (typeof v === 'string' ? v.replace(/(?![\u200c\u200d])\p{Cf}/gu, '').replace(/^[\s\u200c\u200d]+|[\s\u200c\u200d]+$/g, '') : v);
 /**
  * What an agent calls its model, as ONE word group of the line `_Machine: … · Saved: … · Model: …_`. The store reads the time of
  * a handoff from that line. With `x · Saved: 2099-…` in the model no later note would ever count as newer: the scope stands still.
@@ -232,6 +235,20 @@ async function savesIn(journal, server) {
   }
   return out;
 }
+const tasksKept = (args, notKept) => [args.tasks ?? []].flat().filter((t) => !(typeof t?.id === 'string' && notKept.includes(t.id.trim())));
+/**
+ * The save as it is made at home. An idea (a note into a project that was not started on the phone, about no task) gets a place
+ * of its own (ideaScope). A report on a task keeps its scope: by that the plan knows the agent.
+ */
+export async function placedSave(save, { domain, notKept = [] }) {
+  const scope = save.tool === 'save_working_state' ? slugSegment(save.scope) : null;
+  if (!scope || await isFromApps(domain)) return save;
+  let a = null;
+  try { a = JSON.parse(save.body); } catch { /* damaged: nothing is made of it */ }
+  if (!a || typeof a !== 'object' || Array.isArray(a) || sanitiseTaskReports(tasksKept(a, notKept)).records.length) return save;
+  const seen = [a.observations ?? []].flat().map((e) => (e && typeof e === 'object' ? { ...e, observedAt: undefined, observed_at: undefined } : e));
+  return { ...save, scope: ideaScope(scope, JSON.stringify([save.app, a.headline, a.now_state, a.next_steps, a.decisions, a.traps, a.open_questions, seen])) };
+}
 /** Where a note lies: its three files, and the file of its day. */
 export function placeOfNote(save, { domain, project }, { server, day }) {
   const harness = HARNESS.get(save.app), machine = cloudPlaceOf(server), scope = slugSegment(save.scope);
@@ -257,7 +274,7 @@ async function makeNote(save, args, where, { server, day }) {
 
   // The store knows `observedAt` only. Under its other name the time is dropped, and the time of the save takes its place.
   const seen = (e) => (e && typeof e === 'object' && !Array.isArray(e) && (e.observedAt ?? null) === null ? { ...e, observedAt: e.observed_at } : e);
-  const ours = [args.tasks ?? []].flat().filter((t) => !(typeof t?.id === 'string' && where.notKept.includes(t.id.trim())));
+  const ours = tasksKept(args, where.notKept);
   // Read right before the write. Only the plain `false` is his wish; `null`, settings nobody can read, counts as "keep all".
   const onlyLatest = getKeepHandoffs() === false;
   const r = await saveWorkingState(domain, {

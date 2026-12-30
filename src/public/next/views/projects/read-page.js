@@ -138,13 +138,13 @@ export function documentsBody(o) {
       + (r.folder ? ' From a folder it takes the files as they are there now: of the branch that is open, with changes that are not committed.' : '') + '</p>'
       + (r.changed ? notice({ tone: 'attention', title: fmtCount(r.changed) + (r.changed === 1 ? ' document has' : ' documents have') + ' changed at the source.', line: 'Agents still read the older copy.' }) : '')
       + r.sources.map((s) => '<p class="rd-line" data-rd-source="' + esc(s.id) + '"><strong>' + esc(s.title) + '</strong> · ' + esc(s.meta) + '</p>').join('')
-      + (o.refreshFailed || []).map((line) => notice({ tone: 'error', title: 'Not refreshed.', line: String(line) })).join('')
+      + (o.refreshFailed || []).map((line) => notice({ tone: 'error', title: 'Not refreshed.', line: String(line), ok: { matter: 'not-done', done: () => { o.forget && o.forget('refreshFailed', line); } } })).join('')
       + '<div class="rd-acts">' + button({ kind: 'secondary', size: 'sm', label: o.refreshBusy ? 'Refreshing…' : 'Refresh', id: 'rd-refresh', disabled: !!o.refreshBusy, attrs: { 'data-rd-act': 'refresh' } }) + '</div>' }));
   }
   if (!o.readonly && o.rows.length) {
     const fit = o.fit;
     const sec = [];
-    if (o.fitError) sec.push(notice({ tone: 'error', title: 'No proposal could be made.', line: String(o.fitError) }));
+    if (o.fitError) sec.push(notice({ tone: 'error', title: 'No proposal could be made.', line: String(o.fitError), ok: { matter: 'not-done', done: () => { o.forget && o.forget('fitError'); } } }));
     if (!fit) {
       sec.push('<p class="rd-line">Proposes which documents to always read so the start stays within the reading budget. Nothing changes until you apply it.</p>'
         + '<div class="rd-acts">' + button({ kind: 'secondary', size: 'sm', label: o.fitBusy ? 'Proposing…' : FIT_TO_BUDGET, id: 'rd-fit', disabled: !!o.fitBusy, attrs: { 'data-rd-act': 'fit' } }) + '</div>');
@@ -156,7 +156,7 @@ export function documentsBody(o) {
           rows: fit.rows.filter((r) => r.changes).map((r) => ({ id: 'fit:' + r.slug, cells: { doc: r.title, now: r.now, next: { html: '<strong>' + esc(r.next) + '</strong>', sort: r.next }, why: r.reason } })) }));
       }
       for (const n of fit.notes) sec.push(notice({ tone: 'info', title: 'About this proposal', line: n }));
-      if (o.applyError) sec.push(notice({ tone: 'error', title: 'Not all of it was applied.', line: String(o.applyError) }));
+      if (o.applyError) sec.push(notice({ tone: 'error', title: 'Not all of it was applied.', line: String(o.applyError), ok: { matter: 'done-partly', done: () => { o.forget && o.forget('applyError'); } } }));
       sec.push('<div class="rd-acts">'
         + (fit.count ? button({ kind: 'primary', size: 'sm', label: o.applyBusy ? 'Applying…' : 'Apply ' + fmtCount(fit.count) + (fit.count === 1 ? ' change' : ' changes'), id: 'rd-fit-apply', disabled: !!o.applyBusy, attrs: { 'data-rd-act': 'fit-apply' } }) : '')
         + button({ kind: 'quiet', size: 'sm', label: fit.count ? 'Discard' : 'Close the proposal', id: 'rd-fit-discard', disabled: !!o.applyBusy, attrs: { 'data-rd-act': 'fit-discard' } }) + '</div>');
@@ -191,7 +191,7 @@ export function draftBody(o) {
  */
 export function brainsBody(o) {
   const out = [];
-  if (o.error) out.push(notice({ tone: 'error', title: 'The brains were not changed.', line: String(o.error) }));
+  if (o.error) out.push(notice({ tone: 'error', title: 'The brains were not changed.', line: String(o.error), ok: { matter: 'not-done', done: () => {} } }));
   out.push('<p class="rd-line">An agent harness searches these when a task needs them. They are never read at the start, so they add nothing to the picture above.</p>');
   const can = !o.readonly && o.brains.length > 1;
   out.push('<div class="rd-brains">' + o.brains.map((b) => '<div class="rd-item">' + row({ id: 'brain:' + b.slug, icon: b.team ? 'team' : 'you', title: b.name,
@@ -210,7 +210,7 @@ export function addBrainBody(o) {
         ? (b.last || o.readonly ? undefined : { label: o.busy === b.slug ? 'Removing…' : 'Remove', attrs: { 'data-rd-brain-remove': b.slug, 'data-rd-from': 'add', 'aria-label': 'Remove ' + b.name } })
         : { label: o.busy === b.slug ? 'Adding…' : 'Add', attrs: { 'data-rd-brain-add': b.slug, 'aria-label': 'Add ' + b.name } } }) + '</div>').join('') + '</div>'
     : drawerNote(empty) });
-  return (o.error ? notice({ tone: 'error', title: 'The brain was not added.', line: String(o.error) }) : '')
+  return (o.error ? notice({ tone: 'error', title: 'The brain was not added.', line: String(o.error), ok: { matter: 'not-done', done: () => {} } }) : '')
     + grp('Your brain', o.mine, false, 'You have no brain of your own yet.')
     + grp('Team’s brain', o.team, true, 'No Shared Brain to add. Join one in Team’s brain and its copy appears here.');
 }

@@ -163,7 +163,10 @@ try {
   must(await call('POST', '/api/config/api-keys', { geminiApiKey: KEY }), 'key');
   await measure('domain created', async () => must(await call('POST', '/api/domains', { displayName: 'Early Machines' }), 'domain'));
   await measure('domain renamed', async () => must(await call('PUT', '/api/domains/early-machines', { displayName: 'Old Machines' }), 'rename'));
-  await measure('domain deleted', async () => must(await call('DELETE', '/api/domains/old-machines', { confirm: 'old-machines' }), 'delete'));
+  await measure('domain deleted', async () => {
+    const { basis } = must(await call('GET', '/api/domains/old-machines/delete-preview'), 'delete-preview');   // v4.26.0: a delete nobody was shown is refused
+    must(await call('DELETE', '/api/domains/old-machines', { confirm: 'old-machines', basis }), 'delete');
+  });
   must(await call('POST', '/api/domains', { displayName: 'Kites' }), 'domain');
   const source = path.join(base, 'cards.txt'); writeFileSync(source, 'A punched card has 80 columns.\n'.repeat(20));
   await measure('pressed: first source, in Add', async () => {

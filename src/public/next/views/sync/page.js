@@ -37,7 +37,8 @@ import { liveSteps, place, route, share } from '../../shared/live-steps.js';
 import { deletionButtonsHtml } from '../../shared/sync-deletion-card.js';
 import { RENAME } from '../../shared/verbs.js';
 import { drawerSection, drawerGroup, drawerFacts, drawerNote } from '../../shared/drawer.js';
-import { notice } from '../../shared/notice.js';
+import { notice, said } from '../../shared/notice.js';
+import { notNow, putLine } from '../../shared/put-away.js';
 import { table } from '../../shared/table.js';
 import { explainerMark } from '../../shared/explainer.js';
 import { fmtCount } from '../../shared/format.js';
@@ -70,11 +71,13 @@ export function syncHeader(m) {
 }
 
 /** An error in full: its first sentence as the title, the rest, and the support line. */
-export function errorNotice(message, detail, code, id) {
+export function errorNotice(message, detail, code, id, done) {
   const { title, line } = splitFirstSentence(message);
   const sup = supportLine(detail, code);
   return '<div class="syn-alert"' + (id ? ' id="' + esc(id) + '"' : '') + '>'
-    + notice({ tone: 'error', title: title || 'Backup could not finish.', line, detail: sup }) + '</div>';
+    + notice({ tone: 'error', title: title || 'Backup could not finish.', line, detail: sup,
+      // A key GitHub refused is Backup's own need, never an OK.
+      ...(done && !/token/.test(String(code || '')) ? { ok: { matter: 'not-done', done: done } } : {}) }) + '</div>';
 }
 
 /**
@@ -93,7 +96,10 @@ export function statusReadNotice(message, detail, code, retrying) {
   }) + '</div>';
 }
 
-/** A warning that asks nothing (the split install, the wait on another write). */
+/** Another write runs: why Back up now is off, in one quiet line that goes by itself (picture 9). */
+export function busyLine(words, id) { return '<div class="syn-alert" id="' + esc(id) + '">' + said({ words, busy: true }) + '</div>'; }
+
+/** A warning (the split install). */
 export function attentionNotice(title, line, id) {
   return '<div class="syn-alert"' + (id ? ' id="' + esc(id) + '"' : '') + '>' + notice({ tone: 'attention', title, line }) + '</div>';
 }
@@ -249,7 +255,10 @@ function underLine(l, m, first) {
             attrs: l.button.act === 'try-again' ? { 'data-syn-act': 'try-again' } : {} });
   return (l.quiet ? '<p class="syn-wait">' + esc(l.quiet) + '</p>' : '')
     + (l.support ? '<p class="syn-support">Technical detail (for support): <code>' + esc(l.support) + '</code></p>' : '')
+    // v4.26.0: beside the fix, or alone under the words while Back up now is at the top.
+    + (l.put && !m.disabled ? notNow(l.put) : '')
     // Send only or Get only refused: the counts are not drawn over a failure, so the way back to the other one is here.
+    + (l.start ? '<p class="syn-wait">' + linkButton({ label: 'Look', id: 'syn-open-start', attrs: { 'data-syn-act': 'open-start', 'data-start-brain': l.start.brain, 'aria-label': 'Look at the start of ' + l.start.name } }) + '</p>' : '')
     + b + (first && m.oneWay ? '<p class="syn-wait">' + linkButton({ label: 'Send only or Get only', id: 'syn-open-changes', attrs: { 'data-syn-act': 'open-changes', 'aria-haspopup': 'dialog' } }) + '</p>' : '')
     + (first && m.checking ? m.checking : '');   // after the button, which so stays where it is
 }
@@ -286,14 +295,17 @@ function fixButton(it, { primary, disabled, holds }) {
 }
 
 /** The needs the picture's line does not say (only from `needs`): the first fix is the primary when nothing above holds it. */
-export function backupNeedsHtml(items, disabled, stepDown) {
-  if (!items || !items.length) return '';
+export function backupNeedsHtml(items, disabled, stepDown, put = []) {
+  if (!(items && items.length) && !put.length) return '';
   const firstBackUp = items.findIndex((it) => it.fix.act === 'back-up-now');
   return '<div class="syn-needs">' + needsBand({
     items: items.map((it, i) => ({
       icon: it.icon, reason: it.reason, detail: it.detail,
       fix: fixButton(it, { primary: i === 0 && !stepDown, disabled, holds: i === firstBackUp }),
+      quiet: it.putItem ? notNow(it.putItem) : '',
     })),
+    // Every need of Backup is serious: all of them stay in the number (needs-snooze-rule.js).
+    put: { n: put.length, line: putLine(put.map((x) => ({ title: x.reason, until: x.until, key: x.putItem.key }))) },
   }) + '</div>';
 }
 

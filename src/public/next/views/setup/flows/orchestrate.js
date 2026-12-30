@@ -19,6 +19,9 @@
 // Reads GET /api/memory/:d/:p/tasks (and GET /api/sync/lane for the note);
 // writes ONLY POST /api/memory/:d/:p/orchestration (compare-and-swap with
 // `expect`), which writes project.json's `orchestration` and nothing else.
+// v4.26.0: that press sends a ticket and nothing else. The ticket (…/orchestration/ticket)
+// is for exactly the choice on screen: asked for when the last button is drawn, and
+// again when a tick changed it or the server refused it.
 // The app never writes SPEC.md: the orchestrator does, when it is next asked
 // to continue.
 
@@ -102,12 +105,11 @@ export function defaultPlanner(data) {
   return pick ? pick.agent : null;
 }
 
-/** "Claude Code plans; Codex, Antigravity and OpenCode build." Pure. */
+/** "Claude Code plans; Codex and OpenCode build; Antigravity checks." `checks`: the server's word for one that only checks. Pure. */
 export function rolesSentence(planner, builders) {
   const p = harnessOf(planner && planner.name) || 'One agent';
-  const names = [];
-  for (const b of builders) { const n = harnessOf(b.name); if (n && names.indexOf(n) === -1) names.push(n); }
-  return p + ' plans' + (names.length ? '; ' + andList(names) + ' build.' : '.');
+  const say = (list, one, many) => { const n = [...new Set(list.map((b) => harnessOf(b.name)).filter(Boolean))]; return n.length ? '; ' + andList(n) + (n.length === 1 ? one : many) : ''; };
+  return p + ' plans' + say(builders.filter((b) => b.checks !== true), ' builds', ' build') + say(builders.filter((b) => b.checks === true), ' checks', ' check') + '.';
 }
 
 /** Where another computer's builders get their tasks from (step 2's note). Pure. */
@@ -125,9 +127,28 @@ export function computersNote(builders, laneOn) {
   return out.join(' ');
 }
 
-/** A refusal of the orchestration route → its words (contract §6: moved, config_unreadable, unknown-agent, readonly). Pure. */
+/** What the last button would save, for what is on screen now. Pure. */
+export function choiceOf(st, act) {
+  const d = st.data;
+  const version = d && d.on === true && d.orchestration && Number.isInteger(d.orchestration.version) ? d.orchestration.version : d && Number.isInteger(d.version) ? d.version : 0;
+  return act === 'go' ? { on: true, orchestrator: st.planner, excluded: [...st.out].filter((x) => x !== st.planner), expect: version } : { on: false, expect: version };
+}
+/** The ticket for this choice: the one that is there or on its way, else asked for. → the server's answer, or null. */
+function ticketFor(st, act) {
+  const body = choiceOf(st, act); const key = JSON.stringify(body);
+  if (st.ticket && st.ticket.key === key) return st.ticket.answer;
+  // One after the other: a later ticket voids the earlier one, so the last choice has to be the last asked for.
+  const mine = { key, answer: (st.ticket ? st.ticket.answer : Promise.resolve()).then(() => (st.ticket === mine ? st.api.post(orchUrl(st.domain, st.project) + '/ticket', body) : null)).catch(() => null) };
+  st.ticket = mine;
+  return mine.answer;
+}
+/** The last button is drawn: its ticket is fetched. A refusal is not said here, only at the press. */
+function drawn(st, act) { if (st.api && !st.busy && (act !== 'go' || st.planner)) ticketFor(st, act); }
+
+/** A refusal of the orchestration route → its words (contract §6: moved, config_unreadable, unknown-agent, readonly; v4.26.0: ticket_*). Pure. */
 export function refusalWords(j) {
   const r = String((j && (j.code || j.reason)) || '');
+  if (/^ticket_/.test(r) && typeof j.error === 'string') return { simple: j.error };
   if (j && j.words && (j.words.simple || typeof j.words === 'string')) return j.words;
   if (r === 'moved') return { simple: 'This changed on another window or computer a moment ago. Here is how it is now; choose again.' };
   if (r === 'config_unreadable') return { simple: 'This project’s settings file could not be read, so nothing was changed. Open the project’s Setup to see why.' };
@@ -143,10 +164,11 @@ export const flow = {
   init(t) {
     const a = (t && t.args) || {};
     return { domain: a.domain || '', project: a.project || '', step: 1, data: null, lane: null, planner: null, out: new Set(), set: new Map(),
-      busy: false, error: null, done: null, runId: null, undo: null, changing: false, now: Date.now() };
+      busy: false, error: null, done: null, runId: null, undo: null, changing: false, now: Date.now(), api: null, ticket: null };
   },
   async load(st, api) {
     if (!st.domain || !st.project) return;
+    st.api = api;
     const [d, lane] = await Promise.all([api.get(tasksUrl(st.domain, st.project)).catch(() => null), api.get('/api/sync/lane').catch(() => null)]);
     st.data = d && typeof d === 'object' && d.ok !== false ? d : { ok: false };
     st.lane = lane && typeof lane === 'object' && lane.ok !== false ? lane : null;
@@ -197,6 +219,7 @@ export const flow = {
     }
     // ── Already on, not changing ──
     if (st.data.on === true && !st.changing) {
+      drawn(st, 'off');
       const orch = st.data.orchestration && st.data.orchestration.orchestrator ? list.find((a) => a.agent === st.data.orchestration.orchestrator.agent) || st.data.orchestration.orchestrator : null;
       const bs = list.filter((a) => (!orch || a.agent !== orch.agent) && !isOut(st.out, a));
       return outcomeHtml('ready', p + ' is orchestrated. ' + rolesSentence(orch, bs)) + err +
@@ -219,6 +242,7 @@ export const flow = {
       (note ? '<p class="su-line" data-never-pro>' + icon('curator', { size: 14 }) + ' ' + esc(note) + '</p>' : '') +
       '<p class="su-line" data-never-pro>A new agent on this project joins the builders by itself.</p>';
     const go = mainActs({ label: st.busy ? 'Saving…' : 'Orchestrate ' + p, id: 'su-orch-go', disabled: st.busy || !planner, attrs: { 'data-su-act': 'go' } });
+    if ((ctx && ctx.wide) || st.step !== 1) drawn(st, 'go');
     // v4.20.0: the wide Setup has room for both, so there is no step between them.
     if (ctx && ctx.wide) return '<div class="su-two"><div>' + whoPlans + '</div><div>' + whoBuilds + '</div></div>' + err + go;
     if (st.step === 1) {
@@ -250,13 +274,12 @@ export const flow = {
     if (act !== 'go' && act !== 'off') return;
     if (st.busy) return;
     st.busy = true; st.error = null; api.render();
-    const version = st.data && st.data.on === true && st.data.orchestration && Number.isInteger(st.data.orchestration.version) ? st.data.orchestration.version
-      : st.data && Number.isInteger(st.data.version) ? st.data.version : 0;
-    const body = act === 'go'
-      ? { on: true, orchestrator: st.planner, excluded: [...st.out].filter((x) => x !== st.planner), expect: version }
-      : { on: false, expect: version };
-    const j = await api.post(orchUrl(st.domain, st.project), body).catch(() => null);
-    st.busy = false;
+    st.api = api;
+    let t = await ticketFor(st, act);
+    // What came back when the button was drawn may be over by now (another window saved, the server was away): asked once more.
+    if (!t || t.ok !== true) { st.ticket = null; t = await ticketFor(st, act); }
+    const j = t && t.ok === true ? await api.post(orchUrl(st.domain, st.project), { ticket: t.ticket }).catch(() => null) : t;
+    st.ticket = null; st.busy = false;   // used, or refused: the next drawing asks for a new one
     if (!j || j.ok !== true) {
       st.error = refusalWords(j);
       if (j && (j.code === 'moved' || j.reason === 'moved')) { st.data = null; await flow.load(st, api); }

@@ -45,8 +45,8 @@ import { patchInPlace } from '../../shared/morph.js';
 import { projectMenu } from '../../shared/project-actions.js';
 import { openComputerNameDrawer } from '../../shared/computer-name.js';
 import { writeClipboard, copyPress, markCopied, repaintCopied } from '../../shared/copy.js';
-import { labelOfHarness, leftModel, nextCard, railLeft, restWords, commitOf, commitWaits, LAYER_TITLES } from './left.js';
-import { levelHead, levelOneHtml, recentRowsHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
+import { labelOfHarness, leftModel, nextCard, railLeft, restWords, commitOf, sentOf, sentUnknownOf, commitWaits, LAYER_TITLES } from './left.js';
+import { levelHead, levelOneHtml, recentRowsHtml, teamProjectOf, crumbHtml, heldHtml, doneLinesHtml, cardHtml, sentCardHtml, sentUnknownHtml, cardText, needCardHtml, LEVEL_TEXT, REMOVE_TEXT, esc as escL } from './level.js';
 import { setupFigure, shouldAutoOpen, planModel, allItems, OVERVIEW_POLL_MS, overviewPollDelay, overviewAskAgain, overviewTickAllowed, orchestrateLine, teamLine } from './model.js';
 import { setupTarget, itemGone, FALLBACK_WORDS } from './target.js';
 import { drillModel, findItem } from './items.js';
@@ -115,6 +115,7 @@ const S = {
   eager: false,               // a door opened this branch: its main button gets the focus once its change is read
   still: false,               // a press in the tree: the focus stays there
   ghAsked: false,             // GitHub access is on screen and GitHub was asked for this visit
+  sent: null, sentKey: '', sentFor: '', sentSeq: 0, sentStop: null,   // GET /api/setup/connect/sent while open, once per ask-set per opening
   mainTop: null, grab: false, backing: false, runsAsking: false,
 };
 const SETTLED_KEY = 'curator-setup-team-settled-v1';
@@ -263,7 +264,7 @@ function saveTeamLeft(keys) {
 /** The request a commit card's press is about: one project's ('project:<domain>/<project>'), or all of them. */
 const commitAsked = (key) => { const m = setupLeftNow(); return key ? commitOf(m, key) : m.items.find((i) => i.key === 'commit') || null; };
 /** WHAT IS LEFT on this computer (views/setup/left.js) — the one answer the head, the rail and Home read. */
-export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled }); }
+export function setupLeftNow() { return leftModel(S.overview, { plan: S.plan, settled: S.settled, sent: S.open ? S.sent : null }); }
 /** The rail's figure: {known, left, red}. */
 export function setupLeftFigure() { return railLeft(setupLeftNow()); }
 const subs = new Set();
@@ -278,8 +279,8 @@ async function readJson(res) {
   if (!ct.includes('application/json')) return null;
   try { return await res.json(); } catch { return null; }
 }
-async function getJson(url) {
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+async function getJson(url, signal) {
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, ...(signal ? { signal } : {}) });
   return readJson(res);
 }
 async function sendJson(method, url, body) {
@@ -349,6 +350,9 @@ async function readOverviewOnce(o) {
     if (my !== readSeq) return S.overview;
     if (j && j.ok !== false && Array.isArray(j.sections)) { S.overview = j; setPlaces(j.places); S.failed = false; } else if (!S.overview) S.failed = true;
   } catch { if (my === readSeq && !S.overview) S.failed = true; }
+  // A press may have changed a file: what GitHub was asked about the text from before is asked again (the server keeps
+  // the answer for a text that is the same). The card stands until the new answer is there.
+  if (o && o.plan === true) S.sentKey = '';
   S.loading = false;
   await refreshPlan(!!(o && o.plan)).catch(() => {});
   if (my === readSeq) S.checking = false;
@@ -461,6 +465,7 @@ export function closeSetup(o) {
   // The outcome lines live while Setup is open; after that, Undo is in Recent changes.
   S.page = null; S.card = null; S.done = []; S.need = null; S.lane = null; S.land = null; S.away = false;
   S.dm = null; S.dmAsking = null; S.runs = null; S.chosen = null; S.aside = false; S.settling = false; S.treeFocus = null; S.shut = {}; delete S.filter.tree; delete S.filter.recent; S.grab = false; S.arrival = null;
+  dropSent();
   paintForm();   // before the focus goes back: nothing in an inert page can take it
   d.hidden = true;
   d.innerHTML = '';
@@ -1237,9 +1242,42 @@ async function readPreviewAgain(f) {
   render();
   return f.mod.html(st, ctxNow()) === before;
 }
+function askSetKey(m) {
+  const list = m && Array.isArray(m.toAsk) ? m.toAsk : [];
+  if (!list.length) return '';
+  return list.map((p) => p.domain + '/' + p.project + ':' + p.files.slice().sort().join(',')).sort().join('|');
+}
+/** Nobody waits for that answer any more: the request is given up, and the server stops asking GitHub with it. */
+function dropSent() {
+  S.sent = null; S.sentKey = ''; S.sentFor = ''; S.sentSeq++;
+  if (S.sentStop) { S.sentStop.abort(); S.sentStop = null; }
+}
+/** Ask /sent only while Setup is open, once per set of ask projects+files per opening, again if the set changes or a press wrote. */
+function askSent() {
+  if (!S.open) return;
+  const key = askSetKey(setupLeftNow());
+  if (!key) { if (S.sentKey || S.sent || S.sentStop) dropSent(); return; }
+  if (key === S.sentKey) return;
+  const before = S.sentFor === key ? S.sent : null;   // the same files, asked again
+  dropSent();
+  S.sent = before; S.sentKey = key; S.sentFor = key;
+  const stop = S.sentStop = new AbortController();
+  const seq = S.sentSeq;
+  getJson(BASE + '/sent', stop.signal).then((j) => {
+    if (!S.open || seq !== S.sentSeq || askSetKey(setupLeftNow()) !== key) return;
+    S.sentStop = null;
+    S.sent = j && j.ok === true && Array.isArray(j.projects) ? j.projects : null;
+    render();
+  }).catch(() => {
+    if (!S.open || seq !== S.sentSeq) return;
+    S.sentStop = null;
+    if (S.sent) { S.sent = null; render(); }   // no answer, no card
+  });
+}
 /** What the branch on screen still lacks is asked for once (after the panel stands, so a door's own branch is not read twice). */
 function ensureBranch() {
   askGithub();
+  askSent();
   if (!S.overview) return;
   const pg = S.page;
   const lists = () => (S.page ? S.page.kind === 'recent' || S.page.kind === 'left' : S.form);
@@ -1520,8 +1558,8 @@ function composePanel() {
   if (!S.form && !S.page) {
     const card = nextCard(m, { seen: S.seen ? [S.seen] : [] });
     const open = !!card && S.card === card.key;
-    return frame(1, heldHtml(S.held) + levelOneHtml({ done: withTry(S.done), rest: restWords(m, card), tree: tree(), recent: m.projects.length > 0 || m.agents.some((l) => l.connected || l.removed),
-      card: card ? cardHtml(card, { id: 'su-card', here: hereName(), open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : '' }));
+    return frame(1, heldHtml(S.held) + levelOneHtml({ done: withTry(S.done), rest: restWords(m, card), sentUnknown: sentUnknownHtml(m.sentUnknown && m.sentUnknown.sentence), tree: tree(), recent: m.projects.length > 0 || m.agents.some((l) => l.connected || l.removed),
+      card: card ? cardHtml(card, { id: 'su-card', here: hereName(), open, flowHtml: open ? flowNow() : undefined, flow: S.flow ? S.flow.id : '' }) : m.later.filter((i) => i.kind === 'sent').map((i) => sentCardHtml(i, { here: hereName() })).join('') }));
   }
   const p = pageNow(m, place);
   // An outcome stands at its own branch, and all of this visit's under What is left.
@@ -1595,7 +1633,7 @@ function pageNow(m, place) {
     if (line && line.kind === 'project') {
       const orch = orchestrateLine(line.domain, line.project, { overview: S.overview, tasks: S.orch && S.orch.key === line.key ? S.orch.data : null });
       const people = !(item && item.group === 'team-token') && S.team && S.team.key === line.key ? teamLine(line.domain, line.project, S.team.data) : null;
-      return page(line.title, projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), optional: [orch, people].filter(Boolean) })), { menu: menuFor('setup-name')(line.key, true), tech: techLines(x.dm) });
+      return page(line.title, projectHtml(line, item, Object.assign(x, { commit: commitOf(m, line.key), sent: sentOf(m, line.key), sentUnknown: sentUnknownOf(m, line.key), optional: [orch, people].filter(Boolean) })), { menu: menuFor('setup-name')(line.key, true), tech: techLines(x.dm) });
     }
     if (line) return page(nameBeside(line.title), agentHtml(line, item, Object.assign(x, { agent: (findItem(S.overview, line.key) || {}).item, proofHere: proofOn(line) })), { tech: techLines(x.dm), sign: placeSign(line.harness, { size: 18 }) });
     // An agent the overview does not list (never used here) is exactly what its "Connect" door is for.
@@ -1784,6 +1822,7 @@ function onPress(e) {
       return;
     }
     case 'copy-commit': { const it = commitAsked(val); copyPress(el, it && it.prompt ? it.prompt : ''); return; }
+    case 'copy-sent': { const m = setupLeftNow(); const it = /^project:/.test(val) ? sentOf(m, val) : m.items.find((i) => i.kind === 'sent' && i.key === val) || null; copyPress(el, it && it.prompt ? it.prompt : ''); return; }
     // Picture 08: what happened, for us (content-free; composed by the server's overview).
     case 'copy-report': { const it = setupLeftNow().items.find((i) => i.key === val); copyPress(el, it && it.report ? it.report : ''); return; }
     // Picture 09: the entry to paste into the agent's own MCP settings (read when its card opened).
@@ -1973,6 +2012,7 @@ export function __resetSetup() {
   S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false };
   S.page = null; S.card = null; S.done = []; S.lane = null; S.laneAsking = false; S.land = null; S.away = false; S.orch = null; S.team = null; S.runs = null; S.backTo = null; S.held = null; S.plan = null; S.planAt = 0; S.checking = false;
   S.view = null; S.filter = {}; S.keyWhere = false; S.folder = null; S.returnFocusTo = null; S.scrollY = null;
+  dropSent();
   subs.clear(); bound = false;
   if (askTimer) clearTimeout(askTimer); askTimer = null; asked = 0;
 }

@@ -243,7 +243,8 @@ export const MARKER_WORDS = Object.freeze({
     'On']),
   // v4.17.0 (storyboard, one word per state): 'To do' (v4.15.1's Setup-only
   // word) is retired — Setup says 'Needs you', as Home and every page do.
-  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
+  // v4.26.0: a start list (views/start/). 'New' marks what an agent changed after the person looked.
+  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS, ['Waits for your yes', 'Changed after you looked', 'New', 'Sign in first', 'Two lists for one project', 'Stopped halfway', 'Cannot be read'])),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…', 'In progress',
     // v4.24.0: Pro's map while a backup, or the phone's copy after it, goes.
     'Backing up…', 'Being refreshed…']),
@@ -258,7 +259,9 @@ export const MARKER_WORDS = Object.freeze({
     'Ready to start',
     // v4.16.2: a harness connected here whose project is idle on this computer and
     // has no folder set (v4.15.0 idleFolder): quiet, not ◆ — nothing to fix now.
-    'Folder not set']),
+    'Folder not set',
+    // v4.26.0: a start list that is not complete, or is over.
+    'Not ready yet', 'Put away', 'Ended', 'Undone']),
   // v4.13.0 (owner T1): 'Connected · entry not found' — a harness PROVEN
   // connected on this computer (v4.17.1, owner A32: it called within 3 days)
   // whose settings entry The Curator did not find.
@@ -287,7 +290,7 @@ export const MARKER_WORDS = Object.freeze({
   // v4.17.0 (§3.7, owner A9): an OPTIONAL update — quiet, never ◆, never red:
   // the older version still works.
   // v4.19.0 (F24): skills that are not all here, for an agent that is on no project yet.
-  'update': Object.freeze(['Update available', '1 of 2 skills', 'No skills']),
+  'update': Object.freeze(['Update available', '1 of 2 skills', 'No skills', 'When you have time']),
   // v4.17.0 (§3.7): a fact about where a thing is, not a need — the project's
   // repository has it and this computer is behind.
   'info': Object.freeze(['Older here']),

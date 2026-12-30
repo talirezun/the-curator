@@ -30,6 +30,8 @@
  *   drawing each page of scripts/test-helpers/idle-page.mjs in a real headless Chrome, left alone: CPU of the
  *           renderer and the GPU process, and every animation that is still running (none may be)
  *
+ * --crew (with --state home): the same Home beside three agents in the cloud and two reported plans (v4.26.0); same budget.
+ *
  * --slow runs the server as on a slow computer: macOS background priority on the efficiency cores with
  * throttled disk (taskpolicy -b); Linux one core at the lowest priority. Windows has no such command:
  * the option is refused there.
@@ -59,6 +61,7 @@ const MINUTES = Number(opt('minutes', LONG ? String(LONG_RUN.minMinutes) : '5'))
 const MCP_IDLE_MINUTES = Number(opt('mcp-idle-minutes', '11'));
 const SLOW = argv.includes('--slow');
 const WHERE = argv.includes('--where');
+const CREW = argv.includes('--crew');
 const SECONDS = Number(opt('seconds', '20'));
 const STATES = STATE === 'all' ? ['none', 'lane', 'home', 'setup', 'work'] : STATE === 'drawing' || LONG || GONE ? [] : [STATE];
 const DRAWING = (STATE === 'all' || STATE === 'drawing') && !SLOW;
@@ -159,6 +162,14 @@ try {
     I.setLane(world, state === 'lane');
     s = await I.startMeasured(world, { background: true, slow: SLOW });
     console.log(`\n${state === 'none' ? 'No window' : state === 'lane' ? 'No window, fast lane on' : state === 'home' ? 'Home open' : state === 'work' ? 'Pro’s three live pages beside an agent that asks every 3 s' : 'Setup open'} (started in ${s.startMs} ms)`);
+    if (CREW && state === 'home') {   // Home beside three agents in the cloud and two reported plans (v4.26.0)
+      const p = (((await s.get('/api/memory')) || {}).projects || [])[0];
+      await I.reportCrew(world, p);
+      const q = await s.get('/api/presence');
+      const n = q && q.workers ? q.workers.items.length : 0;
+      console.log(`  beside ${n} agents in the cloud and ${((q && q.plans) || []).length} plans`);
+      if (n !== 3) { fails++; console.log('  ✗ CONTROL: the three agents are not there'); }
+    }
     const first = await s.sample();
     const out = report.states[state] = { startMs: s.startMs };
     const windowed = state === 'home' || state === 'setup' || state === 'work';
@@ -215,6 +226,12 @@ try {
     });
     console.log('  per idle hour:');
     check('CPU', out.cpuS, B.cpuS * (SLOW ? SLOW_CPU_FACTOR : 1), 's');
+    // Said, never judged and never taken out: a domain's layout for the Map is worked out ONCE after a start (about 0.2 s here), and which
+    // ones fall inside the 5 minutes hangs on milliseconds between two timers of a minute. Counted as if every hour, each adds about 2 s:
+    // compare two versions side by side, or with the same number here (v4.26.0: "twice as much as before" was these, in 12 runs side by side).
+    const drawn = (d.workers || []).reduce((n, [, x]) => n + x, 0);
+    if (drawn) console.log(`      in it: ${drawn} layout${drawn === 1 ? '' : 's'} for the Map, once after a start, not every hour`);
+    out.layouts = drawn;
     checkGit('git processes', out.git, B.git, (x) => x.toFixed(0), d.where, remote.where);
     // A lane state whose lane never ran would be green for the wrong reason.
     if (state === 'lane' && !(out.git >= 12)) { fails++; console.log('  ✗ CONTROL: the fast lane did not run; this state measured nothing'); }

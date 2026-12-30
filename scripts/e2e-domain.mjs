@@ -506,13 +506,14 @@ try {
     await click('#dm-more');
     await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
     await page.evaluate((v) => { const o = document.querySelector('[role="option"][data-lb-value="' + v + '"]'); o.click(); }, value);
-    await until(label + ' card', () => !!document.getElementById('dm-lc-cancel'), null, 8000);
-    if (value === 'delete') await until('the delete preview', () => !!document.getElementById('dm-lc-confirm'), null, 8000);
+    // v4.26.0: Delete asks in the one delete card; Rename in its own.
+    const no = value === 'delete' ? 'dc-keep' : 'dm-lc-cancel';
+    await until(label + ' card', (id) => !!document.getElementById(id) && (id !== 'dc-keep' || !!document.getElementById('dc-go')), no, 8000);
     await shot('' + value + '-confirm-dark');
-    await click('#dm-lc-cancel');
+    await click('#' + no);
     await delay(500);
-    step('"···" › ' + label + '…: today\'s card, Cancel closes it, the domain is unchanged, focus not on body',
-      await page.evaluate(() => !document.getElementById('dm-lc-cancel') && document.querySelector('.kit-op-title').textContent === 'Early Computing') && await notBody(),
+    step('"···" › ' + label + '…: its card, Cancel (Keep it) closes it, the domain is unchanged, focus not on body',
+      await page.evaluate(() => !document.getElementById('dm-lc-cancel') && !document.querySelector('.dc-card') && document.querySelector('.kit-op-title').textContent === 'Early Computing') && await notBody(),
       JSON.stringify(await active()));
   }
   step('the domain folder is still there', readdirSync(ws.domains).includes('early-computing'));

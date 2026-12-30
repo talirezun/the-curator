@@ -53,6 +53,7 @@ function lift(name) {
   for (; i < MV.length; i++) { if (MV[i] === '{') d++; else if (MV[i] === '}' && --d === 0) { i++; break; } }
   return MV.slice(m.index, i).replace(/^\n/, '').replace(/^export /, '');
 }
+const SNOOZE_RULE = await import('../src/public/next/shared/needs-snooze-rule.js');
 const run = (names, env) => new Function(...Object.keys(env), names.map(lift).join('\n') + '\nreturn { ' + names.join(', ') + ' };')(...Object.values(env));
 
 // ── one invented project ───────────────────────────────────────────────────
@@ -207,7 +208,7 @@ section('§7 the list on the left');
 
 section('§8 what must not get lost');
 {
-  const W = (lanes) => run(['prjWaysHtml'], { prjTravel: () => (lanes ? { lanes } : null), notice: NT.notice, FIX_IN_SETUP: 'Fix in Setup' }).prjWaysHtml();
+  const W = (lanes) => run(['prjWaysHtml'], { prjTravel: () => (lanes ? { lanes } : null), notice: NT.notice, FIX_IN_SETUP: 'Fix in Setup', SNOOZE_RULE, state: { activeDomain: 'd', activeProject: 'p' } }).prjWaysHtml();
   const h = W([{ route: 'curator', state: 'broken', words: { simple: 'GitHub refused the token · Fix in Setup' }, fix: { section: 'github' } }, { route: 'here', state: 'ok' }]);
   ok(/GitHub refused the token/.test(h) && !/token · Fix/.test(h) && /data-setup-door/.test(h), 'a broken way between the computers is said on the page, with its one door', h);
   ok(W([{ route: 'curator', state: 'ok', words: 'fine' }]) === '' && W(null) === '', 'a way that works is quiet');

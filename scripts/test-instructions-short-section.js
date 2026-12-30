@@ -34,6 +34,8 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import fsp from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -389,6 +391,45 @@ try {
     ok(keys.indexOf('agent_instructions') < keys.indexOf('current') || !('current' in r), '…before the recorded data it frames', keys);
     ok(/save_working_state/.test(r.agent_instructions.text) && /"claude-code" for Claude Code/.test(r.agent_instructions.text) && !AI.stopsAntigravity(r.agent_instructions.text), '…with the save rules, and nothing Antigravity refuses');
     ok(AI.SECTION_TEMPLATE.includes('Follow the agent instructions it\nreturns'), 'and the short section in the file says to follow what it returns');
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  section('§8  Setup plan walks each domain state/ once per plan');
+  {
+    const ALL = await import('../src/routes/setup-instructions-all.js');
+    const ws = await import('../src/brain/working-state.js');
+    const names = ['alpha', 'beta', 'gamma'];
+    const walkRepos = {};
+    for (const p of names) {
+      const c = await ws.createProject('projects', p, {});
+      ok(c.ok !== false, `SETUP: project ${p}`, c);
+      walkRepos[`projects/${p}`] = folder({ 'CLAUDE.md': AI.composeProjectSection({ domain: 'projects', project: p }) });
+    }
+    ALL.__setDepsForTest({
+      repos: walkRepos, backupOwner: 'owner-one', home: HOME, domainsDir: DOMAINS,
+      platform: process.platform, ambiguous: new Map(), gitFacts: async () => ({ ok: false }),
+    });
+    const stateDir = path.resolve(ws.stateRoot('projects'));
+    const origReaddir = fsp.readdir;
+    let walks = 0;
+    fsp.readdir = function (...a) {
+      if (path.resolve(String(a[0])) === stateDir) walks++;
+      return origReaddir.apply(this, a);
+    };
+    syncBuiltinESMExports();
+    try {
+      const p1 = await ALL.planAll({});
+      eq('plan lists all 3 projects in the domain', p1.projects.map((x) => x.project), names);
+      eq('one planAll walks projects/state once (not once per project)', walks, 1);
+      walks = 0;
+      const p2 = await ALL.planAll({});
+      eq('second planAll still lists all 3 projects', p2.projects.map((x) => x.project), names);
+      eq('second planAll walks projects/state again (map does not outlive one plan)', walks, 1);
+    } finally {
+      fsp.readdir = origReaddir;
+      syncBuiltinESMExports();
+      ALL.__setDepsForTest({});
+    }
   }
 } finally {
   rmSync(TMP, { recursive: true, force: true });

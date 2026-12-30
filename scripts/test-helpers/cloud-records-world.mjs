@@ -34,6 +34,7 @@ export async function makeWorld(T, { home = ['work'], projects = [['work', 'site
   const http = createServer(async (req, res) => {
     globalThis.fetch = gh.fetch;   // each world its own GitHub, also when a later one was made
     const parts = []; for await (const c of req) parts.push(c);
+    if (offline === 'filter') { res.writeHead(403, { 'content-type': 'text/html' }); res.end('<html>Blocked by the web filter</html>'); return; }
     if (offline) { req.socket.destroy(); return; }
     if (/take$/.test(req.url)) world.asked.push(JSON.parse(Buffer.concat(parts).toString() || '{}'));
     const r = await H.request(worker, env, req.url, { method: req.method, headers: req.headers.authorization ? { authorization: req.headers.authorization, 'content-type': 'application/json' } : {}, ...(parts.length && req.method !== 'GET' ? { body: Buffer.concat(parts) } : {}) });

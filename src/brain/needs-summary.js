@@ -18,10 +18,13 @@
 //     one project at once (after a folder is set, an apply, an instructions
 //     or exclude apply). Each kept entry carries `inUse: true|false`.
 
+import { existsSync } from 'node:fs';
+import { cloudSavesDir } from './paths.js';
+import { getDomainsDir } from './config.js';
 import { askedOf } from './task-asker.js';
 import { noteFolderChange } from './git-limit.js';
 import { isStaleIncoming } from '../public/next/shared/project-mark.js';
-import { TEAM_SEAT, TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, projectRow } from '../public/next/shared/words.js';
+import { TEAM_SEAT, TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, possessive, projectRow } from '../public/next/shared/words.js';
 import { fmtAge } from '../public/next/shared/format.js';
 import { matchTeamPath } from './team-view.js';
 import { fromWire, heldOf } from './orchestration-view.js';
@@ -337,6 +340,17 @@ export function __resetSharedNeedsSummary() { _shared = null; }
 /** Another agent's words as one line of plain text. */
 const oneLine = (v) => String(typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** Whether a merge task was checked by a named reviewer other than its builder. */
+function checkOfTask(t) {
+  const hasReviewer = typeof t.review === 'string' && t.review.trim() !== '' && t.review !== t.by;
+  const rev = hasReviewer && t.reviewed && typeof t.reviewed === 'object' ? t.reviewed : null;
+  let state = 'none';
+  if (rev && rev.result === 'approved') state = rev.outdated ? 'changed' : 'passed';
+  else if (rev && rev.result === 'changes-requested') state = rev.outdated ? 'changed' : 'asks';
+  const agent = state !== 'none' && typeof rev.agent === 'string' && rev.agent ? rev.agent : null;
+  return agent ? { state, agent } : { state };
+}
+
 /**
  * v4.18.0 (CONTRACT-v4180 §6, GET /api/needs): one row per ORCHESTRATED
  * project with ◆ tasks — a task Blocked (it waits on the owner, §2.4 rule 5)
@@ -363,9 +377,17 @@ export function taskNeedsRows(projects) {
       // reviewed by an agent, never by the owner, so it is never a row.)
       // v4.22.0 (C1 F8): a Blocked task carries what it asks: the worker's own note, or the planner's when the planner set it.
       tasks: ny.map((t) => {
-        const a = t.needsYou === 'blocked' ? askedOf({ ...t, state: 'blocked' }, p.reports, p.orch && p.orch.orchestrator) : null;
+        if (t.needsYou === 'merge') {
+          return {
+            id: t.id, why: 'merge', title: oneLine(t.title), check: checkOfTask(t),
+            ...(t.github && t.github.clash === true ? { clash: true, ...(t.github.base ? { base: t.github.base } : {}) } : {}),
+            ...(t.github && t.github.state === 'closed' ? { closed: true } : {}),
+            ...(t.pr ? { pr: true } : {}),
+          };
+        }
+        const a = askedOf({ ...t, state: 'blocked' }, p.reports, p.orch && p.orch.orchestrator);
         const q = a ? oneLine(a.text) : '';
-        return { id: t.id, why: t.needsYou === 'merge' ? 'merge' : 'blocked', ...(q ? { question: q } : {}), ...(a && a.agent ? { asker: { agent: a.agent, title: t.title || '' } } : {}) };
+        return { id: t.id, why: 'blocked', ...(q ? { question: q } : {}), ...(a && a.agent ? { asker: { agent: a.agent, title: t.title || '' } } : {}) };
       }),
       fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task: (ny.find((t) => t.needsYou === 'blocked') || ny[0]).id, domain: p.domain, project: p.project } },
     });
@@ -440,17 +462,39 @@ export async function readNeedsRows(at, now = at ?? Date.now()) {
   const { orchestrationOverview, teamsOf, askerNames } = await import('./orchestration-view.js');
   const projects = await orchestrationOverview({ withBoards: true, onlyOn: true });
   const rows = taskNeedsRows(projects);
-  // Who asks, in words: the same names as on the project's page.
+  // Who asks and who checked, in words: one askerNames() call per project; no agent id leaves the server.
   for (const r of rows) {
     const p = projects.find((x) => x.domain === r.domain && x.project === r.project);
     const asks = r.tasks.filter((t) => t.asker);
-    if (!asks.length) continue;
-    const names = await askerNames(p, asks.map((t) => t.asker.agent));
+    const checks = r.tasks.filter((t) => t.check);
+    const ids = [...new Set([
+      ...asks.map((t) => t.asker.agent),
+      ...checks.map((t) => t.check.agent).filter(Boolean),
+    ])];
+    const names = ids.length ? await askerNames(p, ids) : new Map();
     for (const t of asks) { const n = names.get(t.asker.agent); if (n) t.asker = { label: n.label, where: n.where, id: n.id, title: t.asker.title }; else delete t.asker; }
+    for (const t of checks) {
+      let by = null;
+      if (t.check.state !== 'none') {
+        const orig = p && p.board && Array.isArray(p.board.tasks) ? p.board.tasks.find((x) => x.id === t.id) : null;
+        if (orig && orig.reviewed && orig.reviewed.from) {
+          const from = fromWire(orig.reviewed.from);
+          if (from && from.name) {
+            const people = p && p.team && Array.isArray(p.team.people) ? p.team.people.map((x) => x.name || x.shown) : [];
+            const who = personLabel(from.name, people);
+            by = from.agent ? `${possessive(who)} ${from.agent}` : who;
+          }
+        } else if (t.check.agent) {
+          const n = names.get(t.check.agent);
+          if (n && n.label) by = n.label;
+        }
+      }
+      t.check = by ? { state: t.check.state, by } : { state: t.check.state };
+    }
   }
-  // Not switched on: one look at the settings, and cloud-home.js is not even loaded.
+  // Not switched on and never was: one look at the settings and one for the folder, and cloud-home.js is not even loaded.
   const { readCloudSettings } = await import('./cloud-config.js'); let settings = null;
-  try { settings = readCloudSettings(); } catch { /* as in cloud-home.js: no rows */ }
-  const cloud = settings?.on ? await (await import('./cloud-home.js')).cloudRows(projects, { settings, keepLast: at !== undefined }) : [];
+  try { settings = readCloudSettings(); } catch { /* as in cloud-home.js: no rows but the ideas */ }
+  const cloud = settings?.on || existsSync(cloudSavesDir(getDomainsDir())) ? await (await import('./cloud-home.js')).cloudRows(projects, { settings, keepLast: at !== undefined }) : [];
   return [...rows, ...teamNeedsRows(await teamsOf(projects), now), ...cloud];
 }

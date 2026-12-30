@@ -165,6 +165,7 @@ const sandboxSrc =
   // and the report's warnings (test-sync-behaviour) are out of scope here.
   `function backupWarningsHtml() { return ''; }\n` +
   `let live = null; const SYNC_RUN_KINDS = ['sync', 'push', 'pull']; const PRUNED_NAMES_SHOWN = 5; function syncSteps() { return { steps: [], phone: null, ended: null }; }\n` +
+  `function putOffUntil() { return null; }\nfunction writingWords() { return 'Something else is being saved'; }\n` +
   `function isPro() { return false; }\n` +
   `function thisMachine() { return 'Mac'; }\n` +
   `function renderListboxHtml(cfg) { return '<button id="' + cfg.id + '">···</button>'; }\n` +

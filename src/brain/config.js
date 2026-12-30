@@ -1330,6 +1330,19 @@ export function setProjectRepo(domain, project, absPath, { knownCopies = [] } = 
   return getProjectRepo(domain, project);
 }
 
+/** v4.26.0: the folder on this computer in which new projects get theirs (chosen by the person at a start list), or null. */
+export function getStartParent() {
+  const v = readRaw().startParent;
+  return isAbsoluteRepoPath(v) ? v : null;
+}
+export function setStartParent(absPath) {
+  if (!isAbsoluteRepoPath(absPath)) throw new Error('The folder for new projects must be an absolute path.');
+  const cfg = readRaw();
+  cfg.startParent = absPath;
+  writeRaw(cfg);
+  return getStartParent();
+}
+
 /**
  * Tools the user ADDED to the Setup check on this machine (v3.77.0) — harness
  * ids from the adapter table. A tool also appears when it has saved to the

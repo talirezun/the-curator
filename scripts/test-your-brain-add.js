@@ -206,6 +206,7 @@ for (const m of ['ingest-queue-logic', 'hard-data', 'text', 'format-usd', 'forma
   mods[m] = await import('../src/public/next/shared/' + m + '.js');
 }
 const kitIcons = await import('../src/public/next/shared/icons.js');
+const { writingWords } = await import('../src/public/next/shared/words.js');
 
 function makeEl(id) {
   return {
@@ -228,6 +229,7 @@ function loadView() {
   };
   const win = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) };
   let fetchImpl = null;
+  let busyLabel = null;
   const flat = {};
   for (const mod of Object.values(mods)) Object.assign(flat, mod);
   const provided = {
@@ -238,9 +240,9 @@ function loadView() {
     escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     icon: () => '<svg></svg>',
     isCurrentMount: () => true, reportAsyncMountFailure: () => {}, reportAsyncActionFailure: () => {},
-    beginDomainWrite: () => () => {}, isDomainWriteBusy: () => false, getDomainWriteLabel: () => null,
+    beginDomainWrite: () => () => {}, isDomainWriteBusy: (d) => !!(busyLabel && d === 'addtab'), getDomainWriteLabel: (d) => (d === 'addtab' ? busyLabel : null),
     onWriteGateChange: () => () => {}, reportPossibleActiveJob: () => {}, navigate: () => {},
-    requestSettingsSection: () => {},
+    requestSettingsSection: () => {}, PUT_AWAY: 'curator:put-away', writingWords,
     openReader: (c) => { calls.reader.push(c); return 1; },
     requestProject: () => {},
     renderListboxHtml: () => '', mountListbox: () => {}, closeAllListboxes: () => {},
@@ -258,6 +260,7 @@ function loadView() {
   api.calls = calls;
   api.registry = registry;
   api.setFetch = (f) => { fetchImpl = f; };
+  api.setBusyLabel = (l) => { busyLabel = l; };
   api.host = makeEl('dm-sources-host');
   api.setHost({ el: api.host, domain: 'addtab', token: 1, onBusyChange: null, lastBusy: false });
   api.setState({ loadingDomains: false, domains: [{ slug: 'addtab', displayName: 'Add Tab' }], domain: 'addtab', recent: [] });
@@ -378,6 +381,15 @@ section('§4 ONE AI-paid button carries the total; nothing staged, no primary');
   v.setState({ queueEstimateLoading: true, queueEstimate: null });
   const busy = primaries(html(v))[0];
   ok(busy && 'disabled' in busy.attrs, '§4 while the price is worked out the button is disabled');
+  // While another write runs in this domain, the quiet busy line names what is written and where (no "in this domain" twice).
+  v.setState({ queueEstimateLoading: false, queueEstimate: estimateFor([T, B], [[0.02, 0.05], [0.01, 0.03]]) });
+  v.setBusyLabel('health-fix');
+  const busyHealth = textOf(tree(html(v)));
+  ok(busyHealth.includes('Wiki health is changing pages in addtab. Add works again after it.') && !busyHealth.includes('in this domain'), '§4 busy line names kind and domain for health-fix without repeating domain', busyHealth);
+  v.setBusyLabel('ingest');
+  const busyIngest = textOf(tree(html(v)));
+  ok(busyIngest.includes('A source is being added to addtab. Add works again after it.') && !busyIngest.includes('in this domain'), '§4 busy line names kind and domain for ingest without repeating domain', busyIngest);
+  v.setBusyLabel(null);
 }
 
 section('§5 Y-S6: the press does not wait on an estimate');

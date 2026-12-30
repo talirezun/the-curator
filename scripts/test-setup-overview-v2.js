@@ -260,6 +260,12 @@ try {
     seam();
   }
   // ─────────────────────────────────────────────────────────────────────
+  section('§6a — v4.26.0: what waits in a project’s folder keeps every fact on its way to Setup');
+  {
+    const it = (commit) => OV.withNeeds({ id: 'project:work/x' }, { needs: [], commit }, { inUse: true, folderSet: true }).commit;
+    ok(JSON.stringify(it({ folder: 'x', files: ['CLAUDE.md'], local: true })) === '{"folder":"x","files":["CLAUDE.md"],"local":true}', '★ a project with no remote: Setup is told so, and never says “sends it to GitHub”', it({ folder: 'x', files: ['CLAUDE.md'], local: true }));
+    ok(it({ folder: 'x', files: ['CLAUDE.md'], ask: true }).ask === true && !('local' in it({ folder: 'x', files: ['CLAUDE.md'], ask: true })), 'one with a remote: GitHub is asked first');
+  }
   section('§6b — v4.19.0: a Team project from Backup without its GitHub token here');
   {
     seam({ teamSeats: new Map([['harbor/harbor-app', 'missing'], ['atlas/atlas-maps', 'apart']]) });

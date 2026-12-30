@@ -11,9 +11,10 @@ button.lv-goal-t { cursor: pointer; } button.lv-goal-t:hover { text-decoration: 
 button.lv-goal-t:focus-visible, .lv-seg:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .lv-prog { display: flex; gap: 4px; min-width: 0; }
 /* one task: a thin bar in a press a finger can hit */
-.lv-seg { flex: 1 1 0; min-width: 8px; height: var(--hit-min); padding: 0; border: 0; background: none; cursor: pointer; display: grid; align-items: center; }
+.lv-seg { flex: 1 1 0; min-width: 8px; height: var(--hit-min); padding: 0; border: 0; background: none; display: grid; align-items: center; }
+:where(button).lv-seg { cursor: pointer; }
 .lv-seg i { display: block; height: 7px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--surface-inset); }
-.lv-seg:hover i { height: 11px; }
+:where(button).lv-seg:hover i { height: 11px; }
 .lv-seg[data-seg="done"] i { background: var(--st-done); border-color: transparent; }
 .lv-seg[data-seg="need"] i { background: var(--st-need); border-color: transparent; }
 .lv-seg[data-seg="on"] i { background: var(--brain, var(--accent)); border-color: transparent; }

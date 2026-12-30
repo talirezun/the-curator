@@ -99,7 +99,8 @@ async function left() {
   const ov = (await get('/api/setup/connect/overview')).body;
   return { ov, m: L.leftModel(ov, { plan: null, settled: new Set() }) };
 }
-const commitRow = (m) => m.items.find((i) => i.kind === 'commit') || null;
+// v4.26.0: this project has a remote, so it stands among those to ask about first; its card is what Setup draws once the remote answered "only here".
+const commitRow = (m) => m.items.find((i) => i.kind === 'commit') || L.sentEntries(m.toAsk, m.toAsk.map((p) => ({ ...p, verdict: 'only-here' })))[0] || null;
 const kept = async () => ((await get('/api/memory/projects/needs-summary')).body.projects || []).map((e) => e.slug).sort();
 async function onePress() {
   const plan = (await call('POST', '/api/setup/instructions-all/plan', {})).body;
@@ -155,7 +156,7 @@ try {
   ok('F6: ONE commit request names all three', a3.commit && /\.curator-project/.test(a3.commit.prompt) && /CLAUDE\.md/.test(a3.commit.prompt) && a3.commit.count === 1, a3.commit && a3.commit.prompt);
   let { m } = await left();
   let cr = commitRow(m);
-  ok('F1: the row "00t has a note to send" comes from the server’s facts', cr && cr.title === '00t has a note to send', JSON.stringify(cr));
+  ok('F1: the card for 00t comes from the server’s facts', cr && cr.title === 'New agent instructions, only here' && cr.names.join() === '00t', JSON.stringify(cr));
   ok('F1: … its request names the three files', cr && /CLAUDE\.md, AGENTS\.md and \.curator-project/.test(cr.prompt), cr && cr.prompt);
   const page3 = (await get(`/api/setup/projects/${D}/00t`)).body;
   ok('F4: after the press nothing old is left on the page', !(page3.updates || []).some((f) => /old-name/.test(f.kind)) && !(page3.toFix || []).some((f) => /wrong/.test(f.kind)));
@@ -163,7 +164,7 @@ try {
   ok('F6: one request, never a second "project mark isn’t saved" need beside it', need3 && !need3.needs.some((n) => n.kind === 'marker-uncommitted'), JSON.stringify(need3 && need3.needs));
 
   section('§4 delete 00t (the owner’s case)');
-  const del = await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t' });
+  const del = await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t', basis: (await call('GET', `/api/memory/${D}/projects/00t`.replace(/$/, '/delete-preview'))).body.basis });
   eq('deleted', del.status, 200);
   ok('F3: the answer says what is left in its folder', del.body.folderLeft && del.body.folderLeft.marker === true && del.body.folderLeft.files.join() === 'CLAUDE.md,AGENTS.md' && /code\/ott$/.test(del.body.folderLeft.display), JSON.stringify(del.body.folderLeft));
   ({ m } = await left());
@@ -198,7 +199,7 @@ try {
   eq('F2: its folder record came back with it', repoOf('00t'), OTT);
   ({ m } = await left());
   cr = commitRow(m);
-  ok('F1: the files are still not committed: the row is back, from facts', cr && cr.title === '00t has a note to send', JSON.stringify(cr));
+  ok('F1: the files are still not committed: the row is back, from facts', cr && cr.title === 'New agent instructions, only here' && cr.names.join() === '00t', JSON.stringify(cr));
   // "They're committed" before they are: git is asked, the row stays.
   await recheck('00t');
   ok('F1: "Check again" before a commit: the row stays (git says so)', !!commitRow((await left()).m));
@@ -207,7 +208,7 @@ try {
   await recheck('00t');
   {
     const now = (await left()).m; const row = commitRow(now); const line = now.projects.find((l) => l.project === '00t');
-    ok('P6: committed, not pushed: the row stays and says what it waits for', row && row.title === '00t has a note to send' && line.word === 'Not sent yet' && now.count === HM.homeLevels([], now).setupRows, JSON.stringify([row && row.title, line]));
+    ok('P6: committed, not pushed: the card stays, and nothing counts it', row && row.names.join() === '00t' && line.word === 'Ready' && now.count === HM.homeLevels([], now).setupRows, JSON.stringify([row && row.title, line]));
     const need = ((await get('/api/memory/projects/needs-summary')).body.projects || []).find((e) => e.slug === '00t');
     ok('P6: its project file is no second need beside it', need && !need.needs.some((n) => /^marker-un/.test(String(n.kind))), JSON.stringify(need && need.needs));
   }
@@ -217,7 +218,7 @@ try {
   ok('F1: committed and pushed: the row is gone by itself', !commitRow((await left()).m));
 
   section('§6 delete for good, then a new 00t');
-  await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t' });
+  await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t', basis: (await call('GET', `/api/memory/${D}/projects/00t`.replace(/$/, '/delete-preview'))).body.basis });
   const l6 = (await get('/api/trash')).body;
   const id6 = (JSON.stringify(l6).match(/"id":"([^"]*00t[^"]*)"/) || [])[1];
   eq('deleted for good', (await call('DELETE', `/api/trash/projects/${encodeURIComponent(id6)}`, { confirm: '00t' })).status, 200);
@@ -233,7 +234,7 @@ try {
   eq('F2: it never inherits the old folder', repoOf('00t'), null);
   ({ m } = await left());
   ok('F1: no row is inherited by the new name', !commitRow(m) && (m.projects.find((l) => l.project === '00t') || {}).word !== 'Not sent yet', JSON.stringify(m.projects.find((l) => l.project === '00t')));
-  await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t' });
+  await call('DELETE', `/api/memory/${D}/projects/00t`, { confirm: '00t', basis: (await call('GET', `/api/memory/${D}/projects/00t`.replace(/$/, '/delete-preview'))).body.basis });
 
   section('§7 two projects, one folder');
   const SH = gitFolder('shared');
@@ -244,7 +245,7 @@ try {
   const b1 = await call('PUT', `/api/setup/projects/${D}/beta/repo`, { path: SH });
   ok('F7: "alpha already uses this folder" is said BEFORE it is recorded', b1.status === 409 && b1.body.reason === 'folder_in_use' && /alpha already uses this folder/.test(b1.body.words.simple) && repoOf('beta') === null, JSON.stringify(b1.body));
   eq('F7: chosen again, it is recorded', [(await call('PUT', `/api/setup/projects/${D}/beta/repo`, { path: SH, shared: true })).status, repoOf('beta')], [200, SH]);
-  await call('DELETE', `/api/memory/${D}/projects/alpha`, { confirm: 'alpha' });
+  await call('DELETE', `/api/memory/${D}/projects/alpha`, { confirm: 'alpha', basis: (await call('GET', `/api/memory/${D}/projects/alpha`.replace(/$/, '/delete-preview'))).body.basis });
   const pb = (await get(`/api/setup/projects/${D}/beta`)).body;
   const mw = (pb.toFix || []).find((f) => f.kind === 'marker-wrong');
   ok('F7: the marker of a deleted project is said as gone, not "every agent works on alpha"', mw && mw.gone === true && /gone/.test(mw.simpleText) && !/works on projects\/alpha/.test(JSON.stringify(pb)), JSON.stringify(mw));

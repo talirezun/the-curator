@@ -15,12 +15,29 @@
 
 import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../../shared/format.js';
 import { arrivals } from '../../../shared/arrivals.js';
-import { OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, ORCHESTRATOR, HOME_WORDS, UNNAMED_COMPUTER, HOME_U3, WAITING_FOR_GITHUB, brainRow } from '../../../shared/words.js';
+import { asOfWords } from '../../../shared/as-of.js';
+import { OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, ORCHESTRATOR, HOME_WORDS, UNNAMED_COMPUTER, HOME_U3, WAITING_FOR_GITHUB, PHONE_AND_WEB, SAVE_TIME_NOT_KNOWN, brainRow } from '../../../shared/words.js';
 import { monogram } from '../../projects/model.js';
-import { presenceStateOf, taskLineOf, TASK_ID_RE } from '../model.js';
+import { shortAt } from '../../projects/moments.js';
+import { presenceStateOf, taskLineOf, TASK_ID_RE, QUIET_MS } from '../model.js';
+import { plansModel } from './plans.js';
 
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const parseMs = (v) => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
+  if (typeof v === 'string' && v.trim()) {
+    const t = Date.parse(v);
+    return Number.isFinite(t) ? t : NaN;
+  }
+  return NaN;
+};
+
+/** How long without a sign before an in-progress agent is drawn quiet (2 h). */
+export { QUIET_MS };
+/** How long a room-for-heavy-work reading stays fresh (10 min). */
+const ROOM_FRESH_MS = 10 * 60 * 1000;
+const FUTURE_SKEW_MS = 5 * 60 * 1000;
 
 export const PRESENCE_WORDS = Object.freeze({
   head: 'Who is working where',
@@ -32,7 +49,157 @@ export const PRESENCE_WORDS = Object.freeze({
   autoThere: 'Backs up automatically every 15 min while The Curator is open there',
   openAtBackup: 'open at that backup',
   noSaveThere: 'No save from there yet.',
+  noNewsFor: (age) => 'no news for ' + age,
+  quietTitle: (since) => 'The Curator has not heard from it since ' + since + '. It may still be coding.',
+  askedShort: (n) => 'asked ' + fmtCount(n) + '× in 24 h',
+  askedSr: (n) => 'asked ' + fmtCount(n) + (n === 1 ? ' time' : ' times') + ' in 24 hours',
+  newSinceLooked: 'New since you last looked',
+  inTheCloud: 'In the cloud',
+  cloudAsOf: (age) => 'as of its last news, ' + age,
+  leads: 'leads',
+  placeNotKnown: 'place not known',
+  phoneAndWeb: 'phone and web',
+  roomFree: 'free for heavy work',
+  roomBusy: 'busy',
+  roomFull: 'full',
+  roomNotKnown: 'not known now',
+  roomPrefix: 'Room for heavy work: ',
+  workerStarted: (age) => withAge('started', age),
+  workerLastHeard: (age) => withAge('last heard', age),
+  workerBack: (age) => 'back ' + age + ', to check',
+  workerFailed: (age) => withAge('failed', age),
+  workerStopped: (age) => withAge('stopped', age),
+  workerMerged: (id) => (id ? id + ' merged' : 'merged'),
+  workerDone: (id) => (id ? id + ' done' : 'done'),
+  workerCanceled: (id) => (id ? id + ' canceled' : 'canceled'),
+  workerNotKnown: 'not known',
+  cloudMore: (n, names) => '+' + fmtCount(n) + ' more · ' + names,
 });
+
+function quietInfo(sinceMs, refNow, now) {
+  const raw = fmtAge(sinceMs, refNow);
+  const dur = raw && raw !== 'just now' && raw !== 'time not known' && raw !== 'dated ahead' ? raw.replace(/ ago$/, '') : '2 hr';
+  const since = shortAt(sinceMs, now) || dur + ' ago';
+  return {
+    since: new Date(sinceMs).toISOString(),
+    word: PRESENCE_WORDS.noNewsFor(dur),
+    title: PRESENCE_WORDS.quietTitle(since),
+  };
+}
+
+/** This computer: in-progress, neither live nor open, newest sign ≥ 2 h old. */
+function quietHere(h, task, live, open, now) {
+  if (!task || task.state !== 'in-progress' || live || open) return null;
+  const times = [parseMs(h.lastUsedAt), parseMs(h.lastReadAt), parseMs(h.lastSavedAt)].filter(Number.isFinite);
+  if (!times.length) return null;
+  const newest = Math.max(...times);
+  if (newest > now || now - newest < QUIET_MS) return null;
+  return quietInfo(newest, now, now);
+}
+
+/** Another computer or a colleague: in-progress, place itself heard from within 2 h, newest save ≥ 2 h older than that moment. */
+function quietThere(sv, task, placeAt, now) {
+  if (!task || task.state !== 'in-progress' || !sv) return null;
+  const placeMs = parseMs(placeAt);
+  const svMs = parseMs(sv.at);
+  if (!Number.isFinite(placeMs) || !Number.isFinite(svMs)) return null;
+  if (svMs > now || placeMs > now + FUTURE_SKEW_MS) return null;
+  if (now - placeMs >= QUIET_MS) return null;
+  if (placeMs - svMs < QUIET_MS) return null;
+  return quietInfo(svMs, Math.max(now, placeMs), now);
+}
+
+const quietTaskOf = (task, quiet) => (quiet && task ? { ...task, kind: 'off', word: quiet.word } : task);
+
+const CLOUD_WORKERS_CAP = 5;
+const HELPERS_CAP = 2;
+const fmtFigure = (n) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
+
+/** The place says where it is: an agent in the cloud is no "(terminal)". */
+const workerName = (label, id) => str(label).replace(/ \(terminal\)$/, '') || id || 'an agent';
+
+function isOpenWorker(w) {
+  const st = str(w && w.state);
+  return !w.ended && st !== 'finished' && st !== 'failed' && st !== 'stopped' && st !== 'task-merged';
+}
+
+function workerDisplay(w, now) {
+  const startedMs = parseMs(w.started);
+  const heardMs = parseMs(w.heard);
+  const endedMs = parseMs(w.ended && w.ended.at);
+  const atMs = parseMs(w.at);
+  const finite = [startedMs, heardMs, endedMs, atMs].filter(Number.isFinite);
+  const newestMs = finite.length ? Math.max(...finite) : NaN;
+  const st = str(w.state);
+  if (st === 'started' || st === 'works' || st === 'last-heard') {
+    const signTimes = [startedMs, heardMs, atMs].filter(Number.isFinite);
+    const signMs = signTimes.length ? Math.max(...signTimes) : NaN;
+    if (Number.isFinite(signMs) && signMs <= now && now - signMs >= QUIET_MS) {
+      const q = quietInfo(signMs, now, now);
+      return { word: q.word, titleExtra: '', kind: 'off', quiet: q, still: false, newestMs };
+    }
+    const sAge = Number.isFinite(startedMs) ? fmtAge(startedMs, now) || 'earlier' : 'earlier';
+    const word = PRESENCE_WORDS.workerStarted(sAge);
+    const laterCandidates = [heardMs, atMs].filter(Number.isFinite);
+    const laterMs = laterCandidates.length ? Math.max(...laterCandidates) : NaN;
+    const titleExtra = Number.isFinite(laterMs) && (!Number.isFinite(startedMs) || laterMs > startedMs)
+      ? PRESENCE_WORDS.workerLastHeard(fmtAge(laterMs, now) || 'earlier')
+      : '';
+    return { word, titleExtra, kind: 'working', quiet: null, still: false, newestMs };
+  }
+  if (st === 'no-news') {
+    const refMs = Number.isFinite(atMs) ? atMs : (Number.isFinite(heardMs) ? heardMs : startedMs);
+    const q = Number.isFinite(refMs)
+      ? quietInfo(refMs, now, now)
+      : { since: '', word: PRESENCE_WORDS.noNewsFor('2 hr'), title: PRESENCE_WORDS.quietTitle('earlier') };
+    return { word: q.word, titleExtra: '', kind: 'off', quiet: q, still: false, newestMs };
+  }
+  if (st === 'finished') {
+    const eMs = Number.isFinite(endedMs) ? endedMs : (Number.isFinite(atMs) ? atMs : startedMs);
+    return { word: PRESENCE_WORDS.workerBack(Number.isFinite(eMs) ? fmtAge(eMs, now) || 'earlier' : 'earlier'), titleExtra: '', kind: 'waiting', quiet: null, still: false, newestMs };
+  }
+  if (st === 'failed') {
+    const eMs = Number.isFinite(endedMs) ? endedMs : (Number.isFinite(atMs) ? atMs : startedMs);
+    return { word: PRESENCE_WORDS.workerFailed(Number.isFinite(eMs) ? fmtAge(eMs, now) || 'earlier' : 'earlier'), titleExtra: '', kind: 'error', quiet: null, still: false, newestMs };
+  }
+  if (st === 'stopped') {
+    const eMs = Number.isFinite(endedMs) ? endedMs : (Number.isFinite(atMs) ? atMs : startedMs);
+    return { word: PRESENCE_WORDS.workerStopped(Number.isFinite(eMs) ? fmtAge(eMs, now) || 'earlier' : 'earlier'), titleExtra: '', kind: 'off', quiet: null, still: false, newestMs };
+  }
+  if (st === 'task-merged') {
+    const tid = TASK_ID_RE.test(str(w.task)) ? str(w.task) : '';
+    const ts = str(w.taskState).toLowerCase();
+    if (ts === 'canceled') return { word: PRESENCE_WORDS.workerCanceled(tid), titleExtra: '', kind: 'off', quiet: null, still: true, newestMs };
+    if (ts === 'done') return { word: PRESENCE_WORDS.workerDone(tid), titleExtra: '', kind: 'ready', quiet: null, still: true, newestMs };
+    return { word: PRESENCE_WORDS.workerMerged(tid), titleExtra: '', kind: 'ready', quiet: null, still: true, newestMs };
+  }
+  return { word: PRESENCE_WORDS.workerNotKnown, titleExtra: '', kind: 'unknown', quiet: null, still: true, newestMs };
+}
+
+function dialOf(r, now, answerMs = NaN) {
+  let kind = 'unknown';
+  let word = PRESENCE_WORDS.roomNotKnown;
+  const atStr = r ? str(r.at || r.asOf) : '';
+  const atMs = parseMs(atStr);
+  const stale = (Number.isFinite(atMs) && now - atMs > ROOM_FRESH_MS)
+    || (Number.isFinite(answerMs) && now - answerMs > ROOM_FRESH_MS);
+  if (r && r.state === 'fresh' && !stale) {
+    if (r.word === 'Room for more') { kind = 'free'; word = PRESENCE_WORDS.roomFree; }
+    else if (r.word === 'Busy') { kind = 'busy'; word = PRESENCE_WORDS.roomBusy; }
+    else if (r.word === 'Full') { kind = 'full'; word = PRESENCE_WORDS.roomFull; }
+  }
+  const figs = [];
+  const load = r ? num(r.load) : null;
+  const cores = r ? num(r.cores) : null;
+  const memFree = r ? num(r.memFreeGB) : null;
+  if (load !== null && cores !== null && cores > 0) figs.push('load ' + fmtFigure(load) + ' of ' + Math.round(cores) + ' cores');
+  if (memFree !== null) figs.push(fmtFigure(memFree) + ' GB free');
+  const age = atStr ? fmtAge(atStr, now) || '' : '';
+  const parts = [PRESENCE_WORDS.roomPrefix + word];
+  if (figs.length) parts.push(figs.join(' · '));
+  if (age) parts.push(kind === 'unknown' ? 'as of ' + age : age);
+  return { kind, word, title: parts.join(' · '), label: parts.join(', ') };
+}
 
 /** The legend under the picture: each live word once, with what it means. */
 export const PRESENCE_LEGEND = Object.freeze([
@@ -55,6 +222,13 @@ export function whoModel(p, o = {}) {
   if (!p || p.ok !== true) return null;
   // This clock, never the answer's own `now`: the answer is kept (a minute by the server, longer by Home), and its ages would stand still with it.
   const now = num(o.now) !== null ? o.now : Date.now();
+  const lookedMs = str(o.looked) ? parseMs(o.looked) : NaN;
+  const isNewSince = (isoStr) => {
+    if (!Number.isFinite(lookedMs)) return false;
+    const t = parseMs(isoStr);
+    return Number.isFinite(t) && t > lookedMs && t <= now + FUTURE_SKEW_MS;
+  };
+  const markNewTask = (task) => (task && task.movedAt && isNewSince(task.movedAt) ? { ...task, isNew: true } : task);
   const all = (Array.isArray(p.here) ? p.here : []).filter((h) => h && str(h.id) && str(h.label));
   // N-6: the Claude app is shown ONCE. A v4.12-shaped chat-app entry beside a
   // harness row of the same app becomes that row's chat sub-line.
@@ -80,6 +254,10 @@ export function whoModel(p, o = {}) {
     const chatAt = h.chat && str(h.chat.lastUsedAt) ? h.chat.lastUsedAt : (chatOf.has(h.id) ? chatOf.get(h.id) : (chat ? h.lastUsedAt : null));
     const chatAge = str(chatAt) ? fmtAge(chatAt, now) : null;
     const task = chat ? null : taskLineOf(h.task);
+    const live = state === 'in-use-now';
+    const open = state === 'open-now';
+    const quiet = quietHere(h, task, live, open, now);
+    const shownTask = markNewTask(quietTaskOf(task, quiet));
     // v4.19.0 (§10): the NEWER of its last save and its last read of the project here; a missing save is
     // never said. With a task the task line is what it is on (picture 09); a read as old as "used" is "used".
     const saved = Date.parse(h.lastSavedAt || '') || 0;
@@ -87,16 +265,16 @@ export function whoModel(p, o = {}) {
     const proofAge = saved || read ? fmtAge(saved >= read ? h.lastSavedAt : h.lastReadAt, now) : '';
     const save = task || !proofAge || (saved < read && state === 'used' && proofAge === age) ? '' : withAge(saved >= read ? 'last save' : 'last read', proofAge);
     return {
-      id: h.id, label: h.label, chat, state, live: state === 'in-use-now', open: state === 'open-now',
+      id: h.id, label: h.label, chat, state, live, open, quiet,
       // v4.18.0 (contract §6, §7): the agent (`<scope>/<machine>`), the ONE Orchestrator tag, its task.
       // v4.24.0: `on` = the project a press opens.
-      agent: str(h.agent), orch: !chat && h.role === 'orchestrator', task, on: h.project && str(h.project.domain) ? h.project : null,
+      agent: str(h.agent), orch: !chat && h.role === 'orchestrator', task: shownTask, on: h.project && str(h.project.domain) ? h.project : null,
       mono: monogram(h.id, h.label), calls: calls.has(h.id) && calls.get(h.id).some((n) => n > 0) ? calls.get(h.id) : null,
-      line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
+      line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (live ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
       sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
-      used: state === 'used' && age ? withAge(USED, age) : '',
+      used: !quiet && state === 'used' && age ? withAge(USED, age) : '',
       // Open rows by when they opened, the rest by their last call.
-      at: (state === 'open-now' && Date.parse(h.openSince)) || Date.parse(h.lastUsedAt) || 0,
+      at: (open && Date.parse(h.openSince)) || Date.parse(h.lastUsedAt) || 0,
     };
   }).sort((a, b) => ((STATE_RANK[a.state] ?? 5) - (STATE_RANK[b.state] ?? 5)) || (b.at - a.at));
   // v4.21.0 (scale): a row only while it is active (in use now, open now, on a task, or used in the
@@ -139,21 +317,74 @@ export function whoModel(p, o = {}) {
       const label = (sv && sv.label) || (o1 && str(o1.label) ? o1.label : id);
       const tk = mine.find((s) => s.task && typeof s.task === 'object');
       const task = tk ? taskLineOf(tk.task) : null;
+      const quiet = quietThere(sv, task, heard.others[i].changeAt, now);
+      const shownTask = markNewTask(quietTaskOf(task, quiet));
+      const proj = sv ? str(sv.project) : '';
+      const openWord = o1 && (!laneOn || !sv) ? PRESENCE_WORDS.openAtBackup : '';
+      const age = sv ? fmtAge(sv.at, now) || 'earlier' : '';
+      const ageWord = sv && !task && age !== heard.others[i].age ? withAge('last save', age) : '';
+      const rest = [openWord, ageWord || (!task && sv && !proj ? withAge('last save', age) : '')].filter(Boolean).join(' · ');
       return {
         on: tk || sv ? { domain: str((tk || sv).domain), project: str((tk || sv).project) } : null,
-        agent: str((tk || sv || {}).agent), id, orch: mine.some((s) => s.role === 'orchestrator'), task,
+        agent: str((tk || sv || {}).agent), id, orch: mine.some((s) => s.role === 'orchestrator'), task: shownTask, quiet,
         label, mono: monogram(id, label), open: !!o1, at: sv ? sv.at : '',
+        proj, rest,
         // "Open at that backup" belongs to a head that says its backup's time.
-        line: [o1 && (!laneOn || !sv) ? PRESENCE_WORDS.openAtBackup : '', sv ? savedLine(sv, task, heard.others[i].age, now) : ''].filter(Boolean).join(' · '),
+        line: [openWord, sv ? savedLine(sv, task, heard.others[i].age, now) : ''].filter(Boolean).join(' · '),
       };
     });
     return {
-      key: c.key, name: c.name, cloud: c.cloud === true, lane: !c.cloud && (conn.state === 'ok' || conn.state === 'quiet'), asOf: heard.others[i].words,
+      key: c.key, name: c.name, cloud: c.cloud === true, lane: !c.cloud && (conn.state === 'ok' || conn.state === 'quiet'), asOf: heard.others[i].words, asOfUnknown: !heard.others[i].age,
       hint: c.name.startsWith(UNNAMED_COMPUTER) ? sentence(HOME_WORDS.unnamedHint) : '',
       auto: c.autoBackup === true ? PRESENCE_WORDS.autoThere : '',
       saves: rowsThere,
     };
   });
+  // Ideas from the phone: owner-only rows on the cloud box, never counted in saves or whereSentence.
+  const rawIdeas = p.cloud && Array.isArray(p.cloud.ideas)
+    ? p.cloud.ideas.filter((x) => x && str(x.domain) && str(x.project) && str(x.at) && Number.isFinite(Date.parse(x.at)))
+    : [];
+  if (rawIdeas.length) {
+    const newestByApp = new Map();
+    for (const x of rawIdeas) {
+      const id = str(x.harness) || 'app';
+      const cur = newestByApp.get(id);
+      if (!cur || Date.parse(x.at) > Date.parse(cur.at)) newestByApp.set(id, x);
+    }
+    const cloudPc = others.find((c) => c.cloud);
+    const makeIdeaRow = (id, x) => {
+      const label = str(x.label) || id;
+      const proj = str(x.project);
+      const age = fmtAge(x.at, now) || 'earlier';
+      const rest = withAge('left an idea', age);
+      return {
+        idea: true, id, label, mono: monogram(id, label), proj, rest,
+        line: proj + ' · ' + rest,
+        on: { domain: str(x.domain), project: proj },
+        agent: '', orch: false, task: null, open: false, at: x.at,
+      };
+    };
+    if (cloudPc) {
+      const rows = cloudPc.saves.slice();
+      for (const [id, x] of newestByApp) {
+        const idx = rows.findIndex((r) => str(r.id).toLowerCase() === id.toLowerCase());
+        if (idx === -1) rows.push(makeIdeaRow(id, x));
+        else if (Date.parse(x.at) > (Date.parse(rows[idx].at || '') || 0)) rows[idx] = makeIdeaRow(id, x);
+      }
+      cloudPc.saves = rows;
+    } else {
+      const rows = [...newestByApp.entries()].map(([id, x]) => makeIdeaRow(id, x));
+      const newestAt = rows.reduce((best, r) => (Date.parse(r.at) > Date.parse(best) ? r.at : best), rows[0].at);
+      const age = fmtAge(newestAt, now);
+      const knownAge = !!age && age !== 'time not known';
+      others.push({
+        key: 'cloud', name: PHONE_AND_WEB, cloud: true, lane: false,
+        asOf: knownAge ? asOfWords('save', age) : SAVE_TIME_NOT_KNOWN,
+        asOfUnknown: !knownAge,
+        hint: '', auto: '', saves: rows,
+      });
+    }
+  }
   const people = folk.map((x, i) => {
     const h = heard.others[computers.length + i];
     const known = x.confirmation !== 'never';   // Amendment O1: the name, and nothing else
@@ -163,16 +394,249 @@ export function whoModel(p, o = {}) {
       hint: known ? '' : WAITING_FOR_GITHUB,
       saves: !known ? [] : (Array.isArray(x.saves) ? x.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => {
         const task = taskLineOf(s.task);
-        return { agent: '', id: str(s.harnessId), label: s.label, mono: monogram(s.harnessId, s.label), orch: s.role === 'orchestrator', task, at: s.at,
-          domain: str(s.domain), project: str(s.project), on: { domain: str(s.domain), project: str(s.project) },
+        const quiet = quietThere(s, task, h.changeAt, now);
+        const shownTask = markNewTask(quietTaskOf(task, quiet));
+        const proj = str(s.project);
+        const age = fmtAge(s.at, now) || 'earlier';
+        const ageWord = task || age === h.age ? '' : withAge('last save', age);
+        const rest = [str(s.computer), ageWord || (!proj ? withAge('last save', age) : '')].filter(Boolean).join(' · ');
+        return { agent: '', id: str(s.harnessId), label: s.label, mono: monogram(s.harnessId, s.label), orch: s.role === 'orchestrator', task: shownTask, quiet, at: s.at,
+          domain: str(s.domain), project: proj, proj, rest, on: { domain: str(s.domain), project: proj },
           line: [str(s.computer), savedLine(s, task, h.age, now)].filter(Boolean).join(' · ') };
       }),
     };
   });
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
+  // v4.26.0: crew (cloud workers, helpers, computer room dials, plan strip) — shown ONLY when a cloud worker or a plan figure exists.
+  const rawWorkers = p.workers && Array.isArray(p.workers.items)
+    ? p.workers.items.filter((w) => w && typeof w === 'object' && str(w.id))
+    : [];
+  const rawPlans = Array.isArray(p.plans)
+    ? p.plans.filter((x) => x && typeof x === 'object' && str(x.harness)
+      && ((x.five_hour && typeof x.five_hour === 'object') || (x.week && typeof x.week === 'object')))
+    : [];
+  const cloudWorkersRaw = rawWorkers.filter((w) => w.where === 'cloud' || w.place === 'cloud');
+  const findLeadRow = (lead) => {
+    if (!lead || typeof lead !== 'object') return null;
+    const leadScope = str(lead.scope);
+    const leadMachine = str(lead.machine);
+    const leadAgent = leadScope && leadMachine ? leadScope + '/' + leadMachine : '';
+    if (lead.here === true) {
+      return chips.find((c) => leadAgent && c.agent === leadAgent)
+        || chips.find((c) => leadScope && c.id === leadScope)
+        || null;
+    }
+    const pc = others.find((c) => !c.cloud && ((str(lead.computerKey) && c.key === str(lead.computerKey)) || (str(lead.computerName) && c.name === str(lead.computerName)))) || null;
+    if (!pc) return null;
+    return pc.saves.find((s) => leadAgent && s.agent === leadAgent)
+      || pc.saves.find((s) => leadScope && s.id === leadScope)
+      || null;
+  };
+  let crew = null;
+  if (cloudWorkersRaw.length > 0 || rawPlans.length > 0) {
+    // 1. In the cloud box (only when a cloud worker is present).
+    let cloudBox = null;
+    if (cloudWorkersRaw.length > 0) {
+      const built = cloudWorkersRaw.map((w) => {
+        const d = workerDisplay(w, now);
+        const hId = str(w.harness);
+        const label = workerName(w.harnessLabel, hId);
+        const domain = str(w.domain);
+        const project = str(w.project);
+        const taskId = TASK_ID_RE.test(str(w.task)) ? str(w.task) : '';
+        const taskTitle = str(w.taskTitle).slice(0, 120);
+        const isNew = Number.isFinite(d.newestMs) && isNewSince(d.newestMs);
+        return {
+          id: str(w.id),
+          harness: hId,
+          label,
+          mono: monogram(hId, label),
+          domain,
+          project,
+          on: domain && project ? { domain, project } : null,
+          task: taskId ? { id: taskId, title: taskTitle, kind: d.kind, state: d.quiet ? 'no-news' : str(w.state), word: d.word, isNew } : null,
+          word: d.word,
+          titleExtra: d.titleExtra,
+          quiet: d.quiet,
+          still: d.still,
+          open: isOpenWorker(w), failed: str(w.state) === 'failed',
+          newestMs: d.newestMs,
+        };
+      }).sort((a, b) => {
+        if (a.open !== b.open) return a.open ? -1 : 1;
+        if (a.failed !== b.failed) return a.failed ? -1 : 1;   // what failed is not left to the +N line
+        const ta = Number.isFinite(a.newestMs) ? a.newestMs : -Infinity;
+        const tb = Number.isFinite(b.newestMs) ? b.newestMs : -Infinity;
+        return tb - ta;
+      });
+      const shown = built.slice(0, CLOUD_WORKERS_CAP);
+      const extra = built.slice(CLOUD_WORKERS_CAP);
+      const phoneRows = [];
+      for (const c of others) {
+        if (!c.cloud) continue;
+        for (const s of c.saves) {
+          phoneRows.push({
+            id: s.id,
+            label: s.label,
+            mono: s.mono,
+            sub: [PRESENCE_WORDS.phoneAndWeb, s.proj].filter(Boolean).join(' · '),
+            word: s.idea ? s.rest : (s.at ? withAge('last save', fmtAge(s.at, now) || 'earlier') : ''),
+            on: s.on,
+            at: s.at,
+            idea: !!s.idea,
+          });
+        }
+      }
+      const allTimes = built.map((x) => x.newestMs).concat(phoneRows.map((r) => parseMs(r.at))).filter(Number.isFinite);
+      const headAge = allTimes.length ? fmtAge(Math.max(...allTimes), now) || '' : '';
+      cloudBox = {
+        title: PRESENCE_WORDS.inTheCloud,
+        asOf: headAge ? PRESENCE_WORDS.cloudAsOf(headAge) : '',
+        workers: shown,
+        moreCount: extra.length,
+        moreLine: extra.length ? PRESENCE_WORDS.cloudMore(extra.length, extra.map((x) => x.label).join(', ')) : '',
+        phoneRows,
+      };
+    }
+
+    // 2. Helpers attached to their lead's row (on this computer or another).
+    const helperLists = new Map();
+    const pushHelper = (row, item) => {
+      if (!row) return;
+      let list = helperLists.get(row);
+      if (!list) { list = []; helperLists.set(row, list); }
+      list.push(item);
+    };
+    for (const w of rawWorkers) {
+      if (!isOpenWorker(w) || !w.lead || typeof w.lead !== 'object') continue;
+      const hId = str(w.harness);
+      const label = workerName(w.harnessLabel, hId);
+      const taskId = TASK_ID_RE.test(str(w.task)) ? str(w.task) : '';
+      const placeUnknown = w.placeUnknown === true || !str(w.where);
+      const placePhrase = placeUnknown
+        ? PRESENCE_WORDS.placeNotKnown
+        : w.where === 'cloud'
+          ? 'in the cloud'
+          : w.where === 'here'
+            ? 'here'
+            : 'on ' + (str(w.place) || str(w.where));
+      const desc = placeUnknown
+        ? [label, PRESENCE_WORDS.placeNotKnown, taskId].filter(Boolean).join(', ')
+        : [label + ' ' + placePhrase, taskId].filter(Boolean).join(', ');
+      const helper = { mono: monogram(hId, label), label, desc, placeUnknown };
+      pushHelper(findLeadRow(w.lead), helper);
+    }
+    for (const [row, list] of helperLists) {
+      row.helpers = {
+        shown: list.slice(0, HELPERS_CAP),
+        more: Math.max(0, list.length - HELPERS_CAP),
+        label: PRESENCE_WORDS.leads + ' ' + list.map((x) => x.desc).join('; '),
+      };
+    }
+
+    // 3. Open worker on ANOTHER known computer that has no row there yet gets a row in that computer's box.
+    for (const w of rawWorkers) {
+      if (!isOpenWorker(w) || w.where === 'cloud' || w.place === 'cloud' || w.placeUnknown === true || !str(w.where)) continue;
+      let pc = null;
+      if (w.where === 'here') {
+        if (w.lead && w.lead.here === false) {
+          pc = others.find((c) => !c.cloud && ((str(w.lead.computerKey) && c.key === str(w.lead.computerKey)) || (str(w.lead.computerName) && c.name === str(w.lead.computerName)))) || null;
+        }
+      } else {
+        const wLow = str(w.where).toLowerCase();
+        const pLow = str(w.place).toLowerCase();
+        if (wLow === tc.toLowerCase() || (pLow && pLow === tc.toLowerCase())) continue;
+        pc = others.find((c) => !c.cloud && (c.name.toLowerCase() === wLow || (pLow && c.name.toLowerCase() === pLow) || c.key === str(w.where))) || null;
+      }
+      if (!pc) continue;
+      const hId = str(w.harness);
+      const label = workerName(w.harnessLabel, hId);
+      const exists = pc.saves.some((s) => (hId && s.id === hId) || (!hId && s.label === label));
+      if (exists) continue;
+      const d = workerDisplay(w, now);
+      const domain = str(w.domain);
+      const project = str(w.project);
+      const taskId = TASK_ID_RE.test(str(w.task)) ? str(w.task) : '';
+      const taskTitle = str(w.taskTitle).slice(0, 120);
+      const isNew = Number.isFinite(d.newestMs) && isNewSince(d.newestMs);
+      pc.saves.push({
+        on: domain && project ? { domain, project } : null,
+        agent: '',
+        id: hId || str(w.id),
+        orch: false,
+        task: taskId ? { id: taskId, title: taskTitle, kind: d.kind, state: d.quiet ? 'no-news' : str(w.state), word: d.word, isNew } : null,
+        quiet: d.quiet,
+        label,
+        mono: monogram(hId, label),
+        open: false,
+        at: str(w.at || w.heard || w.started),
+        proj: project,
+        rest: taskId ? '' : d.word,
+        line: [project, d.word].filter(Boolean).join(' · '),
+        workerRow: true,
+      });
+    }
+
+    // 4. Room dials for this computer and each other non-cloud computer.
+    const answerMs = parseMs(p.now);
+    const rawRoom = p.room && typeof p.room === 'object' ? p.room : null;
+    const roomHere = dialOf(rawRoom && rawRoom.here, now, answerMs);
+    const otherRooms = rawRoom && Array.isArray(rawRoom.others) ? rawRoom.others : [];
+    for (const c of others) {
+      if (c.cloud) continue;
+      const match = otherRooms.find((r) => r && ((c.key && r.key === c.key) || (c.name && r.name === c.name))) || null;
+      c.room = dialOf(match, now, answerMs);
+    }
+
+    // 5. Plan strip model.
+    const presentApps = chips.map((c) => c.id)
+      .concat(...others.filter((c) => !c.cloud).map((c) => c.saves.map((s) => s.id)))
+      .concat(cloudWorkersRaw.map((w) => str(w.harness)).filter(Boolean));
+    const plans = plansModel(rawPlans, { presentApps, now });
+
+    if (cloudBox || plans) crew = { cloud: cloudBox, roomHere, plans };
+    else {   // every plan figure was too old: as if nothing was reported
+      for (const c of others) { delete c.room; for (const r of c.saves) delete r.helpers; }
+      for (const c of chips) delete c.helpers;
+    }
+  }
+
+  // Failed helpers on this or another computer (not in the cloud): shown at their leader's row
+  // until the leader's next handoff (handedOff) or a day, even when crew is otherwise absent.
+  const failedLists = new Map();
+  for (const w of rawWorkers) {
+    if (str(w.state) !== 'failed' || w.handedOff === true) continue;
+    if (w.where === 'cloud' || w.place === 'cloud') continue;
+    if (!w.lead || typeof w.lead !== 'object') continue;
+    const endedMs = parseMs(w.ended && w.ended.at);
+    if (Number.isFinite(endedMs) && now - endedMs > DAY_MS) continue;
+    const target = findLeadRow(w.lead);
+    if (!target) continue;
+    const d = workerDisplay(w, now);
+    const hId = str(w.harness);
+    const label = workerName(w.harnessLabel, hId);
+    const taskId = TASK_ID_RE.test(str(w.task)) ? str(w.task) : '';
+    let list = failedLists.get(target);
+    if (!list) { list = []; failedLists.set(target, list); }
+    list.push({
+      id: str(w.id),
+      label,
+      kind: d.kind,
+      word: d.word,
+      task: taskId,
+      atMs: Number.isFinite(d.newestMs) ? d.newestMs : -Infinity,
+    });
+  }
+  for (const [row, list] of failedLists) {
+    list.sort((a, b) => b.atMs - a.atMs);
+    row.failedHelpers = list;
+  }
+
   const tasks = chips.concat(...others.concat(people).map((c) => c.saves)).filter((c) => c.task);
   return { thisComputer: tc, chips, folded, moreLine, idleLine, idleCount: later.length, others, people,
-    connection: conn, backupConnected: !!(p.lane && p.lane.backupConnected === true), teamRoutes: teamRoutes(people, p.teams, now),
+    crew,
+    connection: conn, backupConnected: !!(p.lane && p.lane.backupConnected === true), cloudSetUp: !!(p.cloud && p.cloud.setUp === true),
+    teamRoutes: teamRoutes(people, p.teams, now),
     // The legend explains a task line with a REAL one, and "kept in step" only while it is said.
     lane: conn.state === 'ok' || conn.state === 'quiet', hasTasks: tasks.length > 0, legendTask: tasks.length ? tasks[0].task : null,
     events: presenceEvents(p, now),
@@ -319,4 +783,42 @@ export function backupLinkModel(s, now = Date.now()) {
   const a = s.auto && typeof s.auto.enabled === 'boolean' ? s.auto : null;
   // Paused is said where it asks for you (model.js footNote); on needs no word.
   return { where: m ? 'GitHub · ' + m[1] : 'GitHub', when: backupWords(s, now) || '', auto: a && !a.enabled ? 'automatic backup is off on this computer' : '', waits: (num(s.changesCount) || 0) > 0 || !s.lastSync };
+}
+
+/** The lines drawn on "Who is working where", only for places the markup really draws. PURE. */
+export function whoLines(m, o = {}) {
+  if (!m) return [];
+  const hasBackup = typeof o.backup === 'boolean' ? o.backup : m.backupConnected === true;
+  const lines = [];
+  for (const c of m.chips || []) {
+    lines.push({ id: 'a:' + c.id, from: 'a:' + c.id, to: 'cur', tone: 'on' });
+  }
+  if (hasBackup) {
+    lines.push({ id: 'out', from: 'cur', to: 'backup', tone: m.connection && m.connection.state === 'stopped' ? 'need' : 'on' });
+  }
+  const allOthers = Array.isArray(m.others) ? m.others : [];
+  const pcs = allOthers.filter((c) => !c.cloud).slice(0, PRESENCE_CAPS.computers);
+  const clouds = allOthers.filter((c) => c.cloud);
+  if (hasBackup) {
+    for (const c of pcs) {
+      lines.push({ id: 'pc:' + c.key, from: 'backup', to: 'pc:' + c.key, tone: 'on' });
+    }
+    if (m.crew && m.crew.cloud) {
+      lines.push({ id: 'pc:cloud', from: 'backup', to: 'pc:cloud', tone: 'on' });
+    } else {
+      for (const c of clouds) {
+        lines.push({ id: 'pc:' + c.key, from: 'backup', to: 'pc:' + c.key, tone: m.cloudSetUp ? 'on' : 'idle' });
+      }
+    }
+  }
+  for (const t of m.teamRoutes || []) {
+    if (!t.known) continue;
+    const tid = 'team:' + t.key;
+    lines.push({ id: tid, from: 'cur', to: tid, tone: 'on' });
+    for (const p of t.people || []) {
+      const pid = String(p.key || '').startsWith('person:') ? p.key : 'person:' + p.key;
+      lines.push({ id: pid, from: tid, to: pid, tone: 'on' });
+    }
+  }
+  return lines;
 }

@@ -217,7 +217,8 @@ import { saveScopeVerdict, readMarkerLine } from '../brain/setup-check.js';
 import { saveNames, saveNamesFrom } from '../brain/save-names.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
-import { sameSiteOnly } from './setup-connect.js';
+import { gate, sameSiteOnly } from './setup-connect.js';
+import { ownPage, issueTicket, takeTicket, refusal as ticketRefusal } from './press-gate.js';
 import { getDomainsDir, getKeepHandoffs } from '../brain/config.js';
 import { execFile } from 'node:child_process';
 import { HANDOFFS_DIRNAME, parseDayName } from '../brain/handoff-format.js';
@@ -225,6 +226,8 @@ import { keepingFacts } from '../brain/handoff-keeping.js';
 import path from 'path';
 import { existsSync, statSync, readFileSync } from 'node:fs';
 import { cloudSavesDir, getTrashDir } from '../brain/paths.js';
+import { otherComputersFollow } from '../brain/delete-facts.js';
+import { isConfigured } from '../brain/sync.js';
 import { forgetSetupReading } from '../brain/setup-readings.js';
 import {
   readUsageLinesUnion, summariseSessions, MAX_LINE_BYTES, MAX_LINE_BYTES_LABEL,
@@ -702,7 +705,7 @@ async function withScopeFacts(store, rows) {
     try { idx = await store.listWorkingScopes(row.domain, { project: row.project, withSaveTimes: true }); }
     catch { idx = null; }
     const scopes = idx && idx.ok && Array.isArray(idx.scopes) ? idx.scopes : [];
-    const speaker = agentNewestPair(scopes);
+    const speaker = agentNewestPair(workingState.workFirst(scopes));
     const spoken = speaker && typeof speaker.harness === 'string' ? normaliseHarness(speaker.harness) : null;
     out.push({
       ...row,
@@ -2158,6 +2161,31 @@ export function folderLeftOf(folder, domain, project) {
   return { display, exists: true, marker: m.present === true, files };
 }
 
+/** v4.26.0: the `basis` a press must carry (the delete-preview's), or a 400 that says so. */
+function basisOf(req, res) {
+  const basis = req.body && typeof req.body.basis === 'string' ? req.body.basis : '';
+  if (!basis) res.status(400).json({ ok: false, reason: 'preview_required', error: 'Read what would be deleted first (delete-preview), then send its "basis".' });
+  return basis;
+}
+
+// GET /api/memory/:domain/projects/:project/delete-preview (v4.26.0): what the delete card shows. Reads only.
+router.get('/:domain/projects/:project/delete-preview', async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    if (await refuseMirror(res, domain)) return;
+    const store = ws();
+    if (!validProjectName(store, project)) return res.status(400).json({ ok: false, reason: 'invalid_project', error: `"${project}" is not a usable project name.` });
+    const out = await store.previewProjectDelete(domain, project);
+    if (!out || out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
+    const team = typeof store.readTeam === 'function' ? await store.readTeam(domain, project) : null;
+    res.json({ ...out, othersFollow: await otherComputersFollow(), backupOn: isConfigured(), ...(team && team.on ? { team: team.role } : {}) });
+  } catch (err) {
+    console.error('Memory project delete-preview error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 router.delete('/:domain/projects/:project', async (req, res) => {
   try {
     const { domain, project } = req.params;
@@ -2178,6 +2206,8 @@ router.delete('/:domain/projects/:project', async (req, res) => {
         error: `Type the project name to confirm. Expected "${project}".`,
       });
     }
+    const basis = basisOf(req, res);
+    if (!basis) return;
     if (isDomainActive(domain)) {
       const { status, body } = conflictResponse(`delete project "${project}"`);
       return res.status(status).json(body);
@@ -2195,7 +2225,7 @@ router.delete('/:domain/projects/:project', async (req, res) => {
     }
 
     // v4.21.0 (F2): this computer's record of its code folder goes to the Trash with it (the store does it).
-    const out = await store.deleteProject(domain, project, { confirm });
+    const out = await store.deleteProject(domain, project, { confirm, basis });
     if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
     const folder = out && typeof out.folder === 'string' ? out.folder : null;
     // Projects round 3 (audit m4): its last-known setup reading goes with it.
@@ -2204,7 +2234,7 @@ router.delete('/:domain/projects/:project', async (req, res) => {
     try { sharedNeedsSummary().forget(domain, project); } catch { /* the next run */ }
     // v3.73.0: the project was MOVED to the trash; say where, so the view can.
     // v4.21.0 (F3): its code folder here, and what The Curator left in it, so the person knows what to do.
-    res.json({ ok: true, domain, project, deleted: true, trashPath: out && out.trashPath ? out.trashPath : null, folderLeft: folder ? folderLeftOf(folder, domain, project) : null });
+    res.json({ ok: true, domain, project, deleted: true, trashPath: out && out.trashPath ? out.trashPath : null, trash: out && out.trashPath ? { kind: 'projects', id: path.basename(out.trashPath) } : null, folderLeft: folder ? folderLeftOf(folder, domain, project) : null });
   } catch (err) {
     console.error('Memory delete-project error:', err);
     res.status(500).json({ ok: false, error: err.message });
@@ -2270,7 +2300,8 @@ router.get('/:domain/:project/scopes/:scope/delete-preview', async (req, res) =>
     // scopes. The exact name is minted at the moment of the move.
     const { nameOf } = await saveNames();
     const machines = Array.isArray(out.machines) ? out.machines.map((m) => ({ ...m, harnessLabel: m.harness ? nameOf({ harness: m.harness, at: m.writtenAt, machine: m.machine }, m.harnessLabel) : m.harnessLabel })) : out.machines;
-    res.json({ ...out, machines, trashDir: path.join(getTrashDir(), 'scopes') });
+    const next = out.next && out.next.harness ? { ...out.next, harnessLabel: nameOf({ harness: out.next.harness, at: out.next.writtenAt, machine: out.next.machine }, out.next.harnessLabel) } : out.next;
+    res.json({ ...out, machines, next, othersFollow: await otherComputersFollow(), trashDir: path.join(getTrashDir(), 'scopes') });
   } catch (err) {
     console.error('Memory scope delete-preview error:', err);
     res.status(500).json({ ok: false, error: err.message });
@@ -2295,15 +2326,18 @@ router.delete('/:domain/:project/scopes/:scope', async (req, res) => {
         error: `Type the name to confirm. Expected "${scope}".`,
       });
     }
+    const basis = basisOf(req, res);
+    if (!basis) return;
     if (isDomainActive(domain)) {
       const { status, body } = conflictResponse(`delete the handoffs named "${scope}"`);
       return res.status(status).json(body);
     }
-    const out = await store.deleteWorkStream(domain, project, scope, { confirm });
+    const out = await store.deleteWorkStream(domain, project, scope, { confirm, basis });
     if (!out || out.ok === false) return res.status(scopeRefusalStatus(out)).json(scopeRefusalWire(out));
     res.json({
       ok: true, domain, project: out.project, scope: out.scope, deleted: true,
       trashPath: typeof out.trashPath === 'string' ? out.trashPath : null,
+      trash: typeof out.trashPath === 'string' ? { kind: 'scopes', id: path.basename(out.trashPath) } : null,
       machines: Array.isArray(out.machines) ? out.machines : [],
       unlistedMachines: Number.isInteger(out.unlistedMachines) ? out.unlistedMachines : 0,
       restoreTo: out.restoreTo || null,
@@ -2311,6 +2345,26 @@ router.delete('/:domain/:project/scopes/:scope', async (req, res) => {
     });
   } catch (err) {
     console.error('Memory scope delete error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/** v4.26.0: one idea to the Trash. The one place its press goes to; `at` is the idea the person saw. */
+router.delete('/:domain/:project/ideas/:scope', gate, async (req, res) => {
+  try {
+    const { domain, project, scope } = req.params, b = { machine: req.body?.machine, at: req.body?.at, scope }, store = ws();
+    if (!await requireDomain(res, domain) || await refuseMirror(res, domain)) return;
+    if (!validProjectName(store, project) || ![b.scope, b.machine, b.at].every((x) => typeof x === 'string' && x)) return res.status(400).json({ ok: false, reason: 'invalid_body', error: 'Send `machine` and `at` of one idea.' });
+    if (isDomainActive(domain)) { const { status, body } = conflictResponse('delete this idea'); return res.status(status).json(body); }
+    const out = await store.deleteIdea(domain, project, b);
+    if (out.ok) {
+      // It is in the Trash already: a mark that cannot be taken off is no reason to say it is not.
+      await import('../brain/cloud-home.js').then((H) => H.forgetIdea(domain, project, b)).catch((err) => console.error('Memory idea mark error:', err.message));
+      return res.json(out);
+    }
+    res.status({ 'unknown-idea': 404, 'idea-changed': 409, 'has-report': 409 }[out.reason] || scopeRefusalStatus(out)).json(scopeRefusalWire(out));
+  } catch (err) {
+    console.error('Memory idea delete error:', err);
     res.status(500).json({ ok: false, error: err.message });
   }
 });
@@ -2507,7 +2561,8 @@ router.patch('/:domain/:project/reading/budget', async (req, res) => {
 
 // ═════════════════════════════════════════════════════════════════════════
 // GET  /api/memory/:domain/:project/tasks            (v4.18.0, CONTRACT-v4180 §6)
-// POST /api/memory/:domain/:project/orchestration    (Setup flow only)
+// POST /api/memory/:domain/:project/orchestration/ticket   what the press will do, and its ticket (v4.26.0; writes nothing)
+// POST /api/memory/:domain/:project/orchestration    (Setup flow only; the ticket and nothing else)
 //
 // The Tasks tab and Setup's "Orchestrate this project" flow. GET is a read
 // (src/brain/orchestration-view.js builds the exact JSON). POST is THE APP'S
@@ -2569,7 +2624,7 @@ router.post('/:domain/:project/tasks/github', async (req, res) => {
 });
 
 const ORCHESTRATION_STATUS = new Map([
-  ['moved', 409], ['config_unreadable', 409], ['unknown-agent', 400], ['invalid-on', 400], ['invalid-expect', 400],
+  ['moved', 409], ['start-conflict', 409], ['config_unreadable', 409], ['unknown-agent', 400], ['invalid-on', 400], ['invalid-expect', 400],
   ['readonly', 403], ['locked', 409], ['backup_failed', 500], ['io', 500],
 ]);
 
@@ -2601,7 +2656,53 @@ router.post('/:domain/:project/not-used', async (req, res) => {
   }
 });
 
-router.post('/:domain/:project/orchestration', async (req, res) => {
+const ORCHESTRATION_PRESS = 'orchestration';
+const isAgentText = (v) => typeof v === 'string' && v.length <= 300;
+
+// v4.26.0 — THE TICKET. The page sends what it is about to do; the answer says how it is now and how it will be, and the
+// server keeps exactly that. Whether each agent is known, and the Team rules, stay the store's, at the press.
+router.post('/:domain/:project/orchestration/ticket', ownPage, async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    if (await refuseMirror(res, domain)) return;
+    if (!validProjectName(ws(), project)) {
+      return res.status(400).json({ ok: false, reason: 'invalid_project', error: 'That is not a usable project name.' });
+    }
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const extra = Object.keys(body).filter((k) => !['on', 'orchestrator', 'excluded', 'expect'].includes(k));
+    if (extra.length) {
+      return res.status(400).json({ ok: false, reason: 'unexpected_fields', fields: extra.slice(0, 10), error: `This route accepts only on, orchestrator, excluded and expect. It was also sent: ${extra.slice(0, 10).join(', ')}.` });
+    }
+    const bad = (reason, error) => res.status(400).json({ ok: false, reason, error });
+    if (typeof body.on !== 'boolean') return bad('invalid-on', '`on` must be true or false.');
+    if (!Number.isInteger(body.expect) || body.expect < 0) return bad('invalid-expect', '`expect` must be the version you last read (0 when it was never set).');
+    if (body.on && (!isAgentText(body.orchestrator) || (body.excluded !== undefined && !(Array.isArray(body.excluded) && body.excluded.length <= 512 && body.excluded.every(isAgentText))))) {
+      return bad('unknown-agent', 'Who plans, or who is left out, is not an agent of this project.');
+    }
+    const cur = await ws().readOrchestration(domain, project);
+    if (cur.ok === false) return res.status(statusForStoreRefusal(cur)).json({ ok: false, reason: cur.reason, error: 'The project could not be read.' });
+    if (/^(?:meta-unreadable|team-newer)$/.test(cur.error || '')) return res.status(409).json({ ok: false, reason: 'config_unreadable', error: cur.notice });
+    if (cur.error === 'start-conflict') return res.status(409).json({ ok: false, reason: 'start-conflict', error: cur.notice, words: { simple: cur.notice } });
+    if (body.expect !== cur.version) {
+      return res.status(409).json({ ok: false, reason: 'moved', error: 'Orchestration changed since you read it. Nothing was changed; read it again.',
+        current: { version: cur.version, on: cur.on, orchestrator: cur.orchestrator } });
+    }
+    const before = { on: cur.on, orchestrator: cur.orchestrator, excluded: cur.excluded, version: cur.version };
+    // Turned off, the record keeps who planned and who was left out, as the store writes it.
+    const after = body.on ? { on: true, orchestrator: body.orchestrator, excluded: [...new Set(body.excluded || [])] } : { on: false, orchestrator: cur.orchestrator, excluded: cur.excluded };
+    const t = issueTicket({
+      kind: ORCHESTRATION_PRESS, group: `${domain}/${project}`,
+      hold: { domain, project, on: body.on, ...(body.on ? { orchestrator: after.orchestrator, excluded: after.excluded } : {}), expect: body.expect },
+    });
+    res.json({ ok: true, ...t, before, after });
+  } catch (err) {
+    console.error('Memory orchestration ticket error:', (err && err.code) || 'failed');
+    res.status(500).json({ ok: false, reason: 'failed', error: 'That could not be read just now. Nothing was changed.' });
+  }
+});
+
+router.post('/:domain/:project/orchestration', ownPage, async (req, res) => {
   try {
     const { domain, project } = req.params;
     if (!await requireDomain(res, domain)) return;
@@ -2609,17 +2710,21 @@ router.post('/:domain/:project/orchestration', async (req, res) => {
     if (!validProjectName(ws(), project)) {
       return res.status(400).json({ ok: false, reason: 'invalid_project', error: `"${project}" is not a usable project name.` });
     }
-    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-    const extra = Object.keys(body).filter((k) => !['on', 'orchestrator', 'excluded', 'expect'].includes(k));
-    if (extra.length) {
-      return res.status(400).json({ ok: false, reason: 'unexpected_fields', fields: extra.slice(0, 10), error: `This route accepts only on, orchestrator, excluded and expect. It was also sent: ${extra.slice(0, 10).join(', ')}.` });
+    const sent = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (Object.keys(sent).some((k) => k !== 'ticket')) {
+      return res.status(400).json({ ok: false, reason: 'unexpected_fields', error: 'This press takes its ticket, and nothing else.' });
     }
+    const taken = takeTicket(sent.ticket, ORCHESTRATION_PRESS);
+    // A ticket shown for another project is used up as well, and says no more than that.
+    const t = taken.ok && (taken.hold.domain !== domain || taken.hold.project !== project) ? ticketRefusal('ticket_unknown') : taken;
+    if (!t.ok) return res.status(t.status).json({ ok: false, reason: t.reason, error: t.error });
+    const held = t.hold;
     const { newRunId, backupBytes, defaultIO } = await import('../brain/setup-install/common.js');
     const { runDirFor, writeRun } = await import('../brain/setup-install/runs.js');
     const runId = newRunId(new Date());
     let backup = null;
     const out = await ws().setOrchestration(domain, project, {
-      on: body.on, orchestrator: body.orchestrator, excluded: body.excluded, expect: body.expect,
+      on: held.on, orchestrator: held.orchestrator, excluded: held.excluded, expect: held.expect,
       // A copy of the previous project.json into this run's folder, FIRST.
       beforeWrite: ({ file, before }) => {
         if (before) backup = backupBytes(runDirFor(runId), 1, file, before, defaultIO());
@@ -2629,6 +2734,7 @@ router.post('/:domain/:project/orchestration', async (req, res) => {
       const reason = (out && out.reason) || 'io';
       const status = ORCHESTRATION_STATUS.get(reason) ?? statusForStoreRefusal({ reason });
       const refusal = { ok: false, reason, error: (out && out.message) || reason };
+      if (reason === 'start-conflict') refusal.words = { simple: refusal.error };   // the page says exactly this
       if (out && out.current) refusal.current = out.current;
       if (out && out.agent !== undefined) refusal.agent = out.agent;
       return res.status(status).json(refusal);
@@ -2650,7 +2756,7 @@ router.post('/:domain/:project/orchestration', async (req, res) => {
     } catch { recorded = false; }
     res.json({ ok: true, version: out.version, runId, ...(recorded ? {} : { recorded: false }) });
   } catch (err) {
-    console.error('Memory orchestration error:', err);
+    console.error('Memory orchestration error:', (err && err.code) || 'failed');
     res.status(500).json({ ok: false, error: err.message });
   }
 });
@@ -4807,6 +4913,21 @@ function withHarnessLabels(body, { nameOf }) {
   return out;
 }
 
+/**
+ * The ideas from the phone of one project, each with its app's name and when its words were copied on this computer (null: not yet).
+ * `unseen`: the page may say that no agent has seen it. Only an idea with a place of its own (isIdeaScope): that name is given
+ * when this version or a later one brings it home. One that came home before was handed to agents as a handoff.
+ */
+async function projectIdeas(store, domain, project) {
+  const list = await store.listIdeas(domain, project).catch(() => []);
+  if (!list.length) return [];
+  const [H, { nameOf }] = await Promise.all([import('../brain/cloud-home.js'), saveNames()]);
+  const seen = await H.ideasSeen();
+  const { otherComputersFollow } = await import('../brain/delete-facts.js');
+  const othersFollow = await otherComputersFollow();   // the delete card says it, as it does everywhere
+  return list.map((x) => ({ ...x, othersFollow, key: H.ideaKey(domain, project, x), app: nameOf(x, x.harness), unseen: !!store.isIdeaScope?.(x.scope), copied: seen[H.ideaKey(domain, project, x)]?.copied || null }));
+}
+
 async function handleDetail(req, res, domain, project, deprecated) {
   try {
     if (!await requireDomain(res, domain)) return;
@@ -4965,7 +5086,7 @@ async function handleDetail(req, res, domain, project, deprecated) {
 
     let open;
     if (wantOpen) {
-      const pick = Array.isArray(state.scopes) ? tableFirstPair(state.scopes) : null;
+      const pick = Array.isArray(state.scopes) ? tableFirstPair(workingState.workFirst(state.scopes)) : null;
       open = null;
       if (pick && pick.scope) {
         const inner = { scope: pick.scope };
@@ -4984,6 +5105,8 @@ async function handleDetail(req, res, domain, project, deprecated) {
     // Loaded only where a plan of Claude or ChatGPT can be. A file of the app that cannot be loaded is an error, not "no plan".
     const mayHavePlan = !readonly && project === domain && (state?.plan_from_cloud?.text || existsSync(cloudSavesDir(getDomainsDir())));
     const cloudPlan = mayHavePlan ? await (await import('../brain/cloud-home.js')).planHere(domain, state, schema).catch(() => null) : null;
+    // v4.26.0: what the phone left here as an idea. No agent's reply has it; only this page shows it.
+    const ideas = readonly || typeof store.listIdeas !== 'function' ? [] : await projectIdeas(store, domain, project);
     res.json({
       ...withCounts,
       domain,
@@ -4994,6 +5117,7 @@ async function handleDetail(req, res, domain, project, deprecated) {
       foundations,
       stateBudgetBytes,
       ...(cloudPlan ? { cloudPlan } : {}),
+      ...(ideas.length ? { ideas } : {}),
       ...(deprecated ? deprecationNote(domain, project) : {}),
     });
   } catch (err) {
@@ -5100,6 +5224,7 @@ async function saveBrief(store, domain, project, text) {
  */
 function statusForStoreRefusal(out) {
   const reason = out && typeof out.reason === 'string' ? out.reason : '';
+  if (reason === 'changed') return 409;   // v4.26.0: not what the person was shown any more
   if (reason === 'unknown-project' || reason === 'unknown-state-project'
     || reason === 'project_not_found') return 404;
   // TIER 0. A named document that is not there is the same answer as a named
@@ -5155,7 +5280,7 @@ function statusForStoreRefusal(out) {
   // A write lock held by somebody else, and the same status this router's own
   // in-flight guard uses for the same situation.
   if (reason === 'locked') return 409;
-  if (reason === 'io') return 500;
+  if (reason === 'io' || reason === 'left-behind') return 500;
   return 400;
 }
 

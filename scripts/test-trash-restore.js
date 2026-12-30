@@ -360,6 +360,50 @@ try {
     ok('...and it is no longer listed', !(await T.listTrash()).entries.some((x) => x.id === e.id));
   }
 
+  // ── Conversations in Trash (v4.26.0) ───────────────────────────────────
+  {
+    eq('TRASH_KINDS has all four kinds', T.TRASH_KINDS.join(','), 'domains,projects,scopes,conversations');
+    const cid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const cfile = join(DOMAINS, 'alpha', 'conversations', cid + '.json');
+    const cRaw = JSON.stringify({ id: cid, domain: 'alpha', title: 'How do retries fail in practice?', messages: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }] }, null, 2);
+    writeFileSync(cfile, cRaw);
+    const delC = await files.deleteConversation('alpha', cid);
+    ok('deleteConversation moves file into trash folder', delC.deleted === true && !existsSync(cfile) && existsSync(join(delC.trashPath, cid + '.json')));
+    const eC = await find((x) => x.kind === 'conversations' && x.conversation === cid);
+    ok('conversation listing: title, messages, restoreTo, confirmWord "delete"',
+      eC && eC.noun === 'conversation' && eC.name === 'How do retries fail in practice?' && eC.contains.messages === 2
+      && eC.restoreTo === 'domains/alpha/conversations/' && eC.confirmWord === 'delete' && eC.status === 'ready', JSON.stringify(eC));
+    const badAs = await T.restoreFromTrash('conversations', eC.id, { as: 'other-name' });
+    eq('conversation: restore under another name is refused', badAs.reason, 'invalid-name');
+    const backC = await T.restoreFromTrash('conversations', eC.id);
+    ok('conversation: restore returns kind, id, name, domain, conversation', backC.ok === true && backC.kind === 'conversations'
+      && backC.name === 'How do retries fail in practice?' && backC.domain === 'alpha' && backC.conversation === cid, JSON.stringify(backC));
+    eq('conversation: restored file is byte-identical', readFileSync(cfile, 'utf8'), cRaw);
+    ok('conversation: emptied trash folder and record are gone', !existsSync(delC.trashPath) && !existsSync(delC.trashPath + '.origin.json'));
+
+    // Domain gone -> no-parent ("…then this conversation"); delete forever needs "delete".
+    makeDomain('convgone');
+    const gfile = join(DOMAINS, 'convgone', 'conversations', cid + '.json');
+    writeFileSync(gfile, JSON.stringify({ id: cid, domain: 'convgone', title: 'Gone domain chat', messages: [] }));
+    await files.deleteConversation('convgone', cid);
+    await files.deleteDomain('convgone', { confirm: 'convgone' });
+    const eG = await find((x) => x.kind === 'conversations' && x.domain === 'convgone');
+    ok('conversation whose domain is gone: no-parent saying "then this conversation"',
+      eG && eG.status === 'no-parent' && /then this conversation/.test(eG.message), JSON.stringify(eG));
+    const badWord = await T.emptyTrashItem('conversations', eG.id, { confirm: 'Gone domain chat' });
+    eq('conversation delete-forever refuses title, asks for "delete"', [badWord.reason, badWord.expected].join(':'), 'confirm-required:delete');
+    ok('conversation delete-forever accepts "delete"', (await T.emptyTrashItem('conversations', eG.id, { confirm: 'delete' })).ok === true);
+    const eDomG = await find((x) => x.kind === 'domains' && x.name === 'convgone');
+    await T.emptyTrashItem('domains', eDomG.id, { confirm: 'convgone' });
+
+    // Non-UUID id in conversations/ is unknown-origin.
+    const badId = 'alpha--not-a-uuid--2026-09-24T10-00-00Z';
+    mkdirSync(join(TR('conversations'), badId), { recursive: true });
+    const eBad = await find((x) => x.id === badId);
+    eq('conversation with non-UUID id is unknown-origin', eBad && eBad.status, 'unknown-origin');
+    await T.emptyTrashItem('conversations', badId, { confirm: 'delete' });
+  }
+
   // ═══════════════════════════════════════════════════════════════════════
   section('§L — legacy entries (no origin record), parsed from the name');
   // ═══════════════════════════════════════════════════════════════════════
@@ -561,6 +605,21 @@ try {
     eq('restore outcome, from the server’s answer', V.trashRestoreOutcomeText({ kind: 'scopes', name: 'main-restored', restoredTo: 'domains/alpha/state/main-restored/', renamed: true, syncConfigured: true }),
       'Restored the handoffs “main-restored”. Its old name was taken, so it came back under this new one. It is back in Projects. Your next backup carries it to GitHub.');
     eq('delete-forever outcome', V.trashDeleteOutcomeText({ name: 'proj', files: 3, bytes: 2048 }), 'Deleted “proj” forever — 3 files, 2 KB.');
+    const convEntry = {
+      kind: 'conversations', id: 'alpha--11111111-1111-4111-8111-111111111111--2026-09-25T16-00-00Z',
+      name: 'How do retries fail?', domain: 'alpha', conversation: '11111111-1111-4111-8111-111111111111',
+      confirmWord: 'delete', deletedAt: '2026-09-25T16:00:00.000Z', restoreTo: 'domains/alpha/conversations/',
+      status: 'ready', bytes: 1024, files: 1, contains: { messages: 4 },
+    };
+    const convHtml = V.trashRowHtml(convEntry, { nowMs: now, trashIconHtml: '<svg class="ic"></svg>' });
+    ok('conversation row: Conversation in <domain>, 4 messages, confirmWord "delete"',
+      convHtml.includes('Conversation in alpha · deleted 2 hr ago · 4 messages · 1 KB in 1 file')
+      && V.trashConfirmWord(convEntry) === 'delete'
+      && V.trashDeleteConfirmMatches({ mode: 'delete', confirmText: 'delete' }, convEntry)
+      && !V.trashDeleteConfirmMatches({ mode: 'delete', confirmText: 'How do retries fail?' }, convEntry), convHtml);
+    eq('conversation restore outcome says Ask',
+      V.trashRestoreOutcomeText({ kind: 'conversations', name: 'How do retries fail?', domain: 'alpha' }),
+      'Restored conversation “How do retries fail?”. It is back in Ask.');
     ok('an outcome sits above the list with a dismiss', V.trashSectionHtml({ data, outcome: { text: 'Restored X.' } }, { nowMs: now }).startsWith('<div class="trash-outcome" role="status">Restored X.'));
   }
 

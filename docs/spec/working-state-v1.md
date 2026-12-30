@@ -77,6 +77,7 @@ domains/<domain>/state/                     ← the DOMAIN'S OWN project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  <scope>/<machine>/workers.json            ← optional, §7g (since v4.26.0)
   handoffs/<day>_<agent>_<machine>.md       ← optional, §6c
   team-answers.<machine>.jsonl              ← Team projects only, §7e
   <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
@@ -89,6 +90,7 @@ domains/<domain>/state/<project>/           ← a NAMED project
   <scope>/<machine>/current.md
   <scope>/<machine>/journal.jsonl
   <scope>/<machine>/previous.md             ← optional, §6b
+  <scope>/<machine>/workers.json            ← optional, §7g (since v4.26.0)
   handoffs/<day>_<agent>_<machine>.md       ← optional, §6c
   team-answers.<machine>.jsonl              ← Team projects only, §7e
   <scope>/<machine>/task-T-009.md           ← Team projects only, §7e
@@ -533,7 +535,8 @@ project's knowledge lives, and how much an agent reads at the start, are the own
 neither a handoff save nor the CLI's save touches this file.
 
 **A writer must merge, not replace.** Read the file, change the one field, write it back — a field a
-later version adds must survive a write by an earlier one. A file left holding nothing but
+later version adds must survive a write by an earlier one. A file that cannot be read and holds a `team` or a
+`started` record, that is not saved as UTF-8, or that does not open just now, is not replaced: the write is refused. A file left holding nothing but
 `version` should be removed rather than kept as a stub.
 
 ---
@@ -560,8 +563,41 @@ a role is never guessed. A `SPEC.md` alone never turns it on: until `project.jso
 computer (it travels by Backup) that computer reads **off**. When the Spec names another orchestrator
 than the record, `project.json` wins and the disagreement is a warning.
 
+**`project.json` may also hold `started` (v4.26.0)**, beside `orchestration`: the record that a person
+pressed "Yes, start" on a list an agent proposed. Written ONLY by the app, on that press and on its
+Undo; no MCP tool and no CLI command writes it. It travels by Backup, never by the fast lane.
+
+```json
+"started": {
+  "v": 1, "version": 1, "state": "on",
+  "hash": "<sha256 of the list>", "by": "macbook-pro-862f5b", "at": "2026-12-28T20:00:00.000Z",
+  "run": "a1b2c3d4e5f6", "list": { "brain": "yoga-studio", "project": "yoga-booking", "plans": "claude-code" }
+}
+```
+
+(`list` is shortened here; it holds the whole list.) `hash` is the sha256, in hex, of the list as JSON
+without spaces, its keys sorted at every level, in UTF-8. `state` is `on`, `off` (after Undo; without
+`list`) or `conflict` (`{ v, version, state, of: [ { hash, by, at, state } ] }`, at most 4 entries; made
+only by a merge). **In force** means `on`, a list this version reads, the hash of exactly that list, and a
+`by` that is a computer's folder name. Anything else is not in force, and nothing is guessed from it.
+
+- While it is in force, each agent harness the list names counts as an agent of the project before its
+  first save, as `<harness>/<by>` and as nothing else: not a bare name, not another computer, not a
+  place in the cloud. In a Team project (§7e) it names nobody.
+- **Merging two computers' records** does not ask which side is one's own. A missing key never deletes a
+  record; a record that cannot be read loses to one that can; a later format (`v`) is kept whole; the
+  higher `version` wins. Two different records of the same version become a `conflict` of that version,
+  except two `off`, of which the later stays. When one side's record is taken and both sides changed
+  `orchestration`, its higher `version` stays, on a tie the one beside the record.
+- With a `conflict`, orchestration reads **off** until a record with a higher version arrives (Undo on one
+  of the two computers).
+- Versions 4.24 and 4.25 keep the key and do not know this rule: merging two different records, they keep
+  the other side's.
+
 **`SPEC.md`** lives in the orchestrator's own `<scope>/<machine>/` folder, beside its `current.md`,
-and has ONE writer: the orchestrator, through `save_spec`. At most 64 KiB and 200 task lines.
+and has ONE writer: the orchestrator, through `save_spec`. At most 64 KiB and 200 task lines,
+measured without the `merged` line below; with it a file is at most 64 KiB + 4,096 bytes, which every
+reader since v4.18.0 takes whole.
 
 ```markdown
 ---
@@ -585,7 +621,9 @@ saved: 2026-12-14T09:40:00Z
 …
 ```
 
-The front matter is written by the server (`version`, `saved`, `orchestrator`, `agents`); a
+The front matter is written by the server (`version`, `saved`, `orchestrator`, `agents`, and since
+v4.26.0 optionally `merged: T-001=<ISO 8601 UTC>, T-002=…`, when each merged task was merged; the
+oldest times are left out when they do not fit, and an older writer drops the line); a
 higher `curator-spec` reads as written by a newer version and is never written over. A task line is
 `^- \[( |x)\] (T-\d{3,}) (.+?)(?: \| (.*))?$` with ` | `-separated `key: value` pairs; known keys
 `status` (`todo`, `in-progress`, `in-review`, `merged`, `blocked`, `canceled`), `by` and `review`
@@ -792,6 +830,97 @@ chose to delete what they sent, or the owner stopped the project, the branch hol
 `member.json`, `me.json` and (the owner) `team.json`; "delete" also starts the branch again from an empty
 history. A removed person is read only at the commit of each of their branches named in the owner's
 `removed[].until`; nothing newer from them is used.
+
+## 7g. `workers.json` — open workers and plan figures (v4.26.0)
+
+Optional, per `(project, scope, machine)`:
+
+```
+domains/<domain>/state/[<project>/]<scope>/<machine>/workers.json
+```
+
+It sits beside `current.md` and is written only when `current.md` already exists. One writer per file:
+this computer's own `<scope>/<machine>`, serialised across processes on the same computer with a lock
+file under the user-data folder (never inside `domains/`) and replaced atomically.
+
+```json
+{
+  "v": 1,
+  "saved": "2026-12-29T10:00:00.000Z",
+  "workers": [
+    {
+      "id": "w-1",
+      "harness": "antigravity",
+      "model": "gemini-4-neon-medium",
+      "where": "here",
+      "task": "T-004",
+      "started": "2026-12-29T09:25:00.000Z",
+      "heard": "2026-12-29T09:50:00.000Z"
+    }
+  ],
+  "plans": [
+    {
+      "harness": "claude-code",
+      "plan": "Max",
+      "five_hour_left": 72,
+      "week_left": 64,
+      "read_at": "2026-12-29T10:00:00.000Z"
+    }
+  ],
+  "room": { "cores": 10, "memGB": 32, "load": 2.4, "memFreeGB": 12.5, "platform": "darwin", "loadSource": "loadavg", "at": "2026-12-29T10:00:00.000Z" }
+}
+```
+
+### Fields
+
+- **Root:** `v` (integer `1`; a higher `v` reads as written by a newer Curator and is never overwritten),
+  `saved` (ISO 8601 UTC timestamp), `workers` (array), `plans` (array), and optional `room` (object).
+  A damaged or oversize file is copied once to `workers.json.unreadable` before a fresh file is written.
+- **`workers[]`** (incoming `state` is `started`, `working`, `finished`, `failed` or `stopped`):
+  - `id`: required, `^[a-z0-9][a-z0-9._-]{0,39}$` (lowercased, 1 to 40 characters).
+  - `harness`: optional, normalised known harness id or cleaned label (at most 40 characters).
+  - `model`: optional, a **model id of 1 to 64 characters** using only `A-Z a-z 0-9 . _ : / @ - [ ]`,
+    starting with a letter or digit (`^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,63}$`), else dropped.
+  - `where`: optional, `"here"`, `"cloud"`, or a cleaned computer name (at most 40 characters).
+  - `task`: optional, a task id matching `T-001` (`^T-\d{3,}$`).
+  - `link`: optional, closed allow-list only (`https://claude.ai/code/session_<alphanumeric>`, query and
+    fragment stripped, no userinfo, no port, no backslash), else dropped.
+  - `started`, `heard`: ISO 8601 timestamps (`heard` is never before `started`; incoming `at` is accepted
+    only within 7 days past and 5 minutes future, else replaced with the call time). A `working` update
+    within 5 minutes of `heard` with no field changes writes nothing.
+  - `ended`: optional `{ "at": <ISO 8601>, "how": "finished" | "failed" | "stopped" }`. Reporting
+    `started` for an ended `id` begins a new line. `ended.reported` (ISO 8601, optional) is the time of
+    the call that told the end, written only when that is more than 60 seconds after `at`.
+- **`plans[]`** (keyed by `(harness, plan)`):
+  - `harness`: required known harness id.
+  - `plan`: optional label (at most 40 characters).
+  - `five_hour_left`, `week_left`: optional integers `0` to `100` (at least one is required).
+  - `five_hour_reset`, `week_reset`: optional ISO 8601 timestamps in the future, at most 6 hours
+    (`five_hour_reset`) or 8 days (`week_reset`) after `read_at`.
+  - `read_at`: ISO 8601 timestamp (defaults to call time; at most 7 days past, never in the future).
+- **`room`** (optional, sampled by the writer on this computer): `cores` (integer 1–4096), `memGB`
+  (positive number), `at` (ISO 8601), plus optional `load`, `memFreeGB`, `platform` (`darwin`, `win32`,
+  `linux`) and `loadSource` (`loadavg`, `cpus`).
+
+### Limits and when lines vanish
+
+- **Caps:** at most **32 KiB** per file, **40** workers and **6** plans in the file, and **20** workers
+  and **6** plans per `save_working_state` call. Over the worker cap or 32 KiB, ended workers are
+  dropped first (oldest end first), then the oldest open workers without news; over the plan cap,
+  oldest `read_at` first.
+- **When lines vanish:**
+  - Ended workers vanish after **24 hours** (from `ended.at`).
+  - Open workers without news vanish from Home after **24 hours**, and from the file and the leading
+    agent's next session (`get_project_context` `workers`) after **7 days**.
+  - Plan figures: `five_hour_left` vanishes after **5 hours** (grey after 1 hour, cleared once
+    `five_hour_reset` passes); `week_left` vanishes after **7 days** (grey after 1 hour, cleared once
+    `week_reset` passes).
+  - `room` is fresh for **10 minutes**, aged (grey) up to **2 hours**, and stale after **2 hours**.
+
+Every field is re-validated on read. `workers.json` travels in the owner's Backup and fast lane (folder
+and lane copies are compared by `saved`), never in a Team branch, never in the phone copy, and never to
+another agent or a worker. A leading agent's own `get_project_context` receives at most **10** open
+workers from its own scope across computers, with no `link` and no `plans`.
 
 ## 8. `foundations/` — canonical documents (tier 0)
 
@@ -1011,6 +1140,7 @@ on every page load.
 | One standing brief | 32,768 (32 KB) | `MAX_BRIEF_BYTES` | Truncated, and the truncation is noted |
 | Items in one list | 40 | `MAX_ITEMS_PER_LIST` | Trailing items dropped, the count recorded |
 | One list item | 600 | `MAX_ITEM_CHARS` | Truncated **by code point** (§10) |
+| One observation recheck command | 600 | `MAX_RECHECK_CHARS` | Left out whole, never cut, and noted |
 | The headline | 200 | `MAX_HEADLINE_CHARS` | as above |
 | One prose field | 8,000 | `MAX_PROSE_CHARS` | as above |
 | A harness or model label | 80 | `MAX_META_CHARS` | as above |
@@ -1190,8 +1320,10 @@ same family and because a reader may encounter the file: The Curator's MCP bridg
 {"ts":"2026-09-19T10:57:06.400Z","ev":"session","sid":"9f2c1a4b7e30","client":"claude-code"}
 ```
 
-- **Tool line:** `ts`, `tool`, `domain`, `ok`, `refused`, `ms`, `sid` always; `project` and `via`
-  optional. **Nothing else, ever** — no arguments, no results, no paths, no error text.
+- **Tool line:** `ts`, `tool`, `domain`, `ok`, `refused`, `ms`, `sid` always; `project`, `via` and
+  `small` optional. `small: true` (v4.26.0) stands only on a successful `save_working_state` call
+  that reported workers or plans and wrote **no handoff**: a reader that counts saves leaves such a
+  line out. **Nothing else, ever** — no arguments, no results, no paths, no error text.
 - **Session line:** written once per bridge process, `ev: "session"`, carrying the `sid` and the
   client label so the label does not ride on every line. It is written **when the client identifies
   itself**, rather than before the first tool call, so a bridge that is opened and never asked for

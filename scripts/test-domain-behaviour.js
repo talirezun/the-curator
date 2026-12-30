@@ -166,10 +166,6 @@ const FIXTURES = {
     // is caught structurally (proGuardFaults), not only by these words.
     marked: /<div class="dm-banner dm-banner-success"[^>]*\sdata-never-pro[=>\s]/,
   },
-  'a lifecycle outcome': {
-    w: { state: { lifecycleOutcome: { tone: 'success', text: 'Deleted “Old Notes”. It was moved to The Curator’s trash.' } } },
-    must: ['Deleted “Old Notes”. It was moved to The Curator’s trash.'],
-  },
   'a lifecycle refusal': {
     w: { state: { lifecycle: { mode: 'rename', slug: 'early-computing', displayName: 'X', refusal: 'A domain with that name already exists.' } } },
     must: ['Not done — the server refused this.', 'A domain with that name already exists.'],

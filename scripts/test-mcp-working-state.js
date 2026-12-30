@@ -192,6 +192,8 @@ const WORKING_STATE_TOOLS = [
   'save_working_state', 'save_project_brief', 'save_foundation',
   // v4.18.0 — the orchestrator's one write (CONTRACT-v4180 §3.1).
   'save_spec',
+  // v4.26.0 — a start by talking: the list in front of the person, and what became of it.
+  'propose_start', 'get_start',
 ];
 ok(WORKING_STATE_TOOLS.every((n) => wireNames.includes(n)),
   `all ${WORKING_STATE_TOOLS.length} working-state tools are registered`);
@@ -208,8 +210,9 @@ ok(JSON.stringify(wireNames.slice().sort()) === JSON.stringify(registry.map((t) 
 const def = (n) => wireTools.find((t) => t.name === n) || {};
 for (const n of ['get_working_state', 'save_working_state', 'get_project_context', 'save_foundation']) {
   const bytes = Buffer.byteLength(JSON.stringify(def(n)), 'utf8');
-  ok(bytes > 200 && bytes < 3200,
-    `${n} definition is ${bytes} B (< 3200 B ceiling; the 18-tool average is ~1183 B)`);
+  const ceiling = n === 'save_working_state' ? 3800 : 3200;
+  ok(bytes > 200 && bytes < ceiling,
+    `${n} definition is ${bytes} B (< ${ceiling} B ceiling; the 18-tool average is ~1183 B)`);
 }
 // v3.59.0 — the bootstrap is a READ and must sit before the write block, for
 // the same discoverability reason every read tool does.

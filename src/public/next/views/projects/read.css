@@ -1,12 +1,14 @@
 /* views/projects/read.css — what an agent knows when it starts: the tiles, and the panels behind them. Layout only; kit tokens. */
 .rd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: var(--space-6); }
 .rd-tile { display: grid; align-content: start; justify-items: start; gap: var(--space-3); min-height: 96px; min-width: 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: var(--surface-raised); color: var(--text); text-align: left; font: inherit; cursor: pointer; transition: border-color var(--t-state), background var(--t-state); }
+  background: var(--surface-raised); color: var(--text); text-align: left; font: inherit; transition: border-color var(--t-state), background var(--t-state); }
+/* The pointer and the hover belong to the tile that is a button; the same tile is only a picture on a start list's page. */
+:where(button).rd-tile { cursor: pointer; }
 .rd-tile svg { color: var(--brain-agents); }
 .rd-tile strong { font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); }
 .rd-tile span { color: var(--text-3); font: var(--type-body-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .rd-tile.is-whole span { display: block; -webkit-line-clamp: unset; overflow: visible; }
-.rd-tile:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+:where(button).rd-tile:hover { border-color: var(--border-strong); background: var(--surface-hover); }
 .rd-tile[aria-expanded="true"] { border-color: var(--brain-agents); }
 .rd-tile:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
 .rd-tile.is-add { border-style: dashed; border-color: var(--border-strong); background: none; }

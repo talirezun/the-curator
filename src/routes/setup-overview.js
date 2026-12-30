@@ -57,6 +57,7 @@ import { notUsedIn } from '../brain/not-used.js';
 import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow, testAppsDirs } from './setup-connect.js';
 import { placesHere } from '../brain/harness-detect.js';
+import { checkSentProjects } from '../brain/remote-instructions.js';
 
 /** This computer's platform (the seam `platform` in tests). */
 const platformNow = () => dep('platform') || process.platform;
@@ -188,7 +189,7 @@ export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamTo
   item.knowledgeOnly = knowledgeOnly === true;
   // v4.21.0 (F1): the Curator files Setup changed in its folder that git says are not committed, or not pushed (setup-commit.js).
   const c = entry && entry.commit;
-  if (c && Array.isArray(c.files) && c.files.length && item.folderSet !== false) item.commit = { folder: typeof c.folder === 'string' ? c.folder : '', files: c.files.filter((f) => typeof f === 'string'), ...(Array.isArray(c.push) && c.push.length ? { push: c.push.filter((f) => typeof f === 'string') } : {}) };
+  if (c && Array.isArray(c.files) && c.files.length && item.folderSet !== false) item.commit = { folder: typeof c.folder === 'string' ? c.folder : '', files: c.files.filter((f) => typeof f === 'string'), ...(Array.isArray(c.push) && c.push.length ? { push: c.push.filter((f) => typeof f === 'string') } : {}), ...(c.local === true ? { local: true } : {}), ...(c.ask === true ? { ask: true } : {}) };
   return item;
 }
 
@@ -1052,7 +1053,9 @@ export function teamsOf(rows) {
  * (off) or "Claude Code plans · 3 agents build" (on).
  */
 export async function orchestrateItems(all = null) {
-  const rows = (all || await orchestrationRows()).filter((r) => r.on || r.eligible);
+  // v4.26.0: started on two computers with two lists. Nothing is in force there, so he has to find it here, whoever saved so far.
+  const clash = (r) => !r.on && !!r.orch && r.orch.error === 'start-conflict';
+  const rows = (all || await orchestrationRows()).filter((r) => r.on || r.eligible || clash(r));
   if (!rows.length) return [];
   let view;
   try { view = await import('../brain/orchestration-view.js'); } catch { return []; }
@@ -1065,12 +1068,14 @@ export async function orchestrateItems(all = null) {
     // v4.24.0: one row per real agent and computer; a project whose many save names are one agent has nothing to orchestrate.
     const away = (await notUsedIn(r.domain, r.project)).hidden;
     const rows = agentRows(r.agents.map((a) => ({ ...a, ...(names.get(a.agent) || {}) })), r.on ? r.orch : null).filter((a) => !isNotUsed(away, a));
-    if (!r.on && !canOrchestrate(rows)) continue;
+    if (!r.on && !clash(r) && !canOrchestrate(rows)) continue;
     const workers = rows.filter((a) => a.role === 'worker').length;
     if (r.on) {
       let lead = 'The orchestrator';
       { const n = names.get(r.orch.orchestrator); if (n) lead = n.harnessLabel; }
       summary = W(`${lead} plans · ${plural(workers, 'agent builds', 'agents build')}`, `orchestrator ${r.orch.orchestrator} · ${workers} worker(s) · version ${r.orch.version}`);
+    } else if (clash(r)) {
+      summary = W(r.orch.notice);
     } else {
       // v4.19.0 (F17): an agent is a harness ON a computer, so the agents of every computer are
       // counted here, beside a page that counts the harnesses on THIS one — the words say so.
@@ -1221,15 +1226,18 @@ async function projectItem(p, now) {
       if (!present) continue;
       let block = 'none';
       let linkTo = null;
+      let importedName = null;
       let stops = null;
       let oldName = '';
       try {
         // v4.18.0 (P9): the ONE classifier's word (classifySection, through
         // analyseInstructionText): current · older (an earlier section the app
         // wrote) · own (the person's: nothing to do) · problem.
-        const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE, domainNeeded });
-        stops = counted === null || counted.some((n) => n.cls === 'instructions-old') ? oldSectionStops(ins, name) : null;
-        linkTo = ins.linkTo || null;
+        const ins = inspectInstructionFile(path.join(repo, name), { domain: p.domain, project: p.project, template: TEMPLATE, domainNeeded, followImports: name === 'CLAUDE.md' });
+        importedName = ins.importedName || null;
+        stops = counted === null || counted.some((n) => n.cls === 'instructions-old') ? oldSectionStops(ins, importedName || name) : null;
+        // The imported file may itself be a link: that says nothing about CLAUDE.md, whose row this is.
+        linkTo = importedName ? null : ins.linkTo || null;
         block = !ins.hasBlock ? 'none' : ins.current ? 'current' : ins.updateReady ? 'older' : ins.blockState === 'custom' ? 'own' : 'problem';
         // v4.21.0 (F4, F7): a section naming this project's own earlier name is an update (agents still find it);
         // one naming a project gone from this computer is said as gone. The project page says the same (setup-check.js).
@@ -1240,6 +1248,13 @@ async function projectItem(p, now) {
       } catch { block = 'unreadable'; }
       // A link to another instruction file in this folder is ONE file: said on its target's row.
       if (linkTo) continue;
+      // AGENTS.md has its own row below, which says the need. Anything else imported (GEMINI.md is read-only
+      // there, a link has no row) keeps this row, which then names the file: a real need is never dropped.
+      if (importedName === 'AGENTS.md' && block !== 'current' && block !== 'own' && !instructionLinkTo(path.join(repo, importedName))) continue;
+      const inImport = importedName && block !== 'current' && block !== 'own' ? ` (in ${importedName})` : '';
+      const routeName = importedName || name;
+      const routeGf = importedName && !(gf && gf.ok && gf.files && gf.files[importedName])
+        ? (dep('gitFacts') ? await dep('gitFacts')(repo, [importedName]) : await realGitFacts(repo, [importedName])) : gf;
       const links = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].filter((n) => n !== name && (() => { try { return instructionLinkTo(path.join(repo, n)) === name; } catch { return false; } })());
       const alsoAs = links.length ? ` (${links.join(', ')} ${links.length > 1 ? 'link' : 'links'} to it)` : '';
       if (name === 'GEMINI.md') {
@@ -1249,7 +1264,7 @@ async function projectItem(p, now) {
         continue;
       }
       // The row's title IS the file's name: the words never say it again.
-      const say = (words) => W(words + alsoAs);
+      const say = (words) => W(words + inImport + alsoAs);
       out.push(mkRow({
         // A13: a current block is Done; an older one is a quiet "Update available" (never ◆);
         // the person's own section is nothing to do (no chip, no press: P9).
@@ -1262,8 +1277,10 @@ async function projectItem(p, now) {
             : block === 'own' ? say('Your own working-state section · left as it is')
               : block === 'problem' ? say('Its Curator section names another project or appears twice')
                 : say('No Curator section'),
-        route: fileRouteFact(gf, name),
-        act: block === 'current' || block === 'own' ? null : { words: W(block === 'older' || block === 'old-name' || block === 'gone' ? 'Update…' : block === 'problem' ? 'Open…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
+        route: fileRouteFact(routeGf, routeName),
+        // Setup writes only CLAUDE.md and AGENTS.md, never through a link: a section in an imported file that has no row of its own is named here, with no press that leads nowhere.
+        ...(inImport ? { sub: W('The Curator never edits this file', 'Change the section by hand') } : {}),
+        act: block === 'current' || block === 'own' || importedName ? null : { words: W(block === 'older' || block === 'old-name' || block === 'gone' ? 'Update…' : block === 'problem' ? 'Open…' : 'Add the section…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
       }));
     }
   }
@@ -1605,6 +1622,33 @@ router.get('/travel', sameSiteOnly, async (req, res) => {
     res.json(withLaneTravel(travelPayload({ hereName: computer.name, backup: bk, moved: movedFromJob(last), git, lane: lane.connection ? { connection: lane.connection } : null, now }), lane));
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+router.get('/sent', sameSiteOnly, async (req, res) => {
+  if (Object.keys(req.query).length) return badRequest(res, { error: 'This route takes no parameters.' });
+  try {
+    const reading = needsReading();
+    const entries = Array.isArray(reading.projects) ? reading.projects : [];
+    const seen = new Set();
+    const candidates = [];
+    for (const e of entries) {
+      if (!e || !e.commit || !Array.isArray(e.commit.files) || !e.commit.files.length) continue;
+      const domain = str(e.domain);
+      const project = str(e.slug || e.project);
+      if (!domain || !project || !SLUG_RE.test(domain) || !SLUG_RE.test(project)) continue;
+      const key = `${domain}/${project}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      candidates.push({ domain, project });
+    }
+    // Nobody looks any more (Setup closed, the page left): the asking stops with it.
+    let gone = false;
+    res.on('close', () => { gone = true; });
+    const projects = await checkSentProjects(candidates, { now: dep('now') ? dep('now') : Date.now(), stop: () => gone });
+    res.json({ ok: true, projects });
+  } catch {
+    res.json({ ok: true, projects: [] });
   }
 });
 

@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import { syncBuiltinESMExports } from 'node:module';
+import wt from 'node:worker_threads';
 import path from 'node:path';
 
 const children = new Map();   // 'git status' → n
@@ -49,6 +50,12 @@ for (const name of ['spawnSync', 'execFileSync']) {
   const orig = cp[name];
   cp[name] = function (file, args) { note(file, args); return orig.apply(this, arguments); };
 }
+// v4.26.0: the worker threads started, by file: their CPU is in this process's figure.
+const workers = new Map();
+if (wt.isMainThread) {
+  const W = wt.Worker;
+  wt.Worker = class Worker extends W { constructor(file, o) { super(file, o); const k = path.basename(String(file)); workers.set(k, (workers.get(k) || 0) + 1); } };
+}
 syncBuiltinESMExports();
 
 let gcFn = null;
@@ -67,7 +74,7 @@ if (process.send) {
     process.send({
       sample: m.sample, at: Date.now(), cpuMs: (cpu.user + cpu.system) / 1000, rss: mem.rss, heapUsed: mem.heapUsed, external: mem.external,
       resources: process.getActiveResourcesInfo().filter((r) => r !== 'Timeout' && r !== 'Immediate').length,
-      read, writes: W ? W.rows() : null, children: [...children], where: [...where],
+      read, writes: W ? W.rows() : null, children: [...children], where: [...where], workers: [...workers].filter(([k]) => k === 'constellation-worker.js'),
       // v4.22.0: readings of the computer's process list (on Windows each one is a PowerShell start).
       // Counted by mcp-bridge-status.js itself, so a test world's stand-in listing counts too.
       listings: globalThis.__curatorProcessListings || 0,

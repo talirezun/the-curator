@@ -303,11 +303,12 @@ section('§7 a change by the wrong account');
 
 section('§8 leave, remove, stop, delete');
 {
-  const del = (c, url, project) => on(c, () => raw('DELETE', `/api/memory${url}`, { confirm: project }, { origin }));
+  const seen = async (c, url) => { const x = (await get(c, url + '/delete-preview')).body; replies.pop(); return (x && x.basis) || 'none'; };   // v4.26.0: what the card showed
+  const del = async (c, url, project) => { const basis = await seen(c, `/api/memory${url}`); return on(c, () => raw('DELETE', `/api/memory${url}`, { confirm: project, basis }, { origin })); };
   const live = await del(ben, '/work/projects/ticket-search', 'ticket-search');
   ok(live.status === 409 && live.body.reason === 'team-live' && live.body.role === 'member' && /Leave it first/.test(live.body.error), '★ a live Team project is not deleted: leave first', live.body);
   // v4.19.0: the whole domain: the server refuses, not only the screen.
-  const dd = (c, d, body) => on(c, () => raw('DELETE', `/api/domains/${d}`, { confirm: d, ...body }, { origin }));
+  const dd = async (c, d, body) => { const basis = await seen(c, `/api/domains/${d}`); return on(c, () => raw('DELETE', `/api/domains/${d}`, { confirm: d, basis, ...body }, { origin })); };
   // (These two answers name the trash folder on purpose, to the person whose computer it is: not part of the no-path rule below.)
   const prev = async (c, d) => { const x = (await get(c, `/api/domains/${d}/delete-preview`)).body; replies.pop(); return x; };
   const before = fingerprint(ben.dom);

@@ -40,6 +40,7 @@ import { createHash, randomBytes } from 'crypto';
 import { readdir, lstat, readFile, writeFile, mkdir, rename, rm, open, utimes } from 'fs/promises';
 import { existsSync, readFileSync, realpathSync } from 'fs';
 import { getStateLaneDir } from './paths.js';
+import { unfinishedStartPaths } from './start-runs.js';
 import { getDomainsDir, getFastLane, setFastLane } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { isCredentialPath } from './sync-safety.js';
@@ -298,6 +299,10 @@ export async function collectOwnState(domainsDir, own) {
     if (!d.isDirectory() || d.name.startsWith('.') || d.name.startsWith('shared-') || !laneSafeSegment(d.name) || reservedSegment(d.name)) continue;
     const dAbs = path.join(domainsDir, d.name);
     if (!(await exists(path.join(dAbs, 'CLAUDE.md')))) continue;          // a domain has a schema
+    // v4.26.0: a start that is half made waits (sync.js stageAll). Asked after the brain was seen: a run notes itself first.
+    let held;
+    try { held = unfinishedStartPaths(); } catch { throw new LaneAbort('lane-folder-missing'); }
+    if (held.includes(d.name)) continue;
     if (await exists(path.join(dAbs, '.git'))) { counts.nested++; continue; } // Backup leaves a nested repository out
     const stateAbs = path.join(dAbs, 'state');
     let st;
@@ -308,6 +313,7 @@ export async function collectOwnState(domainsDir, own) {
     const machineDirs = [];
     for (const a of await ls(stateAbs, true) || []) {
       if (!a.isDirectory() || !laneSafeSegment(a.name) || reservedSegment(a.name)) continue;
+      if (held.includes(`${d.name}/state/${a.name}`)) continue;
       const aAbs = path.join(stateAbs, a.name);
       for (const b of await ls(aAbs, true) || []) {
         if (!laneSafeSegment(b.name) || reservedSegment(b.name)) continue;

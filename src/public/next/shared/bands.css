@@ -210,6 +210,9 @@
 .kit-rail-item.is-on::before { content: ""; position: absolute; left: -7px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--brain, var(--accent)); }
 .kit-rail-count { position: absolute; top: 2px; right: 8px; }
 
+.kit-band-need-fix, .kit-home-need-fix { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.kit-home-needs .kit-put { margin-top: var(--space-4); }
+
 @media (max-width: 700px) {
   .kit-band-glance, .kit-band-glance.kit-band-glance-aside { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
   .kit-band-cell + .kit-band-cell { border-left: 0; border-top: 1px solid var(--border-subtle); }
@@ -220,4 +223,8 @@
   .kit-home-need { grid-template-columns: 28px minmax(0, 1fr) 28px; }
   .kit-home-need-fix { grid-column: 2; grid-row: 2; }
   .kit-home-need-open { grid-column: 3; grid-row: 1; }
+  /* v4.26.0: a quiet "Not now" that wraps under its fix starts where the fix starts (its own padding and edge taken back);
+     the gap grows by as much, so side by side nothing moves. Home's own rows: the same rule in views/home/home.css. */
+  .kit-home-need > .kit-home-need-fix { column-gap: calc(var(--space-3) + var(--space-4) + 1px); }
+  .kit-home-need-fix > [data-put-away] { margin-left: calc(-1 * (var(--space-4) + 1px)); }
 }

@@ -102,7 +102,7 @@ section('2. The handoff');
 const save = (o) => MCP.saveWorkingStateHandler({ ...at, harness: 'claude-code', scope: 'claude-code', ...o }, STORAGE);
 {
   const w = await save({ headline: `Reconciled ${DETAILS.id} to ${DETAILS.amount}`, now_state: BLOCK, decisions: ['first line\nsecond line', 'two  spaces'], next_steps: Array.from({ length: 45 }, (_, i) => `step ${i + 1}`), traps: ['y'.repeat(700)],
-    observations: [{ statement: 'lag is 4 s', observed_at: DETAILS.zoned, recheck: `psql ${'z'.repeat(250)}` }] });
+    observations: [{ statement: 'lag is 4 s', observed_at: DETAILS.zoned, recheck: `psql ${'z'.repeat(250)}` }, { statement: 'lag was 9 s', observed_at: DETAILS.zoned, recheck: `psql ${'q'.repeat(700)}` }] });
   const r = await MCP.getProjectContextHandler({ ...at, scope: 'claude-code' }, STORAGE);
   comesBack('save_working_state → get_project_context', r.current.text, `${w.notes.join('\n')}\n${r.current.sanitisedOnReadNote}`);
   const said = (re) => w.notes.some((n) => re.test(n));
@@ -115,7 +115,8 @@ const save = (o) => MCP.saveWorkingStateHandler({ ...at, harness: 'claude-code',
   ok(said(/^next_?steps: dropped the last 5 item\(s\), over the limit of 40$/i), 'items over the limit: said, with the true reason', w.notes);
   ok(said(/^traps: truncated to 600 chars \(was 700\)/), 'a long item: said', w.notes);
   ok(said(/^decisions: line breaks became spaces; every word is kept$/) && r.current.text.includes('- first line second line\n- two  spaces\n'), 'an item of two lines is joined, and said (silent until v4.21.1)', w.notes);
-  ok(said(/^observations: truncated the recheck of 1 observation/), 'a long recheck: said (silent until v4.21.1)', w.notes);
+  ok(r.current.text.includes(`psql ${'z'.repeat(250)}`), 'a check command of 255 characters stands whole (cut at 200 until v4.26.0)', r.current.text.slice(-3000));
+  ok(said(/^recheck: omitted the command of 1 observation\(s\), longer than 600 characters: .*lag was 9 s/) && r.current.text.includes('- lag was 9 s') && !r.current.text.includes('psql qq'), 'one over 600 is left out whole, never cut, and said; what was seen stays', w.notes);
   ok(w.notes.some((n) => n.length > 200 && n.endsWith('NOT checked for safety')), 'a long note arrives whole (cut at 200 characters until v4.21.1)', w.notes);
   ok(w.save_kind === 'trimmed', 'and the save says it was trimmed', w.save_kind);
   const plain = await save({ scope: 'plain', headline: 'Plain.  Two spaces after a full stop.', now_state: 'Total €70.  Paid.', decisions: ['One.  Two.', ' 12  500 and\t7 '], observations: [{ statement: 'Seen.  Twice.', observed_at: DETAILS.zoned }] });

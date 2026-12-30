@@ -48,6 +48,13 @@ const save = (headline, harness = 'claude-code') => execFileSync(process.execPat
   if (!r.ok) { console.error(JSON.stringify(r)); process.exit(1); }`], { env, stdio: ['ignore', 'ignore', 'inherit'] });
 const state = path.join(domains, D, 'state', P); const dir = path.join(state, 'handoffs');
 
+// v4.26.0: the news stands only where a save from before keeping was not kept (src/brain/handoff-keeping.js `before`): one, two days ago.
+{
+  const c = readFileSync(conf, 'utf8'); writeFileSync(conf, JSON.stringify({ ...JSON.parse(c), keepHandoffs: false }), { mode: 0o600 });
+  save('The time before keeping'); writeFileSync(conf, c, { mode: 0o600 });
+  const j = path.join(state, 'claude-code', HERE, 'journal.jsonl'); const at = new Date(Date.now() - 2 * 864e5).toISOString();
+  writeFileSync(j, readFileSync(j, 'utf8').trim().split('\n').map((l) => JSON.stringify({ ...JSON.parse(l), at })).join('\n') + '\n');
+}
 for (const w of ['The wall panel', 'The floor plan', 'The lighthouse page', 'The ticket desk']) save(w);
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -133,14 +140,14 @@ try {
   await shot('keep-foot-linux'); await asLinux(false);
   // Under an older handoff the press takes every handoff of that name, and says so; so does the panel it opens.
   step('★ an older handoff: its press says that all of that name go', /^Delete all handoffs saved under “claude-code”…$/.test((await text('#hd-delete')).trim()), await text('#hd-delete'));
-  await press('#hd-delete'); await until('the panel', () => !!document.querySelector('#mem-ws-del-title') && !!document.querySelector('.mem-wsdel-list')); await delay(500);
-  step('★ and the panel’s first line too', /^Delete all handoffs saved under “claude-code” in this project, not only the one you opened\?$/.test((await text('#mem-ws-del-title')).trim()), await text('#mem-ws-del-title'));
-  await shot('keep-delete-older'); await press('#mem-ws-del-no'); await until('no panel', () => !document.querySelector('.mem-wsdel-card'));
+  await press('#hd-delete'); await until('the card', () => !!document.querySelector('.dc-card #dc-go')); await delay(500);
+step('★ and the card says how many', /^Delete Claude.*’s \d+ saves\?$/.test((await text('#dc-title')).trim()), await text('#dc-title'));
+  await shot('keep-delete-older'); await press('#dc-keep'); await until('no card', () => !document.querySelector('.dc-card'));
   await press('#prj-history-open'); await day(); await until('the latest one', () => !!document.querySelector('#hd-continue')); await delay(300);
   step('the latest one keeps its words', /^Delete this handoff and its Save history…$/.test((await text('#hd-delete')).trim()), await text('#hd-delete'));
-  await press('#hd-delete'); await until('the panel', () => !!document.querySelector('.mem-wsdel-list'));
-  step('and its panel', /^Delete the handoffs of “claude-code”\?$/.test((await text('#mem-ws-del-title')).trim()), await text('#mem-ws-del-title'));
-  await press('#mem-ws-del-no'); await until('no panel', () => !document.querySelector('.mem-wsdel-card')); await press('#prj-history-open'); await day(); await delay(300);
+  await press('#hd-delete'); await until('the card', () => !!document.querySelector('.dc-card #dc-go'));
+  step('and its card', /^Delete Claude.*’s \d+ saves\?$/.test((await text('#dc-title')).trim()), await text('#dc-title'));
+  await press('#dc-keep'); await until('no card', () => !document.querySelector('.dc-card')); await press('#prj-history-open'); await day(); await delay(300);
 
   const [file] = readdirSync(dir); rmSync(path.join(dir, file));
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));

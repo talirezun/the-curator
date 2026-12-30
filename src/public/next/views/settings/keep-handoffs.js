@@ -13,7 +13,7 @@ export function keepRowHtml(s) {
   return '<div class="kit-set" data-stg-keep>' + row({ title: KEEP_TITLE, meta: words, wrapMeta: true,
     // Not known: no choice is drawn as chosen, so none is drawn.
     control: !s.loaded || s.keep === null ? '' : segmented({ id: 'stg-keep-choice', label: KEEP_TITLE, active: s.keep ? 'on' : 'off', items: [{ id: 'on', label: 'Keep all' }, { id: 'off', label: 'Latest only' }] }) })
-    + (s.error ? notice({ tone: 'error', title: 'Nothing was changed', line: s.error }) : '') + '</div>';
+    + (s.error ? notice({ tone: 'error', title: 'Nothing was changed', line: s.error, ok: { matter: 'not-done', done: () => { s.error = ''; } } }) : '') + '</div>';
 }
 export const keepState = { keep: null, loaded: false, error: '' };
 export function wireKeepHandoffs(root) {

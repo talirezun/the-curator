@@ -40,6 +40,8 @@
  * waited for the start-up grace and a quiet minute, and every write in the app
  * started that minute again. `hardlyMapped` is the other half of the cure: a
  * layout that holds under half of the pages is as urgent as none.
+ * v4.26.0: the scheduler arranges a tiny domain the same way, without a worker (measured: about 0.2 s of CPU
+ * for starting one, 5 ms for the arranging); its gate, its order and the picture are unchanged.
  *
  * Started from server.js after listen(); not in tests unless
  * CURATOR_BG_CONSTELLATION=1; never with CURATOR_NO_BG_CONSTELLATION=1.
@@ -101,6 +103,7 @@ function spawnWorker(workerData) {
 /** The signals the gate reads. Replaceable in tests (each a function). */
 const defaultSignals = {
   now: () => Date.now(),
+  tinyPages: () => TINY_PAGES,
   mode: () => getConstellationSettings().mode,
   lull: (now) => mutationLull(now),
   hasActiveWrites: () => hasActiveWrites(),
@@ -221,6 +224,14 @@ export function layoutFailed(domain) {
   return !!(until && until > signals.now());
 }
 
+/** A small graph's layout, on this thread: the same full-or-place rule and seed as the worker. */
+function tinyRecord(domain, graph, cache) {
+  const plan = planJob(graph, cache);
+  const positions = plan.mode === 'place' ? placeNew(cache, graph, { seed: DEFAULT_SEED }).positions : computeLayout(graph, { seed: DEFAULT_SEED });
+  const record = layoutRecord(domain, graph, positions, { kind: plan.mode === 'place' ? 'placed' : 'full', basisKey: plan.mode === 'place' ? (cache.basisKey || cache.key) : graph.key });
+  return { record, mode: plan.mode };
+}
+
 /**
  * A tiny domain's layout, worked out now → the record (written to the cache), or null: Off,
  * too many pages, or the file could not be written (then the job's way, and its words, apply).
@@ -228,9 +239,7 @@ export function layoutFailed(domain) {
  */
 export async function arrangeTiny(domain, graph, cache) {
   if (graph.nodes.length > TINY_PAGES || signals.mode() === 'off') return null;
-  const plan = planJob(graph, cache);
-  const positions = plan.mode === 'place' ? placeNew(cache, graph, { seed: DEFAULT_SEED }).positions : computeLayout(graph, { seed: DEFAULT_SEED });
-  const record = layoutRecord(domain, graph, positions, { kind: plan.mode === 'place' ? 'placed' : 'full', basisKey: plan.mode === 'place' ? (cache.basisKey || cache.key) : graph.key });
+  const { record } = tinyRecord(domain, graph, cache);
   try { await writeLayoutCache(domain, record); } catch (err) {
     process.stderr.write(`[constellation] ${domain}: the arranged map could not be kept (${err && err.code ? err.code : 'error'})\n`);
   }
@@ -358,10 +367,11 @@ export async function tick() {
     const gate = await jobGate(c.domain, { urgent: c.rank === -1 });
     if (gate) return { domain: null, why: gate };
     let r;
-    if (c.graph.nodes.length === 0) {
+    if (c.graph.nodes.length <= signals.tinyPages()) {   // an empty one too
       try {
-        await writeLayoutCache(c.domain, layoutRecord(c.domain, c.graph, [], { kind: 'full' }));
-        r = { outcome: 'written', mode: 'full' };
+        const { record, mode } = tinyRecord(c.domain, c.graph, c.cache);
+        await writeLayoutCache(c.domain, record);
+        r = { outcome: 'written', mode };
       } catch (err) { r = { outcome: 'failed', reason: String(err && err.message) }; }
     } else {
       r = await runJob(c);

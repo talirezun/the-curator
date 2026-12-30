@@ -6,11 +6,16 @@ import {
   listConversations,
   readConversation,
   deleteConversation,
+  withConversationLock,
+  isConversationHeld,
   citedPagesOnDisk,
   normalizePlanRecord,
   normalizePriced,
 } from '../brain/chat.js';
-import { assertKnownDomain, isDomainReadonly, listAllConversations, wikiPath } from '../brain/files.js';
+import { assertKnownDomain, conversationsPath, isDomainReadonly, listAllConversations, wikiPath } from '../brain/files.js';
+import { fileBasis } from '../brain/trash.js';
+import { otherComputersFollow } from '../brain/delete-facts.js';
+import { isUpdateInProgress, conflictResponse } from '../brain/write-registry.js';
 import { readdir } from 'fs/promises';
 import path from 'path';
 import { validatePinned } from '../brain/chat-pinned.js';
@@ -803,14 +808,65 @@ router.put('/:domain/:id/views', async (req, res) => {
   }
 });
 
+router.get('/:domain/:id/delete-preview', async (req, res) => {
+  try {
+    const { domain, id } = req.params;
+    await assertKnownDomain(domain);
+    if (!CONVERSATION_ID_RE.test(id)) return res.status(400).json({ error: 'Invalid conversationId' });
+    const file = path.join(conversationsPath(domain), `${id}.json`);
+    // The basis is taken BEFORE the read: a message written in between refuses the press, never slips under it.
+    let basis = null;
+    try { basis = await fileBasis(file); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+    const conv = basis ? await readConversation(domain, id) : null;
+    if (!conv) return res.status(404).json({ ok: false, error: 'Conversation not found' });
+    const othersFollow = await otherComputersFollow();
+    res.json({
+      ok: true, id, domain,
+      title: typeof conv.title === 'string' && conv.title.trim() ? conv.title.trim() : 'Untitled',
+      messages: Array.isArray(conv.messages) ? conv.messages.length : 0,
+      lastAt: conv.updatedAt || conv.createdAt || null,
+      basis, othersFollow,
+    });
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return res.status(404).json({ ok: false, error: 'Conversation not found' });
+    sendError(res, err);
+  }
+});
+
 router.delete('/:domain/:id', async (req, res) => {
   try {
-    await assertKnownDomain(req.params.domain);
-    if (!CONVERSATION_ID_RE.test(req.params.id)) {
-      return res.status(400).json({ error: 'Invalid conversationId' });
+    const { domain, id } = req.params;
+    await assertKnownDomain(domain);
+    if (!CONVERSATION_ID_RE.test(id)) return res.status(400).json({ error: 'Invalid conversationId' });
+    if (isUpdateInProgress()) {
+      const { status, body } = conflictResponse('delete a conversation');
+      return res.status(status).json(body);
     }
-    await deleteConversation(req.params.domain, req.params.id);
-    res.json({ success: true });
+    const basis = req.body && typeof req.body.basis === 'string' ? req.body.basis.trim() : '';
+    if (!basis) {
+      return res.status(400).json({ ok: false, reason: 'basis_required', error: 'Preview the conversation before deleting it.' });
+    }
+    const out = await withConversationLock(domain, id, async () => {
+      if (isConversationHeld(domain, id)) {
+        return {
+          status: 409,
+          body: {
+            ok: false, reason: 'busy', conflict: 'write_in_progress',
+            error: 'This conversation is being answered or saved right now. Delete it when that is done.',
+          },
+        };
+      }
+      try {
+        const r = await deleteConversation(domain, id, { expect: basis });
+        if (r && r.notFound) return { status: 404, body: { ok: false, error: 'Conversation not found' } };
+        return { status: 200, body: { ok: true, success: true, trash: r.trash } };
+      } catch (err) {
+        if (err && err.code === 'CHANGED') return { status: 409, body: { ok: false, reason: 'changed', error: err.message } };
+        if (err && err.code === 'LEFT_BEHIND') return { status: 500, body: { ok: false, reason: 'left-behind', error: err.message } };
+        throw err;
+      }
+    });
+    res.status(out.status).json(out.body);
   } catch (err) {
     sendError(res, err);
   }

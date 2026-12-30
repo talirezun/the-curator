@@ -83,6 +83,7 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
     m.otherText = isStr(snippets['claude-desktop']) ? snippets['claude-desktop'] : '';
     m.rail = steps.map((label, i) => ({ label, state: i < 1 ? 'done' : i === 1 ? 'now' : 'todo', sub: i === 0 ? 'Another app' : undefined }));
     m.error = isStr(st.error) ? st.error : null;
+  m.forget = () => { st.error = null; };
     m.connect = {
       kind: 'off', title: 'Connected to The Curator',
       sub: 'paste this into the app’s add-on (MCP) settings · this ' + word + ' only · then restart the app',
@@ -106,6 +107,7 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
   m.rail = steps.map((label, i) => ({ label, state: i < at ? 'done' : i === at ? 'now' : 'todo',
     sub: i === 0 && e ? e.label : undefined }));
   m.error = isStr(st.error) ? st.error : null;
+  m.forget = () => { st.error = null; };
   // 1 · CONNECTED — today's installer where it can write, else the entry to copy.
   const installable = !!(row && isInstallable(row, platform));
   const needsUpdate = !!(row && row.status === 'needs-update');
@@ -168,7 +170,7 @@ export function chatDoorHtml(m, o = {}) {
   const change = changeLineHtml('knowledge');
   return '<div class="cc-door" data-door="knowledge">' + rail + change
     + (e ? chosenHeadHtml(e, { pro: m.pro }) : '')
-    + (m.error ? notice({ tone: 'error', title: 'That did not finish.', line: m.error }) : '')
+    + (m.error ? notice({ tone: 'error', title: 'That did not finish.', line: m.error, ...(m.forget ? { ok: { matter: 'not-done', done: m.forget } } : {}) }) : '')
     + groups + m.noteHtml + cross + '</div>';
 }
 

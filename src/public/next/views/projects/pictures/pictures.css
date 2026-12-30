@@ -73,7 +73,7 @@
 .pp-way-s { text-align: right; font: var(--type-body-sm); overflow-wrap: anywhere; }
 .pp-line { position: relative; display: block; height: 26px; }
 .pp-line .kl-r { height: 100%; }
-.pp-line .kl-r.is-lit::before { background: color-mix(in srgb, var(--brain, var(--accent)) 55%, var(--border)); }
+.pp-line .kl-r.is-lit::before { background: var(--brain, var(--accent)); }
 .pp-line em { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1; padding: 1px var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text-2); font: normal var(--type-body-sm); white-space: nowrap; }
 .pp-line.is-here::before { content: ""; position: absolute; left: 0; width: 38%; top: 50%; border-top: 2px dashed var(--border-strong); }
 .pp-ways > .prj-sub { margin: var(--space-5) 0 0; }
@@ -123,6 +123,7 @@ button.pp-part:focus-visible { outline: none; box-shadow: var(--ring-focus); }
   .pp-lane-h { font-size: var(--text-xs); } .pp-lane-h > :first-child { display: none; }
   .pp-lane-n { grid-column: 1 / -1; flex-direction: row; gap: var(--space-3); align-items: baseline; }
   .pp-dot { width: 28px; height: 28px; } .pp-cell::before { top: 14px; }
+  .pp-cell small { max-width: calc(100% - var(--space-2)); } .pp-cell small b { white-space: normal; text-align: center; }
   .pp-way-b { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); } .pp-way-s { text-align: left; }
   .pp-read-main { grid-template-columns: minmax(0, 1fr); }
   /* Too narrow for five columns: each agent its own block, what it can do beside its name, the computers named under it. */

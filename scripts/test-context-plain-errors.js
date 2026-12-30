@@ -11,7 +11,7 @@
  *     chooser's scan and picker refusals in its rendered HTML;
  *   - shared/foundations-add.js: readCommitResponse and renderAddPanel;
  *   - shared/foundations-sources.js: refreshOutcome's failed-group line;
- *   - views/ws-delete.js: the delete card's two refusals;
+ *   - shared/delete-card.js: the delete card's two refusals;
  *   - views/trash-list.js: the delete card, a refused restore, a failed read.
  *
  * The detail line's exact markup belongs to net.js (it may grow the error's
@@ -25,7 +25,7 @@ import { renderErrorDetail, errorDetailOf, errorCodeOf, plainError, DETAIL_PREFI
 const FI = await import('../src/public/next/shared/foundations-init.js');
 const FA = await import('../src/public/next/shared/foundations-add.js');
 const FSRC = await import('../src/public/next/shared/foundations-sources.js');
-const WS = await import('../src/public/next/views/ws-delete.js');
+const WS = await import('../src/public/next/shared/delete-card.js');
 const TR = await import('../src/public/next/views/trash-list.js');
 
 let passed = 0;
@@ -154,23 +154,15 @@ section('4. A refresh group that failed (foundations-sources)');
     words[0] === 'docs was not refreshed and is unchanged: The folder is not on this computer.', words[0]);
 }
 
-section('5. Deleting a handoff (ws-delete)');
+section('5. The delete card (shared/delete-card.js, v4.26.0)');
 {
-  const NOW = Date.parse('2026-09-25T12:00:00Z');
-  const preview = { ok: true, scope: 'main', restoreTo: 'state/', total: 1, otherMachines: 0,
-    machines: [{ machine: 'm', isThisMachine: true, hasCurrent: true, headline: 'H', writtenAt: '2026-09-25T11:00:00Z' }] };
-  const del = (over) => ({ domain: 'd', project: 'd', scope: 'main', preview, loading: false, loadError: null,
-    confirmText: '', busy: false, error: null, ...over });
+  const model = { title: 'Delete x?', rows: [], notes: [] };
   const err = plainError({ error: RAW });
-  const h1 = WS.wsDeleteCardHtml(del({ error: err }), NOW);
-  ok('a refused delete shows the sentence and its detail', h1.includes('Not deleted.</strong> ')
-    && h1.includes(renderErrorDetail(errorDetailOf(err), errorCodeOf(err))), h1.slice(-900));
-  const loadErr = plainError(RAW + ' (preview)');
-  const h2 = WS.wsDeleteCardHtml(del({ preview: null, loadError: loadErr }), NOW);
-  ok('a failed preview says nothing was deleted, with its detail',
-    h2.includes('Nothing was deleted.') && h2.includes(renderErrorDetail(errorDetailOf(loadErr), errorCodeOf(loadErr))), h2.slice(0, 900));
-  ok('CONTROL: a refusal with no detail has no detail line',
-    !WS.wsDeleteCardHtml(del({ error: 'Type the exact name.' }), NOW).includes('tx-error-detail'));
+  const h1 = WS.deleteCardHtml(model, { lead: 'Not deleted.', error: err });
+  ok('a refused delete shows the sentence and its detail', h1.includes('Not deleted.') && h1.includes(renderErrorDetail(errorDetailOf(err), errorCodeOf(err))), h1);
+  const h2 = WS.deleteCardHtml(null, { lead: 'It could not be read. Nothing was deleted.', error: err });
+  ok('a failed preview says nothing was deleted, with its detail', h2.includes('Nothing was deleted.') && h2.includes(renderErrorDetail(errorDetailOf(err), errorCodeOf(err))), h2);
+  ok('CONTROL: a refusal with no detail has no detail line', !WS.deleteCardHtml(model, { error: 'Something else.' }).includes('tx-error-detail'));
 }
 
 section('6. The trash (trash-list)');

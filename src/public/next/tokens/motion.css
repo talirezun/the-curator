@@ -9,8 +9,8 @@
    is a still mark: shape, colour and word. Movement means "this just changed"
    (once, short) or "work you started is running now" (ends with the work).
    Every endless animation ends its shorthand with var(--loop), which stands
-   still while the window is hidden or not in front (shared/while-visible.js
-   watchFront), and is named with its reason in scripts/test-idle-motion.js. */
+   still while the window is hidden (shared/while-visible.js watchFront), and
+   is named with its reason in scripts/test-idle-motion.js. */
 :root {
   --ease-out:    cubic-bezier(0.20, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.45, 0, 0.15, 1);

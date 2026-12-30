@@ -20,6 +20,7 @@ import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HM = await import('../src/public/next/views/home/model.js');
 const HP = await import('../src/public/next/views/home/page.js');
+const NN = await import('../src/public/next/views/home/needs-near.js');
 const M = await import('../src/public/next/views/projects/model.js');
 const P = await import('../src/public/next/views/projects/page.js');
 
@@ -271,7 +272,7 @@ console.log('\n§13 v4.18.0 — the task an agent is on, one row per orchestrate
   ok(rows[1].detail === '1 blocked' && rows[1].fix.target.task === 'T-002', 'a row without task ids keeps the server\'s detail', rows[1]);
   const lv = HM.homeLevels(HM.homeNeeds({ taskNeeds: N8.rows }), { known: true, items: [], count: 0, projects: [] });
   ok(lv.amber.length === 2 && lv.amber.every((x) => x.cls === 'tasks') && lv.badge === 2, 'they sit in the amber level (Needs you) and count once each on the rail', lv);
-  const lh = HP.levelsHtml(lv);
+  const lh = NN.needsNearHtml({ levels: lv, unchecked: {}, missing: [] });
   ok(/Review…/.test(text(lh)) && /data-hm-act="tasks"/.test(lh) && /data-hm-task="T-007"/.test(lh) && /data-hm-project="ticket-search"/.test(lh), 'its ONE button is Review…, a door into the project\'s Tasks tab at T-007', lh.slice(0, 300));
 }
 

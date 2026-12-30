@@ -7,7 +7,7 @@
  * them `src/brain/files.js`, `health.js` and the graph parser — into the web
  * server's process just to render some captions.
  *
- * It is therefore a SECOND list of the same 25 tools, and a second list is a
+ * It is therefore a SECOND list of the same 27 tools, and a second list is a
  * thing that drifts. `scripts/test-mcp-usage.js` §6 is what stops it:
  *
  *   - `name`, compared to the real `tools` array in index.js IN ORDER, so a
@@ -24,12 +24,12 @@
  *
  * ── `group` IS BY CAPABILITY, NOT BY WHERE THE TOOL SITS IN index.js ────────
  *
- * There are two honest splits of these 25 and they disagree, so this file
+ * There are two honest splits of these 27 and they disagree, so this file
  * names which one it means. index.js registers 14 read tools and then a block
- * of 11 "write tools", three of which only inspect (scan_wiki_health,
- * scan_semantic_duplicates, get_health_dismissed). By CAPABILITY — the split
- * that matters to someone deciding what to let an agent do — it is 17 that
- * read and 8 that write. `group` is the capability split, so `group === 'write'`
+ * of 13 "write tools", four of which only inspect (scan_wiki_health,
+ * scan_semantic_duplicates, get_health_dismissed, get_start). By CAPABILITY — the split
+ * that matters to someone deciding what to let an agent do — it is 18 that
+ * read and 9 that write. `group` is the capability split, so `group === 'write'`
  * if and only if `mutates` is true, and the guard asserts exactly that. The
  * source grouping is not represented here; read index.js for it.
  */
@@ -50,7 +50,7 @@ export const TOOL_CATALOGUE = [
   { name: 'get_working_state',        group: 'read',  mutates: false, purpose: 'The last handoff: what an earlier session left unfinished.' },
   { name: 'list_projects',            group: 'read',  mutates: false, purpose: 'Which projects have working state, newest first.' },
   { name: 'get_project_context',      group: 'read',  mutates: false, purpose: 'One-call bootstrap: brief, handoff and foundations.' },
-  // ── Write block in index.js — three of these only inspect ──────────────────
+  // ── Write block in index.js — four of these only inspect ──────────────────
   { name: 'compile_to_wiki',          group: 'write', mutates: true,  purpose: "Write this conversation's findings into the wiki." },
   { name: 'scan_wiki_health',         group: 'read',  mutates: false, purpose: 'Scan for broken links, pages nothing links to and duplicates.' },
   { name: 'fix_wiki_issue',           group: 'write', mutates: true,  purpose: 'Apply one health fix; some of them delete files.' },
@@ -62,6 +62,8 @@ export const TOOL_CATALOGUE = [
   { name: 'save_project_brief',       group: 'write', mutates: true,  purpose: 'Write the brief, only when you ask.' },
   { name: 'save_foundation',          group: 'write', mutates: true,  purpose: 'Write one canonical project document, only when commissioned.' },
   { name: 'save_spec',                group: 'write', mutates: true,  purpose: "The orchestrator's plan: replace the project's Spec and its Tasks." },
+  { name: 'propose_start',            group: 'write', mutates: true,  purpose: "Put a new project's list in front of you; starts nothing." },
+  { name: 'get_start',                group: 'read',  mutates: false, purpose: 'Agent harnesses here, lists that wait, and what became of one.' },
 ];
 
 /** Catalogue row by tool name, or null. */

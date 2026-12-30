@@ -39,6 +39,7 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); const times = (t, 
 const page = (title, text, pages = []) => ['claude', 'compile_to_wiki', { domain: 'acme', title, summary_content: text, additional_pages: pages }];
 const LOGIN = (text) => ({ path: 'concepts/login.md', content: `# Login\n\n## Key Facts\n- ${text}` });
 const note = (headline, more = {}) => ['claude', 'save_working_state', { domain: 'work', project: 'site', scope: 'claude', headline, now_state: `all about ${headline}`, ...more }];
+const ACME = { domain: 'acme', project: 'acme' };
 const FIVE = [['claude', 'start_project', { project: 'Acme', brief: '# Acme\n\nWe sell kilns.' }], page('Login', 'People sign in with a link.', [LOGIN('It costs 14 euro.')]), note('a first note'), page('Prices', 'Prices of May.', [LOGIN('It costs 15 euro in June.'), { path: 'entities/kranj.md', content: '# Kranj\n\nThe shop is there.' }]), ['claude', 'save_working_state', { domain: 'acme', project: 'acme', scope: 'claude', headline: 'where Acme stands', next_steps: ['paint the shop'] }]];
 /** A world in which recording is on; `made`: the five saves wait. */
 async function world(saves = FIVE, o) { const w = await X.makeWorld(path.join(T, `w${++worlds}`), o); await w.on(); for (const s of saves) { const a = await w.save(...s); if (!a.saved) throw new Error(JSON.stringify(a)); } return w; }
@@ -84,9 +85,19 @@ for (const many of [1, 3, 5]) {
 
 section('§4 his settings, his day, a wrong clock');
 {
-  const w = await world([]); const { one } = w; await one.run('keepAll', { value: false }); const mine = []; for (let i = 1; i <= 4; i++) mine.push((await w.save(...note(`cloud note ${i}`, { decisions: [`the thing number ${i} is settled`] }))).n);
+  // In a brain started on the phone the notes are handoffs: his setting is about them.
+  const w = await world([FIVE[0]]); const { one } = w; await one.run('keepAll', { value: false }); const mine = []; for (let i = 1; i <= 4; i++) mine.push((await w.save(...note(`cloud note ${i}`, { ...ACME, decisions: [`the thing number ${i} is settled`] }))).n);
   const q = await press(one); const c = q.value?.cloud; ok(q.ok && c.dropped === 2 && one.ledger().filter((l) => l.state === 'by-setting').length === 2 && await clean(w, { dropped: mine.slice(0, 2) }) === true, '“Latest only”: the two older of four notes go, as he wished; THEY DO NOT HOLD THE SERVER BACK', [c, await clean(w, { dropped: mine.slice(0, 2) })]);
   const main = w.files().filter((f) => /cloud-abc123-web|kept\//.test(f)).map((f) => w.onMain(f)).join('\n'); ok(main.includes('cloud note 4') && main.includes('the thing number 3 is settled') && main.includes('the thing number 4 is settled') && main.includes('cloud note 1'), 'the newest and the one before it stand whole, two notes of one sitting too; of the others the headline', main.slice(0, 500)); await end(w);
+}
+{
+  // Asked on 29 December, waits for the owner's answer: “Latest only” takes no idea away (until then the careful direction: nothing of his goes unseen).
+  // Into a project of his own they are ideas: each has a place of its own, and he has neither given nor deleted them.
+  const w = await world([]); const { one } = w; await one.run('keepAll', { value: false }); for (let i = 1; i <= 4; i++) await w.save(...note(`idea ${i}`, { decisions: [`the thing number ${i} is settled`] }));
+  const q = await press(one), c = q.value?.cloud, at = () => w.files().filter((f) => /^work\/state\/site\/claude-idea-[0-9a-f]{8}\/cloud-abc123-web\/current\.md$/.test(f)), whole = () => [1, 2, 3, 4].every((i) => at().filter((f) => w.onMain(f).includes(`idea ${i}`) && w.onMain(f).includes(`the thing number ${i} is settled`)).length === 1);
+  ok(q.ok && c.dropped === 0 && c.made.length === 4 && at().length === 4 && whole() && eq(one.ledger().map((l) => [l.n, l.state]), [1, 2, 3, 4].map((n) => [n, 'made'])) && await clean(w) === true, '“Latest only” and four IDEAS: every one stays whole, once, made once, and THE SERVER LETS ALL FOUR GO', [c, at(), one.ledger().map((l) => [l.n, l.state]), await clean(w)]);
+  await w.save(...note('idea 1', { decisions: ['the thing number 1 is settled'] })); await w.save(...note('idea 5', { decisions: ['the thing number 5 is settled'] })); const z = await press(one); const z2 = await press(one);
+  ok(z.ok && z2.ok && at().length === 5 && whole() && await clean(w) === true, 'the first one said again and a new one: the same words are the same idea, the new one stands beside, nothing waits on the server', [z.value?.cloud, at(), await clean(w)]); await end(w);
 }
 {
   const w = await world(Array.from({ length: 6 }, (_, i) => note(`note ${i + 1} of the day`, { decisions: Array.from({ length: 12 }, (_, k) => `decision ${i + 1}.${k + 1} about the ${'very '.repeat(20)}long matter`) }))); const q = await press(w.one); const days = w.files().filter((f) => /work\/state\/site\/handoffs\//.test(f));
@@ -102,7 +113,7 @@ section('§4 his settings, his day, a wrong clock');
   ok(q.ok && eq(c.made.map((m) => m.n), [3]) && !c.left.length && !w.one.ledger().some((l) => l.n === 2 && l.state === 'left') && eq(q.unsent.map((s) => s.n).filter((n) => n < 3), [1, 2]) && eq(w.rule(), []), 'the start of a brain waits: ITS LATER SAVES WAIT TOO, a save of another brain goes on', [c, q.unsent, w.rule()]); await end(w);
 }
 {
-  const w = await world([]); const { one } = w; await one.run('keepAll', { value: false }); const mine = []; const add = async (i) => mine.push((await w.save(...note(`cloud note ${i}`, { decisions: [`the thing number ${i} is settled`] }))).n);
+  const w = await world([FIVE[0]]); const { one } = w; await one.run('keepAll', { value: false }); const mine = []; const add = async (i) => mine.push((await w.save(...note(`cloud note ${i}`, { ...ACME, decisions: [`the thing number ${i} is settled`] }))).n);
   await add(1); await add(2); w.refuse(true); await one.press(); w.refuse(false); await add(3); await add(4); const q = await press(one); const last = (n) => one.ledger().filter((l) => l.n === n).reduce((a, b) => (b.made >= a.made ? b : a), { made: '', state: null }).state;
   ok(q.ok && [mine[0], mine[1]].every((n) => last(n) === 'by-setting') && last(mine[3]) === 'made' && await clean(w, { dropped: mine.slice(0, 2) }) === true, '“Latest only” over two presses: a note that was made and later gave way is written down as dropped by his setting. A line `made` never stands for a text that is gone', [one.ledger().map((l) => [l.n, l.state]), await clean(w, { dropped: mine.slice(0, 2) })]); await end(w);
 }

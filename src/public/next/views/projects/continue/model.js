@@ -13,10 +13,16 @@
 //   · Nobody can know whether an agent was stopped by its limit, so the words say "may have".
 
 import { PHONE_AND_WEB, whereWords } from '../../../shared/words.js';
+import { fmtAge } from '../../../shared/format.js';
 
 export const WHATS = Object.freeze(['go', 'check', 'own']);
 export const OWN_MAX = 2000;
 export const CONTINUE = 'Continue…';
+export const OTHERS_WORDS = Object.freeze({
+  savedHere: 'saved here',
+  anAgent: 'An agent',
+  andMore: (n) => ' · and ' + n + ' more',
+});
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 /** A name as it may stand in a text for an agent: one line, no quotes or controls that could end the sentence around it. */
@@ -97,6 +103,39 @@ export function busyWords(f, what) {
   const b = busyNow(f);
   if (!b) return null;
   return { title: plainName(b.name) + ' is at work here now.', line: (what === 'check' ? 'For a check that is fine. ' : 'Let it finish first, or go on with ' + plainName(b.name) + '. ') + 'Two agents that write in one folder can overwrite each other.' };
+}
+
+/** One neutral line when somebody else saved in this project recently; null when none (or already said by busyWords). PURE. */
+export function othersWords(f, now = Date.now()) {
+  const list = Array.isArray(f && f.others) ? f.others : [];
+  if (!list.length) return null;
+  const busy = busyNow(f);
+  const busyName = busy ? plainName(busy.name).toLowerCase() : '';
+  const kept = list.filter((o) => {
+    if (!o || typeof o !== 'object') return false;
+    const ms = Date.parse(typeof o.at === 'string' ? o.at : '');
+    if (!Number.isFinite(ms) || ms > now) return false;
+    if (busyName && !o.person && o.here === true && plainName(o.name).toLowerCase() === busyName) return false;
+    return true;
+  });
+  if (!kept.length) return null;
+  kept.sort((a, b) => (b.person ? 1 : 0) - (a.person ? 1 : 0) || Date.parse(b.at) - Date.parse(a.at));
+  const first = kept[0];
+  const person = first.person ? plainName(first.person) : '';
+  const agent = plainName(first.name);
+  const comp = first.computer ? plainName(first.computer) : '';
+  const age = fmtAge(first.at, now);
+  let lead = '';
+  if (person) {
+    lead = (agent ? poss(person) + ' ' + agent : person) + ' ' + OTHERS_WORDS.savedHere;
+  } else {
+    const who = agent || OTHERS_WORDS.anAgent;
+    const where = !first.here && comp ? ' ' + whereWords(comp) : '';
+    lead = who + where + ' ' + OTHERS_WORDS.savedHere;
+  }
+  if (age) lead += ' ' + age;
+  const more = kept.length - 1;
+  return { kind: person ? 'person' : 'agent', agent: agent || OTHERS_WORDS.anAgent, text: more > 0 ? lead + OTHERS_WORDS.andMore(more) : lead, more };
 }
 /** The computer whose newer handoff waits on GitHub: "Studio Mac saved something newer." or ''. */
 export function waitingWords(f) {

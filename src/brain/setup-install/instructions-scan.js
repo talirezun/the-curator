@@ -41,7 +41,7 @@
  * here writes; nothing prints to stdout.
  */
 import { gitFacts as defaultGitFacts, gitRead as defaultGitRead } from '../git-facts.js';
-import { analyseInstructionText } from '../setup-check.js';
+import { analyseInstructionText, findImportedInstructions } from '../setup-check.js';
 import { P, decodeUtf8, defaultIO, hasBom, readExact } from './common.js';
 import { linkTargetIn, planSection } from './section-write.js';
 
@@ -167,7 +167,19 @@ function blockOf(name, file, ctx, depth = 0) {
   if (s.reason === 'block_custom') return { present: true, block: 'custom', ready: false, writable: false, replaceable: s.replaceable === true };
   if (s.action === 'none') return { present: true, block: s.edited ? 'edited' : 'current', ready: true, writable: false };
   if (s.action === 'update') return { present: true, block: 'older', ready: false, writable: true, ...(s.additions ? { additions: s.additions } : {}) };
-  if (s.action === 'add') return { present: true, block: 'none', ready: false, writable: true };
+  if (s.action === 'add') {
+    if (name === 'CLAUDE.md' && depth === 0) {
+      const imp = findImportedInstructions(ctx.repo, text, { domain, project, domainNeeded: domainNeeded === true });
+      if (imp) {
+        return {
+          present: true, block: BLOCK_OF_SECTION[imp.section] || 'none', ready: imp.current === true, writable: false,
+          importedFrom: imp.importedName,
+          ...(imp.additions && imp.additions.length && !imp.current ? { additions: imp.additions } : {}),
+        };
+      }
+    }
+    return { present: true, block: 'none', ready: false, writable: true };
+  }
   if (s.reason === 'block_wrong_project') return { present: true, block: 'wrong-project', ready: false, writable: false };
   return { present: true, block: 'unreadable', reason: s.reason, ready: false, writable: false };
 }
@@ -233,7 +245,7 @@ export async function scanInstructions(input) {
     }
     files.push({
       name, present: b.present, block: b.block, ready: b.ready, writable: b.writable, ...(b.reason ? { reason: b.reason } : {}),
-      ...(b.linkTo ? { linkTo: b.linkTo } : {}), ...(b.additions ? { additions: b.additions } : {}), ...(b.replaceable ? { replaceable: true } : {}),
+      ...(b.linkTo ? { linkTo: b.linkTo } : {}), ...(b.importedFrom ? { importedFrom: b.importedFrom } : {}), ...(b.additions ? { additions: b.additions } : {}), ...(b.replaceable ? { replaceable: true } : {}),
       git: gf ? {
         tracked: gf.tracked, uncommitted: gf.uncommitted, untracked: gf.untracked, unpushed: gf.unpushed, behind: gf.behind,
         ...(gf.ignored ? { ignored: true } : {}),
@@ -292,7 +304,7 @@ export function a13Of({ files, present, here, onRemote = [] }) {
     if (!reads.some((n) => hasSection(byName[n]))) return A13.MISSING;
   }
   // B3: a git-ignored file is kept on this computer by the person's own choice — never "not committed".
-  if (files.some((f) => hasSection(f) && WRITABLE_FILES.includes(f.name) && f.git && !f.git.ignored && (f.git.untracked || f.git.uncommitted || f.git.unpushed || f.git.tracked === false))) return A13.NOT_COMMITTED;
-  if (files.some((f) => f.present && f.block === 'older')) return A13.UPDATE;
+  if (files.some((f) => !f.importedFrom && hasSection(f) && WRITABLE_FILES.includes(f.name) && f.git && !f.git.ignored && (f.git.untracked || f.git.uncommitted || f.git.unpushed || f.git.tracked === false))) return A13.NOT_COMMITTED;
+  if (files.some((f) => !f.importedFrom && f.present && f.block === 'older')) return A13.UPDATE;
   return A13.DONE;
 }

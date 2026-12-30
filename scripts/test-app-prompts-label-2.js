@@ -100,9 +100,10 @@ try {
 
   // ── A project of the person's own brain ──
   const SERVER = 'curator-abc123', PLACE = 'cloud-abc123-web';
-  const note = (scope, headline, from, late) => store.saveWorkingState('glass', { project: 'shop', scope, headline, nowState: `text of ${headline}`, harness: from ? 'Claude' : 'codex', ...(from ? { machine: PLACE } : {}) }, from ? { server: SERVER, n: 1, savedAt: late ? new Date(Date.now() + 2000).toISOString() : '2026-01-07T10:00:00.000Z' } : undefined);
-  const askShop = () => chat.sendMessage('glass', null, 'What is next in the shop with glass?', { persist: false, project: 'shop' });
-  const shop = async (claude, notes) => { write(claude); const b = await store.saveProjectBriefText('glass', 'shop', '# Shop\n\nMy own plan of the shop.\n', { allowCreate: true }); const r = []; for (const x of notes) r.push(await note(...x)); return { ...(await sent(askShop, () => 'ok')), stored: [b.ok, ...r.map((x) => x.ok)], why: [b, ...r] }; };
+  // From the phone into a project of his own: only a report on a task is work. A note without one is an idea (v4.26.0), and Ask is sent none.
+  const note = (scope, headline, from, late, isIdea) => store.saveWorkingState('glass', { project: 'shop', scope, headline, nowState: `text of ${headline}`, harness: from ? 'Claude' : 'codex', ...(from ? { machine: PLACE, ...(isIdea ? {} : { tasks: [{ id: 'T-001', state: 'in-progress' }] }) } : {}) }, from ? { server: SERVER, n: 1, savedAt: late ? new Date(Date.now() + 2000).toISOString() : '2026-01-07T10:00:00.000Z' } : undefined);
+  const askShop = (more) => chat.sendMessage('glass', null, 'What is next in the shop with glass?', { persist: false, project: 'shop', ...more });
+  const shop = async (claude, notes, more) => { write(claude); const b = await store.saveProjectBriefText('glass', 'shop', '# Shop\n\nMy own plan of the shop.\n', { allowCreate: true }); const r = []; for (const x of notes) r.push(await note(...x)); return { ...(await sent(() => askShop(more), () => 'ok')), stored: [b.ok, ...r.map((x) => x.ok)], why: [b, ...r] }; };
   const own = await shop(PLAIN, [['desk', 'own note', false]]); made['Ask with a project, only own notes'] = markOf(own.calls);
   if (process.argv.includes('--marks')) log('MARKS ' + JSON.stringify(made));
 
@@ -134,10 +135,25 @@ try {
   // ── §3 ──────────────────────────────────────────────────────────────────
   section('§3 a project of the person’s own brain, asked with Ask');
   const p0 = own.calls[0].prompt; ok(own.stored.every(Boolean) && p0.includes('text of own note') && p0.includes('My own plan of the shop.') && !p0.includes(CLOUD_LABEL), 'control: his own note and his brief are sent, without a label', own.why);
+  // Asked on 29 December, waits for the owner's answer: a newer REPORT ON A TASK from the phone is not sent to Ask in his own project either (his yes of 28 December is about ideas).
+  // By itself Ask opens the last WORK, never the phone's place (v4.26.0). Opened by its name, as an agent can, or in a brain started on the phone: its text, and then the label.
+  const named = { getProjectContext: (d, p, o) => store.getProjectContext(d, p, { ...o, scope: 'phone', machine: PLACE }) };
   for (const [name, notes] of [['the only note', [['phone', 'phone note', true]]], ['the newest work', [['desk', 'own note', false], ['phone', 'phone note', true, 'new']]]]) {
-    const r = await shop(PLAIN, notes), p = r.calls[0].prompt, at = p.indexOf(CLOUD_LABEL), first = Math.min(...['[Latest handoff', '[Work journal'].map((x) => p.indexOf(x)).filter((i) => i >= 0));
+    const r = await shop(PLAIN, notes, named), p = r.calls[0].prompt, at = p.indexOf(CLOUD_LABEL), first = Math.min(...['[Latest handoff', '[Work journal'].map((x) => p.indexOf(x)).filter((i) => i >= 0));
     ok(r.stored.every(Boolean) && p.includes('phone note') && at > 0 && p.indexOf(CLOUD_LABEL, at + 1) < 0 && at + CLOUD_LABEL.length + 2 === first && p.slice(at + CLOUD_LABEL.length, first) === '\n\n', `${name} came through Claude: the label, once, directly above the notes`, [r.why.map((x) => x.reason || x.ok), at, first, p.slice(Math.max(0, first - 200), first + 60)]);
     ok(p.indexOf('My own plan of the shop.') > 0 && p.indexOf('My own plan of the shop.') < at, 'his own brief stands above it: it is his word');
+  }
+  {
+    const r = await shop(MARKED, [['phone', 'phone note', true, 'new', true]]), p = r.calls[0].prompt, first = p.indexOf('[Latest handoff');
+    ok(r.stored.every(Boolean) && first > 0 && p.includes('text of phone note') && p.slice(0, first).endsWith(`${CLOUD_LABEL}\n\n`), 'IN A BRAIN STARTED ON THE PHONE a note without a task is the last handoff: Ask is sent it, the label directly above', [r.why.map((x) => x.reason || x.ok), first, p.slice(Math.max(0, first - 200), first + 60)]);
+  }
+  {
+    const bare = await shop(PLAIN, []), alone = await shop(PLAIN, [['phone', 'phone idea', true, 'new', true]]), beside = await shop(PLAIN, [['desk', 'own note', false], ['phone', 'phone idea', true, 'new', true]]);
+    ok(alone.stored.every(Boolean) && (await store.listIdeas('glass', 'shop')).length === 1 && markOf(alone.calls) === markOf(bare.calls) && markOf(beside.calls) === made['Ask with a project, only own notes'], 'AN IDEA from the phone that he has not given to anybody: Ask sends no word of it, alone or beside his newer or older work, byte for byte as without it', [alone.calls[0].prompt.includes('phone idea'), beside.calls[0].prompt.includes('phone idea')]);
+  }
+  {
+    const r = await shop(PLAIN, [['desk', 'own note', false], ['phone', 'phone note', true, 'new']]);
+    ok(r.stored.every(Boolean) && markOf(r.calls) === made['Ask with a project, only own notes'], 'a newer report on a task from the phone does not hide his last work: Ask is sent the work, byte for byte as without it', r.calls[0].prompt.includes('phone note'));
   }
   for (const scope of ['desk', 'phone']) {
     // The store then only NAMES the other place in what it hands over; nothing from there is sent.

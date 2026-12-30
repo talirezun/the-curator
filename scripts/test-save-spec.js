@@ -136,7 +136,7 @@ section('the handler: refuseIfReadonly yes, invalidateGraph no');
   ok(!/invalidateGraph/.test(fn), 'save_spec does not call invalidateGraph (state is outside the graph cache)');
   const { tools } = await import(W.mod('mcp/tools/index.js'));
   const names = tools.map((t) => t.definition.name);
-  ok(names.length === 25 && names[names.indexOf('save_foundation') + 1] === 'save_spec', 'registered after save_foundation: 25 tools', names.length);
+  ok(names.length === 27 && names[names.indexOf('save_foundation') + 1] === 'save_spec', 'registered after save_foundation: 27 tools', names.length);
   const def = tools.find((t) => t.definition.name === 'save_spec').definition;
   ok(Buffer.byteLength(JSON.stringify(def)) < 3200, `the definition is under the 3,200 B ceiling (${Buffer.byteLength(JSON.stringify(def))} B)`);
   ok(JSON.stringify(def.inputSchema.required) === '["scope","text","base_version"]', 'scope, text and base_version are required');

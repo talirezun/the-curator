@@ -27,7 +27,10 @@
  *                                        each item EXACTLY ONE fix (a button
  *                                        or link from shared/button.js); none,
  *                                        or two, THROWS. No items → '' (the
- *                                        band is not drawn).
+ *                                        band is not drawn). `quiet` (v4.26.0): ONE quiet
+ *                                        button beside it, Not now; anything else there THROWS.
+ *                                        `put` = { n, line }: the small line of what was put
+ *                                        off, and how many of those the number still counts.
  *   recordBand({ label, count?, bodyHtml }) folded, closed, cur-fold.
  *   quietLine({ path, kind?, noteHtml? }) kind 'markdown' (default) | 'git'.
  *                                        `noteHtml` is TRUSTED HTML, composed
@@ -120,9 +123,18 @@ export function glanceBand(o) {
     + (split ? '<div class="kit-band-figrow">' + cells + '</div>' : cells) + '</section>';
 }
 
+/** A need's quiet button: its own place, after the fix and never instead of it. '' or one `data-put-away` button. */
+function quietOf(who, it) {
+  const q = it && typeof it.quiet === 'string' ? it.quiet : '';
+  if (q && (controlCount(q) !== 1 || !/ data-kit-btn="quiet"/.test(q) || !/ data-put-away="/.test(q))) throw new Error(who + ': the quiet place holds Not now and nothing else');
+  return q;
+}
+const putOf = (o) => (o && o.put && typeof o.put.line === 'string' && o.put.line ? { n: Number.isInteger(o.put.n) ? o.put.n : 0, line: o.put.line } : { n: 0, line: '' });
+
 export function needsBand(o) {
   const items = o && Array.isArray(o.items) ? o.items : [];
-  if (!items.length) return '';
+  const put = putOf(o);
+  if (!items.length) return put.line;
   const rows = items.map((it) => {
     const reason = it && str(it.reason);
     if (!reason) throw new Error('needsBand: every item says its reason');
@@ -133,11 +145,11 @@ export function needsBand(o) {
       '<span class="kit-band-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>' +
       '<span class="kit-band-need-text"><span class="kit-band-need-reason">' + escapeHtml(reason) + '</span>' +
         (str(it.detail) ? '<span class="kit-band-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
-      '<span class="kit-band-need-fix">' + fix + '</span></li>';
+      '<span class="kit-band-need-fix">' + fix + quietOf('needsBand', it) + '</span></li>';
   }).join('');
   return '<section class="kit-band-needs" data-state="needs-you" aria-label="Needs you">' +
-    '<p class="kit-band-needs-head">Needs you ' + count(items.length, { need: true, label: items.length === 1 ? 'item' : 'items' }) + '</p>' +
-    '<ul class="kit-band-needs-list">' + rows + '</ul></section>';
+    '<p class="kit-band-needs-head">Needs you ' + count(items.length + put.n, { need: true, label: items.length + put.n === 1 ? 'item' : 'items' }) + '</p>' +
+    '<ul class="kit-band-needs-list">' + rows + '</ul></section>' + put.line;
 }
 
 export function recordBand(o) {
@@ -175,8 +187,10 @@ export function quietLine(o) {
  *     reason   the row's title (the effect, in plain words)
  *     detail   the cause and where (one line)
  *     fix      EXACTLY ONE control (a shared/button.js button); none or two THROWS
+ *     quiet    Not now, beside the fix (v4.26.0): shared/put-away.js notNow(); anything else THROWS
  *     opens    { id, label } — the row's › that opens its drawer (the steps
  *              behind the fix); a button with `data-kit-row-open`.
+ * `put` = { n, line } (v4.26.0): what was put off, as the small line under the list; `n` of them stay in the number.
  * The FIRST fix is the view's one primary (the caller passes it so). No items
  * → '' (the card is not drawn). Amber: this is the needs-you surface.
  */
@@ -184,9 +198,12 @@ export function quietLine(o) {
 export function needsHome(o) {
   const opts = o || {};
   const items = Array.isArray(opts.items) ? opts.items : [];
-  if (!items.length) return '';
+  const put = putOf(opts);
   const label = str(opts.label) || 'Needs you';
   const state = opts.tone === 'error' ? 'error' : 'needs-you';
+  const total = items.length + put.n;
+  const head = '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (total ? ' ' + (state === 'error' ? '<span class="kit-home-needs-n">' + markerShape('error', 10) + total + '</span>' : count(total, { need: true })) : '') + '</h2>';
+  if (!items.length) return put.line ? '<section class="kit-home-needs" data-state="' + state + '" aria-label="' + escapeHtml(label) + '">' + head + put.line + '</section>' : '';
   const rows = items.map((it) => {
     const reason = it && str(it.reason);
     if (!reason) throw new Error('needsHome: every item says its reason');
@@ -198,14 +215,13 @@ export function needsHome(o) {
       (str(it.mono) ? monoTile(it.mono) : '<span class="kit-home-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>') +
       '<span class="kit-home-need-text">' + (str(it.over) ? '<span class="kit-home-need-over">' + escapeHtml(it.over) + '</span>' : '') + '<span class="kit-home-need-reason">' + escapeHtml(reason) + '</span>' +
         (str(it.detailHtml) ? '<span class="kit-home-need-detail">' + it.detailHtml + '</span>' : str(it.detail) ? '<span class="kit-home-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
-      '<span class="kit-home-need-fix">' + fix + '</span>' +
+      '<span class="kit-home-need-fix">' + fix + quietOf('needsHome', it) + '</span>' +
       (op ? '<button type="button" class="kit-home-need-open"' + (str(op.elId) && /^[A-Za-z][A-Za-z0-9_-]*$/.test(op.elId) ? ' id="' + op.elId + '"' : '') + ' data-kit-row-open="' + escapeHtml(op.id) + '" aria-label="' + escapeHtml(str(op.label) || 'Open its steps') + '">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>' : '') +
     '</li>';
   }).join('');
   return '<section class="kit-home-needs" data-state="' + state + '" aria-label="' + escapeHtml(label) + '">' +
-    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (' ' + (state === 'error' ? '<span class="kit-home-needs-n">' + markerShape('error', 10) + items.length + '</span>' : count(items.length, { need: true }))) + '</h2>' +
-    '<ul class="kit-home-needs-list">' + rows + '</ul></section>';
+    head + '<ul class="kit-home-needs-list">' + rows + '</ul>' + put.line + '</section>';
 }
 
 /**

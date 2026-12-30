@@ -26,7 +26,7 @@ export { SHARED_LABEL };
 /** Tools whose answer holds a wiki's own words. */
 export const LABELLED = new Set([
   'get_index', 'get_graph_overview', 'get_tags', 'search_wiki', 'search_cross_domain', 'get_node', 'get_connected_nodes',
-  'get_backlinks', 'get_summary', 'get_raw_source', 'scan_wiki_health', 'scan_semantic_duplicates', 'get_health_dismissed',
+  'get_backlinks', 'get_summary', 'get_raw_source', 'scan_wiki_health', 'fix_wiki_issue', 'scan_semantic_duplicates', 'get_health_dismissed',
 ]);
 
 /** Tools that need no label here, and why. */
@@ -36,13 +36,14 @@ export const NOT_LABELLED = Object.freeze({
   list_projects: 'labels its own texts (context-framing.js)',
   get_project_context: 'labels its own texts (context-framing.js)',
   compile_to_wiki: 'refused on such a copy',
-  fix_wiki_issue: 'refused on such a copy',
   dismiss_wiki_issue: 'refused on such a copy',
   undismiss_wiki_issue: 'refused on such a copy',
   save_working_state: 'refused on such a copy',
   save_project_brief: 'refused on such a copy',
   save_foundation: 'refused on such a copy',
   save_spec: 'refused on such a copy',
+  propose_start: 'refused on such a copy',
+  get_start: 'the list an agent of this computer sent; no page',
 });
 
 const PROJECT_TOOLS = ['get_project_context', 'get_working_state', 'list_projects'];

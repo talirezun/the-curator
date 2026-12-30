@@ -10,7 +10,7 @@
  *      now), the merge rule said ONCE, Continue the one primary
  *   §3 step 2 Who builds: every other agent ticked, the other computer's note
  *      (kept in step vs Back up now), "Orchestrate ‹project›"
- *   §4 the write: ONE POST …/orchestration {on, orchestrator, excluded, expect}
+ *   §4 the write: a ticket for {on, orchestrator, excluded, expect}, then ONE POST …/orchestration {ticket}
  *      and nothing else; a refusal ("moved") is said and the answer re-read
  *   §5 done: the outcome, Undo, Copy "continue" prompt (the one primary),
  *      where to turn it off; setup-changed said once
@@ -59,6 +59,10 @@ function fakeApi(routes) {
 }
 const TASKS = '/api/memory/work/ticket-search/tasks';
 const ORCH = '/api/memory/work/ticket-search/orchestration';
+const TICKET = ORCH + '/ticket';
+/** The server's ticket route: t1, t2, … one per question. */
+const tickets = () => { let n = 0; return () => ({ ok: true, ticket: 't' + (++n) }); };
+const settled = () => new Promise((r) => setTimeout(r, 5));
 const screen = (st, pro) => '<div class="su-panel">' + O.flow.html(st, { pro }) + '</div>';
 
 section('§1 the door');
@@ -78,7 +82,7 @@ section('§1 the door');
 section('§2–§5 off → step 1 → step 2 → the write → done');
 {
   const api = fakeApi({ ['GET ' + TASKS]: FX('tasks-off.json'), 'GET /api/sync/lane': { ok: true, on: true, state: 'ok' },
-    ['POST ' + ORCH]: (b) => ({ ok: true, version: 4, runId: 'su-20261214-abc' }) });
+    ['POST ' + TICKET]: tickets(), ['POST ' + ORCH]: (b) => ({ ok: true, version: 4, runId: 'su-20261214-abc' }) });
   const st = O.flow.init({ args: { domain: 'work', project: 'ticket-search' } });
   await O.flow.load(st, api);
   st.now = Date.parse('2026-12-14T09:40:00Z');   // the fixture's clock
@@ -94,18 +98,23 @@ section('§2–§5 off → step 1 → step 2 → the write → done');
   ok(st.planner === 'claude-code/macbook-pro-862f5b', 'the first choice: the agent here in use now');
   await O.flow.press('plan', { getAttribute: () => 'codex/macbook-pro-862f5b' }, st, api);
   await O.flow.press('plan', { getAttribute: () => 'claude-code/macbook-pro-862f5b' }, st, api);
+  await settled(); ok(!api.calls.some((c) => c[0] === 'POST'), 'nothing is asked for while the last button is not on screen');
   await O.flow.press('next', null, st, api);
   const h2 = screen(st, false);
+  screen(st, true); await settled();
+  ok(api.calls.filter((c) => c[1] === TICKET).length === 1, 'the last button is drawn: one ticket, also when it is drawn twice', api.calls);
   const w2 = words(h2);
   ok(st.step === 2 && (h2.match(/type="checkbox"/g) || []).length === 3 && (h2.match(/ checked/g) || []).length === 3, 'step 2: every other agent, already ticked');
   ok(/These agents take tasks from Claude Code/.test(w2) && /Antigravity and OpenCode work on the Mac mini\. Tasks reach them kept in step, within about 2 minutes/.test(w2), 'the other computer\'s note: kept in step (lane on)', w2);
   ok(/Orchestrate ticket-search/.test(h2) && primaries(h2) === 1 && screenFaults(h2, { pro: false }).length === 0, '"Orchestrate ticket-search" is the one primary; G1 clean');
   ok(/Back up now on both computers/.test(O.computersNote([{ agent: 'opencode/mac-mini-862f5b', name: 'OpenCode · Mac mini', here: false, computer: 'Mac mini' }], false)), 'lane off: the note says Back up now on both computers');
   await O.flow.press('build', { getAttribute: () => 'antigravity/mac-mini-4b1e', checked: false }, st, api);
+  screen(st, false); await settled();
   await O.flow.press('go', null, st, api);
-  const posts = api.calls.filter((c) => c[0] === 'POST');
-  ok(posts.length === 1 && posts[0][1] === ORCH && JSON.stringify(posts[0][2]) === JSON.stringify({ on: true, orchestrator: 'claude-code/macbook-pro-862f5b', excluded: ['antigravity/mac-mini-4b1e'], expect: 3 }),
-    'ONE write: POST …/orchestration {on, orchestrator, excluded, expect} — nothing else', posts);
+  const asked = api.calls.filter((c) => c[1] === TICKET); const posts = api.calls.filter((c) => c[1] === ORCH);
+  ok(asked.length === 2 && JSON.stringify(asked[1][2]) === JSON.stringify({ on: true, orchestrator: 'claude-code/macbook-pro-862f5b', excluded: ['antigravity/mac-mini-4b1e'], expect: 3 }),
+    '★ a tick was taken out: a second ticket, for exactly {on, orchestrator, excluded, expect} on screen', asked);
+  ok(posts.length === 1 && JSON.stringify(posts[0][2]) === '{"ticket":"t2"}', '★ ONE write: POST …/orchestration with that ticket, nothing else', posts);
   ok(api.said.length === 1 && api.said[0].item === 'orchestrate:work/ticket-search', 'setup-changed is said once');
   for (const pro of [false, true]) {
     const h = screen(st, pro);
@@ -123,26 +132,52 @@ section('§2–§5 off → step 1 → step 2 → the write → done');
 section('§4b a refusal is said and the answer re-read');
 {
   let reads = 0;
-  const api = fakeApi({ ['GET ' + TASKS]: () => { reads++; return FX('tasks-off.json'); }, 'GET /api/sync/lane': null, ['POST ' + ORCH]: { ok: false, code: 'moved', current: { version: 5 } } });
+  const api = fakeApi({ ['GET ' + TASKS]: () => { reads++; return FX('tasks-off.json'); }, 'GET /api/sync/lane': null, ['POST ' + TICKET]: { ok: false, reason: 'moved', current: { version: 5 } } });
   const st = O.flow.init({ args: { domain: 'work', project: 'ticket-search' } });
   await O.flow.load(st, api);
   st.step = 2;
   await O.flow.press('go', null, st, api);
   ok(!st.done && /changed on another window or computer/.test(words(screen(st, false))) && reads === 2, '"moved": nothing is done, the refusal is said, the answer is read again');
   ok(/role="alert"/.test(screen(st, false)), 'the refusal is an alert in Simple');
+  ok(!api.calls.some((c) => c[1] === ORCH), 'and nothing was sent to be saved');
+}
+
+section('§4c a ticket the server no longer takes');
+{
+  const old = 'This page has been open for more than 10 minutes. Look again.';
+  let presses = 0;
+  const api = fakeApi({ ['GET ' + TASKS]: FX('tasks-off.json'), 'GET /api/sync/lane': null, ['POST ' + TICKET]: tickets(), ['POST ' + ORCH]: () => (++presses === 1 ? { ok: false, reason: 'ticket_old', error: old } : { ok: true, version: 4, runId: 'su-y' }) });
+  const st = O.flow.init({ args: { domain: 'work', project: 'ticket-search' } });
+  await O.flow.load(st, api); st.step = 2; screen(st, false); await settled();
+  await O.flow.press('go', null, st, api);
+  ok(!st.done && !st.busy && words(screen(st, false)).includes(old), '★ its own sentence is said, nothing is done'); await settled();
+  ok(api.calls.filter((c) => c[1] === TICKET).length === 2, 'and a new ticket is there');
+  await O.flow.press('go', null, st, api);
+  ok(st.done === 'on' && api.calls.filter((c) => c[1] === ORCH).map((c) => c[2].ticket).join() === 't1,t2', '★ the next press goes through with it', api.calls);
+}
+{
+  // Two ticks in quick succession: the answers never cross, the last choice has the last ticket.
+  const api = fakeApi({ ['GET ' + TASKS]: FX('tasks-off.json'), 'GET /api/sync/lane': null, ['POST ' + TICKET]: tickets(), ['POST ' + ORCH]: { ok: true, version: 4, runId: 'su-z' } });
+  const slow = api.post; api.post = async (u, b) => { if (u === TICKET) await new Promise((r) => setTimeout(r, api.calls.length % 2 ? 1 : 20)); return slow(u, b); };
+  const st = O.flow.init({ args: { domain: 'work', project: 'ticket-search' } });
+  await O.flow.load(st, api); st.step = 2; screen(st, false);
+  for (const a of ['antigravity/mac-mini-4b1e', 'codex/macbook-pro-862f5b']) { await O.flow.press('build', { getAttribute: () => a, checked: false }, st, api); screen(st, false); }
+  await O.flow.press('go', null, st, api);
+  const asked = api.calls.filter((c) => c[1] === TICKET); const sent = api.calls.find((c) => c[1] === ORCH);
+  ok(['antigravity/mac-mini-4b1e', 'codex/macbook-pro-862f5b'].every((a) => asked[asked.length - 1][2].excluded.includes(a)) && sent[2].ticket === 't' + asked.length, '★ quick ticks: the press carries the ticket of what is on screen', api.calls);
 }
 
 section('§6 already on → Turn it off');
 {
-  const api = fakeApi({ ['GET ' + TASKS]: FX('tasks-on.json'), 'GET /api/sync/lane': { ok: true, on: false }, ['POST ' + ORCH]: { ok: true, version: 4, runId: 'su-x' } });
+  const api = fakeApi({ ['GET ' + TASKS]: FX('tasks-on.json'), 'GET /api/sync/lane': { ok: true, on: false }, ['POST ' + TICKET]: tickets(), ['POST ' + ORCH]: { ok: true, version: 4, runId: 'su-x' } });
   const st = O.flow.init({ args: { domain: 'work', project: 'ticket-search' } });
   await O.flow.load(st, api);
   const h = screen(st, false);
   ok(/ticket-search is orchestrated\. Claude Code plans; Codex, Antigravity and OpenCode build\./.test(words(h)) && /Turn it off/.test(h) && /Change who plans/.test(h), 'on: who plans and builds, Change who plans, Turn it off');
   ok(screenFaults(h, { pro: false }).length === 0 && primaries(h) === 0, 'G1 clean, no primary (nothing to do)');
   await O.flow.press('off', null, st, api);
-  const p = api.calls.find((c) => c[0] === 'POST');
-  ok(p && JSON.stringify(p[2]) === JSON.stringify({ on: false, expect: 3 }), 'Turn it off: {on:false, expect} (files stay)', p && p[2]);
+  const p = api.calls.find((c) => c[1] === TICKET);
+  ok(p && JSON.stringify(api.calls.find((c) => c[1] === ORCH)[2]) === '{"ticket":"t1"}' && JSON.stringify(p[2]) === JSON.stringify({ on: false, expect: 3 }), 'Turn it off: {on:false, expect} (files stay)', p && p[2]);
   ok(/no longer orchestrated\. The Spec and every handoff stay\./.test(words(screen(st, false))), 'the outcome says the files stay');
 }
 

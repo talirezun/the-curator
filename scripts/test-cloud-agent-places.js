@@ -178,14 +178,15 @@ log('\n§4 Continue… and All projects (continue/wire.js, continue/model.js, al
   });
   const byId = Object.fromEntries(apModel.plans[0].all.map((l) => [l.id, l]));
   noBad(byId['T-001'].say, 'all/model.js toContinue (cloud)');
-  ok(byId['T-001'].say === 'Type “continue” in ChatGPT in the cloud.' && byId['T-002'].say === 'Type “continue” in Codex on Mac mini.' && byId['T-003'].say === 'Type “continue” in Antigravity.', 'all/model.js toContinue cloud vs computer vs no place', [byId['T-001'].say, byId['T-002'].say, byId['T-003'].say]);
+  // v4.26.0: the place stands at the step and the instruction behind Continue…; the sentence names the agent only.
+  ok(byId['T-001'].say === 'ChatGPT can take it now.' && byId['T-002'].say === 'Codex can take it now.' && byId['T-003'].say === 'Antigravity can take it now.' && byId['T-001'].copy && byId['T-002'].copy, 'all/model.js: who can take it, no typed instruction beside Continue…', [byId['T-001'].say, byId['T-002'].say, byId['T-003'].say]);
 
   const apHtml = AP.allProjectsHtml(apModel, {});
   const apRaw = apHtml.replace(/&amp;/g, '&');
   noBad(apHtml, 'all/page.js allProjectsHtml');
   ok(!apRaw.includes('on ' + PHONE_AND_WEB) && !apRaw.includes(', ' + PHONE_AND_WEB) && !apRaw.includes('· ' + PHONE_AND_WEB) && !apRaw.includes('<small>' + PHONE_AND_WEB), 'all/page.js raw HTML has no shown Claude & ChatGPT');
   const t1Html = AP.lineHtml(byId['T-001'], apModel.plans[0], false);
-  ok(t1Html.includes('title="Claude · in the cloud"') && t1Html.includes('<small>in the cloud</small>') && t1Html.includes('title="Codex · Mac mini"') && t1Html.includes('<small>Mac mini</small>'), 'all/page.js who() title and small cloud vs computer', t1Html.slice(0, 400));
+  ok(t1Html.includes('title="Claude · in the cloud"') && /<small class="ap-place"><svg[^]*?in the cloud<\/small>/.test(t1Html) && t1Html.includes('title="Codex · Mac mini"') && t1Html.includes('<small class="ap-place">Mac mini</small>'), 'all/page.js who() title and small cloud vs computer', t1Html.slice(0, 400));
   const rowCloudIdx = apHtml.indexOf('id="ap-shop-notes-cloud"'), rowPcIdx = apHtml.indexOf('id="ap-shop-notes-pc"');
   const rowCloudHtml = apHtml.slice(rowCloudIdx, rowPcIdx), rowPcHtml = apHtml.slice(rowPcIdx, apHtml.indexOf('</section>', rowPcIdx));
   ok(rowCloudHtml.includes('title="Claude · in the cloud"') && rowCloudHtml.includes('<small>in the cloud</small>') && rowPcHtml.includes('title="Codex · Mac mini"') && rowPcHtml.includes('<small>Mac mini</small>'), 'all/page.js rowHtml() title and small cloud vs computer');
@@ -196,7 +197,7 @@ log('\n§4 Continue… and All projects (continue/wire.js, continue/model.js, al
   // 5. all/model.js planModel computer count
   const finOnePc = AM.planModel({ domain: 'shop', project: 'done-one', saved: AGO1, planner: { name: cloudA.name, harness: 'claude' }, agents: [cloudA, pcA], tasks: [{ id: 'T-001', title: 'Done', state: 'merged', byAgent: pcA.agent, by: pcA.name, since: AGO1 }] }, { now: NOW, busy: new Set() });
   const finTwoPc = AM.planModel({ domain: 'shop', project: 'done-two', saved: AGO1, planner: { name: cloudA.name, harness: 'claude' }, agents: [cloudA, pcA, pcB], tasks: [{ id: 'T-001', title: 'Done', state: 'merged', byAgent: pcA.agent, by: pcA.name, since: AGO1 }] }, { now: NOW, busy: new Set() });
-  ok(finOnePc.sub === '1 task' && finTwoPc.sub === '1 task · 2 computers', 'all/model.js planModel leaves PHONE_AND_WEB out of computer count', [finOnePc.sub, finTwoPc.sub]);
+  ok(finOnePc.sub === '1 task · last merge 1 min ago' && finTwoPc.sub === '1 task · 2 computers · last merge 1 min ago', 'all/model.js planModel leaves PHONE_AND_WEB out of computer count', [finOnePc.sub, finTwoPc.sub]);
 }
 
 log('\n§5 Which agent can continue (Simple & Pro): cloud is Claude & ChatGPT with phone sign, never Unnamed computer or waiting');

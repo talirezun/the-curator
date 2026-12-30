@@ -194,7 +194,7 @@ export async function openModelChooser(o) {
   if (!host) return;
   const title = (t) => { const h = document.getElementById('kit-drawer-title'); if (h) h.textContent = t; };
   const find = (key) => { const c = s.data[s.job]; return [...c.picks, ...c.more, c.line].find((r) => r && keyOf(r) === key) || null; };
-  const errorHtml = () => (s.error ? notice({ tone: 'error', title: 'Nothing was changed', line: s.error }) : '');
+  const errorHtml = () => (s.error ? notice({ tone: 'error', title: 'Nothing was changed', line: s.error, ok: { matter: 'not-done', done: () => { s.error = ''; } } }) : '');
   const paintList = () => { const l = host.querySelector('[data-mdl-more-list]'); if (l) l.innerHTML = moreHtml(s.data, s); };
   function paint(focus) {
     if (!live()) return;

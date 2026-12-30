@@ -34,7 +34,7 @@ console.log('\n§1 Backup');
     const status = structuredClone(FX.statusSafe); const overview = structuredClone(FX.overviewSafe);
     if (outcome) { status.changesCount = 18; if (overview.thisComputer) overview.thisComputer.pending = 18; }
     const env = { state: { status, overview, originals: FX.originals, computers: FX.computers, remote: null, outcome, acting: null }, SM, SP, livePicture: LV.livePicture, crossWriteBusy: () => false, renderDisconnect: () => '', liveFrame: () => null,
-      SYNC_RUN_KINDS: ['sync', 'push', 'pull'], live: null, runExtras: () => '', noteAge: () => '', phoneJobShown: () => null, isCatalogueCode: () => true, checkingNoteHtml: () => '', checkingFigureHtml: () => '', statusReadFailedHtml: () => '', errorHtml: () => '', backupWarningsHtml: () => '', crossWriteTitle: () => '', SPLIT_TITLE: '', splitDetail: () => '' };
+      SYNC_RUN_KINDS: ['sync', 'push', 'pull'], live: null, runExtras: () => '', noteAge: () => '', phoneJobShown: () => null, isCatalogueCode: () => true, checkingNoteHtml: () => '', checkingFigureHtml: () => '', statusReadFailedHtml: () => '', errorHtml: () => '', backupWarningsHtml: () => '', crossWriteTitle: () => '', putOffUntil: () => null, SPLIT_TITLE: '', splitDetail: () => '' };
     return lift('sync.js', ['renderConfigured'], env, 'return renderConfigured(state.status);');
   };
   for (const kind of ['sync', 'push', 'pull']) {
@@ -77,7 +77,7 @@ console.log('\n§3 a word or a door that said too little');
   // Pro's Home left open overnight: Home repaints once a minute, and the first repaint of a new day reads once.
   const WM = await mod('home/work/model.js');
   let looks = 0; const host = {};
-  const repaint = lift('home/work/page.js', ['renderWork', 'savesOf'], { WM, savesSeen: '', ctx: null, host, paint: () => {}, data: { today: '2026-12-22' }, dayAsked: '', lookAgain: () => { looks++; } }, 'return (el) => { renderWork(el, {}); return (d) => { data = d; }; };');
+  const repaint = lift('home/work/page.js', ['renderWork', 'savesOf'], { WM, savesSeen: '', ctx: null, host, narrow: false, isNarrowWidth: () => false, hostWidth: () => 0, paint: () => {}, data: { today: '2026-12-22' }, dayAsked: '', lookAgain: () => { looks++; } }, 'return (el) => { renderWork(el, {}); return (d) => { data = d; }; };');
   const setData = repaint(host); repaint(host); repaint(host);
   const first = looks; setData({ today: WM.dayOf(Date.now()) }); repaint(host);
   ok(first === 1 && looks === 1, '★ Pro’s Home: a new day is read once, not at every repaint', [first, looks]);

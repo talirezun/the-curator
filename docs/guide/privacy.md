@@ -18,7 +18,7 @@ flowchart LR
 | Route | What it carries | Who sends it |
 |---|---|---|
 | **Backup** | Domains: pages, sources' full text, project memory, conversations | You press **Back up now**, or **Automatic backup** does |
-| **Keep your computers in step** | New handoffs and tasks, within a minute or so | The app, when you switch it on in Setup |
+| **Keep your computers in step** | New handoffs and tasks, usually within about 2 minutes, while The Curator is open | The app, when you switch it on in Setup |
 | **Your project's git** | Your code and its `CLAUDE.md`, `AGENTS.md`, `.curator-project` | You and your agent; The Curator never commits |
 
 **Never leaves:** your AI keys, your GitHub tokens, your Cloudflare token (when kept), the original files you added, and which folder on this computer belongs to which project.

@@ -73,7 +73,7 @@ ok(needs5[0].fix.kind === 'door' && needs5[0].fix.target.length === 5 && needs5[
 const needs1 = HM.homeNeeds({ now: NOW, projects: [five[0]] });
 ok(needs1.length === 1 && needs1[0].needId === 'folder' && needs1[0].fix.kind === 'door' && needs1[0].fix.door.flow === 'folder' && !needs1[0].count, 'one project keeps its own row, its door at that project’s folder');
 const html = PG.homePageHtml({ levels: HM.homeLevels(needs5, null) });
-ok((html.match(/<button(?![^>]*class="kit-mk-door[ "])[^>]*data-setup-door=/g) || []).length === 1 && /Needs you <span class="hm-lvl-count"[^>]*>(?:<svg.*?<\/svg>)?5</.test(html), 'the page draws the one row with the badge 5 and ONE door');
+ok((html.match(/<button(?![^>]*class="kit-mk-door[ "])[^>]*data-setup-door=/g) || []).length === 1 && /Needs you <span class="hm-lvl-count hn-count"[^>]*>(?:<svg.*?<\/svg>)?5</.test(html), 'the page draws the one row with the badge 5 and ONE door');
 
 console.log('\n§3 ONE count: header, badge, rail, and sidebar ◆ marks from one world');
 {
@@ -87,7 +87,7 @@ console.log('\n§3 ONE count: header, badge, rail, and sidebar ◆ marks from on
   const needs = HM.homeNeeds(all);
   const lv = HM.homeLevels(needs, null);
   const page = PG.homePageHtml({ levels: lv });
-  const badge = (page.match(/Needs you <span class="hm-lvl-count"[^>]*>(?:<svg.*?<\/svg>)?(\d+)/) || [])[1];
+  const badge = (page.match(/Needs you <span class="hm-lvl-count hn-count"[^>]*>(?:<svg.*?<\/svg>)?(\d+)/) || [])[1];
   // The sidebar's mark is needsItems over each project's own reading (memory.js prjSidebarMark).
   const readings = { a1: noFolder(true), a2: noFolder(true), a3: noFolder(true), a4: noFolder(true), i1: noFolder(false), i2: noFolder(false), i3: noFolder(false) };
   const sidebar = Object.values(readings).reduce((n, d) => n + M.needsItems(d, { pro: false, machineWord: 'computer' }).length, 0);

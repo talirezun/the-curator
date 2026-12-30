@@ -32,6 +32,7 @@ export const NEVER_IN_CLOUD = [
   'get_raw_source', 'scan_wiki_health', 'scan_semantic_duplicates', 'get_health_dismissed',
   'compile_to_wiki', 'fix_wiki_issue', 'dismiss_wiki_issue', 'undismiss_wiki_issue',
   'save_working_state', 'save_project_brief', 'save_foundation', 'save_spec',
+  'propose_start', 'get_start',   // v4.26.0: the list waits on the computer, and so does the press
 ];
 
 /**

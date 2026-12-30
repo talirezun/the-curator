@@ -99,7 +99,7 @@ async function readAll(c) {
   await delay(1500); await settled(page, { quiet: 700, max: 12_000 });
   const home = await page.evaluate((x) => {
     const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
-    const rows = [...document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need')].map((n) => ({ key: n.getAttribute('data-need'), title: t(n.querySelector('.hm-need-title')) }));
+    const rows = [...document.querySelectorAll('.hn-need:not(.hn-put-item)[data-level="red"], .hn-need:not(.hn-put-item)[data-level="amber"]')].map((n) => ({ key: n.getAttribute('data-need'), title: t(n.querySelector('.hn-full-title')) }));
     return { rows, first: !!document.querySelector('#hm-first .ft'), offer: rows.filter((r) => r.key === 'offer:build:' + x).map((r) => r.title).join(' '), line: t(document.querySelector('.hm-page .kit-op-status')) };
   }, at);
   const glance = await TC.glanceNow(c);
@@ -291,7 +291,8 @@ try {
     await TC.visit(page, W, ben, 'home');
     const row = `[data-need="offer:plan:${ben.at.domain}/${ben.at.project}"]`;
     await TC.until(page, 'Home’s row', (s) => !!document.querySelector(s), row);
-    await pressSel(page, row + ' .hm-need-fix button');
+    if (await page.evaluate((s) => !!document.querySelector('#hn-fold[data-open="false"] ' + s), row)) { await pressSel(page, '#hn-more'); await delay(400); }
+    await pressSel(page, row + ' .hn-acts button');
     await TC.readAndAccept(page);
     step('Ana sees that Ben plans', !!await sees(a, (x) => x.team.planner && !x.team.planner.here && x.team.planner.name === 'Ben Ito'));
     const r = await ben.agent.plan(spec({ by1: '@ana-demo', by9: `codex/${ben.machine}`, s11: 'canceled', by11: `codex/${ben.machine}`, more: '- [ ] T-012 Check the numbers | status: todo | by: @ana-demo | note: Against the old table.\n' }));

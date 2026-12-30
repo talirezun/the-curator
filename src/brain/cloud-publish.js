@@ -58,6 +58,7 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { getDomainsDir } from './config.js';
 import { getSyncJob, startPhoneJob } from './sync-job.js';
+import { unfinishedStartPaths, unfinishedStarts } from './start-runs.js';
 
 export const CLOUD_BRANCH = 'curator-cloud';
 export const CLOUD_REF = `refs/heads/${CLOUD_BRANCH}`;
@@ -235,11 +236,22 @@ async function publishOnce({ domains, address, step, signal }) {
   let gitCalls = 0;
   const git = (args, opts) => { gitCalls++; return g(args, opts); };
   const goOn = () => { if (signal && signal.aborted) throw new PublishError('stopped'); };
-  const ticked = [...new Set((domains || []).filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)))].sort();
+  const wanted = [...new Set((domains || []).filter((d) => typeof d === 'string' && DOMAIN_RE.test(d)))].sort();
   const { paths, CLOUD_INDEX_FORMAT } = await import('./cloud-index-read.js');
   // It is built from the folder, not from a commit: never while saves stand half made there. Asked again before the push.
-  const whole = async () => { if (await (await import('./cloud-backup.js')).halfMade()) throw new PublishError('brains-unreadable', 'saves stand half made'); };
+  // A start that is half made waits alone (v4.26.0), as in Backup: the new brain, or the one project in a brain he had. The rest
+  // of that brain and all others go. The first backup after Finish or Undo sends what waited.
+  let half = null;
+  const whole = async () => {
+    if (await (await import('./cloud-backup.js')).halfMade()) throw new PublishError('brains-unreadable', 'saves stand half made');
+    let now;
+    try { now = unfinishedStartPaths().filter((p) => wanted.includes(p.split('/')[0])); } catch { throw new PublishError('brains-unreadable', 'the notes of the starts cannot be read'); }
+    if (half && now.some((p) => !half.includes(p))) throw new PublishError('brains-unreadable', 'a start began while the copy was made');
+    half = half || now;
+  };
   await whole();
+  const ticked = wanted.filter((d) => !half.includes(d));
+  const hidden = half.filter((p) => p.includes('/')).map((p) => p.replace('/state/', '/'));
   step('phone', { n: 0, of: ticked.length });
 
   // 1. What GitHub holds now, whichever computer sent it. Its unchanged domains are reused, so a second
@@ -310,7 +322,7 @@ async function publishOnce({ domains, address, step, signal }) {
     try { tree = String((await git(['ls-tree', '-r', '-z', '--full-tree', PUBLISHED_REF])).stdout); } catch (err) { throw new PublishError('git-failed', err && err.message); }
   }
 
-  const cloud = want.includes('refs/heads/main') ? await cloudFacts(git, recorded, there ? batch[2] : null) : null;
+  const cloud = want.includes('refs/heads/main') ? await cloudFacts(git, recorded, there ? batch[2] : null, half) : null;
 
   // The computer's name, as its own computer file says (no git).
   let computer = null;
@@ -338,7 +350,7 @@ async function publishOnce({ domains, address, step, signal }) {
       // The zone a pairing code sends from this computer (Setup's timeZoneHere()):
       // its "as of backup" words go in the manifest, so the Worker needs no Intl.
       timeZones: [(() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return null; } })()].filter(Boolean),
-      ...(cloud ? { cloud } : {}),
+      ...(cloud ? { cloud } : {}), ...(hidden.length ? { hidden } : {}),
     },
   }, { signal, onDomain: (n, of) => step('phone', { n, of }) });
 
@@ -393,7 +405,7 @@ export function noteSettled(server, n) { if (Number.isSafeInteger(n) && n > (set
  * `item`: the list as step 1 fetched it, null when GitHub has none. The copy this computer remembers is still under
  * PUBLISHED_REF then, and must not be asked: the server never heard of it if the branch was taken away.
  */
-async function cloudFacts(git, settings, item) {
+async function cloudFacts(git, settings, item, half = []) {
   const { readRecords, stillStands, cloudPart } = await import('./cloud-manifest.js');
   let records, last = null;
   try { last = item && !item.missing ? JSON.parse(item.body.toString('utf8')).cloud : null; } catch { last = null; }
@@ -404,9 +416,11 @@ async function cloudFacts(git, settings, item) {
   if (!records) return null;
   let handoffs;
   try { handoffs = await (await import('./cloud-home-gate.js')).handoffProjects({ server: settings.worker, ticked: settings.domains }); } catch (err) { throw new PublishError('brains-unreadable', err && err.message); }
+  const waits = (where) => half.some((p) => where === p.replace('/state/', '/') || where.startsWith(`${p}/`));   // a half-made start was never in it
   // A shorter list would tell the server that he took these off.
-  if (handoffs.unread.length) throw new PublishError('brains-unreadable', handoffs.unread.map((u) => u.where).join(', '));
-  return cloudPart({ records, server: settings.worker, settings, last, handoffs, now: Date.now(), settled: settledOf.get(settings.worker) });
+  const unread = handoffs.unread.filter((u) => !waits(u.where));
+  if (unread.length) throw new PublishError('brains-unreadable', unread.map((u) => u.where).join(', '));
+  return cloudPart({ records, server: settings.worker, settings, last, handoffs: handoffs.filter((x) => !waits(`${x.domain}/${x.project}`)), now: Date.now(), settled: settledOf.get(settings.worker) });
 }
 
 /** What a copy on GitHub says of itself. A manifest that cannot be read says nothing. */
@@ -477,6 +491,17 @@ export async function startAfterBackup() {
   return true;
 }
 
+/** What a half-made start keeps off the phone, in words; null when nothing does. Only what is there. */
+function startsWaitLine(domains) {
+  let half;
+  try { half = [...unfinishedStarts()]; } catch { return null; }   // Backup itself says it
+  const say = (end, why) => {
+    const names = half.filter(([p, e]) => e === end && domains.includes(p.split('/')[0]) && existsSync(path.join(getDomainsDir(), p))).map(([p]) => p.split('/').pop());
+    return names.length ? `Not on your phone yet: ${names.join(', ')}. ${why}` : '';
+  };
+  return [say('start', 'The start stopped halfway. Finish or undo it on this computer.'), say('undo', 'Undo stopped before it was through. Press Undo again.')].filter(Boolean).join(' ') || null;
+}
+
 /**
  * What this computer can say about the phone's copy: null when Claude & ChatGPT is off, else { asOf, state, domains, line }.
  *   'same'            it was made from the newest backup this computer knows of on GitHub, with today's domains
@@ -493,7 +518,7 @@ export async function phoneCopyState() {
     const cc = await import('./cloud-config.js'), pub = cc.readPublished(), w = await (await import('./cloud-home.js')).lastWaiting();
     const { phone } = getSyncJob();
     const failed = phone && phone.state === 'failed' ? phone : null;
-    const rest = { domains: record.domains.length, line: failed ? failed.line : null, ...(w > 0 ? { waiting: w } : {}) };
+    const rest = { domains: record.domains.length, line: [failed && failed.line, startsWaitLine(record.domains)].filter(Boolean).join(' ') || null, ...(w > 0 ? { waiting: w } : {}) };
     if (!pub) return { asOf: null, state: 'none', ...rest };
     if (failed) return { asOf: pub.asOf, state: ['offline', 'token-refused'].includes(failed.code) ? 'sent-from-here' : 'older', ...rest };
     const main = (await g(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main'], { okCodes: [1] })).stdout.trim();

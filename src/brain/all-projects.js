@@ -23,6 +23,14 @@ export const HANDS = 3;
 /** The later of two ISO times, or null: an agent that saved here is heard of, also when the log of its calls is gone. */
 const newest = (a, b) => [a, b].filter((x) => Number.isFinite(Date.parse(x || ''))).sort((x, y) => Date.parse(y) - Date.parse(x))[0] || null;
 
+const WHO_FIELDS = ['now', 'thisComputer', 'here', 'hereIdle', 'others', 'people', 'lane', 'workers', 'plans', 'room'];
+function whoOf(presence) {
+  if (!presence) return null;
+  const out = {};
+  for (const k of WHO_FIELDS) if (presence[k] !== undefined) out[k] = presence[k];
+  return out;
+}
+
 const steps = new Map();   // "domain/project" → { at, next }
 const touch = registerIdleCache('all-projects', { size: () => steps.size, clear: () => { steps.clear(); } });
 /** TEST-ONLY */
@@ -81,7 +89,9 @@ export function planOf(domain, project, a) {
 export function planEnd(tasks) {
   const live = tasks.filter((t) => t.state !== 'canceled');
   const over = live.length > 0 && live.every((t) => t.state === 'merged' || t.state === 'done');
-  return { over, at: over ? Math.max(...live.map((t) => Date.parse(t.since) || 0)) : null };
+  if (!over) return { over: false, at: null };
+  const times = live.map((t) => Date.parse(t.since || '')).filter((ms) => Number.isFinite(ms) && ms > 0);
+  return { over: true, at: times.length ? Math.max(...times) : null };
 }
 
 async function nextOf(p) {
@@ -130,7 +140,8 @@ export async function allProjects(o = {}, now = Date.now()) {
       const a = await tasksPayload(p.domain, p.project, { now });
       if (!a.on || !a.spec.present || !a.tasks.length) return null;
       const end = planEnd(a.tasks);
-      return end.over && now - end.at > FINISHED_MS ? null : planOf(p.domain, p.project, a);
+      const endAt = end.at !== null ? end.at : (Date.parse(a.spec.saved || '') || null);
+      return end.over && endAt !== null && now - endAt > FINISHED_MS ? null : planOf(p.domain, p.project, a);
     }, null);
     // v4.24.1: an agent not used in this project leaves its row, except as the one that had it last: that is what happened.
     const away = Object.keys(await part('the settings of ' + p.project, () => ws.readNotUsed(p.domain, p.project), {}));
@@ -157,6 +168,7 @@ export async function allProjects(o = {}, now = Date.now()) {
       })),
       people: (presence.people || []).map((x) => ({ name: x.name, asOf: x.asOf, saves: x.saves.map((s) => ({ id: s.harnessId, label: s.label, computer: s.computer, at: s.at })) })),
     },
+    who: whoOf(presence),
     missing,
   };
 }

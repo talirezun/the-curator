@@ -510,6 +510,24 @@ section('§10 — only a PRESSED panel animates, in every stylesheet in /next');
   ok('CONTROL: and the entrance still exists, on the stamped selector', stamped >= 1, String(stamped));
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+section('§11 — Undo after a delete: it is back, also when the page fails to read again');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const doc = makeDoc();
+  const act = () => [...doc.body.walk()].find((n) => n.className === 'cur-toast-act');
+  const was = { document: globalThis.document, fetch: globalThis.fetch, error: console.error };
+  Object.assign(globalThis, { document: doc, fetch: async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }) });
+  console.error = () => {};
+  const { inTheTrash } = await import('../src/public/next/shared/delete-card.js');
+  await inTheTrash({ name: 'flat', trash: { kind: 'projects', id: 'x' }, onRestored: () => { throw new Error('the page broke'); } });
+  ok('the line has a button to press', !!act() && doc.body.textContent.includes('flat is in the Trash'), doc.body.textContent);
+  act().dispatch('click');
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  ok('it says that it is back, never that it was not put back', doc.body.textContent.includes('flat is back') && !doc.body.textContent.includes('not put back'), doc.body.textContent);
+  console.error = was.error; globalThis.document = was.document; globalThis.fetch = was.fetch;
+}
+
 console.log('\n' + '-'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 if (failed) { console.log('❌ ' + failed + ' toast / info-panel assertion(s) failed'); process.exit(1); }

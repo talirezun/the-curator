@@ -176,6 +176,17 @@ function toMs(t) {
   return null;
 }
 
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** ISO string, epoch ms or Date → "16 December", the day as this computer's clock has it; with its year when it is not this one ("16 December 2025"). null when not a readable time. */
+export function fmtDayMonth(isoOrMs, now = Date.now()) {
+  const t = toMs(isoOrMs);
+  if (t === null) return null;
+  const d = new Date(t);
+  const year = d.getFullYear();
+  return d.getDate() + ' ' + FULL_MONTHS[d.getMonth()] + (year === new Date(now).getFullYear() ? '' : ' ' + year);
+}
+
 /** "just now" / "27 min ago" / "21 hr ago" / "1 day ago" / "2 weeks ago" …
  *  null when there is no readable time. See the header for the future. */
 export function fmtAge(isoOrMs, now = Date.now()) {

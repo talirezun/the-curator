@@ -647,9 +647,9 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
   // v4.23.0: FOUR are left in memory.js (named here by URL); every write of what agents read is views/projects/read-wire.js's, whose
   // census is exact too. Tiers 2 and 3 are never written from either.
   const methods = (memCode.match(/method:\s*'[A-Z]+'/g) || []).sort();
-  ok('memory.js issues exactly FOUR writes: DELETE x1, POST x2, PUT x1, every one a LITERAL', methods.join(',') === "method: 'DELETE',method: 'POST',method: 'POST',method: 'PUT'", methods.join(','));
-  ok('...they are: delete a handoff, show a file in its folder, back up now, this computer\'s context window',
-    /'\/scopes\/' \+ encodeURIComponent\(scope\), \{\s*method: 'DELETE'/.test(memCode) && /fetch\('\/api\/setup\/reveal', \{\s*method: 'POST'/.test(memCode)
+  ok('memory.js issues exactly THREE writes of its own: POST x2, PUT x1 (the DELETE is the delete card\'s, below), every one a LITERAL', methods.join(',') === "method: 'POST',method: 'POST',method: 'PUT'", methods.join(','));
+  ok('...they are: show a file in its folder, back up now, this computer\'s context window',
+    /fetch\('\/api\/setup\/reveal', \{\s*method: 'POST'/.test(memCode)
     && /fetch\('\/api\/sync\/sync', \{ method: 'POST' \}\)/.test(memCode) && /fetch\('\/api\/config\/context-window', \{\s*method: 'PUT'/.test(memCode));
   const rw = stripComments(read('views/projects/read-wire.js'));
   const writes = [...rw.matchAll(/\b(?:write|send)\('([A-Z]+)', ([^;]*?)\);/g)].map((m) => m[1] + ' ' + m[2].replace(/\s+/g, ' '));
@@ -683,8 +683,8 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
       || /const a = doc && doc\.authoredBy;[\s\S]{0,80}a\.kind === 'human'/.test(
         readFileSync(new URL('../src/public/next/shared/foundations-sources.js', import.meta.url), 'utf8')));
   }
-  ok('...and the DELETE sends its typed confirmation (ws-delete.js), which the route re-checks',
-    /\{\s*method: 'DELETE',[\s\S]{0,160}body: wsDeleteBody\(del\)/.test(memCode));
+  ok('...and the DELETE sends the name and what the card showed, which the route re-checks',
+    /askServer\(url, 'DELETE', \{ confirm: scope, basis: p\.basis \}\)/.test(memCode));
   ok('...and NOT ONE of the five names a scope, a computer or a journal',
     !/foundations\/[^']*scope|projects\/[^']*machine/.test(memCode));
   ok('memory.js never calls the tier 2/3 write tool by name',

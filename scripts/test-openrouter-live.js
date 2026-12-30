@@ -26,16 +26,13 @@
  *   §5 MONEY. The model used must have a `MODEL_PRICES_USD_PER_MTOK` entry, and
  *      the price this repo types by hand must equal the bill OpenRouter reports.
  *
- * ── THE MODEL, AND WHY IT IS NOT THE PINNED DEFAULT ────────────────────────
- * `ibm-granite/granite-4.0-h-micro` — the CHEAPEST hand-measured model The
- * Curator offers anywhere ($0.017/$0.112 per 1M), build-lane eligible
- * (`jsonRaw: true`, 9 of 9 clean runs), and the sole rung of
- * `FALLBACK_CHAINS.openrouter`. `DEFAULTS.openrouter` is `upstage/solar-pro4`
- * and is asserted as a FACT in §5 without being called: a live gate should not
- * bill 4x for a transport question, and the two models take byte-identical
- * paths through the adapter. Nothing here ever reaches an UNMEASURED model —
- * the runtime catalogue is never synced or restored by this suite, so the
- * offerable set is the static hand-measured one.
+ * ── THE MODEL ───────────────────────────────────────────────────────────────
+ * `upstage/solar-pro4`, `DEFAULTS.openrouter` itself, since 2026-12-30. Until then it was the cheaper
+ * `ibm-granite/granite-4.0-h-micro`, which OpenRouter withdrew in November 2026: the suite could run
+ * nothing. Solar is measured, does not think, and its typed price matches the bill; `z-ai/glm-5.3-flash`
+ * is cheaper but thinks, and its typed price is older than OpenRouter's. Nothing here ever reaches an
+ * UNMEASURED model: the runtime catalogue is never synced or restored by this suite, so the offerable
+ * set is the static hand-measured one.
  *
  * ── ISOLATION: STRICTER THAN THE SIBLING LIVE SUITES, DELIBERATELY ─────────
  * `CURATOR_TEST_USER_DATA_DIR` + `CURATOR_TEST_DOMAINS_DIR` both point at
@@ -79,7 +76,7 @@
  * named defect (a producer emitting a token it does not mean), so the failure
  * prints `code` and `status` instead and a human reads them in one line.
  *
- * COST: ~$0.0002 per run, measured. The total reported spend is printed at the
+ * COST: ~$0.0012 per run, measured 2026-12-30. The total reported spend is printed at the
  * end and §5 fails the suite if it exceeds one cent.
  *
  * Run: OPENROUTER_API_KEY=… node scripts/test-openrouter-live.js
@@ -112,7 +109,7 @@ delete process.env.DOMAINS_PATH;
 delete process.env.GEMINI_API_KEY;
 delete process.env.ANTHROPIC_API_KEY;
 
-const MODEL = 'ibm-granite/granite-4.0-h-micro';
+const MODEL = 'upstage/solar-pro4';
 // LLM_MODEL is llm.js's documented single global model override, honoured only
 // for the ACTIVE provider. It is how the ingest in §2 — which has no per-call
 // model parameter — runs on the cheapest measured model instead of the pinned
@@ -242,8 +239,8 @@ try {
     // skipped) rather than failing on a catalogue fact. Measured 2026-11-07:
     // ibm-granite/granite-4.0-h-micro "is no longer available". Re-pin MODEL to
     // another measured thinks:false model (and its price row) to bring it back.
-    if (err && err.code === 'OPENROUTER_MODEL_NOT_FOUND') {
-      console.log(`⏭  SKIP: ${MODEL} is retired on OpenRouter (OPENROUTER_MODEL_NOT_FOUND) - this suite is pinned to that one route.`);
+    if (err && (err.code === 'OPENROUTER_MODEL_NOT_FOUND' || err.code === 'MODEL_GONE')) {   // MODEL_GONE: the same, as the app words it since v4.24.0
+      console.log(`⏭  SKIP: ${MODEL} is retired on OpenRouter (${err.code}) - this suite is pinned to that one route.`);
       console.log('   Re-pin MODEL to another measured non-reasoning model, with its price row, to run it again.');
       cleanup();
       process.exit(0);
@@ -475,7 +472,7 @@ rather than a defect.
     'every delta carries one of exactly two normalised types');
   assertTrue(deltas.every(d => typeof d.text === 'string' && d.text.length > 0),
     'no empty delta was emitted (the ~110-empty-frames trap on the reasoning phase)');
-  // `ibm-granite/granite-4.0-h-micro` is measured `thinks: false`. The v3.23.0
+  // `upstage/solar-pro4` is measured `thinks: false`. The v3.23.0
   // rule is that an absent thinking region is reported as ABSENT and never
   // invented, so the assertion is the ABSENCE — and it is anchored to the
   // catalogue entry so a future model swap makes this section change on purpose.

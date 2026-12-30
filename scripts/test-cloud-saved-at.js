@@ -25,12 +25,13 @@ mkdirSync(D); mkdirSync(path.join(T, 'user')); process.env.CURATOR_TEST_USER_DAT
 console.error = console.warn = () => {};
 (await import('../src/brain/config.js')).__setDomainsDirOverride(D);
 const { createDomain } = await import('../src/brain/files.js');
+const { withCloudMark } = await import('../src/brain/cloud-brain.js');
 const W = await import('../src/brain/working-state.js');
 const { savesOfDay, dayName } = await import('../src/brain/handoff-format.js');
 let k = 0;
-/** A brain of its own for each story. */
-async function fresh() {
-  const d = `acme${++k}`; await createDomain(d, d, 'd', 'generic');
+/** A brain of its own for each story, started on the phone: there every save from it is a handoff. `isHis`: one of his own, where such a save is an idea. */
+async function fresh({ isHis = false } = {}) {
+  const d = `acme${++k}`; await createDomain(d, d, 'd', 'generic'); const file = path.join(D, d, 'CLAUDE.md'); if (!isHis) writeFileSync(file, withCloudMark(readFileSync(file, 'utf8'), 'a1b2c3d4'));
   const dir = path.join(D, d, 'state'); const pair = path.join(dir, 'claude', 'cloud-abc123-web');
   const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
   return {
@@ -56,6 +57,9 @@ section('§1 the time of the save');
   await s.save('two', from(8, at(4)));
   const l = await W.listWorkingScopes(s.d, { project: s.d });
   ok(l.scopes[0].scope === 'local' && l.scopes.length === 2, 'an old note that arrives today is not the newest', l.scopes.map((x) => x.scope));
+  const his = await fresh({ isHis: true }); await W.saveWorkingState(his.d, { project: his.d, scope: 'local', machine: 'macbook-0a1b2c', harness: 'claude-code', headline: 'here', nowState: 'later' }); await his.save('two', from(8, at(4)));
+  const own = await W.listWorkingScopes(his.d, { project: his.d }), ideas = await W.listIdeas(his.d, his.d);
+  ok(eq(own.scopes.map((x) => x.scope), ['local']) && eq(ideas.map((x) => [x.headline, x.at]), [['two', at(4)]]), 'in a brain of his own it is an idea: no list of the work has it, and it stands apart with the time it was SAVED', [own.scopes.map((x) => x.scope), ideas]);
   const g = await W.saveWorkingState(s.d, { project: s.d, scope: 'obs', machine: 'cloud-abc123-web', headline: 'x', observations: ['seen'] }, from(9, at(5)));
   ok(g.ok && readFileSync(path.join(D, s.d, 'state/obs/cloud-abc123-web/current.md'), 'utf8').includes(`seen — observed ${at(5)}`), 'an observation without a time gets the time of the save');
 }

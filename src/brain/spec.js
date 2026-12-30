@@ -88,6 +88,54 @@ export function splitFrontMatter(text) {
 }
 
 const PERSON_ID_RE = /^[1-9][0-9]{0,11}$/;
+/** Small clock-skew allowance when checking whether a merge time is in the future (matches work-history.js). */
+export const MERGE_TIME_SKEW_MS = 5 * 60 * 1000;
+const ISO_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/i;
+
+/**
+ * Validate a task's merge time: strict ISO-8601 date-time with timezone (no
+ * calendar rollovers like Feb 30) or positive epoch ms, and never in the future
+ * beyond `skewMs` when `now` is given. Returns canonical UTC ISO string or null.
+ * Pure.
+ */
+export function validMergeTime(v, now = null, skewMs = MERGE_TIME_SKEW_MS) {
+  let ms = NaN;
+  if (typeof v === 'number') {
+    ms = v;
+  } else if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s || s.length > 40) return null;
+    const m = ISO_DATETIME_RE.exec(s);
+    if (!m) return null;
+    const yr = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+    const hr = Number(m[4]), mi = Number(m[5]), sc = Number(m[6]);
+    if (mo < 1 || mo > 12 || da < 1 || da > 31 || hr > 23 || mi > 59 || sc > 59) return null;
+    const cal = new Date(Date.UTC(yr, mo - 1, da));
+    if (cal.getUTCFullYear() !== yr || cal.getUTCMonth() !== mo - 1 || cal.getUTCDate() !== da) return null;
+    if (m[9] && (Number(m[10]) > 23 || Number(m[11]) > 59)) return null;
+    ms = Date.parse(s);
+  } else {
+    return null;
+  }
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  if (Number.isFinite(now) && ms > now + skewMs) return null;
+  return new Date(ms).toISOString();
+}
+
+/** `T-001=2026-12-10T08:00:00.000Z, T-002=…` → Map(id → canonical UTC ISO). Malformed or future entries are dropped. */
+export function parseMergedMap(v, now = null) {
+  const out = new Map();
+  for (const part of String(v || '').split(',')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    const id = part.slice(0, eq).trim();
+    const raw = part.slice(eq + 1).trim();
+    if (!TASK_ID_RE.test(id) || out.size >= SPEC_MAX_TASKS || out.has(id)) continue;
+    const iso = validMergeTime(raw, now);
+    if (iso) out.set(id, iso);
+  }
+  return out;
+}
 /** `ben-demo=200, cara=300` → Map(lowercase login → id). */
 export function parsePeopleMap(v) {
   const out = new Map();
@@ -155,6 +203,9 @@ export function parseSpec(text, opts = {}) {
       agents: agentList(front.agents),
       saved: typeof front.saved === 'string' && Number.isFinite(Date.parse(front.saved)) ? new Date(Date.parse(front.saved)).toISOString() : null,
     };
+    // When each merged task was merged. Not enumerable: the head's own keys, and so every reply or record that
+    // carries a parsed plan, stay byte for byte what they were (test-team-versions §1 pins them).
+    Object.defineProperty(out.front, 'merged', { value: parseMergedMap(front.merged, Number.isFinite(opts.now) ? opts.now : null), enumerable: false });
     if (out.front.format === SPEC_FORMAT_TEAM) {
       out.front.team = /^\d{1,9}$/.test(front.team || '') ? Number(front.team) : null;
       out.front.people = parsePeopleMap(front.people);
@@ -272,7 +323,9 @@ export function serialiseSpec(front, body) {
   // v4.19.0: `team` (an integer) makes it a Team project's Spec; without it
   // every byte is format 1's, as before.
   const team = Number.isInteger(f.team);
-  const lines = [
+  const b = splitFrontMatter(typeof body === 'string' ? body : '').body.replace(/^\n+/, '');
+  const bodyTail = b.endsWith('\n') ? b : `${b}\n`;
+  const head = [
     '---',
     `curator-spec: ${team ? SPEC_FORMAT_TEAM : SPEC_FORMAT}`,
     `project: ${f.project || ''}`,
@@ -280,6 +333,8 @@ export function serialiseSpec(front, body) {
     `orchestrator: ${f.orchestrator || ''}`,
     `agents: ${(f.agents || []).join(', ')}`,
     `saved: ${f.saved || ''}`,
+  ];
+  const tail = [
     ...(team ? [
       `team: ${f.team}`,
       `people: ${mapLine(f.people)}`,
@@ -288,8 +343,41 @@ export function serialiseSpec(front, body) {
     ] : []),
     '---',
   ];
-  const b = splitFrontMatter(typeof body === 'string' ? body : '').body.replace(/^\n+/, '');
-  return `${lines.join('\n')}\n${b.endsWith('\n') ? b : `${b}\n`}`;
+  const baseText = `${[...head, ...tail].join('\n')}\n${bodyTail}`;
+  const mergedEntries = f.merged instanceof Map
+    ? [...f.merged.entries()]
+    : f.merged && typeof f.merged === 'object' ? Object.entries(f.merged) : [];
+  const validMerged = mergedEntries
+    .filter(([k]) => TASK_ID_RE.test(k))
+    .map(([k, v]) => [k, validMergeTime(v)])
+    .filter(([, v]) => v);
+  let mergedLine = '';
+  if (validMerged.length) {
+    // Keep the whole file within the reader cap (SPEC_MAX_BYTES + 4096); leave out the oldest times first.
+    const avail = (SPEC_MAX_BYTES + 4096) - Buffer.byteLength(baseText, 'utf8');
+    const byNewest = validMerged.slice().sort((x, y) => {
+      const dt = Date.parse(y[1]) - Date.parse(x[1]);
+      if (dt !== 0) return dt;
+      return x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0;
+    });
+    const kept = [];
+    let lineBytes = 9; // 'merged: ' (8) + '\n' (1)
+    for (const pair of byNewest) {
+      const entryBytes = Buffer.byteLength(`${pair[0]}=${pair[1]}`, 'utf8');
+      const need = (kept.length ? 2 : 0) + entryBytes;
+      if (lineBytes + need > avail) break;
+      kept.push(pair);
+      lineBytes += need;
+    }
+    if (kept.length) {
+      mergedLine = kept
+        .sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))
+        .map(([k, v]) => `${k}=${v}`)
+        .join(', ');
+    }
+  }
+  if (!mergedLine) return baseText;
+  return `${[...head, `merged: ${mergedLine}`, ...tail].join('\n')}\n${bodyTail}`;
 }
 
 /** A PR value → `{label, url}` (a GitHub URL keeps its number as the label). */
@@ -451,19 +539,25 @@ function reviewOf(row, t, rs) {
  *               reviewed?: { result, agent, at, outdated, commit?, note? } (F59; never moves the task) }
  *   tasks[i].state is one of TASK_STATES, or 'done'.
  */
-export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = null } = {}) {
+export function taskBoard({ spec, specSavedMs = null, reports = [], newerThan = null, now = Date.now() } = {}) {
   const tasks = [];
   const counts = Object.fromEntries([...TASK_STATES, 'done'].map((s) => [s, 0]));
   const needsYou = [];
   const list = (spec && Array.isArray(spec.tasks)) ? spec.tasks : [];
   const status = new Map(list.map((t) => [t.id, t.status]));
+  const frontMerged = spec && spec.front && spec.front.merged instanceof Map ? spec.front.merged : null;
+  const mergedAtFor = (id) => {
+    const iso = frontMerged ? validMergeTime(frontMerged.get(id), now) : null;
+    return iso ? Date.parse(iso) : null;
+  };
   const rs = (Array.isArray(reports) ? reports : [])
     .filter((r) => r && typeof r.agent === 'string' && Number.isFinite(r.at) && Array.isArray(r.tasks))
     .sort((a, b) => b.at - a.at);
   for (const t of list) {
     const row = {
       id: t.id, title: t.title, state: t.status, by: t.by, review: t.review, needs: t.needs.slice(),
-      after: [], merge: t.merge, note: t.note, pr: t.pr, since: Number.isFinite(specSavedMs) ? specSavedMs : null,
+      after: [], merge: t.merge, note: t.note, pr: t.pr,
+      since: t.status === 'merged' ? mergedAtFor(t.id) : (Number.isFinite(specSavedMs) ? specSavedMs : null),
       source: 'spec', givenBackBy: null, needsYou: null, otherReports: [],
     };
     const final = t.status === 'merged' || t.status === 'canceled';

@@ -136,11 +136,11 @@ if (only.test('another knowledge folder')) for (const kind of ['open-group', 'pu
 }
 
 log('\n§3 the note itself is damaged');
-const JOURNAL = 'work/state/site/claude/', SAID = 'all about it';
-/** A handoff from the phone: the current one, once in its day file, one line in the history. → what is wrong */
+const IDEA_AT = /^work\/state\/site\/claude-idea-[0-9a-f]{8}\//, SAID = 'all about it';
+/** An idea from the phone: in a place of its own, the current one, once in its day file, one line in the history. → what is wrong */
 function noteOf(v) {
   const files = v.one.all().filter((f) => f.startsWith('work/state/site/')), of = (re) => files.filter((f) => re.test(f)).map((f) => v.one.text(f)).join('\n'), times = (t, x) => t.split(x).length - 1;
-  const got = [times(of(/\/claude\/.*\/current\.md$/), SAID), times(of(/\/handoffs\//), SAID), times(of(/\/claude\/.*\/journal\.jsonl$/), '"cloud"')];
+  const got = [times(of(/\/claude-idea-[0-9a-f]{8}\/.*\/current\.md$/), SAID), times(of(/\/handoffs\//), SAID), times(of(/\/claude-idea-[0-9a-f]{8}\/.*\/journal\.jsonl$/), '"cloud"')];
   return got.join() === '1,1,1' ? null : got;
 }
 /** All made and noted, GitHub refused them, and another computer sent something: the pages go back before the merge, without an open group. */
@@ -161,8 +161,8 @@ const NOTES = [
   ['the file of the open group damaged', cut, async (o) => { mend(o); return [hurt(o.dir, 'open-group', '{"cut')]; }],
   ['the file of the open group empty, and a page torn', cut, async ({ dir }) => [hurt(dir, 'open-group', '')], { torn: true }],
   ['the file of the open group damaged, and the power took a page with the record of its write', cut, async ({ v, dir, page }) => { v.one.remove(page); const box = path.join(dir, X.SERVER, '0000000002'), f = readdirSync(box).find((x) => x.endsWith('.files.jsonl')); rmSync(path.join(box, f)); return !!v.one.ledger().find((l) => l.n === 2 && l.state === 'made') && [hurt(dir, 'open-group', '{"cut')]; }],
-  ['a handoff had gone back, its line in the history had not, the note damaged', whole, async ({ v, dir }) => { if (!await stopInPutBack(v, dir)) return false; const f = v.one.all().filter((x) => x.startsWith(JOURNAL) || x.startsWith('work/state/site/handoffs/')); for (const x of f) if (!x.endsWith('journal.jsonl')) v.one.remove(x); return f.some((x) => x.endsWith('journal.jsonl')) && [hurt(dir, 'put-back', '{"cut')]; }],
-  ['the same, and the power took the record of what the handoff wrote', whole, async ({ v, dir }) => { if (!await stopInPutBack(v, dir)) return false; const f = v.one.all().filter((x) => x.startsWith(JOURNAL) || x.startsWith('work/state/site/handoffs/')); for (const x of f) if (!x.endsWith('journal.jsonl')) v.one.remove(x); const box = path.join(dir, X.SERVER, '0000000005'), rec = readdirSync(box).find((x) => x.endsWith('.files.jsonl')); if (!rec) return false; rmSync(path.join(box, rec)); return f.some((x) => x.endsWith('journal.jsonl')) && [hurt(dir, 'put-back', '{"cut')]; }],
+  ['a handoff had gone back, its line in the history had not, the note damaged', whole, async ({ v, dir }) => { if (!await stopInPutBack(v, dir)) return false; const f = v.one.all().filter((x) => IDEA_AT.test(x) || x.startsWith('work/state/site/handoffs/')); for (const x of f) if (!x.endsWith('journal.jsonl')) v.one.remove(x); return f.some((x) => x.endsWith('journal.jsonl')) && [hurt(dir, 'put-back', '{"cut')]; }],
+  ['the same, and the power took the record of what the handoff wrote', whole, async ({ v, dir }) => { if (!await stopInPutBack(v, dir)) return false; const f = v.one.all().filter((x) => IDEA_AT.test(x) || x.startsWith('work/state/site/handoffs/')); for (const x of f) if (!x.endsWith('journal.jsonl')) v.one.remove(x); const box = path.join(dir, X.SERVER, '0000000005'), rec = readdirSync(box).find((x) => x.endsWith('.files.jsonl')); if (!rec) return false; rmSync(path.join(box, rec)); return f.some((x) => x.endsWith('journal.jsonl')) && [hurt(dir, 'put-back', '{"cut')]; }],
   ['the press that heals is stopped too, twice', whole, async ({ v, dir }) => { if (!await stopInPutBack(v, dir, 14)) return false; const n = [hurt(dir, 'put-back', '{"cut')]; for (const k of [7, 20]) { await v.one.press({}, { stopAt: k }); unlock(v); } return !!noteIn(dir, 'put-back') && n; }],
   ['both damaged', cut, async (o) => { mend(o); return await stopInPutBack(o.v, o.dir) && [hurt(o.dir, 'put-back', '{"cut'), hurt(o.dir, 'open-group', 'x')]; }],
 ];

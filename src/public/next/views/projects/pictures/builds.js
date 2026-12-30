@@ -95,7 +95,7 @@ function goalHtml(p, live, finished) {
   if (past) return noteCard({ still: true, mono, by: planner + '’s plan ' + past.version, ...(past.goal !== null ? { over: 'Goal', title: past.goal, line: 'Saved ' + atWords(past.savedAt, p.now) } : { title: 'Plan ' + past.version, line: 'Saved ' + atWords(past.savedAt, p.now) + '. The goal as it was written then is not kept.' }) });
   if (!p.tasks.length && !str(m.goal)) return noteCard({ still: true, mono, by: [planner + ' plans', at].filter(Boolean).join(' · '), title: 'Tell ' + planner + ' what you want to reach',
     line: 'Copy the text, paste it into ' + planner + ' and finish its last sentence: “What I want to reach: …” It writes the goal and the first tasks, and they appear here.' });
-  const last = finished ? live.map((t) => Date.parse(mergedWhen(t, p.since).at || '') || 0).sort((x, y) => y - x)[0] : 0;
+  const last = finished ? live.map((t) => Date.parse(mergedWhen(t, p.since, p.now).at || '') || 0).sort((x, y) => y - x)[0] : 0;
   return noteCard({ mono, by: [planner + ' plans', at, m.spec && m.spec.saved ? fmtAgeSkew(m.spec.saved, p.now) : ''].filter(Boolean).join(' · '), over: 'Goal' + (last ? ' · last ' + (p.counts.done ? 'finished ' : 'merge ') + atWords(last, p.now) : ''),
     title: plainGoal(m.goal) || 'Not written yet.', openId: 'goal', targetId: 'prj-goal' }, 'Open the plan: ');
 }

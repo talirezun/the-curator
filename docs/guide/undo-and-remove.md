@@ -6,7 +6,7 @@
 |---|---|---|
 | Undo a change Setup made | **Undo** on its line, or **Setup** › **Recent changes** | 30 days, on the computer that made it |
 | Undo a Health repair or merge | The domain's **Health** tab › **Recent changes** › **Undo** | 30 days, on that computer |
-| Get a deleted domain or project back | **Settings › Trash** › **Restore** | until you empty it |
+| Get a deleted domain, a project, an agent's handoffs, a conversation or an idea from your phone back | **Undo** in the line after the delete, or later **Settings › Trash** › **Restore** | until you empty it |
 | Disconnect one agent | **Setup** › its line › **Remove from this computer…** | only The Curator's entry and skills come out |
 | Stop Backup | **Backup** › **Connection** › **Disconnect…** | files on both sides stay |
 | Undo adding a source | No button. Only your backup's history on GitHub | |

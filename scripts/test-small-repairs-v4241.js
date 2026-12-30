@@ -26,15 +26,7 @@ console.log('\n§1 a replaced handoff');
   ok(n && n.tone === 'info' && n.line.startsWith('Nothing the agent sent was lost.') && n.line.endsWith(' The note of the save.'), 'what the agent sent was not lost, and the note stays', n);
 }
 
-console.log('\n§2 the card that deletes a handoff');
-{
-  const { wsDeleteCardHtml } = await import('../src/public/next/views/ws-delete.js');
-  const card = (os, keptTexts = true) => { setPlatform(os); const t = text(wsDeleteCardHtml({ scope: 'main', preview: { total: 1, machines: [], keptTexts } })); setPlatform(null); return t; };
-  ok(/All handoffs › Show in Finder leads there/.test(card('darwin')), 'macOS: Show in Finder');
-  ok(/All handoffs › Show in Explorer leads there/.test(card('win32')) && !/Finder/.test(card('win32')), 'Windows: Show in Explorer', card('win32'));
-  for (const os of ['linux', '']) ok(/full texts stay, in this project’s folder “handoffs”/.test(card(os)) && !/Show in/.test(card(os)), `${os || 'a system nobody knows'}: the folder, and no button that is not there`, card(os));
-  ok(['darwin', 'win32', 'linux'].every((os) => !/full texts/i.test(card(os, false))), 'nothing kept: no word of it');
-}
+// §2 (the card that deletes a handoff) is test-delete-card.js since v4.26.0.
 
 console.log('\n§3 the list of original files');
 {

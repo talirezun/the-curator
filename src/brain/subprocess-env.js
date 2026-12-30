@@ -329,13 +329,19 @@ export const GIT_READ_ENV_ALLOW = Object.freeze(new Set([
   'TMPDIR', 'TEMP', 'TMP', 'USER', 'LOGNAME', 'USERNAME', 'GCM_INTERACTIVE', 'NODEFAULTCURRENTDIRECTORYINEXEPATH',
 ]));
 
-/** The allow-listed copy of `src` (+ `extraEnv`). */
+/**
+ * The allow-listed copy of `src` (+ `extraEnv`).
+ * v4.26.0: a read never reaches a remote. In a partial clone git fetches a missing object by itself, with that
+ * folder's own config (core.sshCommand, remote.*.uploadpack: programs). GIT_NO_LAZY_FETCH stops it (git 2.45),
+ * GIT_ALLOW_PROTOCOL empty refuses every transport on any git. The one caller that asks a remote
+ * (remote-instructions.js, in the app's own bare repository) names its protocol in `extraEnv`.
+ */
 export function gitReadEnv(src = process.env, extraEnv = null) {
   const out = {};
   for (const [k, v] of Object.entries(src || {})) {
     if (typeof v === 'string' && GIT_READ_ENV_ALLOW.has(k.toUpperCase())) out[k] = v;
   }
-  return { ...out, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', ...(extraEnv || {}) };
+  return { ...out, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '', ...(extraEnv || {}) };
 }
 
 /**

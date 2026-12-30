@@ -197,7 +197,7 @@ spelled out. Do not read the rule in that section's title as covering this tier.
 **Tier 2 — `current.md`, the handoff.** Where things stand right now, what to do next,
 what is settled, what was observed and when, what to avoid, what is still open. Written
 near the end of a session and read at the start of the next one. **Overwritten in
-full on every save.**
+full on every save.** How a handoff reaches your other computer: [Keep your computers in step](user-guide.md#the-fast-lane-keep-your-computers-in-step-v4180).
 
 **Tier 3 — `journal.jsonl`, the trail.** One JSON line per save: timestamp, scope,
 computer, harness, model, the one-line headline, the byte size, and any sanitiser
@@ -2139,8 +2139,8 @@ table:
 |---|---|
 | `POST /api/memory/:domain/projects` | Create a project — its folder and its `project.md`, seeded from the template when you typed no brief |
 | `PATCH /api/memory/:domain/projects/:project` | Rename it, replace its brief, or both |
-| `DELETE /api/memory/:domain/projects/:project` | Delete it, behind a typed confirmation enforced at the route rather than only in the view; since v3.73.0 the folder is moved to `<user data>/.curator-trash/projects/`, not erased |
-| `DELETE /api/memory/:domain/:project/scopes/:scope` | **v3.75.0.** Delete ONE work-stream — every computer's saved copy — behind a typed confirmation of the scope's exact name; moved to `<user data>/.curator-trash/scopes/<domain>--<project>--<scope>--<stamp>/`, not erased. Its preview, `GET …/scopes/:scope/delete-preview`, is a read |
+| `DELETE /api/memory/:domain/projects/:project` | Delete it: the body carries its name and the `basis` of its `delete-preview` (v4.26.0), both checked at the route; since v3.73.0 the folder is moved to `<user data>/.curator-trash/projects/`, not erased |
+| `DELETE /api/memory/:domain/:project/scopes/:scope` | **v3.75.0.** Delete ONE work-stream — every computer's saved copy — with the scope's exact name and the preview's `basis` in the body (v4.26.0: what changed since is refused, `409 changed`); moved to `<user data>/.curator-trash/scopes/<domain>--<project>--<scope>--<stamp>/`, not erased. Its preview, `GET …/scopes/:scope/delete-preview`, is a read |
 | *(reads)* `GET /api/memory`, `…/:domain/projects`, `…/:domain/:project` | Every tier, read-only |
 
 Nothing in that file calls `saveWorkingState` — the one store function that would WRITE tier 2 or
@@ -2151,7 +2151,7 @@ Before this release a single scope could only be removed by hand (a project dele
 all of them). The app's rule that it never writes tiers 2–3 exists so a human edit can never arrive
 under an agent's harness/model provenance line; moving a whole scope folder to the trash writes no
 handoff and stamps nothing, so that argument is untouched. It is safe for four reasons: it is
-**owner-initiated** (a trash on a Handoffs row, in the app); **typed** (the scope's exact name,
+**owner-initiated** (a trash on a Handoffs row, in the app); **named and seen** (the scope's exact name and what the card showed,
 re-checked by the route and the store — `latest` is taken literally, never resolved); **trashed**,
 not erased (the move is one `rename(2)`, so the trash copy is whole — restore by moving it back into
 `state/` or `state/<project>/`); and **never an agent's** — there is no MCP tool for it, and a suite
@@ -2948,6 +2948,14 @@ Several people can work on one project, each with their own copy. The format is 
 - Format of the files: [spec §7e and §7f](spec/working-state-v1.md#7e-team-projects-v4190); everything about the parts, the files and the limits in one place: [architecture](architecture.md#team-projects-team-recordjs-sharedbrain-teamjs-team-viewjs-v4190).
 
 User view: [user guide §13g](user-guide.md#13g-team-projects-working-with-other-people-v4190).
+
+---
+
+## 6d. Workers, start lists and merge times (v4.26.0)
+
+- **Open workers and plan figures (`workers.json`).** An orchestrated project's leading agent can report workers it handed tasks to and plan figures it read via `workers` and `plans` on `save_working_state`, written beside `current.md` as `<scope>/<machine>/workers.json` (locked per computer under `.workers-locks/`, never inside `domains/`). Passing `headline: ""` with no handoff fields updates `workers.json` alone and leaves `current.md` and `journal.jsonl` untouched. `workers.json` travels in your own Backup and fast lane, never in a Team branch or the phone copy. Format: [spec §7g](spec/working-state-v1.md#7g-workersjson--open-workers-and-plan-figures-v4260); modules: [architecture-workers.md](architecture-workers.md).
+- **Start lists (`project.json` `started`).** When an agent proposes a new project via `propose_start` and you press **Yes, start** in The Curator, the app writes `started` beside `orchestration` in `project.json` (and sets it to `off` on Undo). Two computers' records merge symmetrically (`start-record.js`); a same-version disagreement becomes `conflict` and turns orchestration off until a higher version arrives. Format: [spec §7c](spec/working-state-v1.md#7c-orchestration-v4180-projectjson-orchestration-and-specmd); modules: [architecture-start.md](architecture-start.md).
+- **Merge times in `SPEC.md`.** `SPEC.md` front matter may carry `merged: T-001=<ISO 8601 UTC>, …`, recording when each merged task was merged (up to 4,096 extra bytes beyond the 64 KiB Spec cap). Format: [spec §7c](spec/working-state-v1.md#7c-orchestration-v4180-projectjson-orchestration-and-specmd).
 
 ---
 

@@ -238,12 +238,15 @@ The domain's tick for Claude & ChatGPT moves with it. When this computer's setti
   "conversationCount": 23,
   "rawSources": 58,
   "projects": 6,
+  "projectNames": ["website", "newsletter"],
+  "basis": "5b0c…(32 hex)",
+  "othersFollow": true,
   "trashDir": "/path/to/user-data/.curator-trash",
   "syncConfigured": true
 }
 ```
 
-`rawSources` counts the files under `raw/` recursively (dot-files skipped) — the one part of a domain Backup never carries. `projects` is the working-state store's own project total (`listProjects`). A figure that could not be read is `null`, never `0`. `404` for an unknown domain.
+`rawSources` counts the files under `raw/` recursively (dot-files skipped) — the one part of a domain Backup never carries. `projects` is the working-state store's own project total (`listProjects`). A figure that could not be read is `null`, never `0`. `basis` (v4.26.0) stands for exactly what is in the folder now (names, sizes and times of its files; hidden files left out): the delete must send it back. `othersFollow` is true only when Backup is on and another computer has its file in the knowledge folder. `404` for an unknown domain.
 
 ---
 
@@ -254,10 +257,12 @@ Delete a domain and everything in it (wiki pages, projects' working state, conve
 **Request body** `Content-Type: application/json` — **required**
 
 ```json
-{ "confirm": "health-and-wellness" }
+{ "confirm": "health-and-wellness", "basis": "<the preview's>" }
 ```
 
-`confirm` must equal the domain's **slug** (its folder name) exactly — case-sensitive, untrimmed, a string. Not the display name: the slug is the folder that is removed, it is unique where display names need not be, and it carries no case/whitespace/Unicode ambiguity. The confirmation is enforced **at the route** (and again in `deleteDomain()` itself), not only in the view: a confirmation that lives only in a view is a confirmation any other client skips. A request without it changes nothing on disk.
+`confirm` must equal the domain's **slug** (its folder name) exactly — case-sensitive, untrimmed, a string. Not the display name: the slug is the folder that is removed, it is unique where display names need not be, and it carries no case/whitespace/Unicode ambiguity. The confirmation is enforced **at the route** (and again in `deleteDomain()` itself), not only in the view: a confirmation that lives only in a view is a confirmation any other client skips. A request without it changes nothing on disk. The app's card sends it; since v4.26.0 nobody types it.
+
+`basis` (v4.26.0, required) is the preview's. When anything in the domain changed since, the answer is `409` `changed` and nothing is deleted: read the preview again. A save that lands in the very moment of the move puts the folder back, too.
 
 **Recoverable.** The folder is **moved**, never erased, to `<user data>/.curator-trash/domains/<slug>--<UTC stamp>/` (e.g. `health-and-wellness--2026-09-25T14-03-22Z`; a second delete in the same second gets `-2`). The trash lives outside the knowledge folder, so Backup never sees it and `GET /api/domains` never lists it. Nothing empties it automatically. **To restore, use [`POST /api/trash/domains/:id/restore`](#trash-apitrash) (v3.76.0; Settings › Trash)** — or, by hand, move the folder back into the knowledge folder and rename it to the slug. A restore never overwrites: if the slug is taken meanwhile it refuses with a suggested `<slug>-restored`, which the caller may pass back as `as`. If the knowledge folder is on another volume, the move is a copy followed by removal of the original, only once the copy completed.
 
@@ -267,7 +272,7 @@ Delete a domain and everything in it (wiki pages, projects' working state, conve
 
 ```bash
 curl -X DELETE http://localhost:3333/api/domains/health-and-wellness \
-  -H 'Content-Type: application/json' -d '{"confirm":"health-and-wellness"}'
+  -H 'Content-Type: application/json' -d '{"confirm":"health-and-wellness","basis":"<from delete-preview>"}'
 ```
 
 **Success response** `200 OK`
@@ -276,6 +281,7 @@ curl -X DELETE http://localhost:3333/api/domains/health-and-wellness \
 {
   "deleted": true,
   "trashPath": "/path/to/user-data/.curator-trash/domains/health-and-wellness--2026-09-25T14-03-22Z",
+  "trash": { "kind": "domains", "id": "health-and-wellness--2026-09-25T14-03-22Z" },
   "syncWarning": true
 }
 ```
@@ -289,6 +295,8 @@ The domain's tick for Claude & ChatGPT goes with it, so a new domain of the same
 | Status | Condition |
 |--------|-----------|
 | `400` | `{ ok: false, reason: "confirm_required" }` — `confirm` missing, not a string, or not exactly the slug |
+| `400` | `preview_required`: no `basis` (v4.26.0) |
+| `409` | `changed`: not what the preview showed any more (v4.26.0) |
 | `400` | Invalid slug (path traversal attempt) |
 | `404` | Domain not found |
 | `409` | This domain has an active write (`write_in_progress`), or another process holds its file lock (`file_lock`) |
@@ -1488,11 +1496,25 @@ The full conversation, including every message.
 
 ---
 
+### GET /api/chat/:domain/:id/delete-preview
+
+Preview a conversation before moving it to the Trash (v4.26.0).
+
+**Response** `200 OK` — `{ "ok": true, "id", "domain", "title", "messages", "lastAt", "basis", "othersFollow" }`
+
+**Errors** — `400` invalid id shape · `404` unknown domain or conversation not found.
+
+---
+
 ### DELETE /api/chat/:domain/:id
 
-**Response** `200 OK` — `{ "success": true }`
+Moves the conversation file into The Curator's trash (`conversations`, alongside `domains`, `projects`, `scopes` in `/api/trash`, v4.26.0).
 
-**Errors** — `400` invalid id shape · `404` unknown domain.
+**Request body** — `{ "basis": "<preview basis>" }` (required).
+
+**Response** `200 OK` — `{ "ok": true, "success": true, "trash": { "kind": "conversations", "id": "<entry-id>" } }`
+
+**Errors** — `400` invalid id shape or `basis_required` · `404` unknown domain or conversation not found · `409` `changed` (modified since preview), `busy` (`write_in_progress`: being answered or compiled right now), or app update in progress.
 
 ### POST /api/chat/:domain/plan
 
@@ -1981,7 +2003,7 @@ Track 7 Part II. Opens the original document's location in Finder (`open -R`, re
 | `404` | Unknown domain; or the source could not be found/resolved (body carries `{ ok: false, reason, error }` using the same `reason` values as `GET .../source` above). |
 | `501` | Not macOS. `error` explains that revealing in a file manager is macOS-only and suggests opening the domain's `raw/` folder manually. |
 
-Why `POST`, not `GET`: this endpoint has a side effect on the user's desktop (it opens Finder), so it must be behind the app's cross-origin guard — a `<img src>` or bare link on a malicious page cannot trigger a `GET`-only side effect, and this route deliberately isn't one. The server resolves the path itself via `resolveRawSource()`, then hands it to `execFile('open', ['-R', absPath])` — never a shell — so no filename, however unusual, can be word-split or reinterpreted. If containment can't be proven, the route refuses outright; it never falls back to opening a parent directory.
+Why `POST`, not `GET`: this endpoint has a side effect on the user's desktop (it opens Finder), so it must be behind the app's cross-origin guard, which looks at changing requests only. An `<img src>` or a bare link on a malicious page can send a `GET`, and nothing would stop its side effect; it cannot send this `POST` without its own `Origin`, which is refused. The server resolves the path itself via `resolveRawSource()`, then hands it to `execFile('open', ['-R', absPath])` — never a shell — so no filename, however unusual, can be word-split or reinterpreted. If containment can't be proven, the route refuses outright; it never falls back to opening a parent directory.
 
 ---
 
@@ -3609,10 +3631,11 @@ is `manual`. [The Windows additions](#windows-claude-desktop-v3860) are below. S
 | `POST /api/mcp/install/apply` | **Retired in v4.17.0:** answers **410** `retired`, as `/plan`. |
 | `POST /api/mcp/install/check-entry` | Writes nothing. Starts the `my-curator` command one app's own file names — only if it is The Curator's own bridge (v3.89.0). |
 
-**The gate on both POSTs.** An `Origin` header is **required** and must be the app's own loopback
-origin (`http://127.0.0.1:<port>` or `http://localhost:<port>`): missing → **403** `origin_required`
-(unlike the global guard, a request with no `Origin` is refused here); any other → **403**
-`origin_refused`. Neither macOS nor Windows → **409** `platform_unsupported`. Nothing is ever read from a client path.
+**The gate on `check-entry`** (the two retired routes have none, they only answer 410). An `Origin` header
+is **required** and must be the app's own loopback origin (`http://127.0.0.1:<port>` or
+`http://localhost:<port>`): missing → **403** `origin_required` (unlike the app-wide check, a request with
+no `Origin` is refused here); any other → **403** from the app-wide check, which comes first and answers
+`{ error }` without a `reason` ([Notes](#notes)). Neither macOS nor Windows → **409** `platform_unsupported`. Nothing is ever read from a client path.
 
 #### `GET /api/mcp/install/status`
 
@@ -3760,7 +3783,7 @@ Errors are **per item** — one bad file never turns the whole call into a 500.
 | Status | `reason` | Meaning |
 |---|---|---|
 | 400 | `bad_request` | Body is not exactly the documented shape, or an id is not on the allow-list |
-| 403 | `origin_required` · `origin_refused` | Missing or foreign `Origin` header |
+| 403 | `origin_required`, or none | Missing `Origin` header; a foreign one is refused by the app-wide check, without a `reason` |
 | 409 | `platform_unsupported` | Neither macOS nor Windows (message: available on macOS and Windows only) |
 | 409 | `busy` | An install is already running (one apply at a time) |
 | 409 | `token_invalid` · `token_expired` | Unknown or already-used token · older than 10 minutes — plan again |
@@ -3790,7 +3813,7 @@ Errors are **per item** — one bad file never turns the whole call into a 500.
 #### `POST /api/mcp/install/check-entry` (v3.89.0)
 
 Body: exactly `{ "id": "<claude-desktop | cursor | antigravity>" }` — a path, a command, an entry or any
-other key is **400** `bad_request`. Same gate as plan and apply (`Origin` required, macOS and Windows
+other key is **400** `bad_request`. The gate above (`Origin` required, macOS and Windows
 only), one check at a time (**409** `busy`). The server resolves the app's own config file(s), reads
 `mcpServers["my-curator"]` from each (no other server in the file is touched), and starts it with
 `initialize` + `tools/list` — but only when the command is The Curator's own launcher with no arguments,
@@ -4145,17 +4168,32 @@ One person, one or several computers. The owner turns orchestration on for a pro
 
 - On: `{ ok, on: true, orchestration: { orchestrator: {agent, name, here}, agents: [{agent, name, harness, computer, here, role, lab, presence, lastSaved}], version, source, notice?, warnings }, spec: { present, version, saved, by, route: {route, via, from, at}, title, goal, decisions, warnings: [{line, text, reason}], sha256, newer? }, tasks: [{ id, title, state, needsYou, by, byAgent, pr: {label, url}|null, review, reviewAgent, needs, after, note, merge, since, source, givenBackBy?, reportNote?, reviewed?: {result: approved|changes-requested, agent, by, at, outdated, commit?, note?}, otherReports, handoff: {saved, headline, agent, name, route}|null }], counts: {todo, in-progress, in-review, merged, blocked, canceled, done}, needsYou: [ids] }`.
 - **Done (v4.22.0).** A task whose assignee reported `done` carries `done: true` (absent when false). Its `state` is `done` with no pull request and no review asked, or once the named reviewer approved; otherwise `in-review` (`needsYou: 'merge'` only with `merge: you` and an unmerged pull request). `saves[].tasks[].state`, live events and `presence.task` may also say `done`.
-- Off: `{ ok, on: false, eligible, agents, version }` (`eligible`: 2 or more agents; `version` is the record's, 0 when never set — Setup sends it back as `expect`). A task's `handoff.agent` (`<scope>/<machine>`) and `saved` open its full text through `GET /api/memory/:domain/:project/handoff?stream=<scope>&computer=<machine>&at=<saved>`. An unreadable `project.json` adds `error: 'meta-unreadable'` and a `notice`: orchestration reads off, a role is never guessed.
+- Off: `{ ok, on: false, eligible, agents, version }` (`eligible`: 2 or more agents; `version` is the record's, 0 when never set — Setup sends it back as `expect`). A task's `handoff.agent` (`<scope>/<machine>`) and `saved` open its full text through `GET /api/memory/:domain/:project/handoff?stream=<scope>&computer=<machine>&at=<saved>`. An unreadable `project.json` adds `error: 'meta-unreadable'` and a `notice`: orchestration reads off, a role is never guessed. Two different starts of one project that met in a Backup add `error: 'start-conflict'` and a `notice` (v4.26.0): off until one of them is undone.
 - A task's `state` is decided by one rule (`taskBoard`, `src/brain/spec.js`): the Spec is the base; Merged and Canceled come only from it; otherwise the assignee's newest report newer than the Spec wins (`released` reads To do, `givenBackBy`); another agent's report never moves a task (`otherReports`, for Pro); Blocked and In review with `merge: you` set `needsYou` (`blocked` / `merge`); a task waiting on another is To do with `after`.
 - `reviewed` (v4.20.0) is there only when the agent the plan names as reviewer **reported** a result (`save_working_state` `tasks: [{id, review, of, commit?}]`); without it the review was only asked for. `outdated: true`: it does not cover what is there now (the assignee reported after the report the reviewer read, or after the review when it named none, the pull request changed, or the task went back to work; never on a merged, canceled or given-back task). It never moves the task. In a Team project another person's result has the same form with `from` (`{person, name, agent, computer, asOf}`), `by` is that person's name and there is no `note`.
 - `presence`: `in-use-now` (a save within 10 minutes), `used` (within 14 days) or null.
+- **Who saved the plan (v4.26.0).** `planSaved: { at, harness, scope, computer, changed: [ids] }`: the save that made this version of the plan. `harness` is the id the save named itself with (null when it named none), which may differ from `scope`, the name it was saved under; `computer` is the computer's name; `changed` are the tasks that save added or changed. Absent when that save is not in the history here, or when another person plans.
+- **Named, not here yet (v4.26.0).** `agents[].named: true` with `lastSaved: null`: the list a person started names this agent, and it has not saved yet. It may already plan, build or review. Absent otherwise.
+- **Who only checks (v4.26.0).** `agents[].checks: true`: the started list has this agent check, or the plan names it as a reviewer, and no task of the plan is its own. The page says "one checks" instead of counting it as building. Absent otherwise, and in a Team project.
 - **What GitHub said (v4.20.0).** A task may carry `github: { state, seenAt, mergedAt?, closedAt? }`, the answer kept on this computer; `state` is `merged`, `open`, `closed` (without a merge), `no-access`, `no-token`, `no-repo` or `unreachable`, and only `merged` ever means merged. An In review task whose pull request is merged reads `state: 'merged'`, `source: 'github'`, `needsYou: null`, `since` = GitHub's time; the plan file is unchanged. The top level carries `github: { ask: true }` only while the route below has something to ask. This GET never asks GitHub.
 
 **`GET /api/memory/:domain/:project/plan`** (v4.21.1) — the whole plan, to read. Same guards as `GET …/tasks`; the store finds the file, and nothing else of the request is used. Off: `{ ok, on: false }`. Nothing written yet: `{ ok, on: true, present: false, by, here, from }`. On: `{ ok, on: true, present: true, version, saved, by, here, inherited?, from, whole, bytes, text }`, with `cut: true` when the file is over the store's limit (agents get the same part) and `error: 'unreadable'|'newer'` when it is not a plan this version reads (the text is still there). `whole: false`: another person plans this Team project, so `text` is only the goal, the decisions and the tasks that reached this computer, `from` says whose they are, and `removed` lists what the store's cleaning took out.
 
 **`POST /api/memory/:domain/:project/tasks/github`** (v4.20.0) — asks GitHub, read-only, about the pull requests of this project's tasks in review. No body. → `{ ok: true, asked, changed }`: `asked` is the number of requests made, `changed` says that `GET …/tasks` now answers differently. Only a checked number (`#12`, or the own repository's address) in the repository this computer knows: the project folder's git origin, else the one repository its foundations come from. At most 20 a call, one request at a time for a pull request, 5 seconds between two, silence for as long as GitHub asks. Trouble with GitHub is a state on the task, never an error here and never GitHub's text.
 
-**`POST /api/memory/:domain/:project/orchestration`** — Setup only. Body exactly `{on, orchestrator?, excluded?, expect}`; `expect` is the `orchestration.version` you read (0 when never set). → `{ ok: true, version, runId }`. `runId` is a Setup run (`kind: 'apply'`, one item `part: 'orchestration'`): Setup's Undo puts `project.json` back by compare-and-swap for 30 days on this computer; the previous bytes are copied first, and a failed copy stops the write. Refusals: `moved` (409, carries `current: {version, on, orchestrator}`), `config_unreadable` (409 — an unreadable `project.json` is never overwritten), `unknown-agent` (400 — not an agent with a save on this project, or the orchestrator listed as excluded), `readonly` (403), `unexpected_fields` (400). Turning it off keeps every file.
+**`POST /api/memory/:domain/:project/orchestration/ticket`** (v4.26.0) — Setup only, writes nothing. Body `{on, orchestrator?, excluded?, expect}`; `expect` is the `orchestration.version` you read (0 when never set). → `{ ok: true, ticket, readyAt, expiresAt, before: {on, orchestrator, excluded, version}, after: {on, orchestrator, excluded} }`. The server keeps that choice for the press. Refusals: `moved` (409, carries `current: {version, on, orchestrator}`), `config_unreadable` (409), `invalid-on`, `invalid-expect`, `unknown-agent` (400, the choice has the wrong shape), `readonly` (403), `unexpected_fields` (400).
+
+**`POST /api/memory/:domain/:project/orchestration`** — Setup only. Body exactly `{ticket}` (v4.26.0; anything else is 400 `unexpected_fields`): what the ticket was given for is what is written, on that project only. → `{ ok: true, version, runId }`. `runId` is a Setup run (`kind: 'apply'`, one item `part: 'orchestration'`): Setup's Undo puts `project.json` back by compare-and-swap for 30 days on this computer; the previous bytes are copied first, and a failed copy stops the write. Refusals: the ticket's (below), `moved` (409, carries `current: {version, on, orchestrator}`: it changed after the ticket), `config_unreadable` (409 — an unreadable `project.json` is never overwritten), `unknown-agent` (400 — not an agent with a save on this project, or the orchestrator listed as excluded), `readonly` (403), `unexpected_fields` (400). Turning it off keeps every file.
+
+<a id="the-press-ticket"></a>
+**The press ticket** (v4.26.0, `src/routes/press-gate.js`). Both routes above need the Origin of the app's own page and refuse a declared cross-site request (403 `origin_required` or `origin_refused`). A ticket is good for one try within 10 minutes, for its own kind of press; a newer one for the same project voids it, at most 32 are kept, and a restart forgets them all. It proves that the app's own page was pressed on this computer for this content. It does **not** prove that a person did it or read it: a program that runs as that person can do the same, so nothing with a key, money, a deletion or another person hangs on it alone.
+
+| `reason` | Status | `error` |
+|---|---|---|
+| `ticket_missing` | 400 | This press carries no ticket. Open the page again. |
+| `ticket_unknown` | 409 | This press was already used, or The Curator was started again. Look again. |
+| `ticket_old` | 409 | This page has been open for more than 10 minutes. Look again. |
+| `ticket_early` | 409 | Take a moment to read it first. |
 
 **`POST /api/memory/:domain/:project/not-used`** (v4.24.1) — the project page's *Not used in this project* and *Use it again*. Body exactly `{harness, notUsed}` → `{ok, notUsed: [ids]}`. `409 plans` or `has-task` (with `tasks`) while the harness plans or has an open task; bringing one back is never refused. Writes `project.json` `notUsedHarnesses` and nothing else. `GET /api/setup/projects/:domain/:project` then answers without it, with `notUsed: [{id, name, savedAt}]`; `GET …/tasks` lists its save names in `notUsed`.
 
@@ -4209,13 +4247,15 @@ collision (see below the table).
 | `GET` | `/api/memory/:domain/projects` | One domain's projects — **unless `?as=project`** (v3.62.0), which makes this handler decline so the detail route below can answer about a project literally called `projects` |
 | `POST` | `/api/memory/:domain/projects` | Create a project — `{project, brief?}` |
 | `PATCH` | `/api/memory/:domain/projects/:project` | Rename and/or replace the brief — `{rename?, brief?}` |
-| `DELETE` | `/api/memory/:domain/projects/:project` | Delete a project — `{confirm}` |
+| `GET` | `/api/memory/:domain/projects/:project/delete-preview` | **v4.26.0.** What deleting a project takes: `{ basis, hasBrief, documents, handoffs, keptTexts, openTasks, hasFolder, othersFollow, team? }`. Read-only |
+| `DELETE` | `/api/memory/:domain/projects/:project` | Delete a project — `{confirm, basis}` (`basis` from the preview; `400 preview_required`, `409 changed`). Answers `trash: {kind, id}` for the restore |
 | `GET` | `/api/memory/:domain/:project/scopes/:scope/delete-preview` | **New in v3.75.0.** What deleting one work-stream would take — every computer's saved copy, read fresh. Read-only |
-| `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every computer's saved copy) to the trash — `{confirm}` |
+| `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every computer's saved copy) to the trash — `{confirm, basis}` |
 | `GET` | `/api/memory/:domain/:project/tasks` | **New in v4.18.0.** The Tasks tab and Setup's Orchestrate flow: orchestration, the Spec's head and its tasks with each one's state by the rule (see *Orchestration* below). Read-only |
 | `GET` | `/api/memory/:domain/:project/plan` | **New in v4.21.1.** The plan's whole text (`SPEC.md` without its front matter), to read (see *Orchestration* below). Read-only |
 | `POST` | `/api/memory/:domain/:project/tasks/github` | **New in v4.20.0.** Asks GitHub, read-only, whether the pull requests of tasks in review were merged — `{ok, asked, changed}` |
-| `POST` | `/api/memory/:domain/:project/orchestration` | **New in v4.18.0.** Setup › Orchestrate this project only: turn orchestration on or off — `{on, orchestrator?, excluded?, expect}` → `{ok, version, runId}`; undoable 30 days on this computer |
+| `POST` | `/api/memory/:domain/:project/orchestration/ticket` | **New in v4.26.0.** What that press will do and its ticket: `{on, orchestrator?, excluded?, expect}` → `{ok, ticket, readyAt, expiresAt, before, after}`. Writes nothing |
+| `POST` | `/api/memory/:domain/:project/orchestration` | **New in v4.18.0.** Setup › Orchestrate this project only: turn orchestration on or off, `{ticket}` → `{ok, version, runId}`; undoable 30 days on this computer |
 | `POST` | `/api/memory/:domain/:project/not-used` | **New in v4.24.1.** `{harness, notUsed}`: the project does not use this agent harness, or uses it again; `409 plans` · `has-task` |
 | `PATCH` | `/api/memory/:domain/:project/knowledge/domains` | **New in v3.65.0.** Which wikis this project's knowledge lives in — `{knowledgeDomains}`, a list or `null` |
 | `GET` | `/api/memory/:domain/:project/foundations/:slug` | One foundation, verbatim (v3.59.0; gains `?raw=1` in v3.61.0) |
@@ -5257,6 +5297,8 @@ the domain name for the domain's own project.
 }
 ```
 
+v4.26.0 adds `basis` (send it back with the delete), `saves` on each computer (how many its history holds; `more: true` when the file is longer than was read), `next` (the newest handoff that stays; `again: true` when the one that goes is the last one now) and `othersFollow`.
+
 `machines` is newest first on the agent's clock (`writtenAt`, else the file's time) and capped at
 200 (`total` is uncapped). `isThisMachine` is positive evidence only — the folder name equals this
 installation's computer id. `otherMachines` counts the copies saved elsewhere, which Backup
@@ -5267,6 +5309,13 @@ will remove there too. `hasCurrent: false` is a computer folder holding only a j
 | `400` | `invalid_project`, `invalid_scope`, or `not_a_scope` (see below) |
 | `403` | `readonly` — a Shared Brain |
 | `404` | Unknown domain, `project_not_found`, or `scope_not_found` |
+
+### DELETE /api/memory/:domain/:project/ideas/:scope
+
+**New in v4.26.0.** Body `{ machine, at }` of one idea from the phone (`ideas` in `GET /api/memory/:domain/:project`). Moves only that cloud
+place's folder to the Trash; work saved under the same name stays. `Origin` is required (403 `origin_required`). `404 unknown-idea`, `409 idea-changed` (a newer text came since `at`), `409 has-report` (a report on a task lies in the same place; nothing was deleted). → `{ ok, scope, machine, trashId }`.
+
+`PUT /api/needs/seen` also takes `{ copied: key }` (its words were copied), kept on this computer only.
 
 ### DELETE /api/memory/:domain/:project/scopes/:scope
 
@@ -5282,7 +5331,7 @@ project, `<project>` is the domain name). To restore, use
 `restoreTo` folder (`state/` or `state/<project>/`) and rename it to the scope name. With Backup
 configured the deletion still reaches GitHub on the next Backup, and from there your other computers.
 
-**Body: `{ confirm }`, and it must equal the scope's folder name exactly** — case-sensitive,
+**Body: `{ confirm, basis }`** (`basis`: the preview's, required since v4.26.0; `409 changed` when something was saved since). **`confirm` must equal the scope's folder name exactly** — case-sensitive,
 untrimmed, checked at the route and again in the store. The name is taken literally: `latest` is
 **not** resolved to the newest work-stream here (a real scope called `latest` is deleted by its own
 name, and otherwise `latest` is `scope_not_found`), and no spelling is folded onto a
@@ -5304,7 +5353,7 @@ instead of claiming a clean delete. The move itself is one `rename(2)`, so the t
 partial.
 
 **There is no MCP tool for this, deliberately:** an agent must not delete the record of what earlier
-sessions did. It is an owner action, typed, from the app.
+sessions did. It is an owner action, from the app.
 
 | Status | Condition |
 |--------|-----------|
@@ -7074,8 +7123,8 @@ holds one or a part of one. It is sent to `api.github.com` only; a Backup on ano
 ## /api/cloud (Claude & ChatGPT)
 
 **New in v4.21.0** (`src/routes/cloud.js`). The person's own Cloudflare Worker that lets Claude and ChatGPT on a phone
-and the web read the brain ([architecture](architecture.md#claude--chatgpt-the-cloud-connector-v4210)). Every POST needs the
-Origin of the app's own page (Setup's `gate`, 403 otherwise); `GET /status` is same-site only. A body with any other
+and the web read the brain ([architecture](architecture.md#claude--chatgpt-the-cloud-connector-v4210)). Every POST and PUT needs
+the Origin of the app's own page (Setup's `gate`, 403 otherwise); both GETs are same-site only. A body with any other
 key is 400 `bad_request`. Deploy, update and remove wait for a running write or app update (409). A refusal is
 `{ ok: false, code, words, fix }` with the status in the table below; `words` and `fix` are `CF_WORDS` sentences and
 never hold a token or Cloudflare's own text.
@@ -8557,7 +8606,12 @@ a small number of explicit routes in `src/server.js`.
 
 ## Notes
 
-- The server binds to `127.0.0.1` (loopback) only (v3.0.1-beta.20+), so endpoints are not reachable from the LAN. A cross-origin guard rejects mutating requests (POST/PUT/DELETE/PATCH) carrying a non-loopback `Origin` header (CSRF defense); requests with no `Origin` (curl, scripts) and all GETs pass through. Additionally (v3.0.2+), a Host-header guard rejects any request whose `Host` is not a loopback form (`localhost:PORT` / `127.0.0.1:PORT` / `[::1]:PORT`) with 403 — this closes DNS-rebinding read access, where a rebound hostname made same-origin GETs readable by an attacker page. There is no per-request authentication: The Curator defends against web pages and other computers, not against a program that already runs under your own user on this computer; such a program can read and change your files without the app too.
+- The server binds to `127.0.0.1` (loopback) only (v3.0.1-beta.20+), so endpoints are not reachable from the LAN. Four checks refuse a request, each with **403**, before a route's own code runs:
+  - **Host, every request that reaches a route** (v3.0.2+): `Host` must be `localhost`, `127.0.0.1` or `[::1]`, with the app's own port or with none. This closes DNS rebinding, where a foreign page could read the answers under a name of its own. A request without a `Host` passes (no browser sends one). The app's own files (scripts, styles) are answered before this check; they hold nothing of yours. Body: `{ error }`.
+  - **Origin, every POST, PUT, DELETE and PATCH**: an `Origin` that is there must be exactly `http://localhost:PORT` or `http://127.0.0.1:PORT`. Another port of this computer, `https` and `null` are refused like a foreign site. A request **without** an `Origin` passes this check (curl, scripts), whatever its `Referer` says. Body: `{ error }`, no `reason`.
+  - **Sec-Fetch-Site, every POST, PUT, DELETE and PATCH** (v4.26.0): when it is there it must be `same-origin` or `none`. So another site is refused also when it sent no `Origin`, and a page at `127.0.0.1` cannot ask `localhost` either. A request without it passes. The body is the same as for `Origin`.
+  - **A gate of their own**, stricter, on the routes that say so: `Origin` **required** (a changing request without one is refused, `reason: "origin_required"`), or `sameSiteOnly` (refused when `Sec-Fetch-Site` is there and is neither `same-origin` nor `none`, `reason: "origin_refused"`). Every other GET is answered whatever its `Origin`; a foreign page still cannot read the answer, because the app never sends `Access-Control-Allow-Origin`.
+- **What that does not stop.** There is no per-request authentication. These checks are against web pages and other computers, not against a program that already runs under your own user on this computer: [What a press proves](architecture.md#what-a-press-proves).
 - Adding endpoint blocks until the configured LLM provider (Gemini by default; whichever provider the user made active in Settings) returns a response. For large PDFs (50k+ words) this may take 60+ seconds. The 50MB file size limit is a rough guard — what actually matters is the text length extracted from the file (capped at 80,000 characters sent to the model).
 - `POST /api/query` (above) is a simple, single-shot Q&A endpoint — separate from the Ask view's `POST /api/chat/:domain` — and it still sends up to 90,000 characters of concatenated wiki content to the LLM in one call, in arbitrary file order (`src/brain/query.js`). On a wiki bigger than ~90 KB of raw page content, later pages are silently left out of that request. **The Curator's own web UI never calls this endpoint** — there is no reference to it anywhere in `src/public/`, so the only way to reach it is a direct HTTP call to the loopback server (curl, a script, another agent harness). The Ask view does **not** have this limitation: since v3.0.1-beta.11 it uses query-driven page selection (score pages by relevance to the question, load up to ~60 KB of full content plus a ~12 KB slug catalogue — see [docs/ingestion-pipeline.md §10b](ingestion-pipeline.md#10b-the-ask-read-side-v301-beta11-refined-in-v301-beta13)), so it scales to much larger wikis. If you're calling `/api/query` directly against a large wiki (150+ pages), prefer `/api/chat/:domain` instead, or expect its answers to reflect only whatever page content the alphabetical/readdir order happened to include.
 - **Known limitation — `POST /api/ingest-queue` and a filename containing a raw double-quote character.** The multipart parser (upstream of the batch-ingest queue's own code, in `busboy`) mis-parses a `Content-Disposition` header whose filename contains an unescaped `"`: the request still returns `200`/`ok: true`, but that one file is silently absent from `items` — no `rejected` entry, no warning of any kind. A NUL byte in a filename fails the parse outright instead, and is reported as a plain `400`. Neither is reachable from a browser — the WHATWG form-serialisation spec escapes `"` to `%22` before the request is ever built, and NUL is not a legal filename byte on any mainstream filesystem — but a hand-built multipart request from a script or another agent harness can trigger the quote case silently. If you are integrating against this endpoint programmatically, avoid unescaped `"` in filenames sent this way.
@@ -8638,8 +8692,8 @@ lane sent and received), `headline` (nowhere), `plan`. Two git processes that on
 nothing changed. 400 `invalid_day` | `unexpected_fields`.
 
 Since keeping (v4.24.1) `from` is also `kept` (in the project's `handoffs/` folder), `deleted` or `coming`, and the
-answer carries `folder` (is there one), `keptSince`, `oldWay` (agents here that still save the old way), `oldComputers`.
-`GET …/saves` has the same facts as `keeping { on, keptSince, oldWay, oldComputers }` (`on`: kept on this computer now).
+answer carries `folder` (is there one), `keptSince`, `before` (was there an earlier save whose text was not kept), `oldWay` (agents here that still save the old way), `oldComputers`.
+`GET …/saves` has the same facts as `keeping { on, keptSince, before, oldWay, oldComputers }` (`on`: kept on this computer now).
 
 ### POST /api/memory/:domain/:project/handoffs/reveal (v4.24.1)
 Opens the project's `handoffs/` folder in Finder or Explorer. Body `{}` or `{ day }`: on a Mac that day's file is
@@ -8713,19 +8767,18 @@ adopts that tip as the lane's new start under the lane's lock and answers GET
 (a real second writer; nothing changed), `lane-not-in-conflict`, `lane-busy`; 400 `invalid-body`.
 
 ### GET · PUT · DELETE /api/needs/snooze
-This computer only (`<user data>/needs-snooze.json`). GET `{ ok, now, items:
-[{ key, until, fingerprint, snoozedAt }] }` (expired entries pruned on read; a
-hand-edited `until` is held to 3 days). PUT `{ key, fingerprint }` → `{ ok,
-item }`; DELETE `{ key }` → `{ ok }`. Keys: `you:<domain>:health-choices`,
-`agents:<domain>/<project>:<harnessId>:<reasonId>` with `reasonId` one of
-`skills-old`, `instructions-old`, `set-up-later`, `no-save-yet`. 400
-`not-snoozable` (a Backup need, a Team's brain send, a failure, refusal or
-cost, "Saves under another name", "Not connected", any other key); 400
-`invalid-body`; 409 `too-many` (200 live entries).
+What this person put away, on this computer only (`<user data>/needs-snooze.json`). v4.26.0: every need, and OK.
+GET `{ ok, now, items: [{ key, until, fingerprint, snoozedAt, n? }], oks: [{ key, fingerprint, ok: true, at }] }`
+(expired entries pruned on read; a hand-edited `until` is held to the rule). PUT `{ key, fingerprint, n? }` → `{ ok, item }`:
+Not now, one day for a serious key, three for another (`n`: how many there were; more than twice as many, and ten more,
+is a new matter). PUT `{ key, fingerprint, ok: true }`: OK, for that very happening, for good. DELETE `{ key }` → `{ ok }`.
+Keys: `you:<domain>:health-choices`, `agents:<domain>/<project>:<harnessId>:<reasonId>`, `<space>[:<id>]` with a space of
+`NEED_SPACES`, and for OK only `ok:<matter>:<id>` with a matter of `OK_MATTERS` (`shared/needs-snooze-rule.js`). 400
+`not-snoozable` (any other key), `never-for-good` (an OK on anything else), `invalid-body`; 409 `too-many` (200 live entries).
 
 ## v4.24.0 routes
 
-All reads refuse a declared cross-site request (`sameSiteOnly`); no answer holds a key or token.
+These reads refuse a declared cross-site request (`sameSiteOnly`), except `GET /api/presence/marks`, `GET /api/models` and `GET /api/memory/:domain/:project/tasks`; no answer holds a key or token.
 
 | Route | What |
 |---|---|
@@ -8743,3 +8796,49 @@ All reads refuse a declared cross-site request (`sameSiteOnly`); no answer holds
 | `GET /api/setup/connect/overview` | gains `places` (window or terminal per agent) |
 | `GET /api/memory/:domain/:project/tasks` | `agents` is one row per agent and computer, with `names`; on: `orchestration.excluded` takes any existing `<scope>/<machine>`, up to 512 |
 
+---
+
+## v4.26.0: /api/start (a list an agent sent, and the person's press)
+
+An agent sends one list ("make this brain, this project, this folder, these agents build it"). The Curator makes nothing until the person has read it on its own page and pressed **Yes, start**. The code is `src/routes/start.js`; what the page is told comes from `src/brain/start-page.js`.
+
+Every `GET` refuses another site and writes nothing. Every `POST` and `PUT` needs the Origin of the app's own page, takes exactly the fields named here (else `400 unexpected_fields`), and answers a refusal as `{ok: false, reason, error}`. `:id` is a list's id (12 small hex digits), or a run's id when its list is gone. No MCP tool and no command reaches these routes.
+
+| Route | What it does |
+|---|---|
+| `GET /api/start` | `{ok, lists: [{id, state, project, brain?, sentAs: {id, name}, savedAt, line?, error?}], halfway: [{id, brain, project, at}], elsewhere: [{brain, project, version, computer, at}]}`. Started lists stay here for 30 days with `state: 'started'`, under the project's name of today. `elsewhere`: started on another computer and not opened here yet |
+| `GET /api/start/:id` | The page, below. `404 list-unknown` |
+| `POST /api/start/:id/ticket` | `{what: 'start'\|'finish'\|'undo', basis?, seen?}` → `{ok, ticket, readyAt, expiresAt, undo?}`. Good after 2 seconds and for 10 minutes ([the press ticket](#the-press-ticket)). For `start`, `basis` must be the one of today's page: else `409 list_changed` with the new page in `page`. Something new since he last looked: `409 not_seen` until `seen: true`. A list that is not ready: `409 not_ready`; one with a problem: that problem. This is where "shown" is noted, also while a problem stands (never while `busy`), so the page asks once for that too: a list that changes before the problem is gone is marked as new. For `undo`, `undo.apps` names the agent apps that get disconnected and those that stay, as sentences |
+| `POST /api/start/:id/press` | `{ticket}` → `{ok, runId, what}` as soon as the run is noted; the steps go on, and `GET /api/start/:id` says how far. For `undo` the answer comes when it is over, with `undone: {what, goes, why, brain, project, apps?}`. The ticket holds what the card said: when Undo would do something else now, `409 undo-changed` and nothing is done |
+| `POST /api/start/:id/put-away` | `{}` → `{ok}`. Only a list that still waits, else `409 list-over` |
+| `GET`, `PUT /api/start/parent` | `{path}` → `{ok, path, display}`: the folder on this computer in which new projects get theirs (`startParent` in the settings file). A list he had seen as it stood is not "changed" by his own choice |
+| `POST /api/start/seen` | `{brain, project, version}` → `{ok}`: the row "Started on ..." goes until that record has a newer version |
+
+**The page:** `{ok, id, state, basis, sentAs, savedAt, computer, problems: [{reason, error}], makes: {brain: {name, isNew, onPhone}, project, folder: {name, in, display}, repository}, connect, instructions: {file, text, marker, also?: [{file, text}]}, goal, plans, builds, checks, atOnce, plannerMayStart, tasks: [{title, by}], leftForYou, note, changes, run, record, work?}`. A list that cannot be read has no `makes` and no `goal`, but `error` and mostly `line`. `instructions.also`: a file that only leads to `file` for an agent that does not read that one (`CLAUDE.md` with `@AGENTS.md`, for Claude Code and the Claude app's Code tab), never a second copy. `run.instructionsThere`: do all of these files stand in the folder now. `work.word`: `merged` or `done`, the word the project's page uses.
+
+- `state`: `ready`, `changed`, `draft`, `two-lists`, `unreadable`, `started`, `refused` (put away or undone), `ended` (older than a day).
+- `changes`: `[{where, what: 'new'\|'changed'\|'gone', old?, now?}]` against the list he saw last. Empty with `state: 'changed'` when only this computer's part is new, for example another agent harness to connect.
+- `run`: `null` or `{runId, state: 'running'\|'halfway'\|'done'\|'undoing'\|'undone', at, computer, steps: [{name, state}], canFinish, canUndo, place: {brain, project}\|null, connect: [{id, name, seen}], undone?}`. `place` is where the project is now, `null` when it is not here. `seen`: the harness's settings name The Curator; it does not say that anybody signed in. `undone` is what the Undo did, not what was expected before it; `why` is `null`, `sent`, `more-in-it`, `gone` or `nothing-made` (the start stopped before the brain or the project was there; `folder` says whether the folder was). `undone.apps`: the agent apps that were disconnected and those that stay connected because another project has used one of them since. An undone start whose record is in force again (restored from the Trash, brought by a connect) is written "off" by the app after every connect, backup and restore; until then it is `halfway` with `canUndo`.
+- `work`, once the run is done: `{source: 'list'\|'plan', done, total, tasks: [{title, by, state}], agents: [{id, saved}]}`, read from the project itself. Without a plan it counts the list's tasks, none of them done.
+
+The refusals of a press are those of the checks (`brain-exists`, `project-exists`, `folder-exists`, `no-parent`, `busy`, `halfway`, ...; sentences in `src/brain/start-check.js`), of a stopped start (`project-missing`, `project-changed`, `run-unknown`, `run-unreadable`, `run-over`, `run-done`) and of the ticket.
+
+### The press ticket
+
+Shared by `/api/start/:id/ticket` → `/press` and `/api/memory/:domain/:project/orchestration/ticket` → `/orchestration` (`src/routes/press-gate.js`). Both steps require `ownPage` (`sameSiteOnly` + same-origin `Origin`). The ticket step stores a frozen copy of what the page showed in memory (up to 32 tickets; a restart voids all tickets; good for 10 minutes; `/api/start` also requires `READ_MS` = 2 s before use). The press sends `{ ticket }` and nothing else; any try uses the ticket up except `409 ticket_early` ("Take a moment to read it first."). Refusals: `400 ticket_missing`, `409 ticket_unknown`, `409 ticket_old`, `409 ticket_early`.
+
+## v4.26.0: changed and added routes
+
+| Route | Change |
+|---|---|
+| `GET /api/presence` | When at least one `workers.json` exists, adds `workers: { items, counts, emptyLabel }`, `plans[]` (merged plan figures with `harnessLabel`) and `room: { here, others }` (live CPU/memory for this computer, aged snapshots for others); untouched when no `workers.json` exists. `cloud` gains `ideas[]` whenever phone ideas exist on disk (also when `setUp: false`). |
+| `GET /api/all-projects?since=<ISO>` | Gains `who`: the kept presence fields (`now`, `thisComputer`, `here`, `hereIdle`, `others`, `people`, `lane`, `workers`, `plans`, `room`). |
+| `GET /api/memory/:domain/projects/:project/delete-preview` | New. Read-only preview for the one delete card: counts, `basis`, `othersFollow`, `backupOn`, and `team` (role) when live. |
+| `DELETE /api/memory/:domain/projects/:project` | Now requires `basis` from `delete-preview` beside `confirm` (`400 preview_required`, `409 changed`); response gains `trash: { kind: "projects", id }`. |
+| `GET /api/memory/:domain/:project/scopes/:scope/delete-preview` | Gains `basis`, `othersFollow`, and `next` (which handoff stays or becomes last again). |
+| `DELETE /api/memory/:domain/:project/scopes/:scope` | Now requires `basis` from `delete-preview` beside `confirm` (`400 preview_required`, `409 changed`); response gains `trash: { kind: "scopes", id }`. |
+| `GET /api/memory/:domain/:project` | Gains `ideas[]` (phone ideas for this project with `app`, `unseen`, `copied`, `othersFollow`) when any exist on a non-readonly domain. |
+| `DELETE /api/memory/:domain/:project/ideas/:scope` | New (`gate`, Origin required). Moves one phone idea to the Trash; body `{ machine, at }` (`at` is the idea the person saw). Refusals: `400 invalid_body`, `404 unknown-idea`, `409 idea-changed` \| `has-report`. |
+| `POST /api/memory/:domain/:project/orchestration/ticket` | New (`ownPage`). Body `{ on, orchestrator?, excluded?, expect }` → `{ ok, ticket, readyAt, expiresAt, before, after }`. Writes nothing; refuses `409 moved` \| `start-conflict` \| `config_unreadable`. |
+| `POST /api/memory/:domain/:project/orchestration` | Now `ownPage`-gated and takes `{ ticket }` only (issued by `…/orchestration/ticket`), acting on what the ticket held. |
+| `GET /api/setup/connect/sent` | New (`sameSiteOnly`, no query parameters). Checks each candidate project's remote default branch for instruction files via `src/brain/remote-instructions.js` (stops if the client closes) → `{ ok: true, projects }`. |

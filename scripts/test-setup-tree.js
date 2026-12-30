@@ -619,6 +619,35 @@ for (const w of [true, false]) {
   ok(world.hidden.length === 2 && world.hidden[1].hidden === false && !!$('su-hide') && /OpenCode/.test(text(dock())) && focused(), '★ Show again: its own page opens', [world.hidden, doc.activeElement.id]);
 }
 
+section('§17 v4.26.0: GitHub is asked only while Setup is open, and again after a press');
+{
+  const asks = []; const real = globalThis.fetch;
+  globalThis.fetch = (u, o = {}) => (String(u) === '/api/setup/connect/sent'
+    ? new Promise((res, rej) => { const a = { signal: o.signal, gone: false, say: (projects) => res(answer({ ok: true, projects })), fail: () => rej(new TypeError('no answer')) }; asks.push(a); if (o.signal) o.signal.addEventListener('abort', () => { a.gone = true; rej(new Error('aborted')); }); })
+    : real(u, o));
+  const ov = overviewOf(); ov.sections.find((x) => x.id === 'agents-brain').items.find((x) => x.id === P('harbor-docs')).commit = { folder: 'harbor-docs', files: ['CLAUDE.md'], ask: true };
+  const says = (verdict) => [{ domain: 'early-computing', project: 'harbor-docs', verdict, since: '2026-12-20T12:00:00.000Z' }];
+  const card = () => (SU.setupLeftNow().items.find((i) => i.kind === 'sent') || {}).verdict || null;
+  await fresh({ ov, open: false });
+  ok(asks.length === 0, 'closed: GitHub is not asked', asks.length);
+  SU.openSetup({ focus: true, from: 'page-btn' }); await tick();
+  ok(asks.length === 1 && !asks[0].gone && card() === null, 'open: asked once, and no card before the answer', asks.length);
+  SU.closeSetup(); await tick();
+  ok(asks[0].gone === true, '★ closed while it asks: the request is given up, so the server stops asking', asks[0]);
+  SU.openSetup({ focus: true, from: 'page-btn' }); await tick(); asks[1].say(says('only-here')); await tick();
+  ok(asks.length === 2 && card() === 'only-here', 'open again: asked again, and the card stands', [asks.length, card()]);
+  await SU.refreshSetup(); await tick();
+  ok(asks.length === 2, 'a reading with no press asks nothing', asks.length);
+  await SU.refreshSetup({ plan: true }); await tick();
+  ok(asks.length === 3 && card() === 'only-here', '★ a press wrote something: asked again, the card stands until the answer', [asks.length, card()]);
+  asks[2].say(says('same')); await tick();
+  ok(card() === null, '★ …and the answer about the new text counts', card());
+  await SU.refreshSetup({ plan: true }); await tick(); asks[3].say(says('newer')); await tick();
+  await SU.refreshSetup({ plan: true }); await tick(); const had = card(); asks[4].fail(); await tick();
+  ok(had === 'newer' && card() === null, 'no answer: no card', [had, card()]);
+  SU.closeSetup(); globalThis.fetch = real;
+}
+
 SU.closeSetup();
 console.log(`\ntest-setup-tree: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

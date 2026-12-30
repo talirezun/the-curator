@@ -47,6 +47,7 @@ import { saveNamesFrom } from './save-names.js';
 import { gitRead as gitFactsRead, repoFileFacts, upstreamIsOwn } from './git-facts.js';
 import { installIdOf } from './tray-summary.js';
 import { lastCallMsOf, stillCallsHere, namedCallsAreItsOwn } from './in-use.js';
+import { WORKERS_FILENAME } from './workers.js';
 
 // The machine word in user-visible text (v3.87.0; v4.17.0, owner A26: "this
 // computer" on every OS). The same word as src/public/next/shared/platform.js.
@@ -964,6 +965,75 @@ const BLOCK_LEAD = "This repository's working state lives in The Curator";
 /** "At the top" = the block starts within this many bytes of the file start. */
 export const AT_TOP_BYTES = 2048;
 
+const IMPORT_MAX_BYTES = 4 * 1024 * 1024; // same 4 MiB as setup-install/common.js MAX_FILE_BYTES
+const IMPORT_MAX_COUNT = 8;
+
+function stripIgnoredMarkdown(text) {
+  const s = String(text ?? '').replace(/\r\n/g, '\n');
+  const unclosed = new Set();   // run lengths with no closing run further on: looked for once, not once per backtick
+  let out = '', i = 0, fence = null;
+  while (i < s.length) {
+    if (i === 0 || s[i - 1] === '\n') {
+      const nl = s.indexOf('\n', i), end = nl === -1 ? s.length : nl + 1;
+      const m = /^[ \t]{0,3}(`{3,}|~{3,})(.*)$/.exec(s.slice(i, nl === -1 ? s.length : nl));
+      if (m && !fence && (m[1][0] === '~' || !m[2].includes('`'))) { fence = { ch: m[1][0], len: m[1].length }; out += '\n'; i = end; continue; }
+      if (m && fence && m[1][0] === fence.ch && m[1].length >= fence.len && /^[ \t]*$/.test(m[2])) { fence = null; out += '\n'; i = end; continue; }
+      if (fence) { out += '\n'; i = end; continue; }
+    }
+    if (s.startsWith('<!--', i)) { const e = s.indexOf('-->', i + 4); out += ' '; i = e === -1 ? s.length : e + 3; continue; }
+    if (s[i] === '`') {
+      let len = 1; while (s[i + len] === '`') len++;
+      let j = i + len, found = -1;
+      while (j < s.length && !unclosed.has(len)) {
+        if (s[j] === '`') { let k = 1; while (s[j + k] === '`') k++; if (k === len) { found = j + k; break; } j += k; } else j++;
+      }
+      if (found !== -1) { out += ' '; i = found; continue; }
+      unclosed.add(len); out += s.slice(i, i + len); i += len; continue;   // plain characters, the whole run
+    }
+    out += s[i++];
+  }
+  return out;
+}
+
+export function claudeMdImports(dir, text) {
+  try {
+    if (typeof dir !== 'string' || !dir || typeof text !== 'string' || !text.includes('@')) return [];
+    const realDir = realpathSync(dir);
+    if (!statSync(realDir).isDirectory()) return [];
+    const out = [], seen = new Set();
+    let tried = 0;
+    for (const m of stripIgnoredMarkdown(text).matchAll(/(?:^|\s)@([^\s]+)/g)) {
+      const raw = m[1].replace(/[.,;:!?)\]]+$/, '');
+      if (!raw || raw.startsWith('/') || raw.startsWith('~') || /[\\:'"`\0]/.test(raw)) continue;
+      const clean = raw.startsWith('./') ? raw.slice(2) : raw;
+      if (!clean || !clean.endsWith('.md') || clean === 'CLAUDE.md') continue;
+      const segs = clean.split('/');
+      if (segs.some((s) => !s || s === '.' || s === '..')) continue;
+      if (++tried > IMPORT_MAX_COUNT) break;
+      let realFile, st;
+      try { realFile = realpathSync(path.join(realDir, ...segs)); st = statSync(realFile); } catch { continue; }
+      if (!isInsideDir(realFile, realDir) || seen.has(realFile) || !st.isFile() || st.size > IMPORT_MAX_BYTES) continue;
+      seen.add(realFile);
+      out.push({ name: clean, file: path.join(dir, ...segs) });
+    }
+    return out;
+  } catch { return []; }
+}
+
+export function findImportedInstructions(dir, text, opts = {}) {
+  try {
+    let pick = null;
+    for (const imp of claudeMdImports(dir, text)) {
+      const ins = inspectInstructionFile(imp.file, { ...opts, followImports: false });
+      if (!ins.hasBlock) continue;
+      const cand = { ...ins, file: imp.file, importedName: imp.name, importedBy: 'CLAUDE.md' };
+      if (cand.current && !cand.wrongProject) return cand;
+      if (!pick || (pick.wrongProject && !cand.wrongProject)) pick = cand;
+    }
+    return pick;
+  } catch { return null; }
+}
+
 /**
  * One instruction file against the CURRENT block for this project.
  * `template` is paragraph 1 as shipped (`TEMPLATE` in
@@ -986,6 +1056,10 @@ export function inspectInstructionFile(file, opts = {}) {
     text = readFileSync(file, 'utf8');
   } catch { return empty; }
   const { norm, ...a } = analyseInstructionText(text, opts);
+  if (opts.followImports === true && path.basename(file) === 'CLAUDE.md' && !a.hasBlock) {
+    const imp = findImportedInstructions(path.dirname(file), text, opts);
+    if (imp) return imp;
+  }
   const linkTo = instructionLinkTo(file);
   return { ...empty, ...a, file, present: true, mtimeMs, ...(linkTo ? { linkTo } : {}) };
 }
@@ -2181,6 +2255,9 @@ export function saveScopeVerdict(harnessLabel, scope) {
 export function incomingMachine(relPath, domain, project) {
   const segs = String(relPath || '').split('/').filter(Boolean);
   if (segs[0] !== domain || segs[1] !== 'state') return null;
+  // v4.26.0 (W4): workers.json* (including .unreadable, .kept-*) is not a handoff save and never creates a waiting-save need.
+  const leaf = segs[segs.length - 1];
+  if (typeof leaf === 'string' && leaf.startsWith(WORKERS_FILENAME)) return null;
   if (domain !== project) {
     if (segs[2] !== project || segs.length < 6) return null;
     return segs[3] === 'foundations' ? null : segs[4];
@@ -2460,9 +2537,13 @@ export function collectProjectSetup(o) {
     if (!names.length) row.block = { state: STATES.NONE, word: 'reads no instruction file' };
     else if (!repoPath) row.block = { state: STATES.NOT_CHECKED, word: 'not checked', note: 'no repository set on this computer' };
     else {
-      const files = names.map((n) => ({ ...inspectInstructionFile(path.join(repoPath, n), {
-        domain, project, template: o.template, cap, domainNeeded: o.domainNeeded === true,
-      }), name: n }));
+      const followImports = ia?.id === 'claude-code';
+      const files = names.map((n) => {
+        const f = inspectInstructionFile(path.join(repoPath, n), {
+          domain, project, template: o.template, cap, domainNeeded: o.domainNeeded === true, followImports,
+        });
+        return { ...f, name: f.importedName || n };
+      });
       const withBlock = files.filter((f) => f.hasBlock);
       best = withBlock.find((f) => f.current && !f.wrongProject) || withBlock[0] || null;
       row.block = {

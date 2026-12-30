@@ -827,6 +827,8 @@ export function getNeedsSnoozePath() {
 }
 /** What this person has seen of Claude & ChatGPT's saves on this computer (cloud-home.js). Never synced; lost, it shows once more. */
 export function getCloudSeenPath() { return userDataPath('cloud-seen.json'); }
+/** The last backup that failed: a kind, a code, a time (last-failure.js). Never synced; no text, address or token. */
+export function getLastBackupFailurePath() { return userDataPath('last-backup-failed.json'); }
 
 /**
  * v4.17.1: the team projects this computer's person settled with "Leave it as
@@ -853,6 +855,14 @@ export function getPullRequestsPath() {
  */
 export function getGithubAccessSeenPath() {
   return userDataPath('github-access-seen.json');
+}
+
+/**
+ * v4.26.0: the bare copies in which Setup looks what a project's own remote holds (src/brain/remote-instructions.js).
+ * They name files and commits of private projects: never inside a repository's index (.gitignore), never synced.
+ */
+export function getRemoteCheckDir() {
+  return userDataPath('remote-check');
 }
 
 /**
@@ -970,6 +980,18 @@ export function getStateCacheDir() {
  */
 export function getTeamDir() {
   return userDataPath('.team');
+}
+
+/**
+ * v4.26.0 (Just talk): the start-list store (`src/brain/start-list.js`) —
+ * proposed lists (`lists/`), runs (`runs/`), records already seen from other
+ * computers (`seen.json`) and the short lock (`lock`). OUTSIDE `domains/`:
+ * never sent by Backup, never indexed.
+ *
+ * Pure resolver — never creates the directory.
+ */
+export function getStartDir() {
+  return userDataPath('.start');
 }
 
 /**

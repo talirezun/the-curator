@@ -240,6 +240,8 @@ export const SYNC_CODES = Object.freeze([
   // v4.20.0, the Backup repair's settle step (sync.js): one project renamed two
   // ways, and what git stopped on that The Curator cannot settle on its own.
   'sync-rename-clash', 'sync-merge-refused',
+  // v4.26.0: the notes about a start that is half made cannot be read, so nothing is staged (sync.js START_NOTES_UNREADABLE).
+  'sync-start-unreadable',
 ]);
 // Shared Brain's Replace token refusals (src/brain/sharedbrain-token.js, whose
 // SHAREDBRAIN_TOKEN_MESSAGES holds their sentences as data).

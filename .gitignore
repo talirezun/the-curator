@@ -25,11 +25,15 @@ Second Brain.app/
 # ── Sync feature (local only — never commit) ──────────────────────────────────
 .knowledge-git/
 .state-lane/
+# What the projects' own repositories hold on GitHub: names and texts of private projects (src/brain/paths.js getRemoteCheckDir)
+remote-check/
 # What GitHub said about tasks' pull requests, per computer (src/brain/paths.js getPullRequestsPath)
 pull-requests-seen.json
 github-access-seen.json
 # Team projects: copies of other people's shared state, per computer (src/brain/paths.js getTeamDir)
 .team/
+# Start lists agents proposed, their runs and their lock, per computer (src/brain/paths.js getStartDir)
+.start/
 .sync-config.json
 .curator-config.json
 
@@ -209,6 +213,7 @@ AuthKey_*.p8
 # getNeedsSnoozePath()). One person's choice on one computer, never synced; in
 # REPO mode it lands beside tracked source — added in the change that creates it.
 needs-snooze.json
+last-backup-failed.json
 
 # What "Find duplicate pages" remembers, per domain (src/brain/paths.js
 # getDuplicateChecksDir()). Machine-local cache; in REPO mode it lands beside

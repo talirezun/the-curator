@@ -132,13 +132,19 @@ async function call(method, p, { params, body } = {}) {
   await r.route.stack[r.route.stack.length - 1].handle({ params, query: {}, body }, res, (e) => { throw e || new Error('next'); });
   return { status, body: out };
 }
+/** The page's two steps (v4.26.0): a ticket for the choice, then the press with it. A refused ticket is the answer. */
+async function press(project, body, domain = D) {
+  const params = { domain, project };
+  const t = await call('post', '/:domain/:project/orchestration/ticket', { params, body });
+  return t.status === 200 ? call('post', '/:domain/:project/orchestration', { params, body: { ticket: t.body.ticket } }) : t;
+}
 {
   const sv = (await WS.readOrchestration(D, P)).spec.version;
   const sp = await WS.saveSpec(D, P, { scope: 'claude-code', baseVersion: sv, text: `## Goal\nShip.\n\n## Tasks\n- [ ] T-001 a | status: in-review | by: ${A} | merge: you | pr: #9\n` });
   ok(sp.ok, 'a Spec with one task', sp);
   const on = await call('get', '/:domain/:project/tasks', { params: { domain: D, project: P } });
   ok(on.status === 200 && on.body.ok && on.body.on === true, 'GET tasks: on', on.body);
-  ok(JSON.stringify(Object.keys(on.body)) === JSON.stringify(['ok', 'on', 'orchestration', 'spec', 'tasks', 'counts', 'needsYou', 'github']), 'the §6 top-level keys, in order (v4.20.0: `github` while a pull request in review can be asked about)', Object.keys(on.body));
+  ok(JSON.stringify(Object.keys(on.body)) === JSON.stringify(['ok', 'on', 'orchestration', 'spec', 'tasks', 'planSaved', 'counts', 'needsYou', 'github']), 'the §6 top-level keys, in order (v4.20.0: `github` while a pull request in review can be asked about; v4.26.0: `planSaved`)', Object.keys(on.body));
   const o = on.body.orchestration;
   ok(o.orchestrator.agent === O && o.orchestrator.name === 'Claude · ' + o.orchestrator.name.split(' · ')[1] && o.orchestrator.here === true && Number.isInteger(o.version), 'orchestrator {agent, name, here}, version', o.orchestrator);
   const a0 = o.agents.find((x) => x.agent === A);
@@ -150,19 +156,21 @@ async function call(method, p, { params, body } = {}) {
 
   const cur = (await WS.readOrchestration(D, P)).version;
   const before = readFileSync(META);
-  const post = await call('post', '/:domain/:project/orchestration', { params: { domain: D, project: P }, body: { on: false, expect: cur } });
+  const post = await press(P, { on: false, expect: cur });
   ok(post.status === 200 && post.body.ok && post.body.version === cur + 1 && /^\d{8}T\d{6}Z-[0-9a-f]{6}$/.test(post.body.runId), 'POST off → {ok, version, runId}', post.body);
   ok(JSON.stringify(Object.keys(post.body)) === '["ok","version","runId"]', 'exactly {ok, version, runId}');
   const offGet = await call('get', '/:domain/:project/tasks', { params: { domain: D, project: P } });
   ok(offGet.body.on === false && offGet.body.eligible === true && Array.isArray(offGet.body.agents) && offGet.body.agents.length === 2, 'GET tasks off: {ok, on:false, eligible, agents}', offGet.body);
-  const moved = await call('post', '/:domain/:project/orchestration', { params: { domain: D, project: P }, body: { on: true, orchestrator: O, excluded: [], expect: cur } });
+  const moved = await press(P, { on: true, orchestrator: O, excluded: [], expect: cur });
   ok(moved.status === 409 && moved.body.reason === 'moved' && moved.body.current.version === cur + 1, 'POST with a stale expect: 409 moved + current', moved.body);
-  const unk = await call('post', '/:domain/:project/orchestration', { params: { domain: D, project: P }, body: { on: true, orchestrator: 'nobody/x', excluded: [], expect: cur + 1 } });
+  const unk = await press(P, { on: true, orchestrator: 'nobody/x', excluded: [], expect: cur + 1 });
   ok(unk.status === 400 && unk.body.reason === 'unknown-agent', 'unknown-agent (400)', unk.body);
-  const ro = await call('post', '/:domain/:project/orchestration', { params: { domain: 'shared-mirror', project: 'shared-mirror' }, body: { on: false, expect: 0 } });
+  const ro = await press('shared-mirror', { on: false, expect: 0 }, 'shared-mirror');
   ok(ro.status === 403 && ro.body.reason === 'readonly', 'a read-only mirror: readonly (403)', ro.body);
-  const extra = await call('post', '/:domain/:project/orchestration', { params: { domain: D, project: P }, body: { on: false, expect: cur + 1, force: true } });
+  const extra = await press(P, { on: false, expect: cur + 1, force: true });
   ok(extra.status === 400, 'an unexpected field is refused');
+  const own = await call('post', '/:domain/:project/orchestration', { params: { domain: D, project: P }, body: { on: true, orchestrator: O, excluded: [], expect: cur + 1 } });
+  ok(own.status === 400 && own.body.reason === 'unexpected_fields', 'the press itself takes no choice, only a ticket', own.body);
 
   // Setup's Undo: project.json back as it was, by compare-and-swap.
   const { executeUndo, listRuns } = await import(W.mod('src/brain/setup-install/index.js'));
@@ -183,7 +191,7 @@ section('§5 Undo of Orchestrate really turns it off (audit M3)');
   const META5 = path.join(DOMAINS, D, 'state', P5, 'project.json');
   let existed = true; let before5 = null;
   try { before5 = readFileSync(META5); } catch { existed = false; }
-  const post = await call('post', '/:domain/:project/orchestration', { params: { domain: D, project: P5 }, body: { on: true, orchestrator: O, excluded: [], expect: 0 } });
+  const post = await press(P5, { on: true, orchestrator: O, excluded: [], expect: 0 });
   ok(post.status === 200 && post.body.ok && post.body.runId, 'the press turns it on (a Setup run)', post.body);
   const sv = await MCP.saveSpecHandler({ domain: D, project: P5, scope: 'claude-code', base_version: 0, text: `# Spec: X\n\n## Tasks\n- [ ] T-001 One | status: todo | by: ${A}\n` }, STORAGE);
   ok(sv.ok === true, 'the orchestrator saves a Spec');

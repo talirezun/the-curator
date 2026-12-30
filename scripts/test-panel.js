@@ -76,6 +76,8 @@ section('§1 one person: the strip, the boxes, a review and a merge');
   ok(T.tasksSentence(soloAnswer('day')) === 'Orchestrated: one agent plans, 2 build.', 'F40: the header says that it is on');
   const one = soloAnswer('day'); one.orchestration.agents.pop();
   ok(T.tasksSentence(one) === 'Orchestrated: one agent plans, one builds.', 'F40: the verb fits one');
+  const chk = soloAnswer('day'); chk.orchestration.agents.at(-1).checks = true;
+  ok(T.tasksSentence(chk) === 'Orchestrated: one agent plans, one builds, one checks.', 'v4.26.0: who only checks is not counted as building', T.tasksSentence(chk));
 }
 
 {
@@ -251,7 +253,7 @@ section('§8 the way of a finished task');
   // ★ The pop-up of the picture, from the world's own saves.
   const named = { nameOf: (ref) => PN.refName(ref, six, model(six)) };
   const t12 = six.tasks.find((x) => x.id === 'T-012');
-  const full = TL.taskWay({ ...t12, state: 'merged' }, { saves: savesAnswer('team-all').saves, now: NOW, mergedAt: PN.mergedWhen(t12), ...named });
+  const full = TL.taskWay({ ...t12, state: 'merged' }, { saves: savesAnswer('team-all').saves, now: NOW, mergedAt: PN.mergedWhen(t12, null, NOW), ...named });
   ok(full.steps.map((s) => s.title + ': ' + s.sub).join('|') === 'Merged on GitHub: |Claude Code approved it: All checks green, one name made clearer|In review: The index is kept on disk and read again in 2 seconds|Antigravity saved: Restart keeps the index, one test left|Antigravity started: Branch made, the fault can be repeated|Given to Antigravity: Plan 6|Codex gave it back: Cannot repeat the fault on this computer|Planned, given to Codex: Plan 3', '★ every step has its own save’s sentence, and the approval stands between review and merge', full.steps);
   const pw = (c) => { const x = HV.planWords(c, named.nameOf); return x && [x.title, ...x.also].join(' / '); };
   ok(pw({ by: 'antigravity/mac-mini-4b1e00', state: 'todo', review: '@ben-demo' }) === 'Given to Antigravity / Ben Ito is asked to review it / Set back to to do in the plan' && pw({ state: 'merged', by: '@ben-demo' }) === 'Set to merged in the plan / Given to Ben Ito' && pw({ review: '@#200' }) === 'Ben Ito is asked to review it' && pw({ review: '@ana-demo', pr: '#66' }) === 'You are asked to review it / Pull request #66 noted in the plan' && pw({ by: null }) === 'Given to nobody for now' && pw({ title: true }) === 'New title in the plan', 'a change of the plan in plain words, the most important first', pw({ by: 'antigravity/mac-mini-4b1e00', state: 'todo', review: '@ben-demo' }));

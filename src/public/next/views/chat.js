@@ -82,6 +82,7 @@ import { formatDurationMs } from '../shared/model-summary.js';
 // browse dialog — see the model-row region below.
 
 import { confirmThen, closeConfirmIfOpen } from '../shared/confirm.js';
+import { openDeleteCard, closeDeleteCardIfOpen, conversationCard, conversationsCard, askServer, inTheTrash } from '../shared/delete-card.js';
 // THE RUN LINE (v3.67.0). One line, the same on every AI action in the app:
 // which model runs it, roughly what it costs, and one door to Providers & keys.
 // Compile uses it three ways — first line of its confirm, the after-the-run
@@ -624,8 +625,8 @@ let split = null;
 let measureObserver = null;
 
 /**
- * The column's measured parts (contract §2.4): `--ask-head-h` and
- * `--ask-composer-h` on `.chp-view`, kept true by one ResizeObserver, so a
+ * The column's measured parts (contract §2.4): `--ask-head-h` on `.chp-view`
+ * and `--ask-composer-h` on the page, kept true by one ResizeObserver, so a
  * scrolled-to message clears the sticky head and the composer.
  */
 function measureAskParts() {
@@ -641,7 +642,7 @@ function measureAskParts() {
   threadFollowing = isThreadAtBottom(threadScrollHost());
   const put = (entries) => {
     if (head && head.isConnected) view.style.setProperty('--ask-head-h', Math.ceil(head.getBoundingClientRect().height) + 'px');
-    if (comp && comp.isConnected) view.style.setProperty('--ask-composer-h', Math.ceil(comp.getBoundingClientRect().height) + 'px');
+    if (comp && comp.isConnected) document.documentElement.style.setProperty('--ask-composer-h', Math.ceil(comp.getBoundingClientRect().height) + 'px');   // on the page: a message stands above the box (toast.css)
     // Robin's bug (v4.12.1, owner-approved fix): the thread or the composer
     // grew AFTER the last stick (the Sources block, a font, a 4-line draft,
     // a narrower window) — a reader who was following the end is kept on it.
@@ -1291,6 +1292,7 @@ registerView('chat', {
       if (saveMenu) saveMenu.close();
       if (split) { split.destroy(); split = null; }
       if (measureObserver) { measureObserver.disconnect(); measureObserver = null; }
+      document.documentElement?.style?.removeProperty('--ask-composer-h');   // elsewhere a message stands in its corner
 
       // Shell hard rule #2 (see app.js's navigate() doc comment): rail
       // selection must close the composer's model/length picker,
@@ -1308,6 +1310,7 @@ registerView('chat', {
       // even for a frame is the detached-orphan shape this repo keeps paying
       // for. Closed explicitly, here, unconditionally.
       closeAllListboxes();
+      closeDeleteCardIfOpen();
       dropTrial();
       state.tryNext = null;
       state.optionsOpen = false; // Options opens on a press, never on arrival
@@ -2008,37 +2011,41 @@ function startNewChat() {
 // is very often not in the active domain.
 async function deleteConversationRow(id, title, domain, mountToken) {
   const dom = typeof domain === 'string' && domain ? domain : state.activeDomain;
-  await confirmThen({
+  const base = '/api/chat/' + encodeURIComponent(dom) + '/' + encodeURIComponent(id);
+  openDeleteCard({
     title: 'Delete this conversation?',
-    message: title || 'this conversation',
-    detail: 'The conversation and its messages are removed from ' + domainLabel(dom) + '. This cannot be undone.',
-    confirmLabel: 'Delete',
-    cancelLabel: 'Cancel',
-    tone: 'danger',
-    destructive: true,
-    onConfirm: async () => {
-      try {
-        await fetch('/api/chat/' + encodeURIComponent(dom) + '/' + encodeURIComponent(id), { method: 'DELETE' });
-      } catch { /* best-effort; the list refresh below will show the true state either way */ }
-      if (!isCurrentMount(mountToken)) return; // H1 fix
+    read: () => askServer(base + '/delete-preview'),
+    model: conversationCard,
+    remove: (p) => askServer(base, 'DELETE', { basis: p.basis }),
+    focusAfter: () => focusOffBody('.chat-conv-pane [data-conv-select]', '#chat-new-btn'),
+    done: async (r) => {
+      const wasOpen = isCurrentMount(mountToken) && state.activeConversationId === id && state.activeDomain === dom;
+      // Said first, and also when Ask was left meanwhile: it is in the Trash either way.
+      inTheTrash({ name: 'The conversation', trash: r && r.trash, onRestored: (r2) => conversationsBack(wasOpen ? { id, domain: dom } : null, r2) });
+      if (!isCurrentMount(mountToken)) return;
       state.selectedConvKeys.delete(convKey(dom, id));
-      if (state.activeConversationId === id && state.activeDomain === dom) {
+      if (wasOpen) {
         state.activeConversationId = null;
         state.thread = [];
         state.cancelNotice = null;   // it belonged to the thread just deleted (audit minor 8)
         await loadConversationList(mountToken, { autoSelectMostRecent: false, q: state.searchQuery });
-        return;
+      } else {
+        await loadConversationList(mountToken, { sidebarOnly: true, q: state.searchQuery });
       }
-      await loadConversationList(mountToken, { sidebarOnly: true, q: state.searchQuery });
+      if (!isCurrentMount(mountToken)) return;
+      focusOffBody('.chat-conv-pane [data-conv-select]', '#chat-new-btn');
     },
   });
-  focusOffBody('.chat-conv-pane [data-conv-select]', '#chat-new-btn');
 }
 
-/** A domain's display name, or its slug. */
-function domainLabel(slug) {
-  const d = state.domains.find((x) => x.slug === slug);
-  return (d && (d.displayName || d.slug)) || String(slug || 'this domain');
+/** Undo put conversations back: the list is read again, and the one that was open is opened again if nothing else was. */
+async function conversationsBack(open, restored) {
+  const token = myMountToken;
+  if (!state || !isCurrentMount(token)) return;
+  // Of several, the one that was open may be the one that stayed in the Trash.
+  const was = open && [].concat(restored || []).some((r) => r && r.conversation === open.id && r.domain === open.domain) ? open : null;
+  await loadConversationList(token, { sidebarOnly: true, q: state.searchQuery });
+  if (was && isCurrentMount(token) && !state.activeConversationId && state.thread.length === 0) await selectConversation(was.id, token, { domain: was.domain });
 }
 
 // The number of messages ONE completed turn adds to a conversation file: the
@@ -2098,51 +2105,76 @@ async function deleteSelectedConversations(mountToken) {
   const rows = state.conversations.filter(c => state.selectedConvKeys.has(convKey(c.domain || state.activeDomain, c.id)));
   if (rows.length === 0) return;
   const n = rows.length;
-  const only = n === 1 ? rows[0] : null;
-  const domainsHit = [...new Set(rows.map(c => c.domain || state.activeDomain))];
-
-  await confirmThen({
+  openDeleteCard({
     title: 'Delete ' + n + ' conversation' + (n === 1 ? '' : 's') + '?',
-    message: only ? (only.title || 'Untitled')
-      : n + ' selected conversations in ' + domainsHit.map(domainLabel).join(', '),
-    detail: 'Their conversations and messages are removed. This cannot be undone.',
-    confirmLabel: 'Delete ' + n,
-    cancelLabel: 'Cancel',
-    tone: 'danger',
-    destructive: true,
-    onConfirm: async () => {
-      const failed = [];
-      let deleted = 0;
+    read: async () => {
+      const ps = [];
       for (const c of rows) {
         const dom = c.domain || state.activeDomain;
-        const key = convKey(dom, c.id);
         try {
-          const res = await fetch('/api/chat/' + encodeURIComponent(dom) + '/' + encodeURIComponent(c.id), { method: 'DELETE' });
-          if (res.ok) { deleted++; state.selectedConvKeys.delete(key); }
-          else failed.push(key);
-        } catch { failed.push(key); }
+          ps.push(await askServer('/api/chat/' + encodeURIComponent(dom) + '/' + encodeURIComponent(c.id) + '/delete-preview'));
+        } catch (err) {
+          if (err && err.status === 404) continue;   // already gone: leave out of the card
+          throw err;
+        }
+      }
+      if (!ps.length) throw new Error('Those conversations are already gone.');
+      return ps;
+    },
+    model: conversationsCard,
+    remove: async (ps) => {
+      const trashed = [], failed = [];
+      for (let i = 0; i < ps.length; i++) {
+        const p = ps[i], key = convKey(p.domain, p.id);
+        try {
+          const r = await askServer('/api/chat/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.id), 'DELETE', { basis: p.basis });
+          if (r && r.trash) trashed.push(r.trash);
+        } catch (err) {
+          if (err && err.status === 404) continue;   // gone meanwhile: nothing left to delete
+          // Nothing is deleted yet: the card says why (the only one is being answered), or shows how it is now.
+          if (i === 0 && (ps.length === 1 || (err && err.body && err.body.reason === 'changed'))) throw err;
+          failed.push(key);
+        }
+      }
+      return { trashed, failed };
+    },
+    focusAfter: () => focusOffBody('#chat-bulk-delete', '#chat-select-btn', '.chat-conv-pane [data-conv-select]', '#chat-new-btn'),
+    done: async ({ trashed, failed }, ps) => {
+      const open = isCurrentMount(mountToken) ? ps.find(p => p.domain === state.activeDomain && p.id === state.activeConversationId && !failed.includes(convKey(p.domain, p.id))) : null;
+      if (trashed.length) {
+        inTheTrash({
+          name: trashed.length === 1 ? 'The conversation' : trashed.length + ' conversations',
+          plural: trashed.length !== 1,
+          trash: trashed.length === 1 ? trashed[0] : trashed,
+          onRestored: (back) => conversationsBack(open ? { id: open.id, domain: open.domain } : null, back),
+        });
       }
       if (!isCurrentMount(mountToken)) return;
-
+      for (const p of ps) {
+        const key = convKey(p.domain, p.id);
+        if (!failed.includes(key)) state.selectedConvKeys.delete(key);
+      }
+      const deleted = ps.length - failed.length;
       let closedActiveThread = false;
       const activeKey = state.activeConversationId ? convKey(state.activeDomain, state.activeConversationId) : null;
-      if (activeKey && rows.some(c => convKey(c.domain || state.activeDomain, c.id) === activeKey) && !failed.includes(activeKey)) {
+      if (activeKey && ps.some(p => convKey(p.domain, p.id) === activeKey) && !failed.includes(activeKey)) {
         state.activeConversationId = null;
         state.thread = [];
         state.cancelNotice = null;   // it belonged to a thread just deleted (audit minor 8)
         closedActiveThread = true;
       }
-      state.bulkNotice = failed.length === 0
-        ? { text: 'Deleted ' + deleted + ' conversation' + (deleted === 1 ? '' : 's') + '.', tone: 'ok' }
-        : { text: 'Deleted ' + deleted + ' of ' + n + '. ' + failed.length + ' could not be deleted and stayed selected — try again.', tone: 'error' };
+      // All of them: the one line with Undo says it (and a second sentence here would still say "Deleted" after Undo).
+      state.bulkNotice = failed.length === 0 ? null
+        : { text: 'Deleted ' + deleted + ' of ' + ps.length + '. ' + failed.length + ' could not be deleted and stayed selected — try again.', tone: 'error' };
       // A clean run leaves Select mode; a partial one stays in it, with the
       // survivors ticked, so the retry is the next press.
       if (failed.length === 0) state.selectMode = false;
       await loadConversationList(mountToken, { sidebarOnly: true, q: state.searchQuery });
       if (closedActiveThread && isCurrentMount(mountToken)) renderShell(mountToken);
+      if (!isCurrentMount(mountToken)) return;
+      focusOffBody('#chat-bulk-delete', '#chat-select-btn', '.chat-conv-pane [data-conv-select]', '#chat-new-btn');
     },
   });
-  focusOffBody('#chat-bulk-delete', '#chat-select-btn', '.chat-conv-pane [data-conv-select]', '#chat-new-btn');
 }
 
 async function sendCurrentMessage() {

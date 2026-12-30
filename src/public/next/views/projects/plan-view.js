@@ -51,7 +51,7 @@ export function planReader(p, o = {}) {
   const notes = [];
   if (p.error === 'newer') notes.push({ tone: 'attention', title: 'A newer version of The Curator wrote this plan.', line: 'Its text is below. Update The Curator to see its tasks on the page.' });
   else if (p.error) notes.push({ tone: 'attention', title: 'The app cannot read this file as a plan, so its tasks are not on the page.', line: 'Its text is below, as it is stored. No agent can write over it: put a good copy of it back from your backup, or move it out of its folder. Then the agent that plans can save it again.' });
-  if (p.cut) notes.push({ tone: 'attention', title: 'This plan is too long to show in full.', line: 'Its beginning is below. Agents get the same part.' });
+  if (p.cut) notes.push({ tone: 'attention', said: true, title: 'This plan is too long to show in full.', line: 'Its beginning is below. Agents get the same part.' });
   if (p.inherited) notes.push({ tone: 'info', title: 'The agent that planned before wrote it.', line: 'It stays the plan until the one that plans now saves its own.' });
   if (p.whole === false) notes.push({ tone: 'info', title: (p.from && str(p.from.name) ? str(p.from.name) : 'Another person') + ' plans this project. These are their words.', line: 'This computer has the goal, the decisions and the tasks. Anything else in the plan stays on their computer.' });
   const gone = removedSentence(p.removed);

@@ -153,15 +153,15 @@ try {
     await delay(600);
   }
   await page.navigate(O + '/');
-  await until('Home with its levels', () => !!document.querySelector('.hm-page') && !!document.querySelector('.hm-lvl'), null, 40000);
+  await until('Home with its needs', () => !!document.querySelector('.hm-page') && !!document.querySelector('.hm-near .hn-need'), null, 40000);
   await delay(1500);
 
   // ── §1 counts agree ─────────────────────────────────────────────────────
   console.log('\n§1 counts agree');
-  const homeRows = await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-opens-setup="1"]')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hm-need-title').textContent, level: r.getAttribute('data-level') })));
+  const homeRows = await page.evaluate(() => [...document.querySelectorAll('.hn-need[data-opens-setup="1"]:not(.hn-put-item):not([data-level="grey"])')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hn-full-title').textContent, level: r.getAttribute('data-level') })));
   const railN = await page.evaluate(() => { const s = document.querySelector('#rail-setup [data-setup-left]'); return s ? Number(s.getAttribute('data-setup-left')) : 0; });
   const badge = await page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need'); return b ? Number(b.textContent.replace(/\D+/g, '')) : 0; });
-  const redAmber = await page.evaluate(() => document.querySelectorAll('.hm-need[data-level="red"], .hm-need[data-level="amber"]').length);
+  const redAmber = await page.evaluate(() => document.querySelectorAll('.hn-need:not(.hn-put-item)[data-level="red"], .hn-need:not(.hn-put-item)[data-level="amber"]').length);
   await pressAt('#rail-setup');
   await until('Setup', () => /left|nothing left/.test((document.getElementById('su-title') || {}).textContent || ''));
   const head = await page.evaluate(() => document.getElementById('su-title').textContent);
@@ -169,7 +169,7 @@ try {
   step('Setup\'s head (' + head + ') = the rail\'s Setup figure (' + railN + ') = Home\'s rows that open Setup (' + homeRows.length + ')', headN === railN && railN === homeRows.length && headN > 0, JSON.stringify(homeRows));
   step('the rail\'s Home badge (' + badge + ') = Home\'s red + amber rows (' + redAmber + ')', badge === redAmber);
   const ovItem = await page.evaluate(async () => { try { const j = await (await fetch('/api/setup/connect/overview')).json(); const it = j.sections.flatMap((x) => x.items || []).find((i) => /exhibit-site$/.test(i.id || '')); return it ? { commit: it.commit || null, folderSet: it.folderSet, needs: it.needs, state: it.state } : null; } catch (e) { return String(e); } });
-  step('the commit row (B6) is ONE row under Needs you, as Setup counts it', homeRows.filter((r) => /to send$/.test(r.title)).length === 1 && homeRows.find((r) => /to send$/.test(r.title)).level === 'amber', JSON.stringify({ rows: homeRows.map((r) => r.title), exhibitSite: ovItem }));
+  step('the commit row (B6) is ONE row under Needs you, as Setup counts it', homeRows.filter((r) => /(to send|to save in git)$/.test(r.title)).length === 1 && homeRows.find((r) => /(to send|to save in git)$/.test(r.title)).level === 'amber', JSON.stringify({ rows: homeRows.map((r) => r.title), exhibitSite: ovItem }));
   const l1 = await page.evaluate(() => ({ primaries: document.querySelectorAll('#setup-dock .btn-primary').length, closes: document.querySelectorAll('#setup-dock [data-su-close]').length, linesWithButtons: [...document.querySelectorAll('#setup-dock .su-li')].filter((l) => l.querySelector('button')).length, level: document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') }));
   step('level 1: at most one primary (the next card is the only doer), one ×, every line is one press that only opens', l1.primaries <= 1 && l1.closes === 1 && l1.linesWithButtons === 0 && l1.level === '1', JSON.stringify(l1));
   await shot('02-setup-next-dark-1440');
@@ -202,7 +202,9 @@ try {
   for (const [kind, r] of kinds) {
     await goHome();
     presses = 0;
-    const sel = '.hm-need[data-need="' + r.key + '"] [data-setup-door]';
+    const inFold = await page.evaluate((k) => !!document.querySelector('#hn-fold[data-open="false"] .hn-need[data-need="' + k + '"]'), r.key);
+    if (inFold) { await pressAt('#hn-more'); await delay(400); }
+    const sel = '.hn-need[data-need="' + r.key + '"] [data-setup-door]';
     await pressAt(sel);
     await until('level 2 of ' + r.title, () => (document.querySelector('#setup-dock .su-panel') || {}).getAttribute && document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') === '2').catch(() => null);
     const land = await page.evaluate(() => ({ back: !!document.getElementById('su-level-back'), crumb: (document.querySelector('.su-crumb-t') || {}).textContent || '', go: !!document.getElementById('su-card-2-go'), copy: !!document.getElementById('su-commit-copy') }));
@@ -214,19 +216,19 @@ try {
       const c = await page.evaluate(() => ({ face: document.querySelector('#su-commit-copy .kit-copy').getAttribute('data-copy-face'), text: document.querySelector('#su-commit-copy .kit-copy-b').textContent, focus: document.activeElement && document.activeElement.id, w: document.getElementById('su-commit-copy').getBoundingClientRect().width, live: (document.getElementById('kit-copy-live') || {}).textContent }));
       await delay(100);
       const live = await page.evaluate(() => (document.getElementById('kit-copy-live') || {}).textContent || '');
-      step('commit · ' + presses + ' presses to done: "Copy the request for my agent" answers on itself (' + c.text + '), same width, focus kept, said aloud', presses <= 2 && (c.face === 'ok' || c.face === 'failed') && Math.abs(c.w - w0) < 0.5 && c.focus === 'su-commit-copy' && /Copied|Couldn/.test(live), JSON.stringify({ c, live, presses }));
+      step('commit · ' + presses + ' presses to done: "Copy the request for my agent" answers on itself (' + c.text + '), same width, focus kept, said aloud', presses <= (inFold ? 3 : 2) && (c.face === 'ok' || c.face === 'failed') && Math.abs(c.w - w0) < 0.5 && c.focus === 'su-commit-copy' && /Copied|Couldn/.test(live), JSON.stringify({ c, live, presses }));
       copySeen.push('Copy the request for my agent');
       await shot('06c-commit-copied-dark-1440');
       continue;
     }
-    if (kind === 'section') { step('section · ' + r.title + ': its page opens at level 2 in 1 press', presses === 1); continue; }
+    if (kind === 'section') { step('section · ' + r.title + ': its page opens at level 2 in ' + (inFold ? '2 presses (after opening the fold)' : '1 press'), presses === (inFold ? 2 : 1)); continue; }
     await pressAt('#su-card-2-go');
     await until('the card\'s step', () => !!document.querySelector('#setup-dock .su-card-flow'), null, 20000).catch(() => null);
     await until('the card\'s plan', () => !document.querySelector('#setup-dock .su-card-flow [aria-busy="true"]'), null, 20000).catch(() => null);
     await delay(400);
     // The simple card (UI2): the ONE verb (primary) where The Curator can write here, else "Let my agent do it".
     const doer = await page.evaluate(() => { const b = document.querySelector('#setup-dock .su-card-flow #su-card-do, #setup-dock .su-card-flow .btn-primary') || document.querySelector('#setup-dock .su-card-flow #su-card-agent'); return b ? { label: b.textContent.trim(), disabled: b.disabled } : null; });
-    step(kind + ' · ' + r.title + ': ' + presses + ' presses so far; the press that does it ("' + (doer && doer.label) + '") is on the card, enabled → ' + (presses + 1) + ' presses to done', presses === 2 && doer && !doer.disabled, JSON.stringify(doer));
+    step(kind + ' · ' + r.title + ': ' + presses + ' presses so far; the press that does it ("' + (doer && doer.label) + '") is on the card, enabled → ' + (presses + 1) + ' presses to done', presses === (inFold ? 3 : 2) && doer && !doer.disabled, JSON.stringify(doer));
     const simple = await page.evaluate(() => { const f = document.querySelector('#setup-dock .su-card-flow'); return { rail: !!f.querySelector('.su-rail'), dirs: !!f.querySelector('.su-dirs'), primaries: f.querySelectorAll('.btn-primary').length, what: f.querySelectorAll('.su-card-what li').length }; });
     step(kind + ' · the card stays a card: what changes in it (' + simple.what + ' lines), no steps rail, no two directions, at most ONE verb', !simple.rail && !simple.dirs && simple.primaries <= 1 && simple.what >= 1, JSON.stringify(simple));
     if (kind === 'agent') await shot('04b-setup-item-card-dark-1440');
@@ -269,7 +271,7 @@ try {
     await page.evaluate((t) => { localStorage.setItem('curator-next-theme', t); localStorage.removeItem('curator-setup-commit-v1'); localStorage.removeItem('curator-setup-instructions-seen-v1'); localStorage.removeItem('curator-setup-team-settled-v1'); localStorage.setItem('curator-next-view', 'home'); }, theme);
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
     await page.navigate(O + '/');
-    await until('Home with its levels', () => !!document.querySelector('.hm-lvl'), null, 40000);
+    await until('Home with its needs', () => !!document.querySelector('.hm-near .hn-need'), null, 40000);
     await delay(1200);
   };
   const cardNow = () => page.evaluate(() => { const c = document.querySelector('#setup-dock .su-nextcard'); return c ? { title: (c.querySelector('.su-card-t') || {}).textContent || '', k: (c.querySelector('.su-card-k') || {}).textContent || '', text: c.textContent } : null; });
@@ -337,18 +339,24 @@ try {
   await closeSetup();
   world = macWorld();
   await reload('light');
-  const rows5 = await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-opens-setup="1"]')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hm-need-title').textContent, level: r.getAttribute('data-level') })));
+  // v4.26.0: what has time stands in the in-place fold behind #hn-more.
+  const openFold = async () => { await pressAt('#hn-more'); await until('the fold', () => document.getElementById('hn-fold')?.getAttribute('data-open') === 'true', null, 20000); await delay(400); };
+  await openFold();
+  const rows5 = await page.evaluate(() => [...document.querySelectorAll('.hn-need[data-opens-setup="1"]:not(.hn-put-item)')].map((r) => ({ key: r.getAttribute('data-need'), title: r.querySelector('.hn-full-title').textContent, level: r.getAttribute('data-level'), inFold: !!r.closest('#hn-fold') })));
   // v4.19.0 (owner: a name is introduced by what it is, shared/words.js projectRow): a project's row reads "Project ‹name›".
   step('Home: 7 rows open Setup; 3 need the person, the updates wait: the projects, then Codex (01b order)', rows5.length === 7 && rows5.filter((r) => r.level !== 'grey').length === 3 && rows5.filter((r) => r.level === 'grey').map((r) => r.title).join(',') === 'Project cedar-notes,Project lantern,Project river-gate,Codex', JSON.stringify(rows5));
+  await pressAt('#hn-more'); await delay(400);
   for (const r of rows5) {
     presses = 0;
-    await pressAt('.hm-need[data-need="' + r.key + '"] [data-setup-door]');
+    const folded = r.inFold; if (folded) await openFold();
+    await pressAt('.hn-need[data-need="' + r.key + '"] [data-setup-door]');
     await until('level 2', () => (document.querySelector('#setup-dock .su-panel') || {}).getAttribute && document.querySelector('#setup-dock .su-panel').getAttribute('data-su-level') === '2', null, 20000);
     await pressAt('#su-card-2-go');
     await until('the doer', () => !!document.querySelector('#su-card-2 #su-card-do, #su-card-2 #su-ia-go'), null, 20000).catch(() => null);
     const d = await page.evaluate(() => { const b = document.querySelector('#su-card-2 #su-card-do, #su-card-2 #su-ia-go'); return b ? { label: b.textContent.trim(), disabled: b.disabled } : null; });
-    step(r.title + ': Fix in Setup → its card → its verb: the press that does it ("' + (d && d.label) + '") is the 3rd', presses === 2 && d && !d.disabled, JSON.stringify(d));
+    step(r.title + ': Fix in Setup → its card → its verb: the press that does it ("' + (d && d.label) + '") is the next' + (folded ? ' (after opening the fold)' : ', the 3rd'), presses === (folded ? 3 : 2) && d && !d.disabled, JSON.stringify(d));
     await closeSetup();
+    if (folded) { await pressAt('#hn-more'); await delay(400); }
   }
 
   console.log('\n§6 the list of projects says Setup\'s word');
@@ -448,7 +456,7 @@ try {
   console.log('\n§7 Windows (08, 09)');
   world = winWorld();
   await reload('light');
-  const red = await page.evaluate(() => { const r = document.querySelector('.hm-need[data-level="red"]'); return r ? { title: r.querySelector('.hm-need-title').textContent, detail: (r.querySelector('.hm-need-detail, .hm-need-sub') || {}).textContent || r.textContent } : null; });
+  const red = await page.evaluate(() => { const r = document.querySelector('.hn-need[data-level="red"]:not(.hn-put-item)'); return r ? { title: r.querySelector('.hn-full-title').textContent, detail: (r.querySelector('.hn-full-detail') || {}).textContent || r.textContent } : null; });
   step('Home: OpenCode · "Failed · it didn’t confirm the connection" (red)', red && red.title === 'OpenCode' && /Failed · it didn’t confirm the connection/.test(red.detail), JSON.stringify(red));
   await pressAt('#rail-setup');
   await until('Setup · 1 left', () => /1 left/.test((document.getElementById('su-title') || {}).textContent || ''), null, 20000);
@@ -460,7 +468,7 @@ try {
   await shot('08-windows-opencode-failed-light-1440');
   await closeSetup();
   presses = 0;
-  await pressAt('.hm-need[data-level="red"] [data-setup-door]');
+  await pressAt('.hn-need[data-level="red"]:not(.hn-put-item) [data-setup-door]');
   await until('its card at level 2', () => !!document.getElementById('su-card-2-report'), null, 20000);
   await pressCopy('#su-card-2-report', 'Copy what happened');
   step('08: Fix in Setup → Copy what happened: 2 presses to a known outcome', presses === 2, presses);
@@ -489,7 +497,7 @@ try {
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
     await page.evaluate(() => localStorage.setItem('curator-next-theme', 'light'));
     await page.navigate(O + '/');
-    await until('Home', () => !!document.querySelector('.hm-lvl'), null, 40000);
+    await until('Home', () => !!document.querySelector('.hm-near .hn-need'), null, 40000);
     await delay(1200);
     await shot('01b-home-after-light-1440');
     await pressAt('#rail-setup');
@@ -503,7 +511,7 @@ try {
     // An older build kept it in this browser only: the list is moved to the server on the next load, once.
     await page.evaluate(() => { localStorage.setItem('curator-setup-team-settled-v1', JSON.stringify(['projects/kite-relay'])); localStorage.setItem('curator-next-view', 'home'); });
     await page.navigate(O + '/');
-    await until('Home', () => !!document.querySelector('.hm-lvl'), null, 40000);
+    await until('Home', () => !!document.querySelector('.hm-near .hn-need'), null, 40000);
     const moved = await until('the old list moved to the server', async () => {
       const j = await (await fetch('/api/setup/instructions-all/team-left')).json();
       return j.left.includes('projects/kite-relay') && localStorage.getItem('curator-setup-team-settled-v1') === null ? j.left : null;
@@ -512,7 +520,7 @@ try {
     // A FRESH browser profile: nothing in this browser at all.
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-view', 'home'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); });
     await page.navigate(O + '/');
-    await until('Home', () => !!document.querySelector('.hm-lvl'), null, 40000);
+    await until('Home', () => !!document.querySelector('.hm-near .hn-need'), null, 40000);
     await delay(1200);
     await pressAt('#rail-setup');
     const ids = await until('the Projects lines', () => { const l = [...document.querySelectorAll('#setup-dock .su-tn[id^="su-tn-project"]')].map((x) => x.id); return l.length ? l : null; }, null, 20000).catch(() => []);

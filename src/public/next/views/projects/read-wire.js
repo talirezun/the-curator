@@ -315,7 +315,7 @@ export function mountWhatTheyRead(el, ctx) {
       if (ed) {
         let box = doc.getElementById('rd-ed-error');
         if (!box) { box = doc.createElement('div'); box.className = 'md-ed-error'; box.id = 'rd-ed-error'; ed.appendChild(box); }
-        box.innerHTML = notice({ tone: 'error', title: 'Not saved.', line: String(out.error) });
+        box.innerHTML = notice({ tone: 'error', title: 'Not saved.', line: String(out.error), ok: { matter: 'not-done', done: () => {} } });
       }
     }
   }
@@ -332,7 +332,9 @@ export function mountWhatTheyRead(el, ctx) {
       kicker: 'foundations', title: FOUNDATIONAL,
       infoHtml: infoTip({ id: 'rd-docs-info', key: 'context.documents' }),
       line: rows.length ? rows.length + (rows.length === 1 ? ' document' : ' documents') + ' · Always read ones are counted in the picture; the rest are read only when an agent asks' : 'None yet',
-      body: documentsBody({ rows, refresh: refreshModel(S.read, { now: Date.now() }), readonly: readonly(), ...st, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
+      body: documentsBody({ rows, refresh: refreshModel(S.read, { now: Date.now() }), readonly: readonly(), ...st,
+        // OK on one of its cards: the panel's own memory of that press goes (st is what the next drawing starts from).
+        forget: (k, line) => { const c = docState(); c[k] = line && Array.isArray(c[k]) && c[k].length > 1 ? c[k].filter((x) => x !== line) : null; }, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
       footer: { end: readonly() ? [] : [{ kind: 'secondary', label: ADD_A_DOCUMENT, attrs: { 'data-rd-dr': 'doc-add' } }] },
     }), 'documents', st);
     for (const d of rows) {

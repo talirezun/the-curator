@@ -118,6 +118,31 @@ section('§2 every answer is its own state');
   await C.checkPulls(D, P);
   ok((await fact(P, 'T-002')).state === 'unreachable', 'an answer without `merged` is not read as "not merged"');
   ok((await fact(P, 'T-003')).state === 'closed', 'what was not asked this time keeps its last answer');
+  // v4.26.0: a clash is said only when GitHub says `mergeable: false`, naming the target branch when valid; an empty answer says nothing.
+  // A clash is said for a day, so this part runs at today's time, with numbers of its own.
+  const then = clock; clock = Date.now() - 60000;
+  const cl = await project('clash', [line('T-001', '#91'), line('T-002', '#92'), line('T-003', '#93'), line('T-004', '#94')]);
+  later(); answers = { 91: () => pull(91, { mergeable: false, base: { ref: 'develop' } }), 92: () => pull(92, { mergeable: null, base: { ref: 'main' } }), 93: () => pull(93, { mergeable: true, base: { ref: 'main' } }) };
+  await C.checkPulls(D, cl);
+  const clash = async () => Promise.all(['T-001', 'T-002', 'T-003', 'T-004'].map(async (id) => ((await fact(cl, id)) || {}).clash === true));
+  ok((await clash()).join() === 'true,false,false,false', '★ a clash is what GitHub says, never an empty answer', await clash());
+  const f91 = await fact(cl, 'T-001');
+  const f93 = await fact(cl, 'T-003');
+  ok(f91 && f91.base === 'develop' && !('base' in (f93 || {})), '★ clash keeps target branch "develop", non-clash keeps no base', { f91, f93 });
+  const clashRow = (await NS.readNeedsRows()).find((r) => r.kind === 'tasks' && r.project === cl);
+  ok(clashRow && clashRow.tasks[0].base === 'develop', 'needs-summary carries base beside clash', clashRow && clashRow.tasks[0]);
+  later(); answers = { 91: () => pull(91, { mergeable: false, base: { ref: 'release/2.0' } }) };
+  const baseChanged = await C.checkPulls(D, cl);
+  ok(baseChanged.changed === true && (await fact(cl, 'T-001')).base === 'release/2.0', '★ a base changed on GitHub is written anew', { baseChanged, f: await fact(cl, 'T-001') });
+  for (const bad of ['bad branch', 'bad<ref', 'a'.repeat(101)]) {
+    later(); answers = { 91: () => pull(91, { mergeable: false, base: { ref: bad } }) };
+    await C.checkPulls(D, cl);
+    ok(!('base' in ((await fact(cl, 'T-001')) || {})), '★ bad base name is dropped: ' + bad.slice(0, 20), await fact(cl, 'T-001'));
+  }
+  later(); answers = { 91: () => pull(91, { mergeable: null }) };
+  await C.checkPulls(D, cl);
+  ok((await clash()).join() === 'false,false,false,false' && !('base' in ((await fact(cl, 'T-001')) || {})), 'and an empty answer later takes it back');
+  clock = then;
   const off = await project('off', [line('T-001', '#1'), line('T-002', '#2')]);
   later(); answers = { 1: new TypeError('fetch failed') }; asked.length = 0;
   await C.checkPulls(D, off);

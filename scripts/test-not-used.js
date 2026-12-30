@@ -215,7 +215,7 @@ try {
     // Orchestrate saved while one is put away: it stays left out.
     const sent = []; const st = OF.flow.init({ args: { domain: D, project: 'garden' } });
     const ag = (id, name) => ({ agent: id + '/m', name: name + ' · Studio Mac', harness: id, computer: 'Studio Mac', here: true, lastSaved: new Date().toISOString(), names: [id + '/m'] });
-    const api = { get: async (u) => (/tasks$/.test(u) ? { ok: true, on: false, version: 0, agents: [ag('codex', 'Codex'), ag('antigravity', 'Antigravity')], notUsed: ['opencode/m'] } : null), post: async (u, b) => { sent.push(b); return { ok: true, version: 1 }; }, render() {}, focus: () => true, changed() {}, isCurrent: () => true };
+    const api = { get: async (u) => (/tasks$/.test(u) ? { ok: true, on: false, version: 0, agents: [ag('codex', 'Codex'), ag('antigravity', 'Antigravity')], notUsed: ['opencode/m'] } : null), post: async (u, b) => { if (/\/ticket$/.test(u)) { sent.push(b); return { ok: true, ticket: 't' }; } return { ok: b.ticket === 't', version: 1 }; }, render() {}, focus: () => true, changed() {}, isCurrent: () => true };
     await OF.flow.load(st, api); await OF.flow.press('go', null, st, api);
     ok(sent.length === 1 && sent[0].excluded.includes('opencode/m') && !/OpenCode/.test(OF.flow.html(st, {})), '★ Orchestrate does not show it and saves it as left out, so bringing it back makes it no builder unasked', sent[0]);
   }

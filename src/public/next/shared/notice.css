@@ -60,6 +60,22 @@
 }
 .kit-notice-error .kit-notice-ic { color: var(--status-err); }
 
+/* With an OK or a Not now the buttons stand under the words, at every width (picture 9). */
+.kit-notice-under .kit-notice-main { flex-wrap: wrap; }
+.kit-notice-under .kit-notice-text { flex: 1 1 0; }
+.kit-notice-under .kit-notice-acts { width: 100%; box-sizing: border-box; flex-wrap: wrap; padding-left: calc(16px + var(--space-6)); }
+
+/* What was put off (shared/put-away.js): one small line where the card stood. */
+.kit-put { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; color: var(--text-3); font: var(--type-body-sm); }
+/* The mark stays with its words when the column is narrow (Pro Home's side). */
+.kit-put-count { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--text-2); }
+.kit-put-count > svg { flex: none; }
+.kit-put-what { min-width: 0; overflow-wrap: anywhere; }
+.kit-put-show { margin-left: auto; }
+/* A state that asks for nothing: one quiet line with its mark. */
+.kit-said { display: flex; align-items: baseline; gap: var(--space-4); margin: 0; color: var(--text-2); font: var(--type-body-sm); }
+.kit-said > .kit-mk { flex: none; align-self: flex-start; height: 1.5em; display: inline-flex; align-items: center; }
+
 @media (max-width: 600px) {
   .kit-notice-main { flex-wrap: wrap; }
   /* border-box and wrapping (phase 2, measured at 375 px): the padded row

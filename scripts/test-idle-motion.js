@@ -8,7 +8,7 @@
  *      still while the window is not in front (its shorthand ends with var(--loop)); the list names
  *      none that is gone. No script starts an endless one.
  *   §2 a state's mark (in progress, in use now) carries nothing that turns; work in flight does.
- *   §3 shared/while-visible.js watchFront: data-away while hidden or not in front.
+ *   §3 shared/while-visible.js watchFront: data-away only while hidden.
  *   §4 the scan itself catches planted ones.
  * What a page really costs is measured by scripts/resource-gate.mjs --state drawing.
  */
@@ -40,7 +40,6 @@ const ALLOWED = {
   'next/shared/live-steps.css .is-hv > .kl-run.is-going': 'the same, on a route that turns with the width',
   'next/shared/live-steps.css .is-hv > .kl-run.is-coming': 'the same, towards here',
   'next/shared/live-steps.css .kl-share s.is-doing': 'live-steps: the domain being prepared for the phone',
-  'next/views/home/pictures/pictures.css .hm-pc-link-node.is-busy::after': 'a backup in progress (Pro’s Home): the box of the backup, as a place breathes on Backup',
   'next/views/setup/setup.css .su-ph-sw > button[aria-busy="true"]': 'a May save switch press in flight: replaced when the server answers',
   'next/shell.css p[aria-busy="true"]': 'a reading on its way: the line leaves with the answer (v4.24.0)',
   'next/shared/skeleton.css .kit-sk-block': 'the same, the grey rows',
@@ -83,7 +82,7 @@ const turning = MARKER_KINDS.flatMap((k) => MARKER_WORDS[k].filter((w) => /is-ru
 ok(turning.length > 0 && turning.every((w) => w.endsWith('…')), `the words that turn all say work in flight: ${turning.join(' · ')}`, turning);
 ok(!/is-running|style=/.test(markerShape('working')), 'the shape alone (drawn inside another figure) never turns');
 
-console.log('\n§3 the window in front');
+console.log('\n§3 while the window is hidden');
 {
   const on = {}; const at = new Set(); let focus = true;
   const win = { addEventListener: (n, f) => { on[n] = f; } };
@@ -91,10 +90,9 @@ console.log('\n§3 the window in front');
     documentElement: { hasAttribute: (a) => at.has(a), toggleAttribute: (a, v) => { if (v) at.add(a); else at.delete(a); } } };
   const away = () => at.has('data-away');
   watchFront(win, doc); ok(!away(), 'in front: not away');
-  focus = false; on.blur(); ok(away(), 'another window in front: away');
-  focus = true; on.focus(); ok(!away(), 'back in front: not away');
+  focus = false; on.blur?.(); ok(!away(), 'blur: not away');
   doc.hidden = true; on.visibilitychange(); ok(away(), 'hidden: away');
-  focus = false; doc.hidden = false; on.visibilitychange(); ok(away(), 'visible again behind another window: still away');
+  focus = false; doc.hidden = false; on.visibilitychange(); ok(!away(), 'visible again behind another window: not away');
   ok(/^\s*watchFront\(\);/m.test(fs.readFileSync(path.join(PUB, 'next/app.js'), 'utf8')), 'the app starts it');
 }
 

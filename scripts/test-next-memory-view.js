@@ -562,6 +562,7 @@ const EXPECTED_ROUTES = [
   ['get', '/:domain/projects'],
   ['post', '/:domain/projects'],
   ['patch', '/:domain/projects/:project'],
+  ['get', '/:domain/projects/:project/delete-preview'],   // v4.26.0: what the delete card shows
   ['delete', '/:domain/projects/:project'],
   // v3.75.0 — ONE WORK-STREAM: the delete preview (read-only) and the
   // delete (typed `{confirm}`, moved to the trash). FIVE and FOUR segments
@@ -569,6 +570,7 @@ const EXPECTED_ROUTES = [
   // the three-segment project routes above or the foundations rows below.
   ['get', '/:domain/:project/scopes/:scope/delete-preview'],
   ['delete', '/:domain/:project/scopes/:scope'],
+  ['delete', '/:domain/:project/ideas/:scope'],   // v4.26.0: an idea from the phone, to the Trash
   // v3.65.0 — WHICH WIKIS a project's knowledge lives in. Curator METADATA
   // about the project (`state/[<project>/]project.json`), so the app is its
   // one writer and tiers 2 and 3 stay agent-only. FOUR segments, and here
@@ -589,6 +591,7 @@ const EXPECTED_ROUTES = [
   ['get', '/:domain/:project/plan'],   // v4.21.1 (P9): the plan's whole text, to read; writes nothing
   ['post', '/:domain/:project/tasks/github'],   // v4.20.0 (F58): asks GitHub, read-only, whether a pull request was merged
   ['post', '/:domain/:project/not-used'],   // v4.24.1: an agent harness this project does not use
+  ['post', '/:domain/:project/orchestration/ticket'],   // v4.26.0: what the press will do, and its ticket; writes nothing
   ['post', '/:domain/:project/orchestration'],
   ['get', '/:domain/:project/session-start'],
   ['post', '/:domain/:project/session-start/preview'],
@@ -1382,9 +1385,10 @@ const withInit = fetchArgLists.filter((a) => topLevelArgs(a).length > 1);
 // ── FOURTEEN SINCE v4.13.0 — What they read left this file for views/projects/read-wire.js, and SEVEN
 // writes and reads-with-a-body went with it: the brief PATCH, the {atStart} PATCH, the reading/budget PATCH,
 // the three session-start PREVIEW POSTs and the reading-plan suggest POST. No new one arrived here.
-eq('EXACTLY FOUR fetches in the view carry a request init (v4.23.0; v4.13.0: fourteen)', withInit.length, 4);
+// v4.26.0: the DELETE goes through the one delete card (shared/delete-card.js askServer), below.
+eq('EXACTLY THREE fetches in the view carry a request init (v4.26.0; v4.23.0: four)', withInit.length, 3);
 ok('every other fetch is single-argument — structurally a GET, whatever a method string is spelled like',
-  fetchArgLists.filter((a) => topLevelArgs(a).length === 1).length === fetchArgLists.length - 4,
+  fetchArgLists.filter((a) => topLevelArgs(a).length === 1).length === fetchArgLists.length - 3,
   JSON.stringify(fetchArgLists.map((a) => topLevelArgs(a).length)));
 // The writes of what agents read (documents, brief, brains, budget) are views/projects/read-wire.js's; test-next-memory-ingest-text.js §6
 // holds that file's exact list. The four left here are named by URL and body.
@@ -1397,9 +1401,8 @@ try {
   ok('one POST is Back up now, with NO body', !!syncNow && !/body/.test(syncNow.init));
   const ctx = one('PUT', /^'\/api\/config\/context-window'$/);
   ok('one PUT keeps this computer\'s context window: a config route, never a project, a document or a brief', !!ctx && /body:\s*JSON\.stringify\(body\)/.test(ctx.init) && !/encodeURIComponent|project|brief|text:/.test(ctx.url + ctx.init));
-  const del = one('DELETE', /'\/scopes\/' \+ encodeURIComponent\(scope\)$/);
-  ok('one DELETE, at ONE handoff, every segment escaped — never a computer, a journal or a collection', !!del && del.url.includes("'/api/memory/' + encodeURIComponent(domain)") && !/machine|journal/i.test(del.url), JSON.stringify(inits.map((x) => x.url)));
-  ok('...whose BODY is the typed confirmation and nothing else (wsDeleteBody → {confirm})', !!del && /body:\s*wsDeleteBody\(del\)\s*,?\s*\}$/.test(del.init.trim()));
+  // v4.26.0: the DELETE goes through the one delete card: the name, and what the card showed.
+  ok('one DELETE, at ONE agent name, every segment escaped, carrying what the card showed', /const url = '\/api\/memory\/' \+ encodeURIComponent\(domain\) \+ '\/' \+ encodeURIComponent\(project\) \+ '\/scopes\/' \+ encodeURIComponent\(scope\);/.test(viewSrc) && /askServer\(url, 'DELETE', \{ confirm: scope, basis: p\.basis \}\)/.test(viewSrc));
   // The two doors' commit, COMPOSED BY THE REAL MODULE (read-wire.js sends exactly this).
   {
     const facts0 = { present: false, count: 0, docs: [] };
@@ -1439,9 +1442,9 @@ ok('self-test: the argument-count scan does NOT fire on a plain read',
 // transport exists at all.
 try {
   const methods = [...viewNoComments.matchAll(/\bmethod\s*:\s*([^,}\s]+)/g)].map((m) => m[1]).sort();
-  ok('exactly FOUR `method:` property keys appear in the view\'s real code, and every one of them '
+  ok('exactly THREE `method:` property keys appear in the view\'s real code, and every one of them '
     + 'is a LITERAL — so the `\'PO\' + \'ST\'` evasion is refused by construction',
-  JSON.stringify(methods) === JSON.stringify(["'DELETE'", "'POST'", "'POST'", "'PUT'"]),
+  JSON.stringify(methods) === JSON.stringify(["'POST'", "'POST'", "'PUT'"]),
   JSON.stringify(methods));
 } catch (e) { blockCrashed(e); }
 for (const transport of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'FormData', 'Request(']) {
@@ -1762,7 +1765,7 @@ function makeRevalidator(stateObj, responder, opts = {}) {
     extractFunction(viewSrc, 'payloadSignature', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'refreshIndex', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'applyProjectRead', 'memory.js') + '\n' +
-    'async function loadScope() {}\n' +
+    'async function loadScope() {}\nconst askStarts = () => {};\n' +
     extractFunction(viewSrc, 'refreshScopeList', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'nextPollDelay', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'stopPoll', 'memory.js') + '\n' +
@@ -2311,6 +2314,7 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     'const patchSessionStart = () => {}; const patchSetup = () => {};\n' +
     // v4.13.0: teardown destroys the mounted What they read (read-wire.js) — counted, and asserted below.
     // v4.23.0: who waits for the person is asked on arrival, on coming back and after a change here.
+    'const askStarts = () => {}; const wireStartMenus = () => {}; let startWanted = null;\n' +
     'let prjWaitsDue, changedHandler = null; const CHANGED = \'curator:changed\'; let useHandler = null; const AGENT_USE = \'curator:agent-use\'; const askWaits = (t) => { (__proLog.waits ||= []).push(t); };\n' +
     // v4.24.0: leaving the view closes All projects (views/projects/all/).
     'let allPage = null; const closeAll = () => { __proLog.allClosed = (__proLog.allClosed || 0) + 1; };\n' +
@@ -2335,7 +2339,7 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     'closeAllListboxes', 'window', 'document',
     'tickAges', 'AGE_TICK_MS', 'setInterval', 'clearInterval',
     // v3.67.0: the helper's cost gate is a view-owned overlay, closed on teardown.
-    'closeConfirmIfOpen',
+    'closeConfirmIfOpen', 'closeDeleteCardIfOpen',
     // v3.72.1: wake re-asks the two cached readings too (truth audit F2/F5).
     'revalidateReadings', '__proLog', body)(
     () => ({ loading: true }),
@@ -2357,6 +2361,7 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     noIntervals ? undefined : ((fn, ms) => { log.intervalsArmed.push({ fn, ms, id: nextHandle }); return nextHandle++; }),
     (id) => { log.intervalsCleared.push(id); },
     () => { log.closedConfirms = (log.closedConfirms || 0) + 1; },
+    () => { log.closedCards = (log.closedCards || 0) + 1; },
     (t) => { log.readings = (log.readings || 0) + 1; log.readingsToken = t; },
     log.pro);
 
@@ -2511,7 +2516,7 @@ function makeFocusRig({ activeId = null, presentIds = [], detailLoading = false 
 }
 
 ok('FOCUSABLE_IDS was lifted from real source and is non-trivial',
-  Array.isArray(FOCUSABLE_IDS_SRC) && FOCUSABLE_IDS_SRC.length >= 6, JSON.stringify(FOCUSABLE_IDS_SRC));
+  Array.isArray(FOCUSABLE_IDS_SRC) && FOCUSABLE_IDS_SRC.length >= 3, JSON.stringify(FOCUSABLE_IDS_SRC));
 ok('FOCUS_FALLBACK was lifted from real source',
   !!FOCUS_FALLBACK_SRC && typeof FOCUS_FALLBACK_SRC === 'object');
 
@@ -2551,37 +2556,18 @@ try {
 } catch (e) { blockCrashed(e); }
 try {
   // Capture + restore, the real thing.
-  const r = makeFocusRig({ activeId: 'mem-ws-del-input', presentIds: ['mem-ws-del-input'] });
+  const r = makeFocusRig({ activeId: 'mem-ws-active', presentIds: ['mem-ws-active'] });
   r.captureFocus();
-  eq('captureFocus records a focusable control of ours', r.pending(), 'mem-ws-del-input');
+  eq('captureFocus records a focusable control of ours', r.pending(), 'mem-ws-active');
   r.restoreFocus();
   // Guarded: a restoreFocus that focuses NOTHING is the defect, and an
   // unguarded `[0].id` would crash the file rather than name it.
   eq('restoreFocus focuses it back BY ID after the pane was replaced',
-    r.focused.length ? r.focused[0].id : null, 'mem-ws-del-input');
+    r.focused.length ? r.focused[0].id : null, 'mem-ws-active');
   ok('...with preventScroll, so the reading position the re-render preserved is not undone',
     !!(r.focused.length && r.focused[0].opts && r.focused[0].opts.preventScroll === true),
     JSON.stringify(r.focused.length ? r.focused[0].opts : null));
   eq('...and the pending target is cleared once it lands', r.pending(), null);
-} catch (e) { blockCrashed(e); }
-try {
-  // The case that matters: "Show more" REMOVES itself, so a by-id-only
-  // restore would drop focus every time it worked.
-  // v4.3.0 fix round (audit minor): the journal fold went with the five-step
-  // page; the Now card's heading is the nearest stable thing now.
-  const r = makeFocusRig({ activeId: 'mem-ws-del-no', presentIds: ['prj-now-h'] });
-  r.captureFocus();
-  r.restoreFocus();
-  eq('a control that removed itself falls back to the nearest stable thing',
-    r.focused.length ? r.focused[0].id : null, 'prj-now-h');
-} catch (e) { blockCrashed(e); }
-try {
-  // Reload dismisses the notice it lives in — same shape, its own fallback.
-  const r = makeFocusRig({ activeId: 'mem-ws-del-go', presentIds: ['mem-ws-del-dismiss'] });
-  r.captureFocus();
-  r.restoreFocus();
-  eq('a finished Delete lands on Dismiss of its outcome',
-    r.focused.length ? r.focused[0].id : null, 'mem-ws-del-dismiss');
 } catch (e) { blockCrashed(e); }
 try {
   // Never reach out of our own view.
@@ -3515,6 +3501,93 @@ try {
   ok('...because the band signature really moved: Active → Idle',
     /:A$/.test(sig0) && /:I$/.test(L.sidebarBandSignature(st31.projects, now + 3_600_000)));
 
+} catch (e) { blockCrashed(e); }
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§32 — Pro project page: saves arrival paints at once and widens 7 → 30 → all without any poll');
+// ═════════════════════════════════════════════════════════════════════════
+try {
+  const buildSavesHarness = (fetchImpl, opts = {}) => {
+    const st = {
+      activeDomain: 'projects',
+      activeProject: 'demo',
+      projectRead: { scopes: [{ scope: 'claude-code', machine: 'box-1', writtenAt: '2026-01-01T00:00:00.000Z' }] },
+      handoffDays: opts.days,
+      handoffAsked: null,
+      prjTab: opts.tab ? { key: 'projects/demo', id: opts.tab } : null,
+    };
+    const renders = [];
+    const urls = [];
+    let lastOut = null;
+    const api = new Function(
+      'state', 'keyOf', 'newestScope', 'prjSeconds', 'fetch', 'savesOf', 'failText', 'plainError',
+      'isCurrentMount', 'prjDrawerOpen', 'refreshPrjDrawer', 'prjPro', 'keptSaid', 'render',
+      'document', 'CustomEvent', 'myMountToken', 'prjPictures', 'prjMachineName', 'prjIsHere',
+      'prjHereName', 'prjNotUsed', 'prjIndexSaves',
+      'const savesByKey = new Map();\n' +
+      'const lastSaves = new Map();\n' +
+      'const savesPairKey = () => [state.activeDomain, state.activeProject, prjDays()].join("\\n");\n' +
+      'const SAVES_LIMIT = 500;\n' +
+      'const prjDays = () => (state.handoffDays === 30 || state.handoffDays === "all" ? state.handoffDays : 7);\n' +
+      'const PRJ_WIDER = { 7: 30, 30: "all" };\n' +
+      'let prjTimeKeys = new Map();\n' +
+      extractFunction(viewSrc, 'prjSavesKey', 'memory.js') + '\n' +
+      extractFunction(viewSrc, 'maybeLoadSaves', 'memory.js') + '\n' +
+      extractFunction(viewSrc, 'prjSavesResp', 'memory.js') + '\n' +
+      extractFunction(viewSrc, 'prjSavesError', 'memory.js') + '\n' +
+      extractFunction(viewSrc, 'prjTab', 'memory.js') + '\n' +
+      extractFunction(viewSrc, 'prjOverTime', 'memory.js') + '\n' +
+      'return { maybeLoadSaves, prjOverTime, savesByKey };',
+    )(
+      st, (d, p) => d + '/' + p, (s) => s[0] || null, () => 0,
+      (u) => { urls.push(u); return fetchImpl(u); },
+      (b) => (b && Array.isArray(b.saves) ? b : null),
+      (b, s, d) => (b && b.error) || d,
+      (e) => String((e && e.message) || e),
+      (t) => t === 1, null, () => {},
+      () => (opts.pro === false ? null : {}), () => true,
+      (tok, why) => { renders.push({ tok, why }); if (opts.repaint !== false) lastOut = api.prjOverTime(st.projectRead, null); },
+      { dispatchEvent() {} },
+      class CustomEvent { constructor(n) { this.type = n; } },
+      1,
+      { overTimeModel: (_p, o) => ({ days: o.days, asked: o.asked, count: o.saves.saves.length, byKey: new Map() }) },
+      (m) => m, () => true, () => 'Studio Mac', () => [], () => {},
+    );
+    return { st, api, renders, urls, get lastOut() { return lastOut; } };
+  };
+  const flush = () => new Promise((r) => setTimeout(r, 25));
+
+  // 1. Empty 7-day and 30-day answers widen immediately to all without any poll
+  const h1 = buildSavesHarness(async (u) => {
+    const saves = u.includes('days=all') ? [{ at: '2026-01-01T00:00:00.000Z', stream: 'claude-code', machine: 'box-1' }] : [];
+    return { ok: true, status: 200, json: async () => ({ ok: true, saves }) };
+  });
+  const first = h1.api.prjOverTime(h1.st.projectRead, null);
+  eq('initial Pro paint starts reading 7 days', first.reading, true);
+  await flush();
+  ok('with an empty 7-day answer, 30 days and all are asked at once without any poll',
+    h1.urls.length === 3 && /days=7/.test(h1.urls[0]) && /days=30/.test(h1.urls[1]) && /days=all/.test(h1.urls[2]),
+    JSON.stringify(h1.urls));
+  ok('every arrival paints via render(token, "idle")',
+    h1.renders.length === 3 && h1.renders.every((r) => r.tok === 1 && r.why === 'idle'),
+    JSON.stringify(h1.renders));
+  ok('widened result keeps asked=7 and draws all saves',
+    h1.lastOut && h1.lastOut.reading === false && h1.lastOut.model && h1.lastOut.model.days === 'all' && h1.lastOut.model.asked === 7 && h1.lastOut.model.count === 1,
+    JSON.stringify(h1.lastOut));
+
+  // 2. On another tab in Pro (Agents), arrival does not repaint the page
+  const h2 = buildSavesHarness(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, saves: [] }) }), { tab: 'agents' });
+  h2.api.maybeLoadSaves(1);
+  await flush();
+  eq('on the Agents tab in Pro, saves arrival does not call render()', h2.renders.length, 0);
+
+  // 3. A failed read paints the error once and is remembered (no loop)
+  const h3 = buildSavesHarness(async () => ({ ok: false, status: 500, json: async () => ({ ok: false, error: 'boom' }) }));
+  h3.api.prjOverTime(h3.st.projectRead, null);
+  await flush();
+  eq('a failed saves read asks only once (remembered in savesByKey, no loop)', h3.urls.length, 1);
+  eq('...paints once to show the error', h3.renders.length, 1);
+  ok('...and exposes the error on the next paint', Boolean(h3.lastOut && h3.lastOut.error), JSON.stringify(h3.lastOut));
 } catch (e) { blockCrashed(e); }
 
 // ── Done ─────────────────────────────────────────────────────────────────

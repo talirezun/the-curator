@@ -23,6 +23,7 @@
 // button, needs list and drawer part is the kit's own call.
 
 import { notice } from '../../shared/notice.js';
+import { notNow } from '../../shared/put-away.js';
 import { button, linkButton } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
 import { drawerCard, drawerNote, drawerWay } from '../../shared/drawer.js';
@@ -91,7 +92,7 @@ export function harnessHalf(name) {
   return i === -1 ? s : s.slice(0, i);
 }
 
-/** The header's ONE sentence while orchestration is on: "Orchestrated: one agent plans, 2 build." Who they are stands in the picture and in the table of Agent harnesses. */
+/** The header's ONE sentence while orchestration is on: "Orchestrated: one agent plans, 2 build, one checks." Who they are stands in the picture and in the table of Agent harnesses. */
 export function tasksSentence(resp) {
   const tm = teamModel(resp);   // several people
   if (tm) return tm.sentence;
@@ -99,9 +100,10 @@ export function tasksSentence(resp) {
   if (!o || !o.orchestrator) return '';
   // One row per agent and computer: the row that plans also builds when another of its save names has a task.
   const plans = (a) => a.role === 'orchestrator' || a.agent === o.orchestrator.agent;
-  const builds = (a) => (plans(a) ? arr(resp.tasks).some((t) => t && t.byAgent !== o.orchestrator.agent && namesOf(a).includes(t.byAgent)) : a.role !== 'excluded');
-  const n = arr(o.agents).filter((a) => a && builds(a)).length;
-  return 'Orchestrated: one agent plans' + (n ? ', ' + (n === 1 ? 'one builds' : fmtCount(n) + ' build') : '') + '.';
+  const builds = (a) => (plans(a) ? arr(resp.tasks).some((t) => t && t.byAgent !== o.orchestrator.agent && namesOf(a).includes(t.byAgent)) : a.role !== 'excluded' && a.checks !== true);
+  const many = (n, verb) => (n ? ', ' + (n === 1 ? 'one ' + verb + 's' : fmtCount(n) + ' ' + verb) : '');
+  const count = (does) => arr(o.agents).filter((a) => a && does(a)).length;
+  return 'Orchestrated: one agent plans' + many(count(builds), 'build') + many(count((a) => a.checks === true), 'check') + '.';
 }
 
 /** An agent of the route's roster by any of its `<scope>/<machine>` (a row stands for all its save names). */
@@ -122,7 +124,12 @@ function monoOf(resp, t) {
  */
 export function pullWords(t, now = Date.now()) {
   const g = (t && t.github) || {};
-  if (g.state === 'merged') return 'Merged on GitHub' + (str(g.mergedAt) ? ' ' + atWords(g.mergedAt, now) : '');
+  if (g.state === 'merged') {
+    const at = str(g.mergedAt);
+    const ms = at ? Date.parse(at) : NaN;
+    const valid = Number.isFinite(ms) && ms > 0 && (!Number.isFinite(now) || ms <= now + 5 * 60 * 1000);
+    return 'Merged on GitHub' + (valid ? ' ' + atWords(at, now) : '');
+  }
   if (stateOf(t && t.state) !== 'in-review') return '';
   if (g.state === 'closed') return 'closed on GitHub without a merge';
   return '';
@@ -237,8 +244,10 @@ export function taskNeeds(resp, o = {}) {
  */
 export function replyPrompt(t, o = {}) {
   const where = str(o.project) ? ' on the project "' + o.project + '"' + (str(o.domain) ? ' in the "' + o.domain + '" domain' : '') : '';
-  return 'My answer for ' + str(t.id) + ' ' + str(t.title) + where + ' (it is Blocked). '
-    + ((questionOf(t).by === 'planner' && str(o.orchestrator)) || str(t.by) || 'Its agent') + ' asked: “' + (questionOf(t).text || 'what should happen next?') + '”\n'
+  const q = questionOf(t);
+  const who = (q.by === 'planner' && str(o.orchestrator)) || str(t.by) || 'Its agent';
+  return 'My answer for ' + str(t.id) + ' ' + str(t.title) + where + ' (it is Blocked).'
+    + (q.text ? ' ' + who + ' asked: “' + q.text + '”' : '') + '\n'
     + 'Load the project context from The Curator (get_project_context), update the Spec with my answer, and unblock the task.\n\nMy answer: ';
 }
 
@@ -331,7 +340,7 @@ export function taskNeedSpecs(m, primary = true) {
   // wrong person or a stopped exchange is never the page's one violet next thing.
   const team = new Set(m.team ? m.team.needs : []);
   const okMark = '<span class="kit-home-need-ok">' + markerShape('ready', 12) + '</span>';
-  return m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), icon: n.icon, fix: needFixHtml(n, primary && i === 0 && (!team.has(n) || n.lead === true)),
+  return m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), icon: n.icon, fix: needFixHtml(n, primary && i === 0 && (!team.has(n) || n.lead === true)), quiet: n.putItem ? notNow(n.putItem) : '',
     ...(n.ask ? { over: n.reason, reason: n.ask.text, detail: n.ask.line, mono: n.ask.mono, asks: true } : { reason: n.reason, detail: n.detail }),
     ...(n.link ? { detailHtml: (n.ok ? okMark : '') + esc(n.link.before) + linkButton({ label: n.link.label, external: true, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': n.id, 'data-href': n.link.url } }) + esc(n.link.after) } : n.ok ? { detailHtml: okMark + esc(n.detail) } : {}) }));
 }

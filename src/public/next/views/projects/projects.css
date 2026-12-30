@@ -256,3 +256,12 @@
 /* v4.24.1: what is said about keeping every handoff, under the last one or over the time line. */
 .prj-keeping { display: grid; gap: var(--space-4); }
 .pp-lanes > .prj-keeping { margin-bottom: var(--space-4); }
+
+/* An idea from the phone (v4.26.0): apart from the work, in the colour of the person's own thought; quiet once it was copied. */
+.prj-ideas-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-4); }
+.prj-idea { display: flex; gap: var(--space-6); padding: var(--space-6) var(--space-8); border: 1px dashed var(--accent-border); border-radius: var(--radius-lg); background: var(--accent-tint); }
+.prj-idea.is-copied { border: 1px solid var(--border); background: none; }
+.prj-idea-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--accent-tint); color: var(--accent-text); }
+.prj-idea.is-copied .prj-idea-ic { background: none; color: var(--text-3); }
+.prj-idea-body { flex: 1; min-width: 0; display: grid; gap: var(--space-4); }
+.prj-idea-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin: 0; }

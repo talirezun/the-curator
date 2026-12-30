@@ -254,41 +254,7 @@ section('2b. A Shared Brain pull reloads the page\'s figures (onActionDone)');
   console.log('  ⊘ RETIRED 2b.3 — the domain page no longer hosts the Shared Brain section (integration, 2026-12-02)');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-section('3. F1 — the Delete confirm quotes the count read when it opened');
-{
-  let resolveFresh;
-  const state = {
-    domains: [{ slug: 'a', displayName: 'Alpha', pageCount: 4 }],
-    readonlySet: new Set(), lifecycle: null, banner: null, confirm: null,
-  };
-  let renders = 0;
-  const fns = sandbox(['openLifecycle', 'renderLifecycleCard', 'deleteConfirmMatches'], {
-    state, myMountToken: 1, render: () => { renders++; },
-    isCurrentMount: () => true, reportAsyncActionFailure: (e) => { throw e; },
-    refreshDomainFigures: () => new Promise((r) => { resolveFresh = r; }),
-    // v3.73.0: the confirm's OTHER figures (projects, conversations, raw) —
-    // unreadable here, so only the page count is in play, as before.
-    loadDeletePreview: () => Promise.resolve(null),
-    teamsOfPreview: () => [],   // v4.19.0: pinned in test-next-domain-lifecycle §7g
-    icon: () => '', escapeHtml, pluralize,
-  });
-  fns.openLifecycle('delete', state.domains[0]);
-  const before = fns.renderLifecycleCard();
-  ok(!/4 pages/.test(before) && /every page in it/.test(before),
-    '3.1 while the count is being read, the stale row\'s "4 pages" is NOT quoted', before.match(/removes[^.]*/)?.[0]);
-  resolveFresh({ slug: 'a', pageCount: 7 });
-  await tick(); await tick();
-  const after = fns.renderLifecycleCard();
-  ok(/all 7 pages in it/.test(after), '3.2 once read, the FRESH count is quoted (7, not the row\'s 4)', after.match(/removes[^.]*/)?.[0]);
-
-  fns.openLifecycle('delete', state.domains[0]);
-  resolveFresh(null);
-  await tick(); await tick();
-  const failedRead = fns.renderLifecycleCard();
-  ok(!/\d+ pages?/.test(failedRead.match(/removes[^.]*/)?.[0] || '') && /every page in it/.test(failedRead),
-    '3.3 a failed read quotes no number at all — never the stale one');
-}
+// 3 (the figures of a delete are read when the card opens) is test-delete-card.js since v4.26.0.
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('4. F2/F3 — lastWriteReading');

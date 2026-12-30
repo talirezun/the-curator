@@ -18,6 +18,7 @@
 
 import { Router } from 'express';
 import { compileConversation } from '../brain/compile.js';
+import { holdConversation } from '../brain/chat.js';
 import { toUserError } from '../brain/user-errors.js';
 import { scrubPaths } from '../brain/scrub-paths.js';
 import { estimateCompileCost } from '../brain/compile-estimate.js';
@@ -241,8 +242,10 @@ router.post('/conversation', async (req, res) => {
   // writes via the same writePage chokepoint, so it gets the same coverage
   // against concurrent sync/update/delete.
   const releaseRegistry = registerWrite(domain, 'compile');
+  const releaseHold = holdConversation(domain, conversationId);
   const releaseFileLock = await acquireFileLock(domainPath(domain), { op: 'compile' });
   if (!releaseFileLock) {
+    releaseHold();
     releaseRegistry();
     emit({
       type: 'error',
@@ -265,6 +268,7 @@ router.post('/conversation', async (req, res) => {
     emit(errorFrame(err, err.message));
   } finally {
     try { await releaseFileLock(); } catch { /* best-effort */ }
+    releaseHold();
     releaseRegistry();
     res.end();
   }

@@ -80,9 +80,11 @@ section('§3 — snooze');
   ok(m.kind === 'needs', 'an expired snooze is over');
   m = PM.projectMark({ ...base, needs: [row] }, { snoozed: new Set([key]), now: NOW });
   ok(m.kind === 'ready' && m.snoozed === 1, 'a Set of keys snoozed now works the same');
-  const folderKey = 'agents:d/p:codex:folder-not-set';
-  m = PM.projectMark({ ...base, needs: [{ needId: 'folder', tool: 'codex', reason: 'Folder not set', snoozeKey: folderKey }] }, { snoozed: new Set([folderKey]), now: NOW });
-  ok(m.kind === 'needs' && m.count === 1 && m.snoozed === 0, '★ a key the rule never allows to be snoozed is still counted', m);
+  const cantKey = 'agents:d/p:codex:not-connected';
+  m = PM.projectMark({ ...base, needs: [{ needId: 'connect', tool: 'codex', reason: 'Not connected', snoozeKey: cantKey }] }, { snoozed: new Set([cantKey]), now: NOW });
+  ok(m.kind === 'needs' && m.count === 1 && m.snoozed === 1, '★ v4.26.0: a serious one that was put off stays in the number, and says so', m);
+  m = PM.projectMark({ ...base, needs: [{ needId: 'connect', tool: 'codex', reason: 'Not connected', snoozeKey: 'whatever:x' }] }, { snoozed: new Set(['whatever:x']), now: NOW });
+  ok(m.kind === 'needs' && m.count === 1 && m.snoozed === 0, '★ a key outside the rule is never put off', m);
 }
 
 section('§4 — kinds and words');

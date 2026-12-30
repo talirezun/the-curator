@@ -28,7 +28,7 @@ let pass = 0; let fail = 0;
 function ok(c, name, detail) { if (c) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + JSON.stringify(detail).slice(0, 900) : '')); } }
 
 const has = (n, cls) => String((n.attrs && n.attrs.class) || '').split(/\s+/).includes(cls);
-const NEED = (n) => !!n.attrs && ('data-need' in n.attrs || (has(n, 'hm-needs') && n.attrs['data-level'] !== 'grey') || 'data-hm-clear' in n.attrs);
+const NEED = (n) => !!n.attrs && ('data-need' in n.attrs || has(n, 'hn-head') || 'data-hm-clear' in n.attrs);
 const isControl = (n) => ['button', 'a', 'input', 'textarea', 'select'].includes(n.tag) || /^(button|link|tab|switch|combobox|checkbox)$/.test((n.attrs && n.attrs.role) || '');
 /** → { words, controls, needs } of what a person sees, the needs counted apart. */
 export function measure(html, isNeed = NEED) {
@@ -101,7 +101,7 @@ const PAGES = [
   { page: 'Backup', words: 115, controls: 8, isNeed: KIT_NEED, calm: () => backup(FX.statusSafe, FX.overviewSafe), bad: () => backup(FX.statusNeeds, FX.overviewNeeds), needs: null },
   { page: 'Home', words: 70, controls: 9,
     calm: () => home({ data: { presence }, carry: ownerCarry }),
-    bad: () => home({ data: { presence, taskNeeds: [question], team }, left: badLeft, sync: badSync, carry: ownerCarry }), needs: 9 },
+    bad: () => home({ data: { presence, taskNeeds: [question], team }, left: badLeft, sync: badSync, carry: ownerCarry }), needs: 9, more: true },   // v4.26.0: compact card + fold holds all 9 needs in place
   { page: 'Home, a writer without agents', words: 60, controls: 9,
     calm: () => home({ sync: { configured: false } }),
     bad: () => home({ sync: badSync }), needs: 2 },
@@ -116,6 +116,7 @@ for (const p of PAGES) {
     const m = measure(p[day](), p.isNeed);
     ok(m.words > 5 && m.words <= p.words && m.controls <= p.controls, `${p.page}, ${day}: ${m.words} words of ${p.words}, ${m.controls} controls of ${p.controls}`, m);
     if (day === 'bad' && p.needs !== null) ok((p.rows ? (p.bad().match(p.rows) || []).length : m.needs) === p.needs, `${p.page}: every one of its ${p.needs} needs is on the page`, m);
+    if (day === 'bad' && p.more) ok(/id="hn-more"/.test(p.bad()), `${p.page}: fold toggle #hn-more is present`);
   }
 }
 
@@ -123,7 +124,7 @@ for (const p of PAGES) {
   // Setup's own key of an agent is `harness:<id>` (views/setup/left.js): its row wears the agent's icon, not a project's.
   const row = (/<li[^>]*data-need="left:harness:antigravity"[\s\S]*?<\/li>/.exec(PAGES.find((p) => p.page === 'Home').bad()) || [''])[0];
   const { icon } = await import(new URL('shared/icons.js', N));
-  ok(row.includes(icon('harness', { size: 16 })) && !row.includes(icon('project', { size: 16 })), 'an agent that can’t work wears the agent’s icon', row.slice(0, 300));
+  ok(row.includes(icon('harness', { size: 15 })) && !row.includes(icon('project', { size: 15 })), 'an agent that can’t work wears the agent’s icon', row.slice(0, 300));
 }
 
 console.log('\n§2 the measure itself');
@@ -133,7 +134,7 @@ console.log('\n§2 the measure itself');
   const m = measure(base);
   const more = measure(base.replace('</div><p class="kit-band-quiet"', '<p>' + 'word '.repeat(HOME.words) + '<button type="button">Press</button></p></div><p class="kit-band-quiet"'));
   ok(more.words === m.words + HOME.words + 1 && more.controls === m.controls + 1 && more.words > HOME.words, '★ a paragraph and a button added to Home are seen, and break its ceiling', { m, more });
-  const need = measure(base.replace('<ul class="hm-needs-list">', '<ul class="hm-needs-list"><li class="hm-need" data-need="x">' + 'word '.repeat(200) + '</li>'));
+  const need = measure(base.replace('<ul class="hn-list">', '<ul class="hn-list"><li class="hn-need" data-need="x">' + 'word '.repeat(200) + '</li>'));
   ok(need.words === m.words && need.needs === m.needs + 1, 'a need added costs nothing: hiding one never helps', { m, need });
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

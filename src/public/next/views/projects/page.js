@@ -24,6 +24,7 @@ import { agentMenuHtml, notUsedHtml } from './agent-use.js';
 import { NOT_USED_WORDS } from '../../shared/not-used.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
+import { notNow, putLine, isGone } from '../../shared/put-away.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { needsHome, primaryCount } from '../../shared/bands.js';
@@ -42,6 +43,7 @@ import { skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleto
 import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT } from './doors.js';
 import { routeMarkHtml, routeLegendHtml } from '../../shared/route-mark.js';
 import { tasksPanel, taskNeedSpecs } from './tasks.js';
+import { ideasHtml } from './ideas.js';
 import { handoffBody, handoffSections, cutLong } from './handoff-view.js';
 
 function esc(s) {
@@ -65,7 +67,7 @@ export const notices = (list) => (Array.isArray(list) ? list : []).map((n) => no
 const card = (inner, label, id) => '<section class="prj-card"' + (id ? ' id="' + esc(id) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + inner + '</section>';
 const btn = (label, attrs, kind, id) => button({ kind: kind || 'secondary', size: 'sm', label, attrs, id });
 /** A section's head: small caps name, an optional count, ⓘ, and an aside. */
-const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow"' + (o.id ? ' id="' + esc(o.id) + '" tabindex="-1"' : '') + '>'
+export const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow"' + (o.id ? ' id="' + esc(o.id) + '" tabindex="-1"' : '') + '>'
   + esc(label) + (Number.isInteger(o.count) ? ' ' + count(o.count, o.need ? { need: true } : undefined) : '') + '</h2>' + (o.info || '')
   + (o.aside ? '<span class="prj-eyebrow-aside">' + o.aside + '</span>' : '') + '</div>';
 
@@ -77,15 +79,19 @@ const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-
  * THE PAGE. m = {
  *   title, domain, project, sentence, checking, asOf, reading, machineWord, menuHtml,
  *   error, notices: [notice opts], waysHtml (a broken way, said), outcomeHtml,
- *   red: [needs-you items], needs: [needs-you items], snoozedHtml, folderQuiet,
+ *   red: [needs-you items], needs: [needs-you items], put: [those put off with Not now], folderQuiet,
  *   rail: {steps, actions, note}|null (before the first save),
  *   tasks: tasksModel()|null, panel: panelInput, tasksError,
- *   last: lastHandoff()'s input|null, deleteHtml, knowNotices,
+ *   last: lastHandoff()'s input|null, knowNotices,
  *   foot: { canContinue, howMuch },
  *   computerHtml: the line of this computer (Pro),
  *   pro: (m) → everything under the head (pictures/project.js body; views/memory.js gives it while Pro is on) }
  */
-export function projectPage(m) {
+export function projectPage(m0) {
+  // One filled press on the page: a card that asks for one (the cut handoff) has it, unless an agent can't work at all.
+  const red0 = Array.isArray(m0.red) && m0.red.length > 0;
+  const leads = !red0 && (m0.notices || []).some((n) => n && !(n.ok && isGone(n.ok)) && (n.actions || []).some((a) => a.primary));
+  const m = { ...m0, cardLeads: leads, ...(red0 ? { notices: (m0.notices || []).map((n) => (n && n.actions ? { ...n, actions: n.actions.map((a) => ({ ...a, primary: false })) } : n)) } : {}) };
   const past = !!(m.panel && m.panel.band);
   const checking = marker('working', { word: 'Checking…' });
   // The place of "Checking…" is kept while it is off, with no loading word in the page's text and no spin (P7-12, audit M3).
@@ -111,19 +117,22 @@ export function projectPage(m) {
   if (primaryCount(html) > 1) throw new Error('projectPage: one primary per view (got ' + primaryCount(html) + ')');
   return html;
 }
+/** Is the filled press already taken by what stands above? */
+export const taken = (m) => (m.red || []).length > 0 || m.cardLeads === true;
 export const errorHtml = (m) => (m.error ? notice({ tone: 'error', title: 'Could not read this project’s handoffs.', line: m.error }) : '');
-export const tasksHtml = (m) => (m.tasks && m.tasks.on === true ? tasksPanel(m.tasks, { ...(m.panel || {}), error: m.tasksError || null, lead: !(m.red && m.red.length) }) : '');
+export const tasksHtml = (m) => (m.tasks && m.tasks.on === true ? tasksPanel(m.tasks, { ...(m.panel || {}), error: m.tasksError || null, lead: !(m.red && m.red.length) && !m.cardLeads }) : '');
 
 /** The page at the present moment. */
 function nowHtml(m) {
   const red = Array.isArray(m.red) ? m.red : [];
   const tasks = m.tasks && m.tasks.on === true ? m.tasks : null;
-  const rHtml = m.rail && !m.rail.away ? railHtml(m.rail, red.length > 0 || !!tasks) : '', tHtml = tasksHtml(m);
+  const rHtml = m.rail && !m.rail.away ? railHtml(m.rail, red.length > 0 || !!tasks || m.cardLeads) : '', tHtml = tasksHtml(m);
   const out = [errorHtml(m), notices(m.notices)];
-  out.push(needsSections(red, needsOf(m), tasks, { hasPrimary: primaryCount(rHtml + tHtml) > 0 }));
-  out.push(flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet), m.waysHtml || '', rHtml, tHtml);
-  if (!m.rail) out.push(lastHandoffHtml(m.last), keepingHtml(m.keeping));
-  out.push(flow(m.deleteHtml, 'deleteHtml'));
+  out.push(needsSections(red, needsOf(m), tasks, { hasPrimary: m.cardLeads || primaryCount(rHtml + tHtml) > 0, put: m.put }));
+  out.push(folderQuietHtml(m.folderQuiet), m.waysHtml || '', rHtml, tHtml);
+  if (!m.rail) out.push(lastHandoffHtml(m.last));
+  out.push(ideasHtml(m.ideas, { primary: primaryCount(out.join('')) === 0 }));
+  if (!m.rail) out.push(keepingHtml(m.keeping));
   out.push('<section class="prj-know" aria-label="' + esc(KNOW_AT_START) + '">' + eyebrow(KNOW_AT_START, { id: 'prj-know-h' }) + notices(m.knowNotices)
     // read-wire.js owns this slot: a patched paint of the page never touches the tiles, their focus or an open panel's row.
     + '<div class="rd-slot" id="rd-slot" data-morph-owned=""></div></section>');
@@ -148,7 +157,7 @@ export function needsSections(red, needs, tasks, o) {
     const lead = red.length === 0 && !(o && o.hasPrimary);
     const tNeeds = tasks ? taskNeedSpecs(tasks, lead) : [];
     return needsHome({ label: CANT_WORK_LABEL, tone: 'error', items: needSpecs(red, true) })
-      + needsHome({ label: NEEDS_HOME_LABEL, items: tNeeds.concat(needSpecs(needs, lead && !tNeeds.length && !!(needs[0] && needs[0].id === 'cloud-plan'))) });
+      + needsHome({ label: NEEDS_HOME_LABEL, put: putOf(((o && o.put) || []).concat((tasks && tasks.put) || [])), items: tNeeds.concat(needSpecs(needs, lead && !tNeeds.length && !!(needs[0] && needs[0].id === 'cloud-plan'))) });
   } catch (e) {
     return notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: red.concat(needs).map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') });
   }
@@ -184,12 +193,12 @@ export function lastWords(text) {
 /** m = { by, text (null while it is read), headline, md, targetId } or null: nothing to draw. */
 /**
  * SAID ONCE ON THIS COMPUTER (v4.24.1): every handoff is kept in full from now on, and where to turn that off. Before it, as
- * long as it is so, the agents that still save the old way: while one does, "every handoff" would not be true. k = { since, oldWay, said } ; '' when there is nothing to say.
+ * long as it is so, the agents that still save the old way: while one does, "every handoff" would not be true. k = { since, before, oldWay, said } ; '' when there is nothing to say.
  */
 export function keepingHtml(k) {
   if (!k) return '';
   const out = [];
-  if (k.since && !k.said && !(k.oldWay || []).length) out.push(notice({ tone: 'info', title: 'New: every handoff is now kept in full', line: 'From ' + k.since + ' on. Before, each one replaced the one before it.',
+  if (k.since && k.before !== false && !k.said && !(k.oldWay || []).length) out.push(notice({ tone: 'info', title: 'New: every handoff is now kept in full', line: 'From ' + k.since + ' on. Before, each one replaced the one before it.',
     actions: [{ label: 'Settings', attrs: { 'data-prj-act': 'keep-settings' } }, { label: 'OK', attrs: { 'data-prj-act': 'keep-ok' } }] }));
   for (const a of k.oldWay || []) out.push(notice({ tone: 'info', title: a + ' still saves the old way', line: 'Quit it and open it again, then its handoffs are kept in full too.' }));
   return out.length ? '<div class="prj-keeping">' + out.join('') + '</div>' : '';
@@ -259,12 +268,17 @@ export function needsFixId(item, i) {
 }
 
 /** The needsHome item specs of the project's own needs (one Fix in Setup each). `primary`: the first of them is the page's one next thing. */
+/** What was put off, for needsHome: the small line, and how many of it the number still counts. */
+export function putOf(list) {
+  return { n: list.filter((x) => x.serious).length, line: putLine(list.map((x) => ({ title: x.ask ? x.ask.text : x.reason, until: x.until, key: x.putItem.key }))) };
+}
 export function needSpecs(items, primary) {
   return (Array.isArray(items) ? items : []).map((it, i) => ({
     key: it.id,
     reason: it.reason,
     detail: it.detail,
     icon: it.icon || 'choice',
+    quiet: it.putItem ? notNow(it.putItem) : '',
     fix: button({ kind: primary === true && i === 0 ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
     // Audit m2: the › carries a stable id, so a drawer it opens hands focus back to it.
     opens: it.opens ? { ...it.opens, elId: needsFixId(it, i) + '-open' } : undefined,
@@ -274,14 +288,13 @@ export function needSpecs(items, primary) {
 /**
  * The latest handoff's drawer (F52): handoff-view.js's parts, then where its earlier
  * saves are. m = { who, mono, where, when, text, waiting, md, whole, trail,
- * earlier (words), savedNote, deleteHtml }.
+ * earlier (words), savedNote }.
  */
 export function noteDrawerBody(m) {
   return handoffBody({ ...m, trailName: 'Earlier handoffs', note: m.text || m.waiting ? '' : 'This handoff is empty.',
     endHtml: (m.earlier ? drawerNote(m.earlier, linkButton({ label: ALL_HANDOFFS, attrs: { 'data-prj-act': 'history-open' } })) : '')
       // v4.18.0 (P13): how a complete save was normalised, one quiet line.
-      + (isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '') })
-    + flow(m.deleteHtml, 'deleteHtml');
+      + (isStr(m.savedNote) ? '<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>' : '') });
 }
 
 /**

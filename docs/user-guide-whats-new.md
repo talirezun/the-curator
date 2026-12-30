@@ -1,8 +1,25 @@
 # User guide: what is new, step by step
 
-Chapters 5c to 5i of the [user guide](user-guide.md). The newest is **5i** ([what changed in v4.25.0](#5i-step-by-step-what-is-new-in-v4250)).
+Chapters 5c to 5k of the [user guide](user-guide.md) (5j, *Just talk*, stands in the user guide itself). The newest is **5k** ([what changed in v4.26.0](#5k-step-by-step-what-is-new-in-v4260)).
 
 **The older chapters describe the screens as they were in their version.** Since v4.23.0, where they name a tab of a project (**Handoffs**, **Tasks**, **Agent harnesses**, **What they read**), a Pro control, or Home's map and cards, look in [Where did it go?](#where-did-it-go).
+
+---
+
+## 5k. Step by step: what is new in v4.26.0
+
+**In one line:** start a new project by talking to your agent, see cloud agents, computer dials and what is left of each plan on a tighter Home, track who works where on All projects with real merge times, delete anything with one card and one Undo, put warnings off, and keep ideas from your phone apart from agent work.
+
+1. **Just talk: start a new project by saying it.** Tell a connected agent on your computer what you want to build (for example, *"Start a new project: a booking page for my yoga class"*). It sends a start list to The Curator; nothing is made until you press **Yes, start**. [Full walkthrough (5j)](user-guide.md#5j-just-talk-start-a-new-project-by-saying-it).
+2. **Home in Pro and Simple, compact and folded.** Both Simple and Pro now use the same compact **Needs you** card (three rows at rest, with red, refused-token, failed-backup, cost and Send rows never folded, and one fold line under the card for extra needs, **When you have time** and **Put off** — **See all** is gone). In Pro:
+   - **Who is working where** adds **In the cloud** (up to 5 cloud workers reported by a leading agent, plus **Claude & ChatGPT** rows), a room dial (*free for heavy work* / *busy* / *full*) on each computer, and **Left of each plan** (*5 h* and *week* meters, known only when agents report them).
+   - **Handoffs** shows three projects at rest behind a fold, with the day in one line of signs below (press a sign or **All ‹N›** to unfold headlines). **Since you last looked** is now small dots on moved items and a **you stopped here** bookmark on the day line.
+   - Each merge task has its own row with its check (*‹agent› checked it: passed*, *not checked*, *changed since the check*, *‹agent› asks for changes*) or *‹task› clashes with main* when GitHub reports a conflict. An in-progress agent silent for 2 hours turns grey (*no news for ‹age›*). On a narrow window (under 1,000 px), **Needs you** moves to the top. [Pro's Home](user-guide.md#7c-simple-and-pro).
+3. **The "Your backup" card.** On Pro's Home, **Your backup** is a fixed-size card showing its state sign, two short lines, **Back up now** when it answers the state, and details on hover, focus, or **ⓘ**. Simple's last line uses the same reading. [Every state and what to do](user-guide.md#the-your-backup-card-on-pros-home).
+4. **All projects, and real merge times.** Under each task stop (**Planned → Built → Checked → Merged**), All projects shows who works on it, where (computer or **in the cloud**), and since when. Merged tasks show the real merge time GitHub reported, and a finished plan folds to one **Plan finished** line with *last merge ‹age›* and **All ‹N›** to unfold in place. [All projects](user-guide.md#all-projects-every-project-at-once).
+5. **One delete card, one Undo line, Trash.** Deleting a conversation, handoffs, a project, a domain or a phone idea opens one card showing what goes to the Trash and what stays, with **Keep it** and **Delete** (nothing is typed), followed by one line with **Undo**. Typing a confirmation word stays only at **Settings › Trash › Delete forever**. [Trash](user-guide-reference.md#trash).
+6. **Putting warnings off, or OK.** Press the clock button (or **Not now**) on a warning to put it off (*back tomorrow* for serious ones while keeping their count; *back in 3 days* for the rest), or **OK** on one-off notices. [Putting a warning away](user-guide.md#put-away).
+7. **An idea from your phone.** A note left from Claude or ChatGPT in a project you already have at home stands on the project's page under **An idea from your phone** (no agent sees it) with **Give it to my agent** and **Delete**. [Step by step](user-guide-phone.md#an-idea-from-your-phone-v4260).
 
 ---
 
@@ -119,7 +136,7 @@ It was on nearly all the time. Now it lights only for what waits for **you now**
 2. Read from the top: one sentence says who is working; **Who is working where** shows your computers and the agents on each, and your backup between them; then the saves (**Day · Week · Month**), one line per project; then **How your knowledge moves**, a map from your agents to your brain, GitHub, your other computers and your phone.
 3. Press an agent: its project opens. Press a computer: Backup's **Connection**. Press a place on the map: the thing itself. Point at a place first and a line says what travels there.
 4. While changes wait, **Back up now** stands in the box **Your backup**, and you watch the backup run there.
-5. **Since you last looked** lists at most five lines of what changed. It appears once something has changed since your last visit, and is kept in this browser only.
+5. **Since you last looked** listed at most five lines of what changed. *(In v4.26.0 this became small dots on moved items and a **you stopped here** bookmark on the day line; see [5k](#5k-step-by-step-what-is-new-in-v4260).)*
 
 Home also lists what needs you: an agent's question (also one asked on another computer, a few seconds after it arrives) and a model that is gone or gets dearer (**Choose a model** / **Look at it**).
 
@@ -470,9 +487,9 @@ Until then, after you merged press **Copy the text for ‹agent›** and paste i
 **Delete one**
 
 1. **···** → **Delete…**.
-2. Read **What happens**: its brief, documents and every agent's handoffs and history go to the Trash. The wiki pages of the domain are not touched. Its code folder is not touched either: The Curator's section in CLAUDE.md and AGENTS.md and the `.curator-project` file stay there. With Backup on, your next backup removes it from GitHub too, and your other computers then remove it.
-3. Type the project's name to confirm, then **Delete project**.
-4. The message after it names the folder and what is still in it. Remove those lines there, or use **Undo** in **Setup › Recent changes** while it is offered. Setup and Home say nothing more about a deleted project, and Setup never writes in its folder.
+2. One card shows what goes to the Trash (its brief, documents and handoffs) and what stays (your folder and your pages). If tasks are still open in it, the card says how many. With Backup on, your other computers follow at the next backup.
+3. Press **Delete**. Nothing is typed (v4.26.0). One line says *‹project› is in the Trash*, with **Undo**.
+4. Its code folder is not touched: The Curator's section in CLAUDE.md and AGENTS.md and the `.curator-project` file stay there. Remove them there, or use **Undo** in **Setup › Recent changes** while it is offered. Setup and Home say nothing more about a deleted project, and Setup never writes in its folder.
 
 **Bring it back:** **Settings › Trash › Restore**. Its folder on this computer comes back with it. A new project made later under the same name starts with no folder: choose it in Setup.
 
@@ -628,7 +645,7 @@ Connecting the Claude app does **not** connect the terminal. Until v4.21.0 the t
 
 **What it is.** Renaming or deleting a project now leaves nothing confusing behind in Setup or on Home.
 - **Rename:** the project's code folder may still say the old name. Setup shows it as an update, *still says the old name · agents still find it*, and one press updates CLAUDE.md, AGENTS.md and `.curator-project` together. Then **‹project› has changes to commit** stays only until git says those files are committed and pushed.
-- **Delete:** a deleted project has no Setup, no Home row and no *has changes to commit* any more. The Curator never writes in its folder again. The message after **Delete project** names the folder and what The Curator's files left there, so you can remove them (or **Undo** in Setup › Recent changes while it is offered). **Restore** in Settings › Trash brings the folder back with the project; a new project of the same name starts with no folder.
+- **Delete:** a deleted project has no Setup, no Home row and no *has changes to commit* any more. The Curator never writes in its folder again. What The Curator's files left there you can remove (or **Undo** in Setup › Recent changes while it is offered). **Restore** in Settings › Trash brings the folder back with the project; a new project of the same name starts with no folder.
 
 The steps: [New, rename and delete a project](#new-rename-and-delete-a-project).
 

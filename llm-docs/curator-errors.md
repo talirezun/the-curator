@@ -2,7 +2,7 @@
 
 ## How do I read an error message in The Curator?
 
-Since version 3.99.2 every error is a plain sentence: what happened, whether anything was lost or charged (said only when the app knows), and the one next step, naming a button on that screen. Under many messages a smaller grey line reads "Technical detail (for support): …", sometimes ending "(code: …)". The technical text is the original message from the AI provider, GitHub, git or the computer, with recognised tokens, keys and the home folder's name removed; a person does not need to read it, and should copy the whole line when asking for help. The code names the message: look it up in the tables below. A message with no code was written for one exact situation and explains itself. Words in square brackets on the full list, such as [AI provider] or [file name], are filled in on screen. Agents using the MCP get the original technical text, not these sentences. The full list with each exact sentence: https://github.com/talirezun/the-curator/blob/main/docs/errors.md
+Every error is a plain sentence: what happened, whether anything was lost or charged (said only when the app knows), and the one next step, naming a button on that screen. Many messages have a smaller grey line: "Technical detail (for support): …", sometimes ending "(code: …)". It is the original message from the AI provider, GitHub, git or the computer, with recognised tokens, keys and the home folder's name removed; copy the whole line when asking for help. The code names the message: look it up in the tables below. A message with no code explains itself. Words in [square brackets] on the full list are filled in on screen. Agents using the MCP get the original technical text, not these sentences. Each exact sentence: https://github.com/talirezun/the-curator/blob/main/docs/errors.md
 
 <!-- error-catalogue:begin -->
 
@@ -26,6 +26,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-pull-deletions-need-confirm | Getting GitHub’s copy would delete that many pages here. Nothing was changed. | Cancel keeps them. To send this computer’s folder again: Disconnect, connect with Merge. |
 | sync-rename-clash | A project got a different new name on each computer. Nothing changed. | Give it the other computer’s name here, then Back up now. |
 | sync-merge-refused | Backup cannot combine or copy a file. Nothing was sent. | Rename, move or free space as it says, then Back up now. Not put back: ask for help. |
+| sync-start-unreadable | The Curator cannot read its notes about a start that is half made, so it sends nothing. Nothing changed. | Make the folder .start in The Curator’s data folder readable again, then Back up now. |
 | sync-failed | Backup stopped for an unrecognised reason. Part of the run may have finished. | Try again in a minute. If it repeats, send the Technical detail line to support. |
 | git-other | A git step The Curator runs failed in a way it does not recognise. | Try again. If it fails the same way, send the Technical detail line to support. |
 

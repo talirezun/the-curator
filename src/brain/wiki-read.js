@@ -360,7 +360,7 @@ export function deriveTitle(frontmatter, body, slug) {
   }
   const m = body.match(/^#\s+(.+?)\s*$/m);
   if (m) return plainTitle(m[1]);
-  return slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  return titleFromSlug(slug);
 }
 
 /**
@@ -903,8 +903,11 @@ export const MAX_LIST_ENTRIES = 20000;
  * resolveInsideWiki/listMd — a second copy of a one-liner carries none of
  * the drift risk a second path guard would, so it isn't worth the coupling.
  */
-function titleFromSlug(slug) {
-  return slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const SLUG_DATE_HASH_RE = /-\d{4}-\d{2}-\d{2}-(?:[0-9a-f]{4}|[0-9a-f]{12})$/;
+export function titleFromSlug(slug) {
+  const s = String(slug || '');
+  const base = s.replace(SLUG_DATE_HASH_RE, '') || s;
+  return base.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
 // ── The list's title cache (v3.77) — see the block comment above ─────────

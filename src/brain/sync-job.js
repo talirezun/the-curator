@@ -134,6 +134,18 @@ export function startPhoneJob(run) {
 export async function phoneJobSettled() { while (_phoneRun) await _phoneRun.promise; }
 
 /**
+ * v4.26.0: who wants to know that knowledge really reached GitHub (routes/needs.js: a failure put off with Not now is over,
+ * so the next one is a new row). A listener that throws never touches the run.
+ */
+let _worked = null;
+export function onBackupWorked(fn) { _worked = typeof fn === 'function' ? fn : null; }
+/** Every run that ends (last-failure.js): { kind, ok, worked, recorded, code, at }; `worked` = knowledge really reached GitHub. */
+let _ended = null;
+export function onRunEnded(fn) { _ended = typeof fn === 'function' ? fn : null; }
+const ended = (r) => { try { if (_ended) _ended({ ...r, at: nowIso() }); } catch { /* the run stands */ } };
+const sentKnowledge = (kind, record, result) => (kind === 'sync' || kind === 'push' || kind === 'setup' ? record : kind === AUTO_KIND && !!result && result.pushed === true);
+
+/**
  * Run `fn` as THE sync job of kind `kind`. Throws SyncBusyError, without
  * calling `fn`, when another job is running. `describeError(err)` turns a
  * failure into what is recorded on the job: a sentence, or (2026-11-19) the
@@ -151,7 +163,11 @@ export async function runSyncJob(kind, fn, { describeError, record = true } = {}
     if (_phoneRun && STOPS_PHONE.has(kind)) { _phoneRun.stop(); await _phoneRun.promise; }
     const result = await fn();
     endSteps(job, 'done');
+    // A press in Setup that sent the phone's copy itself: an earlier copy that failed is made good.
+    if (kind === 'cloud-index' && (!result || result.ok === true) && _phone && _phone.state === 'failed') _phone = null;
     if (record) _last = { ...job, finishedAt: new Date().toISOString(), state: 'done', result };
+    ended({ kind, ok: true, worked: sentKnowledge(kind, record, result), recorded: record, code: null });
+    if (_worked && sentKnowledge(kind, record, result)) { try { await _worked(); } catch { /* the run stands */ } }
     return result;
   } catch (err) {
     endSteps(job, 'failed');
@@ -174,6 +190,7 @@ export async function runSyncJob(kind, fn, { describeError, record = true } = {}
       }
     } catch { extra = {}; /* keep the raw message */ }
     _last = { ...job, finishedAt: new Date().toISOString(), state: 'failed', error, ...extra };
+    ended({ kind, ok: false, worked: false, recorded: true, code: extra.code || null });
     throw err;
   } finally {
     _running = null;

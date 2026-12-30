@@ -181,20 +181,25 @@ async function onComputer(page, W, s, A, label, isA) {
   await load(page, s.origin, 'home');
   await delay(1500);
   await settled(page, { quiet: 700, max: 15000 });
+  // v4.26.0: extra and grey rows stand in the in-place fold behind #hn-more; opened with a real press.
+  if (await evalSafe(page, () => !!document.getElementById('hn-more'))) {
+    await pressSel(page, '#hn-more');
+    await delay(400);
+  }
   const home = await evalSafe(page, () => {
     const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
-    const head = document.querySelector('.hm-needs .hm-sec-head');
+    const head = document.querySelector('#view-root .hm-near .hn-head .hm-sec-head');
     const homeBtn = document.querySelector('#rail .rail-btn[data-view="home"]');
     return {
       needsHead: t(head),
-      needsFigure: head && head.querySelector('.kit-count') ? t(head.querySelector('.kit-count')) : '',
+      needsFigure: head && head.querySelector('.hn-count') ? t(head.querySelector('.hn-count')) : '',
       railHome: homeBtn && homeBtn.querySelector('.rail-badge') ? t(homeBtn.querySelector('.rail-badge')) : '',
       railSetup: t(document.querySelector('#rail-setup .rail-setup-sub')),
       // v4.17.1 (A31): every row, with its key ("left:…" = a row that opens Setup), title and detail.
-      agentRows: [...document.querySelectorAll('.hm-needs .hm-need:not(.hm-need-snoozed)')].map((n) => ({
-        key: n.getAttribute('data-need') || '', level: n.getAttribute('data-level') || '', title: t(n.querySelector('.hm-need-title')), detail: t(n.querySelector('.hm-need-detail')) })),
+      agentRows: [...document.querySelectorAll('#view-root .hm-near .hn-need:not(.hn-put-item)')].map((n) => ({
+        key: n.getAttribute('data-need') || '', level: n.getAttribute('data-level') || '', title: t(n.querySelector('.hn-full-title')), detail: t(n.querySelector('.hn-full-detail')) })),
       // red + amber: what "needs you" counts (the rail's Home badge); grey rows are listed, never counted.
-      urgent: document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length,
+      urgent: document.querySelectorAll('#view-root .hm-near .hn-need:not(.hn-put-item)[data-level="red"], #view-root .hm-near .hn-need:not(.hn-put-item)[data-level="amber"]').length,
     };
   });
   // Setup's ONE answer on this computer (views/setup/left.js), read in the page.
@@ -206,7 +211,7 @@ async function onComputer(page, W, s, A, label, isA) {
   const ov = await evalSafe(page, async () => (await fetch('/api/setup/connect/overview')).json());
   // ONE count — Setup's "N left" = the rail's Setup figure = Home's red + amber rows that open Setup, the same things;
   // what Setup lists without counting (updates) is grey on Home, never amber and never missing (v4.22.0).
-  const setupKeys = (grey) => (home.agentRows || []).filter((r) => /^left:/.test(r.key) && (r.level === 'grey') === grey).map((r) => r.key.slice(5)).sort();
+  const setupKeys = (grey) => (home.agentRows || []).filter((r) => /^left:/.test(r.key) && (r.level === 'grey') === grey).map((r) => r.key.slice(5).replace(/^commit:.*/, 'commit')).filter((k, i, a) => a.indexOf(k) === i).sort();   // v4.26.0: agent instructions, one row per project
   const same = (a, b) => json(a) === json([...(b || [])].sort());
   const [urgentKeys, greyKeys] = [setupKeys(false), setupKeys(true)];
   step(label, `${s.name}: the rail's Setup figure is Setup's "left" (${left && left.count}) and Home's red + amber rows that open Setup (${urgentKeys.length}), thing by thing`,

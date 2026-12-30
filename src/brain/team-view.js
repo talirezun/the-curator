@@ -501,7 +501,7 @@ export function publishSpec({ parsed, key, team, refOf, texts = null }) {
   const body = [`# ${x.title || 'Tasks'}`, '', '## Goal', x.goal, '', '## Decisions', x.decisions, '', '## Tasks', ...lines, ''].join('\n');
   return serialiseSpec({
     project: key, version: f.version || 0, orchestrator: f.orchestrator ? refOf(f.orchestrator) : '', agents: [], saved: f.saved,
-    team, people: f.people, offers: f.offers, earlier: f.earlier,
+    team, people: f.people, offers: f.offers, earlier: f.earlier,   // not `merged`: no new field leaves for the team that Setup does not name before the press (test-setup-team ★)
   }, body);
 }
 
@@ -826,7 +826,7 @@ export function buildTeamView({ rec, copies = [], checkedAt = null, clean, local
     }
   }
   const board = plan ? taskBoard({
-    spec: { tasks: specTasks }, specSavedMs: Date.parse(plan.saved || '') || null, reports: rs, newerThan: (t) => bars.get(t.id),
+    spec: { front: plan.parsed.front, tasks: specTasks }, specSavedMs: Date.parse(plan.saved || '') || null, reports: rs, newerThan: (t) => bars.get(t.id),
   }) : { tasks: [], counts: taskBoard({}).counts, needsYou: [] };
   const needsYou = [];
   const handoffOf = (id, e) => {

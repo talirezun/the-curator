@@ -52,6 +52,16 @@ await it('hidden: nothing is armed; back: it looks at once', async () => {
 await it('the pages read by themselves: what changed until then is not told again; what changes after is', async () => {
   const r = rig(); let told = 0; r.marks.follow(() => { told++; }); await r.tick(); r.words.writes = '9'; r.marks.known(); await r.tick(); assert.equal(told, 0); r.words.writes = '10'; await r.tick(); assert.equal(told, 1);
 });
+await it('known() looks at once so a save right after is still told', async () => {
+  const r = rig(); let told = 0; r.marks.follow(() => { told++; }); await r.tick(); r.marks.known(); assert.equal(r.wait, 0); await r.tick(); r.words.writes = '9'; r.words.state = 's2'; await r.tick(); assert.equal(told, 1);
+});
+await it('known() while the readings of a look still run: it looks again right after them, not 5 s later', async () => {
+  const r = rig(); let told = 0; let free; const slow = new Promise((ok) => { free = ok; });
+  r.marks.follow(() => { told++; return told === 1 ? slow : undefined; }); await r.tick();
+  r.words.writes = '9'; r.words.state = 's2'; const running = r.tick(); await new Promise((ok) => setImmediate(ok)); assert.equal(told, 1);
+  r.marks.known(); await r.tick(); free(); await running;
+  assert.equal(r.wait, 0); await r.tick(); r.words.writes = '10'; r.words.state = 's3'; await r.tick(); assert.equal(told, 2);
+});
 await it('hidden between two looks without a word: the look asks nothing', async () => { const r = rig(); r.marks.follow(() => {}); await r.tick(); r.hidden = true; await r.tick(); assert.equal(r.reads, 1); assert.equal(r.timer, null); });
 await it('the last follower left: no timer', async () => { const r = rig(); const off = r.marks.follow(() => {}); await r.tick(); off(); assert.equal(r.timer, null); });
 await it('★ an agent that asks at every look for ten minutes: the pages read at most every 30 s, and the last call is told too', async () => {

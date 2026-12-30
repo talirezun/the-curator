@@ -30,6 +30,8 @@
  *      action); a settled confirmed run whose button is Pro's falls back to
  *      Back up now, never body.
  */
+import { putOffUntil } from '../src/public/next/shared/put-away.js';
+import { writingWords } from '../src/public/next/shared/words.js';
 import './test-helpers/format-globals.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -140,9 +142,9 @@ function build(env) {
   `;
   // v4.12.0: the Backup page's parts renderConfigured now draws with.
   return new Function('SM', 'SP', 'domainIdentityClass', 'livePicture', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode',
-    'backupWarningsHtml', body)(
+    'backupWarningsHtml', 'putOffUntil', 'writingWords', body)(
     SM, SP, domainIdentityClass, livePicture, backupReportHtml, connectReviewHtml, isCatalogueCode,
-    backupWarningsHtml);
+    backupWarningsHtml, putOffUntil, writingWords);
 }
 
 const V = build();
@@ -172,7 +174,7 @@ const FIXTURES = [
   ['a status read error with its detail', (st) => { st.statusError = 'Sync could not read the repository. Check the folder.'; st.statusErrorDetail = 'fatal: not a git repository'; }, /Sync could not read the repository\..*fatal: not a git repository/],
   ['a token error: the sentence in full, and no field beside it (Setup › GitHub access replaces it)', (st) => { st.actionError = 'GitHub refused the token.'; st.actionErrorCode = 'sync-token-rejected'; }, /GitHub refused the token\./],
   ['two backup histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two backup histories over one folder.*open Connection and choose Disconnect/],
-  ['waiting on another write', (st, v) => { v.setBusy(true); }, /Waiting on another write.*A write \(ingest\) is running for domain "articles"/],
+  ['waiting on another write', (st, v) => { v.setBusy(true); }, /A source is being added to articles\. Back up now works again after it\./],
   ['the run outcome, pruned and kept', (st) => { st.status.changesCount = 0; st.outcome = { kind: 'sync', ok: true, at: new Date().toISOString(), result: { pullResult: { filesChanged: 3, pruned: ['old'], prunedKept: ['notes'], settled: 'Both computers changed 1 file; both versions are kept.' }, pushResult: { pushed: false, warning: 'A folder was not backed up: vault.' } } }; }, /Backed up, with a gap Brought in 3, just now\. A folder was not backed up: vault\. Removed 1 folder deleted on another computer \(old\)\. Kept 1 folder that still holds local files \(notes\)\. Both computers changed 1 file; both versions are kept\./],
   ['the backup report', (st) => { st.backup = { configured: true, nestedRepos: ['vault'], rawSources: { count: 2, files: ['a/raw/lecture-4.pdf', 'a/raw/lecture-5.pdf'] }, credentialsLeftOut: { count: 1, files: ['a/.env'] }, obsidianFiles: { count: 0, files: [] }, ownRules: { count: 0, files: [] }, nonDomain: [], housekeepingCount: 0, brokenLinks: [], credentialsInRepo: { count: 0, files: [] } }; }, /One folder is not backed up/],
   // v4.12.0: the report's WARNING stays on the page (never-hide); its lists
@@ -234,7 +236,28 @@ section('§B one version');
   ok(/id="btn-sync-push"/.test(body) && /id="btn-sync-pull"/.test(body) && />Send only</.test(body) && />Get only</.test(body), 'the changes panel: Send only and Get only, by those words');
   ok(/data-kit-table="syn-domains"/.test(body) && /data-kit-table="syn-files"/.test(body), 'the changes panel: By domain and Files');
   const busy = columnFor((st, v) => { v.setBusy(true); });
-  ok(/id="btn-sync-now"[^>]* disabled/.test(busy) && /Waiting on another write/.test(words(busy)), 'a write elsewhere: Back up now disabled, and the notice says why');
+  ok(/id="btn-sync-now"[^>]* disabled/.test(busy) && /A source is being added to articles\. Back up now works again after it/.test(words(busy)) && !/kit-notice[^>]*>[^]*A source is being added/.test(busy), 'a write elsewhere: Back up now disabled, and one quiet line names what is written and where');
+  const busyUnknown = columnFor((st, v) => { st.domains = []; v.setBusy(true); });
+  ok(/Something else is being saved\. Back up now works again after it\./.test(words(busyUnknown)), 'a write elsewhere with unknown domain: natural fallback without domain');
+  const cases = [
+    ['ingest', 'articles', 'A source is being added to articles', 'A source is being added'],
+    ['batch add', 'articles', 'A source is being added to articles', 'A source is being added'],
+    ['health-fix', 'work', 'Wiki health is changing pages in work', 'Wiki health is changing pages'],
+    ['index-rebuild-apply', 'work', 'Wiki health is changing pages in work', 'Wiki health is changing pages'],
+    ['broken-links-apply', 'work', 'Wiki health is changing pages in work', 'Wiki health is changing pages'],
+    ['orphan-rescue-apply', 'work', 'Wiki health is changing pages in work', 'Wiki health is changing pages'],
+    ['semantic-dupe-merge', 'work', 'Wiki health is changing pages in work', 'Wiki health is changing pages'],
+    ['semantic-dupes-merge-batch', 'work', 'Wiki health is changing pages in work', 'Wiki health is changing pages'],
+    ['delete-domain', 'old', 'old is being deleted', 'A domain is being deleted'],
+    ['rename-domain', 'old', 'old is being renamed', 'A domain is being renamed'],
+    ['project-delete', 'work', 'A project in work is being deleted', 'A project is being deleted'],
+    ['project-rename', 'work', 'A project in work is being renamed', 'A project is being renamed'],
+    ['sharedbrain-pull', 'team', 'A Shared Brain action is writing to team', 'A Shared Brain action is writing'],
+    ['other-op', 'notes', 'Something else is being saved in notes', 'Something else is being saved'],
+  ];
+  for (const [label, dom, withDom, noDom] of cases) {
+    ok(writingWords(label, dom) === withDom && writingWords(label) === noDom, `writingWords(${label}): names kind and domain, natural without domain`, [writingWords(label, dom), writingWords(label)]);
+  }
   V.setBusy(true);
   ok(/id="btn-sync-push"[^>]* disabled/.test(V.changesBody()), 'a write elsewhere: Send only waits too');
   V.setBusy(false);

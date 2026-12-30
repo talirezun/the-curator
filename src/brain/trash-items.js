@@ -57,27 +57,31 @@
  * Never writes to stdout.
  */
 
-import { readdir, lstat, readFile, rm, mkdir } from 'fs/promises';
+import { readdir, lstat, readFile, rm, rmdir, unlink, mkdir } from 'fs/promises';
 import { existsSync, readdirSync } from 'fs';
 import { HANDOFFS_DIRNAME } from './handoff-format.js';
 import path from 'path';
 import { getTrashDir } from './paths.js';
 import { getDomainsDir } from './config.js';
-import { __moveDirectory, originRecordPath } from './trash.js';
+import { __moveDirectory, __moveFile, originRecordPath } from './trash.js';
 import {
   domainPath, listDomains, isDomainReadonly, assertNotReservedDomainSlug, renameDomain,
 } from './files.js';
 import {
   isSafeSegment, slugSegment, projectPrefix, resolveInsideState, stateRoot, projectIsListed,
-  STATE_DIRNAME, CURRENT_FILENAME, BRIEF_FILENAME, FOUNDATIONS_DIRNAME,
+  STATE_DIRNAME, CURRENT_FILENAME, BRIEF_FILENAME, FOUNDATIONS_DIRNAME, trashedIdea,
 } from './working-state.js';
 import { acquireFileLock } from './write-registry.js';
 
-/** The three kinds, as their folder names — also the URL segment. */
-export const TRASH_KINDS = Object.freeze(['domains', 'projects', 'scopes']);
+/** The four kinds, as their folder names — also the URL segment. */
+export const TRASH_KINDS = Object.freeze(['domains', 'projects', 'scopes', 'conversations']);
 
 /** What one entry is called on screen. */
-export const KIND_NOUN = Object.freeze({ domains: 'domain', projects: 'project', scopes: 'handoff' });
+export const KIND_NOUN = Object.freeze({ domains: 'domain', projects: 'project', scopes: 'handoff', conversations: 'conversation' });
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (s) => typeof s === 'string' && UUID_RE.test(s);
+const MAX_CONV_BYTES = 10 * 1024 * 1024;
 
 // THE WORDS A PERSON READS (v4.6.0 final round). `KIND_NOUN` stays the API's
 // `noun` (an on-disk / API name, unchanged); every sentence this module
@@ -152,6 +156,12 @@ export function originCandidates(kind, prefix) {
         if (isSafeSegment(domain) && isSafeSegment(project) && isSafeSegment(scope)) out.push({ domain, project, scope });
       }
     }
+  } else if (kind === 'conversations') {
+    for (let i = 1; i < parts.length; i++) {
+      const domain = parts.slice(0, i).join('--');
+      const conversation = parts.slice(i).join('--');
+      if (isUsableDomainSlug(domain) && isUuid(conversation)) out.push({ domain, conversation });
+    }
   }
   return out;
 }
@@ -160,6 +170,7 @@ export function originCandidates(kind, prefix) {
 function prefixFor(kind, o) {
   if (kind === 'domains') return o.domain;
   if (kind === 'projects') return `${o.domain}--${o.project}`;
+  if (kind === 'conversations') return `${o.domain}--${o.conversation}`;
   return `${o.domain}--${o.project}--${o.scope}`;
 }
 
@@ -188,16 +199,19 @@ async function resolveOrigin(kind, id, entryAbs, liveDomains) {
       domain: typeof rec.domain === 'string' ? rec.domain : null,
       project: typeof rec.project === 'string' ? rec.project : null,
       scope: typeof rec.scope === 'string' ? rec.scope : null,
+      conversation: typeof rec.conversation === 'string' ? rec.conversation : null,
     };
     const shapeOk = kind === 'domains' ? isUsableDomainSlug(o.domain)
       : kind === 'projects' ? isSafeSegment(o.domain) && isSafeSegment(o.project)
-        : isSafeSegment(o.domain) && isSafeSegment(o.project) && isSafeSegment(o.scope);
+        : kind === 'conversations' ? isUsableDomainSlug(o.domain) && isUuid(o.conversation)
+          : isSafeSegment(o.domain) && isSafeSegment(o.project) && isSafeSegment(o.scope);
     // The record is believed only when it AGREES with the name: the id is the
     // authority on which entry this is, the record only disambiguates it.
     if (shapeOk && prefixFor(kind, o) === sp.prefix) {
       const origin = kind === 'domains' ? { domain: o.domain }
         : kind === 'projects' ? { domain: o.domain, project: o.project }
-          : { domain: o.domain, project: o.project, scope: o.scope };
+          : kind === 'conversations' ? { domain: o.domain, conversation: o.conversation }
+            : { domain: o.domain, project: o.project, scope: o.scope };
       return { origin, originFrom: 'record', deletedAt: sp.deletedAt };
     }
   }
@@ -212,7 +226,22 @@ async function resolveOrigin(kind, id, entryAbs, liveDomains) {
 // What an entry holds — one bounded walk
 // ─────────────────────────────────────────────────────────────────────────
 
-async function walkEntry(kind, abs) {
+async function readConversationMeta(abs, convId) {
+  if (!isUuid(convId)) return { title: 'Untitled', messages: 0 };
+  try {
+    const file = path.join(abs, `${convId}.json`);
+    const st = await lstat(file);
+    if (!st.isFile() || st.size > MAX_CONV_BYTES) return { title: 'Untitled', messages: 0 };
+    const j = JSON.parse(await readFile(file, 'utf8'));
+    const title = j && typeof j.title === 'string' && j.title.trim() ? j.title.trim().slice(0, 200) : 'Untitled';
+    const messages = j && Array.isArray(j.messages) ? j.messages.length : 0;
+    return { title, messages };
+  } catch {
+    return { title: 'Untitled', messages: 0 };
+  }
+}
+
+async function walkEntry(kind, abs, origin) {
   let bytes = 0, files = 0, seen = 0, capped = false;
   const c = { pages: 0, conversations: 0, rawSources: 0, handoffs: 0 };
   const stack = [''];
@@ -234,6 +263,10 @@ async function walkEntry(kind, abs) {
         else if (r.startsWith('raw/') && !e.name.startsWith('.')) c.rawSources++;
       }
     }
+  }
+  if (kind === 'conversations') {
+    const meta = await readConversationMeta(abs, origin && origin.conversation);
+    return { bytes, files, approximate: capped, contains: { messages: meta.messages }, convTitle: meta.title };
   }
   const top = await (async () => {
     try { return (await readdir(abs, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name); } catch { return []; }
@@ -279,13 +312,17 @@ async function readDisplayName(abs) {
 export function restorePathLabel(kind, o, name) {
   if (kind === 'domains') return `domains/${name}/`;
   if (kind === 'projects') return `domains/${o.domain}/${STATE_DIRNAME}/${name}/`;
+  if (kind === 'conversations') return `domains/${o.domain}/conversations/`;
   const prefix = o.project === o.domain ? '' : `${o.project}/`;
   return `domains/${o.domain}/${STATE_DIRNAME}/${prefix}${name}/`;
 }
 
 /** The name an origin restores under by default. */
 function originName(kind, o) {
-  return kind === 'domains' ? o.domain : kind === 'projects' ? o.project : o.scope;
+  if (kind === 'domains') return o.domain;
+  if (kind === 'projects') return o.project;
+  if (kind === 'conversations') return o.conversation;
+  return o.scope;
 }
 
 /**
@@ -296,6 +333,10 @@ function destinationFor(kind, o, name) {
   if (kind === 'domains') {
     if (!isUsableDomainSlug(name)) return { ok: false, reason: 'invalid-name', message: `"${name}" is not a usable domain folder name.` };
     return { ok: true, abs: domainPath(name) };
+  }
+  if (kind === 'conversations') {
+    if (!isUuid(name)) return { ok: false, reason: 'invalid-name', message: `"${name}" is not a valid conversation id.` };
+    return { ok: true, abs: path.join(domainPath(o.domain), 'conversations', `${name}.json`) };
   }
   if (!isSafeSegment(name)) {
     return {
@@ -327,6 +368,49 @@ function destinationFor(kind, o, name) {
 async function exists(abs) {
   try { await lstat(abs); return true; } catch { return false; }
 }
+async function isRealDir(abs) {
+  try { return (await lstat(abs)).isDirectory(); } catch { return false; }
+}
+/** A trashed idea holds one clean machine subfolder (plus optional OS litter), else null. */
+async function ideaSubfolder(entryAbs) {
+  let entries;
+  try { entries = await readdir(entryAbs, { withFileTypes: true }); } catch { return null; }
+  const dirs = [];
+  for (const e of entries) {
+    if (e.isFile() && LITTER.test(e.name)) continue;
+    if (!e.isDirectory() || e.isSymbolicLink() || e.name.startsWith('.') || !isSafeSegment(e.name)) return null;
+    dirs.push(e.name);
+  }
+  return dirs.length === 1 ? dirs[0] : null;
+}
+
+// What Finder and Explorer leave in a folder a person opened: not somebody's file, so it stands in nobody's way.
+const LITTER = /^(\.ds_store|thumbs\.db|desktop\.ini)$/i;
+/** The files and folders under `abs` when it holds nothing but such litter (deepest last), else null. */
+async function litterOnly(abs) {
+  try {
+    if (!(await lstat(abs)).isDirectory()) return null;
+    const files = [], dirs = [abs];
+    for (let i = 0; i < dirs.length; i++) {
+      for (const e of await readdir(dirs[i], { withFileTypes: true })) {
+        const p = path.join(dirs[i], e.name);
+        if (e.isDirectory()) dirs.push(p);
+        else if (e.isFile() && LITTER.test(e.name)) files.push(p);
+        else return null;
+      }
+    }
+    return files.length ? { files, dirs } : null;
+  } catch { return null; }
+}
+/** Is the place taken? A folder of litter alone is not. */
+async function taken(abs) { return (await exists(abs)) && !(await litterOnly(abs)); }
+/** Takes such a folder away, so that the restore finds its place free. */
+async function clearLitter(abs) {
+  const l = await litterOnly(abs);
+  if (!l) return;
+  for (const f of l.files) await unlink(f).catch(() => {});
+  for (const d of l.dirs.reverse()) await rmdir(d).catch(() => { /* something new is in it: the place stays taken */ });
+}
 
 /** The first `<name>-restored[-n]` that is free, or null. */
 async function suggestFreeName(kind, o, name) {
@@ -334,7 +418,7 @@ async function suggestFreeName(kind, o, name) {
     const cand = `${name}${RESTORED_SUFFIX}${i === 1 ? '' : '-' + i}`;
     const d = destinationFor(kind, o, cand);
     if (!d.ok) return null;
-    if (!(await exists(d.abs))) return cand;
+    if (!(await taken(d.abs))) return cand;
   }
   return null;
 }
@@ -389,14 +473,15 @@ async function entryIds(kind) {
 async function describe(kind, id, liveDomains) {
   const abs = path.join(getTrashDir(), kind, id);
   const r = await resolveOrigin(kind, id, abs, liveDomains);
-  const walk = await walkEntry(kind, abs);
+  const { convTitle, ...walk } = await walkEntry(kind, abs, r.origin);
   const entry = {
     kind, noun: KIND_NOUN[kind], id,
     deletedAt: r.deletedAt,
-    name: r.origin ? originName(kind, r.origin) : null,
+    name: kind === 'conversations' ? (convTitle || 'Untitled') : (r.origin ? originName(kind, r.origin) : null),
     domain: r.origin ? r.origin.domain : null,
     project: r.origin && r.origin.project ? r.origin.project : null,
     scope: r.origin && r.origin.scope ? r.origin.scope : null,
+    ...(kind === 'conversations' ? { conversation: r.origin ? r.origin.conversation : null, confirmWord: 'delete' } : {}),
     isDefaultProject: !!(r.origin && kind === 'scopes' && r.origin.project === r.origin.domain),
     originFrom: r.origin ? r.originFrom : null,
     displayName: kind === 'domains' ? await readDisplayName(abs) : null,
@@ -406,25 +491,35 @@ async function describe(kind, id, liveDomains) {
     message: null,
     suggestedName: null,
   };
+  // An idea is named by its own words: its folder's name is a program's.
+  const idea = kind === 'scopes' && r.origin ? await trashedIdea(r.origin.domain, r.origin.scope, abs) : null;
+  if (idea) entry.idea = { title: ['An idea from your phone', idea.words, r.origin.project].filter(Boolean).join(' · ') };
   if (!r.origin) {
     entry.status = 'unknown-origin';
     entry.message = 'Where this came from cannot be read from its folder name, so it cannot be restored from here. '
       + 'Move it back by hand (see the user guide, Trash).';
     return entry;
   }
-  entry.restoreTo = restorePathLabel(kind, r.origin, entry.name);
+  const origKey = originName(kind, r.origin);
+  entry.restoreTo = restorePathLabel(kind, r.origin, origKey);
   const parent = await checkParent(kind, r.origin, liveDomains);
   if (!parent.ok) {
     entry.status = parent.reason;
-    entry.message = parent.message;
+    entry.message = idea ? parent.message.replace(/these (handoffs|notes)/, 'this idea') : parent.message;
     return entry;
   }
-  const d = destinationFor(kind, r.origin, entry.name);
-  if (d.ok && await exists(d.abs)) {
+  const d = destinationFor(kind, r.origin, origKey);
+  const ideaSub = idea && d.ok ? await ideaSubfolder(abs) : null;
+  const subFree = !!ideaSub && (await isRealDir(d.abs)) && !(await taken(path.join(d.abs, ideaSub)));
+  if (d.ok && await taken(d.abs) && !subFree) {
     entry.status = 'exists';
-    entry.suggestedName = await suggestFreeName(kind, r.origin, entry.name);
-    entry.message = `${takenPhrase(kind, entry.name)} ${kind === 'scopes' ? 'are' : 'is'} there now. Nothing is ever restored over ${kind === 'scopes' ? 'them' : 'it'}`
-      + (entry.suggestedName ? `; restore this one as "${entry.suggestedName}" instead.` : '.');
+    if (kind === 'conversations') {
+      entry.message = 'This conversation is already in its domain. Nothing is ever restored over it.';
+    } else {
+      entry.suggestedName = await suggestFreeName(kind, r.origin, entry.name);
+      entry.message = idea ? 'Something else is saved where it was. Restore puts it beside that.' : `${takenPhrase(kind, entry.name)} ${kind === 'scopes' ? 'are' : 'is'} there now. Nothing is ever restored over ${kind === 'scopes' ? 'them' : 'it'}`
+        + (entry.suggestedName ? `; restore this one as "${entry.suggestedName}" instead.` : '.');
+    }
   }
   return entry;
 }
@@ -494,6 +589,9 @@ export async function restoreFromTrash(kind, id, opts = {}) {
   const o = r.origin;
   const original = originName(kind, o);
   const wantAs = opts && typeof opts.as === 'string' && opts.as !== '';
+  if (kind === 'conversations' && wantAs) {
+    return { ok: false, reason: 'invalid-name', message: 'A conversation cannot be restored under another name.' };
+  }
   const name = wantAs ? opts.as : original;
   if (kind === 'domains' && wantAs && name !== original) {
     try { assertNotReservedDomainSlug(name); } catch (err) {
@@ -507,19 +605,29 @@ export async function restoreFromTrash(kind, id, opts = {}) {
   const d = destinationFor(kind, o, name);
   if (!d.ok) return d;
   const parent = await checkParent(kind, o, liveDomains);
-  if (!parent.ok) return parent;
+  const idea = kind === 'scopes' && !!(await trashedIdea(o.domain, o.scope, f.abs));
+  if (!parent.ok) return idea ? { ...parent, message: parent.message.replace(/these (handoffs|notes)/, 'this idea') } : parent;
 
   const refuseExists = async () => {
+    if (kind === 'conversations') {
+      return {
+        ok: false, reason: 'exists', suggestedName: null,
+        message: 'A conversation with this id already exists. Nothing was restored, and nothing there was touched.',
+      };
+    }
     const suggestedName = await suggestFreeName(kind, o, name);
     return {
       ok: false, reason: 'exists', suggestedName,
-      message: `${takenPhrase(kind, name)} already ${kind === 'scopes' ? 'exist' : 'exists'} at ${restorePathLabel(kind, o, name)}. `
-        + 'Nothing was restored, and nothing there was touched.'
-        + (suggestedName ? ` Restore it as "${suggestedName}" instead.` : ''),
+      message: idea ? 'Something else is saved where it was. Nothing was restored, and nothing there was touched.'
+        : `${takenPhrase(kind, name)} already ${kind === 'scopes' ? 'exist' : 'exists'} at ${restorePathLabel(kind, o, name)}. `
+          + 'Nothing was restored, and nothing there was touched.'
+          + (suggestedName ? ` Restore it as "${suggestedName}" instead.` : ''),
     };
   };
 
+  let convTitle = null;
   if (kind === 'domains') {
+    await clearLitter(d.abs);
     if (await exists(d.abs)) return refuseExists();
     try {
       await __moveDirectory(f.abs, d.abs);
@@ -541,16 +649,48 @@ export async function restoreFromTrash(kind, id, opts = {}) {
       return { ok: false, reason: 'locked', message: `Another write is in progress on "${o.domain}". Nothing was restored.` };
     }
     try {
-      if (await exists(d.abs)) return await refuseExists();
-      await mkdir(path.dirname(d.abs), { recursive: true });
-      // The state root itself may be absent on a domain whose last project
-      // went to the trash; it is the domain's own folder to create.
-      if (!existsSync(stateRoot(o.domain))) await mkdir(stateRoot(o.domain), { recursive: true });
-      try {
-        await __moveDirectory(f.abs, d.abs);
-      } catch (err) {
-        if (err && (err.code === 'EEXIST' || err.code === 'ENOTEMPTY')) return await refuseExists();
-        return { ok: false, reason: 'io', message: `Could not restore: ${err && err.message ? err.message : err}` };
+      await clearLitter(d.abs);
+      let subRestored = false;
+      if (await exists(d.abs)) {
+        const sub = idea ? await ideaSubfolder(f.abs) : null;
+        if (!sub || !(await isRealDir(d.abs))) return await refuseExists();
+        const subDest = path.join(d.abs, sub);
+        await clearLitter(subDest);
+        if (await exists(subDest)) return await refuseExists();
+        try {
+          await __moveDirectory(path.join(f.abs, sub), subDest);
+        } catch (err) {
+          if (err && (err.code === 'EEXIST' || err.code === 'ENOTEMPTY')) return await refuseExists();
+          return { ok: false, reason: 'io', message: `Could not restore: ${err && err.message ? err.message : err}` };
+        }
+        await clearLitter(f.abs);
+        await rmdir(f.abs).catch(() => {});
+        subRestored = true;
+      }
+      if (!subRestored) {
+        await mkdir(path.dirname(d.abs), { recursive: true });
+        if (kind === 'conversations') {
+          const srcFile = path.join(f.abs, `${o.conversation}.json`);
+          if (!(await exists(srcFile))) return { ok: false, reason: 'not-found', message: 'The conversation file is missing from this trash entry.' };
+          convTitle = (await readConversationMeta(f.abs, o.conversation)).title;
+          try {
+            await __moveFile(srcFile, d.abs);
+          } catch (err) {
+            if (err && err.code === 'EEXIST') return await refuseExists();
+            return { ok: false, reason: 'io', message: `Could not restore: ${err && err.message ? err.message : err}` };
+          }
+          await rm(f.abs, { recursive: true, force: true }).catch(() => {});
+        } else {
+          // The state root itself may be absent on a domain whose last project
+          // went to the trash; it is the domain's own folder to create.
+          if (!existsSync(stateRoot(o.domain))) await mkdir(stateRoot(o.domain), { recursive: true });
+          try {
+            await __moveDirectory(f.abs, d.abs);
+          } catch (err) {
+            if (err && (err.code === 'EEXIST' || err.code === 'ENOTEMPTY')) return await refuseExists();
+            return { ok: false, reason: 'io', message: `Could not restore: ${err && err.message ? err.message : err}` };
+          }
+        }
       }
     } finally {
       await release();
@@ -584,13 +724,18 @@ export async function restoreFromTrash(kind, id, opts = {}) {
       await recordStateDeletion({ op: 'restore', domain: o.domain, prefix, scope: kind === 'scopes' ? name : null });
     } catch { /* best-effort */ }
   }
+  // v4.26.0: a project or a brain whose start was undone while it lay here comes back, but not in force.
+  if (kind === 'projects' || kind === 'domains') await (await import('./start-runs.js')).undoneStaysOff();
   return {
-    ok: true, kind, id, name,
+    ok: true, kind, id,
+    name: kind === 'conversations' ? convTitle : name,
     domain: kind === 'domains' ? name : o.domain,
-    project: kind === 'domains' ? null : (kind === 'projects' ? name : o.project),
+    project: kind === 'domains' || kind === 'conversations' ? null : (kind === 'projects' ? name : o.project),
     scope: kind === 'scopes' ? name : null,
+    ...(kind === 'conversations' ? { conversation: o.conversation } : {}),
     restoredTo: restorePathLabel(kind, o, name),
     renamed: name !== original,
+    ...(idea ? { idea: true } : {}),
     ...(folderAnswer ? { folder: folderAnswer } : {}),
   };
 }
@@ -611,19 +756,20 @@ export async function emptyTrashItem(kind, id, opts = {}) {
   let liveDomains;
   try { liveDomains = await listDomains(); } catch { liveDomains = []; }
   const r = await resolveOrigin(kind, id, f.abs, liveDomains);
-  const word = r.origin ? originName(kind, r.origin) : id;
+  const idea = kind === 'scopes' && !!(r.origin && await trashedIdea(r.origin.domain, r.origin.scope, f.abs));
+  const word = kind === 'conversations' ? 'delete' : idea ? 'idea' : r.origin ? originName(kind, r.origin) : id;
   if (!opts || typeof opts.confirm !== 'string' || opts.confirm !== word) {
     return {
       ok: false, reason: 'confirm-required', expected: word,
       message: `Deleting this forever cannot be undone. Type "${word}" to confirm.`,
     };
   }
-  const walk = await walkEntry(kind, f.abs);
+  const walk = await walkEntry(kind, f.abs, r.origin);
   try {
     await rm(f.abs, { recursive: true, force: true });
   } catch (err) {
     return { ok: false, reason: 'io', message: `Could not delete: ${err && err.message ? err.message : err}` };
   }
   try { await rm(originRecordPath(f.abs), { force: true }); } catch { /* best-effort */ }
-  return { ok: true, kind, id, name: word, files: walk.files, bytes: walk.bytes };
+  return { ok: true, kind, id, name: walk.convTitle || word, files: walk.files, bytes: walk.bytes, ...(idea ? { idea: true } : {}) };
 }

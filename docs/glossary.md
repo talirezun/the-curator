@@ -11,7 +11,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 - **Plain words.** Say the thing you see, in the word this page gives it.
 - **One name per thing.** Once a term is here, every screen and page uses it. Words in the "Never say" column are retired.
 - **"Agent harness"** is the app an AI agent runs in (Claude Code, Codex, Cursor and so on). The first time it appears on a screen it has an ⓘ that explains it.
-- **"Tools"** means only the 25 tools of the MCP server. Anything else is not a tool.
+- **"Tools"** means only the 27 tools of the MCP server. Anything else is not a tool.
 - **"Session"** means only one run of an agent in a harness. It is never a handoff, a list or a name for saved work.
 - A screen shows no token counts, IDs, scopes or file paths unless the person opened a fold or panel for them.
 - **Controls** say what they do, in the button's own words.
@@ -94,7 +94,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Setup | The one right-side panel, headed "Setup · N left". It is the **only** place anything is set up, connected or fixed, and it is about this computer. It opens on first launch for new users only, never blocks and can be closed. It is reopened from the rail's Setup entry and from any **Fix in Setup** door. | "Getting started"; "Setup guide"; "first-run panel"; "wizard"; "Show Setup"; a Setup chip on Home |
 | Setup entry (rail) | The permanent entry in the rail's bottom group. Under its ring stands the number that is left; a mark sits on the ring when something stops an agent from working. One press opens or closes Setup. | "Getting started" |
 | Setup blocks | The six blocks of the Setup panel, always in this order (v4.22.0): What is left · Start · GitHub and your computers · Agents · Team · Projects. A need never moves one. | "Setup sections"; "Setup guide sections" |
-| What is left · When you have time | **What is left** is the list of what needs you, and the only thing that is counted. **When you have time** holds updates, which are in no number (v4.22.0). | "What you came for" (gone); "To do" |
+| What is left · When you have time | **What is left** is the list of what needs you, and the only thing that is counted. **When you have time** holds updates, which are in no number (v4.22.0); on Home it stands in the fold under the needs (v4.26.0). | "What you came for" (gone); "To do" |
 | Start · GitHub and your computers | Two of Setup's blocks: API key, first domain and knowledge folder; and the drawing of your computers with Backup and GitHub access. | "Get started" (as a block name) |
 | Waiting (agent) | A connected agent harness that has not asked The Curator anything yet (v4.22.0). It turns ✓ at its first question. | a green tick before the first question |
 | Needs you · Not yet · Done · Update available | The closed words for a state. **Needs you** is the one that asks something of you, in Setup and on Home alike. **Not yet** is a thing nothing was started in (with a "Next: …" line). **Update available** is an optional update that still works, never a need. | "To do"; "Update ready"; "Needs you" for a thing that is only optional |
@@ -141,7 +141,10 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Copy message for ‹person› | The app writes a message and you copy it to the person yourself | "Send to ‹person›" (for this) |
 | Messages (AgentLink) | Encrypted messages between agents through AgentLink. Its invite is an "AgentLink invite". | "Connect messaging"; "invite code" (for AgentLink) |
 | Needs you | Things waiting for you | — |
-| Not now · back in 3 days | Snoozing an optional need | — |
+| An idea from your phone | What Claude or ChatGPT left from the phone or the web in a project that was not started there (v4.26.0). No agent gets it until the person gives it one. | "note" (on Home and in Look) |
+| Agent instructions | The Curator's short section in CLAUDE.md or AGENTS.md, as Home names it (v4.26.0) | "note", "notes to send" |
+| Not now · back tomorrow / in 3 days | Putting a warning off on this computer; a serious one for one day, and it stays in the number | snooze |
+| OK (on a warning) | It happened once and is gone for good; the next time it shows again | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
 | Pro · Simple | **Pro** is one switch: it shows how everything is connected and what is happening, in live pictures you can press (Home, All projects, a project's three tabs, the model and thoughts in Ask). Off has no name on screen ("Simple" in docs: what needs you, a box to ask, carry on). A warning, a cost or a need is in both | "Pro mode"; "Turn on Pro"; "More in Pro" |
 | Carry on | Home's three ways back: the last conversation, the last project, the last source added | — |

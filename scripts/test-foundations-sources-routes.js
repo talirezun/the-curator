@@ -519,7 +519,8 @@ try {
     && /`source\.group`/.test(TOOLS.getProjectContextDefinition.description), 'get_project_context names foundations.sources and source.group');
   for (const d of [TOOLS.getProjectContextDefinition, TOOLS.saveFoundationDefinition, TOOLS.saveWorkingStateDefinition]) {
     const b = Buffer.byteLength(JSON.stringify(d));
-    ok(b < 3200, `${d.name} stays under the 3,200 B per-turn ceiling (${b} B)`);
+    const ceiling = d.name === 'save_working_state' ? 3800 : 3200;   // v4.26.0: 3,800 for this ONE tool (`workers`, `plans`)
+    ok(b < ceiling, `${d.name} stays under the ${ceiling} B per-turn ceiling (${b} B)`);
   }
 
   // save_working_state repo_root: the checkout refreshes its own folder

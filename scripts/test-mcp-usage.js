@@ -296,8 +296,16 @@ eq(usage.MAX_LINE_BYTES_LABEL, '300 bytes',
 eq(JSON.parse(maxLine).via, 'self-test', '…and that worst line really does carry via');
 eq(JSON.parse(maxLine).project, 'c'.repeat(64), '…and a 64-character project slug, the store\'s own ceiling');
 eq(JSON.parse(maxLine).sid, '0123456789ab', '…and the session id');
-eq(Object.keys(JSON.parse(maxLine)).join(','), usage.LINE_KEYS.join(','),
-  '…with every key present, in LINE_KEYS order');
+eq(Object.keys(JSON.parse(maxLine)).join(','), usage.LINE_KEYS.filter((k) => k !== 'small').join(','),
+  '…with every non-small key present, in LINE_KEYS order');
+const maxSmallLine = usage.buildUsageLine(
+  { tool: 'save_working_state', domain: 'b'.repeat(48), project: 'c'.repeat(64),
+    sid: '0123456789ab', ok: true, refused: false, ms: 86_400_000, via: 'self-test', small: true },
+  '2026-09-18T12:34:56.789Z');
+ok(Buffer.byteLength(maxSmallLine, 'utf8') < usage.MAX_LINE_BYTES,
+  `the worst small-report line is ${Buffer.byteLength(maxSmallLine, 'utf8')} bytes (< ${usage.MAX_LINE_BYTES})`);
+eq(Object.keys(JSON.parse(maxSmallLine)).join(','), usage.LINE_KEYS.join(','),
+  '…and carries every key in LINE_KEYS order including small');
 // The WORST SESSION line, bounded by the same ceiling. A 32-character client
 // name is longer than any id the allow-list can write, so this is the widest
 // the shape permits even though nothing can actually reach it.
@@ -528,7 +536,7 @@ eq(TOOL_CATALOGUE.map(t => t.name).join(','), registry.map(t => t.definition.nam
 const toolSources = new Map();
 for (const f of ['domains.js', 'index-tool.js', 'search.js', 'nodes.js', 'connected.js',
   'summary.js', 'cross.js', 'overview.js', 'tags.js', 'backlinks.js', 'raw-source.js',
-  'compile.js', 'health.js', 'dismissed.js', 'working-state.js']) {
+  'compile.js', 'health.js', 'dismissed.js', 'working-state.js', 'start.js']) {
   toolSources.set(f, readFileSync(path.join(ROOT, 'mcp/tools', f), 'utf8'));
 }
 const census = new Map();
@@ -555,7 +563,7 @@ eq(unlocated.length, 0,
 ok(census.get('fix_wiki_issue') === true && census.get('scan_wiki_health') === false,
   'the census tells two handlers in health.js apart (fix mutates, scan does not)');
 const censusMutators = [...census.entries()].filter(([, m]) => m).map(([n]) => n);
-eq(censusMutators.length, 8, `the refuseIfReadonly census finds 8 mutators (v4.18.0: + save_spec) (got ${censusMutators.length}: ${censusMutators.join(', ')})`);
+eq(censusMutators.length, 9, `the refuseIfReadonly census finds 9 mutators (v4.26.0: + propose_start) (got ${censusMutators.length}: ${censusMutators.join(', ')})`);
 for (const row of TOOL_CATALOGUE) {
   ok(row.mutates === census.get(row.name),
     `${row.name}: catalogue mutates=${row.mutates} matches the census`);
@@ -564,8 +572,8 @@ for (const row of TOOL_CATALOGUE) {
 for (const row of TOOL_CATALOGUE) {
   ok((row.group === 'write') === row.mutates, `${row.name}: group '${row.group}' agrees with mutates`);
 }
-eq(TOOL_CATALOGUE.filter(t => t.group === 'read').length, 17, '17 tools that read (the capability split the UI shows)');
-eq(TOOL_CATALOGUE.filter(t => t.group === 'write').length, 8, '8 tools that write');
+eq(TOOL_CATALOGUE.filter(t => t.group === 'read').length, 18, '18 tools that read (the capability split the UI shows)');
+eq(TOOL_CATALOGUE.filter(t => t.group === 'write').length, 9, '9 tools that write');
 for (const row of TOOL_CATALOGUE) {
   const words = row.purpose.trim().split(/\s+/).length;
   ok(words > 0 && words <= 12, `${row.name}: purpose is ${words} words (≤ 12)`);
@@ -734,11 +742,11 @@ section('§8  `via` — the one optional key, the literal, and the session gate'
 
 // ── 8a  THE LINE: absent by default, the literal or nothing ───────────────
 {
-  eq(usage.LINE_KEYS.join(','), 'ts,tool,domain,ok,refused,ms,sid,project,via',
-    'LINE_KEYS names the two optional keys last, `via` last of all');
+  eq(usage.LINE_KEYS.join(','), 'ts,tool,domain,ok,refused,ms,sid,project,via,small',
+    'LINE_KEYS names the optional keys last, `small` last of all');
   eq(usage.LINE_KEYS_ALWAYS.join(','), 'ts,tool,domain,ok,refused,ms,sid',
     'LINE_KEYS_ALWAYS is the seven every tool line carries');
-  eq(usage.LINE_KEYS_OPTIONAL.join(','), 'project,via', 'and the two optional ones are named apart');
+  eq(usage.LINE_KEYS_OPTIONAL.join(','), 'project,via,small', 'and the optional ones are named apart');
   eq(usage.SESSION_LINE_KEYS.join(','), 'ts,ev,sid,client,via,pid,v,tsig,app', 'a session line has its own nine (v3.88.0: + pid, v, tsig; v4.13.0: + app, a NAMED widening, CONTRACT §1.1)');
   eq(usage.VIA_SELF_TEST, 'self-test', 'the literal is "self-test"');
   eq(usage.VIA_ENV_VAR, 'CURATOR_MCP_VIA', 'the environment variable is CURATOR_MCP_VIA');
@@ -750,7 +758,7 @@ section('§8  `via` — the one optional key, the literal, and the session gate'
   eq(JSON.parse(usage.buildUsageLine({ tool: 'get_node', ms: 3, via: 'self-test' }, 'T')).via,
     'self-test', 'the literal is recorded');
   eq(Object.keys(JSON.parse(usage.buildUsageLine({ tool: 'get_node', ms: 3, via: 'self-test' }, 'T'))).join(','),
-    usage.LINE_KEYS.filter((k) => k !== 'project').join(','),
+    usage.LINE_KEYS.filter((k) => k !== 'project' && k !== 'small').join(','),
     '…last — after the seven, and after `project` when there is one');
   // NOT A PATTERN. Every one of these is a string somebody could put in an
   // environment variable, and none of them may reach the file.

@@ -101,6 +101,13 @@ export async function upstreamIsOwn(repo, { timeoutMs = TIMEOUT_MS } = {}) {
   return c.code === 0 && up === `refs/remotes/${c.stdout.trim()}/${branch}`;
 }
 
+/** Does this folder have a configured `origin` remote (local config read only; never the network)? */
+export async function hasOriginRemote(repo, { timeoutMs = TIMEOUT_MS } = {}) {
+  if (typeof repo !== 'string' || !path.isAbsolute(repo)) return false;
+  const r = await spawnRead(repo, ['config', '--get', 'remote.origin.url'], [], timeoutMs);
+  return r.code === 0 && r.stdout.trim().length > 0;
+}
+
 const line = (r) => (r && r.code === 0 ? r.stdout.trim() : '');
 
 /** An ISO time (UTC, …Z) or null. */

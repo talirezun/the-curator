@@ -1,36 +1,68 @@
 /**
- * shared/needs-snooze-rule.js — v4.13.0 (N-8, CONTRACT §1.8, §6-3): "Not now ·
- * back in 3 days". PURE — no DOM, no fetch, no I/O — imported by the server
- * (src/routes/needs.js, which refuses what this module refuses) and by the views
- * (which decide what is snoozed now). ONE rule, two callers.
+ * shared/needs-snooze-rule.js — WHAT A PERSON MAY PUT AWAY, AND FOR HOW LONG (v4.13.0 N-8; v4.26.0, the owner's
+ * rule of 2026-12-28: "users need to have an option to dismiss it", picture 9). PURE — no DOM, no fetch, no I/O —
+ * imported by the server (src/routes/needs.js, which refuses what this module refuses), by the views and by the
+ * widget's reading (brain/glance.js). ONE rule for all.
  *
- * WHAT MAY BE SNOOZED (§6-3, N-8 "optional needs only"): Health choices,
- * Instructions old (v4.17.0: Skills old is no longer a need at all), and the set-up prompts (Set up later, No save yet).
- * NEVER: every Backup need (`backup:*`), a Team's brain send (`team:*`), a
- * failure, a refusal, a cost, "Saves under another name" (writes go to the
- * wrong place) and "Not connected" for a harness in use — and any key this
- * grammar does not know. A snoozed need leaves the ◆ counts but stays visible
- * ("N snoozed · back Tue 8 Dec"); it returns early when it CHANGES (its
- * fingerprint differs) and when the 3 days are over. This computer only.
+ * TWO WAYS, never mixed:
+ *   Not now  a thing that still IS so. It comes back: a SERIOUS one after one day, any other after three; at once
+ *            when it CHANGES (its fingerprint differs) or gets worse (`n` grew, gotWorse()). A small line with ◆ says
+ *            it meanwhile. A serious one stays in every ◆ count while it lasts (countsWhilePutAway); another leaves it.
+ *            Not now is never a yes: nothing starts by it and nothing is spent.
+ *   OK       a thing that HAPPENED. That very happening (key + fingerprint) is gone for good; the next one is a new card.
+ *            Only for the matters of OK_MATTERS, a closed list. What may lose data, a secret in the backup, a refused
+ *            key, money, an agent that can't work and an unfinished erasure (NEVER_FOR_GOOD) can never be on it.
+ * This computer only.
  *
  * KEY GRAMMAR (closed):
  *   you:<domain>:health-choices
  *   agents:<domain>/<project>:<harnessId>:<reasonId>
+ *   <one of NEED_SPACES>[:<id>]                       Home's, a project's and Backup's other rows
+ *   ok:<one of OK_MATTERS>:<id>                       OK only
  */
 
-export const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const SNOOZE_MS = 3 * DAY_MS;
+export const SERIOUS_MS = DAY_MS;
 export const SNOOZE_MAX_ITEMS = 200;
+/** OKs kept (the newest): each place holds one, so this many places at once are never reached in daily use. */
+export const OK_MAX_ITEMS = 400;
 
-/** The harness-level reason ids that may be snoozed (never health-choices: that is `you:`).
- *  v4.17.0 (A9): 'skills-old' is no longer produced (an older skill is never a
- *  need); it stays here so a snooze stored before still reads. */
-export const SNOOZABLE_REASONS = Object.freeze(['skills-old', 'instructions-old', 'set-up-later', 'no-save-yet']);
+/** The harness-level reasons. v4.17.0 (A9): 'skills-old' is no longer produced; a snooze stored before still reads. */
+export const SNOOZABLE_REASONS = Object.freeze(['skills-old', 'instructions-old', 'set-up-later', 'no-save-yet', 'folder-not-set', 'no-skills', 'no-instructions']);
+/** An agent can't work, or writes to the wrong place: one day, and counted meanwhile. */
+export const SERIOUS_REASONS = Object.freeze([
+  'saves-under-another-name', 'not-connected', 'not-connected-here', 'wrong-project', 'instructions-cut-off', 'failed', 'refused', 'cost',
+]);
 /** The one `you:` reason. */
 export const HEALTH_CHOICES = 'health-choices';
-/** Named so a test can prove each is refused (the list is the §6-3 exclusions). */
-export const NEVER_SNOOZABLE_REASONS = Object.freeze([
-  'saves-under-another-name', 'not-connected', 'not-connected-here', 'wrong-project', 'instructions-cut-off',
-  'folder-not-set', 'no-skills', 'no-instructions', 'failed', 'refused', 'cost',
+
+/** The other rows' first word. `true` = serious. */
+export const NEED_SPACES = Object.freeze({
+  backup: true,        // Backup's needs: data may be lost, a secret is in the backup, a refused token (the lane: below)
+  cant: true,          // an agent can't work (the red rows), by its harness
+  refused: true,       // a token GitHub refused
+  models: true,        // a model that is gone, or costs more: money
+  asks: true,          // an agent's question: it stands still until the answer
+  way: true,           // a project's words do not reach the other computers
+  clash: true,         // two agents write over the same handoff
+  left: false,         // Setup's items on Home (its GitHub ones: below)
+  cloud: false, tasks: false, team: false, setup: false, need: false, prj: false,
+  offer: false, 'held-back': false, 'not-sent': false, 'team-stopped': false,
+});
+/** The two whose space alone does not say it. */
+const EXCEPT = Object.freeze([[/^backup:lane$/, false], [/^left:github:/, true]]);
+
+/** What may be put away with OK: things that happened once, and nothing is lost by not seeing them again. */
+export const OK_MATTERS = Object.freeze([
+  'handoff-cut',       // part of a handoff was cut when it was saved
+  'not-done',          // a press of this person did not work; nothing was changed
+  'done-partly',       // a press did part of it, and the card said which
+]);
+/** …and what never may, by name. A test holds the two lists apart, here and at the server. */
+export const NEVER_FOR_GOOD = Object.freeze([
+  'backup', 'folder-not-in-backup', 'two-histories', 'two-writers', 'save-stops-backups', 'settings-file',
+  'secret-in-backup', 'key-refused', 'money', 'agent-cant-work', 'erase-member',
 ]);
 
 /**
@@ -41,7 +73,7 @@ export const REASON_ID_OF_WORD = Object.freeze({
   'Instructions old': 'instructions-old',
   'No save yet': 'no-save-yet',
   'Set up later': 'set-up-later',
-  // Named, and NOT snoozable:
+  // Serious: one day.
   'Saves under another name': 'saves-under-another-name',
   'Not connected': 'not-connected',
   'Not connected here': 'not-connected-here',
@@ -56,6 +88,8 @@ const SLUG = '[a-z0-9][a-z0-9._-]{0,63}';
 const HARNESS = '[a-z0-9][a-z0-9-]{0,39}';
 const YOU_RE = new RegExp(`^you:(${SLUG}):(${HEALTH_CHOICES})$`, 'i');
 const AGENTS_RE = new RegExp(`^agents:(${SLUG})/(${SLUG}):(${HARNESS}):([a-z0-9-]{1,40})$`, 'i');
+const SPACE_RE = /^([a-z-]{2,20})(?::[A-Za-z0-9._\/@#+:-]{1,170})?$/;
+const OK_RE = /^ok:([a-z-]{2,30}):[A-Za-z0-9._\/@#+:-]{1,160}$/;
 const FINGERPRINT_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
 /** The key for a domain's Health choices. */
@@ -63,14 +97,42 @@ export function healthChoicesKey(domain) { return `you:${domain}:${HEALTH_CHOICE
 /** The key for one harness's reason on one project. */
 export function harnessNeedKey(domain, project, harnessId, reasonId) { return `agents:${domain}/${project}:${harnessId}:${reasonId}`; }
 
-/** Is this key one the rule allows to be snoozed? Total: false for anything else. */
-export function isSnoozable(key) {
-  if (typeof key !== 'string' || key.length > 200) return false;
-  if (YOU_RE.test(key)) return true;
-  const m = AGENTS_RE.exec(key);
-  if (!m) return false;
-  return SNOOZABLE_REASONS.includes(m[4]);
+/** An id as a key holds it: what the grammar cannot write (a name in another alphabet) becomes a digest. */
+export function keyId(v) {
+  const s = String(v == null ? '' : v);
+  return /^[A-Za-z0-9._\/@#+:-]{1,100}$/.test(s) ? s : 'h-' + fnv1a(s);
 }
+
+/** May this key be put off with Not now? Total: false for anything else (an OK's key too). */
+export function isSnoozable(key) {
+  if (typeof key !== 'string' || key.length > 200 || /[\r\n]/.test(key)) return false;
+  if (YOU_RE.test(key) || key === 'agents:folders' || key === 'agents:incoming') return true;
+  const m = AGENTS_RE.exec(key);
+  if (m) return SNOOZABLE_REASONS.includes(m[4]) || SERIOUS_REASONS.includes(m[4]);
+  const s = SPACE_RE.exec(key);
+  return !!s && Object.hasOwn(NEED_SPACES, s[1]);
+}
+/** One day, and still counted while it is put off. */
+export function isSerious(key) {
+  if (!isSnoozable(key)) return false;
+  const m = AGENTS_RE.exec(key);
+  if (m) return SERIOUS_REASONS.includes(m[4]);
+  const x = EXCEPT.find(([re]) => re.test(key));
+  return x ? x[1] : NEED_SPACES[SPACE_RE.exec(key)?.[1]] === true;
+}
+/** The number on Home, the rail, the widget and the menu bar keeps counting it. */
+export const countsWhilePutAway = isSerious;
+export function snoozeMs(key) { return isSerious(key) ? SERIOUS_MS : SNOOZE_MS; }
+
+export function okKey(matter, id) { return `ok:${matter}:${keyId(id)}`; }
+/** May this key be put away for good? Only a matter of the closed list, and never one of NEVER_FOR_GOOD. */
+export function isOkKey(key) {
+  const m = typeof key === 'string' && key.length <= 200 && !/[\r\n]/.test(key) ? OK_RE.exec(key) : null;
+  return !!m && OK_MATTERS.includes(m[1]) && !NEVER_FOR_GOOD.includes(m[1]);
+}
+
+/** How many there are has really grown (1 change more is the same matter; twice as many, and ten more, is not). */
+export function gotWorse(was, is) { return Number.isFinite(was) && Number.isFinite(is) && is > Math.max(was * 2, was + 10); }
 
 export function isFingerprint(v) { return typeof v === 'string' && FINGERPRINT_RE.test(v); }
 
@@ -88,7 +150,7 @@ function fnv1a(s) {
  * What the need SAYS, as a short digest: its key, its count and its words.
  * When any of them changes (3 Health choices become 4, the skills go from one
  * old to two), the fingerprint differs and the need comes back at once.
- * `item`: { key, count?, word?, detail? }.
+ * `item`: { key, count?, word?, detail?, n? }; `n` is no part of it: it may grow a little (gotWorse).
  */
 export function fingerprintOf(item) {
   const o = item && typeof item === 'object' ? item : {};
@@ -110,6 +172,32 @@ export function isSnoozed(item, entry, now = Date.now()) {
   if (!item || !entry || typeof entry !== 'object') return false;
   if (!isSnoozable(item.key) || entry.key !== item.key) return false;
   const until = Date.parse(entry.until);
-  if (!Number.isFinite(until) || now >= until) return false;
+  if (!Number.isFinite(until) || now >= until || tooFar(entry.key, until, now) || gotWorse(entry.n, item.n)) return false;
   return entry.fingerprint === fingerprintOf(item);
+}
+
+/** An "until" further away than the rule ever gives: the clock was wrong when it was pressed, so it does not count. */
+export function tooFar(key, until, now) { return until - now > snoozeMs(key) + 5 * 60 * 1000; }
+
+/** Is this very happening put away for good? */
+export function isOkd(item, entry) {
+  return !!item && !!entry && entry.ok === true && isOkKey(item.key) && entry.key === item.key && entry.fingerprint === fingerprintOf(item);
+}
+
+// ── matters that stand on more than one page: one key and one wording for all of them ──
+/** An agent's question about one task (Home, its project). The words are the question, without the marks around it. */
+export const askItem = (domain, project, task, question) => ({ key: 'asks:' + keyId(domain + '/' + project + ':' + task),
+  word: String(question || '').replace(/\s+/g, ' ').trim().replace(/^[“"]|[”"]$/g, '') });
+/** The exchange with a team stopped (Home, its project). A token GitHub refused is serious; each reason is its own matter. */
+export const teamStoppedItem = (domain, project, reason, words) => ({ key: (/token-refused$/.test(reason || '') ? 'refused:' : 'team-stopped:') + keyId(domain + '/' + project), word: String(reason || words || '') });
+/** An agent that can't work (Home, its project). `detail`: the row's own words. */
+export const cantItem = (harness, detail) => ({ key: 'cant:' + keyId(harness), word: typeof detail === 'string' ? detail : '' });
+/**
+ * One of Backup's needs (GET /api/sync/status `needs`), on Home and on Backup. Its Not now ends when a backup worked (the
+ * server drops it then, routes/needs.js), when far more changes wait (`n`), and with each further secret or folder (`count`).
+ */
+export function backupItem(need) {
+  const count = Number.isInteger(need.count) ? need.count : null;
+  return { key: 'backup:' + keyId(need.id), ...(typeof need.code === 'string' && need.id !== 'token-refused' ? { word: need.code } : {}),
+    ...(count === null ? {} : need.id === 'stale-changes' ? { n: count } : { count }) };
 }

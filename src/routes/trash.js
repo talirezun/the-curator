@@ -5,8 +5,8 @@
  *   POST   /api/trash/:kind/:id/restore      put one entry back   body { as? }
  *   DELETE /api/trash/:kind/:id              delete one entry FOREVER   body { confirm }
  *
- * `:kind` is `domains`, `projects` or `scopes` (a scope is a handoff on
- * screen); `:id` is the entry's folder name in the trash, exactly as the
+ * `:kind` is `domains`, `projects`, `scopes` (a scope is a handoff on
+ * screen) or `conversations` (v4.26.0, one Ask conversation); `:id` is the entry's folder name in the trash, exactly as the
  * listing returned it. The store (src/brain/trash-items.js) matches the id
  * against the real listing before it builds any path, so a traversal id is a
  * 404, never a path.

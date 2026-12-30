@@ -1,4 +1,4 @@
-// views/projects/all/wire.js — ALL PROJECTS on screen (v4.24.0). The host (views/memory.js) mounts it, only in Pro:
+// views/projects/all/wire.js — ALL PROJECTS on screen (v4.26.0). The host (views/memory.js) mounts it, only in Pro:
 //
 //   const page = mountAllProjects({ token, open(domain, project, o) });   // o: { task } | { needs: true, task }
 //   page.look(force?)   the host's own poll, focus and CHANGED call this; between them the change marks do (shared/live-marks.js)
@@ -11,6 +11,7 @@ import { patchMain, setMain, isCurrentMount, openReader, reportAsyncMountFailure
 import { copyPress } from '../../../shared/copy.js';
 import { isHidden } from '../../../shared/while-visible.js';
 import { followLive } from '../../../shared/live-marks.js';
+import { TRIP_ONCE_MS, BREATH_MS, MOST as FLOW_MOST } from '../../../shared/live-flow.js';
 import { drawerContent } from '../../../shared/drawer.js';
 import { renderMarkdown } from '../../../shared/markdown.js';
 import { tasksModel, taskDrawerParts } from '../tasks.js';
@@ -23,17 +24,20 @@ export const SEEN_KEY = 'curator-all-projects-seen-v1';
 export const FRESH_MS = 55000;
 /** A step's journey is all.css's 0.8 s; the next one starts a little before it has ended, never more than MOST of them. */
 const STEP_MS = 480;
+const GLIDE_CHIP_MS = 1100;
 const MOST = 8;
+const EVENT_WINDOW_MS = 2 * 60 * 1000;
+const MAX_PLAYED = 200;
 
 export function readSeen(store) {
   try { const s = JSON.parse(store.getItem(SEEN_KEY) || 'null'); return s && Number.isFinite(s.at) && s.pos && typeof s.pos === 'object' ? s : null; } catch { return null; }
 }
 export function keepSeen(store, m) { try { store.setItem(SEEN_KEY, JSON.stringify(lookOf(m))); } catch { /* a full or closed store: the next opening does not glide */ } }
 
-/** The ring of an agent in use now: four breaths, live-steps' time and curve; then it stands still until the next reading. */
+/** One breath (1500 ms, same curve) on a line's ring when a new real sign arrives. */
 function breathe(el) {
   if (!el || typeof el.animate !== 'function' || reducedMotion() || isHidden()) return;
-  try { el.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 1500, iterations: 4, easing: 'cubic-bezier(0.45, 0, 0.15, 1)', pseudoElement: '::after' }); } catch { /* a still ring says it too */ }
+  try { el.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: BREATH_MS, iterations: 1, easing: 'cubic-bezier(0.45, 0, 0.15, 1)', pseudoElement: '::after' }); } catch { /* a still ring says it too */ }
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,19 +45,133 @@ const local = () => { try { return window.localStorage; } catch { return { getIt
 
 /** The last reading of this page load: coming back paints it at once, and the new reading (with its glide) follows. */
 let lastRead = null;
+/** Worker order/result events played in this app session, keyed by worker id + state + time. */
+const playedWorkerEvents = new Set();
+
+function recordPlayed(key) {
+  if (playedWorkerEvents.has(key)) return false;
+  if (playedWorkerEvents.size >= MAX_PLAYED) playedWorkerEvents.delete(playedWorkerEvents.values().next().value);
+  playedWorkerEvents.add(key);
+  return true;
+}
+
+/** Small task-number chip riding on `.ap-car` only while a task glides to a new stop. */
+function showMoveChip(el, taskId) {
+  if (!el || !taskId || reducedMotion() || isHidden()) return;
+  const car = el.querySelector('.ap-car');
+  if (!car) return;
+  const chip = document.createElement('span');
+  if (typeof chip.animate !== 'function') return;
+  chip.className = 'ap-mover';
+  chip.setAttribute('aria-hidden', 'true');
+  chip.textContent = taskId;
+  car.appendChild(chip);
+  const anim = chip.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: GLIDE_CHIP_MS });
+  anim.finished.catch(() => {}).finally(() => chip.remove());
+}
+
+/** Small task-number chip gliding once between Planned (stop 0) and Built (stop 1) on a worker order or result. */
+function flyWorkerChip(el, taskId, fromStop, toStop) {
+  if (!el || !taskId || reducedMotion() || isHidden()) return;
+  const line = el.querySelector('.ap-line');
+  const stops = line ? line.querySelectorAll('.ap-stop') : null;
+  if (!line || !stops || stops.length < 2) return;
+  const lr = line.getBoundingClientRect();
+  if (!(lr.width > 0)) return;
+  const a = stops[fromStop].getBoundingClientRect();
+  const b = stops[toStop].getBoundingClientRect();
+  const x0 = Math.round((a.left + a.right) / 2 - lr.left);
+  const x1 = Math.round((b.left + b.right) / 2 - lr.left);
+  const chip = document.createElement('span');
+  if (typeof chip.animate !== 'function') return;
+  chip.className = 'ap-mover-fly';
+  chip.setAttribute('aria-hidden', 'true');
+  chip.textContent = taskId;
+  line.appendChild(chip);
+  try {
+    const anim = chip.animate([
+      { transform: 'translate(' + x0 + 'px, -18px) translateX(-50%)', opacity: 0 },
+      { transform: 'translate(' + x0 + 'px, -18px) translateX(-50%)', opacity: 1, offset: 0.15 },
+      { transform: 'translate(' + x1 + 'px, -18px) translateX(-50%)', opacity: 1, offset: 0.85 },
+      { transform: 'translate(' + x1 + 'px, -18px) translateX(-50%)', opacity: 0 },
+    ], { duration: TRIP_ONCE_MS, easing: 'cubic-bezier(0.45, 0, 0.15, 1)', fill: 'both' });
+    const done = anim && anim.finished ? anim.finished.catch(() => {}) : Promise.resolve();
+    done.finally(() => chip.remove());
+  } catch { chip.remove(); }
+}
 
 export function mountAllProjects({ token, open }) {
   const seen = readSeen(local());       // what the person saw LAST time: it stays the measure for the whole visit
   const since = seen ? '?since=' + encodeURIComponent(new Date(seen.at).toISOString()) : '';
+  const openPlans = new Set();
+  const wasRunning = new Set();
+  const seenSigns = new Map();          // line.key → last signKey breathed in this mount
+  let prevPos = null;                   // line.key → pos from previous reading in this mount
+  let prevWorkers = null;               // line.key → { id, state, open } from previous reading in this mount
   let model = null; let error = ''; let first = true; let all = false; let readAt = 0; let reading = null; let stopped = false; let drawn = false; let asked = false; let play = 0;
   const alive = () => !stopped && isCurrentMount(token);
   const root = () => document.querySelector('#view-root .ap-page');
 
+  function syncOpenPlans(m) {
+    for (const p of m.plans) {
+      if (!p.over) wasRunning.add(p.key);
+      else if (wasRunning.has(p.key)) { openPlans.add(p.key); wasRunning.delete(p.key); }
+    }
+  }
+
   function paint() {
     if (!alive()) return;
-    const html = allProjectsHtml(model, { all, error });
+    const html = allProjectsHtml(model, { all, error, open: openPlans });
     if (drawn) patchMain(html, token); else { setMain(html, token); drawn = true; }
     bind();
+  }
+
+  function afterReading(m) {
+    const nextPos = new Map();
+    const nextWorkers = new Map();
+    const flights = [];
+    const movedNow = [];
+    for (const p of m.plans) {
+      for (const l of p.lines) {
+        nextPos.set(l.key, l.pos);
+        if (prevPos && prevPos.has(l.key) && prevPos.get(l.key) !== l.pos) movedNow.push(l);
+        if (l.live && l.signKey) {
+          if (seenSigns.get(l.key) !== l.signKey) {
+            seenSigns.set(l.key, l.signKey);
+            const el = document.getElementById(idOf(l.key));
+            if (el) breathe(el.querySelector('.ap-tok.is-live'));
+          }
+        } else {
+          seenSigns.delete(l.key);
+        }
+        if (l.worker) {
+          nextWorkers.set(l.key, { id: l.worker.id, state: l.worker.state, open: l.worker.open });
+          if (prevWorkers) {
+            const prev = prevWorkers.get(l.key);
+            const isOrder = l.worker.open && (!prev || prev.id !== l.worker.id);
+            const isResult = l.worker.state === 'finished' && (!prev || prev.id !== l.worker.id || prev.state !== 'finished');
+            if (isOrder || isResult) {
+              const evTime = isResult ? (l.worker.endedAt || l.worker.at) : (l.worker.started || l.worker.at);
+              const tMs = Date.parse(evTime || '');
+              if (Number.isFinite(tMs) && m.now - tMs <= EVENT_WINDOW_MS && tMs - m.now <= 60 * 1000) {
+                const evKey = l.worker.id + '|' + l.worker.state + '|' + evTime;
+                if (recordPlayed(evKey)) { const at = l.pos === 2 ? 2 : 1; flights.push({ key: l.key, id: l.id, from: isOrder ? 0 : at, to: isOrder ? at : 0 }); }
+              }
+            }
+          }
+        }
+      }
+    }
+    for (const l of movedNow) {
+      const el = document.getElementById(idOf(l.key));
+      if (el) showMoveChip(el, l.id);
+    }
+    for (const f of flights.slice(0, FLOW_MOST)) {
+      const el = document.getElementById(idOf(f.key));
+      if (el) flyWorkerChip(el, f.id, f.from, f.to);
+    }
+    prevPos = nextPos;
+    prevWorkers = nextWorkers;
   }
 
   async function read() {
@@ -61,10 +179,10 @@ export function mountAllProjects({ token, open }) {
     try { const r = await fetch('/api/all-projects' + since, { headers: { Accept: 'application/json' } }); d = await r.json(); if (!r.ok || !d || d.ok !== true) throw new Error((d && d.error) || ''); } catch (e) { d = null; error = (e && e.message) || 'The Curator did not answer.'; }
     readAt = Date.now();
     if (!alive()) return;
-    if (d) { model = pageModel(d, seen); lastRead = d; error = ''; }
+    if (d) { model = pageModel(d, seen); syncOpenPlans(model); lastRead = d; error = ''; }
     paint();
     if (d && !isHidden()) keepSeen(local(), model);
-    if (d) { const page = root(); if (page) page.querySelectorAll('.is-live').forEach(breathe); }
+    if (d) afterReading(model);
     if (d && first) { first = false; await glide(); }
     if (d) askGitHub().catch(() => {});
   }
@@ -93,7 +211,7 @@ export function mountAllProjects({ token, open }) {
     const page = root();
     if (!list.length || !page || reducedMotion() || isHidden()) return;
     const mine = ++play;
-    const steps = list.map((x) => ({ el: document.getElementById(idOf(x.key)), from: x.from })).filter((x) => x.el);
+    const steps = list.map((x) => ({ el: document.getElementById(idOf(x.key)), from: x.from, id: x.key.split('/').pop() })).filter((x) => x.el);
     const at = (el, n) => { for (let i = 0; i < 4; i++) el.classList.toggle('is-at-' + i, i === n); };
     const to = steps.map(({ el }) => Number((/\bis-at-(\d)/.exec(el.className) || [])[1]) || 0);
     steps.forEach(({ el, from }) => { el.classList.add('is-set'); at(el, from); });
@@ -103,7 +221,8 @@ export function mountAllProjects({ token, open }) {
     for (let i = 0; i < steps.length; i++) {
       // Stopped half way: everything stands where it belongs at once.
       if (mine !== play || !alive() || isHidden()) { steps.slice(i).forEach(({ el }, k) => at(el, to[i + k])); return; }
-      const { el } = steps[i];
+      const { el, id } = steps[i];
+      showMoveChip(el, id);
       at(el, to[i]); el.classList.remove('is-fresh'); void el.offsetWidth; el.classList.add('is-fresh');
       await wait(STEP_MS);
     }
@@ -143,7 +262,11 @@ export function mountAllProjects({ token, open }) {
     else if (act === 'orchestrate') choose(b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'again') look(true);
     else if (act === 'team') { const t = model && model.plans.find((x) => x.team); if (t) open(t.domain, t.project); }
-    else if (act === 'all') { all = !all; paint(); } else if (act === 'find') {
+    else if (act === 'all') { all = !all; paint(); }
+    else if (act === 'fold') {
+      const key = b.getAttribute('data-ap-plan');
+      if (key) { if (openPlans.has(key)) openPlans.delete(key); else openPlans.add(key); paint(); }
+    } else if (act === 'find') {
       const line = document.getElementById(idOf(b.getAttribute('data-ap-find')));
       const to = line && (line.querySelector('.is-need [data-ap-act], .is-need button') || line.querySelector('.kit-link'));
       const plan = !line && model.plans.find((x) => x.all.some((l) => l.key === b.getAttribute('data-ap-find')));
@@ -168,7 +291,7 @@ export function mountAllProjects({ token, open }) {
     page.addEventListener('focusin', (e) => light(e.target.matches(':focus-visible') ? lifeOf(e) : ''));
   }
 
-  if (lastRead) model = pageModel(lastRead, seen);
+  if (lastRead) { model = pageModel(lastRead, seen); syncOpenPlans(model); }
   paint();
   look(true);
   // An agent asked, saved or changed a task on this computer: read at once (shared/live-marks.js, as on Home and a project).

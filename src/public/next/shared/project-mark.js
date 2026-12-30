@@ -42,7 +42,7 @@
  *
  * Skills older than the app are NEVER a need (A9): this function never counts "Skills old".
  */
-import { isSnoozable, isSnoozed, harnessNeedKey, REASON_ID_OF_WORD } from './needs-snooze-rule.js';
+import { isSnoozable, isSnoozed, countsWhilePutAway, harnessNeedKey, REASON_ID_OF_WORD } from './needs-snooze-rule.js';
 import { fmtCount } from './format.js';
 import { rowName } from './agent-name.js';
 
@@ -240,9 +240,11 @@ export function projectMark(p, { snoozed = new Set(), now = Date.now(), hereName
   for (const row of rows) {
     if (isStaleIncoming(row, q.checkedAt, lastSyncAt)) continue;   // a later backup brought them in
     const cls = needClass(row);
+    if (cls === 'commit' && row && row.ask === true) continue;
     if (RETIRED_NEED_CLASSES.includes(cls)) continue;   // v4.19.0 (§10): no such row
     if (!countsHere(cls, q)) continue;   // A9 · v4.14.2 · the idle rule (THIS_COMPUTER_CLASSES)
-    if (isSnz(snoozeKeyOf(q, row), row)) { nSnoozed++; continue; }
+    // v4.26.0: a serious one that was put off stays in the number while it lasts.
+    if (isSnz(snoozeKeyOf(q, row), row)) { nSnoozed++; if (!countsWhilePutAway(snoozeKeyOf(q, row))) continue; }
     count++;
     if (raisesProject(cls)) page = { count: (page ? page.count : 0) + 1, needClass: page ? page.needClass : cls };
     const flow = FLOW_OF_CLASS[cls] || null;

@@ -37,6 +37,7 @@ import { noEntryState, HIDDEN_HERE_WORD } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 
 import { fixKey } from './page.js';
+import { keyId } from '../../shared/needs-snooze-rule.js';
 import { doorFix, harnessConnectTarget, stateFix } from './doors.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, fixListOf, guideStepReason,
@@ -53,6 +54,7 @@ import {
 export { effectiveFile };
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
+const str = (v) => (isStr(v) ? v : '');
 /** A why, as a sentence: capital first, a full stop last (an ⓘ reads as prose). */
 /** A step's why CODE, in a person's words (never the code on screen). */
 const WHY_CANT = Object.freeze({ 'no-folder': 'This project’s folder is not set on this computer, so its instruction file cannot be read here' });
@@ -138,16 +140,20 @@ export function saveSeconds(row, now = Date.now()) {
   return stamp(row.savedAt || row.arrivedAt || row.lastWriteAt || null) ?? secs(row.ageSeconds);
 }
 
-/** The newest (scope, machine) pair in a project read's scope list, or null. */
+/** The newest (scope, machine) pair in a project read's scope list, or null. A phone save that stands beside the work (`besideWork`, brain/working-state.js) only when there is nothing else. */
 export function newestScope(scopes, secondsOf = saveSeconds) {
-  let best = null; let bestAge = null;
-  for (const s of (Array.isArray(scopes) ? scopes : [])) {
-    if (!s) continue;
-    const age = secondsOf(s);
-    if (age === null) continue;
-    if (bestAge === null || age < bestAge) { best = s; bestAge = age; }
-  }
-  return best;
+  const pick = (list) => {
+    let best = null; let bestAge = null;
+    for (const s of list) {
+      if (!s) continue;
+      const age = secondsOf(s);
+      if (age === null) continue;
+      if (bestAge === null || age < bestAge) { best = s; bestAge = age; }
+    }
+    return best;
+  };
+  const all = Array.isArray(scopes) ? scopes : [];
+  return pick(all.filter((s) => s && s.besideWork !== true)) || pick(all);
 }
 
 // ── harnesses (the Agents tab, and the header's sentence) ─────────────────
@@ -548,6 +554,24 @@ export function continuePrompt(domain, project) {
  *   elsewhere:{machine, scope, age}|null, newer:{scope, machine, age}|null,
  *   unlisted:{count, machines, reason}|null, truncated, sanitised
  */
+/** What was cut, as a person says it: the store's notes name fields. Several notes, one sentence each, at most two. PURE. */
+const LOST_NOUNS = Object.freeze({ nextSteps: ['a next step', 'next steps'], decisions: ['a decision', 'decisions'], openQuestions: ['an open question', 'open questions'],
+  traps: ['a trap', 'traps'], observations: ['an observation', 'observations'], nowState: ['where it stands', 'where it stands'], now_state: ['where it stands', 'where it stands'], done: ['what was done', 'what was done'] });
+export function lostWords(notes) {
+  const out = [];
+  for (const n of Array.isArray(notes) ? notes : []) {
+    const f = /^([A-Za-z_]+)/.exec(String(n)); const noun = f && Object.hasOwn(LOST_NOUNS, f[1]) ? LOST_NOUNS[f[1]] : null;
+    const said = /^tasks: /.test(n) ? noteWords(n) : n;   // a task report: which, and why it was not kept
+    const words = said !== n ? said : !noun ? 'Part of it was cut or left out.' : /truncated/.test(n) ? 'The end of ' + noun[0] + ' was cut.' : noun[0] === noun[1] ? 'Part of ' + noun[1] + ' was left out.' : 'Some ' + noun[1] + ' were left out.';
+    if (!out.includes(words)) out.push(words);
+  }
+  return out.length ? out.slice(0, 2).join(' ') : 'Part of it was cut or left out.';
+}
+/** The words for the agent: what the store said, whole, and what to do. PURE. */
+export function askAgainWords(project, notes) {
+  return 'Your last handoff' + (str(project) ? ' for project ' + str(project) : '') + ' in The Curator lost some words when it was saved' + (notes && notes.length ? ' (' + notes.join('; ') + ')' : '')
+    + '. Please save it again now with save_working_state, complete: keep everything that is in it, and say the part that was cut in fewer words, so that it fits.';
+}
 export function nowNotices(f) {
   const o = f || {};
   const out = [];
@@ -564,29 +588,33 @@ export function nowNotices(f) {
   // normalisation note ("noted": nothing lost), never a shortened label.
   const loss = saveLoss(o.lastSaveKind, o.lastSaveNotes, o.lastSaveNote);
   if (loss.kind === 'lost') {
-    out.push({ tone: 'error', title: 'Part of the last handoff did not survive the save.',
-      line: 'Content was dropped or cut short before it was written. Ask the agent to save it again.'
-        + (loss.notes.length ? ' ' + loss.notes.join(' · ') : '') });
+    // v4.26.0 (owner, picture 9): whose, what in plain words, and one press that gets the words for that agent. It only copies.
+    const who = str(o.saveBy) || 'The agent';
+    out.push({ tone: 'error', title: (/s$/i.test(who) ? who + '’' : who + '’s') + ' last handoff lost some words.',
+      line: lostWords(loss.notes) + ' The button copies the words to ask for it; you paste them.',
+      actions: [{ label: 'Ask ' + (str(o.saveBy) || 'it') + ' to save it again', primary: true, attrs: { 'data-prj-act': 'ask-again', 'data-words': askAgainWords(o.project, loss.notes) } }],
+      ...(str(o.saveId) && str(o.saveAt) ? { ok: { matter: 'handoff-cut', id: o.saveId, says: o.saveAt } } : {}) });
   } else if (loss.kind === 'receipt') {
+    const extra = !loss.notes.length ? ''
+      : loss.notes.some(isRecheckNote) ? ' ' + clippedSentence(loss.notes) + ' ' + quoted(loss.notes)
+        : ' The summary or a label was also shortened (nothing in the handoff was lost). ' + quoted(loss.notes);
     out.push({ tone: 'info', title: 'The last handoff was saved in full.',
       line: (loss.receipts === 1 ? '1 entry' : loss.receipts + ' entries') + ' in its list of foundations read '
         + (loss.receipts === 1 ? 'was' : 'were') + ' not kept, so the next agent reads '
-        + (loss.receipts === 1 ? 'that foundation' : 'those foundations') + ' whole.'
-        + (loss.notes.length ? ' The summary or a label was also shortened (nothing in the handoff was lost). ' + loss.notes.join(' · ') : '') });
-  } else if (loss.kind === 'clipped') {
-    out.push({ tone: 'info', title: 'The last handoff’s summary or a label was shortened.',
-      line: 'Nothing in the handoff was lost. It clears on the next save that fits.'
-        + (loss.notes.length ? ' ' + loss.notes.join(' · ') : '') });
-  } else if (loss.kind === 'replaced') {
+        + (loss.receipts === 1 ? 'that foundation' : 'those foundations') + ' whole.' + extra });
+  } else if (loss.kind === 'replaced' || (loss.kind === 'clipped' && replacedNote(o.lastSaveNotes))) {
+    // A shortened label or command in the same save must not hide that a larger handoff was replaced.
     out.push({ tone: 'info', title: 'The last save replaced a larger handoff.',
       // True twice: nobody here knows whether the text before was kept (a save from before v4.24.1, or a keep that failed, has none).
-      line: 'Nothing the agent sent was lost. The longer one before it is in All handoffs, if its full text was kept.'
-        + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
+      line: (loss.kind === 'clipped' ? 'The handoff itself is whole.' : 'Nothing the agent sent was lost.')
+        + ' The longer one before it is in All handoffs, if its full text was kept.'
+        + ((loss.kind === 'clipped' ? ' ' + replacedNote(o.lastSaveNotes) : o.lastSaveNote ? ' ' + o.lastSaveNote : '')) });
   }
   for (const s of (Array.isArray(o.sharedHandoffs) ? o.sharedHandoffs : []).slice(0, 3)) {
     out.push({ tone: 'error', title: 'Two agents are writing the same handoff.',
       line: (s.who ? s.who + ' have both' : 'They have both') + ' saved into ' + s.scope
-        + ', and a save overwrites. Give each agent its own handoff; All handoffs keeps both trails.' });
+        + ', and a save overwrites. Give each agent its own handoff; All handoffs keeps both trails.',
+      ...(str(o.projectKey) ? { later: { key: 'clash:' + keyId(o.projectKey + ':' + s.scope), word: str(s.who) } } : {}) });
   }
   if (o.elsewhere) {
     const cloud = o.elsewhere.machine === PHONE_AND_WEB || isCloudMachine(o.elsewhere.machine);
@@ -603,7 +631,7 @@ export function nowNotices(f) {
       line: o.unlisted.reason || '' });
   }
   if (o.truncated) {
-    out.push({ tone: 'attention', title: 'This handoff is longer than the state budget.',
+    out.push({ tone: 'attention', said: true, title: 'This handoff is longer than the state budget.',
       line: 'The tail is not shown. The file is complete up to that budget; nothing below it was written.' });
   }
   if (o.sanitised) {
@@ -619,7 +647,59 @@ export function nowNotices(f) {
 // read): a loss there costs the next session a re-read, never content.
 const LABEL_NOTE_FIELDS = new Set(['headline', 'harness', 'model', 'scope']);
 const RECEIPT_NOTE_FIELDS = new Set(['foundationsRead']);
+// Mirrored from src/brain/working-state.js (frontend cannot import from src/brain).
+const OLD_RECHECK_NOTE_RE = /^observations: truncated the recheck of \d+ observation\(s\) to \d+ chars$/;
+const NO_ROOM_RE = /^recheck: omitted the command of \d+ observation\(s\), the handoff being over its size budget/;
+const NO_TEXT_RE = /^recheck: omitted the command of \d+ observation\(s\), it was not text/;
 const noteField = (n) => { const m = /^([A-Za-z][A-Za-z0-9]*):/.exec(n); return m ? m[1] : null; };
+const isRecheckNote = (n) => noteField(n) === 'recheck' || OLD_RECHECK_NOTE_RE.test(n);
+const replacedNote = (notes) => (Array.isArray(notes) ? notes : []).find((n) => REPLACED_NOTE_RE.test(n)) || '';
+const isNonContentLoss = (n) => { const f = noteField(n); return isRecheckNote(n) || (!!f && LABEL_NOTE_FIELDS.has(f)); };
+
+/** A note as a person reads it. The store's notes about task reports name the form an agent must send; the screen says what was lost. PURE. */
+export function noteWords(n) {
+  const s = String(n);
+  let m = /^tasks: dropped (\d+) entr(?:y|ies) (over)?/.exec(s);
+  if (m) {
+    const one = m[1] === '1', why = m[2] ? 'too many' : 'in a wrong form';
+    return (one ? 'A task report was ' : m[1] + ' task reports were ') + why + ' and ' + (one ? 'was' : 'were') + ' not kept.';
+  }
+  if ((m = /^tasks: (T-\d+) (commit|of) dropped/.exec(s))) return 'One detail of the report on ' + m[1] + ' was in a wrong form and was not kept.';
+  if ((m = /^tasks: (T-\d+) note truncated/.exec(s))) return 'What was written with ' + m[1] + ' was too long and was cut.';
+  return s;
+}
+const quoted = (notes) => notes.map(noteWords).join(' · ');
+
+/** Plain sentence (no raw note text) for a clipped save's loss notes. */
+function clippedSentence(losses) {
+  const noRoom = losses.filter((n) => noteField(n) === 'recheck' && NO_ROOM_RE.test(n));
+  const noText = losses.filter((n) => noteField(n) === 'recheck' && NO_TEXT_RE.test(n));
+  const newR = losses.filter((n) => noteField(n) === 'recheck' && !NO_ROOM_RE.test(n) && !NO_TEXT_RE.test(n));
+  const oldR = losses.filter((n) => OLD_RECHECK_NOTE_RE.test(n));
+  const hasLabel = losses.some((n) => !isRecheckNote(n));
+  const sum = (arr, re) => arr.reduce((a, n) => { const m = re.exec(n); return a + (m ? Number(m[1]) : 1); }, 0);
+  const parts = [];
+  if (newR.length) {
+    const n = sum(newR, /\bof (\d+) observation\(s\)/);
+    parts.push((n === 1 ? 'One check command was' : fmtCount(n) + ' check commands were') + ' too long and ' + (n === 1 ? 'was' : 'were') + ' left out.');
+  }
+  if (noRoom.length) {
+    const n = sum(noRoom, /\bof (\d+) observation\(s\)/);
+    parts.push((n === 1 ? 'One check command was' : fmtCount(n) + ' check commands were') + ' left out because the handoff was full.');
+  }
+  if (noText.length) {
+    const n = sum(noText, /\bof (\d+) observation\(s\)/);
+    parts.push((n === 1 ? 'One check command was' : fmtCount(n) + ' check commands were') + ' left out because the agent did not send ' + (n === 1 ? 'it' : 'them') + ' as text.');
+  }
+  if (oldR.length) {
+    const n = sum(oldR, /\brecheck of (\d+) observation\(s\)/);
+    parts.push((n === 1 ? 'A check command was' : fmtCount(n) + ' check commands were') + ' cut short in this save.');
+  }
+  if (hasLabel) parts.push('The summary or a label was shortened.');
+  if (!parts.length) return '';
+  parts.push(newR.length || noRoom.length || noText.length || oldR.length ? 'The handoff itself is whole.' : 'Nothing in the handoff was lost.');
+  return parts.join(' ');
+}
 
 /**
  * v4.16.1 — WHAT THE LAST SAVE LOST, from the store's verdict (`lastSaveKind`,
@@ -639,28 +719,32 @@ export function saveLoss(kind, notes, firstNote) {
   const losses = list.filter((n) => LOSS_NOTE_RE.test(n));
   if (kind !== 'trimmed') return { kind: kind || null, notes: kind === 'clipped' ? losses : [], receipts: 0 };
   if (!losses.length) return { kind: 'lost', notes: list, receipts: 0 };
-  const content = losses.filter((n) => { const f = noteField(n); return !(f && (LABEL_NOTE_FIELDS.has(f) || RECEIPT_NOTE_FIELDS.has(f))); });
+  const content = losses.filter((n) => !(isNonContentLoss(n) || RECEIPT_NOTE_FIELDS.has(noteField(n))));
   if (content.length) return { kind: 'lost', notes: content, receipts: 0 };
   const rec = losses.filter((n) => RECEIPT_NOTE_FIELDS.has(noteField(n)));
   if (!rec.length) return { kind: 'clipped', notes: losses, receipts: 0 };
   // "dropped N entry/entries" (a bad entry) or "N item(s) omitted over the
   // state size budget" (the budget trim): both count N.
   const receipts = rec.reduce((a, n) => { const m = /\bdropped (\d+)/.exec(n) || /\b(\d+) items?(?:\(s\))? omitted\b/i.exec(n); return a + (m ? Number(m[1]) : 1); }, 0);
-  // A clipped label (the headline) beside the receipt trim is still said:
-  // `notes` carries those label notes, never the receipt's own.
+  // A clipped label (the headline) or omitted recheck beside the receipt trim is still said.
   return { kind: 'receipt', notes: losses.filter((n) => !RECEIPT_NOTE_FIELDS.has(noteField(n))), receipts };
 }
 
 /**
- * v4.16.1 — the quiet Pro line for a save the store NORMALISED (`noted`: a
- * value filled in and disclosed, nothing lost). '' in Simple and for every
- * other verdict: a noted save is never a warning.
+ * Quiet line inside the opened handoff:
+ *   'clipped' — plain sentence (Simple and Pro alike), no raw note text
+ *   'noted'   — Pro only, first normalisation note (unchanged)
+ *   'trimmed' and all other verdicts — ''.
  */
 export function savedNotedLine(kind, notes, pro) {
-  if (!pro || kind !== 'noted') return '';
-  // v4.18.0 (P13): at most ONE quiet line — the first note, and how many more.
   const list = (Array.isArray(notes) ? notes : []).map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
   if (!list.length) return '';
+  if (kind === 'clipped') {
+    const losses = list.filter((n) => LOSS_NOTE_RE.test(n));
+    return clippedSentence(losses.length ? losses : list);
+  }
+  if (!pro || kind !== 'noted') return '';
+  // v4.18.0 (P13): at most ONE quiet line — the first note, and how many more.
   const one = journalNotes([list[0]]);
   return list.length > 1 ? one + ' (and ' + (list.length - 1) + ' more)' : one;
 }
@@ -722,20 +806,25 @@ const REPLACED_NOTE_RE = /\boverwrote\b/i;
 export function journalNotes(rejections, kind = null) {
   const notes = (Array.isArray(rejections) ? rejections : []).map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
   if (!notes.length) return '';
+  const clippedLabel = (ns) => (ns.some(isRecheckNote)
+    ? 'A check command or a label did not fit (the handoff itself is whole): '
+    : 'A summary or label was shortened (nothing in the handoff was lost): ');
   // v4.16.1b: given the store's verdict, the label follows saveLoss — the same
   // answer the banner and the badges give — so a save the banner calls "saved
   // in full" is never labelled "dropped or truncated" beside it.
   if (kind) {
     const loss = saveLoss(kind, notes);
     const byKind = loss.kind === 'receipt' ? 'The handoff was saved in full; entries of its list of foundations read were not kept: '
-      : loss.kind === 'clipped' ? 'A summary or label was shortened (nothing in the handoff was lost): '
+      : loss.kind === 'clipped' ? clippedLabel(notes)
         : null;
-    if (byKind) return byKind + notes.join(' · ');
+    if (byKind) return byKind + quoted(notes);
   }
-  const label = notes.some((n) => LOSS_NOTE_RE.test(n)) ? 'Some content was dropped or truncated: '
+  const losses = notes.filter((n) => LOSS_NOTE_RE.test(n));
+  const label = losses.length
+    ? (losses.every(isNonContentLoss) ? clippedLabel(losses) : 'Some content was dropped or truncated: ')
     : notes.some((n) => REPLACED_NOTE_RE.test(n)) ? 'This save replaced a larger handoff: '
       : 'How this save was normalised (the content itself was stored in full): ';
-  return label + notes.join(' · ');
+  return label + quoted(notes);
 }
 
 /**

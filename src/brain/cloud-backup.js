@@ -200,7 +200,7 @@ async function takeAll({ git, target, unsent, by, server, force, until, now, out
   const r = await (await import('./cloud-take.js')).takeSaves({ ask, unsent: { ...unsent, keep }, server, by, proven, force, until, now });
   out.took = r.took;
   // Another computer has the codes now: what waits there is its to say, as on Home. A refusal is no failure of this backup.
-  const isElsewhere = !r.ok && r.why === 'no-answer' && hasNoKeyHere((await import('./cloud-config.js')).readCloudSettings(), r.status);
+  const isElsewhere = !r.ok && r.why === 'no-answer' && hasNoKeyHere((await import('./cloud-config.js')).readCloudSettings(), r.status, r.body);
   if (r.ok) { out.more = r.more; out.held = r.held; } else if (!isElsewhere) out.stopped = r.why;   // what is here already is made all the same
   if (isElsewhere || (r.ok && !r.more && !r.held)) (await import('./cloud-config.js')).keepSavesCount(null);
 }

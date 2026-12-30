@@ -37,7 +37,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import {
   USER_MESSAGES, SURFACE_MESSAGES, CATALOGUE_CODES,
 } from '../src/public/next/shared/user-errors.js';
-import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage, renameClashMessage, mergeRefusedMessage, keepFailedMessage, MERGE_NOT_PUT_BACK, STOPPED_PART_WAY } from '../src/brain/sync.js';
+import { describeSyncError, REPLACE_TOKEN_MESSAGES, gitMissingMessage, renameClashMessage, mergeRefusedMessage, keepFailedMessage, MERGE_NOT_PUT_BACK, STOPPED_PART_WAY, START_NOTES_UNREADABLE } from '../src/brain/sync.js';
 import { BACKUP_RUNS } from '../src/brain/cloud-look.js';
 import { SHAREDBRAIN_TOKEN_MESSAGES } from '../src/brain/sharedbrain-token.js';
 import { deletionGuardMessage } from '../src/brain/sync-deletions.js';
@@ -125,6 +125,7 @@ const SETTLE_SENTENCES = {
     { label: 'When a stop left saves from Claude & ChatGPT half made', text: STOPPED_PART_WAY },
     { label: 'When another program makes such saves at this moment', text: BACKUP_RUNS.error },
   ],
+  'sync-start-unreadable': () => [{ label: '', text: START_NOTES_UNREADABLE }],
 };
 
 // GitHub's own refusal of a push names its cause; the text behind each is what git prints.
@@ -269,6 +270,9 @@ export const ENTRIES = {
   'sync-merge-refused': { section: 'sync',
     means: 'Backup cannot combine or copy a file. Nothing was sent.',
     todo: 'Rename, move or free space as it says, then Back up now. Not put back: ask for help.' },
+  'sync-start-unreadable': { section: 'sync',
+    means: 'The Curator cannot read its notes about a start that is half made, so it sends nothing. Nothing changed.',
+    todo: 'Make the folder .start in The Curator’s data folder readable again, then Back up now.' },
   'sync-failed': { section: 'sync',
     means: 'Backup stopped for an unrecognised reason. Part of the run may have finished.',
     todo: 'Try again in a minute. If it repeats, send the Technical detail line to support.' },

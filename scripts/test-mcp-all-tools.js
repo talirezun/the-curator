@@ -218,7 +218,9 @@ eq(notAnswered.length, 0,
 // owner's press in Setup turns that on), so its honest answer is the
 // structured refusal `orchestration-off`. test-save-spec.js drives its
 // success path on an orchestrated project.
-const EXPECTED_REFUSALS = new Set(['scan_semantic_duplicates', 'save_spec']);
+// v4.26.0 — `propose_start`: the self-test puts no list in front of the person, so it sends an empty one, which the
+// reader refuses. test-start-tools.js drives its success path.
+const EXPECTED_REFUSALS = new Set(['scan_semantic_duplicates', 'save_spec', 'propose_start']);
 const refusedNames = run.results.filter((r) => r.refused).map((r) => r.tool);
 const unexpected = refusedNames.filter((n) => !EXPECTED_REFUSALS.has(n));
 eq(unexpected.length, 0,
@@ -317,12 +319,12 @@ eq(sortedTools(viaRecs.map((r) => r.tool)),
 ok(viaRecs.every((r) => r.via === 'self-test'),
   'every line carries via: "self-test"');
 eq(JSON.stringify(Object.keys(viaRecs.find((r) => r.tool === 'list_domains') || {})),
-  JSON.stringify(usage.LINE_KEYS.filter((k) => k !== 'project')),
+  JSON.stringify(usage.LINE_KEYS.filter((k) => k !== 'project' && k !== 'small')),   // `small` stands only on a report of workers or plans (v4.26.0)
   'a via line carries EXACTLY ts,tool,domain,ok,refused,ms,sid,via — in that order (list_domains names no project)');
 // …and a tool that DOES resolve a project carries the ninth key, in place.
 const projectRec = viaRecs.find((r) => 'project' in r);
 ok(projectRec, 'at least one call in the plan resolved a project');
-eq(JSON.stringify(Object.keys(projectRec)), JSON.stringify(usage.LINE_KEYS),
+eq(JSON.stringify(Object.keys(projectRec)), JSON.stringify(usage.LINE_KEYS.filter((k) => k !== 'small')),
   '…and that line carries all nine keys, in LINE_KEYS order');
 ok(viaLines.every((l) => Buffer.byteLength(l, 'utf8') < usage.MAX_LINE_BYTES),
   `every line is under the ${usage.MAX_LINE_BYTES}-byte ceiling (max ${
@@ -547,10 +549,12 @@ const spyEnv = { NODE_OPTIONS: `--import ${new URL(`file://${SPY}`).href}` };
   ok(sd && sd.ok === true,
     `THE ARM THAT MATTERS: with a key present the cost estimate ANSWERS (${JSON.stringify(sd && sd.note)}) — so the no-network claim below is about the code, not about a missing key`);
   eq(armed.results.filter((r) => !r.ok && !r.refused).length, 0, 'and every tool answered');
-  eq(armed.results.filter((r) => r.refused && r.tool !== 'save_spec').length, 0,
-    'with a key configured NOTHING refuses (save_spec aside: orchestration-off is the tool, not the environment) — the refused set in §2 really was the environment');
+  eq(armed.results.filter((r) => r.refused && !['save_spec', 'propose_start'].includes(r.tool)).length, 0,
+    'with a key configured NOTHING refuses (save_spec and propose_start aside: what they are sent, not the environment) — the refused set in §2 really was the environment');
   const sp = armed.results.find((r) => r.tool === 'save_spec');
   ok(sp && sp.refused === true && /^orchestration-off/.test(sp.note || ''), 'save_spec answers with its structured refusal orchestration-off', sp);
+  const ps = armed.results.find((r) => r.tool === 'propose_start');
+  ok(ps && ps.refused === true && /^missing/.test(ps.note || ''), 'propose_start answers with its structured refusal: the empty list lacks a brain', ps);
   const attempts = existsSync(ATTEMPTS) ? readFileSync(ATTEMPTS, 'utf8').trim() : '';
   eq(attempts, '', attempts ? `NETWORK ATTEMPTED WITH A KEY PRESENT: ${attempts.split('\n').join(' | ')}` : 'ZERO network attempts with a fake-shaped key present');
 }

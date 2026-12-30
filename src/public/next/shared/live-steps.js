@@ -133,3 +133,10 @@ export function pace({ show, start = [], trips = [], wait = (ms) => new Promise(
     stop() { off = true; },
   };
 }
+
+/** The tones of a line: idle (dashed, nothing yet) · on · live (works now) · need · bad · done. */
+export const LINE_TONES = Object.freeze(['idle', 'on', 'live', 'need', 'bad', 'done']);
+/** The layer over a picture in which its lines and signs are drawn (live-flow.js). `attrs`: trusted. */
+export function flowLayer(attrs = '') {
+  return '<span class="kl-flow" data-morph-owned aria-hidden="true"' + attrs + '><svg class="kl-lines" focusable="false"></svg><span class="kl-signs"></span></span>';
+}

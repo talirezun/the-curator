@@ -103,13 +103,10 @@ import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
 import { setupDoor } from './projects/doors.js';
 import { DELETE_TEAM, projectRow as projectRowTitle } from '../shared/words.js';
 wireSetupDoors();
-// v4.19.0: a Team project left or stopped in Setup while the Delete form waits for it: the form reads again.
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener('curator:setup-changed', () => {
-    const f = state && state.lifecycle;
-    if (f && f.mode === 'delete' && Array.isArray(f.teams) && f.teams.length) readDeleteTeams(f.slug, myMountToken);
     // v4.21.1 (P13): Setup may just have brought the brain here (Start from GitHub's copy): the empty first screen reads again.
-    if (state && state.loaded && !state.loadError && state.domains.length === 0 && !f) loadDomainsList(myMountToken).catch(reportAsyncActionFailure);
+    if (state && state.loaded && !state.loadError && state.domains.length === 0 && !state.lifecycle) loadDomainsList(myMountToken).catch(reportAsyncActionFailure);
   });
 }
 import { setupLeftNow, onSetupOverview } from './setup/wire.js';
@@ -290,6 +287,7 @@ import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows, row as kitRow } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
+import { openDeleteCard, closeDeleteCardIfOpen, inTheTrash, brainCard, askServer } from '../shared/delete-card.js';
 import { whileVisible } from '../shared/while-visible.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
@@ -593,14 +591,9 @@ const state = {
   semanticScan: null,
 
   // Domain create/rename/delete form state (one at a time).
-  //   { mode: 'create'|'rename'|'delete', slug?, displayName, description,
+  //   { mode: 'create'|'rename', slug?, displayName, description,
   //     template, busy, error, refusal }
   lifecycle: null,
-  // v3.73.0: the outcome of a domain delete — where it went and how to
-  // restore it — shown where the confirm card stood, at the top of the
-  // column. Cleared by the next lifecycle form or a domain switch.
-  lifecycleOutcome: null,
-
   // Wiki page browser for the active domain. Stamped with its slug for the
   // same reason semanticScan is — see activeBrowse().
   //   { slug, loading, error, entries, truncated, total, filter, folder }
@@ -2793,7 +2786,6 @@ function revealMessage(selector) {
 
 function openLifecycle(mode, domain) {
   state.banner = null;
-  state.lifecycleOutcome = null;
   state.confirm = null;
   if (mode === 'create') {
     state.lifecycle = { mode: 'create', slug: null, displayName: '', description: '', template: 'generic', busy: false, error: null, refusal: null };
@@ -2807,87 +2799,60 @@ function openLifecycle(mode, domain) {
       busy: false,
       error: null,
       refusal: null,
-      // THE DELETE CONFIRM'S PAGE COUNT IS READ WHEN IT OPENS (v3.72.1, F1).
-      // It used to quote the list's row, which could be as old as the page
-      // mount — an ingest or a merge later, "all 4 pages" over a domain of
-      // 7, the v3.2.0 class. `undefined` = still counting (no number shown),
-      // `null` = could not be read (no number shown), a number = fresh.
-      pages: undefined,
-      // v3.73.0: the TYPED confirmation. The Delete button stays disabled
-      // until this equals the slug exactly, and it is SENT — the route
-      // refuses a DELETE whose body does not carry it (400 confirm_required).
-      confirmText: '',
-      // v3.73.0: the rest of what a delete takes — projects, conversations,
-      // raw sources — plus where it goes and whether Sync propagates it,
-      // read from GET …/delete-preview when the form opens. Same three
-      // states as `pages`: undefined = still reading, null = unreadable
-      // (no figure quoted), an object = fresh.
-      preview: undefined,
-      // v4.19.0: the live Team projects in it ({ project, role }), from the same
-      // preview. `undefined` = still reading (Delete waits); a list = each is left
-      // or stopped first; `null` = could not be checked: the card warns, and the
-      // person ticks that they read it (`teamsOk`). The route enforces all three.
-      teams: undefined, teamsOk: false,
     };
   }
   render(myMountToken);
   // New domain's form takes focus in its Name field, as Rename's does
   // (v4.4.0 re-audit, item 3: the sidebar's New domain left it on <body>).
   if (mode === 'create') focusId('dm-lc-name', { scroll: true });
-  if (mode === 'delete') {
-    const token = myMountToken;
-    const slug = domain.slug;
-    const stillOpen = () => {
-      const f = state.lifecycle;
-      return isCurrentMount(token) && f && f.mode === 'delete' && f.slug === slug ? f : null;
-    };
-    refreshDomainFigures(slug, token).then((fresh) => {
-      const f = stillOpen();
-      if (!f) return;
-      f.pages = fresh && typeof fresh.pageCount === 'number' ? fresh.pageCount : null;
-      render(token);
-    }).catch(reportAsyncActionFailure);
-    loadDeletePreview(slug).then((preview) => {
-      const f = stillOpen();
-      if (!f) return;
-      f.preview = preview && typeof preview === 'object' && preview.slug === slug ? preview : null;
-      f.teams = teamsOfPreview(f.preview);
-      render(token);
-    }).catch(reportAsyncActionFailure);
-  }
 }
 
-/** A preview's Team projects: a list, or null when they could not be checked (no preview is no check). */
-function teamsOfPreview(p) {
-  return !p || p.teams === null ? null : Array.isArray(p.teams) ? p.teams : [];
+/** A Team project in it is left or stopped FIRST (v4.19.0, memory.js `team-live`): the others would only see this person go silent. */
+function deleteTeamsHtml(slug, teams) {
+  return '<ul class="dm-lc-teams">' + teams.map((t) => {
+    const owner = t.role === 'owner';
+    return '<li><span><strong>' + escapeHtml(projectRowTitle(t.project)) + '</strong><span>' + escapeHtml(owner ? DELETE_TEAM.stop : DELETE_TEAM.leave) + '</span></span>' +
+      setupDoor({ section: 'agents-brain', item: 'project:' + slug + '/' + t.project, flow: 'team-leave', step: 1, args: { domain: slug, project: t.project } },
+        { id: 'dm-lc-team-' + t.project, label: owner ? DELETE_TEAM.stopDoor : DELETE_TEAM.leaveDoor }) + '</li>';
+  }).join('') + '</ul>';
 }
-/** A step in Setup is done while the Delete form waits for it: the form reads again. */
-function readDeleteTeams(slug, token) {
-  return loadDeletePreview(slug).then((preview) => {
-    const f = state.lifecycle;
-    if (!isCurrentMount(token) || !f || f.mode !== 'delete' || f.slug !== slug || f.busy) return;
-    f.teams = teamsOfPreview(preview && preview.slug === slug ? preview : null);
-    render(token);
-  }).catch(reportAsyncActionFailure);
+const deleteTeamsUnread = () => ({ warn: DELETE_TEAM.unread, ack: DELETE_TEAM.unreadOk });
+
+/** DELETE A DOMAIN: the one card (shared/delete-card.js, v4.26.0), then the one line with Undo. */
+function openDeleteDomain(domain) {
+  const slug = domain.slug;
+  const url = '/api/domains/' + encodeURIComponent(slug);
+  openDeleteCard({
+    title: 'Delete ' + (domain.displayName || slug) + '?',
+    read: () => askServer(url + '/delete-preview'),
+    model: (p) => brainCard(p, { readonly: state.readonlySet.has(slug) }),
+    state: (p) => (p.teams === null ? deleteTeamsUnread() : Array.isArray(p.teams) && p.teams.length ? { refusalHtml: deleteTeamsHtml(slug, p.teams) } : null),
+    remove: async (p, { agreed }) => {
+      const release = beginDomainWrite(slug, 'delete-domain');
+      try { return await askServer(url, 'DELETE', { confirm: slug, basis: p.basis, ...(agreed ? { teamsUnchecked: true } : {}) }); } finally { release(); }
+    },
+    refused: (err) => {
+      const b = err.body || {};
+      return b.reason === 'team-live' && Array.isArray(b.projects) ? { refusalHtml: deleteTeamsHtml(slug, b.projects) } : b.reason === 'team-unchecked' ? deleteTeamsUnread() : null;
+    },
+    focusAfter: () => focusOffBody(['#dm-more']),
+    done: (r, p) => {
+      inTheTrash({ name: p.displayName || slug, trash: r.trash, onRestored: () => domainsChanged(slug),
+        note: r.tickNotMoved ? 'Its tick for Claude & ChatGPT could not be taken away. Before you make a new domain with this name, look there.' : '' });
+      if (!isCurrentMount(myMountToken)) return;
+      applyDeleteResult(slug);
+      state.lifecycle = null; state.banner = null;
+      domainsChanged().catch(reportAsyncActionFailure);
+    },
+  });
 }
 
-/** GET …/delete-preview, or null when it cannot be read: fewer figures are quoted,
- *  and (v4.19.0) the card warns that the Team projects could not be checked. */
-async function loadDeletePreview(slug) {
-  try {
-    return await fetchJSON('/api/domains/' + encodeURIComponent(slug) + '/delete-preview');
-  } catch {
-    return null;
-  }
-}
-
-/** The ONE predicate for "the typed confirmation matches" — used by the card's
- *  render, by the input handler that flips the button live, and by
- *  runDeleteDomain, so the three cannot disagree. Exact: no trim, no case. */
-function deleteConfirmMatches(f) {
-  // v4.19.0: never before the Team projects are read, and never over a live one.
-  if (!f || f.teams === undefined || (Array.isArray(f.teams) && f.teams.length) || (f.teams === null && f.teamsOk !== true)) return false;
-  return typeof f.confirmText === 'string' && f.confirmText === f.slug;
+/** A domain went, or came back (`show`: that one is opened): the list is read again. */
+async function domainsChanged(show) {
+  const token = myMountToken;
+  if (!state || !isCurrentMount(token)) return;
+  if (show) state.activeSlug = show;
+  await reloadAfterLifecycleChange(token);
 }
 
 function closeLifecycle() {
@@ -2978,75 +2943,6 @@ async function runRenameDomain() {
   if (!isCurrentMount(token)) return;
   if (succeeded) await reloadAfterLifecycleChange(token); // outside the try — see runCreateDomain
   else { render(token); revealMessage('.dm-lc-refusal, .dm-lc-error'); }
-}
-
-async function runDeleteDomain() {
-  const token = myMountToken;
-  const form = state.lifecycle;
-  if (!form || form.mode !== 'delete' || form.busy) return;
-  if (!deleteConfirmMatches(form)) return;
-  const target = form.slug;
-  form.busy = true; form.error = null; form.refusal = null;
-  render(token);
-  let succeeded = false;
-  const releaseGate = beginDomainWrite(target, 'delete-domain');
-  try {
-    // THE TYPED CONFIRMATION IS SENT, not merely checked here (v3.73.0). The
-    // route refuses unless it matches, so a client that skipped the box
-    // still cannot delete anything.
-    const result = await fetchJSON('/api/domains/' + encodeURIComponent(target), {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: form.confirmText, ...(form.teams === null && form.teamsOk === true ? { teamsUnchecked: true } : {}) }),
-    });
-    if (!isCurrentMount(token)) return;
-    applyDeleteResult(target);
-    state.lifecycle = null;
-    // v3.73.0: its OWN slot, at the top of the column where the confirm
-    // card stood — not state.banner, which renders inside the next domain's
-    // Health section (measured: 3,800px below the fold on a 425px pane), so
-    // the one message saying where the domain went was never on screen.
-    state.banner = null;
-    state.lifecycleOutcome = { tone: 'success', text: deleteDomainOutcome(form, result) };
-    succeeded = true;
-  } catch (err) {
-    if (!isCurrentMount(token)) return;
-    const c = classifyDomainError(err);
-    if (state.lifecycle) {
-      state.lifecycle.error = c.error; state.lifecycle.refusal = c.refusal;
-      // v4.19.0: the server found a Team project (or could not look) after this card was drawn: the card becomes that one.
-      if (err.body && err.body.reason === 'team-live' && Array.isArray(err.body.projects)) state.lifecycle.teams = err.body.projects;
-      if (err.body && err.body.reason === 'team-unchecked') { state.lifecycle.teams = null; state.lifecycle.teamsOk = false; }
-    }
-  } finally {
-    releaseGate(); // unconditional
-    if (state.lifecycle) state.lifecycle.busy = false;
-  }
-  if (!isCurrentMount(token)) return;
-  if (succeeded) await reloadAfterLifecycleChange(token); // outside the try — see runCreateDomain
-  else { render(token); revealMessage('.dm-lc-refusal, .dm-lc-error'); }
-}
-
-/**
- * The success banner after a domain delete (v3.73.0): what happened, WHERE it
- * went, how to bring it back, and — when Sync is configured — that the
- * deletion still reaches GitHub. An outcome, so it is never behind a chevron.
- */
-function deleteDomainOutcome(form, result) {
-  const name = form.displayName || form.slug;
-  const where = result && typeof result.trashPath === 'string' && result.trashPath ? result.trashPath : null;
-  return 'Deleted “' + name + '”.' +
-    (where
-      ? ' It was moved to The Curator’s trash, at ' + where + '. To restore it, open Settings › Trash and press Restore — or move that folder back into ' +
-        'your knowledge folder and rename it ' + form.slug + '.'
-      : '') +
-    (result && result.syncWarning
-      ? ' The deletion propagates to GitHub on your next backup, and from there to your other computers — ' +
-        'the trash copy exists only on this one.'
-      : '') +
-    (result && result.tickNotMoved
-      ? ' Its tick for Claude & ChatGPT could not be taken away: before you make a new domain with this name, look there whether the name is still ticked.'
-      : '');
 }
 
 // ── THE PAGE'S FIGURES FOLLOW EVERY WRITE MADE ON IT (v3.72.1, F1) ─────────
@@ -3236,10 +3132,8 @@ function onWriteGateEdge(token) {
 // is now active. Never assumes the local list is already correct.
 async function reloadAfterLifecycleChange(token) {
   const keepBanner = state.banner;
-  const keepOutcome = state.lifecycleOutcome;
   await loadDomainsList(token);
   if (!isCurrentMount(token)) return;
-  state.lifecycleOutcome = keepOutcome;
   // loadDomainsList -> loadHealth renders several times; re-assert the
   // outcome banner afterwards so the result of a destructive action is not
   // scrolled off or repainted away before the user reads it.
@@ -4006,7 +3900,6 @@ function selectDomain(slug) {
   state.banner = null;
   // `typeof` guarded: suites lift this function into sandboxes without it.
   if (typeof resetHealthPressRule === 'function') resetHealthPressRule();
-  state.lifecycleOutcome = null;
   state.expandedGroups = new Set();
   // A create/rename/delete form opened for the PREVIOUS domain must not
   // survive a domain switch. Rename and delete both carry a target slug, so
@@ -4821,7 +4714,7 @@ function openDomainTab(id) {
 
 function onDomainMenu(value, domain) {
   if (value === 'rename') { openLifecycle('rename', domain); focusId('dm-lc-name'); return; }
-  if (value === 'delete') { openLifecycle('delete', domain); return; }
+  if (value === 'delete') { openDeleteDomain(domain); return; }
   if (value === 'projects') { openDomainDetail('projects'); return; }
   if (value === 'shared') { goToTeamBrain(sharedBrainOfDomain(domain)); return; }
   // v4.17.0 (owner A8: one flow, two doors): New project opens Setup's New
@@ -5041,7 +4934,6 @@ function renderMain(token) {
       // drop state.banner — so the one outcome that names where the deleted
       // domain went, and how to restore it, was never shown.
       (state.banner ? renderBanner() : '') +
-      (state.lifecycleOutcome ? renderBanner(state.lifecycleOutcome) : '') +
       emptyCard({
         title: 'No domains here yet',
         // Two readers see this screen and nothing here can tell them apart: a new
@@ -5077,7 +4969,6 @@ function renderMain(token) {
     // UNFOLDED, ALWAYS: a data-loss notice about this domain.
     (readonly ? notice({ tone: 'attention', title: 'Edits here are not kept', line: MIRROR_WARNING }) : '') +
     renderLifecycleCard() +
-    (state.lifecycleOutcome ? renderBanner(state.lifecycleOutcome) : '') +
     // The page's own outcomes (Health's included) sit above the tabs, so no
     // tab can hide one.
     (state.banner ? renderBanner() : '') +
@@ -5642,86 +5533,6 @@ function renderLifecycleCard() {
       : '') +
     (f.error ? '<div class="dm-lc-error">' + icon('alertCircle', 14) + '<span>' + escapeHtml(f.error) + errorDetailHtml(f.error) + '</span></div>' : '');
 
-  if (f.mode === 'delete') {
-    // pageCount is the RECURSIVE total (files.js's stated invariant:
-    // entities + concepts + summaries + other). v3.2.0 recorded that
-    // narrowing it made the shipping delete dialog promise 4 pages and then
-    // delete 7 — so the number quoted here is deliberately that one, and
-    // (v3.72.1, F1) it is the one read when this form OPENED, never the list
-    // row, which can predate a write made on this page. Until that read
-    // lands — or if it fails — no number is quoted at all.
-    //
-    // v3.73.0: the card now says EVERYTHING the delete takes, from the
-    // preview read at open (projects with working state, conversations, raw
-    // sources — raw/ singled out because GitHub Sync never carries it, which
-    // is what the 2026-09-25 incident actually lost), says it is RECOVERABLE
-    // and from where, and takes a TYPED confirmation. The button is disabled
-    // until the input equals the slug exactly (deleteConfirmMatches), and the
-    // route re-checks it. The slug and not the display name is typed because
-    // it is the folder that goes, and it is printed right beside the input.
-    const pages = typeof f.pages === 'number' ? f.pages : null;
-    const pv = f.preview && typeof f.preview === 'object' ? f.preview : null;
-    const readonly = state.readonlySet.has(f.slug);
-    const num = (k) => (pv && typeof pv[k] === 'number' ? pv[k] : null);
-    const rest = [];
-    const projects = num('projects');
-    if (projects) rest.push('the project context of ' + pluralize(projects, 'project') + ' (briefs, Handoffs and Save history)');
-    const convs = num('conversationCount');
-    if (convs) rest.push(pluralize(convs, 'saved conversation'));
-    const raw = num('rawSources');
-    if (raw) rest.push(pluralize(raw, 'original file'));
-    const joined = rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest[rest.length - 1] : (rest[0] || '');
-    const tail = pv
-      ? (joined ? ', together with ' + joined : '')
-      : ', together with its projects’ context, its saved conversations and its original files';
-    const trashDir = pv && typeof pv.trashDir === 'string' && pv.trashDir ? pv.trashDir : null;
-    const matches = deleteConfirmMatches(f);
-    // v4.19.0: a live Team project is left or stopped FIRST (the server's rule for one project, memory.js
-    // `team-live`): deleted as it is, the others would see this person go silent with their tasks still on them.
-    if (Array.isArray(f.teams) && f.teams.length) {
-      return '<div class="dm-lc-card dm-lc-danger" data-dm-team="1">' +
-        '<div class="dm-lc-title">Delete the domain “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
-        '<ul class="dm-lc-teams">' + f.teams.map((t) => {
-          const owner = t.role === 'owner';
-          return '<li><span><strong>' + escapeHtml(projectRowTitle(t.project)) + '</strong><span>' + escapeHtml(owner ? DELETE_TEAM.stop : DELETE_TEAM.leave) + '</span></span>' +
-            setupDoor({ section: 'agents-brain', item: 'project:' + f.slug + '/' + t.project, flow: 'team-leave', step: 1, args: { domain: f.slug, project: t.project } },
-              { id: 'dm-lc-team-' + t.project, label: owner ? DELETE_TEAM.stopDoor : DELETE_TEAM.leaveDoor }) + '</li>';
-        }).join('') + '</ul>' + messages +
-        '<div class="dm-lc-actions">' + kitButton({ kind: 'quiet', label: 'Cancel', id: 'dm-lc-cancel' }) + '</div></div>';
-    }
-    return (
-      '<div class="dm-lc-card dm-lc-danger">' +
-        '<div class="dm-lc-title">Delete the domain “' + escapeHtml(f.displayName || f.slug) + '”?</div>' +
-        '<div class="dm-lc-body">This removes <span class="mono">domains/' + escapeHtml(f.slug) + '/</span>' +
-          (pages === null ? ' and every page in it' : ' and all ' + pluralize(pages, 'page') + ' in it') +
-          escapeHtml(tail) + '.' +
-          (raw ? ' Original files are never sent to Backup, so the trash holds their only copy.' : '') +
-        '</div>' +
-        '<div class="dm-lc-body">It is moved to The Curator’s trash' +
-          (trashDir ? ', <span class="mono">' + escapeHtml(trashDir) + '/domains/</span>' : '') +
-          ', not erased — you can restore it from Settings › Trash. ' +
-          'Nothing empties the trash automatically.' +
-          (pv && pv.syncConfigured
-            ? ' Backup is on: your next backup removes it from GitHub and from your other computers.'
-            : '') +
-          (readonly ? ' This is a read-only copy of a Shared Brain — deleting it removes only your copy, and a future Get updates recreates it.' : '') +
-        '</div>' +
-        (f.teams === null ? '<div class="dm-lc-body" data-dm-team="unread">' + escapeHtml(DELETE_TEAM.unread) + '</div>' +
-          '<label class="dm-lc-ack"><input type="checkbox" class="cur-check" id="dm-lc-teams-ok"' + (f.teamsOk ? ' checked' : '') + (busy ? ' disabled' : '') + '> ' + escapeHtml(DELETE_TEAM.unreadOk) + '</label>' : '') +
-        '<label class="dm-lc-label" for="dm-lc-confirm">Type <span class="mono">' + escapeHtml(f.slug) +
-          '</span> to confirm</label>' +
-        '<input class="dm-lc-input mono" id="dm-lc-confirm" type="text" autocomplete="off" spellcheck="false" value="' +
-          escapeHtml(f.confirmText || '') + '"' + (busy ? ' disabled' : '') + ' />' +
-        messages +
-        '<div class="dm-lc-actions">' +
-          '<button class="btn btn-danger-solid" id="dm-lc-submit"' + (busy || !matches ? ' disabled' : '') + '>' +
-            (busy ? 'Deleting…' : 'Delete domain') + '</button>' +
-          '<button class="btn btn-ghost" id="dm-lc-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +
-        '</div>' +
-      '</div>'
-    );
-  }
-
   if (f.mode === 'rename') {
     // A mirror's slug IS its contract: pullCollective writes to
     // shared-<slug>, and both validateConnection and pushDomain refuse a
@@ -5836,40 +5647,19 @@ function bindLifecycleListeners() {
   nameEl?.addEventListener('input', () => { f.displayName = nameEl.value; });
   const descEl = document.getElementById('dm-lc-desc');
   descEl?.addEventListener('input', () => { f.description = descEl.value; });
-  // v3.73.0: the Delete confirmation. Same pattern as the project delete's
-  // (bindProjectLifecycleListeners): write into state, flip ONLY the button's
-  // disabled state on the live node, never repaint — a repaint would rebuild
-  // the input and lose the caret.
-  const confirmEl = document.getElementById('dm-lc-confirm');
-  confirmEl?.addEventListener('input', () => {
-    f.confirmText = confirmEl.value;
-    const gated = document.getElementById('dm-lc-submit');
-    if (gated) gated.disabled = !!f.busy || !deleteConfirmMatches(f);
-  });
-
-  const teamsOkEl = document.getElementById('dm-lc-teams-ok');
-  teamsOkEl?.addEventListener('change', () => {
-    f.teamsOk = teamsOkEl.checked === true;
-    const gated = document.getElementById('dm-lc-submit');
-    if (gated) gated.disabled = !!f.busy || !deleteConfirmMatches(f);
-  });
-
   document.querySelectorAll('.dm-lc-template[data-template]').forEach((btn) => {
     btn.addEventListener('click', () => { f.template = btn.dataset.template; render(myMountToken); });
   });
 
   const submit = document.getElementById('dm-lc-submit');
   submit?.addEventListener('click', () => {
-    const run = f.mode === 'create' ? runCreateDomain : (f.mode === 'rename' ? runRenameDomain : runDeleteDomain);
+    const run = f.mode === 'create' ? runCreateDomain : runRenameDomain;
     Promise.resolve().then(() => run()).catch(reportAsyncActionFailure);
   });
-  // Enter submits the two text forms. Delete deliberately has no keyboard
-  // shortcut — it is the one action with no undo.
-  if (f.mode !== 'delete') {
-    nameEl?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); submit?.click(); }
-    });
-  }
+  // Enter submits the two text forms.
+  nameEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submit?.click(); }
+  });
 }
 
 
@@ -10446,6 +10236,7 @@ registerView('domains', {
       writesInFlight.clear();
       unsubscribeAges();
       // ── THE TWO HOSTED PANELS COME DOWN WITH THE PAGE (v3.64.0) ──────
+      closeDeleteCardIfOpen();
       // Both unmounts are idempotent and both run the panel's FULL
       // teardown, in its own order. For Shared Brain it is load-bearing
       // rather than tidy: its teardown closes the wizard, which is what
@@ -10476,7 +10267,6 @@ registerView('domains', {
       // be sitting there — armed — the next time the user opens Domains,
       // above whatever domain happens to be selected then.
       state.lifecycle = null;
-      state.lifecycleOutcome = null;   // v3.73.0 — a finished outcome is stale news on re-entry
       state.busyKey = null;
       // A Files list still being read belongs to this mount: its answer is
       // dropped (loadFiles' stale check), so the entry goes too, or the next

@@ -59,7 +59,7 @@ import { planTomlAppend, planTomlCut } from './toml-append.js';
 import { planVendor, planVendorRemove, readVendorEntry, vendorFor, commandLine } from './vendor-cli.js';
 import { planSkillCopy, planSkillRemove, SKILL_NAMES } from './skills-copy.js';
 import { planOpenCode, planOpenCodeRemove } from './opencode-write.js';
-import { planMarker, planSection, vetRepo } from './section-write.js';
+import { planMarker, planLead, planSection, vetRepo } from './section-write.js';
 import { EXCLUDE_NAMES, planExclude } from './exclude-write.js';
 import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, REMOVE_NOTE, itemWords, osWord, reasonWords, removeWords, restartFor as restartWords } from './words.js';
 
@@ -144,6 +144,8 @@ export function labelOf(harness) {
  *   capability              {harnessId: {chosen, version, why}} — bin-capability.js's choice (v4.17.0)
  *   instructionFiles        ['AGENTS.md', 'CLAUDE.md'] — the files the person chose after the scan
  *                           (v4.17.0, instructions-scan.js); replaces the per-harness primary file
+ *   leadTo                  v4.26.0, a start only (never from a request): the files of `instructionFiles` only lead to
+ *                           this one (`@AGENTS.md`), they get no section of their own
  *   keepLocal               with instructionFiles: add the created, untracked names (+ .curator-project)
  *                           to the repository's .git/info/exclude (exclude-write.js)
  *   exclude                 the route's async git answer for keepLocal: {ok, file, prefix, tracked{name:bool}} | {ok:false, reason}
@@ -333,7 +335,9 @@ export function planSetup(input) {
             };
             if (markerWrong) { push({ ...common, action: 'refuse', reason: 'marker_wrong_project', basis: null }); continue; }
             // The file must sit directly in the chosen folder (no link on the way).
-            const s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, repo: repo.real || repo.repo });
+            const lead = input.leadTo && input.leadTo !== f.name && INSTRUCTION_FILES.includes(input.leadTo) ? input.leadTo : null;
+            const s = lead ? planLead({ file, to: lead, domain, project, domainNeeded: input.domainNeeded === true, io, platform, repo: repo.real || repo.repo })
+              : planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, repo: repo.real || repo.repo });
             // B2: a link to another instruction file gets the section through
             // that file, so that file is planned too (the link is never touched).
             if (s.reason === 'via_link' && !files.has(s.linkTo)) files.set(s.linkTo, { name: s.linkTo, harnesses: f.harnesses.slice(), cap: f.cap });

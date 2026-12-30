@@ -14,6 +14,7 @@
  *   §3 every state that stops, and what is left then (the v4.21.1 audit's repros)
  *   §4 each guard taken out of the text: the harm, in git
  *   §5 the words: several projects; what still waits
+ *   §6 v4.26.0: the other request, for a folder GitHub is newer than: it brings the text in, or stops with nothing lost
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -355,6 +356,93 @@ try {
     ok(one.length < 2500, 'it stays short enough to follow (' + one.length + ' characters)');
     ok(!/git (pull|stash|rebase|clean|checkout)\b|--force|--hard|--no-verify/.test(both), 'no command that can lose something');
     ok(L.commitWaits([{ title: 'conduit', files: ['AGENTS.md', 'CLAUDE.md'], push: ['AGENTS.md'] }, { title: 'mv', files: ['CLAUDE.md'], push: [] }]) === 'conduit: CLAUDE.md is not sent yet; AGENTS.md is saved in git, not sent yet · mv: CLAUDE.md is not sent yet', 'what still waits, by project and file');
+  }
+
+  section('§6 v4.26.0: GitHub is newer: the request brings its text in, or stops with nothing lost');
+  {
+    const FAR = OLD.replace('old section', 'newer section, from GitHub');
+    /** Does what the text says and nothing else (see `follow`). → { got, aside } */
+    const bring = (prompt, dir, files) => {
+      const steps = new Map([...prompt.matchAll(/^(\d)\. ([^]*?)(?=^\d\. |(?![^]))/gm)].map((m) => [Number(m[1]), m[2]]));
+      const cmd = (n, re) => {
+        const c = [...(steps.get(n) || '').matchAll(/`(git [^`]+)`/g)].map((m) => m[1]).find((x) => re.test(x));
+        if (!c) throw new Error('step ' + n + ' no longer has ' + re);
+        const r = run(dir, [...c.slice(4).matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]).flatMap((x) => (x === '<files>' ? files : [x])));
+        return r;
+      };
+      const has = (n, re) => re.test(steps.get(n) || '');
+      const named = files.map((f) => run(dir, ['rev-parse', '--show-prefix']).out.trim() + f);
+      if (!cmd(1, /^git fetch/).ok) return { got: 'stop: fetch' };
+      const [first, ...codes] = cmd(1, /^git status/).out.split('\n').filter(Boolean);
+      const m = /^## (.+?)\.\.\.origin\/\1(?: \[.*\])?$/.exec(first);
+      if (!m && has(1, /Go on only if the first line/)) return { got: 'stop: branch' };
+      if (codes.some((l) => !l.startsWith(' M')) && has(1, /Stop if any other line/)) return { got: 'stop: staged or new' };
+      const X = m ? m[1] : 'main';
+      if (steps.has(2) && !cmd(2, /^git ls-remote/).out.includes('refs/heads/' + X + '\t')) return { got: 'stop: another branch' };
+      if (steps.has(3)) {
+        cmd(3, /^git diff/);
+        const top = run(dir, ['rev-parse', '--show-toplevel']).out.trim();
+        if (named.some((f) => !f.endsWith('.curator-project') && outside(run(top, ['show', 'HEAD:' + f]).out) !== outside(read(top, f)))) return { got: 'stop: a change outside the section' };
+      }
+      const aside = codes.length > 0 && steps.has(4);
+      if (aside && !cmd(4, /^git stash push/).ok) return { got: 'stop: stash' };
+      if (!cmd(5, /^git merge/).ok) { if (aside) cmd(5, /^git stash pop/); return { got: 'stop: git refuses' }; }
+      return { got: 'done', aside };
+    };
+    const askNew = (files) => L.newerPrompt([{ folder: 'conduit', files }]);
+    /** The other computer sent a newer section; this one has its own, not committed. */
+    const newer = (o = {}) => {
+      const w = world(o.files);
+      for (const f of o.far || BOTH) write(w.b, f, o.text || FAR);
+      if (o.also) o.also(w.b);
+      commitAll(w.b, 'newer'); g(w.b, 'push', '-q');
+      for (const f of o.near || BOTH) write(w.a, f, NEW);
+      return w;
+    };
+    {
+      const w = newer();
+      write(w.a, 'app.js', 'my own work\n'); write(w.a, 'notes.txt', 'mine\n'); write(w.a, 'staged.txt', 'staged\n'); g(w.a, 'add', 'staged.txt');
+      const remote = g(w.remote, 'for-each-ref');
+      const r = bring(askNew(BOTH), w.a, BOTH);
+      ok(r.got === 'done' && BOTH.every((f) => read(w.a, f) === FAR), '★ the plain case: GitHub’s newer text stands in the folder', [r, read(w.a, 'CLAUDE.md')]);
+      ok(read(w.a, 'app.js') === 'my own work\n' && read(w.a, 'notes.txt') === 'mine\n' && read(w.a, 'staged.txt') === 'staged\n' && /^A  staged\.txt$/m.test(g(w.a, 'status', '--porcelain')), '…the person’s other work is as it was, also what was staged', g(w.a, 'status', '--porcelain'));
+      ok(/The Curator section before the update/.test(g(w.a, 'stash', 'list')) && g(w.a, 'show', 'stash@{0}:CLAUDE.md') === NEW, '…and the section from before is still in git’s stash');
+      ok(g(w.a, 'rev-list', '--count', '@{u}..HEAD').trim() === '0' && g(w.remote, 'for-each-ref') === remote, '…nothing committed, nothing sent');
+      const rows = [{ kind: 'apply', at: new Date().toISOString(), items: BOTH.map((f) => ({ part: 'instructions', outcome: 'written', file: path.join(w.a, f), shaAfter: createHash('sha256').update(NEW).digest('hex') })) }];
+      ok(await pendingCommitOf(w.a, { rows, now: Date.now(), standing: (x, f) => inspectGitFile(x, f) }) === null, '★ …and nothing waits any more: the card goes');
+    }
+    {
+      const w = newer({ files: { 'app/CLAUDE.md': OLD, 'CLAUDE.md': OLD, 'app.js': 'one\n' }, far: ['app/CLAUDE.md'], near: ['app/CLAUDE.md'] });
+      const dir = path.join(w.a, 'app');
+      const r = bring(askNew(CUR), dir, CUR);
+      ok(r.got === 'done' && read(dir, 'CLAUDE.md') === FAR && read(w.a, 'CLAUDE.md') === OLD, 'a project in a folder of a larger repository: its own file, not the one above', r);
+    }
+    const holds = (name, w, files, want, dir = w.a) => {
+      const before = state(dir); const st = g(dir, 'status', '--porcelain'); const remote = g(w.remote, 'for-each-ref');
+      const r = bring(askNew(files), dir, files);
+      ok(r.got === want, name + ': it stops', r);
+      ok(state(dir) === before && g(dir, 'status', '--porcelain') === st && g(w.remote, 'for-each-ref') === remote, '…and files, index, commits and stash are as before');
+    };
+    { const w = newer(); g(w.a, 'commit', '-qam', 'mine, not sent'); holds('the section here is committed, not sent', w, BOTH, 'stop: git refuses'); }
+    { const w = newer({ also: (d) => write(d, 'app.js', 'theirs\n') }); write(w.a, 'app.js', 'my own work\n'); holds('GitHub also changed a file I work on', w, BOTH, 'stop: git refuses'); }
+    { const w = newer({ also: (d) => { write(d, 'local.cfg', 'theirs\n'); } }); write(w.a, '.git/info/exclude', 'local.cfg\n'); write(w.a, 'local.cfg', 'my secret\n'); holds('GitHub brings a file that is an ignored one of mine', w, BOTH, 'stop: git refuses'); }
+    { const w = newer(); write(w.a, 'CLAUDE.md', DRAFT.replace('old section', 'new section')); holds('own words outside the section', w, BOTH, 'stop: a change outside the section'); }
+    { const w = newer(); g(w.a, 'add', 'CLAUDE.md'); holds('the file is staged', w, BOTH, 'stop: staged or new'); }
+    { const w = newer(); g(w.a, 'checkout', '-q', '-b', 'feature'); holds('a branch with no place on GitHub', w, BOTH, 'stop: branch'); }
+    { const w = newer(); g(w.a, 'checkout', '-q', '-b', 'feature'); g(w.a, 'push', '-q', '-u', 'origin', 'feature'); holds('a branch of its own on GitHub: the newer text is on the main one', w, BOTH, 'stop: another branch'); }
+    {
+      const w = newer(); g(w.a, 'remote', 'set-url', 'origin', path.join(BASE, 'gone.git')); holds('no network', w, BOTH, 'stop: fetch');
+    }
+    // Each guard out of the text: the harm.
+    const without = (name, from, to, w, files, harm) => {
+      const p = askNew(files); const cut = p.replace(from, to);
+      if (cut === p) { ok(false, name + ': the text no longer has this guard'); return; }
+      const r = bring(cut, w.a, files); ok(harm(w, r), '★ without ' + name, r);
+    };
+    { const w = newer(); without('step 4 nothing is ever brought in (the words of before)', /^4\. [^\n]*\n/m, '', w, BOTH, (x, r) => r.got === 'stop: git refuses' && read(x.a, 'CLAUDE.md') === NEW); }
+    { const w = newer(); write(w.a, 'CLAUDE.md', DRAFT.replace('old section', 'new section')); without('step 3 the person’s own words leave the file', /^3\. [^\n]*\n/m, '', w, BOTH, (x) => !/DRAFT/.test(read(x.a, 'CLAUDE.md'))); }
+    { const w = newer({ also: (d) => write(d, 'local.cfg', 'theirs\n') }); write(w.a, '.git/info/exclude', 'local.cfg\n'); write(w.a, 'local.cfg', 'my secret\n'); without('--no-overwrite-ignore an ignored file of the person’s is lost', ' --no-overwrite-ignore', '', w, BOTH, (x) => read(x.a, 'local.cfg') === 'theirs\n'); }
+    ok(!/git (push|commit|reset|checkout|restore|clean|rebase|pull)\b/.test(askNew(BOTH)), 'no command that sends, commits or throws away', askNew(BOTH));
   }
 } catch (err) { failed++; console.error(err); } finally { rmSync(BASE, { recursive: true, force: true }); }
 console.log(`\n${failed ? '✗' : '✓'} test-setup-commit-request: ${passed} passed, ${failed} failed`);

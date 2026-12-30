@@ -14,6 +14,7 @@ export function __setCodeSinceForTest(fn) { codeSince = fn || real; }
 /**
  * `saves` newest first: [{ at (ms), kept: true|false|null, here, agent, computer }], saves of the plan left out.
  *   keptSince     the first save that was kept, ISO, or null
+ *   before        was there a save before it whose text was not kept? In a project that began after it there is no "before"
  *   oldWay        agents of this computer whose newest save an older version made though this one is here
  *   oldComputers  other computers whose newest save an older version made after keeping began
  */
@@ -25,6 +26,7 @@ export function keepingFacts(saves) {
   const old = [...newest.values()].filter((r) => r.kept === null);
   return {
     keptSince: Number.isFinite(first) ? new Date(first).toISOString() : null,
+    before: saves.some((r) => r.kept !== true && r.at < first),
     oldWay: old.filter((r) => r.here && Number.isFinite(since) && r.at > since).map((r) => r.agent),
     oldComputers: old.filter((r) => !r.here && r.at > first).map((r) => r.computer),
   };

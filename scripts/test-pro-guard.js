@@ -118,7 +118,7 @@ section('§5 only Home, Ask and the switch read Pro (v4.23.0, v4.24.0)');
   const files = readdirSync(SRC, { recursive: true }).map((f) => String(f).split(path.sep).join('/')).filter((f) => /\.(js|mjs|css|html)$/.test(f) && !/\/vendor\//.test(f));
   // The state itself, its import, its attribute on <html>, the marks a Pro-only part wore, the door to it.
   const READS = /curator-next-pro|PRO_MIRROR_KEY|uiDetail|ui-detail|UiDetail|shared\/pro\.js|\.\/pro\.js|\bisPro\b|onProChange|data-pro(?![-\w])|data-pro-drawn|data-pro-mark|data-detail|\bproAttr\b|proMarkAttr|proDrawnAttr|moreInProLine|More in Pro|Turn on Pro/;
-  const MAY = (f) => ['brain/config.js', 'routes/config.js', 'public/next/shared/pro.js', 'public/next/shared/pro.css', 'public/next/app.js', 'public/next/index.html', 'public/next/shell.css', 'public/next/views/home.js', 'public/next/views/memory.js',
+  const MAY = (f) => ['brain/config.js', 'brain/glance.js', 'routes/config.js', 'public/next/shared/pro.js', 'public/next/shared/pro.css', 'public/next/app.js', 'public/next/index.html', 'public/next/shell.css', 'public/next/views/home.js', 'public/next/views/memory.js',
     'public/next/views/chat.js', // v4.24.0 (owner's yes): the model and the time under each answer, the running thoughts, the options openly. Default has the same facts one press away; no need, warning or price is among them (test-chat-page.js)
     'public/next/shared/model-chooser.js', 'public/next/views/settings/ai-tab.js', // v4.24.0 (decision 29): a model's exact technical name, and the painting again when the switch moves
     'public/next/views/domains.js', 'public/next/views/shared.js', // v4.24.0 (owner's yes): what was written last under each domain; people as a table
@@ -157,6 +157,8 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
   const { parseHtml, textOf } = await import('./test-helpers/pro-guard.js');
   const HM = await import('../src/public/next/views/home/model.js');
   const HP = await import('../src/public/next/views/home/page.js');
+  const { needsNearHtml, nearOf, syncNearUi, backUpInSight } = await import('../src/public/next/views/home/needs-near.js');
+  const { homeBackupState, backupFoot } = await import('../src/public/next/views/home/backup-state.js');
   const { workPageHtml } = await import('../src/public/next/views/home/work/page.js');
   const src = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
@@ -165,26 +167,98 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
   /** One Home as paint() draws it: Default's markup, or Pro's whole page with what paint() handed it. */
   function draw(data, { pro, left = { known: true, projects: [], items: [] }, told = true }) {
     let html = ''; let given = null;
-    const names = ['splitNeeds', 'needsOf', 'modelOf', 'setupsAgents', 'paint'];
+    const names = ['levelsOf', 'needsOf', 'modelOf', 'setupsAgents', 'paint'];
     const env = {
-      ...HP, HM, homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, harnessItems: () => [], snoozeRule: null, snoozeItems: null,
-      askModel: () => null, mapDomain: () => null, firstShows: () => false, mountFirst: () => {}, carryCards: () => [], isCurrentMount: () => true, showsWork: () => pro, leaveWork: () => {}, painted: false,
+      ...HP, HM, needsNearHtml, nearOf, syncNearUi, backUpInSight, homeBackupState, backupFoot, currentSyncRun: () => null, lastSyncOutcome: () => null, nearUi: { more: false, key: '' },
+      homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, harnessItems: () => [], SNOOZE_RULE: null, putAwayItems: () => null, isTold: () => false,
+      askModel: () => null, mapDomain: () => null, firstShows: () => false, mountFirst: () => {}, carryCards: () => [], isCurrentMount: () => true, isPro: () => pro, showsWork: () => pro, leaveWork: () => {}, painted: false,
       setMain: (h) => { html = h; }, patchMain: (h) => { html = h; }, loadWork: () => {}, workOn: false, workPage: { renderWork: (el, c) => { given = c; } },
       document: { getElementById: () => ({}) }, goFromWork: () => {}, bind: () => {}, setHomeNeedsCount: () => {},
     };
     new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + names.map((n) => functionSource(src, n)).join('\n') + '\npaint(1);')(env);
     return pro ? workPageHtml({ data: null, range: 'week', ...given }) : html;
   }
-  /** Everything on a page that is a need, a warning or a word nobody may miss, as text. The ask box's price is Ask's own. */
+  const hasClass = (n, c) => String((n && n.attrs && n.attrs.class) || '').split(/\s+/).includes(c);
+  const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const textOutsideWkFold = (node) => {
+    const parts = [];
+    (function w(n) {
+      if (!n) return;
+      if (n.tag === '#text') { parts.push(textOf(n)); return; }
+      if (hasClass(n, 'wk-fold')) return;
+      for (const c of n.children || []) w(c);
+    })(node);
+    return norm(parts.join(' '));
+  };
+  const actionOf = (li, parentInWkFold) => {
+    let found = null;
+    (function w(n, inWk) {
+      if (found || !n) return;
+      const a = n.attrs || {};
+      const nextWk = inWk || hasClass(n, 'wk-fold');
+      if (n.tag === 'button' && !('data-put-away' in a)
+        && ('data-setup-door' in a || ('data-hm-act' in a && a['data-hm-act'] !== 'need-open'))) {
+        const picked = {};
+        for (const k of Object.keys(a).sort()) {
+          if (k === 'data-setup-door' || k.startsWith('data-hm-')) picked[k] = a[k];
+        }
+        found = { attrs: JSON.stringify(picked), cost: a['data-kit-cost'] || '', inWkFold: nextWk };
+        return;
+      }
+      for (const c of n.children || []) w(c, nextWk);
+    })(li, parentInWkFold);
+    return found;
+  };
+  const partText = (li, cls) => {
+    let out = '';
+    (function w(n) {
+      if (out || !n) return;
+      if (hasClass(n, cls)) { out = norm(textOf(n)); return; }
+      for (const c of n.children || []) w(c);
+    })(li);
+    return out;
+  };
+  /** Everything on a page that is a need, a warning or a word nobody may miss: exact items + keyed needs. The ask box's price is Ask's own. */
   function says(html) {
-    const out = new Set();
-    (function walk(n, id) {
+    const exact = new Set();
+    const needs = new Map();
+    const order = [];
+    const acts = new Set();
+    (function walk(n, inHnFold, inWkFold) {
       const a = n.attrs || {};
       if (a.id === 'hm-askbox') return;
-      if ('data-never-pro' in a || 'data-need' in a || 'data-hm-clear' in a || 'data-hm-act' in a) out.add((a['data-need'] || a['data-hm-act'] || '') + '|' + textOf(n).replace(/\s+/g, ' ').trim());
-      for (const c of n.children || []) walk(c, id);
-    })(parseHtml(html));
-    return out;
+      const nextHn = inHnFold || a.id === 'hn-fold';
+      const nextWk = inWkFold || hasClass(n, 'wk-fold');
+      const t = norm(textOf(n));
+      if ('data-need' in a) {
+        const rec = {
+          key: a['data-need'],
+          level: a['data-level'] || '',
+          brain: a['data-brain'] || '',
+          text: t,
+          title: partText(n, 'hn-full-title'),
+          detail: partText(n, 'hn-full-detail'),
+          question: partText(n, 'hn-full-q'),
+          over: partText(n, 'hn-full-over'),
+          action: actionOf(n, nextWk),
+          inHnFold: nextHn,
+          outsideWkFold: nextWk ? '' : textOutsideWkFold(n),
+        };
+        needs.set(rec.key, rec);
+        order.push(rec);
+        return;
+      }
+      if ('data-never-pro' in a || 'data-hm-clear' in a) {
+        // Simple's foot line carries backupFoot() (Pro shows the same backupState on its "Your backup" card).
+        if ('data-hm-note' in a && !['only-here', 'auto-paused'].includes(a['data-hm-note'])) return;
+        exact.add((a['data-hm-act'] || '') + '|' + t);
+      } else if ('data-hm-act' in a) {
+        if (a['data-hm-act'] === 'needs-more') acts.add('more');
+        else if (a['data-hm-act'] === 'retry' || (a['data-hm-act'] === 'backup' && a.id !== 'hm-note')) exact.add(a['data-hm-act'] + '|' + t);
+      }
+      for (const c of n.children || []) walk(c, nextHn, nextWk);
+    })(parseHtml(html), false, false);
+    return { exact, needs, order, acts };
   }
   const domains = [{ slug: 'd', displayName: 'D', pageCount: 3, health: { count: 0, choices: 0, free: 0, stale: false, scannedAt: ago(1) } }];
   const base = { domains, team: { enabled: false, connections: [] }, projects: [], taskNeeds: [], sync: { configured: true, needs: [] }, missing: [], known: ['you', 'team', 'agents', 'tasks', 'backup', 'setup'], presence: null, folder: '~/Curator' };
@@ -194,18 +268,44 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
     'only on this computer': [{ ...base, sync: { configured: false } }, /only on this computer/],
     'automatic backup paused': [{ ...base, sync: { configured: true, needs: [], auto: { enabled: true, paused: 'waiting-for-back-up-now' } } }, /automatic backup paused/],
     'a bad day': [{ ...base, taskNeeds: question, sync: { configured: true, needs: [{ id: 'last-run-failed' }, { id: 'secret-in-repo' }], auto: { enabled: true, paused: 'failed' } } }, /The last backup failed/, { left: { known: true, projects: [], items: [item('harness:codex', 'red', 'Codex'), item('project:d/p', 'grey', 'p')] } }],
+    'refusal and cost': [{
+      ...base,
+      team: { enabled: true, connections: [{ id: 'c1', label: 'Lab Notes', pending_pages: 5, local_domains: ['d'], estimate: { push: { usdLow: 0.02, usdHigh: 0.11 } } }] },
+      modelNeeds: [{ key: 'models:cost:1', kind: 'cost', title: 'Model price rose', detail: 'Flash 3.5 rose from $0.10 to $0.25 per million tokens.', job: 'ingest' }],
+      sync: { configured: true, needs: [{ id: 'token-refused' }] },
+    }, /Model price rose/],
     'nothing could be read': [{ ...base, domains: [], team: null, sync: null, missing: ['you', 'team', 'agents', 'tasks', 'backup', 'presence'], known: [] }, /could not be read just now/],
     'only the computers’ connection could not be read': [{ ...base, missing: ['presence'], known: [] }, /Your computers’ connection could not be read just now, so this list may miss something/],
     'Setup could not be read': [base, /Setup could not be read just now, so this list may miss something/, { left: { known: false, projects: [], items: [] } }],
     'Setup is still being read': [base, /Setup not checked yet/, { left: { known: false, projects: [], items: [] }, told: false }],
   };
+  const isRefusedNeed = (r) => r.key === 'backup:token-refused';
   for (const [name, [data, must, o]] of Object.entries(days)) {
     const def = says(draw(data, { pro: false, ...o })); const html = draw(data, { pro: true, ...o }); const pro = says(html);
-    const lost = [...def].filter((x) => !pro.has(x));
-    ok(def.size > 0 && [...def].some((x) => must.test(x)) && !lost.length && !proGuardFaults(html).length, `${name}: Pro’s Home says all of it (${def.size})`, { def: [...def], lost });
+    const lost = [
+      ...[...def.exact].filter((x) => !pro.exact.has(x)),
+      ...[...def.acts].filter((x) => !pro.acts.has(x)),
+    ];
+    for (const [k, dNeed] of def.needs) {
+      const pNeed = pro.needs.get(k);
+      if (!pNeed) { lost.push('need:' + k); continue; }
+      if (!dNeed.action || !pNeed.action || dNeed.action.attrs !== pNeed.action.attrs) lost.push('action:' + k);
+      for (const [field, val] of [['title', dNeed.title], ['detail', dNeed.detail], ['question', dNeed.question], ['over', dNeed.over]]) {
+        if (val && !pNeed.text.includes(val)) lost.push(field + ':' + k);
+      }
+      if ((dNeed.level === 'red' || isRefusedNeed(dNeed)) && pNeed.inHnFold) lost.push('folded:' + k);
+      if (dNeed.action && dNeed.action.cost && (!pNeed.action || pNeed.action.cost !== dNeed.action.cost || pNeed.action.inWkFold || !pNeed.outsideWkFold.includes(dNeed.action.cost))) lost.push('price:' + k);
+      if ((isRefusedNeed(dNeed) || dNeed.brain === 'models') && dNeed.detail && !pNeed.outsideWkFold.includes(dNeed.detail)) lost.push('detail-folded:' + k);
+    }
+    const topCount = Math.min(3, def.needs.size);
+    const proMatched = pro.order.filter((r) => def.needs.has(r.key));
+    if (proMatched.slice(0, topCount).some((r) => r.inHnFold)) lost.push('first3-folded');
+    const allDef = [...def.exact, ...[...def.needs.values()].map((r) => r.text)];
+    const count = def.exact.size + def.needs.size + def.acts.size;
+    ok(count > 0 && allDef.some((x) => must.test(x)) && !lost.length && !proGuardFaults(html).length, `${name}: Pro’s Home says all of it (${count})`, { def: allDef, lost });
     if (data.missing.length || (o && o.left && !o.left.known)) ok(!/Nothing needs you right now/.test(html), `${name}: and neither Home says that nothing needs you right now`);
   }
-  ok(says('<p data-never-pro>a</p><section id="hm-askbox"><b data-never-pro>$1</b></section>').size === 1, 'the comparison reads a protected line, and leaves the ask box’s price out');
+  ok(says('<p data-never-pro>a</p><section id="hm-askbox"><b data-never-pro>$1</b></section>').exact.size === 1, 'the comparison reads a protected line, and leaves the ask box’s price out');
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -227,9 +327,9 @@ section('§7 PRO HAS THE PICTURES (v4.24.0, owner 2026-12-23): for all projects,
   const def = homePageHtml({ levels: { red: [], amber: [], grey: [] }, unchecked: {}, missing: [], known: [], carry: [], ask: null, presence: null, folder: '' });
   ok(!/hm-presence|hm-map|Who is working where|How your knowledge moves/.test(def), 'Default’s Home has neither');
   const stat = (f) => [...code(f).matchAll(/^\s*(?:import|export)[^;]*?from '([^']+)'/gm)].map((x) => x[1]);
-  ok(['../home.js', 'page.js', 'model.js', 'carry.js', 'ask-box.js'].every((f) => !stat(f).some((x) => /pictures\/|work\//.test(x))) && /import\('\.\/home\/work\/page\.js'\)/.test(code('../home.js')), '★ Default does not even load them: only Pro’s page names them, and it is loaded when Pro opens');
+  ok(['../home.js', 'page.js', 'model.js', 'needs-near.js', 'backup-state.js', 'carry.js', 'ask-box.js'].every((f) => !stat(f).some((x) => /pictures\/|work\//.test(x))) && /import\('\.\/home\/work\/page\.js'\)/.test(code('../home.js')), '★ Default does not even load them: only Pro’s page names them, and it is loaded when Pro opens');
   const files = readdirSync(new URL('pictures/', DIR)).filter((f) => f.endsWith('.js'));
-  ok(files.length === 8 && files.every((f) => !/\bfetch\(|setInterval|EventSource|WebSocket|XMLHttpRequest/.test(code('pictures/' + f))), '★ and they ask nothing and have no timer that repeats: they are drawn from Home’s own reading (' + files.length + ' files)');
+  ok(files.length === 10 && files.every((f) => !/\bfetch\(|setInterval|EventSource|WebSocket|XMLHttpRequest/.test(code('pictures/' + f))), '★ and they ask nothing and have no timer that repeats: they are drawn from Home’s own reading (' + files.length + ' files)');
 }
 
 P.__resetPro();

@@ -297,6 +297,9 @@ export const EXERCISE_PLAN = [
       harness: 'The Curator', model: 'self-test',
     }),
   },
+  // v4.26.0 — the self-test puts no list in front of the person: an empty one is refused, which this run records as answered.
+  { tool: 'propose_start', args: () => ({ sent_as: 'claude-code', ready: false, list: {} }) },
+  { tool: 'get_start', args: () => ({}) },
   { tool: 'get_working_state', args: (c) => ({ domain: c.domain, project: c.domain, scope: 'latest' }) },
   { tool: 'list_projects', args: (c) => ({ domain: c.domain }) },
   { tool: 'get_project_context', args: (c) => ({ domain: c.domain, project: c.domain }) },

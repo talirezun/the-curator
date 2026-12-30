@@ -15,14 +15,78 @@ import { openable } from './agent-links.js';
 import { notUsedIn } from './not-used.js';
 
 const iso = (t) => { const x = typeof t === 'number' ? t : Date.parse(t || ''); return Number.isFinite(x) ? new Date(x).toISOString() : null; };
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
 const CLOUD_APPS = { claude: 'Claude', chatgpt: 'ChatGPT' };
+export const OTHERS_WINDOW_MS = 2 * 60 * 60 * 1000;
+const OTHERS_MAX = 5;
+const SAME_SAVE_MS = 60 * 1000;
+
+function sameAgent(a, b) {
+  const sa = str(a).toLowerCase();
+  const sb = str(b).toLowerCase();
+  if (!sa || !sb) return false;
+  if (sa === sb) return true;
+  const ha = normaliseHarness(sa);
+  const hb = normaliseHarness(sb);
+  return !!(ha && hb && ha.id && ha.id === hb.id);
+}
+
+/** Who else saved in THIS project in the last 2 hours, from the presence answer already in hand. PURE. */
+export function othersOf(p, domain, project, last, now = Date.now()) {
+  if (!p || typeof p !== 'object' || !domain || !project) return [];
+  const validAt = (v) => {
+    if (typeof v !== 'string' || !v) return null;
+    const ms = Date.parse(v);
+    return Number.isFinite(ms) && ms <= now && now - ms <= OTHERS_WINDOW_MS ? ms : null;
+  };
+  const out = [];
+  for (const person of Array.isArray(p.people) ? p.people : []) {
+    if (!person || typeof person !== 'object' || person.confirmation === 'never') continue;
+    const personName = str(person.name) || null;
+    for (const s of Array.isArray(person.saves) ? person.saves : []) {
+      if (!s || typeof s !== 'object' || s.domain !== domain || s.project !== project) continue;
+      const ms = validAt(s.at);
+      if (ms === null) continue;
+      out.push({ person: personName, name: str(s.label) || str(s.harnessId), computer: null, here: false, at: new Date(ms).toISOString(), ms, cloud: false });
+    }
+  }
+  for (const c of Array.isArray(p.others) ? p.others : []) {
+    if (!c || typeof c !== 'object') continue;
+    const comp = str(c.name) || null;
+    const cloud = c.cloud === true || comp === PHONE_AND_WEB;
+    for (const s of Array.isArray(c.saves) ? c.saves : []) {
+      if (!s || typeof s !== 'object' || s.domain !== domain || s.project !== project) continue;
+      const ms = validAt(s.at);
+      if (ms === null) continue;
+      out.push({ person: null, name: str(s.label) || str(s.harnessId), computer: comp, here: false, at: new Date(ms).toISOString(), ms, cloud });
+    }
+  }
+  for (const r of Array.isArray(p.here) ? p.here : []) {
+    if (!r || typeof r !== 'object' || r.state === 'chat') continue;
+    if (!r.project || typeof r.project !== 'object' || r.project.project !== project || (r.project.domain && r.project.domain !== domain)) continue;
+    const ms = validAt(r.lastSavedAt);
+    if (ms === null) continue;
+    out.push({ person: null, name: str(r.label) || str(r.id), computer: null, here: true, at: new Date(ms).toISOString(), ms, cloud: false });
+  }
+  const lastMs = last ? Date.parse(last.at || '') : NaN;
+  const isLast = (e) => {
+    if (!last || e.person || !Number.isFinite(lastMs) || Math.abs(e.ms - lastMs) > SAME_SAVE_MS) return false;
+    if (e.cloud && last.here === false && last.computer === PHONE_AND_WEB) return sameAgent(e.name, last.name);
+    const samePc = e.here ? last.here === true : last.here === false && (e.computer || '') === (last.computer || '');
+    return samePc && sameAgent(e.name, last.name);
+  };
+  return out.filter((e) => !isLast(e))
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, OTHERS_MAX)
+    .map(({ person, name, computer, here, at }) => ({ person, name, computer, here, at }));
+}
 
 /** The newest save of the project, named as every screen names it; null before the first. */
 async function lastOf(domain, project, here) {
   const idx = await workingState.listWorkingScopes(domain, { project, withSaveTimes: true });
   const pairs = (idx && idx.ok && idx.scopes) || [];
   const at = (p) => Math.max(0, Date.parse(p.writtenAt || '') || 0, ...(Array.isArray(p.saveTimes) ? p.saveTimes : []));
-  const p = pairs.slice().sort((a, b) => at(b) - at(a))[0];
+  const p = workingState.workFirst(pairs).slice().sort((a, b) => at(b) - at(a))[0];
   if (!p || !at(p)) return null;
   const agent = p.scope + '/' + p.machine;
   const h = normaliseHarness(p.harness || (isCloudMachine(p.machine) ? p.scope : '') || '');
@@ -64,8 +128,10 @@ export async function continueFacts(domain, project, { now = Date.now(), presenc
   const opens = folderPath ? await openable(rows.map((r) => r.id)) : new Set();
   const away = (await notUsedIn(domain, project)).hidden;
   const [last, waiting] = await Promise.all([lastOf(domain, project, here).catch(() => undefined), waitingOf(domain, project, comp || {}, now).catch(() => null)]);
+  const others = othersOf(p, domain, project, last || null, now);
   return {
     ok: true, domain, project, last: last || null, ...(last === undefined ? { lastUnread: true } : {}), waiting: waiting || [], ...(waiting ? {} : { waitingUnknown: true }),
+    others,
     folder: folderPath ? path.basename(folderPath) : null, folderSet: !!repo, git: !!folderPath && existsSync(path.join(folderPath, '.git')), folderPath,
     agents: rows.map((r) => ({
       id: r.id, name: r.label, ...(away.has(r.id) ? { notUsed: true } : {}), lab: labOf({ harness: r.id }), live: r.inUseNow === true, usedAt: r.lastUsedAt || r.lastReadAt || r.lastSavedAt || null,

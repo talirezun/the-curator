@@ -8,8 +8,9 @@
  *
  *   · one file in the user-data folder (paths.js getPullRequestsPath), OUTSIDE
  *     domains/ and never synced; lost, it costs one more question;
- *   · it holds repository names, numbers, states and times. Never a token,
- *     never a title or a word GitHub or an agent wrote;
+ *   · it holds repository names, numbers, states, times, and the name of the
+ *     branch a clashing pull request goes into. Never a token, never a title
+ *     or a word GitHub or an agent wrote;
  *   · written only when an answer CHANGED, atomically, by pull-check.js only.
  *
  * The plan (SPEC.md) is never touched: "merged on GitHub" is a fact beside it.
@@ -19,13 +20,22 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { getPullRequestsPath } from './paths.js';
 import { writeFileAtomic } from './atomic-write.js';
+import { validMergeTime } from './spec.js';
 
 /** The answers. Only `merged` ever means merged; none of the last four says anything about the pull request. */
 export const PULL_STATES = Object.freeze(['merged', 'open', 'closed', 'no-access', 'no-token', 'no-repo', 'unreachable']);
+/** A clash is said for a day; renewing the same clash refreshes seenAt after an hour. */
+export const CLASH_FOR_MS = 24 * 60 * 60 * 1000;
+const CLASH_RENEW_MS = 60 * 60 * 1000;
+const UNKNOWN_STATES = new Set(['unreachable', 'no-access', 'no-token']);
+const HEAD_RE = /^[0-9a-f]{40,64}$/;
 const KEY_RE = /^[a-z0-9][a-z0-9._-]{0,99}\/[a-z0-9][a-z0-9._-]{0,99}$/i;
 const REPO_RE = /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9._-]{1,100}$/i;
 /** "owner/name", as GitHub allows it. Pure. */
 export const isRepoName = (s) => typeof s === 'string' && REPO_RE.test(s) && !/\/\.{1,2}$/.test(s);
+const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
+/** A target branch name safe to keep and show (1–100 chars, no spaces or markup). Pure. */
+export const isBranchName = (s) => typeof s === 'string' && BRANCH_RE.test(s);
 const NUMBER_RE = /^[1-9]\d{0,8}$/;
 const MAX_PROJECTS = 200;
 const isoOr = (v) => (typeof v === 'string' && v.length < 40 && Number.isFinite(Date.parse(v)) ? v : null);
@@ -45,18 +55,21 @@ export function pullNumberOf(value, repo) {
   return m && typeof repo === 'string' && m[1].toLowerCase() === repo.toLowerCase() ? Number(m[2]) : null;
 }
 
-function factOf(f) {
+function factOf(f, now = Date.now()) {
   if (!f || typeof f !== 'object' || !PULL_STATES.includes(f.state) || !isoOr(f.seenAt)) return null;
+  const mergedAt = f.state === 'merged' ? validMergeTime(f.mergedAt, now) : null;
+  const clashFresh = f.state === 'open' && f.clash === true && !(now - Date.parse(f.seenAt) > CLASH_FOR_MS);
   return {
     state: f.state, seenAt: f.seenAt,
-    ...(f.state === 'merged' && isoOr(f.mergedAt) ? { mergedAt: f.mergedAt } : {}),
+    ...(mergedAt ? { mergedAt } : {}),
     ...(f.state === 'closed' && isoOr(f.closedAt) ? { closedAt: f.closedAt } : {}),
-    ...(typeof f.head === 'string' && /^[0-9a-f]{40,64}$/.test(f.head) ? { head: f.head } : {}),   // its newest commit; for reviewAgainst() alone, never on a screen
+    ...(clashFresh ? { clash: true, ...(isBranchName(f.base) ? { base: f.base } : {}) } : {}),
+    ...(typeof f.head === 'string' && HEAD_RE.test(f.head) ? { head: f.head } : {}),   // its newest commit; for reviewAgainst() alone, never on a screen
   };
 }
 
 /** Map "domain/project" → { repo, pulls: Map number → { state, seenAt, mergedAt?, closedAt? } }. A missing or damaged file is empty. Never throws. */
-export function readPulls() {
+export function readPulls(now = Date.now()) {
   const out = new Map();
   try {
     const j = JSON.parse(readFileSync(getPullRequestsPath(), 'utf8'));
@@ -64,7 +77,7 @@ export function readPulls() {
     for (const [key, e] of Object.entries(j.projects).slice(0, MAX_PROJECTS)) {
       if (!KEY_RE.test(key) || !e || typeof e !== 'object' || !(e.repo === null || isRepoName(e.repo))) continue;
       const pulls = new Map();
-      for (const [n, f] of Object.entries(e.pulls || {})) { const x = NUMBER_RE.test(n) ? factOf(f) : null; if (x) pulls.set(Number(n), x); }
+      for (const [n, f] of Object.entries(e.pulls || {})) { const x = NUMBER_RE.test(n) ? factOf(f, now) : null; if (x) pulls.set(Number(n), x); }
       out.set(key, { repo: e.repo, pulls });
     }
   } catch { /* nothing kept */ }
@@ -80,14 +93,19 @@ let _chain = Promise.resolve();
  */
 export function keepPulls(key, repo, facts, known, now = Date.now()) {
   const run = async () => {
-    const all = readPulls();
+    const all = readPulls(now);
     const was = all.get(key);
     const before = was && was.repo === repo ? was.pulls : new Map();
     const pulls = new Map([...before].filter(([n]) => known.has(n)));
     for (const [n, f] of facts) {
       const b = before.get(n);
-      const x = factOf({ ...f, seenAt: new Date(now).toISOString() });
-      if (x) pulls.set(n, b && b.state === x.state && b.mergedAt === x.mergedAt && b.closedAt === x.closedAt && b.head === x.head ? b : x);
+      const keepHead = b && b.head && f && UNKNOWN_STATES.has(f.state) && !(typeof f.head === 'string' && HEAD_RE.test(f.head));
+      const x = factOf({ ...f, ...(keepHead ? { head: b.head } : {}), seenAt: new Date(now).toISOString() }, now);
+      if (x) {
+        const same = b && b.state === x.state && b.mergedAt === x.mergedAt && b.closedAt === x.closedAt && b.head === x.head && b.clash === x.clash && b.base === x.base;
+        const renewClash = same && x.clash === true && now - Date.parse(b.seenAt) > CLASH_RENEW_MS;
+        pulls.set(n, same && !renewClash ? b : x);
+      }
     }
     const plain = (p) => Object.fromEntries([...p].sort((a, b) => a[0] - b[0]));
     if (was && was.repo === repo && JSON.stringify(plain(was.pulls)) === JSON.stringify(plain(pulls))) return false;
@@ -127,8 +145,8 @@ function reviewAgainst(t, head) {
  *   · every other answer changes no state: it rides along as `github`.
  * A report or a plan that says something else than In review wins. Pure over `kept`.
  */
-export function withPulls(tb, domain, project, kept = readPulls()) {
-  const entry = kept.get(`${domain}/${project}`);
+export function withPulls(tb, domain, project, kept = null, now = Date.now()) {
+  const entry = (kept || readPulls(now)).get(`${domain}/${project}`);
   if (!tb || !tb.board || !entry) return tb;
   const merged = new Set();
   let tasks = tb.board.tasks.map((t) => {
@@ -137,10 +155,14 @@ export function withPulls(tb, domain, project, kept = readPulls()) {
     const f = kept1 ? f0 : null;
     if (!f || (t.state === 'merged' && f.state !== 'merged')) return t;
     t = reviewAgainst(t, head);
-    if (t.state === 'merged') return { ...t, github: f };
-    if (f.state !== 'merged') return { ...t, github: f };
+    const ghMerged = f.state === 'merged' ? validMergeTime(f.mergedAt, now) : null;
+    const cleanF = f.state === 'merged'
+      ? (ghMerged ? { ...f, mergedAt: ghMerged } : (({ mergedAt: _drop, ...rest }) => rest)(f))
+      : f;
+    if (t.state === 'merged') return { ...t, github: cleanF, ...(ghMerged ? { since: Date.parse(ghMerged) } : {}) };
+    if (cleanF.state !== 'merged') return { ...t, github: cleanF };
     merged.add(t.id);
-    return { ...t, github: f, state: 'merged', source: 'github', since: Date.parse(f.mergedAt || f.seenAt), needsYou: t.needsYou === 'merge' ? null : t.needsYou, ...('waitsFor' in t ? { waitsFor: null } : {}) };
+    return { ...t, github: cleanF, state: 'merged', source: 'github', since: ghMerged ? Date.parse(ghMerged) : null, needsYou: t.needsYou === 'merge' ? null : t.needsYou, ...('waitsFor' in t ? { waitsFor: null } : {}) };
   });
   if (merged.size) tasks = tasks.map((t) => (Array.isArray(t.after) && t.after.some((id) => merged.has(id)) ? { ...t, after: t.after.filter((id) => !merged.has(id)) } : t));
   const counts = { ...tb.board.counts, 'in-review': tb.board.counts['in-review'] - merged.size, merged: tb.board.counts.merged + merged.size };
@@ -154,11 +176,11 @@ export function withPulls(tb, domain, project, kept = readPulls()) {
  * In review whose pull request the app has seen merged. null when there is none,
  * so every other reply keeps its bytes. Reads the kept file; asks nothing.
  */
-export function mergedOnGitHub(domain, project, tasks) {
+export function mergedOnGitHub(domain, project, tasks, now = Date.now()) {
   if (!Array.isArray(tasks) || !tasks.some((t) => t.state === 'in-review' && t.pr)) return null;
-  const entry = readPulls().get(`${domain}/${project}`);
+  const entry = readPulls(now).get(`${domain}/${project}`);
   const list = tasks.filter((t) => t.state === 'in-review').map((t) => ({ t, f: factFor(entry, t) })).filter((x) => x.f && x.f.state === 'merged')
-    .map(({ t, f }) => ({ id: t.id, pr: `#${pullNumberOf(t.pr, entry.repo)}`, merged_at: f.mergedAt || null, seen_at: f.seenAt }));
+    .map(({ t, f }) => ({ id: t.id, pr: `#${pullNumberOf(t.pr, entry.repo)}`, merged_at: validMergeTime(f.mergedAt, now), seen_at: f.seenAt }));
   if (!list.length) return null;
   return {
     note: 'Seen on GitHub by The Curator’s app at `seen_at`: these pull requests are merged, and the plan still says in-review. '

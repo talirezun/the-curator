@@ -41,6 +41,7 @@ const ws = await import('../src/brain/working-state.js');
 const { spawnStats } = await import('../src/brain/git-limit.js');
 const WM = await import('../src/public/next/views/home/work/model.js');
 const WP = await import('../src/public/next/views/home/work/page.js');
+const DL = await import('../src/public/next/views/home/work/day-line.js');
 const { screenFaults, controlsOf } = await import('./test-helpers/screen-controls.js');
 
 let pass = 0, fail = 0;
@@ -248,20 +249,21 @@ section('§6 the page');
   d.rows = d.rows.filter((r) => r.project !== 'kiosk');
   const html = WP.workPageHtml({ data: d, range: 'week', needsHtml: '<section id="n">N</section>', now: NOW });
   // v4.24.1 (owner, WEEK.png): the chosen day tells its story: project by project, its telling headlines, and the way to all.
-  const story = WM.dayStory(d); const list = WP.dayHtml(d);
+  const story = WM.dayStory(d); const list = DL.dayLineHtml(d, { open: 'all' });
   const byProject = new Map(); for (const x of d.list.saves) if (d.rows.some((r) => r.domain === x.domain && r.project === x.project)) { const k = x.domain + '/' + x.project; byProject.set(k, (byProject.get(k) || []).concat(x)); }
   ok(story.length === byProject.size && story.length > 0 && story.some((x) => x.n > 1) && story.every((x) => { const l = byProject.get(x.domain + '/' + x.project); return x.n + x.p === l.length && x.rows.some((s) => s.at === l[0].at); }), '★ every project that saved on the day: its last handoff among the headlines, and all of them counted', story);
   ok((list.match(/data-wk-act="read"/g) || []).length === story.reduce((n, x) => n + x.rows.length, 0) && (list.match(/data-wk-act="saves"/g) || []).length === story.length, '★ each headline opens its handoff, each project all of its day');
-  ok(html.indexOf('id="wk-day-panel"') < html.indexOf('</section>', html.indexOf('wk-grid')), 'they stand in the card of the week');
+  ok(html.indexOf('id="wk-day-panel"') > html.indexOf('</section>', html.indexOf('wk-grid')) && html.indexOf('id="wk-day-panel"') < html.indexOf('<aside class="wk-side"'), 'the day card stands under the handoffs card in the left column');
   ok(WM.dayStory({ ...d, list: { ...d.list, saves: [] } }).length === story.length, 'a day with more headlines than the answer carries still names every project');
   const of = async (range) => WM.dayStory(await see({ range, day: d.day })).map((x) => x.domain + x.project + x.n + x.rows.map((s) => s.at)).join();
-  // Since you last looked (v4.24.0): one line per project, at most five, only what came after.
+  // Since you last looked (v4.26.0): marks on projects instead of a separate list, up to SINCE_MAX (50).
   const newest = (await see({ range: 'week', since: 1 })).since.rows[0];
   const t0 = Date.parse(newest.at) - 1;
   const sv = (await see({ range: 'week', since: t0 }));
-  ok(sv.since.rows.length === 1 && sv.since.rows[0].project === newest.project && sv.since.rows[0].n === 1 && /Since you last looked/.test(WP.sinceHtml(sv, NOW)) && /data-wk-act="since"/.test(WP.sinceHtml(sv, NOW)), '★ since you last looked: the one save that came after, as a press', sv.since);
-  ok(WP.sinceHtml(await see({ range: 'week', since: NOW }), NOW) === '' && WP.sinceHtml(d, NOW) === '' && d.since === undefined, 'nothing happened, or never looked before: nothing shown');
-  { const many = await see({ range: 'month', since: 0 }); ok(many.since.rows.length === Math.min(W.SINCE_MAX, many.since.rows.length + many.since.more) && new Set(many.since.rows.map((r) => r.domain + '/' + r.project)).size === many.since.rows.length, 'at most five lines, one per project, the rest counted', many.since); }
+  const svHtml = WP.workPageHtml({ data: sv, range: 'week', needsHtml: '', now: NOW });
+  ok(sv.since.rows.length === 1 && sv.since.rows[0].project === newest.project && sv.since.rows[0].n === 1 && WM.movedSince(sv, NOW).size === 1 && /class="wk-new"/.test(svHtml) && !/Since you last looked/.test(svHtml) && !/data-wk-act="since"/.test(svHtml), '★ since you last looked: the one save that came after marks its project, no list', sv.since);
+  ok(WM.movedSince(await see({ range: 'week', since: NOW }), NOW).size === 0 && WM.movedSince(d, NOW).size === 0 && d.since === undefined && WP.sinceHtml === undefined, 'nothing happened, or never looked before: no mark, and sinceHtml is gone');
+  { const many = await see({ range: 'month', since: 0 }); ok(W.SINCE_MAX === 50 && many.since.rows.length === Math.min(W.SINCE_MAX, many.since.rows.length + many.since.more) && new Set(many.since.rows.map((r) => r.domain + '/' + r.project)).size === many.since.rows.length, 'at most fifty projects, one per project, the rest counted', many.since); }
   ok(await of('day') === await of('week') && await of('month') === await of('week'), 'day, week and month: the same day has the same lines');
   ok(!/is-part|is-all/.test(html) && !/another agent or computer/.test(html) && /<b>CA<\/b>|<b>CC<\/b>/.test(html) && /<b>CX<\/b>/.test(html), '★ who begins stands over the bar in letters; no mark without colour any more');
   ok(/domain articles/.test(html) && /domain projects/.test(html), 'two projects of one name say their domain');
@@ -287,7 +289,7 @@ section('§6 the page');
 }
 {
   // The page never asks by itself.
-  const src = ['page.js', 'model.js'].map((f) => readFileSync(new URL('../src/public/next/views/home/work/' + f, import.meta.url), 'utf8')).join('\n').replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '');
+  const src = ['page.js', 'model.js', 'day-line.js'].map((f) => readFileSync(new URL('../src/public/next/views/home/work/' + f, import.meta.url), 'utf8')).join('\n').replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '');
   ok(!/setInterval|requestAnimationFrame|EventSource|WebSocket/.test(src), 'no repeating timer on the page');
 }
 

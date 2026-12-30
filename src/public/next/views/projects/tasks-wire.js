@@ -316,17 +316,27 @@ export function roveKey(e) {
   return true;
 }
 
-/** The lines from the plan to each builder's box, measured from the boxes. Drawn only when a shape changed. → true when drawn */
+/** The lines from the plan to each builder's box, measured from the boxes. Drawn only when a shape changed. → true when drawn.
+ *  The plan's box is the one the lines' column follows, whatever it is called: Pro draws a note card (pictures/builds.js),
+ *  Simple its own (panel.js). Asking for one of the two by name left Pro without a line from v4.24.0 to v4.25.0. */
 export function drawFlow(root) {
   const svg = root && typeof root.querySelector === 'function' ? root.querySelector('[data-pn-flow]') : null;
   const main = svg && svg.closest('.kit-ho-main');
-  const card = main && main.querySelector('.lv-goal');
+  const card = main && svg.parentElement.previousElementSibling;
   if (!card) return false;
+  const boxes = [...main.querySelectorAll('.lv-b')];
+  // A box can change its height while the page keeps its size (the taller column is the other one): the boxes are watched.
+  if (typeof ResizeObserver === 'function') {
+    const ro = svg.__ro || (svg.__ro = new ResizeObserver(() => drawFlow(root)));
+    // Each element once: observe() again from a callback may arm it anew, a redraw check in every frame.
+    const seen = svg.__seen || (svg.__seen = new WeakSet());
+    for (const el of [main, card, ...boxes]) if (!seen.has(el)) { seen.add(el); ro.observe(el, { box: 'border-box' }); }
+  }
   const b = svg.getBoundingClientRect();
   if (!b.width) return false;
   const y0 = card.getBoundingClientRect(); const mid = Math.round(y0.top + y0.height / 2 - b.top);
   const w = Math.round(b.width);
-  const html = '<circle cx="3" cy="' + mid + '" r="4"/>' + [...main.querySelectorAll('.lv-b')].map((el) => {
+  const html = '<circle cx="3" cy="' + mid + '" r="4"/>' + boxes.map((el) => {
     const r = el.getBoundingClientRect(); const y = Math.round(r.top + r.height / 2 - b.top);
     const k = /^[a-z]+$/.test(el.getAttribute('data-k') || '') ? el.getAttribute('data-k') : 'off';
     return '<path data-k="' + k + '" d="M4 ' + mid + 'C' + Math.round(w / 2) + ' ' + mid + ' ' + Math.round(w / 2) + ' ' + y + ' ' + w + ' ' + y + '"/>';

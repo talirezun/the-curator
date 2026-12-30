@@ -77,7 +77,9 @@ const plant = () => NS.__setSharedNeedsSummaryDeps({
 
 const cls = (html, re) => [...html.matchAll(re)].map((x) => textOf(parseHtml(x[1])).replace(/\s+/g, ' ').trim());
 /** The rendered page → the rows a person reads: [level, title, detail, the one press]. */
-const drawn = (page) => page.split('<li class="hm-need"').slice(1).map((li) => [/data-level="([a-z]+)"/.exec(li)[1], cls(li, /class="hm-need-title">([^]*?)<\/span>/g)[0], cls(li, /class="hm-need-detail">([^]*?)<\/span>/g)[0] || '', (li.split('</li>')[0].match(/<button /g) || []).length]).filter((x) => x[0] !== 'grey');
+// v4.26.0: Home draws Pro's compact card, in Pro's order (questions, merges, offers, the rest), so the rows are compared as a set.
+const drawn = (page) => page.split('<li class="hn-need').slice(1).map((li) => li.split('</li>')[0]).map((li) => [/data-level="([a-z]+)"/.exec(li)[1], cls(li, /class="hn-full-title">([^]*?)<\/span>/g)[0], cls(li, /class="hn-full-detail">([^]*?)<\/span>/g)[0] || '', ((li.split('<span class="hn-acts">')[1] || '').split('</span></div>')[0].match(/<button (?![^>]*data-put-away)/g) || []).length]).filter((x) => x[0] !== 'grey');
+const asSet = (rows) => JSON.stringify(rows.map((x) => JSON.stringify(x)).sort());
 
 /** What Home shows, from Home's own requests (views/home.js readHome, splitNeeds, levelsOf). */
 async function home() {
@@ -85,10 +87,9 @@ async function home() {
     (await call('POST', '/api/setup/instructions-all/plan', {})).body];
   const projects = memory.projects.map((p) => HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt, needs: null, needRows: null, resumes: false, keptAt: null, inUse: undefined, savedAnywhere: p.scopeCount > 0 }, summary.projects.find((e) => e.domain === p.domain && e.slug === p.project)));
   const list = HM.homeNeeds({ domains: [], team: { enabled: false, connections: [] }, projects, presence, sync: null, setup: ov, hereName: presence.thisComputer.name, taskNeeds: needs.rows });
-  const active = HM.applySnooze(list, { rule: RULE, items: snooze.items, now: Date.now() }).active;
-  const lv = HM.homeLevels(active, leftModel(ov, { plan, settled: new Set() }));
+  const lv = HM.homeLevels(list, leftModel(ov, { plan, settled: new Set() }), { rule: RULE, items: snooze.items, now: Date.now() });
   const m = HM.presenceModel(presence);
-  const page = homePageHtml({ levels: lv, unchecked: HM.uncheckedSources({ projects, taskNeeds: needs.rows }), presence: m });
+  const page = homePageHtml({ levels: lv, unchecked: HM.uncheckedSources({ projects, taskNeeds: needs.rows }), presence: m }, { more: true });
   return { presence, page, rows: [...lv.red, ...lv.amber].map((x) => [x.level, x.title, x.detail]), badge: lv.badge, heard: arrivals({ lane: presence.lane, computers: presence.others.map((o) => ({ name: o.name, sentAt: o.sentAt, backupAt: o.backupAt, backupKind: o.backupKind || null })), people: presence.people || [], now: Date.now() }) };
 }
 
@@ -107,7 +108,7 @@ await on(ana, async () => {
   ok(g.needs.every((x) => x.target && typeof x.target.view === 'string') && g.needs.find((x) => x.detail === 'T-007 waits for your merge').target.task === 'T-007', 'each row has its place in the app', g.needs.map((x) => x.target));
   ok(JSON.stringify(g.heard.map((x) => [x.kind, x.name, x.words])) === JSON.stringify(h.heard.others.map((x) => [x.kind, x.name, x.words])) && g.connection.words === h.heard.connection.words, '★ last heard from: the same words', { g: g.heard, h: h.heard.others });
   // v4.19.0 (U3): the same over the RENDERED page: what a person reads on Home is what the widget gets.
-  ok(JSON.stringify(drawn(h.page).map((x) => x.slice(0, 3))) === JSON.stringify(rows) && drawn(h.page).every((x) => x[3] === 1), '★ the drawn rows: every title and detail, in order, one press each', { page: drawn(h.page), widget: rows });
+  ok(asSet(drawn(h.page).map((x) => x.slice(0, 3))) === asSet(rows) && drawn(h.page).every((x) => x[3] === 1), '★ the drawn rows: every title and detail, one press each', { page: drawn(h.page), widget: rows });
   const chips = HM.presenceModel(h.presence).chips.filter((c) => c.state !== 'chat').map((c) => c.label);
   ok(g.working.filter((x) => x.here).every((x) => chips.includes(x.agent)) && g.working.find((x) => x.agent === 'Codex' && x.here).now === true, 'who is working: Home\'s own chips, Codex now', g.working.map((x) => [x.agent, x.where, x.now]));
   // Not now: the rule and the file Home uses. (A row of this kind is Setup's while Setup's overview is known, so it is read without it.)
@@ -161,7 +162,7 @@ await on(ben, async () => {
   const row = g.needs.find((x) => x.key === 'offer:build:work/their-search');
   ok(row && row.title === 'Ana Kos asks you to do T-009 Highlight' && row.from.name === 'Ana Kos' && !g.needs.some((x) => /merge/.test(x.detail)), 'Ben: the task offered to him, with who asks; Ana\'s merge is not his need', g.needs);
   const h = await home();
-  ok(JSON.stringify(drawn(h.page).map((x) => x.slice(0, 3))) === JSON.stringify(g.needs.map((x) => [x.level, x.title, x.detail])) && drawn(h.page).some((x) => x[1] === row.title && x[3] === 1), '★ his Home draws the offer with the widget\'s words, and one press', drawn(h.page));
+  ok(asSet(drawn(h.page).map((x) => x.slice(0, 3))) === asSet(g.needs.map((x) => [x.level, x.title, x.detail])) && drawn(h.page).some((x) => x[1] === row.title && x[3] === 1), '★ his Home draws the offer with the widget\'s words, and one press', drawn(h.page));
   ok(g.setup.known === false, 'the projects were not checked since the app started, and it says so', g.setup);
 });
 {

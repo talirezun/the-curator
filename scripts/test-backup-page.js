@@ -75,6 +75,8 @@ section('§1 the line at rest: where the knowledge stands (C-11)');
   {
     const w = SAFE(); w.overview.thisComputer.pending = 0; w.overview.needs = []; w.status.heldBack = 3; w.overview.headline.wikiBackedUp = false;
     ok(render(w).line.words === '3 files are not backed up' && /never sent/.test(render(w).line.more) && render(w).p.me.mark !== 'done', 'pending 0 + 3 held back: "3 files are not backed up"');
+    const w3 = SAFE(); w3.overview.thisComputer.pending = 0; w3.overview.needs = []; w3.overview.headline.wikiBackedUp = false; w3.status.startsWaiting = [{ brain: 'yoga-studio', project: null }];
+    ok(render(w3).line.words === 'Not everything is backed up' && /The start of yoga-studio stopped halfway, so it waits here\. Finish it or undo it\./.test(render(w3).line.more) && render(w3).line.start.brain === 'yoga-studio', 'a start that stopped halfway: said, with the way to it', render(w3).line);
     const w2 = SAFE(); w2.overview.thisComputer.pending = 0; w2.overview.needs = []; w2.overview.headline.wikiBackedUp = false;
     ok(render(w2).line.words === 'Not everything is backed up', 'the server’s wikiBackedUp false wins over a pending of 0');
   }

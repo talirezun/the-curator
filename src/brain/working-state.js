@@ -148,7 +148,7 @@
  * cache TTL out of date. Stale state is worse than no state.
  */
 
-import { readdir, stat, lstat, mkdir, appendFile, open, rename, rm, realpath, readFile } from 'fs/promises';
+import { readdir, stat, lstat, mkdir, appendFile, open, rename, rm, rmdir, realpath, readFile } from 'fs/promises';
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
 import { randomBytes, createHash } from 'crypto';
 import { hostname } from 'os';
@@ -198,12 +198,13 @@ import { laneResolveRead, loadLaneView, laneChildNames, recordStateDeletion, rea
 // segment, so two processes on one machine — the app and the MCP child — can
 // target the SAME file and the same manifest. See the FOUNDATIONS block.
 import { acquireFileLock, registerWrite } from './write-registry.js';
-import { moveToTrash } from './trash.js';
+import { moveToTrash, folderBasis, changedError } from './trash.js';
 // v4.20.0 (F62): the names a project had before a rename (an ESM cycle, used at call time only).
 import {
   formerNamesIn, currentNameOf, freeName, FORMER_MAX, putFolderRecord, folderRecordOf, carrySettings, joinFormerNamesOf, nameIsGone,
 } from './project-names.js';
-import { mergedOnGitHub } from './pull-seen.js';
+import { mergedOnGitHub, readPulls, pullNumberOf } from './pull-seen.js';
+import { namedAgents, normaliseStarted } from './start-record.js';   // v4.26.0: read only; no writer of a record is reachable from here
 // v3.61.0: the four SKELETON documents `initFoundations` seeds a curator-owned
 // project with. ONE copy, reached by the store, the routes and the MCP alike
 // — a template copied per surface is this repo's most-repeated defect class
@@ -216,7 +217,7 @@ import { harnessId, normaliseHarness, KNOWN_HARNESS_IDS } from './harness-names.
 import { cleanNotUsed, neededNow, notUsedNow, isNotUsed, HARNESS_ID_RE, NOT_USED_MAX } from '../public/next/shared/not-used.js';
 // v4.18.0 — the Spec and the task rule: pure, no imports, no stdout.
 import {
-  SPEC_FILENAME, SPEC_MAX_BYTES, SPEC_MAX_TASKS, parseSpec, serialiseSpec, taskBoard, isAgent,
+  SPEC_FILENAME, SPEC_MAX_BYTES, SPEC_MAX_TASKS, parseSpec, serialiseSpec, taskBoard, isAgent, validMergeTime,
   sanitiseTaskReports, reportWire, readTaskReports, readTaskReviews, newestBuildReport, removedTaskIds, changedTaskIds,
 } from './spec.js';
 // v4.20.0 — the plan at an earlier time, from the Spec lines of the journals. Pure.
@@ -224,7 +225,8 @@ import { planLines, planFieldFor, foldPlan, planChanges } from './plan-history.j
 // v4.20.0 — which Claude made a save: one optional word on its line.
 import { notePlace, placeField } from './save-place.js';
 import { getKeepHandoffs } from './config.js';
-import { UNREAD_PLAN_LABEL } from './cloud-brain.js';
+import { UNREAD_PLAN_LABEL, isCloudPlace } from './cloud-brain.js';
+import { isFromApps } from './brain-label.js';
 import { CONTROL_KEEP_WS_RE, INVISIBLE_RE, PROTOCOL_TAG_RE, ROLE_MARKER_RE, neutraliseProtocol, defang } from './cloud-save-shape.js';
 export { neutraliseProtocol, defang };
 import { HANDOFFS_DIRNAME, dayName, parseDayName } from './handoff-format.js';
@@ -469,6 +471,7 @@ export function versionAtLeast(v, min) {
 export const MAX_HEADLINE_CHARS = 200;
 export const MAX_META_CHARS = 80;        // harness / model labels
 export const MAX_ITEM_CHARS = 600;       // matches SERVER_MAX_FACT_CHARS
+export const MAX_RECHECK_CHARS = 600;
 export const MAX_ITEMS_PER_LIST = 40;
 export const MAX_PROSE_CHARS = 8000;
 export const MAX_STATE_BYTES = 48 * 1024;
@@ -1213,7 +1216,14 @@ export function escapeHeadings(text) {
  */
 export function sanitiseBlock(raw, { maxChars = MAX_PROSE_CHARS, label = 'field' } = {}) {
   const notes = [];
-  if (typeof raw !== 'string') return { text: '', notes };
+  // A list of texts is lines of text, whole. What cannot be read as text is named, never passed over.
+  if (Array.isArray(raw)) {
+    const texts = raw.filter((x) => typeof x === 'string');
+    if (texts.length < raw.length) notes.push(`${label}: dropped ${raw.length - texts.length} item(s) that were not text`);
+    raw = texts.join('\n');
+  }
+  if (raw === undefined || raw === null) return { text: '', notes };
+  if (typeof raw !== 'string') return { text: '', notes: [`${label}: dropped, it was not text`] };
   // Normalise line endings, then strip control characters EXCEPT \n and \t.
   let t = raw.replace(/\r\n?/g, '\n').replace(CONTROL_KEEP_WS_RE, '');
   const r = applyWriteRules(t, { headings: true });
@@ -1290,6 +1300,33 @@ function isIsoish(s) {
   return !Number.isNaN(d.getTime());
 }
 
+// It claims nothing about the statements: a cut or a budget trim of one has its own note.
+// `noRoom`: left out because the whole handoff was over its budget, not for its own length.
+// `noText`: it was sent as a list, an object or a number, which nobody can run.
+function formatRecheckOmittedNote(omitted, { noRoom = false, noText = false } = {}) {
+  const why = noText ? 'it was not text' : noRoom ? 'the handoff being over its size budget' : `longer than ${MAX_RECHECK_CHARS} characters`;
+  const head = `recheck: omitted the command of ${omitted.length} observation(s), ${why}: `;
+  const tail = noText ? '. Send the command as one text on your next save' : `. A cut command cannot be run, so it was left out whole — send ${noRoom ? 'a shorter handoff' : 'a shorter command'} on your next save`;
+  const build = (shown, clip) => {
+    const parts = omitted.slice(0, shown).map((o) => {
+      const pts = Array.from(o.statement);
+      const s = pts.length > clip ? pts.slice(0, clip).join('') : o.statement;
+      return o.len ? `“${s}” (${o.len} characters)` : `“${s}”`;
+    });
+    const more = omitted.length - shown;
+    if (more > 0) parts.push(`and ${more} more`);
+    return parts.join(', ');
+  };
+  const maxShown = Math.min(3, omitted.length);
+  for (let shown = maxShown; shown >= 1; shown--) {
+    for (const clip of [40, 32, 24, 16]) {
+      const mid = build(shown, clip);
+      if (head.length + mid.length + tail.length <= MAX_NOTE_CHARS) return head + mid + tail;
+    }
+  }
+  return (head + build(1, 10) + tail).slice(0, MAX_NOTE_CHARS);
+}
+
 /**
  * Observations carry the CURRENT-vs-OBSERVED-AT-A-MOMENT distinction.
  * `{ statement, observedAt, recheck }`. A missing/invalid `observedAt` is
@@ -1304,7 +1341,8 @@ export function sanitiseObservations(raw, savedAt, { label = 'observations' } = 
   const out = [];
   let dropped = 0;
   let over = 0;
-  let recheckCut = 0;
+  const recheckOmitted = [];
+  const recheckNoText = [];
   let defaulted = 0;      // caller supplied NO observedAt
   let unparseable = 0;    // caller supplied one we could not read
   let badSample = null;
@@ -1334,15 +1372,26 @@ export function sanitiseObservations(raw, savedAt, { label = 'observations' } = 
       observedAt = savedAt;
     }
     else observedAt = new Date(observedAt).toISOString();
-    const { text: recheckRaw, notes: rn } = sanitiseLine(src.recheck, { maxChars: 200, label: `${label} recheck` });
-    if (rn.some((n) => /truncated/.test(n))) recheckCut++;
-    for (const note of rn) if (!/truncated/.test(note) && !notes.includes(note)) notes.push(note);
-    const recheck = recheckRaw.replace(/`/g, '').trim();
-    out.push({ statement, observedAt, recheck: recheck || null });
+    const { text: recheckRaw, notes: rn } = sanitiseLine(src.recheck, { maxChars: Infinity, label: `${label} recheck` });
+    for (const note of rn) if (!notes.includes(note)) notes.push(note);
+    const cleaned = recheckRaw.replace(/`/g, '').trim();
+    // The length is the one the agent sent: flattened, before any escaping made it longer.
+    const sent = typeof src.recheck !== 'string' ? '' : src.recheck
+      .split(/[\r\n\v\f\u0085\u2028\u2029]+/).map((l) => l.trim()).filter(Boolean).join(' ')
+      .replace(CONTROL_KEEP_WS_RE, '').replace(INVISIBLE_RE, '').replace(/`/g, '').trim();
+    const recheckLen = Array.from(sent).length;
+    let recheck = cleaned || null;
+    if (recheckLen > MAX_RECHECK_CHARS) {
+      recheck = null;
+      recheckOmitted.push({ statement, len: recheckLen });
+    }
+    if (src.recheck !== undefined && src.recheck !== null && typeof src.recheck !== 'string') recheckNoText.push({ statement });
+    out.push({ statement, observedAt, recheck });
   }
   if (dropped) notes.push(`${label}: dropped ${dropped} unusable observation(s)`);
   if (over) notes.push(overCapNote(label, over));
-  if (recheckCut) notes.push(`${label}: truncated the recheck of ${recheckCut} observation(s) to 200 chars`);
+  if (recheckOmitted.length) notes.push(formatRecheckOmittedNote(recheckOmitted));
+  if (recheckNoText.length) notes.push(formatRecheckOmittedNote(recheckNoText, { noText: true }));
   // WORDING. These describe a value that was FILLED IN, not one that was
   // refused, and they must not read as a loss. The old text ("stamped … with
   // the save time") reached the Agent-memory view under the UI's own heading
@@ -2234,6 +2283,7 @@ async function summariseProject(domain, project, now) {
   };
   const { safe: scopeDirs } = rootAbs ? await laneSafe(rootAbs, prefix) : { safe: [] };
   const pairs = [];
+  const isIdea = ideaTest(domain, prefix);
   for (const scope of scopeDirs) {
     const { safe: machines } = await laneSafe(resolveInsideState(domain, `${prefix}${scope}`), `${prefix}${scope}`);
     for (const machine of machines) {
@@ -2241,7 +2291,7 @@ async function summariseProject(domain, project, now) {
       if (!curAbs) continue;
       try {
         const st = await stat(curAbs);
-        if (!st.isFile()) continue;
+        if (!st.isFile() || await isIdea(scope, machine)) continue;
         pairs.push({ scope, machine, mtimeMs: st.mtimeMs, lastWriteAt: st.mtime.toISOString() });
       } catch { /* no current.md under this pair */ }
     }
@@ -2255,11 +2305,14 @@ async function summariseProject(domain, project, now) {
   // as no remaining pair's mtime can beat the best agent time found. One
   // journal read on a store whose clocks agree — exactly the one this row
   // always made — and only as many more as a pull has actually reordered.
+  // v4.26.0: beside work of a computer a phone save is not the last one, here as in pickWorkHandoff. The counts above have it.
+  const work = pairs.some((p) => isCloudPlace(p.machine)) && pairs.some((p) => !isCloudPlace(p.machine)) && !(await isFromApps(domain));
   let newest = null;
   let f = null;
   let bestMs = Number.NEGATIVE_INFINITY;
   for (const p of pairs) {
     if (newest && p.mtimeMs < bestMs) break;
+    if (work && isCloudPlace(p.machine)) continue;
     const pf = await readPairJournalFacts(domain, prefix, p.scope, p.machine, now);
     const ms = effectiveSaveMs(pf.writtenAt, p.mtimeMs);
     if (!newest || ms > bestMs) { newest = p; f = pf; bestMs = ms; }
@@ -2284,13 +2337,14 @@ async function summariseProject(domain, project, now) {
  * name that was never made. The one question Setup's routes and its one press
  * ask before they read or write a project's folder. Never throws.
  */
-export async function projectIsListed(domain, project) {
+export async function projectIsListed(domain, project, seen = new Map()) {
   try {
     if (!isSafeSegment(domain) || !isSafeSegment(project)) return false;
     if (project === domain) return true;
     // v4.21.0 (resource gate): the layout scan alone answers it; listProjects also summarised the
     // domain's own project (its journals, read through realpath) on every call, per project, per read.
-    const layout = await scanStateLayout(domain);
+    if (!seen.has(domain)) seen.set(domain, await scanStateLayout(domain));
+    const layout = seen.get(domain);
     return !!(layout && Array.isArray(layout.projects) && layout.projects.some((x) => x && x.project === project));
   } catch { return false; }
 }
@@ -2318,7 +2372,8 @@ export async function listProjects(domain, opts = {}) {
   const rows = [];
 
   const defaultRow = await summariseProject(domain, domain, now);
-  if (defaultRow.hasBrief || defaultRow.savedCopies > 0) rows.push(defaultRow);
+  // Or an idea from the phone (v4.26.0): without its row there is no way to the page that shows it. The row says nothing of it.
+  if (defaultRow.hasBrief || defaultRow.savedCopies > 0 || (await listIdeas(domain, domain)).length) rows.push(defaultRow);
 
   for (const p of layout.projects) {
     if (opts.namesOnly === true) {
@@ -2641,6 +2696,35 @@ export async function resolveProject(input = {}) {
   };
 }
 
+/** The rows of listWorkingScopes that can be called the last work: a phone save beside work (`besideWork`) only when there is nothing else. */
+export function workFirst(rows) {
+  const work = rows.filter((p) => p && p.besideWork !== true);
+  return work.length ? work : rows;
+}
+
+function rowSaveMs(p) {
+  return effectiveSaveMs(p && p.writtenAt, p && typeof p.lastWriteAt === 'string' ? Date.parse(p.lastWriteAt) : NaN);
+}
+
+/**
+ * Pick the newest work handoff over cloud notes (v4.26.0). In a project started on the phone a phone save IS the work: there
+ * the newest save wins, whoever made it. No extra I/O when no cloud save is present.
+ */
+async function pickWorkHandoff(rows, { domain, scope = null, allowNoteOnly = false } = {}) {
+  if (!Array.isArray(rows) || !rows.length) return { picked: null, phoneNote: null };
+  const newestNote = rows.find((r) => r && isCloudPlace(r.machine)) || null;
+  if (!newestNote || await isFromApps(domain)) return { picked: rows[0], phoneNote: null };
+  const work = rows.find((r) => r && !isCloudPlace(r.machine)) || null;
+  const note = {
+    scope: newestNote.scope || scope,
+    machine: newestNote.machine,
+    writtenAt: newestNote.writtenAt || newestNote.lastWriteAt || null,
+  };
+  if (work) return { picked: work, phoneNote: rowSaveMs(newestNote) > rowSaveMs(work) ? note : null };
+  if (allowNoteOnly) return { picked: newestNote, phoneNote: null };
+  return { picked: null, phoneNote: note };
+}
+
 /**
  * Resolve a scope argument, including the `latest` keyword.
  *
@@ -2663,8 +2747,14 @@ export async function resolveScope(domain, project, scope) {
       prefix ? resolveInsideState(domain, project) : stateRoot(domain), LATEST_SCOPE);
     if (exact) return { ok: true, scope: exact, resolvedBy: 'exact' };
     const index = await listWorkingScopes(domain, { project });
-    const newest = index.ok && index.scopes.length ? index.scopes[0].scope : null;
-    return { ok: true, scope: newest, resolvedBy: 'latest', latestFound: !!newest };
+    let rows = index.ok ? index.scopes : [];
+    if (index.ok && index.truncated && !rows.some((s) => !isCloudPlace(s.machine))) {
+      const workIdx = await listWorkingScopes(domain, { project, workOnly: true });
+      if (workIdx.ok && workIdx.scopes.length) rows = [...rows, workIdx.scopes[0]];
+    }
+    const { picked, phoneNote } = await pickWorkHandoff(rows, { domain });
+    const newest = picked ? picked.scope : null;
+    return { ok: true, scope: newest, resolvedBy: 'latest', latestFound: !!newest, ...(phoneNote ? { phoneNote } : {}) };
   }
   const s = slugSegment(raw);
   if (!s) return { ok: false, error: 'invalid-scope', message: `"${scope}" is not a usable scope name.` };
@@ -2857,6 +2947,12 @@ async function writeBriefDoc(domain, project, body, {
   };
 }
 
+/** The body `saveProjectBriefText` would keep of `text`, for a writer that must know its own text again (start-run.js). */
+export function briefBodyAsKept(text) {
+  return keptBrief(applyWriteRules(stripBriefProvenance(text.replace(/\r\n?/g, '\n')), { headings: false }));
+}
+const keptBrief = (rules) => rules.text.replace(/\n{4,}/g, '\n\n\n').trim();
+
 /**
  * Overwrite a project's standing brief with WHOLE MARKDOWN.
  *
@@ -2905,7 +3001,7 @@ export async function saveProjectBriefText(domain, project, text, opts = {}) {
     notes.push('brief: the incoming text carried a Curator provenance comment; the header was re-stamped for this write');
   }
   const rules = applyWriteRules(stripped, { headings: false });
-  const clean = rules.text.replace(/\n{4,}/g, '\n\n\n').trim();
+  const clean = keptBrief(rules);   // the one answer, also for briefBodyAsKept
   notes.push(...rulesNotes('brief', rules));
   if (clean !== rules.text.trim()) notes.push('brief: more than two empty lines in a row became two');
   if (!clean) {
@@ -3187,11 +3283,13 @@ export async function deleteProject(domain, project, opts = {}) {
   let trashPath;
   try {
     // v4.21.0 (F2): this computer's record of the project's code folder goes to the Trash with it, beside it, never inside.
-    trashPath = await moveToTrash(abs, 'projects', `${domain}--${slug}`, { domain, project: slug, folder, knownCopies, formerNames });
+    trashPath = await moveToTrash(abs, 'projects', `${domain}--${slug}`, { domain, project: slug, folder, knownCopies, formerNames }, { expect: await folderPartOf(domain, slug, opts.basis) });
     // v4.18.0: an explicit deletion record, so the fast lane hides every
     // computer's older pairs of this project (absence alone never hides).
     await recordStateDeletion({ op: 'delete', domain, prefix: `${slug}/`, scope: null });
   } catch (err) {
+    if (err && err.code === 'CHANGED') return { ok: false, reason: 'changed', message: err.message };
+    if (err && err.code === 'LEFT_BEHIND') return { ok: false, reason: 'left-behind', message: err.message };
     return { ok: false, reason: 'io', message: `Could not delete the project: ${scrubPaths(String(err?.message ?? err))}` };
   } finally {
     await release();
@@ -3302,6 +3400,87 @@ async function scopeMachineDirs(abs) {
   }
 }
 
+/** How many saves one computer's folder of a scope holds: its history's lines, or the one handoff without a history. `ahead`: how many of them only the fast lane has. */
+async function countSaves(domain, dirRel, hasCurrent) {
+  const rel = `${dirRel}/${JOURNAL_FILENAME}`;
+  const at = await resolveStateReadFull(domain, rel);
+  const linesOf = async (abs) => { const tail = abs ? await readTail(abs, MAX_JOURNAL_TAIL_BYTES) : null; return { n: tail ? parseJournalLines(tail.text).length : 0, more: !!(tail && tail.truncated) }; };
+  const { n, more } = await linesOf(at.abs);
+  const saves = Math.max(n, hasCurrent ? 1 : 0);
+  const ahead = at.via === 'lane' && at.abs ? Math.max(0, saves - (await linesOf(resolveInsideState(domain, rel))).n) : 0;
+  return { saves, more, ...(ahead ? { ahead } : {}) };
+}
+
+// THE FAST LANE'S SAVES ON THE DELETE CARD (v4.26.0). A save that came ahead of a backup is not in the folder, so it does
+// not go to the Trash; but the deletion record hides it, so the card counts it (`ahead`) and the `basis` holds it.
+/** The computers of a scope whose handoff only the lane has. */
+async function laneOnlyMachines(domain, scopeRel, local) {
+  const out = [];
+  for (const m of await laneDirNames(domain, scopeRel)) {
+    if (m !== machineId() && !local.includes(m) && await isFile(await resolveStateRead(domain, `${scopeRel}/${m}/${CURRENT_FILENAME}`))) out.push(m);
+  }
+  return out;
+}
+/** What the lane holds under `rel`, as the second part of a basis; '' when it holds nothing. */
+async function laneBasis(domain, rel) {
+  const v = await loadLaneView();
+  const held = v ? [...v.pairs].filter(([dir, i]) => dir.startsWith(`${domain}/state/${rel}/`) && i.machine !== machineId()) : [];
+  if (!held.length) return '';
+  return '.' + createHash('sha256').update(held.map(([dir, i]) => `${dir} ${i.journalSize} ${i.journalSha} ${i.lastAt}`).sort().join('\n')).digest('hex').slice(0, 32);
+}
+/** The folder's part of a basis the person was shown, once the lane's part still holds. Else CHANGED. No basis: no check. */
+async function folderPartOf(domain, rel, basis) {
+  if (!basis) return undefined;
+  const lane = await laneBasis(domain, rel);
+  if (!basis.endsWith(lane) || basis.length === lane.length || (!lane && basis.includes('.'))) throw changedError();
+  return basis.slice(0, basis.length - lane.length);
+}
+
+/**
+ * v4.26.0: what deleting a project takes, for the delete card: the brief, its documents, every save, and the
+ * tasks somebody still has open. `basis` is read first, so whatever arrives while the rest is counted refuses the
+ * press. READ-ONLY.
+ */
+export async function previewProjectDelete(domain, project) {
+  const base = await checkProjectWritable(domain);
+  if (!base.ok) return base;
+  const target = await checkProjectTarget(domain, project);
+  if (!target.ok) return target;
+  if (target.isDefault) return { ok: false, reason: 'default-project', message: `"${domain}" is this domain's own project. It is deleted with its domain.` };
+  const abs = resolveInsideState(domain, target.project);
+  if (!abs) return { ok: false, reason: 'unsafe-path', message: 'That project resolves outside the state folder.' };
+  let basis;
+  try { basis = await folderBasis(abs) + await laneBasis(domain, target.project); } catch { return { ok: false, reason: 'io', message: 'What would be deleted could not be read. Nothing was deleted.' }; }
+  let handoffs = 0, ideas = 0, more = false, ahead = 0;
+  const isIdea = ideaTest(domain, target.prefix);
+  const { safe: scopes } = await scopeMachineDirs(abs);
+  for (const scope of new Set([...scopes, ...await laneDirNames(domain, target.project)])) {
+    if (RESERVED_SCOPE_NAMES.has(scope.toLowerCase())) continue;
+    const { safe } = await scopeMachineDirs(path.join(abs, scope));
+    const only = await laneOnlyMachines(domain, `${target.prefix}${scope}`, safe);
+    for (const m of [...safe, ...only]) {
+      if (await isIdea(scope, m)) { ideas++; continue; }   // an idea from the phone is no handoff
+      const c = await countSaves(domain, `${target.prefix}${scope}/${m}`, only.includes(m) || await isFile(path.join(abs, scope, m, CURRENT_FILENAME)));
+      handoffs += c.saves; more = more || c.more; ahead += c.ahead || 0;
+    }
+  }
+  const docs = await listFoundations(domain, target.project).catch(() => null);
+  let openTasks = 0;
+  try {
+    const board = await readTaskBoard(domain, target.project);
+    openTasks = ((board && board.board && board.board.tasks) || []).filter((t) => t && !['merged', 'canceled', 'done'].includes(t.state)).length;
+  } catch { /* no plan */ }
+  return {
+    ok: true, domain, project: target.project, basis,
+    hasBrief: await isFile(path.join(abs, BRIEF_FILENAME)),
+    documents: docs && Array.isArray(docs.documents) ? docs.documents.length : null,
+    handoffs, moreHandoffs: more, ...(ideas ? { ideas } : {}), ...(ahead ? { ahead } : {}),
+    keptTexts: !!(await keptDayFiles(domain, target.prefix)),
+    openTasks,
+    hasFolder: !!folderRecordOf(domain, target.project).folder,
+  };
+}
+
 /** Cap on machine copies a delete preview lists (the total is always given). */
 export const MAX_DELETE_PREVIEW_MACHINES = 200;
 
@@ -3315,13 +3494,17 @@ export async function previewWorkStreamDelete(domain, project, scope) {
   if (!base.ok) return base;
   const r = await resolveDeletableScope(domain, project, scope);
   if (!r.ok) return r;
+  let basis;
+  try { basis = await folderBasis(r.abs) + await laneBasis(domain, r.rel); } catch { return { ok: false, reason: 'io', message: 'What would be deleted could not be read. Nothing was deleted.' }; }
   const { safe, unlisted } = await scopeMachineDirs(r.abs);
+  const only = await laneOnlyMachines(domain, r.rel, safe);
+  safe.push(...only);
   const now = Date.now();
   const me = machineId();
   const machines = [];
   for (const machine of safe.slice(0, MAX_DELETE_PREVIEW_MACHINES)) {
     const dirRel = `${r.rel}/${machine}`;
-    const curAbs = resolveInsideState(domain, `${dirRel}/${CURRENT_FILENAME}`);
+    const curAbs = only.includes(machine) ? await resolveStateRead(domain, `${dirRel}/${CURRENT_FILENAME}`) : resolveInsideState(domain, `${dirRel}/${CURRENT_FILENAME}`);
     let cur = null;
     try { cur = curAbs ? await stat(curAbs) : null; } catch { cur = null; }
     const hasCurrent = !!(cur && cur.isFile());
@@ -3344,12 +3527,23 @@ export async function previewWorkStreamDelete(domain, project, scope) {
       bytes: hasCurrent ? cur.size : null,
       hasJournal,
       hasPrevious,
+      ...(await countSaves(domain, dirRel, hasCurrent)),
     });
   }
   machines.sort(byNewestSave);
   for (const m of machines) delete m.mtimeMs;
+  // What an agent gets afterwards: the newest handoff that stays. `again`: only when the one that goes is the last one now.
+  let next = null;
+  try {
+    const all = await listWorkingScopes(domain, { project: r.project });
+    const rows = all && Array.isArray(all.scopes) ? all.scopes : [];
+    // As get_project_context opens it: a save from the phone is not the last work (pickWorkHandoff).
+    const lastNow = (await pickWorkHandoff(rows, { domain })).picked;
+    const stay = (await pickWorkHandoff(rows.filter((x) => x && x.scope !== r.scope), { domain })).picked;
+    if (stay) next = { scope: stay.scope, machine: stay.machine, headline: stay.headline || null, harness: stay.harness || null, harnessLabel: stay.harnessLabel || null, writtenAt: stay.writtenAt || stay.lastWriteAt || null, again: !!lastNow && lastNow.scope === r.scope };
+  } catch { /* the card says nothing about it */ }
   return {
-    ok: true, domain, project: r.project, scope: r.scope,
+    ok: true, domain, project: r.project, scope: r.scope, basis, next,
     path: `${STATE_DIRNAME}/${r.rel}/`,
     restoreTo: `${STATE_DIRNAME}/${r.prefix}`,
     machines,
@@ -3394,10 +3588,12 @@ export async function deleteWorkStream(domain, project, scope, opts = {}) {
     // is what went — not what a preview saw a minute ago.
     ({ safe: machines, unlisted } = await scopeMachineDirs(r.abs));
     trashPath = await moveToTrash(r.abs, 'scopes', `${domain}--${r.project}--${r.scope}`,
-      { domain, project: r.project, scope: r.scope });
+      { domain, project: r.project, scope: r.scope }, { expect: await folderPartOf(domain, r.rel, opts.basis) });
     // v4.18.0: an explicit deletion record (see deleteProject).
     await recordStateDeletion({ op: 'delete', domain, prefix: r.prefix, scope: r.scope });
   } catch (err) {
+    if (err && err.code === 'CHANGED') return { ok: false, reason: 'changed', message: err.message };
+    if (err && err.code === 'LEFT_BEHIND') return { ok: false, reason: 'left-behind', message: err.message };
     return { ok: false, reason: 'io', message: `Could not delete the scope: ${scrubPaths(String(err?.message ?? err))}` };
   } finally {
     await release();
@@ -3826,6 +4022,9 @@ export async function saveWorkingState(project, input = {}, origin = undefined) 
   const harness = sanitiseLine(input.harness, { maxChars: MAX_META_CHARS, label: 'harness' });
   const model = sanitiseLine(input.model, { maxChars: MAX_META_CHARS, label: 'model' });
   push(harness.notes); push(model.notes);
+  for (const k of ['harness', 'model']) {
+    if (input[k] !== undefined && input[k] !== null && typeof input[k] !== 'string') push([`${k}: dropped, it was not text`]);
+  }
 
   const nowState = sanitiseBlock(input.nowState, { label: 'nowState' });
   push(nowState.notes);
@@ -3873,6 +4072,16 @@ export async function saveWorkingState(project, input = {}, origin = undefined) 
     curatorVersion() ? `Curator: ${curatorVersion()}` : null,
   ].filter(Boolean).join(' · ');
 
+  // Check commands go before anything else does: over the budget, the longest is left out first, one at a time.
+  const noRoom = [];
+  while (Buffer.byteLength(renderDoc(`Working state — ${scope}`, hl.text, provenance, STATE_SECTIONS, data, {}, MAX_STATE_BYTES), 'utf8') > MAX_STATE_BYTES) {
+    let longest = null;
+    for (const o of data.observations) if (o.recheck && (!longest || o.recheck.length > longest.recheck.length)) longest = o;
+    if (!longest) break;
+    noRoom.push({ statement: longest.statement });
+    longest.recheck = null;
+  }
+  if (noRoom.length) push([formatRecheckOmittedNote(noRoom, { noRoom: true })]);
   const { doc, omitted } = renderWithinBudget(
     `Working state — ${scope}`, hl.text, provenance, STATE_SECTIONS, data, MAX_STATE_BYTES,
   );
@@ -4652,11 +4861,17 @@ const SAVE_NOTE_REPLACED_RE = /\boverwrote\b/i;
  */
 const BODY_SAVE_NOTE_FIELDS = new Set(STATE_SECTIONS.map((s) => s.key));
 const METADATA_SAVE_NOTE_FIELDS = new Set(['headline', 'harness', 'model', 'scope']);
+const OLD_RECHECK_NOTE_RE = /^observations: truncated the recheck of \d+ observation\(s\) to \d+ chars$/;
 
 /** The `<field>` a `"<field>: …"` note is about, or null if it isn't shaped that way. */
 function saveNoteField(note) {
   const m = /^([A-Za-z][A-Za-z0-9]*):/.exec(note);
   return m ? m[1] : null;
+}
+
+/** True for an omitted-recheck note (new `recheck:` shape, or legacy 200-char journal shape). */
+export function isRecheckNote(note) {
+  return typeof note === 'string' && (saveNoteField(note) === 'recheck' || OLD_RECHECK_NOTE_RE.test(note.trim()));
 }
 
 /**
@@ -4676,17 +4891,19 @@ function saveNoteField(note) {
  *                 (`replace: true`). Nothing the caller sent was lost, but
  *                 something was, so 'complete' would be false comfort.
  *   'clipped'     a loss word fired, but EVERY such note is about a metadata
- *                 field (`headline`/`harness`/`model`/`scope`) — the save's
- *                 own label, not the handoff. The handoff body is stored in
- *                 full. Named apart from `trimmed` because the two cost a
- *                 reader nothing alike: a shortened headline is a smaller,
- *                 less useful index entry; a trimmed body is missing content
- *                 an agent will act on. This split exists because a real save
- *                 was misreported before it did: its ONLY note was "headline:
- *                 truncated to 200 chars (was 244)" and its body — 6698 of
- *                 49152 budget bytes — was untouched, yet the reading badged
- *                 `incomplete` and told the maintainer the handoff was
- *                 missing content. It was not.
+ *                 field (`headline`/`harness`/`model`/`scope`) or an omitted
+ *                 observation `recheck` command (new `recheck:` shape, or the
+ *                 legacy `observations: truncated the recheck of N…` journal
+ *                 shape) — never the handoff body, which is stored in full.
+ *                 Other `observations:` loss notes stay `trimmed`. Named apart
+ *                 from `trimmed` because the two cost a reader nothing alike: a
+ *                 shortened headline is a smaller, less useful index entry; a
+ *                 trimmed body is missing content an agent will act on. This
+ *                 split exists because a real save was misreported before it
+ *                 did: its ONLY note was "headline: truncated to 200 chars (was
+ *                 244)" and its body — 6698 of 49152 budget bytes — was
+ *                 untouched, yet the reading badged `incomplete` and told the
+ *                 maintainer the handoff was missing content. It was not.
  *   'trimmed'     a loss word fired on at least one note that is NOT
  *                 positively known to be metadata-only — i.e. it names a
  *                 BODY field (`nowState`/`decisions`/`traps`/`nextSteps`/
@@ -4713,6 +4930,7 @@ export function classifySaveNotes(notes) {
   const lossNotes = list.filter((n) => SAVE_NOTE_LOSS_RE.test(n));
   if (lossNotes.length) {
     const allMetadataOnly = lossNotes.every((n) => {
+      if (isRecheckNote(n)) return true;
       const field = saveNoteField(n);
       return field !== null && METADATA_SAVE_NOTE_FIELDS.has(field) && !BODY_SAVE_NOTE_FIELDS.has(field);
     });
@@ -5067,7 +5285,7 @@ export async function listScopeMachines(project, scope, opts = {}) {
     return empty;
   }
 
-  const found = [];
+  const found = [], isIdea = ideaTest(project, prefix);
   for (const machine of names) {
     // Containment re-checked per pair, exactly as the index does — a
     // symlinked machine dir can arrive over sync and readdir lists it happily.
@@ -5075,7 +5293,7 @@ export async function listScopeMachines(project, scope, opts = {}) {
     if (!curAbs) continue;
     try {
       const st = await stat(curAbs);
-      if (!st.isFile()) continue;
+      if (!st.isFile() || await isIdea(dirName, machine)) continue;
       found.push({ machine, mtimeMs: st.mtimeMs, lastWriteAt: st.mtime.toISOString(), bytes: st.size });
     } catch { /* no current.md under this machine */ }
   }
@@ -5116,7 +5334,60 @@ export async function listScopeMachines(project, scope, opts = {}) {
  * listWorkingScopes (capped at MAX_INDEX_ENTRIES) and listSessions (v4.12.0,
  * paged, uncapped). `rootMissing` = the state root could not be listed.
  */
-async function statWalkPairs(project, prefix, root) {
+/**
+ * v4.26.0: AN IDEA FROM THE PHONE. A note that Claude or ChatGPT left from the cloud in a project that was not started there
+ * is the person's own thought, not work: the project's page shows it apart (listIdeas), and no agent, list, count or week gets
+ * it. Three things are no idea and stay what they were: every save of a brain started on the phone, a save from a computer,
+ * and a note that reports on a task (the planner waits for that one). A CLAUDE.md that cannot be read counts as "started
+ * there" (isFromApps), so nothing is put aside on a guess. Costs nothing where no cloud place exists. → a test for one pair.
+ */
+function ideaTest(domain, prefix) {
+  let started = null;
+  return async (scope, machine) => {
+    if (!isCloudPlace(machine)) return false;
+    // Its own name says it is an idea. isFromApps is also true for a CLAUDE.md nobody can read, and that must not show one to an agent.
+    if (!isIdeaScope(scope) && await (started ??= isFromApps(domain))) return false;
+    const jAbs = resolveInsideState(domain, `${prefix}${scope}/${machine}/${JOURNAL_FILENAME}`);
+    const newest = jAbs ? newestEntry((await readNewestTail(jAbs, INDEX_JOURNAL_TAIL_BYTES))?.entries) : null;
+    if (newest) return !saveTasks(newest).tasks;
+    // Its history is gone or cannot be read: then its text says whether it reports on a task.
+    const cur = await readCapped(resolveInsideState(domain, `${prefix}${scope}/${machine}/${CURRENT_FILENAME}`), MAX_STATE_BYTES);
+    return !/^## Tasks$[\r\n]+- (?:\[[ x]\] )?T-\d{3,} /m.test(cur?.text || '');
+  };
+}
+/**
+ * A handoffs entry of the Trash that was an idea: by ideaTest's rule, read from the entry's own files, so one deleted by
+ * an earlier build is known too. → null, or { words } (its first words; '' when they cannot be read).
+ */
+export async function trashedIdea(domain, scope, abs) {
+  let places;
+  try { places = (await readdir(abs, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name); } catch { return null; }
+  const named = isIdeaScope(scope);
+  if (!named && !(places.length && places.every((m) => isCloudPlace(m)) && !(await isFromApps(domain)))) return null;
+  let head = '';
+  for (const m of places) {
+    const cur = await readCapped(path.join(abs, m, CURRENT_FILENAME), MAX_STATE_BYTES);
+    if (!named && /^## Tasks$[\r\n]+- (?:\[[ x]\] )?T-\d{3,} /m.test(cur?.text || '')) return null;
+    head ||= (cur && provenanceOf(cur.text).headline) || '';
+  }
+  const all = head.trim().split(/\s+/).filter(Boolean);
+  let words = '';
+  for (const w of all) { if (words && (words + ' ' + w).length > 40) break; words += (words ? ' ' : '') + w; }
+  return { words: words.length > 48 ? words.slice(0, 48) + '…' : words + (words && words.split(' ').length < all.length ? '…' : '') };
+}
+/**
+ * The name an idea is kept under at home: the one the phone gave, and a mark of its text. So another idea under the same name
+ * takes nobody's place, whatever he keeps of his handoffs, and the same text once more is the same idea.
+ */
+export const ideaScope = (scope, text) => `${scope.slice(0, 50).replace(/[-.]+$/, '')}-idea-${createHash('sha256').update(text).digest('hex').slice(0, 8)}`;
+const IDEA_MARK_RE = /-idea-[0-9a-f]{8}$/;
+export const isIdeaScope = (scope) => IDEA_MARK_RE.test(scope);
+/** By the save's own time: the last line of a history is not always the newest save. */
+const newestEntry = (entries) => (entries || []).reduce((a, b) => (a && Date.parse(a.at) > Date.parse(b.at) ? a : b), null);
+
+/** `ideas`: false (none of them, the way every reader gets the pairs), true (with them: the person's own history), 'only'. */
+async function statWalkPairs(project, prefix, root, { ideas = false } = {}) {
+  const isIdea = ideaTest(project, prefix);
   let scopeDirs = [];
   // D7: entries this module cannot address are COUNTED, not silently dropped.
   let unlisted = 0;
@@ -5157,6 +5428,7 @@ async function statWalkPairs(project, prefix, root) {
       try {
         const st = await stat(curAbs);
         if (!st.isFile()) continue;
+        if (ideas !== true && (await isIdea(scope, machine)) !== (ideas === 'only')) continue;
         pairs.push({ scope, machine, mtimeMs: st.mtimeMs, lastWriteAt: st.mtime.toISOString(), bytes: st.size });
       } catch { /* no current.md under this pair */ }
     }
@@ -5209,7 +5481,7 @@ export async function listWorkingScopes(project, opts = {}) {
       distinctScopeCount: 0, truncated: false, unlistedEntries: 0,
     };
   }
-  const pairs = walk.pairs;
+  const pairs = opts && opts.workOnly === true ? walk.pairs.filter((p) => !isCloudPlace(p.machine)) : walk.pairs;
   let unlisted = walk.unlisted;
 
   pairs.sort((a, b) => b.mtimeMs - a.mtimeMs);
@@ -5278,6 +5550,8 @@ export async function listWorkingScopes(project, opts = {}) {
   // the mtime order, the sort being stable). The CAP above is still taken on mtime — see listScopeMachines for
   // the one case that leaves open, and `truncated` beside it says it applies.
   shown.sort(byNewestSave);
+  // v4.26.0: a phone save that stands beside the work (the project was not started there): the page's last handoff is not that one.
+  if (shown.some((p) => isCloudPlace(p.machine)) && !(await isFromApps(project))) for (const p of shown) if (isCloudPlace(p.machine)) p.besideWork = true;
   for (const p of shown) delete p.mtimeMs;
 
   return {
@@ -5318,8 +5592,10 @@ export async function listWorkingScopes(project, opts = {}) {
  */
 async function newestSaveElsewhere(project, prefix, root, scope, sinceMs) {
   const { pairs } = await statWalkPairs(project, prefix, root);
+  const list = pairs || [];
+  const hasWork = list.some((p) => !isCloudPlace(p.machine)) && list.some((p) => isCloudPlace(p.machine)) && !(await isFromApps(project));
   const own = scope.toLowerCase();
-  const later = (pairs || []).filter((p) => p.scope.toLowerCase() !== own && p.mtimeMs > sinceMs)
+  const later = list.filter((p) => p.scope.toLowerCase() !== own && (!hasWork || !isCloudPlace(p.machine)) && p.mtimeMs > sinceMs)
     .sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, 3);
   let best = null;
   for (const p of later) {
@@ -5471,7 +5747,11 @@ export async function readWorkingState(project, opts = {}) {
     out.scopesTruncated = index.ok ? index.truncated : false;
     out.unlistedEntries = index.ok ? (index.unlistedEntries || 0) : 0;
     out.unlistedReason = index.ok ? (index.unlistedReason || null) : null;
-    if (!out.scopeCount) {
+    if (scopeResolution.phoneNote) {
+      out.phoneNote = scopeResolution.phoneNote;
+      out.message = `No work handoff has been saved in "${inner}" yet — only a note from the phone.`
+        + (out.brief.present ? ' The brief IS present.' : '');
+    } else if (!out.scopeCount) {
       out.message = scopeResolution.resolvedBy === 'latest'
         ? `No scope has been saved in "${inner}" yet, so there is no latest one to open.`
           + (out.brief.present ? ' The brief IS present.' : '')
@@ -5490,7 +5770,9 @@ export async function readWorkingState(project, opts = {}) {
   out.scope = wantScope;
   // v4.22.0: a NAMED scope was opened, and somebody saved later in another one.
   if (opts && opts.newerElsewhere === true && scopeResolution.resolvedBy !== 'latest') {
-    const mine = inScope.length ? Math.max(...inScope.map((p) => Date.parse(p.writtenAt || p.lastWriteAt) || 0)) : 0;
+    const workInScope = inScope.filter((p) => !isCloudPlace(p.machine));
+    const pool = workInScope.length && workInScope.length < inScope.length && !(await isFromApps(project)) ? workInScope : inScope;
+    const mine = pool.length ? Math.max(...pool.map((p) => Date.parse(p.writtenAt || p.lastWriteAt) || 0)) : 0;
     const newer = await newestSaveElsewhere(project, prefix, projectRootAbs, wantScope, mine);
     if (newer) out.newerElsewhere = newer;
   }
@@ -5532,6 +5814,8 @@ export async function readWorkingState(project, opts = {}) {
       return { ok: false, reason: 'invalid-machine', message: `"${opts.machine}" is not a usable computer name.` };
     }
     machine = scopeDirAbs ? await resolveExisting(scopeDirAbs, want, { project, relDir: `${prefix}${scopeDir}` }) : null;
+    // An idea is in no reply, also when its computer is named: the place of the phone stands in every report on a task.
+    if (machine && await ideaTest(project, prefix)(scopeDir, machine)) machine = null;
     if (!machine) {
       // The statement must be about the thing that is absent. Saying
       // "no state under scope X" while the same response carries
@@ -5550,7 +5834,12 @@ export async function readWorkingState(project, opts = {}) {
       return out;
     }
   } else {
-    machine = inScope.length ? inScope[0].machine : null;   // newest first
+    const picked = await pickWorkHandoff(inScope, { domain: project, scope: wantScope, allowNoteOnly: true });
+    machine = picked.picked ? picked.picked.machine : null;
+    const note = scopeResolution.phoneNote
+      && (!picked.phoneNote || Date.parse(scopeResolution.phoneNote.writtenAt) >= Date.parse(picked.phoneNote.writtenAt))
+      ? scopeResolution.phoneNote : picked.phoneNote;
+    if (note) out.phoneNote = note;
   }
   if (!machine) {
     out.current = { present: false };
@@ -5646,7 +5935,9 @@ export async function readWorkingState(project, opts = {}) {
   // pin get_project_context's bytes). The summary is parsed from the copy's
   // own header — the provenance line the writer put there — so it needs no
   // sidecar; the TEXT is returned only when asked for (`previous: true`).
-  const prev = await readPreviousHandoff(project, `${prefix}${scopeDir}/${machine}`, opts && opts.previous === true);
+  // v4.26.0: a report on a task can stand where ideas stood before it (saved by v4.25.0): of that place only the reports are told.
+  const onlyReports = isCloudPlace(machine) && !(await isFromApps(project));
+  const prev = onlyReports ? null : await readPreviousHandoff(project, `${prefix}${scopeDir}/${machine}`, opts && opts.previous === true);
   if (prev) out.previous = prev;
 
   const limit = Math.max(1, Math.min(
@@ -5658,7 +5949,7 @@ export async function readWorkingState(project, opts = {}) {
   if (!tail) {
     out.journal = { entries: [], returned: 0, total: 0, totalUnknown: false };
   } else {
-    const { entries } = tail;
+    const entries = onlyReports ? tail.entries.filter((e) => saveTasks(e).tasks) : tail.entries;
     const slice = entries.slice(-limit).reverse().map(e => ({
       at: typeof e.at === 'string' ? e.at.slice(0, 40) : null,
       harness: typeof e.harness === 'string' ? neutraliseProtocol(e.harness).slice(0, MAX_META_CHARS) : null,
@@ -5885,21 +6176,37 @@ export async function readProjectMeta(domain, project) {
  * Nothing left but `version` → the file is removed, so "defaulted" is a
  * shape on disk too.
  */
+const META_STILL_MS = 120;
 async function writeProjectMetaField(domain, target, abs, op, mutate, after) {
   return withFoundationsLock(domain, op, async () => {
-    let existing = {};
-    const r = await readCapped(abs, MAX_PROJECT_META_BYTES);
-    // v4.19.0: a file that cannot be read but holds a team record is not
-    // replaced: the record says who may plan and who was removed.
-    if (r && r.text.includes('"team"') && (await readMetaExact(domain, target.project)).state === 'unreadable') {
-      return { ok: false, reason: 'config_unreadable', status: 409, message: `${PROJECT_META_FILENAME} cannot be read and holds a team record. It is never overwritten: repair it or set it aside, then try again.` };
+    // ONE read decides (v4.26.0): what it cannot read is never taken for an empty file, also not for the moment in which
+    // another program holds it.
+    let meta = await readMetaExact(domain, target.project);
+    let busy = false;
+    if (meta.state === 'unreadable' && meta.bytes) {
+      // No JSON: broken, or another program is just writing it. Only a file that stands still is taken for broken.
+      await new Promise((r) => setTimeout(r, META_STILL_MS));
+      const again = await readMetaExact(domain, target.project);
+      busy = again.state !== 'ok' && !(again.bytes && again.bytes.equals(meta.bytes));
+      meta = again;
     }
-    if (r && !r.truncated) {
-      try {
-        const parsed = JSON.parse(r.text);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) existing = parsed;
-      } catch { /* a malformed file is REPLACED, not merged into */ }
+    if (busy || (meta.state !== 'ok' && meta.state !== 'absent')) {
+      // Never a second read here (v4.26.0): what it finds is not what `existing` below is made of.
+      const buf = busy ? null : meta.bytes || null;
+      // Saved as UTF-16 (Notepad's "Unicode") every sign has a zero byte beside it: the words are looked for without them.
+      const raw = buf ? buf.toString('utf8') : null;
+      const text = raw === null ? null : raw.replace(/\0/g, '');
+      const refuse = (holds) => ({ ok: false, reason: 'config_unreadable', status: 409, message: `${PROJECT_META_FILENAME} cannot be read${holds}. It is never overwritten: repair it or set it aside, then try again.` });
+      if (text === null) return refuse(!busy && meta.tooLarge ? `: it is over ${MAX_PROJECT_META_BYTES / 1024} KB` : ' just now');
+      // v4.19.0: the team record says who may plan and who was removed.
+      if (text.includes('"team"')) return refuse(' and holds a team record');
+      if (text.includes('"started"')) return refuse(' and holds the record of a start');
+      // Who plans, and nothing whole behind it: the record of a start stands beside it, and may be what was cut off.
+      if (text.includes('"orchestration"')) return refuse(' and holds who plans');
+      if (text !== raw && text.trim()) return refuse(', it is not saved as UTF-8');   // only zeros, after a power cut, is nothing
+      /* any other malformed file is REPLACED, not merged into */
     }
+    const existing = meta.state === 'ok' ? meta.obj : {};
     const next = { ...existing, version: PROJECT_META_VERSION };
     mutate(next);
     const empty = Object.keys(next).every((k) => k === 'version');
@@ -10829,7 +11136,7 @@ function savesRoot(domain, opts) {
 export async function listProjectSaves(domain, opts = {}) {
   const r = savesRoot(domain, opts);
   if (r.error) return r.error;
-  const walk = await statWalkPairs(domain, r.prefix, r.root);
+  const walk = await statWalkPairs(domain, r.prefix, r.root, { ideas: opts.ideas === true });
   const foldersLeftOut = walk.pairs.length > SAVES_MAX_PAIRS || walk.unlisted > 0;
   let partial = foldersLeftOut;
   const pairs = [];
@@ -10890,6 +11197,60 @@ export async function listProjectSaves(domain, opts = {}) {
   }
   saves.sort((a, b) => b.at - a.at);
   return { ok: true, project: r.inner, domain, pairs, saves, partial, foldersLeftOut };
+}
+
+/**
+ * The ideas from the phone in one project, newest first (ideaTest). Every idea has a place of its own (ideaScope), so two under
+ * one name are two. Only v4.25.0 laid them over each other: there `earlier` counts the older ones, whose texts stand in All
+ * handoffs. → [{ scope, machine, at, harness, headline, text, earlier }]
+ */
+export async function listIdeas(domain, project) {
+  const r = savesRoot(domain, { project });
+  if (r.error) return [];
+  const walk = await statWalkPairs(domain, r.prefix, r.root, { ideas: 'only' });
+  const out = [];
+  for (const { scope, machine, mtimeMs } of walk.pairs) {
+    const rel = `${r.prefix}${scope}/${machine}`;
+    const abs = await resolveStateRead(domain, `${rel}/${CURRENT_FILENAME}`);
+    const cur = abs ? await readCapped(abs, MAX_STATE_BYTES) : null;
+    if (!cur) continue;
+    const pv = provenanceOf(cur.text), jAbs = resolveInsideState(domain, `${rel}/${JOURNAL_FILENAME}`);
+    const saves = (jAbs ? await readNewestTail(jAbs, INDEX_JOURNAL_TAIL_BYTES) : null)?.entries.length || 1;
+    out.push({ scope, machine, at: new Date(Number.isFinite(pv.savedMs) ? pv.savedMs : mtimeMs).toISOString(), harness: pv.harness, headline: pv.headline, text: pv.clean, earlier: isIdeaScope(scope) ? 0 : saves - 1 });
+  }
+  return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
+/**
+ * One idea to the Trash: only the phone's own folder under that name. The name can be one that work is saved under as well,
+ * and deleteWorkStream would take that work along. `at` is the idea the person saw: a newer one that came meanwhile stays.
+ */
+export async function deleteIdea(domain, project, { scope, machine, at } = {}) {
+  const base = await checkProjectWritable(domain);
+  if (!base.ok) return base;
+  const notHere = { ok: false, reason: 'unknown-idea', message: 'This idea is not here any more. Nothing was deleted.' };
+  const r = await resolveDeletableScope(domain, project, scope);
+  if (!r.ok) return r.reason === 'unknown-scope' ? notHere : r;
+  const release = await acquireFileLock(domainPath(domain), { op: 'delete-idea' });
+  if (!release) return { ok: false, reason: 'locked', message: `Another write is in progress on "${domain}". Nothing was deleted.` };
+  try {
+    const idea = (await listIdeas(domain, project)).find((x) => x.scope === scope && x.machine === machine);
+    const from = idea ? resolveInsideState(domain, `${r.rel}/${machine}`) : null;
+    if (!from) return notHere;
+    if (idea.at !== at) return { ok: false, reason: 'idea-changed', message: 'A newer idea came under this name. Nothing was deleted.' };
+    // v4.25.0 could lay an idea over a report on a task: the plan reads that report from this history.
+    const jAbs = isIdeaScope(scope) ? null : resolveInsideState(domain, `${r.rel}/${machine}/${JOURNAL_FILENAME}`);
+    if (jAbs && (await readNewestTail(jAbs, MAX_JOURNAL_TAIL_BYTES))?.entries.some((e) => saveTasks(e).tasks)) {
+      return { ok: false, reason: 'has-report', message: 'A report on a task lies beside this idea. Nothing was deleted.' };
+    }
+    const trashPath = await moveToTrash(from, 'scopes', `${domain}--${r.project}--${r.scope}`, { domain, project: r.project, scope: r.scope }, { inside: machine });
+    // No deletion record for the fast lane: it is about the whole name and would hide work of another computer that lies here only
+    // in the lane's copy. A folder of the phone never travels there, so nothing of the idea has to be hidden.
+    await rmdir(r.abs).catch(() => { /* work is saved under the same name: it stays */ });
+    return { ok: true, domain, project: r.project, scope, machine, trashId: path.basename(trashPath) };
+  } catch (err) {
+    return { ok: false, reason: 'io', message: `Could not delete the idea: ${scrubPaths(String(err?.message ?? err))}` };
+  } finally { await release(); }
 }
 
 /**
@@ -11016,11 +11377,12 @@ const agentPair = (agent) => {
 async function readMetaExact(domain, project) {
   const abs = projectMetaPath(domain, project);
   if (!abs) return { state: 'unsafe', abs: null };
-  let buf;
+  let buf; let size = 0;
   try {
     const st = await stat(abs);
     if (!st.isFile()) return { state: 'unreadable', abs, error: `${PROJECT_META_FILENAME} is not a file` };
-    if (st.size > MAX_PROJECT_META_BYTES) return { state: 'unreadable', abs, error: `${PROJECT_META_FILENAME} is over ${MAX_PROJECT_META_BYTES} bytes` };
+    if (st.size > MAX_PROJECT_META_BYTES) return { state: 'unreadable', abs, tooLarge: true, error: `${PROJECT_META_FILENAME} is over ${MAX_PROJECT_META_BYTES} bytes` };
+    size = st.size;
     buf = await readFile(abs);
   } catch (err) {
     if (err && err.code === 'ENOENT') return { state: 'absent', abs, bytes: null, obj: {} };
@@ -11028,6 +11390,8 @@ async function readMetaExact(domain, project) {
   }
   let obj;
   try { obj = JSON.parse(buf.toString('utf8')); } catch {
+    // Fewer bytes than the file has: a part of it was read, and a part says nothing about the whole (v4.26.0).
+    if (buf.length < size) return { state: 'unreadable', abs, error: `${PROJECT_META_FILENAME} could not be read` };
     return { state: 'unreadable', abs, bytes: buf, error: `${PROJECT_META_FILENAME} is not valid JSON` };
   }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { state: 'unreadable', abs, bytes: buf, error: `${PROJECT_META_FILENAME} is not a JSON object` };
@@ -11088,11 +11452,14 @@ async function projectFolders(domain, prefix, bad = []) {
   return out;
 }
 
+const START_CONFLICT_NOTICE = 'This project was started on two computers with two different lists, so neither is in force. '
+  + 'Press Undo on one of them, then choose who plans in Setup.';
+
 /**
  * Is this project orchestrated, and by whom? Never throws, never writes.
  *
  *   { ok, on, source: 'project'|null, orchestrator, excluded, since,
- *     by, version, error: null|'meta-unreadable'|'spec-unreadable', notice, warnings, spec }
+ *     by, version, error: null|'meta-unreadable'|'spec-unreadable'|'start-conflict', notice, warnings, spec }
  *
  * Orchestration is ON ONLY by the owner's record: `orchestration` in
  * `project.json`, written by the app (setOrchestration) and travelling by
@@ -11146,6 +11513,9 @@ export async function readOrchestration(domain, project) {
     // their agent wrote as the team's planner, before somebody else planned, is over.
     if (rec && rec.on && t.stalePlan && t.state !== 'left') return off({ source: 'project', version: rec.version, orchestrator: rec.orchestrator, excluded: rec.excluded, since: rec.since, by: rec.by });
   }
+  // v4.26.0 — two starts of one version met in a Backup: neither is in force until one of them is undone.
+  // After the team, whose own record says who plans there.
+  if (meta.state === 'ok' && normaliseStarted(meta.obj.started).state === 'conflict') return off({ error: 'start-conflict', notice: START_CONFLICT_NOTICE });
   // No owner's record (or the record says off): off, and no Spec is shown.
   if (!rec) return off();
   if (!rec.on) return off({ source: 'project', version: rec.version, orchestrator: rec.orchestrator, excluded: rec.excluded, since: rec.since, by: rec.by });
@@ -11217,9 +11587,11 @@ async function newestProjectSpec(domain, prefix, bad = []) {
 }
 
 /**
- * The agents of a project: every (scope, machine) with a save, plus the
- * orchestrator. Never throws.
- *   [{ agent, scope, machine, harness (raw label), lastSaved (ISO|null), headline }]
+ * The agents of a project: every (scope, machine) with a save, plus those the
+ * list a person started names and that have not saved yet (v4.26.0, `named`),
+ * plus the orchestrator. Never throws.
+ *   [{ agent, scope, machine, harness (raw label), lastSaved (ISO|null), headline, named?, inList? }]
+ *   `inList`: what that list has it do (plans · builds · checks), also after its first save.
  */
 export async function listProjectAgents(domain, project, { orchestrator = null } = {}) {
   let idx;
@@ -11232,11 +11604,61 @@ export async function listProjectAgents(domain, project, { orchestrator = null }
     seen.add(agent);
     out.push({ agent, scope: p.scope, machine: p.machine, harness: p.harness || null, model: p.model || null, lastSaved: p.writtenAt || p.lastWriteAt || null, headline: p.headline || null });
   }
+  for (const n of await namedInStart(domain, project)) {
+    const has = out.find((a) => a.agent === n.agent);
+    if (has) { has.inList = n.role; continue; }
+    seen.add(n.agent);
+    out.push({ agent: n.agent, scope: n.scope, machine: n.machine, harness: n.harness, model: null, lastSaved: null, headline: null, named: true, inList: n.role });
+  }
   if (orchestrator && isAgent(orchestrator) && !seen.has(orchestrator)) {
     const { scope, machine } = agentPair(orchestrator);
     out.push({ agent: orchestrator, scope, machine, harness: null, model: null, lastSaved: null, headline: null });
   }
   return out;
+}
+
+/** Whom the started list names; nobody in a Team project (people agree there), and nobody unless the record is in force. */
+async function namedInStart(domain, project) {
+  const inner = project !== undefined && project !== null && project !== '' ? String(project) : domain;
+  if (!isSafeSegment(domain) || projectPrefix(domain, inner) === null) return [];
+  const meta = await readMetaExact(domain, inner);
+  return meta.state === 'ok' && meta.obj.team === undefined ? namedAgents(meta.obj.started) : [];
+}
+
+/**
+ * v4.26.0: WHO SAVED THE PLAN, WHEN, AND WHAT CHANGED, from the journal line of exactly this Spec (its writer's own folder and its
+ * version). Null when that line is not there: an older one would name the wrong save. Never throws.
+ *   → { at, agent, scope, machine, harness (as that save named itself), changed: [ids] } | null
+ */
+export async function readPlanSaved(domain, project, spec) {
+  const inner = project !== undefined && project !== null && project !== '' ? String(project) : domain;
+  const prefix = isSafeSegment(domain) ? projectPrefix(domain, inner) : null;
+  if (prefix === null || !spec || !isAgent(spec.agent) || !Number.isInteger(spec.version)) return null;
+  const { scope, machine } = agentPair(spec.agent);
+  const seam = await orchestrationReadSeam(domain, `${prefix}${spec.agent}/${JOURNAL_FILENAME}`);
+  for (const cap of seam.abs ? [128 * 1024, MAX_JOURNAL_TAIL_BYTES] : []) {
+    const tail = await readTail(seam.abs, cap);
+    if (!tail) return null;
+    const own = parseJournalLines(tail.text, { withSpec: true }).filter((e) => e.kind === 'spec' && e.version === spec.version);
+    const [line] = planLines(own).slice(-1);
+    if (line) {
+      const e = own.find((x) => Date.parse(x.at) === line.at);
+      return { at: new Date(line.at).toISOString(), agent: spec.agent, scope, machine, harness: typeof e.harness === 'string' ? e.harness : null, changed: line.changed };
+    }
+    if (!tail.truncated) return null;
+  }
+  return null;
+}
+
+/**
+ * v4.26.0: which of the agents `named` (by a plan, or as left out) are Claude or ChatGPT that only left ideas here. They stand in
+ * no list, but a task can be for them. Only who is named is looked for, so no answer says that there are ideas.
+ */
+async function onlyIdeasFrom(domain, project, named, agents) {
+  const inCloud = [...new Set(named)].filter((a) => typeof a === 'string' && isCloudPlace(a.split('/')[1]) && !agents.some((x) => x.agent === a));
+  if (!inCloud.length) return [];
+  const left = (await listIdeas(domain, project)).map((x) => `${x.scope.replace(IDEA_MARK_RE, '')}/${x.machine}`);
+  return inCloud.filter((a) => left.includes(a));
 }
 
 /** Every task report on every save of a project, newest first. Never throws. */
@@ -11363,7 +11785,9 @@ export async function readPlanAt(domain, project, at) {
     tasks: board.tasks.map((b, i) => ({
       id: b.id, title: neutraliseProtocol(b.title), state: b.state, source: b.source, by: b.by, review: b.review, pr: b.pr,
       // When this state began: the report's time, or the plan save that first said it; null = before the history.
-      since: iso(b.source === 'report' ? b.since : tasks[i].since),
+      since: b.state === 'merged'
+        ? validMergeTime(b.source === 'report' ? b.since : tasks[i].since, Date.now())
+        : iso(b.source === 'report' ? b.since : tasks[i].since),
       planState: tasks[i].state,
       ...(b.reviewed ? { reviewed: { ...b.reviewed, at: iso(b.reviewed.at), ...(b.reviewed.note ? { note: neutraliseProtocol(b.reviewed.note) } : {}) } } : {}),
     })),
@@ -11477,7 +11901,7 @@ async function taskReportFor(domain, project, me, records) {
  *   throw stops the write (`backup_failed`), so nothing changes uncopied.
  * Refusals: readonly / invalid-state-project / unknown-state-project (from
  * checkProjectTarget), `invalid-expect`, `config_unreadable` (409 — an
- * unreadable project.json is never overwritten), `moved` (+ current),
+ * unreadable project.json is never overwritten), `start-conflict`, `moved` (+ current),
  * `unknown-agent`, `locked`, `backup_failed`, `io`.
  */
 export async function setOrchestration(domain, project, input = {}) {
@@ -11504,16 +11928,18 @@ export async function setOrchestration(domain, project, input = {}) {
     }
     // v4.19.0 — in a Team project who plans is agreed between people
     // (team-record.js); here only `excluded` may change.
-    let stale = false;
+    let stale = false; let inTeam = false;
     if (meta.state === 'ok' && meta.obj.team !== undefined) {
       // Over is over for everybody: a member's own record does not say that the owner stopped it.
       const t = await teamStateOf(domain, target.project, target.prefix, meta);
       const live = !['left', 'removed', 'stopped'].includes(t.state);
-      stale = t.stalePlan === true;
+      stale = t.stalePlan === true; inTeam = live;
       if (live && !(cur && cur.on && i.on && i.orchestrator === cur.orchestrator)) {
         return { ok: false, reason: 'team-project', message: 'This is a Team project. Who plans the tasks is chosen under Work with other people.' };
       }
     }
+    // v4.26.0: nobody can choose who plans while two starts disagree; said as that, not as "changed since you read it".
+    if (!inTeam && meta.state === 'ok' && normaliseStarted(meta.obj.started).state === 'conflict') return { ok: false, reason: 'start-conflict', message: START_CONFLICT_NOTICE };
     const curVersion = cur ? cur.version : 0;
     if (i.expect !== curVersion) {
       return {
@@ -11525,12 +11951,13 @@ export async function setOrchestration(domain, project, input = {}) {
     let orchestrator = cur ? cur.orchestrator : null;
     let excluded = cur ? cur.excluded : [];
     if (i.on) {
-      const agents = new Set((await listProjectAgents(domain, target.project)).map((a) => a.agent));
+      const rows = await listProjectAgents(domain, target.project), agents = new Set(rows.map((a) => a.agent));
       const want = typeof i.orchestrator === 'string' ? i.orchestrator : '';
       if (!isAgent(want) || !agents.has(want)) {
         return { ok: false, reason: 'unknown-agent', agent: want.slice(0, 140), message: `"${want.slice(0, 140)}" is not an agent of this project (an agent harness that has saved here).` };
       }
       const ex = Array.isArray(i.excluded) ? i.excluded : [];
+      for (const a of await onlyIdeasFrom(domain, target.project, ex, rows)) agents.add(a);
       const badEx = ex.find((a) => typeof a !== 'string' || !isAgent(a) || !agents.has(a) || a === want);
       if (badEx !== undefined) {
         return { ok: false, reason: 'unknown-agent', agent: String(badEx).slice(0, 140), message: `"${String(badEx).slice(0, 140)}" cannot be left out: it is not another agent of this project.` };
@@ -11575,7 +12002,7 @@ export async function setOrchestration(domain, project, input = {}) {
  * THE ORCHESTRATOR'S WRITE (save_spec). Replaces SPEC.md in the caller's OWN
  * (scope, this machine) folder — never anyone else's — and appends one
  * `kind: 'spec'` journal line there. Refusals in the contract's order (§3.1):
- * readonly (checkProjectTarget), `orchestration-off`, `meta-unreadable`,
+ * readonly (checkProjectTarget), `meta-unreadable`, `start-conflict`, `orchestration-off`,
  * `machine-unavailable`, `not-orchestrator`, `spec-unreadable`, `spec-moved` (+ current, under
  * the domain lock), `task-removed`, `spec-too-large` / `too-many-tasks`,
  * `invalid-assignee`. Unreadable task lines are saved and returned as
@@ -11587,6 +12014,7 @@ export async function saveSpec(domain, project, input = {}) {
   const i = input && typeof input === 'object' ? input : {};
   const orch = await readOrchestration(domain, target.project);
   if (orch.error === 'meta-unreadable') return { ok: false, reason: 'meta-unreadable', message: orch.notice };
+  if (orch.error === 'start-conflict') return { ok: false, reason: 'start-conflict', message: orch.notice };
   if (!orch.on) {
     return { ok: false, reason: 'orchestration-off', message: 'This project is not orchestrated. The owner turns it on in The Curator: Setup › Orchestrate this project.' };
   }
@@ -11682,6 +12110,7 @@ export async function saveSpec(domain, project, input = {}) {
       return { ok: false, reason: 'too-many-tasks', message: `A Spec holds at most ${SPEC_MAX_TASKS} task lines (this one has ${next.taskLines}).` };
     }
     const agents = await listProjectAgents(domain, target.project, { orchestrator: orch.orchestrator });
+    for (const agent of await onlyIdeasFrom(domain, target.project, next.tasks.flatMap((t) => [t.by, t.review]), agents)) agents.push({ agent, scope: agent.split('/')[0], machine: agent.split('/')[1], harness: null, model: null, lastSaved: null, headline: null });
     const known = new Set(agents.map((a) => a.agent));
     const bad = [];
     const people = team ? teamAssignees(team, next, Math.max(curVersion, fileVersion) + 1) : null;
@@ -11703,16 +12132,54 @@ export async function saveSpec(domain, project, input = {}) {
       };
     }
     const saved = new Date().toISOString();
+    const nowMs = Date.parse(saved);
     const version = Math.max(curVersion, team ? fileVersion : 0) + 1;
     const workers = workersOf(agents, orch);
-    const text = serialiseSpec({
+    const curTasks = new Map(((cur && cur.tasks) || []).map((t) => [t.id, t]));
+    const curIds = new Set((cur && cur.ids) || []);
+    const curMerged = cur && cur.front && cur.front.merged instanceof Map ? cur.front.merged : new Map();
+    const curHasList = curTasks.size > 0;
+    const curHasWarnings = Boolean(cur && Array.isArray(cur.warnings) && cur.warnings.length > 0);
+    // Stamp `saved` only when we KNOW the current file did not already say merged;
+    // when unknown (already merged, unreadable line, or no parsable task list), keep stored time or write none.
+    const knownNotMerged = (id) => {
+      if (!cur) return true;
+      const was = curTasks.get(id);
+      if (was) return was.status !== 'merged';
+      if (curIds.has(id) || curMerged.has(id)) return false;
+      return curHasList && !curHasWarnings;
+    };
+    const pullEntry = readPulls(nowMs).get(`${domain}/${target.project}`) || null;
+    const nextMerged = new Map();
+    for (const t of next.tasks) {
+      if (t.status !== 'merged') continue;
+      const prNum = pullEntry && t.pr ? pullNumberOf(t.pr, pullEntry.repo) : null;
+      const ghFact = prNum !== null ? pullEntry.pulls.get(prNum) : null;
+      const ghMerged = ghFact && ghFact.state === 'merged' ? validMergeTime(ghFact.mergedAt, nowMs) : null;
+      if (knownNotMerged(t.id)) {
+        nextMerged.set(t.id, ghMerged || saved);
+      } else {
+        const keep = ghMerged || validMergeTime(curMerged.get(t.id), nowMs) || null;
+        if (keep) nextMerged.set(t.id, keep);
+      }
+    }
+    const nextTaskIds = new Set(next.tasks.map((t) => t.id));
+    for (const id of next.ids) {
+      if (nextTaskIds.has(id)) continue;
+      const keep = validMergeTime(curMerged.get(id), nowMs);
+      if (keep) nextMerged.set(id, keep);
+    }
+    const frontBase = {
       project: target.project, version, orchestrator: orch.orchestrator,
       agents: [orch.orchestrator, ...workers], saved,
       ...(team ? { team: Math.max(team.record.version, team.effective.since), people: people.people, offers: people.offers, earlier: people.earlier } : {}),
-    }, clean);
-    if (Buffer.byteLength(text, 'utf8') > SPEC_MAX_BYTES) {
-      return { ok: false, reason: 'spec-too-large', message: `A Spec is at most ${SPEC_MAX_BYTES / 1024} KiB (this one is ${Math.ceil(Buffer.byteLength(text, 'utf8') / 1024)} KiB).` };
+    };
+    const baseText = serialiseSpec(frontBase, clean);
+    const baseBytes = Buffer.byteLength(baseText, 'utf8');
+    if (baseBytes > SPEC_MAX_BYTES) {
+      return { ok: false, reason: 'spec-too-large', message: `A Spec is at most ${SPEC_MAX_BYTES / 1024} KiB (this one is ${Math.ceil(baseBytes / 1024)} KiB).` };
     }
+    const text = nextMerged.size ? serialiseSpec({ ...frontBase, merged: nextMerged }, clean) : baseText;
     const dirAbs = resolveInsideState(domain, dirRel);
     try { await mkdir(dirAbs, { recursive: true }); } catch (err) {
       return { ok: false, reason: 'io', message: `Could not create the state folder: ${scrubPaths(String(err?.message ?? err))}` };
@@ -12214,7 +12681,7 @@ export const __teamStore = Object.freeze({
 });
 
 /** The `orchestration` field of get_project_context in a Team project. */
-async function teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor }) {
+async function teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor, mergedAtField }) {
   const { orch } = tb; const v = tb.team; const p = v.plan;
   const open = (t) => t.state !== 'merged' && t.state !== 'canceled';
   // YOUR TASKS: given by your own side's Spec, or accepted by your person for
@@ -12305,7 +12772,7 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
   } else field.waiting_for_your_person = [];
   field.people = v.people.map((q) => ({
     person: q.id, login: q.login, name: q.shown, as_of: q.here ? null : q.asOf, here: q.here, verified: q.here ? true : q.verified, state: q.state,
-    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, ...(t.done ? { done: true } : {}), answer: t.answer, ...(unchanged ? {} : { ...saidOf(t), ...(open(t) ? rv(t) : {}) }) })) } : {}),
+    ...(role === 'orchestrator' ? { tasks: v.tasks.filter((t) => t.person === q.id || t.offeredReview === q.id).map((t) => ({ id: t.id, state: t.state, ...(t.done ? { done: true } : {}), ...mergedAtField(t), answer: t.answer, ...(unchanged ? {} : { ...saidOf(t), ...(open(t) ? rv(t) : {}) }) })) } : {}),
   }));
   field.held_back = v.held.length;
   if (role === 'orchestrator') {
@@ -12313,7 +12780,7 @@ async function teamContext(domain, project, tb, { you, role, include, seenRaw, h
     field.agents = tb.agents.map((a) => ({
       agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) || away.has(a.agent) ? 'excluded' : 'worker',
       ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
-      tasks: v.tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...(unchanged || !open(t) ? {} : rv(t)) })),
+      tasks: v.tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...mergedAtField(t), ...(unchanged || !open(t) ? {} : rv(t)) })),
     }));
   }
   return { field, sha256: p ? sha : null };
@@ -12328,7 +12795,8 @@ async function orchestrationContext(domain, project, { callerScope, include, see
   const tb = await readTaskBoard(domain, project);
   const { orch } = tb;
   if (!orch.on) return null;
-  const scope = callerScope ? slugSegment(String(callerScope)) : null;
+  const named = callerScope ? slugSegment(String(callerScope)) : null;
+  const scope = named === LATEST_SCOPE ? null : named;   // `latest` opens the newest handoff; it names nobody
   const machine = machineId();
   const you = scope && machine ? `${scope}/${machine}` : null;
   const role = !you ? null : you === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(you) ? 'excluded' : 'worker';
@@ -12364,9 +12832,19 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     }
     return h;
   };
-  const seenMerged = mergedOnGitHub(domain, project, tasks);   // v4.20.0 (F58): the app's kept answer; no request
+  const nowMs = Date.now();
+  const pullEntry = readPulls(nowMs).get(`${domain}/${project}`) || null;
+  const mergedAtField = (t) => {
+    if (t.state !== 'merged') return {};
+    const prNum = pullEntry && t.pr ? pullNumberOf(t.pr, pullEntry.repo) : null;
+    const ghFact = prNum !== null ? pullEntry.pulls.get(prNum) : null;
+    const at = (ghFact && ghFact.state === 'merged' ? validMergeTime(ghFact.mergedAt, nowMs) : null)
+      || validMergeTime(t.since, nowMs);
+    return at ? { merged_at: at } : {};
+  };
+  const seenMerged = mergedOnGitHub(domain, project, tasks, nowMs);   // v4.20.0 (F58): the app's kept answer; no request
   if (tb.team) {
-    const r = await teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor });
+    const r = await teamContext(domain, project, tb, { you, role, include, seenRaw, handoffFor, mergedAtField });
     if (seenMerged && r && r.field) r.field.merged_on_github = seenMerged;
     return r;
   }
@@ -12408,7 +12886,7 @@ async function orchestrationContext(domain, project, { callerScope, include, see
     out.agents = tb.agents.map((a) => ({
       agent: a.agent, role: a.agent === orch.orchestrator ? 'orchestrator' : orch.excluded.includes(a.agent) || away.has(a.agent) ? 'excluded' : 'worker',
       ...(unchanged ? {} : { harness: a.harness, headline: a.headline, saved: a.lastSaved }),
-      ...(unreadable ? {} : { tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...saidBy(t), ...rv(t) })) }),
+      ...(unreadable ? {} : { tasks: tasks.filter((t) => t.by === a.agent).map((t) => ({ id: t.id, state: t.state, ...mergedAtField(t), ...saidBy(t), ...rv(t) })) }),
     }));
   }
   if (seenMerged) out.merged_on_github = seenMerged;

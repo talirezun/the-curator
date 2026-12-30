@@ -34,7 +34,7 @@
  */
 import path from 'path';
 import { readFileSync, existsSync, readdirSync, statSync } from 'fs';
-import { readFile, readdir, mkdir, rename, rm, rmdir, stat } from 'fs/promises';
+import { readFile, readdir, lstat, mkdir, rename, rm, rmdir, stat } from 'fs/promises';
 import { listDomains, domainPath, isDomainReadonly } from './files.js';
 import { acquireFileLock } from './write-registry.js';
 import {
@@ -44,10 +44,13 @@ import {
 import { HANDOFFS_DIRNAME, parseDayName, splitDay } from './handoff-format.js';
 import { rewriteDay } from './handoff-files.js';
 import { mergeHandoffFile } from './sync-records.js';
+import { mergeStartedFile } from './start-record.js';
+import { writeFileAtomic } from './atomic-write.js';
 import { getProjectRepos, setProjectRepo, getKnownProjectCopies } from './config.js';
 import { forgetSetupReading } from './setup-readings.js';
 import { getTrashDir } from './paths.js';
 import { readTeamLeft, addTeamLeft } from './team-choices.js';
+import { WORKERS_FILENAME, MAX_WORKERS_FILE_BYTES, validateWorkersFile, parseIsoMs } from './workers.js';
 
 /** Former names kept per project (the newest). */
 export const FORMER_MAX = 12;
@@ -220,6 +223,79 @@ export async function carrySettings(domain, from, to) {
 
 const lf = async (abs) => { try { return (await readFile(abs, 'utf8')).replace(/\r\n/g, '\n'); } catch { return ''; } };
 
+async function inspectWorkersFile(abs) {
+  let lst;
+  try {
+    lst = await lstat(abs);
+  } catch (err) {
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) return { status: 'missing' };
+    return { status: 'unreadable' };
+  }
+  if (lst.isSymbolicLink() || !lst.isFile() || lst.size > MAX_WORKERS_FILE_BYTES) {
+    return { status: 'unreadable' };
+  }
+  let text;
+  try {
+    text = await readFile(abs, 'utf8');
+  } catch {
+    return { status: 'unreadable' };
+  }
+  const v = validateWorkersFile(text);
+  if (v.ok) return { status: 'ok', savedMs: parseIsoMs(v.file.saved) ?? -Infinity };
+  if (v.newer) return { status: 'newer', v: v.v };
+  return { status: 'unreadable' };
+}
+
+/**
+ * Reconcile `workers.json` when two pair folders join: the copy with the later
+ * `saved` timestamp survives regardless of which journal won; a newer-format or
+ * unreadable copy is never destroyed by a readable older one (kept at
+ * `workers.json` or beside it under another name).
+ */
+async function mergePairWorkersFile(src, dst, from) {
+  const srcWorkers = path.join(src, WORKERS_FILENAME);
+  const dstWorkers = path.join(dst, WORKERS_FILENAME);
+  const [srcInfo, dstInfo] = await Promise.all([
+    inspectWorkersFile(srcWorkers),
+    inspectWorkersFile(dstWorkers),
+  ]);
+  if (srcInfo.status === 'missing') return;
+  if (dstInfo.status === 'missing') {
+    await rename(srcWorkers, dstWorkers);
+    return;
+  }
+  if (await sameBytes(srcWorkers, dstWorkers)) {
+    await rm(srcWorkers, { force: true });
+    return;
+  }
+  if (srcInfo.status === 'ok' && dstInfo.status === 'ok') {
+    if (srcInfo.savedMs > dstInfo.savedMs) {
+      await rename(srcWorkers, dstWorkers);
+    } else {
+      await rm(srcWorkers, { force: true });
+    }
+    return;
+  }
+
+  // At least one side is newer-format or unreadable: keep BOTH, never destroy either.
+  const srcTakesMain = (srcInfo.status === 'newer' && (dstInfo.status !== 'newer' || srcInfo.v > dstInfo.v))
+    || (srcInfo.status === 'ok' && dstInfo.status === 'unreadable');
+  const aside = await freeBeside(dst, WORKERS_FILENAME, from);
+  if (!aside) return; // no free name: leave both untouched
+  const asideAbs = path.join(dst, aside);
+  if (srcTakesMain) {
+    try {
+      await rename(dstWorkers, asideAbs);
+      await rename(srcWorkers, dstWorkers);
+    } catch {
+      // If dst could not be moved aside, keep dst untouched and save src beside it.
+      await rename(srcWorkers, asideAbs).catch(() => {});
+    }
+  } else {
+    await rename(srcWorkers, asideAbs).catch(() => {});
+  }
+}
+
 /** One pair folder joins the project. Returns the scope it went to. */
 async function joinPair(domain, from, to, scope, machine) {
   const src = resolveInsideState(domain, `${from}/${scope}/${machine}`);
@@ -230,12 +306,20 @@ async function joinPair(domain, from, to, scope, machine) {
   if (await isDir(dst)) {
     const [a, b] = await Promise.all([lf(path.join(src, JOURNAL_FILENAME)), lf(path.join(dst, JOURNAL_FILENAME))]);
     if (a && b && a.startsWith(b)) {
-      // The arriving history goes on from the one here: its files are the newer ones.
-      for (const e of await readdir(src, { withFileTypes: true })) if (e.isFile()) await rename(path.join(src, e.name), path.join(dst, e.name));
+      // The arriving history goes on from the one here: its files are the newer ones,
+      // except workers.json which is chosen by its own `saved` timestamp and format safety.
+      await mergePairWorkersFile(src, dst, from);
+      for (const e of await readdir(src, { withFileTypes: true })) {
+        if (e.isFile() && e.name !== WORKERS_FILENAME) await rename(path.join(src, e.name), path.join(dst, e.name));
+      }
       await rmdir(src).catch(() => {});
       return scope;
     }
-    if (a && b.startsWith(a)) { await rm(src, { recursive: true, force: true }); return scope; }   // all of it is here already
+    if (a && b.startsWith(a)) {
+      await mergePairWorkersFile(src, dst, from);
+      await rm(src, { recursive: true, force: true });
+      return scope;
+    }   // all of it is here already
     for (let n = 1; n < 100 && await isDir(dst); n++) {
       dstScope = slugSegment(`${scope}-from-${from}`.slice(0, 60) + (n > 1 ? `-${n}` : ''));
       dst = at(dstScope);
@@ -326,6 +410,18 @@ async function joinDayFiles(domain, from, to) {
   return n;
 }
 
+/** `started` (and the `orchestration` that goes with it) of the project.json at `from` joins the one at `to`; nothing else of it. */
+async function joinStarted(from, to) {
+  const theirs = await readFile(from).catch(() => null);
+  const ours = await readFile(to).catch(() => null);
+  if (!theirs || !ours) return;
+  let isRecord = false;
+  try { isRecord = JSON.parse(theirs.toString('utf8')).started !== undefined; } catch { /* no record in it */ }
+  if (!isRecord) return;
+  const joined = mergeStartedFile(null, ours, theirs, ours);
+  if (!joined.equals(ours)) await writeFileAtomic(to, joined);
+}
+
 /** Files at the root of the old folder (not its brief): moved, never over another; another text beside. */
 async function joinRootFiles(domain, from, to) {
   const src = resolveInsideState(domain, from);
@@ -336,6 +432,9 @@ async function joinRootFiles(domain, from, to) {
     if (!e.isFile() || e.name === BRIEF_FILENAME) continue;
     const at = path.join(src, e.name);
     if (await sameBytes(at, path.join(dst, e.name))) { await rm(at, { force: true }); continue; }
+    // v4.26.0: what was started, or undone, on the other computer under the old name joins the project's own record (the
+    // higher version holds): in a file beside it an Undo would be read by nobody, and the start would go on.
+    if (e.name === 'project.json') await joinStarted(at, path.join(dst, e.name));
     const name = existsSync(path.join(dst, e.name)) ? await freeBeside(dst, e.name, from) : e.name;
     if (!name) continue;
     await rename(at, path.join(dst, name)); n++;

@@ -38,7 +38,7 @@ import { fmtAge } from './format.js';
 import { asOfWords } from './as-of.js';
 import {
   LANE_TROUBLE, HOME_WORDS, KEPT_IN_STEP_CHECKED, KEPT_IN_STEP_LAST_CHECKED, LAST_CHANGE, PERSON_AS_OF,
-  AS_OF_BACKUP, UNNAMED_COMPUTER, WAITING_FOR_GITHUB, cleanName,
+  AS_OF_BACKUP, BACKUP_TIME_NOT_KNOWN, SAVE_TIME_NOT_KNOWN, UNNAMED_COMPUTER, WAITING_FOR_GITHUB, cleanName,
 } from './words.js';
 
 /** A check at most this old, with an arrival, is "kept in step" with a ✓. */
@@ -63,7 +63,11 @@ function computerOf(c, now, laneOn) {
   const useLane = laneOn && !o.cloud && has(o.sentAt);
   const at = useLane ? o.sentAt : has(o.backupAt) ? o.backupAt : laneOn && !o.cloud ? o.sentAt : o.backupAt;
   const age = has(at) ? fmtAge(at, now) : null;
-  const words = useLane || (laneOn && !o.cloud && !has(at)) ? LAST_CHANGE(age || 'not known') : (o.cloud || o.backupKind === 'save' ? asOfWords('save', age || 'a time not known') : AS_OF_BACKUP(age || 'a time not known'));
+  const words = useLane || (laneOn && !o.cloud && !has(at))
+    ? LAST_CHANGE(age || 'not known')
+    : (o.cloud || o.backupKind === 'save'
+      ? (age ? asOfWords('save', age) : SAVE_TIME_NOT_KNOWN)
+      : (age ? AS_OF_BACKUP(age) : BACKUP_TIME_NOT_KNOWN));
   return { kind: 'computer', name, changeAt: has(at) ? at : null, age, words, ...(o.cloud ? { cloud: true } : {}) };
 }
 

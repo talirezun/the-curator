@@ -10,6 +10,7 @@
 
 import { fmtCount } from '../../shared/format.js';
 import { PHONE_AND_WEB, CLOUD_BACKUP, CLOUD_NEEDS } from '../../shared/words.js';
+import { withAge } from '../../shared/format.js';
 import { ageOf, incomingFromWords, heldBackWords, splitFirstSentence, supportLine, needItems, needsHoldBackUp, stateOfOthers, TOKEN_DOOR } from './model.js';
 import { FIX_IN_SETUP } from '../projects/doors.js';
 import { deletionAsk } from '../../shared/sync-deletion-card.js';
@@ -142,9 +143,11 @@ const fold = (list) => list.map((it) => it.reason + (it.id === 'merge-stopped' ?
 const join = (...p) => p.filter(Boolean).join(' ');
 
 /** The line at rest: the first need, else where the knowledge stands. → { line, used (needs it speaks for) } */
-function restLine(f, needs, auto) {
+function restLine(f, needs, auto, put = [], now = Date.now()) {
   const held = f.heldBack ? heldBackWords(f.heldBack).replace(/\.?$/, '.') : '';
   const from = incomingFromWords(f);
+  const starts = f.starts || [];
+  const half = starts.length ? 'The start of ' + starts.map((x) => x.name).join(' and ') + ' stopped halfway, so it waits here. Finish it or undo it.' : '';
   const wait = f.incoming > 0 ? changes(f.incoming) + (from ? ' from ' + from : '') + (f.incoming === 1 ? ' waits' : ' wait') + ' on GitHub.' : '';
   if (needs.length) {
     const it = needs[0];
@@ -155,12 +158,18 @@ function restLine(f, needs, auto) {
     // Back up now has one place, at the top right, before the press and while it runs; any other fix stands under the line.
     return { line: { state: failed ? 'failed' : 'ask', words: it.reason, more, ...(runFix(it) ? { atTop: true } : { fix: it }) }, used: [it, ...same] };
   }
-  const say = (state, words, more) => ({ line: { state, words, more: more || '' }, used: [] });
+  // A trouble that was only put off is still there: never "backed up" over it, only when the last one was.
+  const trouble = put.some((n) => n.id !== 'secret-in-repo' && n.id !== 'stale-changes');
+  const lastFailed = put.some((n) => n.id === 'last-run-failed');
+  const say = (state, words, more) => (state === 'done' && trouble
+    ? { line: { state: 'still', words: lastFailed ? 'Last try failed' : withAge('Last backup', ageOf(f.lastBackupAt, now)), more: more || '' }, used: [] }
+    : { line: { state, words, more: more || '' }, used: [] });
   if (f.pending === null) return say('unknown', 'The changes here could not be counted', wait);
-  if (f.pending > 0) return say('still', changes(f.pending) + (f.pending === 1 ? ' here is' : ' here are') + ' not backed up', join(wait || (auto && auto.enabled && !auto.paused ? 'Automatic backup sends them within 15 min.' : ''), held));
+  if (f.pending > 0) return say('still', changes(f.pending) + (f.pending === 1 ? ' here is' : ' here are') + ' not backed up', join(wait || (auto && auto.enabled && !auto.paused ? 'Automatic backup sends them within 15 min.' : ''), held, half));
   if (!f.lastBackupAt) return say('off', 'Not backed up yet', 'Back up now sends this computer’s knowledge to GitHub.');
   if (f.needsUnknown) return say('unknown', 'Can’t check the backup now');
   if (f.heldBack) return say('still', plural(f.heldBack, 'file is', 'files are') + ' not backed up', join(f.heldBack === 1 ? 'It looks like a key or password, so it is never sent.' : 'They look like keys or passwords, so they are never sent.', wait));
+  if (half) { const s = say('still', 'Not everything is backed up', join(half, wait)); s.line.start = starts[0]; return s; }
   if (f.wikiBackedUp === false) return say('still', 'Not everything is backed up', wait);
   if (f.phone && Number.isSafeInteger(f.phone.waiting) && f.phone.waiting > 0) return say('still', CLOUD_NEEDS.waits(f.phone.waiting), join(CLOUD_NEEDS.waitsLine, wait));
   // Only a MEASURED zero of originals may say everything (C-11); otherwise their row says what is only here.
@@ -242,6 +251,11 @@ export function livePicture(m) {
     f = { ...f, incoming: 0, ...(m.outcome.kind === 'pull' ? {} : { pending: 0 }) };
     needs = needs.filter((n) => !runFix(n));
   }
+  // v4.26.0: what was put off with Not now leaves the line and the list; the marks on the way go on saying what is so.
+  const every = needs;
+  const off = typeof m.off === 'function' ? m.off : () => null;
+  const put = needs.map((n) => ({ ...n, until: off(n.putItem) })).filter((n) => n.until);
+  needs = needs.filter((n) => !put.some((x) => x.id === n.id));
   const going = !!(m.frame || m.acting);
   const o = !going && m.outcome ? m.outcome : null;
   const failed = o && o.ok === false && !m.ask ? o : null;
@@ -263,7 +277,8 @@ export function livePicture(m) {
   // "Backed up" stands until something here changes; what the run had to say beside it stays.
   else if (o && o.ok && (o.kind === 'pull' || !(f.pending > 0))) { line = doneLine(o, { ...m, hasBox }); bandNeeds = needs; }
   else {
-    ({ line, used } = restLine(f, needs, m.auto));
+    ({ line, used } = restLine(f, needs, m.auto, put, now));
+    if (used.length) line.put = used.map((n) => n.putItem);
     bandNeeds = needs.filter((n) => !used.includes(n));
     // Keep what came home beside restLine when something changed here meanwhile.
     if (o && o.ok) line.more = join(cw.say, line.more, m.gap, m.extras);
@@ -278,18 +293,18 @@ export function livePicture(m) {
   }
 
   // ── this computer ──
-  const stale = needs.some((n) => n.id === 'stale-changes');
+  const stale = every.some((n) => n.id === 'stale-changes');
   const age = ageOf(f.lastBackupAt, now);
   // The stamp also moves when a run brought changes in and then failed to send: it is no "last backup" then.
-  const tryFailed = !!failed || needs.some((n) => n.id === 'last-run-failed');
+  const tryFailed = !!failed || every.some((n) => n.id === 'last-run-failed');
   const lastWords = tryFailed ? 'Last try failed' : age ? 'Last backup' + (age === 'time not known' ? ' · ' : ' ') + age : 'Not backed up yet';
   const me = { name: f.thisName || 'This computer' };
-  if (!going && o && o.ok && o.kind !== 'pull' && !needs.length && !(f.pending > 0)) Object.assign(me, { mark: 'done', sub: 'Backed up ' + (ageOf(o.at, now) || 'just now') });
+  if (!going && o && o.ok && o.kind !== 'pull' && !every.length && !(f.pending > 0)) Object.assign(me, { mark: 'done', sub: 'Backed up ' + (ageOf(o.at, now) || 'just now') });
   else if (failed && f.pending > 0) Object.assign(me, { mark: 'still', sub: changes(f.pending) + ' not backed up' });
   else if (f.pending === null) Object.assign(me, { mark: 'unknown', sub: 'Changes not counted' });
   else if (!f.lastBackupAt) Object.assign(me, { mark: 'off', sub: lastWords });
   else if (f.pending > 0) Object.assign(me, { mark: stale ? 'ask' : 'still', sub: lastWords });
-  else if (needs.length || f.heldBack || tryFailed) Object.assign(me, { mark: 'still', sub: lastWords });
+  else if (every.length || f.heldBack || tryFailed) Object.assign(me, { mark: 'still', sub: lastWords });
   else if (f.needsUnknown) Object.assign(me, { mark: 'unknown', sub: lastWords });
   else Object.assign(me, { mark: 'done', sub: 'Backed up' + (age === 'time not known' ? ' · ' : ' ') + age });
   const stop = failed || m.ask ? (frame || []).find((s) => s.state === 'failed') : null;
@@ -329,6 +344,6 @@ export function livePicture(m) {
   const held = lines.some((l) => l.ask || (l.button && l.button.act !== 'setup')) || needsHoldBackUp(bandNeeds);
   // (With Back up now at the top as the first need's answer, the other needs' fixes step down to it.)
   const asks = lines.some((l) => l.ask || l.button || l.fix) || (!line.atTop && bandNeeds.length > 0);
-  return { me, main, github, outs, lines, steps: said.concat(pSteps), band: bandNeeds,
+  return { me, main, github, outs, lines, steps: said.concat(pSteps), band: bandNeeds, put,
     header: held && !going ? 'none' : !going && !asks && (line.atTop || f.primary === 'back-up-now') ? 'primary' : 'secondary' };
 }

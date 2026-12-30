@@ -1,0 +1,398 @@
+{
+ "DELETE /api/chat/:domain/:id": [
+  "referer"
+ ],
+ "DELETE /api/domains/:domain": [
+  "referer"
+ ],
+ "DELETE /api/ingest-queue/:jobId": [
+  "referer"
+ ],
+ "DELETE /api/memory/:domain/:project/foundations/:slug": [
+  "referer"
+ ],
+ "DELETE /api/memory/:domain/:project/scopes/:scope": [
+  "referer"
+ ],
+ "DELETE /api/memory/:domain/projects/:project": [
+  "referer"
+ ],
+ "DELETE /api/needs/snooze": [
+  "referer"
+ ],
+ "DELETE /api/sharedbrain/:id": [
+  "referer"
+ ],
+ "DELETE /api/sync/disconnect": [
+  "referer"
+ ],
+ "DELETE /api/trash/:kind/:id": [
+  "referer"
+ ],
+ "PATCH /api/memory/:domain/:project/foundations/:slug": [
+  "referer"
+ ],
+ "PATCH /api/memory/:domain/:project/knowledge/domains": [
+  "referer"
+ ],
+ "PATCH /api/memory/:domain/:project/reading/budget": [
+  "referer"
+ ],
+ "PATCH /api/memory/:domain/projects/:project": [
+  "referer"
+ ],
+ "POST /api/chat/:domain": [
+  "referer"
+ ],
+ "POST /api/chat/:domain/plan": [
+  "referer"
+ ],
+ "POST /api/compile/conversation": [
+  "referer"
+ ],
+ "POST /api/config/api-keys": [
+  "referer"
+ ],
+ "POST /api/config/api-keys/active": [
+  "referer"
+ ],
+ "POST /api/config/api-keys/build-model": [
+  "referer"
+ ],
+ "POST /api/config/api-keys/disconnect": [
+  "referer"
+ ],
+ "POST /api/config/api-keys/model": [
+  "referer"
+ ],
+ "POST /api/config/api-keys/validate": [
+  "referer"
+ ],
+ "POST /api/config/background-mode": [
+  "referer"
+ ],
+ "POST /api/config/constellation": [
+  "referer"
+ ],
+ "POST /api/config/default-domain": [
+  "referer"
+ ],
+ "POST /api/config/domains-path": [
+  "referer"
+ ],
+ "POST /api/config/keep-handoffs": [
+  "referer"
+ ],
+ "POST /api/config/model-retirement/dismiss": [
+  "referer"
+ ],
+ "POST /api/config/models/check": [
+  "referer"
+ ],
+ "POST /api/config/openrouter/qualify": [
+  "referer"
+ ],
+ "POST /api/config/openrouter/sync": [
+  "referer"
+ ],
+ "POST /api/config/pick-folder": [
+  "referer"
+ ],
+ "POST /api/config/pick-path": [
+  "referer"
+ ],
+ "POST /api/config/settings-files/set-aside": [
+  "referer"
+ ],
+ "POST /api/config/setup-dock": [
+  "referer"
+ ],
+ "POST /api/config/ui-detail": [
+  "referer"
+ ],
+ "POST /api/config/ui-state": [
+  "referer"
+ ],
+ "POST /api/config/update": [
+  "referer"
+ ],
+ "POST /api/config/update/apply": [
+  "referer"
+ ],
+ "POST /api/diagnostics/live": [
+  "referer"
+ ],
+ "POST /api/diagnostics/reveal-log": [
+  "referer"
+ ],
+ "POST /api/domains": [
+  "referer"
+ ],
+ "POST /api/health/:domain/ai-suggest": [
+  "referer"
+ ],
+ "POST /api/health/:domain/broken-links/apply": [
+  "referer"
+ ],
+ "POST /api/health/:domain/broken-links/plan": [
+  "referer"
+ ],
+ "POST /api/health/:domain/changes/:id/undo": [
+  "referer"
+ ],
+ "POST /api/health/:domain/dismiss": [
+  "referer"
+ ],
+ "POST /api/health/:domain/fix": [
+  "referer"
+ ],
+ "POST /api/health/:domain/fix-all": [
+  "referer"
+ ],
+ "POST /api/health/:domain/fix-all-safe": [
+  "referer"
+ ],
+ "POST /api/health/:domain/index/apply": [
+  "referer"
+ ],
+ "POST /api/health/:domain/index/plan": [
+  "referer"
+ ],
+ "POST /api/health/:domain/orphans/apply": [
+  "referer"
+ ],
+ "POST /api/health/:domain/orphans/plan": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/compare-all/pause": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/compare-all/resume": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/compare-all/start": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/compare-all/stop": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/family": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/forget": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/merge-batch": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/preview": [
+  "referer"
+ ],
+ "POST /api/health/:domain/semantic-dupes/scan": [
+  "referer"
+ ],
+ "POST /api/health/:domain/undismiss": [
+  "referer"
+ ],
+ "POST /api/health/ai-settings": [
+  "referer"
+ ],
+ "POST /api/ingest": [
+  "referer"
+ ],
+ "POST /api/ingest-queue": [
+  "referer"
+ ],
+ "POST /api/ingest-queue/:jobId/cancel": [
+  "referer"
+ ],
+ "POST /api/ingest-queue/:jobId/pause": [
+  "referer"
+ ],
+ "POST /api/ingest-queue/:jobId/start": [
+  "referer"
+ ],
+ "POST /api/ingest-queue/estimate": [
+  "referer"
+ ],
+ "POST /api/mcp/exercise": [
+  "referer"
+ ],
+ "POST /api/mcp/install/apply": [
+  "referer"
+ ],
+ "POST /api/mcp/install/plan": [
+  "referer"
+ ],
+ "POST /api/mcp/reveal-config": [
+  "referer"
+ ],
+ "POST /api/mcp/self-test": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/foundations/add-local": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/foundations/add-remote": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/foundations/init": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/foundations/refresh": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/foundations/source": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/handoffs/reveal": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/not-used": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/session-start/preview": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/:project/tasks/github": [
+  "referer"
+ ],
+ "POST /api/memory/:domain/projects": [
+  "referer"
+ ],
+ "POST /api/models/agree-price": [
+  "referer"
+ ],
+ "POST /api/published-dates/fix": [
+  "referer"
+ ],
+ "POST /api/query": [
+  "referer"
+ ],
+ "POST /api/raw-names/fix": [
+  "referer"
+ ],
+ "POST /api/reading-plan/:domain/:project/suggest": [
+  "referer"
+ ],
+ "POST /api/restart": [
+  "referer"
+ ],
+ "POST /api/setup/projects/:domain/:project/recheck": [
+  "referer"
+ ],
+ "POST /api/setup/reveal": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/:id/admin-token/rotate": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/:id/pull": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/:id/push": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/:id/revoke": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/:id/synthesize": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/:id/token": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/:id/unskip": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/check-clash": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/enable-flag": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/generate-invite": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/parse-invite": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/save": [
+  "referer"
+ ],
+ "POST /api/sharedbrain/validate-pat": [
+  "referer"
+ ],
+ "POST /api/source-texts/keep": [
+  "referer"
+ ],
+ "POST /api/sync/folder/reveal": [
+  "referer"
+ ],
+ "POST /api/sync/lane": [
+  "referer"
+ ],
+ "POST /api/sync/lane/restart": [
+  "referer"
+ ],
+ "POST /api/sync/originals/reveal": [
+  "referer"
+ ],
+ "POST /api/sync/preflight": [
+  "referer"
+ ],
+ "POST /api/sync/pull": [
+  "referer"
+ ],
+ "POST /api/sync/push": [
+  "referer"
+ ],
+ "POST /api/sync/set-aside-foreign": [
+  "referer"
+ ],
+ "POST /api/sync/setup": [
+  "referer"
+ ],
+ "POST /api/sync/sync": [
+  "referer"
+ ],
+ "POST /api/sync/token": [
+  "referer"
+ ],
+ "POST /api/trash/:kind/:id/restore": [
+  "referer"
+ ],
+ "POST /api/wiki/:domain/source/reveal": [
+  "referer"
+ ],
+ "PUT /api/chat/:domain/:id/views": [
+  "referer"
+ ],
+ "PUT /api/computers/this": [
+  "referer"
+ ],
+ "PUT /api/config/context-window": [
+  "referer"
+ ],
+ "PUT /api/domains/:domain": [
+  "referer"
+ ],
+ "PUT /api/memory/:domain/:project/foundations/:slug": [
+  "referer"
+ ],
+ "PUT /api/needs/seen": [
+  "referer"
+ ],
+ "PUT /api/needs/snooze": [
+  "referer"
+ ],
+ "PUT /api/setup/projects/:domain/:project/repo": [
+  "referer"
+ ],
+ "PUT /api/setup/tools": [
+  "referer"
+ ],
+ "PUT /api/sync/auto": [
+  "referer"
+ ]
+}

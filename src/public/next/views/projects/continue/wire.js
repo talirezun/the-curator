@@ -48,8 +48,9 @@ async function read(s) {
   if (live(s)) paint(s);
 }
 
-export function openContinue(domain, project, back) {
-  const s = { domain, project, back, token: currentMountToken(), facts: null, error: null, what: 'go', own: '', busy: null, said: null, older: false, epoch: 0 };
+/** `o.own`: the sentence is filled in already (an idea from the phone); `o.onCopied`: told once it was copied, with that sentence still chosen. */
+export function openContinue(domain, project, back, o = {}) {
+  const s = { domain, project, back, token: currentMountToken(), facts: null, error: null, what: o.own ? 'own' : 'go', own: o.own || '', onCopied: o.onCopied || null, busy: null, said: null, older: false, epoch: 0 };
   S = s;
   paint(s);
   return read(s);
@@ -105,7 +106,7 @@ export function wireContinue() {
     const s = S; if (!s || !live(s) || !root() || !root().contains(e.target)) return;
     const open = at('[data-ct-open]'); const copy = at('[data-ct-copy]');
     if (open) { if (e.isTrusted) openIn(s, open.getAttribute('data-ct-open')); }
-    else if (copy) copyPress(copy, words(s));
+    else if (copy) { const own = s.what === 'own'; copyPress(copy, words(s)).then((ok) => { if (ok && own && s.onCopied) { s.onCopied(); s.onCopied = null; } }); }
     else if (at('[data-ct-backup]')) backup(s);
     else if (at('[data-ct-again]')) { s.error = null; paint(s); read(s); }
   });

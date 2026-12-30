@@ -10,7 +10,7 @@
  *
  * The saves are made by the app's own parts; the person's own server is a stand-in for fetch. Offline, invented data.
  */
-import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -46,7 +46,7 @@ const inLook = async (after = '') => { const V = await import('../src/public/nex
   ok(r && r.brains === 1 && r.pages === PAGES && r.saves === 6 && r.domains.join() === 'wedding-season', 'what came: one new brain, each page once, AS MANY AS LOOK NAMES (its summaries are not among them)', [r, PAGES]);
   ok(PAGES === 7, 'CONTROL: seven pages stand in Look', PAGES);
   const h = (await homeRows()).filter((x) => x.brain === 'cloud');
-  ok(h.length === 1 && h[0].title === `1 new brain and ${PAGES} pages from Claude & ChatGPT` && /^Wedding season · today at/.test(h[0].detail) && h[0].fix.label === 'Look', 'one row with Look; the unread plan is not a second one', h);
+  ok(h.length === 1 && h[0].title === `1 new brain and ${PAGES} pages from your phone` && /^Wedding season · today at/.test(h[0].detail) && h[0].fix.label === 'Look', 'one row with Look; the unread plan is not a second one', h);
   await C.noteSeen({ at: r.at }); const h2 = (await homeRows()).filter((x) => x.brain === 'cloud');
   ok(h2.length === 1 && h2[0].title === 'Wedding season has a plan you have not read' && h2[0].fix.kind === 'look', 'Look was opened: the row goes, and the unread plan keeps a way to it', h2);
   const saves = w.at('.curator/cloud-saves'), unread = async () => (await rows()).some((r) => r.key === 'cloud:unread:wedding-season'); renameSync(saves, saves + '-away');
@@ -77,7 +77,33 @@ const inLook = async (after = '') => { const V = await import('../src/public/nex
   planChecks = 0; await C.cloudRows([], { checkPlan: async () => { planChecks++; return true; } });
   ok(planChecks === 0, 'without a plan row: the check is not asked', planChecks);
   w.write('.curator/cloud-saves/eeeeeeee.jsonl', '{"cut'); mkdirSync(w.at('.curator/cloud-saves/dddddddd.jsonl')); ok((await of('cloud:came'))?.pages === 2, 'a ledger that cannot be read hides nothing'); rmSync(w.at('.curator/cloud-saves/eeeeeeee.jsonl')); rmSync(w.at('.curator/cloud-saves/dddddddd.jsonl'), { recursive: true });
+  { const CC = await import('../src/brain/cloud-config.js'); CC.setCloudDomains(['flower-shop', ...(CC.readCloudSettings().domains || [])]); await (await import('../src/brain/working-state.js')).createProject('flower-shop', 'web-shop'); }
   await w.add(S.note('Into his own', { brain: 'home:flower-shop', project: 'web-shop', ago: 900 })); await w.press(); ok((await of('cloud:came')).brains === 0, 'a note into a brain of his own does not make it a new brain');
+  // v4.26.0: that note is an idea: a row of its own, not one of "came", gone only when it was copied or deleted.
+  const IDEA = 'cloud:idea:flower-shop/web-shop', idea = await of(IDEA), cameThen = (await of('cloud:came')).saves;
+  ok(idea?.ideas === 1 && idea.headline === 'Into his own', 'an idea has its own row, with its project and its words', idea);
+  const drawn = (await homeRows()).find((r) => r.key === IDEA);
+  ok(drawn?.title === 'An idea from your phone' && drawn.detail === 'web-shop · Into his own' && drawn.fix.kind === 'idea' && drawn.fix.label === 'Open' && drawn.level === 'amber', 'Home draws it so', drawn);
+  const WS = await import('../src/brain/working-state.js'), keyNow = async () => C.ideaKey('flower-shop', 'web-shop', (await WS.listIdeas('flower-shop', 'web-shop'))[0]);
+  // Looking is not dealing with it: after Look, with an `opened` mark of an earlier build, and whoever's press brought it.
+  await C.noteSeen({ at: new Date().toISOString() });
+  ok(!(await of('cloud:came')) && (await of(IDEA))?.ideas === 1, 'Look was opened after it came home: the idea still has its row', await rows());
+  const seenFile = (await import('../src/brain/paths.js')).getCloudSeenPath(), was = JSON.parse(readFileSync(seenFile, 'utf8'));
+  writeFileSync(seenFile, JSON.stringify({ ...was, ideas: { [await keyNow()]: { opened: was.at } } }));
+  ok((await of(IDEA))?.ideas === 1, 'opened once is not copied: the row stays', await rows());
+  const mine = w.at(`.curator/cloud-saves/${w.me}.jsonl`), theirs = w.at('.curator/cloud-saves/cccccccc.jsonl');
+  renameSync(mine, theirs); ok((await of(IDEA))?.ideas === 1, 'brought home by another computer’s press: a row here too', await rows()); renameSync(theirs, mine);
+  { // Removed under Setup: nothing of Claude & ChatGPT is said any more, but the idea lies here and still waits.
+    const CC = await import('../src/brain/cloud-config.js'), had = CC.readCloudSettings();
+    CC.writeCloudRemoved(); const left = (await N.readNeedsRows()).filter((r) => r.kind === 'cloud');
+    ok(left.length === 1 && left[0].key === IDEA && (await C.cloudRows([], { asksOnly: true })).length === 0, 'Claude & ChatGPT removed: the idea alone keeps its row', left);
+    CC.writeCloudSettings(had); ok(CC.readCloudSettings()?.on === true, '(and switched on again)');
+  }
+  ok(!(await C.noteSeen({ ideas: [await keyNow()] })) && !(await C.noteSeen({ copied: '../x' })) && !(await C.noteSeen({ copied: 7 })), 'only a copy of a real key is noted');
+  await w.add(S.note('Said again', { brain: 'home:flower-shop', project: 'web-shop', ago: 800 })); await w.press();
+  const again = await of(IDEA); ok(again?.ideas === 2 && again.headline === 'Said again' && !(await of('cloud:came')), 'another one under its name: two wait, the newest named, and none of "came"', [again, await of('cloud:came'), cameThen]);
+  const first = await keyNow(); ok(await C.noteSeen({ copied: first }) && (await of(IDEA))?.ideas === 1 && (await C.ideasSeen())[first].copied, 'one copied: the other still waits, and the time is kept for its page', await of(IDEA));
+  const [, rest] = await WS.listIdeas('flower-shop', 'web-shop'); ok((await WS.deleteIdea('flower-shop', 'web-shop', rest)).ok && !(await of(IDEA)), 'the other deleted: no row', await of(IDEA));
   // ANOTHER computer's clock is a year ahead and Look sends its line's time: what comes here afterwards is still said.
   const year = 365 * 864e5, soon = () => new Promise((r) => setTimeout(r, 15));
   await C.noteSeen({ at: new Date(Date.now() + year).toISOString() }); await soon();
@@ -179,17 +205,17 @@ log('\n§6 an old answer never covers a newer one (Home)');
 {
   const { register } = await import('node:module');
   const STUBS = {
-    'app.js': 'const H = globalThis.__homeTest; export const registerView = (n, v) => { if (n === "home") H.view = v; }; export const setMain = (h) => { H.html = h; }; export const patchMain = (h) => { H.html = h; }; export const setSidebar = () => {}; export const isCurrentMount = (t) => t === H.token; export const navigate = () => {}; export const requestDomain = () => {}; export const requestDomainFold = () => {}; export const ADD_SOURCES_FOLD = 0; export const HEALTH_FOLD = 0; export const requestChatScope = () => {}; export const requestSettingsSection = () => {}; export const setHomeNeedsCount = () => {}; export const reportAsyncMountFailure = (t, e) => { throw e; }; export const openReader = () => -1; export const closeReader = () => {}; export const icon = () => ""; export const escapeHtml = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, "");',
+    'app.js': 'const H = globalThis.__homeTest; export const registerView = (n, v) => { if (n === "home") H.view = v; }; export const setMain = (h) => { H.html = h; }; export const patchMain = (h) => { H.html = h; }; export const isCurrentReader = () => true; export const setSidebar = () => {}; export const isCurrentMount = (t) => t === H.token; export const navigate = () => {}; export const requestDomain = () => {}; export const requestDomainFold = () => {}; export const ADD_SOURCES_FOLD = 0; export const HEALTH_FOLD = 0; export const requestChatScope = () => {}; export const requestSettingsSection = () => {}; export const setHomeNeedsCount = () => {}; export const reportAsyncMountFailure = (t, e) => { throw e; }; export const openReader = () => -1; export const closeReader = () => {}; export const icon = () => ""; export const escapeHtml = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, "");',
     'setup/wire.js': 'export const onSetupOverview = () => () => {}; export const setupOverview = () => null; export const setupLeftNow = () => ({ known: true, items: [], projects: [] }); export const setupTold = () => true; export const refreshSetup = async () => {}; export const SETUP_CHANGED = "curator:setup-changed";',
     'sync-status.js': 'export const readSyncStatus = async () => ({ ok: true, data: { configured: true, needs: [] } }); export const onSyncStatus = () => () => {}; export const lastSyncStatus = () => null;',
     'views/sync.js': 'export const requestBackupDrawer = () => {};',
-    'views/memory.js': 'export const requestProject = () => {}; export const loadComputers = async () => ({ ok: true, thisComputer: { name: "Mac" } });',
+    'views/memory.js': 'export const requestProject = () => {}; export const requestStart = () => {}; export const loadComputers = async () => ({ ok: true, thisComputer: { name: "Mac" } });',
     'views/shared.js': 'export const goToTeamBrain = () => {};',
     'door-wire.js': 'export const wireSetupDoors = () => {}; export const openSetupAt = () => {};',
     'first/wire.js': 'export const firstShows = () => false; export const mountFirst = () => {};',
     'model-retirement.js': 'export const retirementChecked = async () => true; export const migrateChatModelId = (x) => x;',
     'listbox.js': 'export const renderListboxHtml = () => ""; export const mountListbox = () => {}; export const isListboxOpen = () => false; export const closeAllListboxes = () => {};',
-    'shared/pro.js': 'export const isPro = () => false; export const onProChange = () => {};',
+    'shared/pro.js': 'export const isPro = () => false; export const onProChange = () => {}; export const proSaved = () => Promise.resolve(false);',
   };
   register('data:text/javascript,' + encodeURIComponent(`const S = ${JSON.stringify(STUBS)}; export async function resolve(s, c, n) { if (c.parentURL && c.parentURL.includes('/src/public/next/')) { const u = new URL(s, c.parentURL).pathname; for (const [k, v] of Object.entries(S)) if (u.endsWith('/' + k)) return { url: 'data:text/javascript,' + encodeURIComponent(v), shortCircuit: true }; } return n(s, c); }`));
   const HTest = globalThis.__homeTest = { view: null, html: '', token: 0 };

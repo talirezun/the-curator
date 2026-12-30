@@ -399,7 +399,7 @@ function makeSandbox(opts = {}) {
     'autosize', 'renderThreadOnly', 'renderShell',
     'loadConversationList', 'bumpMessageCountForTurn', 'renderSidebarConversationsOnly',
     'escapeHtml', 'icon', 'AbortController', 'bootGate', 'cancelSearchTimer', 'escHandler',
-    'closeAllListboxes', 'closeBrowseDialog', 'closeConfirmIfOpen',
+    'closeAllListboxes', 'closeBrowseDialog', 'closeConfirmIfOpen', 'closeDeleteCardIfOpen',
     'readSseFrames', 'schedulePaintStream',
     // v3.65.0 — the project picker's footer carries the last turn's measured
     // reading, so a completed turn republishes it. A SPY: what the footer says
@@ -430,7 +430,7 @@ function makeSandbox(opts = {}) {
     () => { rendered.shell++; },
     async (...a) => { loadCalls.push(a); }, () => {}, () => { rendered.sidebar++; },
     escapeHtmlStub, iconStub, AbortController,
-    null, () => {}, null, () => {}, () => {}, () => {},
+    null, () => {}, null, () => {}, () => {}, () => {}, () => {},
     // The REAL reader, so an abort landing inside frame parsing is exercised
     // rather than modelled. The paint is a spy: this suite owns cancellation,
     // not rendering — test-next-chat-streaming.js drives the real painter.

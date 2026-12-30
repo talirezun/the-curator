@@ -4,10 +4,8 @@
  * (src/public/next/shared/needs-snooze-rule.js, pure) and the store + routes
  * (src/routes/needs.js), through a real Express app.
  *
- *   §1 The rule: Health choices, Skills old, Instructions old, Set up later and
- *      No save yet may be snoozed; every Backup need, a Team's brain send, a
- *      failure / refusal / cost, "Saves under another name", "Not connected"
- *      and any unknown grammar may NOT.
+ *   §1 The rule: every need may be put off (v4.26.0), a serious one for one day and still counted, any other for three;
+ *      nothing outside the grammar; an OK only for the closed list, never for NEVER_FOR_GOOD.
  *   §2 isSnoozed: false once now ≥ until, and when the fingerprint differs
  *      (the need CHANGED → it comes back early).
  *   §3 The routes: PUT/GET/DELETE; 400 not-snoozable for backup:* / team:* /
@@ -40,39 +38,24 @@ let pass = 0, fail = 0;
 function ok(c, name, detail) { if (c) { pass++; return; } fail++; console.log(`  ✗ ${name}${detail !== undefined ? '\n      ' + String(detail).slice(0, 400) : ''}`); }
 const section = (s) => console.log(`\n${s}`);
 
-section('§1 what may be snoozed');
+section('§1 what may be put off, for how long, and what never goes for good');
 {
-  const yes = [
-    R.healthChoicesKey('projects'),
-    R.harnessNeedKey('projects', 'curator', 'antigravity', 'skills-old'),
-    R.harnessNeedKey('projects', 'curator', 'claude-code', 'instructions-old'),
-    R.harnessNeedKey('projects', 'curator', 'cursor', 'set-up-later'),
-    R.harnessNeedKey('projects', 'curator', 'opencode', 'no-save-yet'),
-  ];
-  for (const k of yes) ok(R.isSnoozable(k), `snoozable: ${k}`);
-  const no = [
-    'backup:stale-changes', 'backup:last-run-failed', 'backup:never-backed-up', 'backup:secret-in-repo',
-    'team:send:projects', 'team:projects:send',
-    R.harnessNeedKey('projects', 'curator', 'claude-code', 'saves-under-another-name'),
-    R.harnessNeedKey('projects', 'curator', 'claude-code', 'not-connected'),
-    ...R.NEVER_SNOOZABLE_REASONS.map((r) => R.harnessNeedKey('projects', 'curator', 'antigravity', r)),
-    'you:projects:compare-all-cost', 'you:projects:health-choices:extra', 'you::health-choices',
-    'agents:projects:antigravity:skills-old', 'agents:../x/curator:antigravity:skills-old', 'agents:projects/curator:../x:skills-old',
-    '', null, 42, 'x'.repeat(300), `${R.healthChoicesKey('projects')}\n`,
-  ];
-  for (const k of no) ok(!R.isSnoozable(k), `★ NOT snoozable: ${JSON.stringify(k).slice(0, 70)}`);
-  // DUMB CROSS-CHECK: the §6-3 exclusions by their P7-4 words.
-  for (const w of ['Saves under another name', 'Not connected']) {
-    ok(!R.isSnoozable(R.harnessNeedKey('d', 'p', 'cursor', R.REASON_ID_OF_WORD[w])), `★ the P7-4 word "${w}" is never snoozable`);
-  }
-  // v4.17.0 (owner rule A9): "Skills old" is no longer a need, so no word maps to it;
-  // a snooze stored before still reads (the id stays snoozable).
-  ok(!Object.prototype.hasOwnProperty.call(R.REASON_ID_OF_WORD, 'Skills old') && R.isSnoozable(R.harnessNeedKey('d', 'p', 'cursor', 'skills-old')),
-    'A9: "Skills old" is no word any more; a stored skills-old snooze key still parses');
-  for (const w of ['Instructions old', 'No save yet']) {
-    ok(R.isSnoozable(R.harnessNeedKey('d', 'p', 'cursor', R.REASON_ID_OF_WORD[w])), `the P7-4 word "${w}" is snoozable`);
-  }
-  ok(R.SNOOZE_MS === 3 * 24 * 3600 * 1000, 'SNOOZE_MS is 3 days');
+  const h = (r) => R.harnessNeedKey('projects', 'curator', 'cursor', r);
+  const three = [R.healthChoicesKey('projects'), h('skills-old'), h('instructions-old'), h('set-up-later'), h('no-save-yet'), 'agents:folders', 'agents:incoming',
+    'team:conn1', 'tasks:projects/curator', 'left:project:projects/curator', 'cloud:came', 'offer:build:u1', 'backup:lane', 'prj:projects/curator:task:T-007', 'setup'];
+  const one = ['backup:stale-changes', 'backup:last-run-failed', 'backup:never-backed-up', 'backup:secret-in-repo', 'backup:token-refused', 'backup:merge-stopped', 'backup:nested-repo',
+    'backup:something-new', 'cant:codex', 'refused:team-stopped:x', 'models:gone:some/model:', 'left:github:backup', 'way:d/p:lane', ...R.SERIOUS_REASONS.map(h)];
+  for (const k of three) ok(R.isSnoozable(k) && !R.isSerious(k) && R.snoozeMs(k) === 3 * 86400000 && !R.countsWhilePutAway(k), `three days, out of the number: ${k}`);
+  for (const k of one) ok(R.isSnoozable(k) && R.isSerious(k) && R.snoozeMs(k) === 86400000 && R.countsWhilePutAway(k), `★ one day, and it stays in the number: ${k}`);
+  const no = ['whatever', 'whatever:x', 'you:projects:health-choices:extra', 'you::health-choices', 'agents:projects:antigravity:skills-old', 'agents:../x/curator:antigravity:skills-old',
+    h('no-such-reason'), 'ok:handoff-cut:x', 'backup:<script>', 'backup:a b', '', null, 42, 'x'.repeat(300), `${R.healthChoicesKey('projects')}\n`, 'backup:x\n', 'constructor:x', 'toString'];
+  for (const k of no) ok(!R.isSnoozable(k) && !R.isSerious(k), `outside the grammar: ${JSON.stringify(k).slice(0, 70)}`);
+  // THE GUARD: what may never be put away for good.
+  ok(!R.OK_MATTERS.some((m) => R.NEVER_FOR_GOOD.includes(m)) && R.NEVER_FOR_GOOD.length >= 11, '★ the two lists have nothing in common');
+  for (const m of R.NEVER_FOR_GOOD) ok(!R.isOkKey(R.okKey(m, 'x')), `★ never for good: ${m}`);
+  for (const k of [...three, ...one]) ok(!R.isOkKey(k) && !R.isOkKey('ok:' + k), `no need takes an OK: ${k}`);
+  for (const m of R.OK_MATTERS) ok(R.isOkKey(R.okKey(m, 'a/b:c')) && R.isOkKey(R.okKey(m, 'Ime z ž')), `an OK: ${m}`);
+  for (const [w, id] of Object.entries(R.REASON_ID_OF_WORD)) ok(R.isSnoozable(h(id)), `the reason word "${w}" can be put off`);
 }
 
 section('§2 isSnoozed: expiry, and the need returns when it changes');
@@ -85,7 +68,14 @@ section('§2 isSnoozed: expiry, and the need returns when it changes');
   ok(!R.isSnoozed(item, entry, now + R.SNOOZE_MS), '★ not snoozed once now ≥ until');
   ok(!R.isSnoozed({ ...item, count: 4 }, entry, now), '★ 3 choices became 4 → it comes back at once (fingerprint differs)');
   ok(!R.isSnoozed({ ...item, word: 'other words' }, entry, now), 'new words → back');
-  ok(!R.isSnoozed({ key: 'backup:stale-changes' }, { ...entry, key: 'backup:stale-changes', fingerprint: R.fingerprintOf({ key: 'backup:stale-changes' }) }, now), '★ an entry can never snooze a Backup need');
+  ok(!R.isSnoozed(item, { ...entry, until: new Date(now + 366 * 864e5).toISOString() }, now) && R.isSnoozed(item, entry, now - 60000), '★ pressed while the clock was a year ahead: it does not count; a minute’s step back changes nothing');
+  ok(R.isSerious('asks:d/p:T-007') && !R.isSerious('tasks:d/p'), 'a question of an agent is serious, a merge that waits is not');
+  const b = R.backupItem({ id: 'stale-changes', count: 20 }), be = { key: b.key, until: new Date(now + R.SERIOUS_MS).toISOString(), fingerprint: R.fingerprintOf(b), n: 20 };
+  const bi = (count) => R.isSnoozed(R.backupItem({ id: 'stale-changes', count }), be, now);
+  ok(bi(20) && bi(40) && !bi(41), '★ backup: a few more changes stay put off, more than twice as many do not');
+  const sec = (count) => R.fingerprintOf(R.backupItem({ id: 'secret-in-repo', count }));
+  ok(sec(1) !== sec(2), '★ one more secret in the backup is a new matter');
+  ok(!R.isSnoozed({ key: 'whatever' }, { ...entry, key: 'whatever', fingerprint: R.fingerprintOf({ key: 'whatever' }) }, now), '★ an entry can never snooze a Backup need');
   ok(!R.isSnoozed(item, null, now) && !R.isSnoozed(item, { ...entry, key: R.healthChoicesKey('other') }, now), 'no entry / another key → not snoozed');
   ok(R.fingerprintOf(item) === R.fingerprintOf({ ...item }) && /^f1-[0-9a-f]{8}$/.test(R.fingerprintOf(item)), 'fingerprint is stable and short');
   ok(R.isFingerprint(R.fingerprintOf(item)) && !R.isFingerprint('<script>') && !R.isFingerprint(''), 'fingerprint shape');
@@ -113,12 +103,40 @@ needs.__setNeedsClockForTest(() => NOW);
   ok(p1.status === 200 && p1.body.item && p1.body.item.until === new Date(NOW + R.SNOOZE_MS).toISOString(), 'PUT → until = now + 3 days', JSON.stringify(p1.body));
   const g1 = await req('GET');
   ok(g1.body.items.length === 1 && g1.body.items[0].key === key && g1.body.items[0].fingerprint === fp && g1.body.now === new Date(NOW).toISOString(), 'GET lists it with now');
+  // one day for what is serious; how many there were is kept with it
+  const pb = await req('PUT', { key: 'backup:stale-changes', fingerprint: fp, n: 20 });
+  ok(pb.body.item.until === new Date(NOW + 86400000).toISOString() && pb.body.item.n === 20, '★ a backup need: until tomorrow', JSON.stringify(pb.body));
+  await req('DELETE', { key: 'backup:stale-changes' });
+  // OK: for good, for that happening, and only for the closed list
+  const okk = R.okKey('handoff-cut', 'projects/curator');
+  const o1 = await req('PUT', { key: okk, fingerprint: fp, ok: true });
+  ok(o1.status === 200 && o1.body.item.ok === true && !o1.body.item.until, 'OK is kept without an end', JSON.stringify(o1.body));
+  for (const k of ['backup:last-run-failed', 'backup:secret-in-repo', 'cant:codex', 'refused:x', 'models:gone:x', 'left:github:backup', key, ...R.NEVER_FOR_GOOD.map((m) => 'ok:' + m + ':x')]) {
+    const r = await req('PUT', { key: k, fingerprint: fp, ok: true });
+    ok(r.status === 400 && r.body.code === 'never-for-good', `★ the server refuses an OK on ${k}`, JSON.stringify(r.body));
+  }
+  NOW += 400 * 86400000;
+  ok((await req('GET')).body.oks.some((e) => e.key === okk), '★ a year later it still holds');
+  NOW -= 400 * 86400000;
+  await req('PUT', { key: okk, fingerprint: 'f1-11111111', ok: true });
+  ok((await req('GET')).body.oks.filter((e) => e.key === okk).length === 1, 'one place holds one: the newest happening');
+  await Promise.all(['a', 'b', 'c', 'd'].map((x) => req('PUT', { key: 'need:' + x, fingerprint: fp })));
+  ok((await req('GET')).body.items.filter((e) => e.key.startsWith('need:')).length === 4, '★ four quick presses: none lost');
+  for (const x of ['a', 'b', 'c', 'd']) await req('DELETE', { key: 'need:' + x });
+  // a backup that worked ends what was put off about the one before; a failed one, or one that only fetched, ends nothing
+  const SJ = await import('../src/brain/sync-job.js');
+  for (const k of ['backup:last-run-failed', 'backup:stale-changes', 'backup:secret-in-repo']) await req('PUT', { key: k, fingerprint: fp });
+  await SJ.runSyncJob('sync', async () => { throw new Error('no'); }).catch(() => {}); await SJ.runSyncJob('pull', async () => ({}));
+  ok((await req('GET')).body.items.filter((e) => /^backup:/.test(e.key)).length === 3, '★ a failed backup and Get only end no Not now');
+  await SJ.runSyncJob('sync', async () => ({ ok: true }));
+  ok((await req('GET')).body.items.filter((e) => /^backup:/.test(e.key)).map((e) => e.key).join() === 'backup:secret-in-repo', '★ a backup that worked does; a secret in the backup stays put off');
+  await req('DELETE', { key: 'backup:secret-in-repo' });
   // refusals
-  for (const k of ['backup:stale-changes', 'team:projects:send', R.harnessNeedKey('projects', 'curator', 'claude-code', 'saves-under-another-name'), 'whatever']) {
+  for (const k of ['ok:handoff-cut:x', R.harnessNeedKey('projects', 'curator', 'claude-code', 'no-such'), 'whatever']) {
     const r = await req('PUT', { key: k, fingerprint: 'f1-00000000' });
     ok(r.status === 400 && r.body.code === 'not-snoozable', `★ PUT ${k} → 400 not-snoozable`, JSON.stringify(r.body));
   }
-  for (const b of [[], { key }, { fingerprint: fp }, { key, fingerprint: fp, until: '2099-01-01' }, { key, fingerprint: '<bad>' }, { key: 5, fingerprint: fp }]) {
+  for (const b of [[], { key, fingerprint: fp, n: -1 }, { key, fingerprint: fp, ok: false }, { key }, { fingerprint: fp }, { key, fingerprint: fp, until: '2099-01-01' }, { key, fingerprint: '<bad>' }, { key: 5, fingerprint: fp }]) {
     const r = await req('PUT', b);
     ok(r.status === 400 && r.body.code === 'invalid-body', `PUT ${JSON.stringify(b)} → 400 invalid-body`, JSON.stringify(r.body));
   }
@@ -131,10 +149,10 @@ needs.__setNeedsClockForTest(() => NOW);
   // a hand-edited far "until" is held to 3 days
   writeFileSync(paths.getNeedsSnoozePath(), JSON.stringify({ v: 1, items: [
     { key, until: '2099-01-01T00:00:00.000Z', fingerprint: fp, snoozedAt: new Date(NOW).toISOString() },
-    { key: 'backup:stale-changes', until: '2099-01-01T00:00:00.000Z', fingerprint: fp, snoozedAt: new Date(NOW).toISOString() },
+    { key: 'whatever', until: '2099-01-01T00:00:00.000Z', fingerprint: fp, snoozedAt: new Date(NOW).toISOString() },
   ] }));
   const g3 = await req('GET');
-  ok(g3.body.items.length === 1 && g3.body.items[0].until === new Date(NOW + R.SNOOZE_MS).toISOString(), '★ a hand-edited far "until" is held to 3 days; a hand-added Backup key is dropped on read', JSON.stringify(g3.body.items));
+  ok(g3.body.items.length === 1 && g3.body.items[0].until === new Date(NOW + R.SNOOZE_MS).toISOString(), '★ a hand-edited far "until" is held to 3 days; a key outside the grammar is dropped on read', JSON.stringify(g3.body.items));
   // DELETE
   const d1 = await req('DELETE', { key });
   ok(d1.status === 200 && d1.body.ok === true && (await req('GET')).body.items.length === 0, 'DELETE removes it');

@@ -274,7 +274,7 @@ export function pagesPanel(m) {
       body = toolbar + filesList(m.files || {});
     } else {
       const trunc = m.truncated
-        ? notice({ tone: 'attention', title: 'This list is incomplete.', line: 'This domain has more pages than the list can return.' })
+        ? notice({ tone: 'attention', said: true, title: 'This list is incomplete.', line: 'This domain has more pages than the list can return.' })
         : '';
       let list;
       const rows = Array.isArray(m.rows) ? m.rows : [];

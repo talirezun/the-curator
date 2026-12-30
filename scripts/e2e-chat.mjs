@@ -516,9 +516,11 @@ try {
   { const r = await page.evaluate((i) => { const b = document.querySelectorAll('[data-conv-delete]')[i]; const row = b.parentElement; const q = row.getBoundingClientRect(); return { x: q.x + 20, y: q.y + q.height / 2 }; }, delIdx);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y }); await delay(150); }
   await press('[data-conv-delete]', delIdx);
-  await until('the delete confirm', () => !!document.querySelector('.cfd-root') && /Delete this conversation\?/.test(document.getElementById('cfd-title').textContent), null, 8000);
-  step('delete asks first', true);
-  await press('.cfd-confirm');
+  // v4.26.0: the one delete card (shared/delete-card.js); e2e-delete-card presses its Undo.
+  await until('the delete card', () => !!document.querySelector('.dc-card .dc-rows') && /^Delete this conversation\?$/.test(document.getElementById('dc-title').textContent), null, 8000);
+  step('delete asks first: the card names the conversation, and nothing is gone yet', await page.evaluate((n) => /Polaris/.test(document.querySelector('.dc-rows').textContent)
+    && document.querySelectorAll('.chat-conv-pane [data-conv-select]').length === n, nBefore), await page.evaluate(() => document.querySelector('.dc-card').textContent.slice(0, 200)));
+  await press('#dc-go');
   await until('the row gone', (n) => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length === n - 1, nBefore, 10000);
   step('the chat is deleted, and focus is not on <body>', await notBody(), await activeId());
 

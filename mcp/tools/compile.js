@@ -136,12 +136,23 @@ function slugify(title) {
     .replace(/\s+/g, '-')
     .replace(/_/g, '-')
     .replace(/-+/g, '-')
+    .replace(/^-+/, '')
     .slice(0, 60)
     .replace(/-+$/, '') || 'compilation';
 }
 
 function shortHash(text) {
   return crypto.createHash('sha256').update(text).digest('hex').slice(0, 4);
+}
+
+function ensureSummaryHeading(content, title) {
+  const heading = String(title || '').trim().replace(/\s+/g, ' ');
+  if (!heading) return content;
+  const fm = content.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
+  const head = fm ? fm[0] : '';
+  const body = fm ? content.slice(head.length) : content;
+  if (/^# /m.test(body)) return content;
+  return `${head}${head && !head.endsWith('\n') ? '\n' : ''}# ${heading}\n\n${body}`;
 }
 
 function todayISO() {
@@ -604,7 +615,7 @@ export async function compileToWikiHandler(args, storage) {
   const allBrokenRaw = [];
   for (const p of allInputPages) {
     const r = resolveLinksInContent(p.content, inventory, linkPolicy);
-    resolvedPages.push({ path: p.path, content: r.content });
+    resolvedPages.push({ path: p.path, content: p.path === summaryPath ? ensureSummaryHeading(r.content, title) : r.content });
     totalKept += r.kept;
     for (const n of r.normalized) allNormalized.push({ in: p.path, ...n });
     for (const link of r.broken) allBrokenRaw.push({ in: p.path, link });

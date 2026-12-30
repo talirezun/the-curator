@@ -59,8 +59,10 @@ import { readCloudSettings, tickCloudDomain, unreadableSettings } from './cloud-
 import { cloudKeptPath, cloudLedgerPath, cloudSavesDir, cloudSettingsDir } from './paths.js';
 import { keptLines, ledgerLine, readKept, readLedger } from './cloud-ledger.js';
 import { allBrains, brainFolders, folderNow, mayMake } from './cloud-home-gate.js';
-import { makeSave, placeOfNote } from './cloud-make.js';
+import { makeSave, placedSave, placeOfNote } from './cloud-make.js';
 import { cloudPlaceOf } from './cloud-brain.js';
+import { isFromApps } from './brain-label.js';
+import { readTaskReports, readTaskReviews } from './spec.js';
 import { localDateStamp } from './local-date.js';
 import { writeThrough } from './cloud-unsent.js';
 import { acquireFileLock } from './write-registry.js';
@@ -340,14 +342,16 @@ export async function makeAll({ server, by, unsent, writePages, summaryFileOf, o
     const isNewer = (a, b) => (Date.parse(a.at) - Date.parse(b.at) || a.n - b.n) > 0;
     const read = async (name) => { try { return (await bytesOf(path.join(base, dir, name)))?.toString('utf8'); } catch { throw halt('handoff-unreadable', `${dir}/${name}`); } };
     if (!notes.length && !letDrop.length) return;
-    const told = ((await read(JOURNAL_FILENAME)) || '').split('\n').map(objectOf).filter((o) => o?.cloud?.server === server).map((o) => ({ n: o.cloud.n, at: o.at, headline: o.headline }));
+    const told = ((await read(JOURNAL_FILENAME)) || '').split('\n').map(objectOf).filter((o) => o?.cloud?.server === server).map((o) => ({ n: o.cloud.n, at: o.at, headline: o.headline, isReport: readTaskReports(o.tasks).length + readTaskReviews(o.tasks).length > 0 }));
+    // An idea that v4.25.0 laid under this name: his setting is about handoffs, and he has neither given nor deleted it.
+    const mayGo = await isFromApps(domain) ? () => true : (n) => told.some((o) => o.n === n && o.isReport);
     if ([...notes, ...told].some((l) => l.n !== save.n && isNewer(l, save))) return;   // an older one: it takes nobody's place
     // Let go for a note that was then not written: it still stands there. If he keeps all of them by now, so is this one.
     if (getKeepHandoffs() !== false) notes.push(...letDrop.filter((l) => told.filter((o) => isNewer(o, l)).length < 2));
     // Also by one that went into a day file, while he kept all of them: it took its place in current.md too.
     for (const l of notes.filter((x) => [...notes, ...told].some((y) => y.n !== save.n && isNewer(y, x)))) {
       const isTold = told.some((o) => o.n === l.n && typeof o.headline === 'string' && o.headline.trim());
-      if (isTold && getKeepHandoffs() === false) {
+      if (isTold && getKeepHandoffs() === false && mayGo(l.n)) {
         await writeDown(l, { state: 'by-setting', why: 'latest-only', files: [`${dir}/${JOURNAL_FILENAME}`] }, []);
         out.dropped++; out.made = out.made.filter((m) => m.n !== l.n);
       } else {
@@ -400,7 +404,7 @@ export async function makeAll({ server, by, unsent, writePages, summaryFileOf, o
       if (names.length !== 1) return;   // not there yet
       const domain = names[0], args = objectOf(save.body), day = save.day ?? localDateStamp(new Date(save.at));
       if (save.tool === NOTE) {
-        const at = placeOfNote(save, { domain, project: save.brain.startsWith('home:') ? save.project : domain }, { server, day });
+        const at = placeOfNote(await placedSave(save, { domain }), { domain, project: save.brain.startsWith('home:') ? save.project : domain }, { server, day });
         if (at) for (const f of [at.dayFile, ...[CURRENT_FILENAME, PREVIOUS_FILENAME, JOURNAL_FILENAME].map((x) => at.dir + x)]) out.set(f, save.brain);
       } else if (save.tool === PAGES) {
         const files = ['index.md', 'log.md', ...[args?.additional_pages].flat().map((p) => p?.path).filter((p) => typeof p === 'string')];
@@ -426,9 +430,10 @@ export async function makeAll({ server, by, unsent, writePages, summaryFileOf, o
       const again = await ask(save);
       if (!again.ok) return again;
       if (again.domain !== where.domain) throw halt('brain-moved', again.domain);   // the lock is on the other one
-      await currentOpens(save, again);
-      if (objectOf(save.body)) await letGo(save, again);   // one nobody can read is not written, and pushes nobody out
-      const r = await makeOne(entry, again);
+      const placed = await placedSave(save, again);   // an idea has a place of its own
+      await currentOpens(placed, again);
+      if (objectOf(save.body)) await letGo(placed, again);   // one nobody can read is not written, and pushes nobody out
+      const r = await makeOne({ ...entry, save: placed }, again);
       // The maker does not say where. Without it nobody can find the file that holds up all the others.
       return r.state === 'stop' && r.why !== 'locked' ? { ...r, where: r.where ?? `${again.domain}/${again.project}` } : r;
     } finally { await release(); }

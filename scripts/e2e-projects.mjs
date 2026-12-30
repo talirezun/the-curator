@@ -111,6 +111,29 @@ try {
   const esc = async () => { await key('Escape', 'Escape', 27); await until('the panel to close', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)')); await delay(60); };
   const focus = () => page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? document.activeElement.id || document.activeElement.className : 'body'));
   const shot = async (name) => { if (!SHOTS) return; await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast').forEach((t) => { t.style.display = 'none'; })); await delay(350); const { data } = await page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64')); };
+  // The lines of Who builds what, measured: each one starts at the plan's box and ends at its own builder's box. The
+  // plan's box is taken as the page shows it (what stands left of the lines), never by a class the drawing code asks for.
+  const flow = () => page.evaluate(() => [...document.querySelectorAll('.prj-page .kit-ho-main')].filter((m) => m.querySelector('[data-pn-flow]')).map((m) => {
+    const svg = m.querySelector('[data-pn-flow]'); const lane = svg.parentElement;
+    const shown = getComputedStyle(lane).display !== 'none';
+    const at = (el) => el.getBoundingClientRect();
+    const plan = [...m.children].find((c) => c !== lane && !c.querySelector('.lv-b') && c.getClientRects().length);
+    const boxes = [...m.querySelectorAll('.lv-b')];
+    const paths = [...svg.querySelectorAll('path')];
+    const pt = (path, l) => { const p = path.getPointAtLength(l); const t = path.getScreenCTM(); return { x: p.x * t.a + t.e, y: p.y * t.d + t.f }; };
+    const bad = !shown ? [] : paths.map((path, i) => {
+      const a = pt(path, 0); const z = pt(path, path.getTotalLength()); const p = at(plan); const b = boxes[i] && at(boxes[i]);
+      const from = Math.abs(a.x - p.right) <= 6 && a.y > p.top && a.y < p.bottom;
+      const to = !!b && Math.abs(z.x - b.left) <= 2 && Math.abs(z.y - (b.top + b.height / 2)) <= 2;
+      return from && to ? null : { i, a, z, plan: [p.right, p.top, p.bottom], box: b && [b.left, b.top, b.height] };
+    }).filter(Boolean);
+    return { shown, paths: paths.length, boxes: boxes.length, k: paths.map((x) => x.dataset.k), bad, moving: svg.getAnimations({ subtree: true }).length };
+  })[0] || null);
+  const drawn = async (name, n = 2, want) => {
+    let r = null;
+    for (let i = 0; i < 30; i++) { r = await flow(); if (r && r.shown && r.paths === n && r.boxes === n && !r.bad.length) break; await delay(100); }
+    return step(name, !!r && r.shown && r.paths === n && r.boxes === n && r.bad.length === 0 && r.moving === 0 && (!want || [...r.k].sort().join() === want), JSON.stringify(r));
+  };
   const heads = () => page.evaluate(() => [...document.querySelectorAll('.prj-page h2')].map((h) => h.childNodes[0].textContent.trim()));
   const own = async () => (await heads()).filter((h) => h !== 'Needs you').join(' · ');
   const sideways = () => page.evaluate(() => { const m = document.getElementById('main'); const edge = m.getBoundingClientRect().right + 1; const out = [...document.querySelectorAll('.prj-page *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > edge && !e.closest('.visually-hidden, svg'); }).slice(0, 3).map((e) => e.className); return { wide: m.scrollWidth - m.clientWidth, out }; });
@@ -149,6 +172,7 @@ try {
   step('the tiles: Brief, Plan, documents, domains, Add', tiles === 'Brief,Plan,2 documents,1 domain,Add', tiles);
   step('no word of Pro', !/More in Pro|Turn on Pro/.test(seen.text));
   await shot('plan-1440-light');
+  await drawn('Simple: two lines, each from the plan to its builder');
 
   // ── each door opens its panel, and Esc gives the focus back ──────────────
   const doors = [['#mem-ws-active', 'The plan for the opening week is ready'], ['#prj-history-open', 'Today'], ['#prj-goal', 'The plan'], ['#prj-open-agents', 'Which agent can continue here'], ['#prj-open-reading', 'How much they read'],
@@ -190,10 +214,10 @@ try {
 
   // ── delete asks first ────────────────────────────────────────────────────
   await press('#mem-ws-active'); await opened('The plan for'); await press('#reader-root [data-ws-delete]');
-  await until('the confirm', () => !!document.querySelector('.prj-page #mem-ws-del-input'));
-  step('Delete this handoff asks on the page, and nothing is deleted yet', await page.evaluate(() => document.getElementById('mem-ws-del-go').disabled === true));
-  await press('#mem-ws-del-no');
-  step('Keep it: the card goes, the focus stays on the page', (await focus()) !== 'body' && !(await page.evaluate(() => !!document.querySelector('#mem-ws-del-input'))), await focus());
+  await until('the card', () => !!document.querySelector('.dc-card #dc-go'));
+  step('Delete this handoff asks in the one card, and nothing is deleted yet', /^Delete /.test(await page.evaluate(() => document.getElementById('dc-title').innerText)));
+  await press('#dc-keep');
+  step('Keep it: the card goes, the focus stays on the page', (await focus()) !== 'body' && !(await page.evaluate(() => !!document.querySelector('.dc-card'))), await focus());
 
   // ── the presses of the header ────────────────────────────────────────────
   await page.evaluate(() => { window.__copied = ''; navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
@@ -242,6 +266,47 @@ try {
   await page.evaluate((p) => [...document.querySelectorAll('#sidebar [data-mem-project]')].find((x) => x.dataset.memProject === p).click(), P);
   await until('the three tabs', () => document.querySelectorAll('.prj-page [data-kit-tab]').length === 3 && !!document.querySelector('.pp-tab .pp-lanes') && !!document.querySelector('.pp-tab .pp-ways') && !!document.querySelector('.pp-tab .lv'), null, 40000);
   step('a project in Pro: who builds what, the handoffs over time and how it travels stand in its first tab', true);
+  await page.setViewport(1440, 1000, 1); await theme('dark'); await delay(400);
+  await drawn('Pro: two lines from the plan to the builders, one needs you, one is live, both still', 2, 'live,need');
+  if (SHOTS) await page.evaluate(() => document.querySelector('.prj-page .lv').scrollIntoView({ block: 'start' }));
+  await shot('lines-pro-1440-dark');
+  const styles = await page.evaluate(() => [...document.querySelectorAll('[data-pn-flow] path')].map((x) => { const c = getComputedStyle(x); return { k: x.dataset.k, w: parseFloat(c.strokeWidth), dash: c.strokeDasharray }; }));
+  step('the live line is the strong, unbroken one', styles.some((x) => x.k === 'live' && x.w > 2 && x.dash === 'none'), JSON.stringify(styles));
+  await page.setViewport(900, 900, 1); await delay(400);
+  const narrow = await flow();
+  if (narrow && narrow.shown) await drawn('Pro, 900 px: the lines follow');
+  else step('Pro, 900 px: one column, no line, the live box keeps its edge', !!narrow && await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.lv-b[data-k="live"]')).borderLeftWidth) === 3), JSON.stringify(narrow));
+  await page.setViewport(375, 812, 1); await delay(400);
+  step('Pro, 375 px: one column, no line', (await flow()).shown === false);
+  await page.setViewport(1440, 1000, 1); await delay(400);
+  await drawn('Pro: back at 1440 px the lines are drawn again');
+  // The boxes change their height, with no paint: a builder's, then the plan's, so the other column is the taller one.
+  await page.evaluate(() => { document.querySelector('.lv-b').style.paddingBottom = '60px'; });
+  await drawn('a builder’s box grows: the lines follow');
+  await page.evaluate(() => { document.querySelector('.kit-ho-main > :first-child').style.minHeight = '700px'; });
+  await drawn('the plan’s box grows past the builders: the lines follow');
+  await page.evaluate(() => { document.querySelector('.lv-b').style.paddingBottom = '90px'; });
+  await drawn('…and a builder’s box grows inside that height: the lines follow');
+  await page.evaluate(() => { document.querySelector('.lv-b').style.paddingBottom = ''; document.querySelector('.kit-ho-main > :first-child').style.minHeight = ''; });
+  await press('#prj-setup');
+  await until('Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && d.textContent.trim().length > 20; });
+  await delay(500);
+  const beside = await flow();
+  if (beside && beside.shown) await drawn('Setup beside the page: the lines follow'); else step('Setup beside the page: one column', !!beside && !beside.shown, JSON.stringify(beside));
+  await press('#setup-dock [data-su-act="dismiss"][data-su-close]'); await delay(500);
+  await drawn('Setup closed again: the lines follow');
+  await press('#prj-earlier');
+  await until('the earlier board', () => /You are looking at/.test((document.querySelector('.pn-band') || {}).textContent || '') && !!document.querySelector('.prj-page .lv.is-past'));
+  await drawn('an earlier plan: its two lines are drawn too');
+  await press('#prj-now'); await until('now again', () => !!document.querySelector('.pp-tab .lv:not(.is-past)'));
+  await drawn('Back to now: the lines again');
+  // Painted while the page is hidden (another window in front, a tab behind).
+  await page.evaluate(() => { document.getElementById('view-root').style.display = 'none'; });
+  await press('[data-mem-project="engine-sim"]'); await delay(1500);
+  await press('[data-mem-project="' + P + '"]'); await delay(2500);
+  step('painted while hidden: nothing to measure yet', await page.evaluate(() => !!document.querySelector('[data-pn-flow]') && !document.querySelector('[data-pn-flow]').getBoundingClientRect().width));
+  await page.evaluate(() => { document.getElementById('view-root').style.display = ''; });
+  await drawn('…and shown: the lines are there');
   for (const [tab, sel] of [['agents', '.pp-agents table'], ['read', '.pp-read'], ['now', '.pp-lanes']]) { await press('[data-kit-tab="' + tab + '"]'); await until('the tab ' + tab, (q) => !!document.querySelector('.pp-tab ' + q), sel); step('the tab ' + tab + ' opens by a press', (await page.evaluate(() => document.querySelector('[data-kit-tab][aria-selected=true]').dataset.kitTab)) === tab); }
   await setPro('simple');
   await page.navigate(origin); await until('Simple again', () => document.documentElement.getAttribute('data-pro') !== 'on' && !!document.querySelector('.prj-page'), null, 40000); await settled();
@@ -287,6 +352,25 @@ try {
     }
     if (w !== 1440) { await press('#prj-open-agents'); await opened('Which agent'); await delay(300); const r = await page.evaluate(() => { const b = document.querySelector('#reader-root .kit-drawer-scroll'); return b.scrollWidth - b.clientWidth; }); step(w + ' px, ' + t + ': the agents’ panel fits', r <= 1, r); await shot('panel-agents-' + w + '-' + t); await esc(); }
   }
+  // ── Pro again, last (it saves): both at work, then every task merged ──────
+  await page.setViewport(1440, 1000, 1); await theme('dark'); await setPro('pro');
+  await page.navigate(origin); await until('Pro', (p) => [...document.querySelectorAll('#sidebar [data-mem-project]')].some((x) => x.dataset.memProject === p), P, 40000); await delay(1500);
+  await page.evaluate((p) => [...document.querySelectorAll('#sidebar [data-mem-project]')].find((x) => x.dataset.memProject === p).click(), P);
+  await until('the lines', () => !!document.querySelector('.pp-tab [data-pn-flow] path'), null, 40000);
+  await delay(1500);   // the page's first look (live-marks.js) only learns what is there
+  await save(P, 'antigravity', 'Antigravity', 'The kiosk test runs', { tasks: [{ id: 'T-001', state: 'in-progress' }] });
+  // An agent's save is a call too. Where the folder cannot be watched (Linux) that call is all that says it.
+  await (await import('../src/brain/mcp-usage.js')).appendUsage({ tool: 'save_working_state', domain: D, project: P, ok: true, ms: 1 });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await until('no need', () => !document.querySelector('.lv-b[data-k="need"]'), null, 30000);
+  await drawn('both at work: two strong lines', 2);
+  const s4 = await WS.saveSpec(D, P, { scope: 'claude-code', harness: 'Claude Code', baseVersion: s2.version, text: PLAN(GOAL).replace(/- \[ \] (T-\d+[^\n]*?)status: todo/g, '- [x] $1status: merged') });
+  step('the plan with every task merged is saved', s4 && s4.ok !== false, JSON.stringify(s4));
+  await page.navigate(origin); await until('Pro again', (p) => [...document.querySelectorAll('#sidebar [data-mem-project]')].some((x) => x.dataset.memProject === p), P, 40000); await delay(1500);
+  await page.evaluate((p) => [...document.querySelectorAll('#sidebar [data-mem-project]')].find((x) => x.dataset.memProject === p).click(), P);
+  await until('the finished picture', () => /Who built what/.test((document.querySelector('.prj-page .lv-sec h2') || {}).textContent || ''), null, 40000);
+  await drawn('finished: a line to each who built it', 2, 'done,done');
+  await shot('lines-finished-1440-dark');
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(log.slice(-2000));

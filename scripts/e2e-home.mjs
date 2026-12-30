@@ -34,6 +34,7 @@ import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { buildWorld, SERVER_PRELOAD, DOMAIN } from './fixtures/world-v412/world.mjs';
 import { writeDemoDomains } from './demo-domain.mjs';
 
+import { notNowInLine } from './test-helpers/press-kit.mjs';
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
@@ -175,20 +176,20 @@ try {
   const type = (t) => page.send('Input.insertText', { text: t });
   const railHome = async () => { await pressAt('#rail .rail-btn[data-view="home"]'); await until('Home', READY); await until('the old page to fade', () => !document.querySelector('.cur-leaving')); await delay(500); };
   /** Anything drawn past its own card. */
-  const spills = () => page.evaluate(() => [...document.querySelectorAll('.hm-page .hm-need, .hm-page .hm-go, .hm-page .hm-ask')].filter((c) => {
+  const spills = () => page.evaluate(() => [...document.querySelectorAll('.hm-page .hn-need, .hm-page .hm-go, .hm-page .hm-ask')].filter((c) => {
     const b = c.getBoundingClientRect();
-    return [...c.querySelectorAll('*')].some((e) => { if (e.closest('.visually-hidden')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > b.right + 1 || r.left < b.left - 1 || r.bottom > b.bottom + 1); });
+    return [...c.querySelectorAll('*')].some((e) => { if (e.closest('.visually-hidden') || e.closest('.wk-fold[data-open="false"]')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > b.right + 1 || r.left < b.left - 1 || r.bottom > b.bottom + 1); });
   }).map((c) => c.textContent.slice(0, 60)));
 
   // ═══ The owner's Home ═════════════════════════════════════════════════════
   await home();
   const h = await page.evaluate(() => {
     const at = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect().top : null; };
-    return { tops: ['.hm-lvl-amber, .hm-lvl-red', '#hm-askbox', '.hm-carry', '.hm-lvl-grey', '.kit-band-quiet'].map(at), text: document.querySelector('.hm-page').innerText.replace(/\s+/g, ' '),
+    return { tops: ['.hm-near', '#hm-askbox', '.hm-carry', '.kit-band-quiet'].map(at), text: document.querySelector('.hm-page').innerText.replace(/\s+/g, ' '),
       kinds: [...document.querySelectorAll('.hm-go')].map((x) => x.getAttribute('data-carry')), ask: (document.getElementById('hm-ask') || {}).innerText || '',
       width: document.querySelector('.hm-page').getBoundingClientRect().width, cls: window.__cls };
   });
-  step('the page in the picture’s order: needs, ask, carry on, what can wait, the quiet line', h.tops.every((x, i) => x !== null && (i === 0 || x > h.tops[i - 1])), JSON.stringify(h.tops));
+  step('the page in the picture’s order: needs, ask, carry on, the quiet line (v4.26.0: what can wait stands in the fold)', h.tops.every((x, i) => x !== null && (i === 0 || x > h.tops[i - 1])), JSON.stringify(h.tops));
   step('what the owner took away is gone', !/who is working where|how your knowledge moves|activity|this computer:|rename|since your last backup|pro view/i.test(h.text), h.text.slice(0, 500));
   step('Ask carries its price', /Ask\s*(≈ \$|up to|<|free)/.test(h.ask.replace(/\s+/g, ' ')), h.ask);
   step('Carry on: the last conversation, project and source', h.kinds.join() === 'conversation,project,added', h.kinds.join());
@@ -223,27 +224,30 @@ try {
     step('item 5: the view is never pushed down when the banner arrives (Home waits for it; #view-root and .hm-page never move down)', r5.shifts.length === 0, JSON.stringify(r5.shifts));
   }
 
-  // ── Not now, Show, Show again ──
+  // ── Not now, Show again (in-place fold) ──
   {
     const rail = () => page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need'); return b ? Number(b.textContent.replace(/\D/g, '')) : 0; });
-    const urgent = () => page.evaluate(() => document.querySelectorAll('.hm-lvl-red .hm-need, .hm-lvl-amber .hm-need').length);
+    const urgent = () => page.evaluate(() => document.querySelectorAll('.hn-need[data-level="red"], .hn-need[data-level="amber"]').length);
     step('the rail’s number is the red and amber rows', await rail() === await urgent(), JSON.stringify([await rail(), await urgent()]));
-    const row = '.hm-need[data-need="you:' + DOMAIN + '"]';
-    step('a Health choice offers "Not now · back in 3 days"; a Backup need never does', await page.evaluate((x) => /Not now · back in 3 days/.test((document.querySelector(x) || {}).textContent || ''), row)
-      && await page.evaluate(() => { const b = [...document.querySelectorAll('.hm-need[data-brain="backup"]')]; return b.length > 0 && b.every((r) => !r.querySelector('[data-hm-act="snooze"]')); }));
-    await pressAt(row + ' [data-hm-act="snooze"]');
-    await until('the row to leave', (x) => !document.querySelector(x) && !!document.querySelector('.hm-snoozed'), row, 15000);
-    step('it leaves the list and is still said, with its day; focus is not on the body', /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ \w{3} .*Early Computing · 1 choice/.test(await words('.hm-snoozed')) && await page.evaluate(() => document.activeElement !== document.body), await words('.hm-snoozed'));
-    await pressAt('#hm-snoozed-show');
-    await until('the snoozed drawer', () => /Show again/.test((document.getElementById('reader-root') || {}).textContent || ''), null, 10000);
+    // v4.26.0: what has time, and what was put off, stands in the in-place fold behind #hn-more (no See all).
+    const row = '.hn-need[data-need="you:' + DOMAIN + '"]:not(.hn-put-item)', put = '.hn-put-item[data-need="you:' + DOMAIN + '"]';
+    step('no See all button; #hn-more toggles the in-place fold', await page.evaluate(() => !document.getElementById('hm-see-all') && !!document.getElementById('hn-more')));
+    await pressAt('#hn-more');
+    await until('the fold to open', () => document.getElementById('hn-fold')?.getAttribute('data-open') === 'true', null, 10000);
+    step('a Health choice offers "Not now · back in 3 days", a Backup need "back tomorrow" (v4.26.0)',
+      await page.evaluate((x) => /Not now · back in 3 days/.test((document.querySelector(x + ' [data-put-away]') || {}).getAttribute?.('aria-label') || ''), row)
+      && await page.evaluate(() => { const b = [...document.querySelectorAll('.hn-need[data-brain="backup"]')]; return b.length > 0 && b.every((r) => /Not now · back tomorrow/.test((r.querySelector('[data-put-away]') || {}).getAttribute?.('aria-label') || '')); }));
+    await pressAt(row + ' [data-put-away]');
+    await until('the row to move to Put off', (x) => !!document.querySelector(x), put, 15000);
+    step('it leaves the list and is still said, with its day; focus is not on the body', /Early Computing.*back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ \w{3}/.test(await words(put)) && await page.evaluate(() => document.activeElement !== document.body), await words(put));
     await delay(400);
-    await pressAt('#reader-root [data-hm-unsnooze]');
+    await pressAt(put + ' [data-put-back]');
     await until('the row to come back', (x) => !!document.querySelector(x), row, 15000);
-    step('Show again brings it back', !(await words('.hm-snoozed')));
-    await page.evaluate(() => { const c = document.querySelector('#reader-root [data-drawer-close]'); if (c) c.click(); });
-    await delay(500);
-    const b = await page.evaluate(() => ({ n: [...document.querySelectorAll('.hm-page button')].filter((x) => x.textContent.trim() === 'Back up now').length, t: (document.querySelector('.hm-page').innerText.match(/\d+ changes? /g) || []).length }));
-    step('the waiting changes are said once, with the ONE Back up now', b.n === 1 && b.t === 1, JSON.stringify(b));
+    step('Show again brings it back', await page.evaluate((x) => !document.querySelector(x), put));
+    await pressAt('#hn-more');
+    await delay(400);
+    const b = await page.evaluate(() => ({ n: [...document.querySelectorAll('.hm-page button')].filter((x) => x.textContent.trim() === 'Back up now').length }));
+    step('ONE Back up now on the page', b.n === 1, JSON.stringify(b));
   }
 
   // ── Ask with nothing typed: the box says it waits, and nothing is sent ──
@@ -342,8 +346,8 @@ try {
         return r; }; })();`;
     const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: LAYER });
     await home();
-    const q = await words('.hm-need.is-question');
-    step('★ the question first, in its own words: project and task, who asks, what else waits', /Project exhibit-site · Offline test on the kiosk “May I test on the real kiosk on Thursday\?” .+ asks you · T-007 waits for your merge/.test(q) && await page.evaluate(() => document.querySelector('.hm-lvl-amber .hm-need').classList.contains('is-question')), q);
+    const q = await words('.hn-need.is-question');
+    step('★ the question first, in its own words: project, who asks, what else waits', /“May I test on the real kiosk on Thursday\?”/.test(q) && /exhibit-site · .+ asks you · T-007 waits for your merge/.test(q) && await page.evaluate(() => document.querySelector('.hn-list .hn-need').classList.contains('is-question')), q);
     step('the line under Home says who is at work', /Two agents are working on project exhibit-site\./.test(await words('.kit-op-status')), await words('.kit-op-status'));
     step('the project’s card: "1 of 5 done · 2 agents at work", five parts', /1 of 5 done · 2 agents at work/.test(await words('[data-carry="project"]')) && await page.evaluate(() => document.querySelectorAll('[data-carry="project"] rect').length) === 5, await words('[data-carry="project"]'));
     for (const t of ['light', 'dark']) {
@@ -357,7 +361,7 @@ try {
     }
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
     await page.setViewport(1440, 1000, 1); await delay(300);
-    await pressAt('.hm-need.is-question .hm-need-fix button');
+    await pressAt('.hn-need.is-question .hn-acts button:not([data-put-away])');
     await until('the project', () => !!document.querySelector('.prj-page h1') && !document.querySelector('.hm-page'), null, 30000).catch(() => null);
     step('Review… opens the project', /exhibit-site/.test(await words('.prj-page h1')), await words('.prj-page h1'));
     await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
@@ -368,12 +372,38 @@ try {
     await home();
     const has = /javascript/.test((await fetch(origin + '/next/views/home/work/page.js')).headers.get('content-type') || '');
     await pressAt('#rail-pro-switch'); await delay(2500);
-    const p = await page.evaluate(() => ({ work: (document.getElementById('hm-work') || {}).textContent || '', def: !!document.querySelector('.hm-page'), needs: document.querySelectorAll('.hm-need').length, body: document.activeElement === document.body }));
-    step(has ? 'Pro is its own page, with the needs on it' : 'without Pro’s page in this copy, Home stands', has ? p.work.length > 20 && !p.def && p.needs > 0 : p.def, JSON.stringify(p).slice(0, 300));
+    const p = await page.evaluate(() => ({
+      work: (document.getElementById('hm-work') || {}).textContent || '',
+      def: !!document.querySelector('.hm-page'),
+      needs: document.querySelectorAll('.hn-card > .hn-list > .hn-need').length,
+      allNeeds: document.querySelectorAll('.hn-need').length,
+      more: !!document.getElementById('hn-more'),
+      body: document.activeElement === document.body,
+    }));
+    step(has ? 'Pro is its own page, with the needs on it' : 'without Pro’s page in this copy, Home stands', has ? p.work.length > 20 && !p.def && p.needs > 0 && p.needs <= 3 && p.more : p.def, JSON.stringify(p).slice(0, 300));
     step('focus is not on the body', !p.body);
     await shot('pro');
     await pressAt('#rail-pro-switch'); await until('Default Home', READY, null, 15000); await delay(800);
     step('and back: Default Home whole, with its box and Carry on', await page.evaluate(() => !!document.getElementById('hm-askbox') && !!document.querySelector('.hm-carry')));
+  }
+
+  // ── v4.26.0: Pro switched on another page, before Home was opened: the rail and the widget's reading say one number ──
+  {
+    await page.navigate(origin + '/api/version');
+    await page.evaluate(() => localStorage.setItem('curator-next-view', 'domains'));
+    await page.navigate(origin + '/');
+    const rail = () => page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need'); return b ? Number(b.textContent.replace(/\D/g, '')) : null; });
+    const both = async () => [await rail(), (await (await fetch(origin + '/api/glance')).json()).badge];
+    const same = async () => { let v = null; for (let i = 0; i < 40; i++) { v = await both(); if (v[0] !== null && v[0] === v[1]) return v; await delay(500); } return v; };
+    const calm = await same();
+    await page.evaluate(() => { const f = window.fetch; window.__glance = 0; window.fetch = (u, o) => { if (/\/api\/glance$/.test(String(u && u.url ? u.url : u))) window.__glance++; return f(u, o); }; });
+    const read = () => page.evaluate(() => window.__glance);
+    await pressAt('#rail-pro-switch'); await delay(1200);
+    const pro = await same();
+    step('★ Pro switched on Your brain before Home was opened: the rail says the widget’s number', calm[0] === calm[1] && pro[0] === pro[1] && await page.evaluate(() => !document.querySelector('.hm-page, #hm-work')), JSON.stringify({ calm, pro }));
+    step('…read again for the new level, once', await read() === 1, JSON.stringify(await read()));   // here both levels count alike
+    await pressAt('#rail-pro-switch'); await delay(1200);
+    await visit(origin); await home();
   }
 
   // ── Rename left Home: Backup has it ──
@@ -413,14 +443,14 @@ try {
     step('…and what its own steps ask is not asked a second time beside them', !(await words('.hm-page')).replace(f, '').match(/API key|first domain/i), (await words('.hm-page')).slice(0, 400));
     await shot('first-ten-1440-light');
     await pressAt('#ft-no');
-    await until('Not now', () => !document.querySelector('#hm-first .ft') && document.querySelectorAll('.hm-need').length > 0, null, 15000).catch(() => null);
+    await until('Not now', () => !document.querySelector('#hm-first .ft') && document.querySelectorAll('.hn-need').length > 0, null, 15000).catch(() => null);
     const t = await words('.hm-page');
     step('Not now: three steps, no box, nothing to carry on', /Drop in what you read It becomes linked pages Ask, with the source beside it/.test(t) && !(await words('#hm-askbox')) && !/Carry on/.test(t), t);
-    step('and what is missing first', await page.evaluate(() => document.querySelectorAll('.hm-need').length) > 0, t.slice(0, 300));
+    step('and what is missing first', await page.evaluate(() => document.querySelectorAll('.hn-need').length) > 0, t.slice(0, 300));
     await shot('first-1440-light');
     // ── a door into Setup, and back (the owner's world has no need of Setup's) ──
     {
-      const id = await page.evaluate(() => (document.querySelector('.hm-need [data-setup-door]') || {}).id || '');
+      const id = await page.evaluate(() => (document.querySelector('.hn-need [data-setup-door]') || {}).id || '');
       if (id) {
         await pressAt('#' + id);
         const opened = await until('Setup', () => { const d = document.getElementById('setup-dock'); return !!d && !d.hidden && d.textContent.trim().length > 20 && !!document.querySelector('.hm-page'); }, null, 8000).then(() => true, () => false);

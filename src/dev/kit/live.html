@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Curator — live motion kit (dev only)</title>
+<!-- DEV-ONLY: served by src/routes/kit-page.js only with CURATOR_KIT_PAGE=1
+     (`CURATOR_KIT_PAGE=1 npm start`, then /next/kit-live.html); never in navigation.
+     The same token and shared sheets the shell links, in the shell's order
+     (src/public/next/index.html), plus live-steps.css and handoff.css. -->
+<link rel="stylesheet" href="/next/tokens/base.css">
+<link rel="stylesheet" href="/next/tokens/color.css">
+<link rel="stylesheet" href="/next/tokens/space.css">
+<link rel="stylesheet" href="/next/tokens/shape.css">
+<link rel="stylesheet" href="/next/tokens/motion.css">
+<link rel="stylesheet" href="/next/tokens/typography.css">
+<link rel="stylesheet" href="/next/tokens/fonts-local.css">
+<link rel="stylesheet" href="/next/tokens/material.css">
+<link rel="stylesheet" href="/next/tokens/identity.css">
+<link rel="stylesheet" href="/next/tokens/layer.css">
+<link rel="stylesheet" href="/next/shell.css">
+<link rel="stylesheet" href="/next/shared/listbox.css">
+<link rel="stylesheet" href="/next/shared/text.css">
+<link rel="stylesheet" href="/next/shared/explainer.css">
+<link rel="stylesheet" href="/next/shared/pro.css">
+<link rel="stylesheet" href="/next/shared/sidebar.css">
+<link rel="stylesheet" href="/next/shared/status.css">
+<link rel="stylesheet" href="/next/shared/notice.css">
+<link rel="stylesheet" href="/next/shared/row.css">
+<link rel="stylesheet" href="/next/shared/tabs.css">
+<link rel="stylesheet" href="/next/shared/table.css">
+<link rel="stylesheet" href="/next/shared/object-page.css">
+<link rel="stylesheet" href="/next/shared/checklist.css">
+<link rel="stylesheet" href="/next/shared/marker.css">
+<link rel="stylesheet" href="/next/shared/button.css">
+<link rel="stylesheet" href="/next/shared/viz.css">
+<link rel="stylesheet" href="/next/shared/bands.css">
+<link rel="stylesheet" href="/next/shared/route-mark.css">
+<link rel="stylesheet" href="/next/shared/travel.css">
+<link rel="stylesheet" href="/next/shared/section.css">
+<link rel="stylesheet" href="/next/shared/live-steps.css">
+<link rel="stylesheet" href="/next/shared/handoff.css">
+<style>
+  /* Layout only — every part below is drawn by shared/live-steps.js and shared/live-flow.js. */
+  html, body { height: auto !important; overflow: visible !important; }
+  body { margin: 0; background: var(--surface-sunken); color: var(--text); font: var(--type-body); overflow-wrap: break-word; }
+  .kd-intro { padding: var(--space-12) var(--space-16) 0; max-width: 72rem; }
+  .kd-intro h1 { margin: 0 0 var(--space-2); font: var(--type-h2); }
+  .kd-intro p { margin: 0; color: var(--text-2); }
+  #live-root { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); padding: var(--space-12) var(--space-16) var(--space-24); }
+  .kd-col { background: var(--canvas); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-12); min-width: 0; }
+  .kd-theme { margin: 0 0 var(--space-8); font: var(--weight-medium) var(--text-xs)/1 var(--font-sans); letter-spacing: var(--track-eyebrow); text-transform: uppercase; color: var(--text-3); }
+  .kd-sec { margin: var(--space-14) 0 0; min-width: 0; }
+  .kd-sec:first-of-type { margin-top: 0; }
+  .kd-sec h2 { margin: 0 0 var(--space-2); font: var(--type-h3); }
+  .kd-used { margin: 0 0 var(--space-6); color: var(--text-3); font-size: var(--text-sm); }
+  .kd-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: var(--space-5); }
+  .kd-places .kl-place { min-width: 0; }
+  .kd-routes { display: grid; gap: var(--space-4); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); overflow: clip; }
+  .kd-rrow { display: grid; grid-template-columns: minmax(68px, 92px) minmax(0, 1fr); align-items: center; gap: var(--space-4); min-height: 32px; }
+  .kd-rlabel { color: var(--text-2); font-size: var(--text-xs); min-width: 0; }
+  .kd-rtrack { padding: 0 18px; min-width: 0; }
+  .kd-rtrack .kl-r { height: 30px; }
+  .kd-rtrack .kl-run > span, .kd-backup-stage .kl-run > span { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: max-content; min-width: 26px; padding: 0 6px; box-sizing: border-box; font: 600 var(--text-sm)/1 var(--font-sans); }
+  .kd-fan { position: relative; display: grid; grid-template-columns: minmax(96px, 0.85fr) minmax(0, 1.3fr); gap: 52px; align-items: center; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
+  .kd-fan-from { min-width: 0; }
+  .kd-fan-list { display: grid; gap: var(--space-3); min-width: 0; }
+  .kd-fan-box { display: grid; gap: 2px; min-width: 0; padding: var(--space-4) var(--space-6); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); }
+  .kd-fan-box b { font: 600 var(--text-sm)/1.25 var(--font-sans); color: var(--text); }
+  .kd-fan-box small { color: var(--text-2); font: var(--type-caption); }
+  .kd-gaps { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-5); margin-top: var(--space-6); }
+  .kd-gap-item { margin: 0; min-width: 0; max-width: 100%; }
+  .kd-gap-stage { position: relative; display: grid; grid-template-columns: max-content max-content; align-items: center; width: fit-content; max-width: 100%; padding: var(--space-5) var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); box-sizing: border-box; }
+  .kd-gap-short { column-gap: 13px; }
+  .kd-gap-wide { column-gap: 90px; }
+  .kd-gap-box { padding: var(--space-3) var(--space-5); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); font: 600 var(--text-sm)/1.25 var(--font-sans); color: var(--text); text-align: center; white-space: nowrap; }
+  .kd-gap-cap { margin: var(--space-2) 0 0; color: var(--text-3); font-size: var(--text-xs); }
+  .kd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-5); }
+  .kd-note { margin: 0; color: var(--text-3); font-size: var(--text-xs); }
+  .kd-split { display: grid; gap: var(--space-6); }
+  .kd-glow-stage { position: relative; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
+  .kd-rows { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); overflow: hidden; }
+  .kd-sub { margin: var(--space-6) 0 var(--space-3); font: 600 var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); }
+  .kd-share-card { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); }
+  .kd-share-card p { margin: 0 0 var(--space-3); font-size: var(--text-sm); color: var(--text-2); }
+  .kd-lines { display: grid; gap: var(--space-4); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface-sunken); }
+  .kd-lines .kl-line { margin-top: 0; }
+  .kd-backup-stage { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(56px, 0.9fr) minmax(90px, 1fr); align-items: stretch; gap: 0; overflow: clip; }
+  .kd-backup-stage .kl-place { min-width: 0; }
+  .kd-backup-route { display: grid; align-items: center; padding: 0 14px; min-width: 0; }
+  .kd-backup-route .kl-r { height: 32px; }
+  @media (max-width: 1100px) {
+    #live-root { grid-template-columns: minmax(0, 1fr); padding: var(--space-8); }
+    .kd-intro { padding: var(--space-8) var(--space-8) 0; }
+  }
+  @media (max-width: 520px) {
+    .kd-col { padding: var(--space-6); }
+    .kd-fan { gap: 28px; padding: var(--space-4); }
+    .kd-rrow { grid-template-columns: 74px minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="kd-intro">
+  <h1>Live motion kit</h1>
+  <p>Invented data only. To see reduced motion, turn on Reduce Motion in your computer’s settings. Nothing plays on opening except the busy and moving examples in sections 1 and 2.</p>
+</div>
+<main id="live-root"></main>
+<script type="module" src="/next/kit-live.js"></script>
+</body>
+</html>

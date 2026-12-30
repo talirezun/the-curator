@@ -626,87 +626,124 @@ function loadConfirmModule(dom) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§4  deleteConversationRow: Cancel really cancels');
+section('§4  deleteConversationRow: Keep it really cancels');
 // ═════════════════════════════════════════════════════════════════════════
 // The real function from views/chat.js, executed with every dependency
-// injected. This is the assertion that replaces the safety `window.confirm`
-// used to provide by being synchronous.
+// injected. Now wired through openDeleteCard (v4.26.0): Keep it never invokes
+// remove or done; Confirm previews, deletes with basis, clears state, and
+// offers Undo via inTheTrash.
 
-function makeDeleteHarness(confirmBehaviour) {
+function makeDeleteHarness(cardBehaviour, isMounted = () => true) {
   const calls = [];
-  // v3.72.0 (P3): the row names its OWN domain (the list spans every
-  // domain), and the refresh is loadConversationList.
+  const toasts = [];
+  const focused = [];
   const state = { activeDomain: 'articles', activeConversationId: 'c1', thread: [{ role: 'user' }], selectedConvKeys: new Set(), searchQuery: '' };
   const refreshes = [];
   const factory = new Function(
-    'confirmThen', 'fetch', 'state', 'isCurrentMount', 'loadConversationList', 'convKey', 'domainLabel',
+    'openDeleteCard', 'askServer', 'conversationCard', 'inTheTrash', 'state', 'isCurrentMount', 'loadConversationList', 'selectConversation', 'convKey', 'focusOffBody', 'myMountToken',
     extractFunction(chatSrc, 'deleteConversationRow', 'chat.js') + '\nreturn deleteConversationRow;');
   const fn = factory(
-    confirmBehaviour,
-    async (url, init) => { calls.push({ url, method: (init && init.method) || 'GET' }); return { ok: true, json: async () => ({}) }; },
+    cardBehaviour,
+    async (url, method, body) => {
+      calls.push({ url, method: method || 'GET', body });
+      if (!method) return { ok: true, id: 'c1', domain: 'articles', title: 'My conversation', messages: 2, basis: 'b1', othersFollow: false };
+      return { ok: true, success: true, trash: { kind: 'conversations', id: 'articles--c1--2026-12-28T00-00-00Z' } };
+    },
+    (p) => ({ title: 'Delete this conversation?', rows: [{ name: p.title || 'Untitled', goes: true }] }),
+    (x) => { toasts.push(x); },
     state,
-    () => true,
+    isMounted,
     async (...a) => { refreshes.push(a); },
+    async () => {},
     (d, id) => d + '/' + id,
-    (slug) => slug,
+    (...sels) => { focused.push(sels); },
+    7,
   );
-  return { fn, calls, state, refreshes };
+  return { fn, calls, toasts, focused, state, refreshes };
 }
 
-// Cancel: the dialog resolves without ever calling onConfirm.
+// Keep it (Cancel): the card closes without ever calling remove or done.
 {
-  const h = makeDeleteHarness(async () => { /* user cancelled — action never invoked */ });
+  const h = makeDeleteHarness((opts) => { opts.focusAfter(); });
   await h.fn('c1', 'My conversation', 'articles', 7);
-  eq(h.calls.length, 0, 'Cancel: no fetch of any kind was issued');
-  eq(h.calls.filter((c) => c.method === 'DELETE').length, 0, 'Cancel: no DELETE reached the server');
-  eq(h.state.activeConversationId, 'c1', 'Cancel: the active conversation is untouched');
-  eq(h.refreshes.length, 0, 'Cancel: the list was not refreshed');
+  eq(h.calls.length, 0, 'Keep it: no request of any kind was issued');
+  eq(h.calls.filter((c) => c.method === 'DELETE').length, 0, 'Keep it: no DELETE reached the server');
+  eq(h.state.activeConversationId, 'c1', 'Keep it: the active conversation is untouched');
+  eq(h.refreshes.length, 0, 'Keep it: the list was not refreshed');
+  eq(h.focused.length, 1, 'Keep it: focusAfter runs so focus never lands on body');
 }
 
-// Confirm: the DELETE fires, at the right URL, and state is cleaned up.
+// Confirm: read previews, remove DELETEs with basis, done clears state and calls inTheTrash.
 {
-  let seenOpts = null;
-  const h = makeDeleteHarness(async (opts) => { seenOpts = opts; await opts.onConfirm(); });
+  let seenOpts = null, pending = null;
+  const h = makeDeleteHarness((opts) => {
+    seenOpts = opts;
+    pending = (async () => {
+      const pv = await opts.read();
+      const ans = await opts.remove(pv);
+      await opts.done(ans, pv);
+    })();
+  });
   await h.fn('c1', 'My conversation', 'articles', 7);
-  eq(h.calls.length, 1, 'Confirm: exactly one request was issued');
-  eq(h.calls[0].method, 'DELETE', 'Confirm: it is a DELETE');
-  eq(h.calls[0].url, '/api/chat/articles/c1', 'Confirm: at the conversation\'s own URL');
+  await pending;
+  eq(h.calls.length, 2, 'Confirm: preview GET then DELETE');
+  eq(h.calls[0].url, '/api/chat/articles/c1/delete-preview', 'Confirm: previews first');
+  eq(h.calls[1].method, 'DELETE', 'Confirm: sends DELETE');
+  eq(h.calls[1].url, '/api/chat/articles/c1', 'Confirm: at the conversation\'s own URL');
+  eq(h.calls[1].body.basis, 'b1', 'Confirm: sends the preview basis');
   eq(h.state.activeConversationId, null, 'Confirm: the deleted conversation is deselected');
   eq(h.refreshes.length, 1, 'Confirm: the sidebar list was refreshed');
-  eq(seenOpts.tone, 'danger', 'the dialog is opened in the danger tone');
-  eq(seenOpts.message, 'My conversation', 'the conversation title is passed through verbatim (the dialog escapes it, not the caller)');
-  ok(typeof seenOpts.onConfirm === 'function', 'the destructive work is handed in as onConfirm');
+  eq(h.toasts.length, 1, 'Confirm: inTheTrash was called for Undo');
+  eq(h.toasts[0].name, 'The conversation', 'Confirm: toast names the conversation');
+  ok(typeof seenOpts.remove === 'function' && typeof seenOpts.done === 'function', 'the destructive work is handed in as remove + done');
 }
 
-// A missing title must not produce a dialog that says "Delete ""?".
+// The mount guard still holds when the view is torn down while the card is open.
 {
-  let seenOpts = null;
-  const h = makeDeleteHarness(async (opts) => { seenOpts = opts; });
-  await h.fn('c1', '', 'articles', 7);
-  eq(seenOpts.message, 'this conversation', 'an untitled conversation gets a readable fallback');
+  let pending = null;
+  const h = makeDeleteHarness((opts) => {
+    pending = (async () => {
+      const pv = await opts.read();
+      const ans = await opts.remove(pv);
+      await opts.done(ans, pv);
+    })();
+  }, () => false);
+  await h.fn('c1', 'T', 'articles', 7);
+  await pending;
+  eq(h.calls.filter((c) => c.method === 'DELETE').length, 1, 'a stale mount still lets the DELETE complete');
+  eq(h.state.activeConversationId, 'c1', 'but a stale mount never writes to the NEW mount\'s state');
+  eq(h.refreshes.length, 0, 'and never re-renders a view it no longer owns');
 }
 
-// The mount guard still holds after the (now much longer) await window.
+// ── several at once, and Undo of several (v4.26.0) ─────────────────────────
 {
-  const calls = [];
-  const state = { activeDomain: 'articles', activeConversationId: 'c1', thread: [{ role: 'user' }], selectedConvKeys: new Set(), searchQuery: '' };
-  const refreshes = [];
-  const factory = new Function(
-    'confirmThen', 'fetch', 'state', 'isCurrentMount', 'loadConversationList', 'convKey', 'domainLabel',
-    extractFunction(chatSrc, 'deleteConversationRow', 'chat.js') + '\nreturn deleteConversationRow;');
-  const fn = factory(
-    async (opts) => { await opts.onConfirm(); },
-    async (url, init) => { calls.push({ url, method: (init && init.method) || 'GET' }); return { ok: true, json: async () => ({}) }; },
-    state,
-    () => false, // the view re-mounted while the dialog was up
-    async (...a) => { refreshes.push(a); },
-    (d, id) => d + '/' + id,
-    (slug) => slug,
-  );
-  await fn('c1', 'T', 'articles', 7);
-  eq(calls.length, 1, 'a stale mount still lets the DELETE complete (the server-side effect is wanted either way)');
-  eq(state.activeConversationId, 'c1', 'but a stale mount never writes to the NEW mount\'s state');
-  eq(refreshes.length, 0, 'and never re-renders a view it no longer owns');
+  const run = async (ids, answers, { restored } = {}) => {
+    const state = { activeDomain: 'articles', activeConversationId: 'c1', thread: [{}], searchQuery: '', selectMode: true, bulkNotice: null,
+      conversations: ids.map((id) => ({ id, domain: 'articles' })), selectedConvKeys: new Set(ids.map((id) => 'articles/' + id)) };
+    const toasts = [], opened = []; let refused = null;
+    const fns = new Function('openDeleteCard', 'askServer', 'conversationsCard', 'inTheTrash', 'state', 'isCurrentMount', 'loadConversationList', 'selectConversation', 'convKey', 'focusOffBody', 'renderShell', 'myMountToken',
+      extractFunction(chatSrc, 'deleteSelectedConversations', 'chat.js') + '\n' + extractFunction(chatSrc, 'conversationsBack', 'chat.js') + '\nreturn deleteSelectedConversations;');
+    let pending = null;
+    await fns((o) => { pending = (async () => { const ps = await o.read(); let a; try { a = await o.remove(ps); } catch (e) { refused = e; return; } await o.done(a, ps); })(); },
+      async (url, method) => { const id = url.split('/')[4]; if (!method) return { id, domain: 'articles', basis: 'b' }; const no = answers[id]; if (no) throw Object.assign(new Error('no'), no); return { trash: { kind: 'conversations', id: 't-' + id } }; },
+      () => ({}), (x) => toasts.push(x), state, () => true, async () => {}, async (id) => { opened.push(id); }, (d, id) => d + '/' + id, () => {}, () => {}, 7)(7);
+    await pending;
+    if (restored) await toasts[0].onRestored(restored);
+    return { state, toasts, opened, refused };
+  };
+  const all = await run(['c1', 'c2'], {});
+  eq(all.toasts[0].trash.length, 2, 'several: one line with Undo for both');
+  eq(all.state.bulkNotice, null, 'several: said once, by that line, not a second time above the list');
+  const busy = await run(['c1'], { c1: { status: 409, body: { reason: 'busy' } } });
+  eq(busy.refused && busy.refused.body.reason, 'busy', 'the only one is being answered: the card says why');
+  const gone = await run(['c1', 'c2'], { c2: { status: 404, body: {} } });
+  eq(gone.state.bulkNotice, null, 'one was gone already: not called "could not be deleted"');
+  const part = await run(['c1', 'c2'], { c2: { status: 409, body: { reason: 'busy' } } });
+  ok(/Deleted 1 of 2\./.test(part.state.bulkNotice.text) && part.state.selectedConvKeys.has('articles/c2'), 'one is being answered: said, and it stays selected');
+  const back = await run(['c1', 'c2'], {}, { restored: [{ domain: 'articles', conversation: 'c1' }] });
+  eq(back.opened.join(), 'c1', 'Undo opens the one that was open');
+  const stayed = await run(['c1', 'c2'], {}, { restored: [{ domain: 'articles', conversation: 'c2' }] });
+  eq(stayed.opened.length, 0, 'the one that was open stayed in the Trash: nothing that is not there is opened');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

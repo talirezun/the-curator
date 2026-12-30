@@ -165,7 +165,9 @@ section('§5 the subscribers and the re-read after a run (fix round 1, audit F3 
   H.onHomeSyncStatus({ origin: 'rail', ok: true, data: { configured: true, changesCount: 44 } });
   ok(H.cache().sync.changesCount === 44 && H.paints.join() === '44', 'F4: Home repaints from a reading the RAIL asked for (44)', JSON.stringify(H.paints));
   H.onHomeSyncStatus({ origin: 'rail', ok: false, data: null });
-  ok(H.cache().sync.changesCount === 44 && H.paints.length === 1, 'a failed reading never repaints Home with nothing');
+  ok(H.cache().sync.changesCount === 44 && H.cache().missing.includes('backup') && H.paints.length === 2 && H.paints.every((x) => x === 44), 'a failed reading keeps the old 44, marks backup missing, and never paints with nothing', JSON.stringify({ sync: H.cache().sync, missing: H.cache().missing, paints: H.paints }));
+  H.onHomeSyncStatus({ origin: 'rail', ok: false, data: null });
+  ok(H.paints.length === 2, 'a second failed reading while backup is already missing does not repaint again', JSON.stringify(H.paints));
   // F3: newest wins on Home — its early reading never overwrites a newer store reading.
   const N = new Function('HM', `
     let latest = null; const lastSyncStatus = () => latest;

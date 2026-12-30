@@ -95,7 +95,7 @@
 .hr-ev { font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-2); overflow-wrap: anywhere; }
 .hr-ev strong { font-weight: var(--weight-medium); color: var(--text); }
 .hr-ev-line { display: block; }
-.hr-ev-never { padding-left: var(--space-2); border-left: 2px solid var(--attention); }
+.hr-ev-never { padding-left: var(--space-2); border-left: 2px solid var(--border-strong); }
 .hr-fam-pane-note { margin: 0; color: var(--text); }
 .hr-pane-merged .hr-pane-role { color: var(--text-2); }
 .hr-fam-summary { font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-2); }

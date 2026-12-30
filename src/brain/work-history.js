@@ -274,8 +274,8 @@ function choices(saves, idOf, nameOf) {
   return [...by.values()].sort((a, b) => b.n - a.n || String(a.id).localeCompare(String(b.id)));
 }
 
-/** At most this many lines say what happened since the person last looked. */
-export const SINCE_MAX = 5;
+/** At most this many projects say what happened since the person last looked. */
+export const SINCE_MAX = 50;
 /** What was saved after `since`, ONE line per project, the newest first: its newest save, how many, and by how many agents. */
 function sinceView(all, since) {
   const rows = all.map((p) => {

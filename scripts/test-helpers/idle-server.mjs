@@ -11,7 +11,7 @@
 //        There is no browser: what the page itself costs is not in any figure here.
 //   delta(a, b) → what happened between two samples.
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as RW from './real-world.mjs';
@@ -171,6 +171,23 @@ export async function openWorkBeside(s, world, { everyMs = 3000 } = {}) {
   };
 }
 
+/** v4.26.0: three agents in the cloud and what is left of two plans, reported by a leading agent through the real MCP (resource-gate.mjs --crew). */
+export async function reportCrew(world, { domain, project }) {
+  const child = spawn(process.execPath, [path.join(RW.REPO, 'mcp', 'server.js'), '--domains-path', world.domains], { cwd: RW.REPO, env: { PATH: process.env.PATH, ...RW.serverEnv(world) }, stdio: ['pipe', 'pipe', 'ignore'] });
+  let left = ''; const waits = new Map();
+  child.stdout.on('data', (d) => { left += d; for (let i; (i = left.indexOf('\n')) >= 0;) { const line = left.slice(0, i); left = left.slice(i + 1); try { const m = JSON.parse(line); const f = waits.get(m.id); if (f) f(m); } catch { /* not an answer */ } } });
+  const ask = (id, method, params) => new Promise((resolve, reject) => { const t = setTimeout(() => reject(new Error('the MCP did not answer ' + method)), 30_000); waits.set(id, (m) => { clearTimeout(t); resolve(m); }); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); });
+  try {
+    await ask(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-code', version: '1' } });
+    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+    const m = await ask(2, 'tools/call', { name: 'save_working_state', arguments: { domain, project, scope: 'claude-code', harness: 'claude-code', headline: '',
+      workers: ['a', 'b', 'c'].map((x, i) => ({ id: 'w-' + x, state: 'started', harness: i ? 'antigravity' : 'claude-code', where: 'cloud' })),
+      plans: [{ harness: 'claude-code', week_left: 28 }, { harness: 'antigravity', five_hour_left: 58, week_left: 84 }] } });
+    const r = JSON.parse(m.result.content[0].text);
+    if (!r.ok) throw new Error('the crew was not taken: ' + JSON.stringify(r).slice(0, 300));
+  } finally { child.kill(); }
+}
+
 /** This computer's fast lane switch, as Settings would set it (read at every tick). */
 export function setLane(world, on) {
   const file = path.join(world.userData, '.curator-config.json');
@@ -207,7 +224,7 @@ export function delta(a, b) {
     ms: b.at - a.at, listings: (b.listings || 0) - (a.listings || 0), cpuMs: b.cpuMs - a.cpuMs, rss: b.rss, rssGrowth: b.rss - a.rss,
     read: (b.read || 0) - (a.read || 0), bytes: sum(writes, (r) => r.bytes), writes,
     git: sum(children.filter(([k]) => k.startsWith('git')), ([, n]) => n), otherChildren: children.filter(([k]) => !k.startsWith('git')),
-    children, where: diff(a.where, b.where),
+    children, where: diff(a.where, b.where), workers: diff(a.workers || [], b.workers || []),
   };
 }
 export { RW };

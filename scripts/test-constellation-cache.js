@@ -172,7 +172,7 @@ section('§ the layout goes with its domain: delete and rename over the real rou
     writeFileSync(path.join(DOMAINS, 'gone-soon', 'CLAUDE.md'), '# Domain: Gone Soon\n');
     await arrange('gone-soon');
     ok(existsSync(cache.cacheFilePath('gone-soon')), 'CONTROL: the domain has a layout file');
-    const del = await fetch(base + 'gone-soon', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'gone-soon' }) });
+    const del = await fetch(base + 'gone-soon', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'gone-soon', basis: (await (await fetch(base + 'gone-soon/delete-preview')).json()).basis }) });
     ok(del.status === 200, 'the domain is deleted (moved to the trash)', del.status);
     ok(!existsSync(cache.cacheFilePath('gone-soon')), '★ deleting a domain removes its layout file (its page titles)');
     writeSyntheticDomain(DOMAINS, 'old-name', 20, { seed: 22 });

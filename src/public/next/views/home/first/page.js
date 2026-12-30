@@ -12,7 +12,7 @@ import { providerName, providerOfKey, stepNow, suggestion } from './model.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const act = (a) => ({ 'data-ft': a });
-const errHtml = (s) => (s.error ? notice({ tone: 'error', title: 'That did not work.', line: s.error }) : '');
+const errHtml = (s) => (s.error ? notice({ tone: 'error', title: 'That did not work.', line: s.error, ok: { matter: 'not-done', done: () => { s.error = ''; } } }) : '');
 
 function keyHtml(s) {
   const p = providerOfKey(s.key);

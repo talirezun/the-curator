@@ -439,7 +439,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   // owns. The only exceptions are named: bands.css's three `[data-brain]`
   // rules (the accent's one switch, which set custom properties only).
   const OWNS = {
-    'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row', 'kit-set'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
+    'status.css': ['kit-chip'], 'notice.css': ['kit-put', 'kit-said', 'kit-notice'], 'row.css': ['kit-row', 'kit-set'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
     'table.css': ['kit-table', 'kit-th', 'kit-tr', 'kit-td', 'kit-num', 'kit-wide'], 'object-page.css': ['kit-op'], 'checklist.css': ['kit-cl'],
     'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic', 'kit-all', 'kit-find'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip', 'kit-copy'],   // v4.17.1 (D10, approved A31 style 9): the copy face
     'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],

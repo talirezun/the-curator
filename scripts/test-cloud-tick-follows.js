@@ -26,7 +26,7 @@ if (process.env.TICK_RENAME) {
   const { from, displayName, remove } = JSON.parse(process.env.TICK_RENAME); const say = console.log; console.log = console.error = console.warn = () => {};
   const express = (await import('express')).default; const app = express(); app.use(express.json()); app.use('/api/domains', (await import('../src/routes/domains.js')).default);
   const server = app.listen(0, '127.0.0.1', async () => {
-    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/domains/${from}`, { method: remove ? 'DELETE' : 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(remove ? { confirm: from } : { displayName }) });
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/domains/${from}`, { method: remove ? 'DELETE' : 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(remove ? { confirm: from, basis: (await (await fetch(`http://127.0.0.1:${server.address().port}/api/domains/${from}/delete-preview`)).json()).basis || 'none' } : { displayName }) });
     say(JSON.stringify({ status: r.status, ...(await r.json()) })); process.exit(0);
   });
   await new Promise(() => {});
@@ -77,7 +77,7 @@ else {
   {
     const note = (domain, headline) => save('claude', 'save_working_state', { domain, project: 'site', scope: 'claude', headline, now_state: `all about ${headline}` });
     await note('work', 'before'); const r = await rename(one.base, one.user, 'work', 'Workshop'); await press(); await note('workshop', 'after'); const q = await press();
-    ok(r.newSlug === 'workshop' && eq(q.ticked, ['ovens', 'workshop']) && one.all().some((f) => f.startsWith('workshop/state/site/claude/') && (one.text(f) || '').includes('all about after')), 'renamed in the app: its tick goes along, and its notes are made', [r, q.ticked, q.value.cloud]);
+    ok(r.newSlug === 'workshop' && eq(q.ticked, ['ovens', 'workshop']) && one.all().some((f) => /^workshop\/state\/site\/claude-idea-[0-9a-f]{8}\//.test(f) && (one.text(f) || '').includes('all about after')), 'renamed in the app: its tick goes along, and its notes are made', [r, q.ticked, q.value.cloud]);
     must(await one.run('brains', { domains: ['work'] })); const z = await press(); ok(eq(z.ticked, ['ovens', 'workshop']) && !v.manifest().list_domains.domains.includes('work'), 'a new brain called “work” is not ticked', z.ticked);
   }
 

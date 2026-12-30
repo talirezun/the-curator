@@ -132,8 +132,6 @@ const FNS = [
   'openLifecycle',
   'closeLifecycle',
   'renderLifecycleCard',
-  'deleteConfirmMatches',
-  'readDeleteTeams', 'teamsOfPreview',   // v4.19.0: a live Team project first
   'selectDomain',
   // Lifted from shared/chat-scope.js, not from domains.js — see the
   // CHAT_SCOPE_SRC note above. It is in this list because the sandbox's
@@ -188,10 +186,6 @@ function refreshDomainFigures(slug) {
 // v3.73.0: GET …/delete-preview, answered from a per-test table the suite
 // sets through __setPreview (null = unreadable, the default).
 // v4.19.0: no row = a preview that says nothing more than itself; null in the table = unreadable.
-let previewFor = {};
-function loadDeletePreview(slug) {
-  return Promise.resolve(Object.prototype.hasOwnProperty.call(previewFor, slug) ? previewFor[slug] : { slug });
-}
 `;
 
 const { DELETE_TEAM, projectRow } = await import('../src/public/next/shared/words.js');
@@ -211,7 +205,7 @@ try {
        __resetCalls: () => { calls.render = 0; calls.loadHealth.length = 0; calls.navigate.length = 0; calls.chatScope.length = 0; calls.order.length = 0; },
        __setEscape: (fn) => { escapeHtml = fn; },
        __setShell: (s) => { Object.keys(shell).forEach(k => delete shell[k]); Object.assign(shell, s); },
-       __setPreview: (m) => { previewFor = m || {}; } };`
+       };`
   )(DELETE_TEAM, projectRow, setupDoor, button);
 } catch (err) {
   console.log('FATAL: could not build the sandbox from domains.js — ' + err.message);
@@ -220,7 +214,7 @@ try {
 
 const {
   validateDomainForm, createRequestBody, applyRenameResult, applyDeleteResult,
-  classifyDomainError, openLifecycle, closeLifecycle, renderLifecycleCard, deleteConfirmMatches, __setPreview,
+  classifyDomainError, openLifecycle, closeLifecycle, renderLifecycleCard,
   selectDomain, goToChatScoped,
   DOMAIN_TEMPLATE_VALUES, BROWSE_RENDER_CAP,
   __setState, __state, __calls, __resetCalls, __setEscape, __setShell,
@@ -241,6 +235,23 @@ function freshState(over) {
     confirm: null, busyKey: null, banner: null,
     pendingPlan: null, semanticScan: null, lifecycle: null, browse: null,
   }, over || {});
+}
+
+console.log('\n=== 0. The empty first screen reads again after a step in Setup ===');
+{
+  // The page's own listener, run as it stands in the file.
+  const at = src.indexOf("document.addEventListener('curator:setup-changed'");
+  const text = src.slice(at, src.indexOf('\n  });', at) + 6);
+  const run = (state) => {
+    let fn = null, reads = 0;
+    new Function('document', 'state', 'loadDomainsList', 'myMountToken', 'reportAsyncActionFailure', text)(
+      { addEventListener: (_, f) => { fn = f; } }, state, async () => { reads++; }, 1, () => {});
+    try { fn(); } catch (e) { return String(e); }
+    return reads;
+  };
+  ok(at > 0 && run({ loaded: true, domains: [], lifecycle: null }) === 1, 'no domains yet: the list is read again');
+  ok(run({ loaded: true, domains: [], lifecycle: { mode: 'create' } }) === 0, 'a New domain form that is open is left alone');
+  ok(run({ loaded: true, domains: [{ slug: 'a' }], lifecycle: null }) === 0, 'with domains nothing is read');
 }
 
 console.log('\n=== 1. Form validation read-only copies the two server 400s ===');
@@ -344,10 +355,10 @@ ok(classifyDomainError(new Error('plain')).refusal === null,
 
 console.log('\n=== 6. The refusal renders on a visible surface ===');
 __setState(freshState());
-openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
+openLifecycle('rename', { slug: 'alpha', displayName: 'Alpha' });
 __state().lifecycle.refusal = 'Cannot delete domain "alpha" while a write operation is running: alpha (ingest).';
 let html = renderLifecycleCard();
-ok(html.includes('dm-lc-refusal'), 'the delete card renders a dedicated refusal block');
+ok(html.includes('dm-lc-refusal'), 'the card renders a dedicated refusal block');
 ok(html.includes('Cannot delete domain'), 'the refusal block contains the server’s explanation');
 ok(html.includes('Not done'), 'the refusal says the operation did NOT happen — the thing a reset button never says');
 ok(!html.includes('dm-lc-error'), 'a refusal is NOT also rendered as a generic error');
@@ -365,230 +376,11 @@ html = renderLifecycleCard();
 ok(html.includes('dm-lc-error') && html.includes('Domain not found'), 'an error renders its own block with its own message');
 ok(!html.includes('dm-lc-refusal'), 'an error is not dressed up as a refusal');
 
-console.log('\n=== 7. Delete confirmation states the page count ===');
-__setState(freshState());
-openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
-// v3.72.1 (F1): the count is the one READ when the card opened — let that
-// read land (the sandbox answers it from its own list) before rendering.
-await new Promise((r) => setTimeout(r, 0));
-html = renderLifecycleCard();
-ok(html.includes('7 pages'),
-   'the delete card quotes pageCount (7) — the RECURSIVE total, so it cannot promise 4 and delete 7 (v3.2.0 L1)');
-ok(html.includes('domains/alpha/'), 'it names the folder being removed');
-// v3.73.0: it is no longer irreversible — the folder is MOVED to the trash —
-// and the card must say so rather than keep the old "cannot be undone".
-ok(/moved to The Curator’s trash/.test(html) && /not erased/.test(html) && !html.includes('cannot be undone'),
-   'it says the domain goes to the trash, recoverable — and no longer claims it cannot be undone');
-// pageCounts.entities+concepts+summaries would be 6, not 7 — pin that the
-// narrowed number is NOT the one being shown.
-ok(!html.includes('6 pages'), 'it does NOT quote the narrowed entities+concepts+summaries subtotal');
-
-console.log('\n=== 7b. v3.73.0 — the TYPED confirmation gates the Delete button ===');
-{
-  __setState(freshState());
-  openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
-  await new Promise((r) => setTimeout(r, 0));
-  const f = __state().lifecycle;
-  ok(f.confirmText === '', 'the confirmation starts EMPTY — nothing is pre-filled');
-  let card = renderLifecycleCard();
-  ok(/id="dm-lc-submit" disabled/.test(card), 'the Delete button starts DISABLED');
-  ok(/id="dm-lc-confirm"/.test(card), 'the card carries the confirmation input');
-  ok(/Type <span class="mono">alpha<\/span> to confirm/.test(card),
-     'the label prints the exact word to type — the SLUG, the thing that is deleted');
-  for (const wrong of ['alph', 'Alpha', 'ALPHA', ' alpha', 'alpha ', 'alpha\n', 'domains/alpha']) {
-    f.confirmText = wrong;
-    ok(!deleteConfirmMatches(f) && /id="dm-lc-submit" disabled/.test(renderLifecycleCard()),
-       'still disabled for ' + JSON.stringify(wrong) + ' — exact match only (no trim, no case-folding, not the display name)');
-  }
-  f.confirmText = 'alpha';
-  card = renderLifecycleCard();
-  ok(deleteConfirmMatches(f) && !/id="dm-lc-submit" disabled/.test(card),
-     'ENABLED once the input equals the slug exactly');
-  f.busy = true;
-  ok(/id="dm-lc-submit" disabled/.test(renderLifecycleCard()), 'and disabled again while the delete is in flight');
-  f.busy = false;
-  ok(/Delete domain</.test(card) && !/Delete permanently/.test(card),
-     'the button no longer says "permanently" — the delete is recoverable now');
-}
-
-console.log('\n=== 7c. v3.73.0 — the confirm states everything that goes, from the preview ===');
-{
-  __setPreview({ alpha: {
-    slug: 'alpha', pageCount: 7, projects: 3, conversationCount: 12, rawSources: 40,
-    trashDir: '/tmp/ud/.curator-trash', syncConfigured: true,
-  } });
-  __setState(freshState());
-  openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
-  await new Promise((r) => setTimeout(r, 0));
-  const card = renderLifecycleCard();
-  ok(card.includes('all 7 pages in it'), 'pages, from the fresh read');
-  ok(card.includes('the project context of 3 projects'), 'projects with Memory, from the preview');
-  ok(card.includes('12 saved conversations'), 'conversations, from the preview');
-  ok(card.includes('40 original files'), 'original files, from the preview');
-  ok(/never sent to Backup/.test(card), 'and that original files are not in any Sync backup — what the incident lost');
-  ok(card.includes('/tmp/ud/.curator-trash/domains/'), 'it names the trash folder the domain goes to');
-  ok(/Backup is on/.test(card), 'Sync configured → it says the delete still propagates');
-
-  __setPreview({ alpha: { slug: 'alpha', pageCount: 7, projects: 0, conversationCount: 0, rawSources: 0, trashDir: '/t', syncConfigured: false } });
-  __setState(freshState());
-  openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
-  await new Promise((r) => setTimeout(r, 0));
-  const zero = renderLifecycleCard();
-  ok(!/\b0 (raw|saved|project)/.test(zero) && !/never sent to Backup/.test(zero) && !/Backup is on/.test(zero),
-     'zero counts are not listed, and no Sync sentence without Sync');
-
-  // A preview answered for a DIFFERENT domain (a stale response) is ignored.
-  __setPreview({ alpha: { slug: 'beta', projects: 99, conversationCount: 99, rawSources: 99, trashDir: '/x' } });
-  __setState(freshState());
-  openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
-  await new Promise((r) => setTimeout(r, 0));
-  ok(__state().lifecycle.preview === null && !renderLifecycleCard().includes('99'),
-     'a preview naming another domain is discarded, not quoted');
-  __setPreview({});
-}
-
-console.log('\n=== 7g. v4.19.0 — a live Team project is left or stopped first ===');
-{
-  const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0)); };
-  const open = async (teams, o = {}) => { __setPreview({ alpha: teams === null ? null : { slug: 'alpha', ...(teams === 'unchecked' ? { teams: null } : teams.length ? { teams } : {}) } }); __setState(freshState()); openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' }); if (!o.early) await settle(); return __state().lifecycle; };
-  let f = await open([{ project: 'ticket-search', role: 'owner' }, { project: 'their-search', role: 'member' }]);
-  let card = renderLifecycleCard();
-  f.confirmText = 'alpha';
-  ok(!deleteConfirmMatches(f) && !/dm-lc-submit|dm-lc-confirm/.test(renderLifecycleCard()), 'no way to delete while one is live: no button, no field, and the typed word does not pass');
-  ok(/Project ticket-search/.test(card) && card.includes(DELETE_TEAM.stop) && /Project their-search/.test(card) && card.includes(DELETE_TEAM.leave) , 'each live one is named with what to do: Stop for the person who started it, Leave for the others');
-  const doors = [...card.matchAll(/data-setup-door="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"')));
-  ok(doors.length === 2 && doors[0].item === 'project:alpha/ticket-search' && doors.every((d) => d.section === 'agents-brain' && d.flow === 'team-leave' && d.args.domain === 'alpha') && /id="dm-lc-cancel"/.test(card), 'one press each, into Setup at that project; and Cancel', JSON.stringify(doors));
-  ok(validTarget({ ...doors[0], flow: undefined }), 'the target is well formed (the flow id is Setup’s to add)');
-  // The step in Setup is done: the form reads again and Delete comes back.
-  __setPreview({ alpha: { slug: 'alpha' } }); await sandbox.readDeleteTeams('alpha', 1); card = renderLifecycleCard();
-  ok(/id="dm-lc-confirm"/.test(card) && deleteConfirmMatches(__state().lifecycle), 'after leaving or stopping it, the ordinary typed confirmation is back, with what was typed');
-  f = await open([{ project: 'ticket-search', role: 'owner' }], { early: true }); f.confirmText = 'alpha';
-  ok(!deleteConfirmMatches(f), 'never before the projects are read');
-  await settle();
-  for (const how of [null, 'unchecked']) {
-    f = await open(how); f.confirmText = 'alpha'; card = renderLifecycleCard();
-    ok(card.includes(DELETE_TEAM.unread) && /id="dm-lc-teams-ok">/.test(card) && !deleteConfirmMatches(f) && /id="dm-lc-submit" disabled/.test(card), '★ ' + (how ? 'the check failed' : 'no preview at all') + ': the card warns, and the typed word alone does not delete');
-    f.teamsOk = true;
-    ok(deleteConfirmMatches(f) && /id="dm-lc-teams-ok" checked/.test(renderLifecycleCard()), '…the person ticks that they read it: possible');
-  }
-  f = await open([]);
-  ok(!/Team project|Other people/.test(renderLifecycleCard()), 'no Team project: the card as it was');
-  __setPreview({});
-}
-
-console.log('\n=== 7d. v3.73.0 — runDeleteDomain SENDS the confirmation, and never without it ===');
-{
-  // runDeleteDomain lifted into its own sandbox with every collaborator
-  // stubbed and RECORDED, so the request it makes is read off the call, not
-  // off the source.
-  const RUN_FNS = ['deleteConfirmMatches', 'deleteDomainOutcome', 'runDeleteDomain'];
-  const mk = new Function('stubs', `
-    let state = stubs.state; let myMountToken = 1;
-    const { fetchJSON, beginDomainWrite, applyDeleteResult, classifyDomainError, reloadAfterLifecycleChange,
-            revealMessage, render, isCurrentMount } = stubs;
-    ${RUN_FNS.map((n) => extractFunction(src, n)).join('\n\n')}
-    return { runDeleteDomain };`);
-  const fetches = [];
-  let fetchReply = { deleted: true, trashPath: '/tmp/ud/.curator-trash/domains/alpha--2026-09-25T10-00-00Z', syncWarning: true };
-  const stubs = {
-    state: { lifecycle: null, banner: null },
-    fetchJSON: async (url, opts) => { fetches.push({ url, opts }); return fetchReply; },
-    beginDomainWrite: () => () => {},
-    applyDeleteResult: () => {},
-    classifyDomainError: (e) => ({ error: e.message, refusal: null }),
-    reloadAfterLifecycleChange: async () => {},
-    revealMessage: () => {}, render: () => {}, isCurrentMount: () => true,
-  };
-  const { runDeleteDomain } = mk(stubs);
-
-  // v4.19.0: the word that the person read the warning travels only when there was one; what the server answers becomes the card.
-  stubs.state.lifecycle = { mode: 'delete', teams: null, teamsOk: true, slug: 'alpha', displayName: 'Alpha', confirmText: 'alpha', busy: false };
-  await runDeleteDomain();
-  ok(fetches.length === 1 && JSON.parse(fetches[0].opts.body).teamsUnchecked === true, 'ticked over a failed check: the request says so', JSON.stringify(fetches[0]));
-  fetches.length = 0;
-  { const was = stubs.fetchJSON; const form = () => ({ mode: 'delete', teams: [], slug: 'alpha', displayName: 'Alpha', confirmText: 'alpha', busy: false });
-    const mk409 = (body) => mk({ ...stubs, fetchJSON: async () => { throw Object.assign(new Error('x'), { status: 409, body }); } });
-    stubs.state.lifecycle = form(); await mk409({ reason: 'team-live', projects: [{ project: 'ticket-search', role: 'owner' }] }).runDeleteDomain();
-    ok(stubs.state.lifecycle.teams.length === 1, 'the server found one after the card was drawn: the card becomes the one that asks to stop it first');
-    stubs.state.lifecycle = form(); await mk409({ reason: 'team-unchecked' }).runDeleteDomain();
-    ok(stubs.state.lifecycle.teams === null && stubs.state.lifecycle.teamsOk === false, 'the server could not check: the card warns and asks');
-    void was; }
-  stubs.state.lifecycle = { mode: 'delete', teams: [], slug: 'alpha', displayName: 'Alpha', confirmText: 'Alpha', busy: false };
-  await runDeleteDomain();
-  ok(fetches.length === 0, 'a confirmation that does not match sends NO request at all');
-
-  stubs.state.lifecycle.confirmText = 'alpha';
-  await runDeleteDomain();
-  ok(fetches.length === 1 && fetches[0].opts.method === 'DELETE' && fetches[0].url === '/api/domains/alpha',
-     'a matching confirmation sends exactly one DELETE to the domain');
-  let sent = null;
-  try { sent = JSON.parse(fetches[0].opts.body); } catch { /* reported below */ }
-  ok(sent && sent.confirm === 'alpha' && /json/i.test(String(fetches[0].opts.headers && fetches[0].opts.headers['Content-Type'])),
-     'the typed word travels in the JSON body as `confirm` — the route re-checks it');
-  ok(stubs.state.banner === null && stubs.state.lifecycleOutcome && stubs.state.lifecycleOutcome.tone === 'success',
-     'the outcome goes in its own top slot (lifecycleOutcome), not state.banner — which renders deep in Health, off screen');
-  const banner = stubs.state.lifecycleOutcome && stubs.state.lifecycleOutcome.text;
-  ok(banner && banner.includes('/tmp/ud/.curator-trash/domains/alpha--2026-09-25T10-00-00Z'),
-     'the success banner names WHERE the domain went (the server’s trashPath)');
-  ok(banner && /moved to The Curator’s trash/.test(banner), 'and says it was MOVED to the trash, not erased');
-  ok(banner && /To restore it/.test(banner) && /rename it alpha/.test(banner), 'and how to restore it');
-  ok(banner && /propagates to GitHub/.test(banner), 'and, with Sync on, that the deletion still reaches GitHub');
-  ok(banner && !/tick/.test(banner), 'and nothing about a tick when all went well');
-  fetchReply = { ...fetchReply, tickNotMoved: true };
-  stubs.state.lifecycle = { mode: 'delete', teams: [], slug: 'alpha', displayName: 'Alpha', confirmText: 'alpha', busy: false };
-  await runDeleteDomain();
-  const told = stubs.state.lifecycleOutcome && stubs.state.lifecycleOutcome.text;
-  ok(told && told.startsWith(banner) && / Its tick for Claude & ChatGPT could not be taken away: before you make a new domain with this name, look there whether the name is still ticked\.$/.test(told),
-     'the tick could not be taken away: said, for a new domain of that name would go to the phone (piece C15)', told);
-}
-
-{
-  __setState(freshState({ lifecycleOutcome: { tone: 'success', text: 'Deleted x' } }));
-  openLifecycle('create');
-  ok(__state().lifecycleOutcome === null, 'opening the next lifecycle form clears the previous delete outcome');
-  __setState(freshState({ activeSlug: 'alpha', lifecycleOutcome: { tone: 'success', text: 'Deleted x' } }));
-  selectDomain('beta');
-  ok(__state().lifecycleOutcome === null, 'switching domains clears it too');
-}
-
-console.log('\n=== 7e. v3.73.0 — typing flips the LIVE button, with no repaint ===');
-{
-  const els = {};
-  const mkEl = (id, extra) => (els[id] = Object.assign({ id, value: '', disabled: false, handlers: {},
-    addEventListener(t, fn) { (this.handlers[t] = this.handlers[t] || []).push(fn); } }, extra || {}));
-  mkEl('dm-lc-confirm'); mkEl('dm-lc-submit', { disabled: true }); mkEl('dm-lc-cancel');
-  const doc = { getElementById: (id) => els[id] || null, querySelectorAll: () => [] };
-  let renders = 0;
-  const mk = new Function('stubs', `
-    let state = stubs.state; let myMountToken = 1; const document = stubs.document;
-    const render = stubs.render; const closeLifecycle = () => {}; const reportAsyncActionFailure = () => {};
-    const runCreateDomain = () => {}, runRenameDomain = () => {}, runDeleteDomain = () => {};
-    ${['deleteConfirmMatches', 'bindLifecycleListeners'].map((n) => extractFunction(src, n)).join('\n\n')}
-    return { bindLifecycleListeners };`);
-  const st = { lifecycle: { mode: 'delete', slug: 'alpha', displayName: 'Alpha', confirmText: '', teams: [], busy: false } };
-  mk({ state: st, document: doc, render: () => { renders++; } }).bindLifecycleListeners();
-  const type = (v) => { els['dm-lc-confirm'].value = v; (els['dm-lc-confirm'].handlers.input || []).forEach((h) => h()); };
-  ok((els['dm-lc-confirm'].handlers.input || []).length === 1, 'the confirmation input has exactly one input handler');
-  type('alph');
-  ok(els['dm-lc-submit'].disabled === true && st.lifecycle.confirmText === 'alph', 'a partial word leaves the live button disabled');
-  type('alpha');
-  ok(els['dm-lc-submit'].disabled === false, 'the exact slug enables the live button');
-  type('alphas');
-  ok(els['dm-lc-submit'].disabled === true, 'typing past it disables it again');
-  ok(renders === 0, 'no repaint on a keystroke — a repaint would rebuild the input and lose the caret');
-}
+// 7 (what a delete takes, its press, a Team project first) is test-delete-card.js since v4.26.0: one card for everything.
 
 console.log('\n=== 8. User-controlled strings are escaped at every sink ===');
 __setEscape((s) => 'ESC[' + String(s) + ']');
 __setState(freshState({ domains: [{ slug: 'x', displayName: 'x', pageCount: 1 }] }));
-openLifecycle('delete', { slug: '<img src=x onerror=1>', displayName: '<script>alert(1)</script>' });
-__state().lifecycle.refusal = '<b>refusal</b>';
-html = renderLifecycleCard();
-ok(html.includes('ESC[<script>alert(1)</script>]'), 'delete: the display name goes through escapeHtml');
-ok(html.includes('ESC[<img src=x onerror=1>]'), 'delete: the slug goes through escapeHtml');
-ok(html.includes('ESC[<b>refusal</b>]'), 'delete: the refusal text goes through escapeHtml');
-ok(!/<script>alert\(1\)<\/script>/.test(html.replace(/ESC\[[^\]]*\]/g, '')),
-   'delete: no unescaped copy of the hostile name survives anywhere in the markup');
 openLifecycle('rename', { slug: '<i>s</i>', displayName: '"><b>n</b>' });
 __state().lifecycle.error = '<u>err</u>';
 html = renderLifecycleCard();
@@ -605,19 +397,19 @@ __setEscape((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => (
 
 console.log('\n=== 9. A form for one domain cannot survive a switch to another ===');
 __setState(freshState());
-openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
-ok(__state().lifecycle !== null, 'precondition: a delete form is open for alpha');
+openLifecycle('rename', { slug: 'alpha', displayName: 'Alpha' });
+ok(__state().lifecycle !== null, 'precondition: a form is open for alpha');
 __resetCalls();
 selectDomain('beta');
 ok(__state().lifecycle === null,
-   'switching domains clears the lifecycle form — an armed "Delete alpha?" card must not sit above beta');
+   'switching domains clears the lifecycle form — a form for alpha must not sit above beta');
 ok(__state().browse === null, 'switching domains clears the page list too (it belongs to the old domain)');
 ok(__state().activeSlug === 'beta', 'the switch happened');
 ok(__calls().loadHealth.length === 1 && __calls().loadHealth[0].slug === 'beta', 'the new domain is rescanned');
 // The second, independent layer: the run* functions target lifecycle.slug,
 // never state.activeSlug — so even a form that somehow survived could not
 // act on the domain that happens to be selected now.
-for (const fn of ['runRenameDomain', 'runDeleteDomain']) {
+for (const fn of ['runRenameDomain']) {
   const body2 = extractFunction(src, fn);
   ok(/const target = form\.slug;/.test(body2),
      `${fn} targets form.slug (the domain the form was opened for), not state.activeSlug`);
@@ -628,14 +420,15 @@ for (const fn of ['runRenameDomain', 'runDeleteDomain']) {
 console.log('\n=== 10. Write-gate + refusal wiring (source-level) ===');
 const createSrc = extractFunction(src, 'runCreateDomain');
 const renameSrc = extractFunction(src, 'runRenameDomain');
-const deleteSrc = extractFunction(src, 'runDeleteDomain');
+const deleteSrc = extractFunction(src, 'openDeleteDomain');
 ok(/fetchJSON\('\/api\/domains',[\s\S]*method: 'POST'/.test(createSrc), 'create POSTs to /api/domains');
 ok(/method: 'PUT'/.test(renameSrc) && /'\/api\/domains\/' \+ encodeURIComponent\(target\)/.test(renameSrc),
    'rename PUTs to /api/domains/:domain with an encoded slug');
-ok(/method: 'DELETE'/.test(deleteSrc) && /'\/api\/domains\/' \+ encodeURIComponent\(target\)/.test(deleteSrc),
+ok(/askServer\(url, 'DELETE'/.test(deleteSrc) && /'\/api\/domains\/' \+ encodeURIComponent\(slug\)/.test(deleteSrc),
    'delete DELETEs /api/domains/:domain with an encoded slug');
+ok(/beginDomainWrite\(slug, 'delete-domain'\)/.test(deleteSrc) && /finally \{ release\(\); \}/.test(deleteSrc), 'delete holds the write gate and always gives it back');
 ok(!/POST[\s\S]*slug:/.test(createSrc), 'create never puts a slug in its request');
-for (const [name, body3] of [['rename', renameSrc], ['delete', deleteSrc]]) {
+for (const [name, body3] of [['rename', renameSrc]]) {
   ok(/beginDomainWrite\(target, '/.test(body3), `${name} registers a shell-wide write gate on the target domain`);
   const fin = body3.slice(body3.lastIndexOf('} finally {'));
   ok(/releaseGate\(\);/.test(fin), `${name} releases that gate in its finally — unconditionally`);
@@ -644,14 +437,14 @@ for (const [name, body3] of [['rename', renameSrc], ['delete', deleteSrc]]) {
 // deliberately does NOT take the gate. Pin that, so "add it everywhere" is
 // a deliberate change rather than a drive-by.
 ok(!/beginDomainWrite/.test(createSrc), 'create does NOT take a write gate — there is no existing domain to make busy');
-for (const [name, body4] of [['create', createSrc], ['rename', renameSrc], ['delete', deleteSrc]]) {
+for (const [name, body4] of [['create', createSrc], ['rename', renameSrc]]) {
   ok(/classifyDomainError\(err\)/.test(body4), `${name} routes its failure through the refusal classifier`);
   ok(/state\.lifecycle\.refusal = c\.refusal/.test(body4), `${name} surfaces the refusal on the form the user is looking at`);
   ok(/const token = myMountToken;/.test(body4), `${name} captures the mount token before its first await`);
   ok(/if \(!isCurrentMount\(token\)\) return;/.test(body4), `${name} re-checks the mount after awaiting`);
 }
 // The success path must not be reported through the failure path.
-for (const [name, body5] of [['create', createSrc], ['rename', renameSrc], ['delete', deleteSrc]]) {
+for (const [name, body5] of [['create', createSrc], ['rename', renameSrc]]) {
   ok(/if \(succeeded\) await reloadAfterLifecycleChange\(token\);/.test(body5),
      `${name} reloads AFTER the try — a stale-list failure must not be reported as "your domain was not created"`);
 }
@@ -719,7 +512,7 @@ ok(/b\.truncated = !!data\.truncated/.test(listSrc), 'the endpoint’s truncated
 {
   const PG = await import('../src/public/next/views/domain/page.js');
   const html = PG.pagesPanel({ pro: false, state: 'ready', active: true, rows: [{ id: 'page:a.md', title: 'A' }], truncated: true });
-  ok(/truncated: !!b\.truncated/.test(src) && /This list is incomplete\./.test(html) && /role="status"/.test(html),
+  ok(/truncated: !!b\.truncated/.test(src) && /<p class="kit-said">[^]*This list is incomplete\./.test(html),
      'a truncated listing is SHOWN as incomplete rather than silently presented as the whole domain');
 }
 

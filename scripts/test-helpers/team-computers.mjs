@@ -284,7 +284,8 @@ export async function pressAcceptFromHome(page, W, c, task) {
   await visit(page, W, c, 'home');
   const row = `[data-need="offer:build:${c.at.domain}/${c.at.project}"]`;
   await until(page, 'Home’s row', (s) => !!document.querySelector(s), row);
-  await pressSel(page, row + ' .hm-need-fix button');
+  if (await page.evaluate((s) => !!document.querySelector('#hn-fold[data-open="false"] ' + s), row)) { await pressSel(page, '#hn-more'); await delay(400); }
+  await pressSel(page, row + ' .hn-acts button');
   await until(page, 'the drawer of ' + task, (t) => (document.querySelector('#reader-root [data-offer-task]') || { getAttribute: () => '' }).getAttribute('data-offer-task') === t, task);
   await readAndAccept(page);
 }

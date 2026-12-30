@@ -222,6 +222,32 @@ ok(['rejected', 'discarded', 'lost'].every((w) => !OLD_RE.test(`nowState: conten
     && classifySaveNotes([`nowState: content ${w}`]) === 'trimmed'),
   'CONTROL: `rejected` / `discarded` / `lost` were invisible to the deleted regex and ARE body loss to the store — the second drift the deletion closes');
 
+section('§7 · OMITTED RECHECK COMMAND — clipped, names the observation, never asks for re-save');
+
+const recheckClipped = await save({
+  scope: 'v-recheck',
+  headline: 'recheck too long',
+  now_state: BODY,
+  observations: [{ statement: 'all 84 offline suites green', observedAt: '2026-12-28T10:00:00Z', recheck: 'r'.repeat(700) }],
+});
+ok(recheckClipped?.ok === true, 'save with a 700-char recheck succeeds');
+ok(recheckClipped?.save_kind === 'clipped',
+  'a 700-char recheck produces save_kind `clipped`, not `trimmed`', String(recheckClipped?.save_kind));
+ok(String(recheckClipped?.report || '').includes('all 84 offline suites green')
+  && /shorter/i.test(String(recheckClipped?.report || '')),
+  'report names the observation and says to send the command shorter', String(recheckClipped?.report));
+ok(!/re-save what matters/i.test(String(recheckClipped?.report || ''))
+  && !/re-save what matters/i.test(String(recheckClipped?.notes_meaning || '')),
+  'neither report nor notes_meaning says "re-save what matters"', String(recheckClipped?.notes_meaning));
+ok(/stored IN FULL/i.test(String(recheckClipped?.notes_meaning || ''))
+  && /no re-save is needed/i.test(String(recheckClipped?.notes_meaning || ''))
+  && /600/.test(String(recheckClipped?.notes_meaning || '')),
+  'notes_meaning states handoff stored in full, no re-save needed, and the 600-char limit', String(recheckClipped?.notes_meaning));
+const readRecheck = await getWorkingStateHandler({ project: P, scope: 'v-recheck' }, storage);
+const recheckText = readRecheck?.current?.text || '';
+ok(recheckText.includes('all 84 offline suites green') && !recheckText.includes('r'.repeat(50)),
+  'statement survived in full on disk and the 700-char command was left out whole rather than cut');
+
 console.log(`\n${'─'.repeat(56)}\nPassed: ${passed}   Failed: ${failed}`);
 if (failures.length) {
   console.log('\nFAILURES:');

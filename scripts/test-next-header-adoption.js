@@ -470,11 +470,11 @@ section('§5  WHAT WAS CUT HAS NOT RETURNED, IN EITHER SHAPE');
   // why every primary action is dead, so it renders unfolded, as a status box.
   // Phase 5: the box is the kit's notice now (an attention notice in the
   // alerts above the tabs, both modes) — still unfolded, still not the info.
-  ok('sync.js: the cross-write refusal is an attention notice in the alerts, not the header’s info',
-    /SP\.attentionNotice\('Waiting on another write', crossWriteTitle\(\),/.test(s)
+  ok('sync.js: the cross-write refusal is one quiet line in the alerts (v4.26.0), not the header’s info',
+    /SP\.busyLine\(crossWriteTitle\(\), 'sync-busy'\)/.test(s)
     && !/info: crossWriteTitle/.test(s));
   ok('sync.js: ...and it is actually RENDERED, not merely computed (the dead-data shape)',
-    /if \(crossBusy\) alerts\.push\(SP\.attentionNotice\('Waiting on another write'/.test(s));
+    /if \(crossBusy\) alerts\.push\(SP\.busyLine\(crossWriteTitle\(\)/.test(s));
   ok('sync.js: no `title=` survives on the disabled action buttons',
     !/crossTitle/.test(s));
 }

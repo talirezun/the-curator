@@ -1,5 +1,8 @@
 /* views/projects/continue: the panel "Continue" (v4.24.0). Kit parts carry the look; this is only their order. */
 .ct { display: grid; gap: 14px; container-type: inline-size; }
+.ct-others { display: flex; align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--text-2); font-size: var(--text-xs); line-height: 1.4; }
+.ct-person { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius-full); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); flex: none; }
+.ct-person svg { width: 12px; height: 12px; display: block; }
 .ct-what { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .ct-what legend, .ct-h { margin: 0 0 6px; padding: 0; font: 600 var(--text-md)/1.35 var(--font-sans); color: var(--text-2); }
 .ct-h { margin: 0 0 -6px; }

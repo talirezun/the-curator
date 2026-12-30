@@ -108,14 +108,14 @@ try {
   const amber = m.plans[0].all.filter((l) => l.tok === 'need').map((l) => l.id).join();
   ok(amber === d.plans[0].tasks.filter((t) => t.needsYou).map((t) => t.id).join() && m.needs.n === 2, 'amber is exactly what the server says needs you', amber);
   ok(/^Claude( app| Code)? asks: “May I test on Thursday\?”$/.test(L['T-001'].say) && L['T-003'].say === 'After T-001.', 'the question in the agent’s words; what a task comes after', [L['T-001'].say, L['T-003'].say]);
-  ok(L['T-008'].copy && L['T-008'].say === 'Type “continue” in Antigravity on Travel MacBook.' && L['T-004'].copy && /#41 waits to be checked\. Type “continue” in Claude.* on Studio Mac\./.test(L['T-004'].say), 'who waits for whom, and what to do about it', [L['T-008'].say, L['T-004'].say]);
+  ok(L['T-008'].copy && L['T-008'].say === 'Antigravity can take it now.' && L['T-004'].copy && /^#41 waits for Claude.* to check it\.$/.test(L['T-004'].say), 'who waits for whom, and what to do about it', [L['T-008'].say, L['T-004'].say]);
   ok(/^Claude/.test(L['T-002'].stops[1].name) && L['T-002'].stops[1].place === 'Studio Mac', 'a task under an old save name stands with its real agent', L['T-002'].stops[1]);
-  ok(L['T-002'].say === 'Last heard of Claude 1 day ago.', 'and is heard of by that agent’s newest save, under whatever name', L['T-002'].say);
-  const fresh = JSON.parse(JSON.stringify(d)); for (const a of fresh.plans[0].agents) a.lastSaved = new Date(now).toISOString(); fresh.plans[0].tasks[7].state = 'in-progress';
+  ok(/^no news for /.test(L['T-002'].stops[1].since || '') && /^The Curator has not heard from it since /.test(L['T-002'].say), 'and is quiet by that agent’s newest save, in Home’s words', [L['T-002'].stops[1].since, L['T-002'].say]);
+  const fresh = JSON.parse(JSON.stringify(d)); fresh.who = null; for (const a of fresh.plans[0].agents) a.lastSaved = new Date(now).toISOString(); fresh.plans[0].tasks[7].state = 'in-progress';
   const F = Object.fromEntries(model(fresh).plans[0].all.map((l) => [l.id, l]));
-  ok(F['T-002'].live && /is in use now/.test(F['T-002'].say) && !F['T-008'].live && /^Last heard of Antigravity/.test(F['T-008'].say), 'in use now is said of this computer only, as on Home', [F['T-002'].say, F['T-008'].say]);
+  ok(F['T-002'].live && F['T-002'].stops[1].since === 'in use now' && !/in use now/.test(F['T-002'].say) && !F['T-008'].live && /^Last heard of Antigravity/.test(F['T-008'].say), 'in use now is said of this computer only, as on Home', [F['T-002'].stops[1], F['T-002'].say, F['T-008'].say]);
   ok(L['T-006'].stops[3].you === true && L['T-008'].stops[2] === null, 'you merge; no check asked is said as such');
-  ok(m.plans[0].lines.length === M.TASKS_SHOWN && m.plans[0].left === 2 && ['T-001', 'T-006'].every((id) => m.plans[0].lines.some((l) => l.id === id)), 'four lines; what needs you is never among those left out', m.plans[0].lines.map((l) => l.id));
+  ok(m.plans[0].lines.length === M.OPEN_SHOWN && m.plans[0].left === 0 && ['T-001', 'T-006'].every((id) => m.plans[0].lines.some((l) => l.id === id)), 'six lines for a running plan; what needs you is never among those left out', m.plans[0].lines.map((l) => l.id));
   ok(m.plans[0].lines.map((l) => l.id).join() === [...m.plans[0].lines].map((l) => l.id).sort().join(), 'the lines keep the plan’s order');
   ok(m.sentence === 'One task is being built, one task is being checked.', 'the sentence', m.sentence);
   const T = (x) => { const c = JSON.parse(JSON.stringify(d)); c.plans[0].tasks = [{ ...c.plans[0].tasks[3], ...x }]; return model(c).plans[0].all[0]; };
@@ -145,7 +145,7 @@ try {
   console.log('§6 the page');
   m = model(d, old); const html = P.allProjectsHtml(m, {});
   const btns = [...html.matchAll(/<button[^>]*>/g)].map((x) => x[0]);
-  ok(btns.length > 15 && btns.every((b) => /data-ap-act="(task|project|pr|find|replay|all|team|orchestrate)"|data-setup-door=|data-continue="[^"/]+\/[^"/]+"/.test(b)), 'every press has a place to go', btns.filter((b) => !/data-ap-act|data-setup-door/.test(b)));
+  ok(btns.length > 15 && btns.every((b) => /data-ap-act="(task|project|pr|find|replay|all|team|orchestrate|fold)"|data-setup-door=|data-continue="[^"/]+\/[^"/]+"/.test(b)), 'every press has a place to go', btns.filter((b) => !/data-ap-act|data-setup-door/.test(b)));
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
   ok(new Set(ids).size === ids.length, 'no id twice', ids.filter((x, i) => ids.indexOf(x) !== i));
   ok(words(html).includes('All 6') && !words(html).includes('spring-fair') && words(P.allProjectsHtml(m, { all: true })).includes('spring-fair'), 'the newest four, then all');

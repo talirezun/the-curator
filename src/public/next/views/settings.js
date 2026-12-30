@@ -297,7 +297,7 @@ const SETTINGS_SECTIONS = [
   ['providers', 'AI model & keys',  'Keys, your AI model, what it costs'],
   // v3.76.0: last, because it is the least often visited — a place you go
   // to after a delete, not a setting. See views/trash-list.js.
-  ['trash',     'Trash',            'Deleted domains, projects, handoffs'],
+  ['trash',     'Trash',            'Deleted domains, projects, handoffs, conversations'],
 ];
 
 const SECTION_TITLES = Object.fromEntries(SETTINGS_SECTIONS.map(([id, label]) => [id, label]));

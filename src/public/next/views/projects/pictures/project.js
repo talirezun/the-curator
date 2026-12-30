@@ -15,7 +15,8 @@ import { icon } from '../../../shared/icons.js';
 import { RENAME } from '../../../shared/verbs.js';
 import { fmtAgeSkew, fmtCount } from '../../../shared/format.js';
 import { EARLIER_WORK, ALL_HANDOFFS } from '../../../shared/words.js';
-import { errorHtml, notices, needsSections, needsOf, railHtml, tasksHtml, lastHandoffHtml, keepingHtml, folderQuietHtml, flow } from '../page.js';
+import { ideasHtml } from '../ideas.js';
+import { errorHtml, notices, needsSections, needsOf, railHtml, tasksHtml, lastHandoffHtml, keepingHtml, folderQuietHtml, flow, taken } from '../page.js';
 import { isFinished } from '../tasks.js';
 import { NOT_USED_WORDS } from '../../../shared/not-used.js';
 import { whoBuildsHtml } from './builds.js';
@@ -62,7 +63,7 @@ export function tabItems(m, x) {
   const nowWords = p.plan && live.length ? (done === live.length ? 'All ' + (t.counts && t.counts.done ? 'done' : 'merged') + (ago ? ', ' + ago : '') : fmtCount(done) + ' of ' + fmtCount(live.length) + ' ' + (t.counts && t.counts.done ? 'done' : 'merged')) : m.rail ? (m.cloudPlan && m.cloudPlan.state === 'unread' ? 'A plan to read' : 'No handoff yet') : ago ? 'Last one ' + ago : 'Reading…';
   const a = x.agents ? agentsState(x.agents) : null;
   const pic = x.reading && x.reading.picture;
-  const needsNow = (m.red || []).length + p.nowOnly.length + (p.plan ? t.needs.length : 0);
+  const needsNow = (m.red || []).length + p.nowOnly.length + (p.plan ? t.needs.length : 0) + (m.put || []).concat((p.plan && t.put) || []).filter((x) => x.serious).length;
   return [
     { id: 'now', label: p.plan ? 'Tasks and handoffs' : 'Handoffs', icon: p.plan ? 'project' : 'handoff', stateHtml: (x.mono && !m.rail ? sign(x.mono, x.lastLive) : '') + '<span>' + esc(nowWords) + '</span>', need: needsNow, needWord: needsWord(needsNow, 'thing') },
     { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : x.agents && (x.agents.notUsed || []).length ? NOT_USED_WORDS.none : m.cloudPlan ? 'None on this computer yet' : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },
@@ -72,14 +73,14 @@ export function tabItems(m, x) {
 export const tabsOpts = (m, x) => ({ id: 'prj', label: 'This project', brain: 'agents', active: x.tab, items: tabItems(m, x) });
 
 function nowTab(m, x, p) {
-  const out = [], rHtml = m.rail && !m.rail.away ? railHtml(m.rail, (m.red || []).length > 0 || p.plan) : '', tHtml = p.plan ? tasksHtml({ ...m, panel: { ...(m.panel || {}), draw: whoBuildsHtml } }) : '';
+  const out = [], rHtml = m.rail && !m.rail.away ? railHtml(m.rail, taken(m) || p.plan) : '', tHtml = p.plan ? tasksHtml({ ...m, panel: { ...(m.panel || {}), draw: whoBuildsHtml } }) : '';
   const doors = (x.older ? linkButton({ label: EARLIER_WORK + ' (' + fmtCount(x.older) + ')', attrs: { 'data-kit-row-open': 'older', id: 'prj-older-open', 'aria-haspopup': 'dialog' } }) : '') + linkButton({ label: ALL_HANDOFFS, attrs: { 'data-kit-row-open': 'history', id: 'prj-history-open', 'aria-haspopup': 'dialog' } });
-  out.push(needsSections([], p.now, p.plan ? m.tasks : null, { hasPrimary: (m.red || []).length > 0 || primaryCount(rHtml + tHtml) > 0 }), flow(m.snoozedHtml, 'snoozedHtml'), folderQuietHtml(m.folderQuiet), rHtml, tHtml);
+  out.push(needsSections([], p.now, p.plan ? m.tasks : null, { hasPrimary: taken(m) || primaryCount(rHtml + tHtml) > 0, put: m.put }), folderQuietHtml(m.folderQuiet), rHtml, tHtml);
   if (!p.plan && !m.rail) out.push(whoCanContinueHtml({ last: m.last, mono: x.mono, picks: x.picks, checking: x.checking }));
+  out.push(ideasHtml(m.ideas, { primary: !taken(m) && primaryCount(out.join('')) === 0 }));
   if (!m.rail) out.push(overTimeHtml({ ...x.time, noteHtml: keepingHtml(m.keeping), footHtml: '<span class="pp-foot-r">' + doors + '</span>' }));
   out.push(howItTravelsHtml(x.travel, { domain: m.domain, project: m.project, now: x.now, live: x.live }));
   if (p.plan && !m.rail) out.push(lastHandoffHtml(m.last, { every: false }));
-  out.push(flow(m.deleteHtml, 'deleteHtml'));
   return out.join('');
 }
 

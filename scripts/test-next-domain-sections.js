@@ -1894,6 +1894,8 @@ section('S6 -- THE TEARDOWN TAKES BOTH PANELS DOWN');
     function prefetchCatalogue() {}
     function openChatDoor() {}
     function closeAllListboxes() {}
+    // v4.26.0: the one delete card closes with the page (its own suite: test-delete-card.js).
+    function closeDeleteCardIfOpen() {}
     let renderDeferred = null;
     function disarmSemanticScan() {}
     function onEnter(mountToken) {${body}}

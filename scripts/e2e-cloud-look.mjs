@@ -21,14 +21,14 @@ try {
   await w.press();
   srv = await serve(w); srv.theirs({ saves: 0 }); const h = await homePage(kit, b.conn, srv.origin);
   const all = async () => (await h.text('#lk'))[0] || '', save = async (t) => (await h.text('.lk-save')).find((x) => x.includes(t)) || '';
-  await h.open(); await h.press('.hm-need[data-need="cloud:came"] button'); await h.shot('look');
+  await h.open(); await h.press('.hn-need[data-need="cloud:came"] .hn-acts button'); await h.shot('look');
   const t = await all();
   ok((await h.text('.kit-drawer-title, #reader-root h2'))[0] === 'From Claude & ChatGPT' && /7 saves, the newest (today|yesterday) at \d\d:\d\d/.test((await h.text('#reader-root'))[0]), 'the reader on the right: From Claude & ChatGPT, how many, since when', (await h.text('#reader-root'))[0]?.slice(0, 200));
   ok(/The plan of Wedding season · not read by you yet/.test(t) && /T-003 · Letter to the growers · claude · T-001|T-003 · Letter to the growers · claude/.test(t) && /Until then agents see it as unread/.test(t), 'the plan on top, as a person reads it', t.slice(0, 500));
   ok(/Claude · today at|Claude · yesterday at/.test(await save('Table flowers and what they cost')) && /3 pages: Table flowers ?›? · Price per table ?›? · Peony/.test(await save('Table flowers and what they cost')) && /Undo$/.test(await save('Table flowers and what they cost')), 'the newest save: its name, app, time, its pages, Undo', await save('Table flowers and what they cost'));
-  ok((await h.text('[data-lk="undo"]')).length === 1 && /ChatGPT .* note/.test(await save('Five town halls')), 'Undo stands once; a note is a note, with its headline', await save('Five town halls'));
+  ok((await h.text('[data-lk="undo"]')).length === 1 && /ChatGPT .* handoff/.test(await save('Five town halls')), 'Undo stands once; a handoff of a brain started there is called one, with its headline', await save('Five town halls'));
   ok(/add only to brains you start there/.test(t), 'the limit stands in plain words');
-  ok(/This text could not become a page/.test(t), 'a text nothing became of is said');
+  ok(/Nothing could be made of this text/.test(t), 'a text nothing became of is said');
   // From here on the page's own requests can be held, counted, or answered by us: answers a real server gives once in years.
   const between = () => h.page.evaluate(() => { const real = window.fetch; window.__one = 0; window.__say = null; window.fetch = async (u, o) => { const url = String(u && u.url || u); if (url.includes('/cloud-saves/one')) { window.__one++; await new Promise((r) => setTimeout(r, 1200)); } const say = window.__say; if (say && url.includes(say.of)) { return new Response(JSON.stringify(say.body), { status: say.status, headers: { 'content-type': 'application/json' } }); } return real(u, o); }; }); await between();
   const say = (o) => h.page.evaluate((x) => { window.__say = x; }, o);
@@ -58,15 +58,17 @@ try {
   log('\nHome afterwards');
   const W = await import('../src/brain/working-state.js');
   await W.saveWorkingState('wedding-season', { project: 'wedding-season', scope: 'codex', harness: 'Codex', headline: 'Ready here', nowState: 'Ready.', nextSteps: ['Start'] });
-  await h.open(); ok(!(await h.text('.hm-need[data-need="cloud:came"]')).length, 'the row is gone once Look was opened');
-  ok(/^Project wedding-season has a plan 3 tasks, for Claude and ChatGPT Orchestrate it$/.test((await h.text('.hm-need[data-need="cloud:plan:wedding-season"]'))[0] || ''), 'the plan is read: it can start', await h.text('.hm-need'));
-  await h.press('.hm-need[data-need="cloud:plan:wedding-season"] button'); await h.open(); ok(!(await h.text('.hm-need[data-need^="cloud:plan"]')).length, 'opened once, it is not said again');
-  await w.add(S.pages('New roses', [['new-roses', 'New roses'], ['how-it-works', 'How it works']], { ago: 1000 })); await w.press(); await h.open({ width: 375, theme: 'dark' }); await h.press('.hm-need[data-need="cloud:came"] button'); await h.shot('look-375');
+  await h.open(); ok(!(await h.text('.hn-need[data-need="cloud:came"]')).length, 'the row is gone once Look was opened');
+  const planRow = (await h.text('.hn-need[data-need="cloud:plan:wedding-season"]'))[0] || '';
+  const planSnooze = await h.page.evaluate(() => document.querySelector('.hn-need[data-need="cloud:plan:wedding-season"] [data-put-away]')?.getAttribute('aria-label') || '');
+  ok(/^Project wedding-season has a plan 3 tasks, for Claude and ChatGPT Orchestrate it$/.test(planRow) && planSnooze === 'Not now · back in 3 days', 'the plan is read: it can start', [planRow, planSnooze]);
+  await h.press('.hn-need[data-need="cloud:plan:wedding-season"] .hn-acts button'); await h.open(); ok(!(await h.text('.hn-need[data-need^="cloud:plan"]')).length, 'opened once, it is not said again');
+  await w.add(S.pages('New roses', [['new-roses', 'New roses'], ['how-it-works', 'How it works']], { ago: 1000 })); await w.press(); await h.open({ width: 375, theme: 'dark' }); await h.press('.hn-need[data-need="cloud:came"] .hn-acts button'); await h.shot('look-375');
   ok(await h.page.evaluate(() => { const r = document.getElementById('lk'); return !!r && document.documentElement.scrollWidth <= innerWidth && r.scrollWidth <= r.clientWidth + 1; }), 'at 375 px, dark: nothing is cut');
   await h.press('[data-path="concepts/how-it-works.md"]'); ok(/About how it works/i.test((await h.text('#reader-root'))[0]), 'a page called "How it works" stands there, and opens', (await h.text('#reader-root'))[0]?.slice(0, 200));
 
   log('\nBring it back, stopped while it wrote');
-  rmSync(w.at('wedding-season/wiki/concepts/new-roses.md')); await w.add(S.pages('One more', [['one-more', 'One more']], { ago: 500 })); await w.press(); await h.open(); await h.press('.hm-need[data-need="cloud:came"] button'); await between();
+  rmSync(w.at('wedding-season/wiki/concepts/new-roses.md')); await w.add(S.pages('One more', [['one-more', 'One more']], { ago: 500 })); await w.press(); await h.open(); await h.press('.hn-need[data-need="cloud:came"] .hn-acts button'); await between();
   await say({ of: '/bring-back', status: 409, body: { ok: false, why: 'io' } }); await h.press('[data-lk="back"]'); const back = await save('New roses');
   ok(/Nobody can say/.test(back) && !/Nothing was changed/.test(back), 'nobody can say what it wrote: never "Nothing was changed"', back);
 
@@ -76,7 +78,7 @@ try {
   await w.add(['save_working_state', { domain: 'flower-shop', project: 'web-shop', headline: 'Cart ready', now_state: 'Cart works.' }, { brain: 'home:flower-shop', project: 'web-shop', scope: 'claude', app: 'claude', ago: 400 }]);
   await w.add(S.pages('Tulips', [['tulips', 'Tulips']], { ago: 350 }));
   await w.add(S.pages('Daisies', [['daisies', 'Daisies']], { ago: 300 }));
-  await w.press(); await h.open(); await h.press('.hm-need[data-need="cloud:came"] button');
+  await w.press(); await h.open(); await h.press('.hn-need[data-need="cloud:came"] .hn-acts button');
   const projHead = await h.page.evaluate(() => [...document.querySelectorAll('#lk .kit-drawer-card')].find((c) => c.innerText.includes('Cart ready'))?.querySelector('.kit-drawer-card-h')?.innerText.replace(/\s+/g, ' ').trim() || '');
   ok(/^web-shop\b/.test(projHead) && !/Flower shop/.test(projHead), 'a note stands under its project, not under the brain', projHead);
   await h.press('[data-lk="undo"]'); const tulips = await save('Tulips');

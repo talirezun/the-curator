@@ -646,6 +646,11 @@ async function put(routePath, body) {
 }
 
 async function del(routePath, body) {
+  // v4.26.0: a domain's delete carries what the person was shown (without it: test-delete-card.js).
+  if (/^\/api\/domains\/[^/]+$/.test(routePath) && body && typeof body.confirm === 'string' && body.basis === undefined) {
+    const seen = await fetch(BASE + routePath + '/delete-preview').then((r) => r.json()).catch(() => ({}));
+    body = { ...body, basis: seen.basis || 'none' };
+  }
   const res = await fetch(BASE + routePath, body === undefined ? { method: 'DELETE' } : {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },

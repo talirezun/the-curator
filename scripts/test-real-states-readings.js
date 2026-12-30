@@ -35,7 +35,7 @@
  * never touched (a snapshot of the owner-facing folders is compared at the end).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync, unlinkSync, writeFileSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as RW from './test-helpers/real-world.mjs';
@@ -50,9 +50,42 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 // The owner-facing folders this suite must never touch (compared at the end).
 const REAL_HOME = os.homedir();
+const REAL_CLAUDE_JSON = path.join(REAL_HOME, '.claude.json');
 const WATCH = ['.config/opencode/opencode.json', '.config/opencode/opencode.jsonc', '.codex/config.toml', '.claude.json', '.gemini/config/mcp_config.json',
   'Library/Application Support/Claude/claude_desktop_config.json'].map((r) => path.join(REAL_HOME, r));
-const snap = () => WATCH.map((f) => { try { const s = statSync(f); return f + ':' + s.size + ':' + s.mtimeMs; } catch { return f + ':absent'; } }).join('\n');
+
+const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const canonJson = (v) => (Array.isArray(v) ? v.map(canonJson) : isPlainObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonJson(v[k])])) : v);
+/**
+ * Hash only the MCP server maps in a ~/.claude.json file (top-level `mcpServers`
+ * and each `projects.<path>.mcpServers`), ignoring empty objects and Claude Code's
+ * own housekeeping keys. Keeps only a sha256 digest (or status tag) in memory so
+ * no file content or secret can ever be printed.
+ */
+function snapClaudeJson(file) {
+  let raw;
+  try { raw = readFileSync(file, 'utf8'); } catch (e) { return e && e.code === 'ENOENT' ? 'absent' : 'unreadable'; }
+  let doc;
+  try { doc = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch { return 'unparsable'; }
+  if (!isPlainObj(doc)) return 'unparsable';
+  const picked = {};
+  if (isPlainObj(doc.mcpServers) && Object.keys(doc.mcpServers).length > 0) picked.mcpServers = canonJson(doc.mcpServers);
+  if (isPlainObj(doc.projects)) {
+    const projects = {};
+    for (const p of Object.keys(doc.projects).sort()) {
+      const ms = isPlainObj(doc.projects[p]) ? doc.projects[p].mcpServers : null;
+      if (isPlainObj(ms) && Object.keys(ms).length > 0) projects[p] = canonJson(ms);
+    }
+    if (Object.keys(projects).length > 0) picked.projects = projects;
+  }
+  return 'ok:' + sha(JSON.stringify(picked));
+}
+
+const snapOne = (f) => {
+  if (f === REAL_CLAUDE_JSON) return snapClaudeJson(f);
+  try { const s = statSync(f); return s.size + ':' + s.mtimeMs; } catch { return 'absent'; }
+};
+const snap = () => Object.fromEntries(WATCH.map((f) => [f, snapOne(f)]));
 const before = snap();
 
 const base = RW.tempBase('readings');
@@ -320,7 +353,86 @@ console.log('MCP server "' + name + '" added to ' + f);
   try { cxm = disc.findBundledCli('codex', { platform: 'darwin', home: macHome, env: {}, fs: nodeFs }); } catch { cxm = null; }
   check('A4', typeof cxm === 'string' && /ChatGPT\.app\/Contents\/Resources\/codex-cli\/bin\/codex$/.test(cxm), 'macOS: Codex\'s CLI inside the ChatGPT app is a candidate', cxm);
 
-  check(null, snap() === before, 'the real home\'s harness settings were not touched');
+  // ── §8 ──────────────────────────────────────────────────────────────
+  section('§8 ~/.claude.json snapshot ignores Claude Code housekeeping and catches MCP edits');
+  {
+    const cjDir = path.join(base, 'claude-json-snap');
+    mkdirSync(cjDir, { recursive: true });
+    const cjFile = path.join(cjDir, '.claude.json');
+    const writeCj = (obj) => writeFileSync(cjFile, JSON.stringify(obj, null, 2) + '\n');
+
+    check(null, snapClaudeJson(cjFile) === 'absent', 'absent .claude.json reports absent');
+
+    const badDir = path.join(cjDir, 'unreadable-dir');
+    mkdirSync(badDir, { recursive: true });
+    check(null, snapClaudeJson(badDir) === 'unreadable', 'unreadable .claude.json is its own value, not absent');
+
+    writeFileSync(cjFile, '{ not valid json');
+    check(null, snapClaudeJson(cjFile) === 'unparsable', 'unparsable .claude.json is its own value, not absent');
+    writeFileSync(cjFile, '[]');
+    check(null, snapClaudeJson(cjFile) === 'unparsable', 'non-object .claude.json is unparsable, not absent');
+
+    writeCj({ numStartups: 1, mcpServers: {}, projects: { '/tmp/a': { allowedTools: [], mcpServers: {} } } });
+    const sBase = snapClaudeJson(cjFile);
+    check(null, sBase.startsWith('ok:'), 'valid .claude.json hashes to an ok:<sha> tag');
+
+    writeCj({
+      numStartups: 42,
+      lastTip: 'hello',
+      projects: {
+        '/tmp/b': { allowedTools: ['Read'], mcpServers: {} },
+        '/tmp/a': { allowedTools: ['Edit'] },
+      },
+    });
+    check(null, snapClaudeJson(cjFile) === sBase, 'changing numStartups and adding a project with no servers is ignored');
+
+    // Top-level my-curator: add, change, key-order stability, remove.
+    const secretVal = 'sk-test-never-print-this-value';
+    writeCj({ numStartups: 42, mcpServers: { 'my-curator': { type: 'stdio', command: '/bin/curator', args: ['--a'], env: { TOKEN: secretVal } } } });
+    const sTopAdd = snapClaudeJson(cjFile);
+    check(null, sTopAdd !== sBase, 'adding a top-level my-curator entry is caught');
+    check(null, !sTopAdd.includes(secretVal) && !sTopAdd.includes('my-curator'), 'snapshot holds only a hash, never file values');
+
+    writeCj({ numStartups: 42, mcpServers: { 'my-curator': { env: { TOKEN: secretVal }, args: ['--a'], command: '/bin/curator', type: 'stdio' } } });
+    check(null, snapClaudeJson(cjFile) === sTopAdd, 'reordering keys inside a server entry produces the same hash');
+
+    writeCj({ numStartups: 42, mcpServers: { 'my-curator': { type: 'stdio', command: '/bin/curator', args: ['--b'], env: { TOKEN: secretVal } } } });
+    const sTopChg = snapClaudeJson(cjFile);
+    check(null, sTopChg !== sTopAdd, 'changing a top-level my-curator entry is caught');
+
+    writeCj({ numStartups: 42, mcpServers: {} });
+    check(null, snapClaudeJson(cjFile) !== sTopChg && snapClaudeJson(cjFile) === sBase, 'removing a top-level my-curator entry is caught');
+
+    // Per-project my-curator: add, change, remove.
+    writeCj({ numStartups: 42, projects: { '/tmp/a': { mcpServers: { 'my-curator': { command: '/bin/curator', args: [] } } } } });
+    const sProjAdd = snapClaudeJson(cjFile);
+    check(null, sProjAdd !== sBase, 'adding a per-project my-curator entry is caught');
+
+    writeCj({ numStartups: 42, projects: { '/tmp/a': { mcpServers: { 'my-curator': { command: '/bin/curator-2', args: [] } } } } });
+    const sProjChg = snapClaudeJson(cjFile);
+    check(null, sProjChg !== sProjAdd, 'changing a per-project my-curator entry is caught');
+
+    writeCj({ numStartups: 42, projects: { '/tmp/a': { mcpServers: {} } } });
+    check(null, snapClaudeJson(cjFile) !== sProjChg && snapClaudeJson(cjFile) === sBase, 'removing a per-project my-curator entry is caught');
+
+    // Another server changed.
+    writeCj({ numStartups: 1, mcpServers: { other: { command: '/bin/other', args: ['1'] } } });
+    const sOther1 = snapClaudeJson(cjFile);
+    writeCj({ numStartups: 9, mcpServers: { other: { command: '/bin/other', args: ['1'] } } });
+    check(null, snapClaudeJson(cjFile) === sOther1, 'housekeeping change with another server present is still ignored');
+    writeCj({ numStartups: 9, mcpServers: { other: { command: '/bin/other', args: ['2'] } } });
+    check(null, snapClaudeJson(cjFile) !== sOther1, 'changing another MCP server entry is caught');
+
+    // Deleting the file is caught (even when it had no MCP servers).
+    writeCj({ numStartups: 1 });
+    const sBeforeDel = snapClaudeJson(cjFile);
+    unlinkSync(cjFile);
+    check(null, snapClaudeJson(cjFile) === 'absent' && snapClaudeJson(cjFile) !== sBeforeDel, 'deleting .claude.json is caught');
+  }
+
+  const after = snap();
+  const changed = WATCH.filter((f) => after[f] !== before[f]);
+  check(null, changed.length === 0, 'the real home\'s harness settings were not touched', changed.join(', '));
   code = R.done('test-real-states-readings');
 } catch (e) {
   console.log('  ✗ the suite crashed: ' + (e && e.stack || e));

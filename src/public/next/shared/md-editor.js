@@ -233,7 +233,7 @@ export function mdEditorHtml(o) {
     + '<span class="md-ed-dirty" id="' + id + '-dirty"' + (x.dirty ? '' : ' hidden') + '><span class="md-ed-dot" aria-hidden="true"></span>changes not saved</span></div>'
     + '<div class="md-ed-over" id="' + id + '-over"' + (over ? '' : ' hidden') + '>'
     + (over ? notice({ tone: 'error', title: over.title, line: over.line }) : '') + '</div>'
-    + (x.error ? '<div class="md-ed-error" id="' + id + '-error">' + notice({ tone: 'error', title: 'Not saved.', line: x.error }) + '</div>' : '')
+    + (x.error ? '<div class="md-ed-error" id="' + id + '-error">' + notice({ tone: 'error', title: 'Not saved.', line: x.error, ok: { matter: 'not-done', done: () => { x.error = ''; } } }) + '</div>' : '')
     + ask + '</div>';
 }
 

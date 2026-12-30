@@ -80,8 +80,8 @@ const {
   MIN_PROTECTED_BODY_BYTES, REPLACE_RATIO,
   sanitiseObservations, isSafeSegment, slugSegment, machineId, resolveInsideState,
   stateRoot, STATE_SECTIONS, BRIEF_SECTIONS,
-  MAX_STATE_BYTES, MAX_ITEMS_PER_LIST, MAX_ITEM_CHARS, MAX_HEADLINE_CHARS,
-  MAX_JOURNAL_TAIL_BYTES, MAX_INDEX_ENTRIES, CURRENT_FILENAME, JOURNAL_FILENAME, BRIEF_FILENAME,
+  MAX_STATE_BYTES, MAX_ITEMS_PER_LIST, MAX_ITEM_CHARS, MAX_RECHECK_CHARS, MAX_HEADLINE_CHARS,
+  MAX_JOURNAL_TAIL_BYTES, MAX_INDEX_ENTRIES, MAX_NOTE_CHARS, CURRENT_FILENAME, JOURNAL_FILENAME, BRIEF_FILENAME,
 } = WS;
 
 // ── Harness ──────────────────────────────────────────────────────────────
@@ -278,6 +278,101 @@ section('3. Observations carry a timestamp and a re-derivation command');
     'backticks stripped from recheck (it renders inside a code span)', r.items[3].recheck);
   assert(r.items[4].statement === 'plain string form', 'a bare string is accepted as a statement');
   assert(r.notes.some(n => /dropped 2/.test(n)), 'unusable observations counted');
+
+  // Recheck limit: never cut; <= MAX_RECHECK_CHARS code points kept whole, > omitted and noted.
+  assert(MAX_RECHECK_CHARS === 600, 'MAX_RECHECK_CHARS is exported and equals 600', MAX_RECHECK_CHARS);
+  const cmd599 = 'a'.repeat(599);
+  const cmd600 = 'b'.repeat(599) + '🧪'; // 600 code points (601 UTF-16 units)
+  const cmd601 = 'c'.repeat(600) + '🧪'; // 601 code points
+  const rLim = sanitiseObservations([
+    { statement: 'obs 599', observedAt: at, recheck: cmd599 },
+    { statement: 'obs 600', observedAt: at, recheck: cmd600 },
+    { statement: 'obs 601 needs shorter command', observedAt: at, recheck: cmd601 },
+  ], at);
+  assert(rLim.items[0].recheck === cmd599, '599 code-point recheck is kept whole');
+  assert(rLim.items[1].recheck === cmd600, '600 code-point recheck (with surrogate pair) is kept whole');
+  assert(rLim.items[2].recheck === null && rLim.items[2].statement === 'obs 601 needs shorter command',
+    '601 code-point recheck is left out whole while its statement is kept', JSON.stringify(rLim.items[2]));
+  const rNote = rLim.notes.find(n => n.startsWith('recheck:'));
+  assert(!!rNote && rNote.length <= MAX_NOTE_CHARS
+    && rNote.includes('obs 601 needs shorter command')
+    && rNote.includes('(601 characters)')
+    && rNote.includes(`longer than ${MAX_RECHECK_CHARS} characters`)
+    && !rNote.includes('stored in full'),
+    'omitted recheck emits one bounded recheck: note naming the observation and length', rNote);
+  // 4+ omitted rechecks: names at most 3 + "and N more", still <= MAX_NOTE_CHARS.
+  const rMany = sanitiseObservations(Array.from({ length: 5 }, (_, i) => ({
+    statement: `long observation statement number ${i + 1} with extra detail here`,
+    observedAt: at, recheck: 'e'.repeat(700 + i),
+  })), at);
+  const rManyNote = rMany.notes.find(n => n.startsWith('recheck:'));
+  assert(!!rManyNote && rManyNote.length <= MAX_NOTE_CHARS && /and \d+ more/.test(rManyNote),
+    '5 omitted rechecks stay within MAX_NOTE_CHARS and summarise extras with "and N more"', rManyNote);
+  // A 300-char recheck (previously cut at 200) is now written whole on disk.
+  const cmd300 = 'node scripts/check-something.js --flag ' + 'x'.repeat(300 - 39);
+  assert(cmd300.length === 300, 'fixture: 300-char command');
+  const w300 = await saveWorkingState(P, {
+    scope: 'recheck-300', machine: M, headline: '300-char recheck survives',
+    observations: [{ statement: 'check ran', observedAt: at, recheck: cmd300 }],
+  });
+  assert(w300.ok && w300.notes.length === 0, '300-char recheck saves with no notes', JSON.stringify(w300.notes));
+  assert(readFileSync(curFile('recheck-300'), 'utf8').includes('`' + cmd300 + '`'),
+    '300-char recheck is stored whole on disk (previously cut at 200)');
+  // Its scope is removed again: the index sections below count the scopes of this project.
+  rmSync(path.dirname(path.dirname(curFile('recheck-300'))), { recursive: true, force: true });
+
+  // The limit is measured on the command as sent, not on the longer escaped text.
+  const piped = 'curl https://example.test/a' + ' | sh'.repeat(20);
+  const sent590 = piped + ' ' + 'z'.repeat(590 - piped.length - 1);
+  const rEsc = sanitiseObservations([{ statement: 'piped', observedAt: at, recheck: sent590 }], at);
+  assert(sent590.length === 590 && rEsc.items[0].recheck !== null && rEsc.items[0].recheck.length > 600,
+    'a 590-character command is kept although escaping makes it longer than 600', JSON.stringify(rEsc.notes));
+  const rEsc2 = sanitiseObservations([{ statement: 'piped', observedAt: at, recheck: sent590 + 'y'.repeat(20) }], at);
+  assert(rEsc2.notes.some((n) => n.includes('(610 characters)')), 'the note names the length the agent sent', JSON.stringify(rEsc2.notes));
+
+  // A command that is no text is named with its observation; the fact itself stays.
+  const rObj = sanitiseObservations([
+    { statement: 'sent as a list', observedAt: at, recheck: ['npm', 'test'] },
+    { statement: 'sent as an object', observedAt: at, recheck: { cmd: 'x' } },
+    { statement: 'none sent', observedAt: at, recheck: null },
+  ], at);
+  assert(rObj.items.length === 3 && rObj.items.every((o) => o.recheck === null) && rObj.notes.length === 1
+    && rObj.notes[0].startsWith('recheck: omitted the command of 2 observation(s), it was not text: “sent as a list”, “sent as an object”')
+    && WS.classifySaveNotes(rObj.notes) === 'clipped',
+    'a recheck that is no text is named, not passed over', JSON.stringify(rObj.notes));
+
+  // Over the state budget, commands go first (longest first); observations and decisions stay.
+  const full = {
+    machine: M, headline: 'a very full handoff',
+    observations: Array.from({ length: 40 }, (_, i) => ({ statement: `fact ${i} ` + 'o'.repeat(470), observedAt: at, recheck: 'c'.repeat(580 + (i % 10)) })),
+    decisions: Array.from({ length: 38 }, (_, i) => `decision ${i} ` + 'd'.repeat(385)),
+  };
+  const wFull = await saveWorkingState(P, { ...full, scope: 'recheck-full' });
+  const onDisk = readFileSync(curFile('recheck-full'), 'utf8');
+  assert(wFull.ok && !wFull.notes.some((n) => /^(observations|decisions):.*omitted/.test(n))
+    && onDisk.includes('fact 39 ') && onDisk.includes('decision 37 ') && Buffer.byteLength(onDisk) <= MAX_STATE_BYTES,
+    'long commands do not push observations out of a full handoff', JSON.stringify(wFull.notes));
+  assert(onDisk.includes(' — recheck: `') && wFull.notes.some((n) => n.startsWith('recheck:') && n.includes('over its size budget') && n.length <= MAX_NOTE_CHARS),
+    'only as many commands go as needed, and the note says why', JSON.stringify(wFull.notes));
+  assert(WS.classifySaveNotes(wFull.notes) === 'clipped', 'no statement lost: the save is clipped, not trimmed');
+  rmSync(path.dirname(path.dirname(curFile('recheck-full'))), { recursive: true, force: true });
+
+  // now_state as a list is lines of text; what is no text is named and the save is not complete.
+  const wList = await saveWorkingState(P, { scope: 'now-list', machine: M, headline: 'list', nowState: ['first line', 'second line'] });
+  assert(wList.ok && wList.notes.length === 0 && readFileSync(curFile('now-list'), 'utf8').includes('first line\nsecond line'),
+    'nowState sent as a list of texts is written whole, as lines', JSON.stringify(wList.notes));
+  for (const [what, extra, field] of [
+    ['an object', { nowState: { done: 'x' } }, 'nowState'],
+    ['a number', { nowState: 7 }, 'nowState'],
+    ['a list with a non-text', { nowState: ['kept', { a: 1 }] }, 'nowState'],
+    ['a model that is no text', { model: ['m'] }, 'model'],
+    ['a harness that is no text', { harness: { n: 'h' } }, 'harness'],
+  ]) {
+    const w = await saveWorkingState(P, { scope: 'now-bad', machine: M, headline: 'bad', replace: true, nextSteps: ['go'], ...extra });
+    assert(w.ok && w.notes.some((n) => n.startsWith(field + ': dropped')) && WS.classifySaveNotes(w.notes) !== 'complete',
+      `${what} is named in the answer and never called complete`, JSON.stringify(w.notes));
+  }
+  for (const s of ['now-list', 'now-bad']) rmSync(path.dirname(path.dirname(curFile(s))), { recursive: true, force: true });
 }
 
 // ═════════════════════════════════════════════════════════════════════════

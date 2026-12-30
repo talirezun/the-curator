@@ -50,7 +50,7 @@ import { repoPlaceRefusal, reasonWords as setupReasonWords, defaultIO as setupDe
 import { installHome } from '../brain/mcp-install.js';
 import * as workingState from '../brain/working-state.js';
 import {
-  analyseInstructionText, assignedToolIds, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, incomingMachine, inspectGitFile, inspectMarker,
+  analyseInstructionText, assignedToolIds, claudeMdImports, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, incomingMachine, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
 import { folderKey } from '../brain/folder-identity.js';
@@ -63,6 +63,7 @@ import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
 import { notUsedIn } from '../brain/not-used.js';
 import { pendingCommitOf } from '../brain/setup-commit.js';
+import { hasOriginRemote } from '../brain/git-facts.js';
 import { nameStanding } from '../brain/project-names.js';
 import { keptReadingNeeds, harnessState } from '../public/next/views/projects/model.js';
 import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
@@ -590,7 +591,14 @@ export async function projectNeedsFor(domain, project, ctx = {}) {
     // from facts each time (setup-commit.js). One request covers the project file too (F6).
     let commit = null;
     const folder = getProjectRepo(domain, project);
-    if (folder) { try { commit = await pendingCommitOf(folder, { standing: (repo, name) => inspectGitFile(repo, name) }); } catch { commit = null; } }
+    if (folder) {
+      try { commit = await pendingCommitOf(folder, { standing: (repo, name) => inspectGitFile(repo, name) }); } catch { commit = null; }
+      if (commit) {
+        let isTeam = false;
+        try { const team = await workingState.readTeam(domain, project); isTeam = !!(team && team.on === true); } catch { isTeam = false; }
+        if (!isTeam && await hasOriginRemote(path.resolve(folder))) commit.ask = true;
+      }
+    }
     const kept = commit && commit.files.includes('.curator-project') ? rows.filter((r) => r && r.kind !== 'marker-uncommitted' && r.kind !== 'marker-unpushed') : rows;
     const needs = kept.map((r, i) => ({
       needId: r.needId || null,
@@ -662,7 +670,12 @@ async function projectPayload(domain, project, { syncStatus = null } = {}) {
     // and only when the folder is a git repository.
     const instructionGit = {};
     if (repo?.exists && marker?.git?.repo) {
-      for (const n of instructionFileNames()) {
+      const gitNames = new Set(instructionFileNames());
+      try {
+        const t = readFileSync(path.join(repoPath, 'CLAUDE.md'), 'utf8');
+        if (!analyseInstructionText(t, { domain, project }).hasBlock) for (const imp of claudeMdImports(repoPath, t)) gitNames.add(imp.name);
+      } catch { /* none */ }
+      for (const n of gitNames) {
         let isFile = false;
         try { isFile = statSync(path.join(repoPath, n)).isFile(); } catch { isFile = false; }
         if (isFile) instructionGit[n] = await inspectGitFile(repoPath, n);

@@ -18,7 +18,7 @@ The flow has four steps on a rail at its top: **What it reads**, **GitHub token*
 
 ## Why can't Claude on my phone or ChatGPT in the browser just connect like Claude Code?
 
-Claude Code, Codex, the Claude app and the other agent harnesses on your computer start The Curator's MCP server as a program on that computer, with all 25 tools. A website or a phone app cannot start a program on your computer. Before version 4.21.0 they could not reach The Curator at all. Your own server gives them a way in, on your Cloudflare account: it reads by default, and from 4.25.0 they can also save to it once you switch saving on.
+Claude Code, Codex, the Claude app and the other agent harnesses on your computer start The Curator's MCP server as a program on that computer, with all 27 tools. A website or a phone app cannot start a program on your computer. Before version 4.21.0 they could not reach The Curator at all. Your own server gives them a way in, on your Cloudflare account: it reads by default, and from 4.25.0 they can also save to it once you switch saving on.
 
 ## What does it cost?
 

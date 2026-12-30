@@ -666,7 +666,7 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
   // and neither claim is checkable from one of them alone.
   // eslint-disable-next-line no-new-func
   const api = new Function(
-    'let pendingProject = null; let allWanted = false; const isPro = () => false;\n'
+    'let pendingProject = null; let pendingStart = null; let startWanted = null; let allWanted = false; const isPro = () => false;\n'
     + lift('requestProject') + '\n'
     + lift('takePendingProject') + '\n'
     + 'return { requestProject, takePendingProject, peek: () => pendingProject };')();
@@ -707,7 +707,7 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
 
   // v4.24.0 (owner): ALL PROJECTS is what Pro opens on, and only when no project was asked for by name.
   {
-    const arrive = (pro, ask) => new Function('isPro', 'const keyOf = () => \'\';\nlet pendingProject = null; let allWanted = false;\n' + lift('takePendingProject') + '\n'
+    const arrive = (pro, ask) => new Function('isPro', 'const keyOf = () => \'\';\nlet pendingProject = null; let pendingStart = null; let startWanted = null; let allWanted = false;\n' + lift('takePendingProject') + '\n'
       + 'return { go(ask) { pendingProject = ask; takePendingProject(); return allWanted; } };')(() => pro).go(ask);
     ok('Pro, nothing asked for: All projects', arrive(true, null) === true);
     ok('Pro, a project asked for: that project', arrive(true, { domain: 'acme', project: 'lumina' }) === false);
@@ -772,7 +772,7 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
       // v4.5.1: the kept index (nothing kept here, so loadIndex takes the
       // first-visit path this section is about) and its helpers, given
       // rather than `typeof`-guarded in the view (audit M3).
-      'let allWanted = false; const isPro = () => false;\nlet pendingProject = null;\nlet lastIndex = null;\nlet lastOpened = null;\n'
+      'let allWanted = false; const isPro = () => false;\nlet pendingStart = null; let startWanted = null; let pendingProject = null;\nlet lastIndex = null;\nlet lastOpened = null;\n'
       + 'let renderedSignature = \'\';\nfunction screenSignature() { return \'\'; }\nfunction connectInSetup() {}\n'
       + lift('requestProject') + '\n'
       + lift('takePendingProject') + '\n'
