@@ -6,7 +6,7 @@
  * read, the app's own tick brought or sent something, or the MCP usage log in the
  * settings folder changed). No poll and no second file watch: news makes at most
  * one reading in NEWS_GAP_MS (a press of the person reads at once), and one one-shot unref'd timeout repaints the icon
- * when the newest "at work" entry gets older than 10 minutes (no reading, no request).
+ * 30 seconds after the last local call (no reading, no request).
  *
  * A native menu cannot change its rows while it is open, so it is read BEFORE it
  * is shown: at most MENU_WAIT_MS, then the last reading appears with its time.
@@ -104,12 +104,12 @@ export function createMenuOpener({ reader, show, setTimer = setTimeout, clearTim
   };
 }
 
-/** Extra buffer past AT_WORK_MS so the repaint sees the entry as expired. */
-export const WORK_EXPIRY_PAD_MS = 1000;
+/** Extra buffer past CALL_LIT_MS so the repaint sees the call as expired. */
+export const WORK_EXPIRY_PAD_MS = 100;
 
 /**
- * One one-shot, unref'd timeout that repaints the tray icon once the newest
- * "at work" entry gets older than 10 minutes (plus WORK_EXPIRY_PAD_MS).
+ * One one-shot, unref'd timeout that repaints the tray icon 30 seconds after
+ * the last local call (plus WORK_EXPIRY_PAD_MS).
  * Never more than one armed; re-armed on each paint; cleared when not at work
  * and in stopTray. No setInterval, no reading, no request.
  */

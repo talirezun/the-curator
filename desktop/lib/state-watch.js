@@ -1,10 +1,11 @@
 /**
  * state-watch.js — one non-recursive watch on the settings folder.
  *
- * Notices two exact filenames in that folder, with separate debounce state so
+ * Notices two exact filenames in that folder, with separate timer state so
  * one cannot swallow the other:
- *   - `.curator-config.json` (Settings flip: widget on/off without a restart)
- *   - `.mcp-usage.jsonl`     (optional: an agent on this computer called MCP)
+ *   - `.curator-config.json` (Settings flip: trailing debounce)
+ *   - `.mcp-usage.jsonl`     (optional: coalesced without starving — first event
+ *                             arms the timeout, later ones while armed do nothing)
  *
  * The FOLDER, not the file: the settings file is written as a temporary file
  * plus a rename, and a watch on a file that is renamed over stops silently.
@@ -37,8 +38,9 @@ export function createConfigWatcher({
             timer = setT(() => { timer = null; onChange(); }, DEBOUNCE_MS);
           }
           if (usageBasename && typeof onUsageChange === 'function' && isConfigEvent(filename, usageBasename)) {
-            if (usageTimer !== null) clearT(usageTimer);
-            usageTimer = setT(() => { usageTimer = null; onUsageChange(); }, DEBOUNCE_MS);
+            if (usageTimer === null) {
+              usageTimer = setT(() => { usageTimer = null; onUsageChange(); }, DEBOUNCE_MS);
+            }
           }
         });
         // An 'error' nobody listens to would end the process.

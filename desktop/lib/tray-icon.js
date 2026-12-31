@@ -38,9 +38,9 @@
  *   needs   ring + gap at top right + corner dot   something waits for you
  *   both    ring + middle dot + gap + corner dot   both at once
  *
- * No number and no animation. The icon is set from readings taken for another
- * reason (lib/tray-reader.js), with one one-shot timeout to clear the middle
- * dot once the newest local call is older than 10 minutes.
+ * No number and no animation. The corner dot comes from readings (lib/tray-reader.js);
+ * the middle dot tails the usage log (lib/call-tail.js), with one one-shot timeout
+ * to clear it 30 seconds after the last local call.
  */
 
 import { deflateSync } from 'node:zlib';

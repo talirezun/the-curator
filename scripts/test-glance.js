@@ -113,9 +113,10 @@ await on(ana, async () => {
   ok(g.working.filter((x) => x.here).every((x) => chips.includes(x.agent)) && g.working.find((x) => x.agent === 'Codex' && x.here).now === true, 'who is working: Home\'s own chips, Codex now', g.working.map((x) => [x.agent, x.where, x.now]));
   const TG = await import(mod('desktop/lib/tray-glance.js'));
   const words = await import(mod('src/public/next/shared/words.js'));
-  ok(TG.AT_WORK_MS === G.NOW_MS, 'desktop/lib AT_WORK_MS matches glance.js NOW_MS', [TG.AT_WORK_MS, G.NOW_MS]);
-  ok(TG.dotOf(g, words, Date.now()).state === 'both', '★ real glance reading: Codex active here + merge wait → both', TG.dotOf(g, words, Date.now()));
-  ok(TG.dotOf(g, words, Date.now() + G.NOW_MS + 1000).state === 'needs', '★ same reading 10 min + 1 s later → middle dot out, needs stays');
+  const tNow = Date.now();
+  ok(TG.dotOf(g, words, tNow).state === 'needs', '★ real glance reading: Codex in use, no call → needs', TG.dotOf(g, words, tNow));
+  ok(TG.dotOf(g, words, tNow, tNow).state === 'both', '★ real glance reading with a call now → both', TG.dotOf(g, words, tNow, tNow));
+  ok(TG.dotOf(g, words, tNow + TG.CALL_LIT_MS, tNow).state === 'needs', '★ same reading 30 s later → middle dot out, needs stays');
   // Not now: the rule and the file Home uses. (A row of this kind is Setup's while Setup's overview is known, so it is read without it.)
   const key = 'agents:code/ticket-search:codex:instructions-old';
   Object.assign(NEEDS['code/ticket-search'][0], { snoozeKey: key, title: 'Codex · Instructions old', reason: 'Instructions old' });

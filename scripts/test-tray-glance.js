@@ -195,64 +195,69 @@ section('§8 the marks');
   ok(K.menuMark('need', true).at(3).readUInt32BE(16) === 42, '14 points, drawn at each scale');
 }
 
-section('§9 dotOf: four states, tooltips, clock check, and AT_WORK_MS');
+section('§9 dotOf: four states, tooltips, callLitUntil, and CALL_LIT_MS');
 {
-  const { NOW_MS } = await import('../src/brain/glance.js');
-  ok(G.AT_WORK_MS === NOW_MS && G.AT_WORK_MS === 10 * 60 * 1000, '★ desktop/lib AT_WORK_MS equals src/brain/glance.js NOW_MS (10 min)', [G.AT_WORK_MS, NOW_MS]);
+  ok(G.CALL_LIT_MS === 30000, '★ CALL_LIT_MS is 30 seconds (30000 ms)', G.CALL_LIT_MS);
+  ok(G.CLOCK_SLACK_MS === 2000, 'CLOCK_SLACK_MS is 2 seconds (2000 ms)', G.CLOCK_SLACK_MS);
+  ok(G.AT_WORK_MS === undefined && G.workExpiresAt === undefined, 'AT_WORK_MS and workExpiresAt are removed');
 
   const waitNeed = need({ title: 'Project ticket-search', detail: 'T-007 waits for your merge', waits: true });
   const waitNeed2 = need({ title: 'Project garden', detail: 'T-002 asks you', waits: true });
   const quietNeed = need({ title: 'Notes to send', detail: '', waits: false });
-  const localNow = work({ here: true, now: true, at: ago(2) });
-  const localStale = work({ here: true, now: true, at: ago(11) });
-  const localNotNow = work({ here: true, now: false, at: ago(2) });
-  const otherComputer = work({ who: 'computer', where: 'Mac mini', here: false, now: true, at: ago(1) });
-  const otherPerson = work({ who: 'person', person: 'Ben Ito', where: 'ThinkPad', here: false, now: true, at: ago(1) });
-  const cloudEntry = work({ who: 'computer', where: 'Claude & ChatGPT', here: false, now: true, at: ago(1) });
+  const localNow = work({ here: true, now: true, at: ago(1) });
 
   // No reading / failed reading
-  ok(JSON.stringify(G.dotOf(null, words, NOW)) === JSON.stringify({ state: 'idle', tip: 'The Curator' }), 'no reading → idle, "The Curator"');
-  ok(JSON.stringify(G.dotOf({ ok: false }, words, NOW)) === JSON.stringify({ state: 'idle', tip: 'The Curator' }), 'not read (ok:false) → idle, "The Curator"');
+  ok(JSON.stringify(G.dotOf(null, words, NOW)) === JSON.stringify({ state: 'idle', tip: 'The Curator' }), 'no reading + no call → idle, "The Curator"');
+  ok(JSON.stringify(G.dotOf({ ok: false }, words, NOW)) === JSON.stringify({ state: 'idle', tip: 'The Curator' }), 'not read (ok:false) + no call → idle, "The Curator"');
+  ok(JSON.stringify(G.dotOf(null, words, NOW, NOW - 1000)) === JSON.stringify({ state: 'work', tip: 'The Curator · an agent is at work' }), '★ no reading + recent call → work');
+  ok(JSON.stringify(G.dotOf({ ok: false }, words, NOW, NOW - 1000)) === JSON.stringify({ state: 'work', tip: 'The Curator · an agent is at work' }), 'not read (ok:false) + recent call → work');
+
+  // reading.working never lights the middle dot on its own
+  ok(JSON.stringify(G.dotOf(reading({ needs: [quietNeed], working: [localNow] }), words, NOW)) === JSON.stringify({ state: 'idle', tip: 'The Curator · quiet' }),
+    '★ reading.working with here && now and NO call → idle');
+  ok(G.dotOf(reading({ needs: [waitNeed], working: [localNow] }), words, NOW).state === 'needs',
+    'reading.working with here && now + wait and NO call → needs (not both)');
 
   // Four states and tooltips
-  const dIdle = G.dotOf(reading({ needs: [quietNeed], working: [] }), words, NOW);
+  const dIdle = G.dotOf(reading({ needs: [quietNeed], working: [] }), words, NOW, null);
   ok(JSON.stringify(dIdle) === JSON.stringify({ state: 'idle', tip: 'The Curator · quiet' }), '★ idle → "The Curator · quiet"', dIdle);
 
-  const dWork = G.dotOf(reading({ needs: [quietNeed], working: [localNow] }), words, NOW);
+  const dWork = G.dotOf(reading({ needs: [quietNeed], working: [] }), words, NOW, NOW - 5000);
   ok(JSON.stringify(dWork) === JSON.stringify({ state: 'work', tip: 'The Curator · an agent is at work' }), '★ work → "The Curator · an agent is at work"', dWork);
 
-  const dNeeds = G.dotOf(reading({ needs: [waitNeed], working: [] }), words, NOW);
+  const dNeeds = G.dotOf(reading({ needs: [waitNeed], working: [] }), words, NOW, null);
   ok(JSON.stringify(dNeeds) === JSON.stringify({ state: 'needs', tip: 'The Curator · Project ticket-search: T-007 waits for your merge' }), '★ needs → "The Curator · <what>"', dNeeds);
 
-  const dBoth = G.dotOf(reading({ needs: [waitNeed], working: [localNow] }), words, NOW);
+  const dBoth = G.dotOf(reading({ needs: [waitNeed], working: [] }), words, NOW, NOW - 5000);
   ok(JSON.stringify(dBoth) === JSON.stringify({ state: 'both', tip: 'The Curator · an agent is at work · Project ticket-search: T-007 waits for your merge' }), '★ both → "The Curator · an agent is at work · <what>"', dBoth);
 
-  const dBothMore = G.dotOf(reading({ needs: [waitNeed, quietNeed, waitNeed2], working: [localNow] }), words, NOW);
+  const dBothMore = G.dotOf(reading({ needs: [waitNeed, quietNeed, waitNeed2], working: [] }), words, NOW, NOW - 5000);
   ok(dBothMore.state === 'both' && dBothMore.tip.startsWith('The Curator · an agent is at work · ') && dBothMore.tip.endsWith(' · 1 more'),
     'both with 2 waits: includes count, ignores quiet need', dBothMore);
 
-  const longBoth = G.dotOf(reading({ needs: [{ ...waitNeed, detail: 'word '.repeat(50) }, waitNeed2], working: [localNow] }), words, NOW);
+  const longBoth = G.dotOf(reading({ needs: [{ ...waitNeed, detail: 'word '.repeat(50) }, waitNeed2], working: [] }), words, NOW, NOW - 5000);
   ok(longBoth.state === 'both' && longBoth.tip.length <= G.MAX_TIP_CHARS && longBoth.tip.endsWith(' · 1 more'),
     '★ both with long text: <= 127 chars and count never cut', [longBoth.tip.length, longBoth.tip]);
 
-  // What must NOT light the middle dot
-  ok(G.dotOf(reading({ needs: [], working: [otherComputer] }), words, NOW).state === 'idle', '★ other computer (here:false) does not light middle dot');
-  ok(G.dotOf(reading({ needs: [], working: [otherPerson] }), words, NOW).state === 'idle', '★ other person (here:false) does not light middle dot');
-  ok(G.dotOf(reading({ needs: [], working: [cloudEntry] }), words, NOW).state === 'idle', '★ cloud entry (here:false) does not light middle dot');
-  ok(G.dotOf(reading({ needs: [], working: [localNotNow] }), words, NOW).state === 'idle', '★ now:false does not light middle dot');
-  ok(G.dotOf(reading({ needs: [], working: [localStale] }), words, NOW).state === 'idle', '★ entry older than 10 min in kept reading does not light middle dot');
-  ok(G.dotOf(reading({ needs: [waitNeed], working: [localStale] }), words, NOW).state === 'needs', 'expired work + wait → needs (not both)');
-  ok(G.dotOf(reading({ needs: [], working: [work({ here: true, now: true, at: null })] }), words, NOW).state === 'idle', 'missing at timestamp does not light middle dot');
+  // Exact 30-second boundary: 29,999 ms lit / 30,000 ms not
+  const empty = reading({ needs: [], working: [] });
+  ok(G.dotOf(empty, words, NOW, NOW - 29999).state === 'work', '★ at 29,999 ms: lit (work)');
+  ok(G.dotOf(empty, words, NOW, NOW - 30000).state === 'idle', '★ at 30,000 ms: not lit (idle)');
+  ok(G.dotOf(reading({ needs: [waitNeed], working: [] }), words, NOW, NOW - 30000).state === 'needs', 'expired call + wait → needs (not both)');
 
-  // Exact 10-minute boundary
-  const atBoundary = reading({ needs: [], working: [work({ here: true, now: true, at: new Date(NOW - G.AT_WORK_MS).toISOString() })] });
-  ok(G.dotOf(atBoundary, words, NOW).state === 'work', 'at exactly 10 min: still work');
-  ok(G.dotOf(atBoundary, words, NOW + 1).state === 'idle', 'at 10 min + 1 ms: idle');
+  // Future call (clock set back): within 2 s lit, beyond 2 s not lit
+  ok(G.dotOf(empty, words, NOW, NOW + 2000).state === 'work', '★ future call within 2 s slack: lit');
+  ok(G.dotOf(empty, words, NOW, NOW + 2001).state === 'idle', '★ future call beyond 2 s slack: not lit');
+  ok(G.dotOf(empty, words, NOW, NOW + 60000).state === 'idle', 'future call 1 min ahead: not lit');
 
-  // workExpiresAt
-  const multi = reading({ needs: [], working: [otherComputer, work({ here: true, now: true, at: ago(6) }), work({ here: true, now: true, at: ago(3) })] });
-  ok(G.workExpiresAt(multi, NOW) === Date.parse(ago(3)) + G.AT_WORK_MS, 'workExpiresAt picks newest active local entry');
-  ok(G.workExpiresAt(reading({ needs: [], working: [localStale, otherComputer] }), NOW) === null, 'workExpiresAt returns null when no local entry is active');
+  // callLitUntil values
+  ok(G.callLitUntil(NOW - 5000, NOW) === NOW - 5000 + G.CALL_LIT_MS, 'callLitUntil returns lastCallAt + CALL_LIT_MS when lit');
+  ok(G.callLitUntil(NOW - 29999, NOW) === NOW + 1, 'callLitUntil at 29,999 ms returns now + 1');
+  ok(G.callLitUntil(NOW - 30000, NOW) === null, 'callLitUntil at 30,000 ms returns null');
+  ok(G.callLitUntil(NOW + 2000, NOW) === NOW + 2000 + G.CALL_LIT_MS, 'callLitUntil at -2000 ms age returns lastCallAt + CALL_LIT_MS');
+  ok(G.callLitUntil(NOW + 2001, NOW) === null, 'callLitUntil beyond clock slack returns null');
+  ok(G.callLitUntil(null, NOW) === null && G.callLitUntil(undefined, NOW) === null && G.callLitUntil(NaN, NOW) === null && G.callLitUntil(Infinity, NOW) === null && G.callLitUntil(ago(0), NOW) === null,
+    'callLitUntil returns null for non-finite or non-numeric timestamps');
 }
 
 console.log(`\n${failed ? '✗' : '✓'} test-tray-glance: ${passed} passed, ${failed} failed`);

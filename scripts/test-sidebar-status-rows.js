@@ -1089,6 +1089,25 @@ function domainLastEventText(d) {
     };
     const refApi = build(REF, false);
     const nowApi = build(NOW, true);
+    // v4.26.2 — A STANDING LIST IS PATCHED, NEVER REPLACED. A replaced button loses a press held over it. The browser
+    // suites prove the press (e2e-delete-card); they are not part of npm test, so the choice itself is held here.
+    const paintsBy = (stands) => {
+      const spies = `
+let painted = [];
+function patchSidebar() { painted.push('patch'); }
+`;
+      const body = PRE2
+        .replace('function setSidebar(html) { captured = html; }', "function setSidebar() { painted.push('replace'); }")
+        .replace('const document = { getElementById() { return null; }, querySelectorAll() { return []; } };',
+          'const document = { getElementById() { return null; }, querySelectorAll() { return []; }, querySelector(s) { return s === ' +
+          JSON.stringify('#sidebar [data-domain-slug]') + ' && ' + stands + ' ? {} : null; } };') +
+        spies + [...SHARED_FNS, ...LIFT].map((n) => extractFunction(NOW, n)).join('\n\n') +
+        '\nreturn (s) => { state = s; renderSidebar(2); return painted; };';
+      return new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph', 'renderSidebarHead', 'renderSidebarGroup',
+        'renderSidebarRow', 'identitySlotClass', 'formatAge', 'sidebarFigure', 'markerShape', body)(
+        formatDayAge, freshnessDotHtml, clockGlyph, renderSidebarHead, renderSidebarGroup, renderSidebarRow,
+        identitySlotClass, formatAge, sidebarFigure, markerShape);
+    };
     const today = (() => { const d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
         '-' + String(d.getDate()).padStart(2, '0'); })();
@@ -1124,6 +1143,9 @@ function domainLastEventText(d) {
       ['loading', st({ loaded: false, kbBusy: true, domains: [] })],
       ['load error', st({ loadError: 'nope', domains: [] })],
     ];
+    eq(paintsBy(true)(st()).join(), 'patch', 'a side list that already stands is patched, so a held press keeps its button');
+    eq(paintsBy(false)(st()).join(), 'replace', 'CONTROL: with no list on screen the sidebar is drawn whole');
+    eq((nowApi.run(st()).match(/ id="dm-row-[^"]+"/g) || []).length, st().domains.length, 'every brain\'s row has an id the patch keeps it by');
     // v3.76.0 — A FOURTH, NAMED NORMALISATION: the health mark's two new
     // states (NOT CHECKED: a hollow ring + words; CLEAN: words only). They are
     // a deliberate addition AFTER the adoption this section freezes, so they
@@ -1153,7 +1175,10 @@ function domainLastEventText(d) {
     // v4.23.0 — A SEVENTH: the last-event line (one version of a domain).
     const stripEvent = (h) => h.replace(/<span class="dm-row-event">[^<]*<\/span>/g, '');
     ok(stripEvent(refApi.run(st())) !== refApi.run(st()), 'CONTROL: the reference really draws the last-event line');
-    const normalise = (h) => stripEvent(stripKbRoute(stripRoundA(stripHealth(h))))
+    // v4.26.2 — AN EIGHTH: each row's own id, by which a repaint keeps the same button.
+    const stripRowId = (h) => h.replace(/ id="dm-row-[a-z0-9-]+"/g, '');
+    ok(stripRowId(nowApi.run(st())) !== nowApi.run(st()) && stripRowId(refApi.run(st())) === refApi.run(st()), 'CONTROL: the row ids are new, the reference has none');
+    const normalise = (h) => stripRowId(stripEvent(stripKbRoute(stripRoundA(stripHealth(h)))))
       .replace(/cur-sb-[a-z0-9-]+ ?/g, '')
       .replace(/ type="button"/g, '')
       .replace(/<div class="cur-eyebrow" style="margin-top:10px">/g, '<div class="cur-eyebrow">');

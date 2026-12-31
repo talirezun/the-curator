@@ -1,6 +1,6 @@
 # The Curator: installing and using the app
 
-These files describe version 4.26.0.
+These files describe version 4.26.2.
 
 ## How should the assistant guide someone?
 
@@ -256,7 +256,7 @@ A **skill** is a short instruction file that teaches an agent how to use The Cur
 
 ## What does "The code folder of project X exists twice" mean?
 
-The Curator found a second folder holding the same project's code (a second checkout of the same repository). The row names both folders and goes by itself when one of them is gone.
+The Curator found a second folder holding the same project's code (a second checkout of the same repository). On Home and on the project's page the row names both folders; the list in Setup does not. It goes by itself when one of them is gone.
 
 1. Press **Fix in Setup** on the row (or the word **Needs you**).
 2. Setup asks "Which one is ‹project›’s folder?": the folder set now (**Keep this folder**) and the other one (**Use this folder**).
@@ -732,13 +732,19 @@ The AI answers only from your wiki; on a topic you have not added it says so. A 
 
 Ask does not send the whole wiki: within fixed budgets it reads up to 50 pages and 60,000 characters of page text, plus a catalogue of other titles up to 12,000 characters. When the budget left out a better-matching page, the answer says "A matching page did not fit this answer".
 
+## What is new in version 4.26.2?
+
+- **The menu bar icon is live:** the dot in the middle now lights within 1 to 2 seconds when an agent on this computer calls The Curator, and goes out 30 seconds after its last call (before: up to 30 seconds late and on for 10 minutes). Every agent counts, also a chat in the Claude app. See "What does the icon in the menu bar tell me?" below.
+- **Your brain:** a press on a brain in the side list is no longer lost while the list is read again. Version 4.26.1 announced this but did not contain the repair.
+- The two skills and your server for Claude & ChatGPT did not change. Some sentences about version 4.26.1 are more exact now (below).
+
 ## What is new in version 4.26.1?
 
-- **Menu bar and tray icon:** four states, no movement: open ring (quiet), dot in the middle (an agent on this computer called The Curator in the last 10 minutes; it lights within about 30 seconds and goes out 10 minutes after the last call), small dot at the top right (something needs you now), or both.
-- **`CLAUDE.md` beside `AGENTS.md`:** when Claude Code or the Claude app is used on this computer (also when only installed, not connected), Setup also writes `@AGENTS.md` into `CLAUDE.md` (keeping existing text; if `AGENTS.md` cannot take the section, an existing `CLAUDE.md` gets it, or Setup asks first). If *CLAUDE.md is missing* still shows, open Setup → the project → agent instructions, preview and press **Update** (the all-projects press skips `CLAUDE.md`; **Undo** reverses it). Quiet projects (not in use on this computer) show amber *CLAUDE.md is missing* on their page and in Setup without counting on Home or in *N left*; agent harnesses under **Not used in this project** are left out.
+- **Menu bar and tray icon:** four states, no movement, no number: empty ring (quiet), dot in the middle (an agent on this computer used The Curator), small dot at the top right (something needs you now), or both. In v4.26.1 the middle dot took up to 30 seconds to light and stayed on for 10 minutes; since v4.26.2 it lights within 1 to 2 seconds and goes out 30 seconds after the last call.
+- **`CLAUDE.md` beside `AGENTS.md`:** when Claude Code or the Claude app is used on this computer (also when only installed, not connected), Setup also writes `@AGENTS.md` into `CLAUDE.md` where an `AGENTS.md` exists or another agent harness needs one; else `CLAUDE.md` holds the section itself (existing text is kept; if `AGENTS.md` cannot take the section, an existing `CLAUDE.md` gets it, or Setup asks first). If *CLAUDE.md is missing* still shows, open Setup → the project → agent instructions, preview and press **Update** (the all-projects press does not create a missing `CLAUDE.md`, it only updates an older Curator section in one that is there; **Undo** reverses it). Quiet projects (not in use on this computer) show amber *CLAUDE.md is missing* on their page and in Setup without counting on Home or in *N left*; agent harnesses under **Not used in this project** are left out.
 - **Calm opened merges:** after **Open #‹n›**, a merge row stays grey, uncounted and with no dot (*Opened 2 min ago, waiting for your merge*) on this computer only, turning amber again on news (new commits, a clash, a new review report, closed without merge) or after 24 hours. Clashes, closed pull requests and merges The Curator cannot see on GitHub never turn calm.
-- **Not now & duplicate folders:** **Not now** is a real button in the opened row and one press counts on Home, in the rail, on the project's page and in the menu bar or tray icon, for merges (also in All projects) and duplicate folders (older **Not now** entries on those come back once after updating). The duplicate-folder row now reads *The code folder of project ‹name› exists twice: ‹a› and ‹b›* and clears when one folder is gone.
-- **Small fixes:** a press on Your brain's side list is no longer lost during a refresh. The skills and the phone server did not change.
+- **Not now & duplicate folders:** **Not now** is a real button in the opened row and one press counts on Home, in the rail, on the project's page and in the menu bar or tray icon, for merges (also in All projects) and duplicate folders (older **Not now** entries on those come back once after updating). The duplicate-folder row now reads *The code folder of project ‹name› exists twice*, names both folders on Home and on the project's page (not in Setup's list) and clears when one folder is gone.
+- **Small fixes:** version 4.26.1 announced that a press on Your brain's side list is no longer lost during a refresh, but the repair was not included; it comes with version 4.26.2. The skills and the phone server did not change.
 
 ## What is new in version 4.26.0?
 
@@ -1116,9 +1122,36 @@ On the project's page open **Which agent can continue here ›** (Pro: the tab *
 
 ## How do I turn on the menu bar icon (Mac) or tray icon (Windows)?
 
-**Settings → General → Menu bar icon** (on Windows **Tray icon**), **Show the menu bar icon**. It is off by default and only in the apps. It answers three questions without opening the window: **Needs you**, **Who is working where**, **Last heard from** (your other computers and your team). A press opens The Curator at that place. It only reads. **What do the dots mean?** An open ring means quiet; a **dot in the middle** means an agent on this computer is at work (it called The Curator in the last 10 minutes); a **small dot at the top right** means something waits for you now (an agent asks or is blocked, a task waits for your merge and you have not opened it yet, a person asks you to take a task or to plan, a backup failed or its token is refused, a password or key is in the backup, or changes have not been backed up for 3 days); both can show at once. Point at the icon and it says which. Everything else (notes to send, updates, Health choices, a token that ends soon) is in the menu under **Needs you**, without the top-right dot. The option to hide the Dock icon is remembered but does nothing yet.
+**Settings → General → Menu bar icon** (on Windows **Tray icon**) → **Show the menu bar icon**. It is off by default and only in the Mac app and the Windows app, not in the browser install. It answers three questions without opening the window: **Needs you**, **Who is working where**, **Last heard from** (your other computers and your team). A press opens The Curator at that place. It only reads. The option to hide the Dock icon is remembered but does nothing yet.
 
-Not visible? On a Mac it may be behind the notch, hidden by an organiser such as Bartender or Ice, or withheld under System Settings → Privacy & Security. On Windows click the **^** beside the clock and drag it out. While it is on, closing the Windows window hides the app to the tray. Not tested: this new version has not been run in the real Mac app or on a real Windows computer.
+Not visible? On a Mac it may be behind the notch, hidden by a menu bar organiser such as Bartender or Ice, or withheld under System Settings → Privacy & Security. On Windows click the **^** arrow beside the clock and drag it onto the taskbar. While it is on, closing the Windows window hides the app to the tray.
+
+## What does the icon in the menu bar tell me?
+
+The icon has four drawings, no movement and no number. Point at it and it says what is happening.
+
+- **Empty ring:** quiet (nothing needs you and no agent on this computer just used The Curator).
+- **Ring with a dot in the middle:** an agent on this computer just used The Curator.
+- **Ring with a small dot at the top right:** something needs you.
+- **Both dots:** both.
+
+**Middle dot.** It comes on within 1 to 2 seconds of an agent's call to The Curator on this computer (it reads or saves), and goes out 30 seconds after its last call; each new call starts the 30 seconds again. So a busy agent keeps it on, and it goes out while the agent thinks or writes code for longer than 30 seconds without asking The Curator. Every agent counts, including a chat in the Claude app and one The Curator cannot name. Not counted: another computer, another person, Claude & ChatGPT on the phone or web, an agent that only started and asked nothing, a call that was refused or failed, The Curator's own test of its tools, and a save made only with the command line tool `my-curator`. "In use now" on Home and in the menu is another thing: an agent used The Curator in the last 10 minutes, and it stays 10 minutes, so the dot can be out while the menu says in use now.
+
+**Top-right corner dot.** It lights when: an agent asks you or its task is blocked; a task waits for your merge (until you open it with **Open #n**); a person asks you to take or check a task or to plan; the last backup failed or stopped, or GitHub refuses its token; a password or key is in the backup; or changes have not been backed up for 3 days. Everything else (notes to send, updates, Health choices, a backup token that still works and ends within 14 days) stays in the menu under **Needs you**, without the corner dot. The corner dot goes out when you did it, when you opened the merge with **Open #n**, or when you press **Not now**. Your own press shows at once; other changes show with the next reading (at most every 30 seconds, some only when you open the menu or the app).
+
+**Example.** You ask Claude Code to continue a project: 1 to 2 seconds later the middle dot stands as it reads the handoff. It then writes code for five minutes without asking The Curator: the dot goes out after 30 seconds. When it saves, the dot is back for 30 seconds. Then it waits for your merge: the small dot at the top right stands until you press **Open #n** or **Not now**, or the task is merged.
+
+**Common questions:**
+
+- **The dot is always on.** An agent on this computer keeps calling The Curator: each call starts the 30 seconds again. Click the icon to see who works here (a chat in the Claude app is not listed there). In a version before 4.26.2 the dot stayed for 10 minutes after each call: update The Curator.
+- **The dot never comes on.** Check four things: the icon is off (**Settings → General → Menu bar icon**), the agent runs on another computer, it works without asking The Curator, or it is not connected (**Setup → Connect your AI agent**).
+- **My agent works but the ring is empty.** The middle dot only shows calls to The Curator. While your agent thinks or writes code for longer than 30 seconds without reading or saving in The Curator, the dot goes out. It comes back within 1 to 2 seconds of its next call.
+- **The menu says "in use now" but the dot is out.** The middle dot goes out 30 seconds after the last call. "In use now" on Home and in the menu stays for 10 minutes.
+- **I see two icons.** Two copies of The Curator are running, for example an older one beside the new one. Quit one: click the icon → **Quit The Curator**.
+- **Where do I switch it on?** **Settings → General → Menu bar icon** (Windows: **Tray icon**) → **Show the menu bar icon**. Off by default; only in the Mac app and the Windows app, not in the browser install.
+- **Windows and Mac.** Windows uses the same drawings, white on a dark taskbar and black on a light one; it may be hidden under the **^** arrow beside the clock (drag it onto the taskbar). On a Mac it may sit behind the notch or in a menu bar organiser.
+
+Full guide: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-the-icon-tells-you
 
 ## How do I orchestrate several agents on one project?
 

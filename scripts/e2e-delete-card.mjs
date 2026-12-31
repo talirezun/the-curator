@@ -168,8 +168,22 @@ try {
 
   // ── a domain ───────────────────────────────────────────────────────────
   await view('domains'); await until('the list', (g) => [...document.querySelectorAll('#sidebar button')].some((b) => /garden/i.test(b.innerText)), G);
-  await page.evaluate(() => { [...document.querySelectorAll('#sidebar button')].find((b) => /garden/i.test(b.innerText)).setAttribute('data-e2e', 'garden'); });
-  await press('[data-e2e="garden"]'); await until('its page', () => /garden/i.test((document.querySelector('.kit-op-title') || {}).innerText || '')); await delay(900);
+  // v4.26.2: a press held while the list is read again. The answer is kept back until the button is down, so the list is
+  // painted under the finger every time, not only on a slow computer.
+  await view('home'); await delay(600);
+  await page.evaluate(() => { const real = window.fetch; window.__stats = new Promise((go) => { window.__letGo = go; });
+    window.fetch = (u, o) => (/\/api\/domains\/stats/.test(String(u)) ? window.__stats.then(() => real(u, o)) : real(u, o)); window.__realFetch = real; });
+  await view('domains');
+  const ROW = `#sidebar .dm-row[data-domain-slug="${G}"]`;
+  // The other domain: the garden's page may be the one that stands open already, and then a lost press would not be seen.
+  const OTHER = `#sidebar .dm-row[data-domain-slug="${D}"]`;
+  await until('the row', (x) => !!document.querySelector(x) && !document.querySelector(x).classList.contains('active'), OTHER); await delay(300);
+  const at = await page.evaluate((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, OTHER);
+  const mouse = (type, buttons) => page.send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1, buttons });
+  await mouse('mousePressed', 1); await page.evaluate(() => { window.__letGo(); window.fetch = window.__realFetch; }); await delay(700); await mouse('mouseReleased', 0);
+  await until('its page', () => /projects/i.test((document.querySelector('.kit-op-title') || {}).innerText || ''), null, 3000)
+    .then(() => step('a press held while the side list is painted anew is not lost', true), (e) => step('a press held while the side list is painted anew is not lost', false, e.message));
+  await press(ROW); await until('its page', () => /garden/i.test((document.querySelector('.kit-op-title') || {}).innerText || '')); await delay(900);
   await press('#dm-more'); await pick('^Delete'); await card();
   step('a domain: pages, originals, projects', /6 original files[\s\S]*Trash[\s\S]*projects[\s\S]*herb-shelf[\s\S]*with their briefs, handoffs and history/.test(await text('.dc-rows')), await text('.dc-card'));
   step('originals only here: said', /6 original files are only on this computer/.test(await text('.dc-card')));

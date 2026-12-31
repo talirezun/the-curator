@@ -15,8 +15,9 @@
 //                            nothing, and refresh it from bind()).
 //     bind(el, ctx)          called after each paint with the foot's element
 //                            (<div class="dmp-sb-foot" data-yb-foot>); wire
-//                            the press (open the drawer). The element is new
-//                            on every paint, so binding twice is impossible.
+//                            the press (open the drawer). A standing sidebar
+//                            is patched (v4.26.2), so the element may be the
+//                            one of the last paint: bind() must be safe twice.
 //   })
 //
 //   ctx = {}                        — v4.17.0: the door is Setup's

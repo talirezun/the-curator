@@ -1,8 +1,8 @@
-# The Curator — error messages and what to do
+# The Curator: error messages
 
 ## How do I read an error message in The Curator?
 
-Every error is a plain sentence: what happened, whether anything was lost or charged (said only when the app knows), and the one next step, naming a button on that screen. Many messages have a smaller grey line: "Technical detail (for support): …", sometimes ending "(code: …)". It is the original message from the AI provider, GitHub, git or the computer, with recognised tokens, keys and the home folder's name removed; copy the whole line when asking for help. The code names the message: look it up in the tables below. A message with no code explains itself. Words in [square brackets] on the full list are filled in on screen. Agents using the MCP get the original technical text, not these sentences. Each exact sentence: https://github.com/talirezun/the-curator/blob/main/docs/errors.md
+Every error says what happened, what was lost or charged (when known), and the next step (a button on that screen). Many have a smaller grey line, "Technical detail (for support): …", often with "(code: …)": the original message from the AI provider, GitHub or the computer (recognised tokens, keys and the home folder name removed). Copy it when asking for help. Look the code up below. Every sentence: https://github.com/talirezun/the-curator/blob/main/docs/errors.md
 
 <!-- error-catalogue:begin -->
 
@@ -142,3 +142,7 @@ Every error is a plain sentence: what happened, whether anything was lost or cha
 They carry no code; each says what happened and the next step. Most often: an agent harness such as Claude Desktop, or another copy of The Curator, is using the app, so quit it and choose Install update again (or choose Close the connection and update); otherwise run the installer from the releases page. An update never touches notes, keys or settings: they live outside the program folder. Every message: https://github.com/talirezun/the-curator/blob/main/docs/errors.md#updating-the-windows-app
 
 <!-- error-catalogue:end -->
+
+## Why is the menu bar icon's dot always or never on?
+
+It lights for 30 seconds after each call from an agent on this computer. **Always on:** an agent keeps calling, or The Curator is older than 4.26.2 (update). **Never on:** the icon is off (Settings → General), or the agent is on another computer, not connected or not asking The Curator.

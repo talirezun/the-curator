@@ -8,7 +8,9 @@
  *   §5 the signal (src/brain/widget-signal.js)
  *   §6 main.js, by source scan (Electron cannot run here: weak, and said so)
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync, appendFileSync, renameSync, rmSync } from 'node:fs';
+import { open as fsOpen } from 'node:fs/promises';
+import os from 'node:os';
 import { inflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +28,9 @@ const mode = await import('../desktop/lib/background-mode.js');
 const W = await import('../desktop/lib/state-watch.js');
 const R = await import('../desktop/lib/tray-reader.js');
 const G = await import('../desktop/lib/tray-glance.js');
+const T = await import('../desktop/lib/call-tail.js');
 const S = await import('../src/brain/widget-signal.js');
+const U = await import('../src/brain/mcp-usage.js');
 const words = await import('../src/public/next/shared/words.js');
 
 section('§1 the icon: decoded back out of its own PNG bytes');
@@ -201,6 +205,40 @@ section('§3 the settings watch (and the usage log on the same watch)');
   try { W.createConfigWatcher({ dir: '/no', basename: 'x', onChange() {}, watch: () => { throw new Error('ENOENT'); } }).start(); } catch { threw = true; }
   ok(!threw, 'a folder that cannot be watched never stops the app');
   eq(Object.keys(W).sort(), ['DEBOUNCE_MS', 'createConfigWatcher', 'isConfigEvent'], 'nothing that watches project files is left');
+
+  // Coalescing without starving: events every 50 ms for 3 s → handler runs about 20 times (not 0, not 60).
+  {
+    let t = 0, uRuns = 0, cRuns = 0, uListener = null;
+    const sched = [];
+    const setT = (fn, ms) => { const h = { at: t + ms, fn }; sched.push(h); return h; };
+    const clearT = (h) => { const i = sched.indexOf(h); if (i >= 0) sched.splice(i, 1); };
+    const fireDue = () => {
+      for (const h of [...sched]) if (h.at <= t) { const i = sched.indexOf(h); if (i >= 0) { sched.splice(i, 1); h.fn(); } }
+    };
+    const w2 = W.createConfigWatcher({
+      dir: '/ud', basename: '.curator-config.json', onChange: () => { cRuns++; },
+      usageBasename: '.mcp-usage.jsonl', onUsageChange: () => { uRuns++; },
+      watch: (_d, _o, fn) => { uListener = fn; return { on() {}, close() {} }; },
+      setTimeout: setT, clearTimeout: clearT,
+    });
+    w2.start();
+    for (let step = 0; step < 60; step++) {
+      uListener('change', '.mcp-usage.jsonl');
+      t += 50;
+      fireDue();
+    }
+    ok(uRuns >= 18 && uRuns <= 22, `★ usage log coalesces without starving: 60 events over 3 s ran handler ${uRuns} times (about 20, not 0, not 60)`, uRuns);
+    for (let step = 0; step < 20; step++) {
+      uListener('rename', '.curator-config.json');
+      t += 50;
+      fireDue();
+    }
+    ok(cRuns === 0, 'settings file keeps trailing debounce while events keep arriving', cRuns);
+    t += W.DEBOUNCE_MS;
+    fireDue();
+    ok(cRuns === 1, '…and fires once after the last settings event', cRuns);
+    w2.stop();
+  }
 }
 
 section('§4 when the widget reads');
@@ -321,41 +359,57 @@ section('§4d expiry: one unref\'d timeout puts the middle dot out');
     if (i >= 0) { timers.splice(i, 1); cleared++; }
   };
   const fireDue = () => {
-    for (const h of [...timers]) if (h.at <= t) { timers.splice(timers.indexOf(h), 1); h.fn(); }
+    for (const h of [...timers]) if (h.at <= t) { const i = timers.indexOf(h); if (i >= 0) { timers.splice(i, 1); h.fn(); } }
   };
-  const lastReading = {
-    ok: true, needs: [],
-    working: [{ here: true, now: true, at: new Date(t - 2 * 60000).toISOString() }],
-  };
+  let lastCallAt = null;
   let shownState = null;
-  const expiry = R.createWorkExpiry({
-    now: () => t, setTimer, clearTimer,
-    onExpire: () => {
-      repaints++;
-      const d = G.dotOf(lastReading, words, t);
-      shownState = d.state;
-      expiry.arm(d.state === 'work' || d.state === 'both' ? G.workExpiresAt(lastReading, t) : null);
-    },
-  });
+  let expiry;
+  const paint = () => {
+    repaints++;
+    const d = G.dotOf(null, words, t, lastCallAt);
+    shownState = d.state;
+    expiry.arm(G.callLitUntil(lastCallAt, t));
+  };
+  expiry = R.createWorkExpiry({ now: () => t, setTimer, clearTimer, onExpire: paint });
   ok(expiry.armed() === false && timers.length === 0, 'starts with no timer armed');
-  expiry.arm(G.workExpiresAt(lastReading, t));
-  ok(expiry.armed() === true && timers.length === 1 && unrefCalls === 1, '★ arming creates one unref\'d timer');
-  eq(timers[0].ms, 8 * 60000 + R.WORK_EXPIRY_PAD_MS, 'scheduled for newest entry + 10 min + 1 s');
-  // Re-arming on a newer paint replaces the existing timer — never two armed.
-  expiry.arm(G.workExpiresAt({
-    ok: true, needs: [],
-    working: [
-      { here: true, now: true, at: new Date(t - 5 * 60000).toISOString() },
-      { here: true, now: true, at: new Date(t - 1 * 60000).toISOString() },
-    ],
-  }, t));
-  ok(timers.length === 1 && cleared === 1, '★ re-arming clears the earlier timer (never more than one)');
-  eq(timers[0].ms, 9 * 60000 + R.WORK_EXPIRY_PAD_MS, 'uses the newest active local entry');
-  // Advance to expiry: repaints from last reading (no read, no request), clears middle dot, leaves no timer.
-  t += 9 * 60000 + R.WORK_EXPIRY_PAD_MS;
+  eq(R.WORK_EXPIRY_PAD_MS, 100, 'WORK_EXPIRY_PAD_MS is 100 ms');
+
+  // Call at t0 → lit, one unref'd timer for 30 s + pad.
+  const t0 = t;
+  lastCallAt = t0;
+  paint();
+  ok(shownState === 'work' && expiry.armed() === true && timers.length === 1 && unrefCalls === 1,
+    '★ call lights the dot and creates one unref\'d timer');
+  eq(timers[0].ms, G.CALL_LIT_MS + R.WORK_EXPIRY_PAD_MS, 'scheduled for call + 30 s + 100 ms');
+
+  // Second call at 20 s → out at 50 s, exactly one timer at every moment.
+  t = t0 + 20000;
   fireDue();
-  ok(repaints === 1 && shownState === 'idle' && timers.length === 0 && expiry.armed() === false,
-    '★ after expiry: repaints once to idle and leaves no timer');
+  lastCallAt = t;
+  paint();
+  ok(shownState === 'work' && timers.length === 1 && cleared === 1,
+    '★ second call at 20 s replaces the earlier timer (exactly one timer at every moment)');
+  eq(timers[0].at, t0 + 50000 + R.WORK_EXPIRY_PAD_MS, 'expiry moved to 50 s + pad');
+
+  t = t0 + 35000;
+  fireDue();
+  ok(shownState === 'work' && timers.length === 1, 'still lit at 35 s');
+
+  t = t0 + 50000 + R.WORK_EXPIRY_PAD_MS;
+  const beforeExpire = repaints;
+  fireDue();
+  ok(repaints === beforeExpire + 1 && shownState === 'idle' && timers.length === 0 && expiry.armed() === false,
+    '★ at 50 s: repaints once to idle and leaves no timer');
+
+  // Sleep: clock jumps 1 h without timers firing; paint on resume → idle.
+  lastCallAt = t;
+  paint();
+  ok(shownState === 'work' && timers.length === 1, 'lit before sleep');
+  t += 3600000;
+  paint();
+  ok(shownState === 'idle' && timers.length === 0 && expiry.armed() === false,
+    '★ sleep: clock jumps 1 h without timers, paint → idle and clears timer');
+
   // Clearing when not at work removes an armed timer.
   expiry.arm(t + 60000);
   ok(timers.length === 1, 're-armed for clear check');
@@ -367,6 +421,144 @@ section('§4d expiry: one unref\'d timeout puts the middle dot out');
   expiry.stop();
   ok(timers.length === 0 && expiry.armed() === false, '★ stop() clears the timer');
   ok(expiry.arm(t + 60000) === false && timers.length === 0, 'stopped expiry never arms another timer');
+}
+
+section('§4e call-tail: real usage log files');
+{
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'cur-call-tail-'));
+  try {
+    const f = path.join(dir, '.mcp-usage.jsonl');
+    const runTail = async (file, opts = {}) => {
+      const calls = [];
+      const tail = T.createCallTail({ file, onCall: (at) => calls.push(at), ...opts });
+      await tail.check();
+      tail.stop();
+      return calls;
+    };
+    const t1 = '2026-12-30T12:00:01.000Z';
+    const t2 = '2026-12-30T12:00:02.000Z';
+    const t3 = '2026-12-30T12:00:03.000Z';
+    const t4 = '2026-12-30T12:00:04.000Z';
+    const t5 = '2026-12-30T12:00:05.000Z';
+    const t6 = '2026-12-30T12:00:06.000Z';
+    const t7 = '2026-12-30T12:00:07.000Z';
+    const t8 = '2026-12-30T12:00:08.000Z';
+
+    writeFileSync(f, U.buildUsageLine({ tool: 'get_project_context', ok: true, refused: false }, t1) + '\n');
+    eq(await runTail(f), [Date.parse(t1)], 'a read call is found');
+
+    writeFileSync(f, U.buildUsageLine({ tool: 'save_working_state', ok: true, refused: false }, t2) + '\n');
+    eq(await runTail(f), [Date.parse(t2)], 'a save call is found');
+
+    writeFileSync(f, U.buildSessionLine({ client: 'claude-desktop' }, t1) + '\n' + U.buildUsageLine({ tool: 'get_node', ok: true }, t3) + '\n');
+    eq(await runTail(f), [Date.parse(t3)], 'session line for claude-desktop then a call → the call');
+
+    writeFileSync(f, U.buildSessionLine({ client: 'mystery-client-xyz' }, t1) + '\n' + U.buildUsageLine({ tool: 'search_wiki', ok: true }, t4) + '\n');
+    eq(await runTail(f), [Date.parse(t4)], 'unknown client session line then a call → the call');
+
+    writeFileSync(f, U.buildSessionLine({ client: 'claude-code' }, t1) + '\n');
+    eq(await runTail(f), [], 'session line only → nothing');
+
+    writeFileSync(f, U.buildUsageLine({ tool: 'save_working_state', ok: true, refused: true }, t1) + '\n');
+    eq(await runTail(f), [], 'refused call → nothing');
+
+    writeFileSync(f, U.buildUsageLine({ tool: 'get_node', ok: false, refused: false }, t1) + '\n');
+    eq(await runTail(f), [], 'failed call (ok: false) → nothing');
+
+    writeFileSync(f, U.buildUsageLine({ tool: 'get_node', ok: true, via: 'self-test' }, t1) + '\n');
+    eq(await runTail(f), [], 'self-test call → nothing');
+
+    writeFileSync(f, [
+      U.buildUsageLine({ tool: 'get_node', ok: true }, t2),
+      U.buildSessionLine({ client: 'codex' }, t3),
+      U.buildUsageLine({ tool: 'save_working_state', ok: true, refused: true }, t4),
+    ].join('\n') + '\n');
+    eq(await runTail(f), [Date.parse(t2)], '★ call followed by session and refused lines → the call');
+
+    const fullNext = U.buildUsageLine({ tool: 'get_index', ok: true }, t5);
+    const half = Math.floor(fullNext.length / 2);
+    writeFileSync(f, U.buildUsageLine({ tool: 'get_node', ok: true }, t2) + '\n' + fullNext.slice(0, half));
+    eq(await runTail(f), [Date.parse(t2)], '★ half-written last line → returns the call before it');
+    appendFileSync(f, fullNext.slice(half));
+    eq(await runTail(f), [Date.parse(t5)], '★ finished last line (no trailing newline) → returns it');
+
+    let threw = false;
+    let missingCalls = null;
+    try { missingCalls = await runTail(path.join(dir, 'does-not-exist.jsonl')); } catch { threw = true; }
+    ok(!threw && Array.isArray(missingCalls) && missingCalls.length === 0, 'missing file → nothing and no throw');
+
+    writeFileSync(f, U.buildUsageLine({ tool: 'get_node', ok: true }, t1) + '\n');
+    renameSync(f, f + '.1');
+    writeFileSync(f, U.buildUsageLine({ tool: 'get_node', ok: true }, t6) + '\n');
+    eq(await runTail(f), [Date.parse(t6)], '★ rotated (renamed to .1 + new file) → finds the new call');
+
+    const bigFile = path.join(dir, 'big.jsonl');
+    writeFileSync(bigFile, 'x'.repeat(5 * 1024 * 1024) + '\n' + U.buildUsageLine({ tool: 'get_node', ok: true }, t7) + '\n');
+    let askedBytes = 0;
+    const countingOpen = async (p, flags) => {
+      const fh = await fsOpen(p, flags);
+      return {
+        stat: () => fh.stat(),
+        read: (buf, off, len, pos) => { askedBytes += len; return fh.read(buf, off, len, pos); },
+        close: () => fh.close(),
+      };
+    };
+    const bigCalls = await runTail(bigFile, { open: countingOpen });
+    ok(bigCalls.length === 1 && bigCalls[0] === Date.parse(t7) && askedBytes > 0 && askedBytes <= T.TAIL_BYTES,
+      `★ 5 MB file: found newest call and asked for ${askedBytes} bytes (<= ${T.TAIL_BYTES})`, { bigCalls, askedBytes });
+
+    writeFileSync(f, [
+      U.buildUsageLine({ tool: 'get_node', ok: true }, t8),
+      U.buildUsageLine({ tool: 'get_node', ok: true }, t3),
+    ].join('\n') + '\n');
+    eq(await runTail(f), [Date.parse(t3)], '★ clock set back: position wins over larger timestamp');
+
+    let openCount = 0, releaseFirst;
+    const firstGate = new Promise((r) => { releaseFirst = r; });
+    const gatedOpen = async (p, flags) => {
+      openCount++;
+      if (openCount === 1) await firstGate;
+      return fsOpen(p, flags);
+    };
+    const burstCalls = [];
+    const burstTail = T.createCallTail({ file: f, onCall: (at) => burstCalls.push(at), open: gatedOpen });
+    const ps = [];
+    for (let i = 0; i < 50; i++) ps.push(burstTail.check());
+    releaseFirst();
+    await Promise.all(ps);
+    burstTail.stop();
+    ok(openCount >= 1 && openCount <= 2 && burstCalls.length >= 1,
+      `★ 50 check() at once → ${openCount} reads (at most 2)`, { openCount, calls: burstCalls.length });
+
+    // A call written while a read is under way (the file is already open and measured) is still found.
+    writeFileSync(f, U.buildUsageLine({ tool: 'get_node', ok: true }, t1) + '\n');
+    let opens = 0, midTail = null;
+    const midCalls = [];
+    const midOpen = async (p, flags) => {
+      const fh = await fsOpen(p, flags);
+      if (++opens > 1) return fh;
+      return { stat: async () => { const st = await fh.stat(); appendFileSync(f, U.buildUsageLine({ tool: 'get_node', ok: true }, t4) + '\n'); midTail.check(); return st; }, read: (...a) => fh.read(...a), close: () => fh.close() };
+    };
+    midTail = T.createCallTail({ file: f, onCall: (at) => midCalls.push(at), open: midOpen });
+    await midTail.check();
+    eq(midCalls, [Date.parse(t1), Date.parse(t4)], '★ a call written during a read is found by the one read that follows');
+
+    let releaseStop;
+    const stopGate = new Promise((r) => { releaseStop = r; });
+    const stopOpen = async (p, flags) => {
+      await stopGate;
+      return fsOpen(p, flags);
+    };
+    const afterStopCalls = [];
+    const stopTail = T.createCallTail({ file: f, onCall: (at) => afterStopCalls.push(at), open: stopOpen });
+    const pending = stopTail.check();
+    stopTail.stop();
+    releaseStop();
+    await pending;
+    eq(afterStopCalls, [], '★ stop() during a read → onCall is never called');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 section('§5 the signal');
@@ -392,14 +584,27 @@ section('§6 main.js — SOURCE SCAN, weak by nature');
   ok(/load\('brain', 'glance\.js'\)/.test(tray) && !/tray-summary|working-state/.test(src), 'one source: glance.js');
   ok(/img\.setTemplateImage\(true\)/.test(tray), 'the Mac\'s icon is a template image');
   ok(/onWidgetSignal\(onWidgetEvent\)/.test(tray) && /onWidgetSignal\(null\)/.test(tray), 'it listens while it is on, and stops when it is off');
-  ok(/workExpiry = createWorkExpiry\(\{ onExpire: paintTrayIcon \}\)/.test(tray) && /if \(workExpiry\) workExpiry\.arm\(state === 'work' \|\| state === 'both' \? workExpiresAt\(reading, clock\) : null\);/.test(tray) && /workExpiry\.stop\(\)/.test(tray),
-    'workExpiry is created in startTray, armed in paintTrayIcon, and stopped in stopTray');
-  ok(/powerMonitor\.on\('resume', paintTrayIcon\)/.test(tray.slice(tray.indexOf('function startTray'), tray.indexOf('function stopTray'))) && /powerMonitor\.removeListener\('resume', paintTrayIcon\)/.test(tray.slice(tray.indexOf('function stopTray'))) && /import \{[^}]*\bpowerMonitor\b[^}]*\} from 'electron'/.test(src),
+  const startFn = tray.slice(tray.indexOf('function startTray'), tray.indexOf('function stopTray'));
+  const stopFn = tray.slice(tray.indexOf('function stopTray'));
+  ok(/workExpiry = createWorkExpiry\(\{ onExpire: paintTrayIcon \}\)/.test(tray) && /if \(workExpiry\) workExpiry\.arm\(callLitUntil\(lastCallAt, clock\)\);/.test(tray) && /workExpiry\.stop\(\)/.test(tray),
+    'workExpiry is created in startTray, armed in paintTrayIcon with callLitUntil, and stopped in stopTray');
+  ok(/dotOf\(reading, widgetSource && widgetSource\.words, clock, lastCallAt\)/.test(tray) && /onCall: \(at\) => \{ lastCallAt = at; paintTrayIcon\(\); \}/.test(startFn), '★ the icon is painted from the newest call, at once');
+  ok(/callTail = createCallTail\(/.test(startFn) && /callTail\.check\(\)/.test(startFn) && /callTail\.stop\(\)/.test(stopFn) && /if \(callTail\) callTail\.check\(\)/.test(src),
+    '★ callTail is created and checked in startTray, checked in onUsageChange, and stopped in stopTray');
+  ok(/powerMonitor\.on\('resume', paintTrayIcon\)/.test(startFn) && /powerMonitor\.removeListener\('resume', paintTrayIcon\)/.test(stopFn) && /import \{[^}]*\bpowerMonitor\b[^}]*\} from 'electron'/.test(src),
     '★ after sleep the icon is painted again (the timeout did not run), only while the widget is on');
   ok(/data && data\.press === true\) \{ glanceReader\.press\(\); return; \}/.test(tray), '★ a press goes to the reader at once');
   ok(/getMcpUsageLogPath/.test(src) && /path\.dirname\(usageLogFile\) === dir/.test(src) && /if \(glanceReader\) glanceReader\.news\(\)/.test(src),
     'usage log shares the single config watcher when in the same folder and calls glanceReader.news() only when the widget is on');
   eq((src.match(/watch:\s*fsWatch/g) || []).length, 1, 'no second fs.watch is opened in main.js');
+  {
+    // The shell's own file table (desktop/README.md) must not keep the 10 minutes of v4.26.1, and names the new file.
+    const table = read('desktop/README.md').split('\n').filter((l) => /^\| `lib\/(tray-|call-tail)/.test(l));
+    const readerRow = table.find((l) => l.includes('`lib/tray-reader.js`')) || '';
+    ok(readerRow && !/10 min/.test(readerRow) && /30 seconds/.test(readerRow) && !table.some((l) => /middle dot[^|]*10 min/.test(l)),
+      'desktop/README: the file table says 30 seconds for the middle dot, not 10 minutes', readerRow.slice(0, 200));
+    ok(table.some((l) => l.includes('`lib/call-tail.js`')), 'desktop/README: the file table names lib/call-tail.js');
+  }
   for (const f of ['pulse-strip', 'menu-bars', 'menu-dots', 'resume-prompt', 'tray-model', 'tray-remote', 'tray-menu-win']) if (existsSync(path.join(ROOT, 'desktop/lib', f + '.js'))) ok(false, f + ' is gone');
 }
 

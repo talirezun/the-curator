@@ -1,8 +1,34 @@
 # User guide: what is new, step by step
 
-Chapters 5c to 5l of the [user guide](user-guide.md) (5j, *Just talk*, stands in the user guide itself). The newest is **5l** ([what changed in v4.26.1](#5l-step-by-step-what-is-new-in-v4261)).
+Chapters 5c to 5m of the [user guide](user-guide.md) (5j, *Just talk*, stands in the user guide itself). The newest is **5m** ([what changed in v4.26.2](#5m-step-by-step-what-is-new-in-v4262)).
 
 **The older chapters describe the screens as they were in their version.** Since v4.23.0, where they name a tab of a project (**Handoffs**, **Tasks**, **Agent harnesses**, **What they read**), a Pro control, or Home's map and cards, look in [Where did it go?](#where-did-it-go).
+
+---
+
+## 5m. Step by step: what is new in v4.26.2
+
+**In one line:** the menu bar icon is now live, a press on Your brain's side list is no longer lost, and a few sentences about v4.26.1 are corrected.
+
+### The menu bar icon is live
+
+The dot in the middle of the menu bar or tray icon now comes on within 1 to 2 seconds when an agent on this computer calls The Curator, and goes out 30 seconds after its last call. Before, it could be up to 30 seconds late and stayed on for 10 minutes. Every agent counts, also a chat in the Claude app. See [what the icon tells you](user-guide.md#what-the-icon-tells-you).
+
+### A press on Your brain's side list is not lost
+
+You can press a brain in the list on the left while the page is still loading, and it opens. Before, a press could be lost when the list was drawn anew at that very moment. Version 4.26.1 announced this repair but did not include it; it comes with this version.
+
+### What you do
+
+Nothing. Update every computer as usual. If you want the menu bar or tray icon, switch it on in **Settings › General › Menu bar icon** (Windows: **Tray icon**). The two skills and your server for Claude & ChatGPT did not change.
+
+### Said more exactly than in v4.26.1
+
+(In these three points the app did not change.)
+
+- **`CLAUDE.md`** gets the one line `@AGENTS.md` where an `AGENTS.md` exists or another agent harness needs one. A project where only Claude is used gets a `CLAUDE.md` with the section itself and no `AGENTS.md`.
+- **The press for all projects at once** does not create a missing `CLAUDE.md`, but it does update an older Curator section in one that is there.
+- **"The code folder of project ‹name› exists twice"** names both folders on Home and on the project's page. The list in Setup says it without the folders.
 
 ---
 
@@ -12,11 +38,11 @@ Chapters 5c to 5l of the [user guide](user-guide.md) (5j, *Just talk*, stands in
 
 ### The menu bar or tray icon: four states
 
-The icon does not move. It has four states: an **open ring** means quiet; a **dot in the middle** means an agent on this computer called The Curator in the last 10 minutes (it lights within about 30 seconds and goes out 10 minutes after the last call); a **small dot at the top right** means something waits for you now; **both** can show at once.
+The icon does not move and has no number. It has four states: an **empty ring** means quiet; a **dot in the middle** means an agent on this computer used The Curator; a **small dot at the top right** means something waits for you now; **both** can show at once. In v4.26.1 the middle dot took up to 30 seconds to light and stayed on for 10 minutes; since v4.26.2 it lights within 1 to 2 seconds and goes out 30 seconds after the last call ([what the icon tells you](user-guide.md#what-the-icon-tells-you)).
 
 ### `CLAUDE.md` beside `AGENTS.md` in Setup
 
-When Claude Code or the Claude app is used on this computer (also when it is only installed, not connected), Setup also writes `CLAUDE.md` with one line, `@AGENTS.md`, beside an `AGENTS.md` that holds the Curator section. An existing `CLAUDE.md` keeps its text and gets that line. If `AGENTS.md` cannot take the section (too big, another project's section, or unreadable), an existing `CLAUDE.md` gets the section itself; with no `CLAUDE.md`, Setup asks first.
+When Claude Code or the Claude app is used on this computer (also when it is only installed, not connected), Setup also writes `CLAUDE.md` with one line, `@AGENTS.md`, beside an `AGENTS.md` that holds the Curator section. Where there is no `AGENTS.md` and no other agent harness needs one, `CLAUDE.md` holds the section itself. An existing `CLAUDE.md` keeps its text and gets that line. If `AGENTS.md` cannot take the section (too big, another project's section, or unreadable), an existing `CLAUDE.md` gets the section itself; with no `CLAUDE.md`, Setup asks first.
 
 **Steps** (if a project still shows amber *CLAUDE.md is missing*):
 1. Open **Setup**, choose the project, and open its agent instructions card.
@@ -24,7 +50,7 @@ When Claude Code or the Claude app is used on this computer (also when it is onl
 
 **What you see when it worked:** *CLAUDE.md is missing* clears, and **Undo** takes the write back if needed.
 
-**Good to know:** the press for all projects at once does not write `CLAUDE.md`, so each such project needs its own press. A quiet project (not in use on this computer) also shows amber *CLAUDE.md is missing* on its page and in Setup's list, but is not counted on Home or in *N left*. An agent harness put away with **Not used in this project** is left out.
+**Good to know:** the press for all projects at once does not create a missing `CLAUDE.md` (it only updates an older Curator section in one that is there), so each such project needs its own press. A quiet project (not in use on this computer) also shows amber *CLAUDE.md is missing* on its page and in Setup's list, but is not counted on Home or in *N left*. An agent harness put away with **Not used in this project** is left out.
 
 ### Opened merges turn calm until news arrives
 
@@ -35,8 +61,8 @@ After you press **Open #‹n›** on a merge message, the row stays on screen, g
 ### Not now, duplicate code folders, and small fixes
 
 - **Not now** is now a real button inside the opened row. For a merge and for the duplicate-folder row, one press counts on Home, in the rail, on the project's page and in the menu bar or tray icon (a merge also in All projects).
-- **Duplicate code folder:** the row now reads *The code folder of project ‹name› exists twice: ‹a› and ‹b›* and goes away by itself when one folder is gone. A folder on a disk that is only not connected does not count as gone.
-- **Your brain:** a press on Your brain's side list is no longer lost while the list is read again.
+- **Duplicate code folder:** on Home and on the project's page the row now reads *The code folder of project ‹name› exists twice* and names both folders (Setup's list says it without them). It goes away by itself when one folder is gone. A folder on a disk that is only not connected does not count as gone.
+- **Your brain:** version 4.26.1 announced that a press on Your brain's side list is no longer lost while the list is read again, but the repair was not included. It comes with [version 4.26.2](#5m-step-by-step-what-is-new-in-v4262).
 
 **Good to know:** an older **Not now** on a merge or the duplicate-folder row comes back once after the update. The skills and the phone server did not change.
 

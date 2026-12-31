@@ -48,46 +48,39 @@ export function shorten(text, max) {
 /** Windows cuts a tooltip here; the Mac would show more. */
 export const MAX_TIP_CHARS = 127;
 
-/** How long a local agent's last call counts as "at work" (matches NOW_MS in src/brain/glance.js). */
-export const AT_WORK_MS = 10 * 60 * 1000;
+/** How long the middle dot stays lit after a local agent's last MCP call. */
+export const CALL_LIT_MS = 30 * 1000;
 
-/** Local agents currently at work at `now` (here === true, now === true, and within AT_WORK_MS). */
-function atWorkEntries(reading, now) {
-  if (!reading || reading.ok !== true) return [];
-  const clock = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
-  return list(reading.working).filter((x) => {
-    if (x.here !== true || x.now !== true) return false;
-    const t = Date.parse(x.at || '');
-    return Number.isFinite(t) && (clock - t) <= AT_WORK_MS;
-  });
-}
+/** Clock slack: a call further in the future than this (clock set back) never keeps the dot on. */
+export const CLOCK_SLACK_MS = 2000;
 
 /**
- * Timestamp (ms epoch) when the newest "at work" entry gets older than AT_WORK_MS,
- * or null when no local agent is currently at work. Pure.
+ * Timestamp (ms epoch) when the middle dot goes out, or null when not lit. Pure.
+ * Lit means: lastCallAt finite, age = now - lastCallAt, age < CALL_LIT_MS, and age >= -CLOCK_SLACK_MS.
  */
-export function workExpiresAt(reading, now = Date.now()) {
-  const active = atWorkEntries(reading, now);
-  if (!active.length) return null;
-  let newest = -Infinity;
-  for (const x of active) {
-    const t = Date.parse(x.at || '');
-    if (t > newest) newest = t;
-  }
-  return Number.isFinite(newest) ? newest + AT_WORK_MS : null;
+export function callLitUntil(lastCallAt, now = Date.now()) {
+  if (typeof lastCallAt !== 'number' || !Number.isFinite(lastCallAt)) return null;
+  const clock = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
+  const age = clock - lastCallAt;
+  if (age >= CALL_LIT_MS || age < -CLOCK_SLACK_MS) return null;
+  return lastCallAt + CALL_LIT_MS;
 }
 
 /**
  * The icon: four states (idle, work, needs, both) and the tooltip that explains it.
- *   middle dot = an agent on this computer is at work (here && now && clock - at <= AT_WORK_MS)
+ *   middle dot = an agent on this computer called The Curator within CALL_LIT_MS
  *   corner dot = something waits for you (`waits === true`, src/public/next/shared/waits-for-you.js)
- * Pure: pass the clock as `now`.
+ * Pure: pass the clock as `now` and the newest local call time as `lastCallAt`.
  */
-export function dotOf(reading, words, now = Date.now()) {
-  if (!reading || reading.ok !== true) return { state: 'idle', tip: 'The Curator' };
+export function dotOf(reading, words, now = Date.now(), lastCallAt = null) {
   const S = words && words.WIDGET_STATES;
+  const working = callLitUntil(lastCallAt, now) !== null;
+  if (!reading || reading.ok !== true) {
+    return working
+      ? { state: 'work', tip: S ? S.tipWork : 'The Curator · an agent is at work' }
+      : { state: 'idle', tip: 'The Curator' };
+  }
   const waits = list(reading.needs).filter((x) => x.waits === true);
-  const working = atWorkEntries(reading, now).length > 0;
   const needs = waits.length > 0;
   if (!working && !needs) return { state: 'idle', tip: S ? S.tipIdle : 'The Curator · quiet' };
   if (working && !needs) return { state: 'work', tip: S ? S.tipWork : 'The Curator · an agent is at work' };

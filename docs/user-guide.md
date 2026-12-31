@@ -64,7 +64,7 @@ flowchart LR
 
 [**Start here: The Curator in five minutes**](#start-here-the-curator-in-five-minutes). The chapters keep their numbers; they are grouped by path.
 
-Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5i, 5k and 5l) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
+Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5i, 5k to 5m) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
 
 **GET IT RUNNING — everyone**
 
@@ -73,7 +73,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 3. [Installation](#3-installation) · 3b. [The Mac app and the browser install](#3b-the-mac-app-and-the-browser-install)
 4. [Get your API key (Gemini, Claude or OpenRouter)](#4-get-your-api-key-gemini-claude-or-openrouter)
 5. [First run — the Setup panel](#5-first-run--the-setup-panel)
-   5c–5l. [**Step by step: what is new (v4.20.0–v4.26.1)**](#5c5i-step-by-step-what-is-new) — on [what is new, step by step](user-guide-whats-new.md) (and [5j](#5j-just-talk-start-a-new-project-by-saying-it) below)
+   5c–5m. [**Step by step: what is new (v4.20.0–v4.26.2)**](#5c5i-step-by-step-what-is-new) — on [what is new, step by step](user-guide-whats-new.md) (and [5j](#5j-just-talk-start-a-new-project-by-saying-it) below)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -1085,7 +1085,7 @@ Two harnesses opening the same folder share the same files. **Creating a file ca
 | Neither | `AGENTS.md` if any harness other than Claude Code or the Claude app is here (plus a one-line `CLAUDE.md` holding `@AGENTS.md` when Claude Code or the Claude app is also here), else `CLAUDE.md` |
 | `AGENTS.md` that cannot take the section (over an agent's size limit, another project's section, not readable text) | The section itself in your `CLAUDE.md`, never a pointer to such a file. With no `CLAUDE.md`, Setup asks first |
 
-If a project still shows *CLAUDE.md is missing*, open **Setup**, choose that project, open its agent instructions, read the preview and press **Update** (the press for all projects at once does not write `CLAUDE.md`).
+If a project still shows *CLAUDE.md is missing*, open **Setup**, choose that project, open its agent instructions, read the preview and press **Update** (the press for all projects at once does not create a missing `CLAUDE.md`; it only updates an older Curator section in one that is there).
 
 **Keep it on this computer only.** In a team's repository a new `CLAUDE.md` or `AGENTS.md` becomes visible to the team once someone commits it. Setup offers **Keep it on this computer only**: a new, untracked file (and `.curator-project`) is listed in the repository's own `.git/info/exclude`, on press, after a preview, with a backup and Undo like every Setup write. The trade-off is said on screen: the file then does not travel to your other computers or your team. A file the repository already tracks cannot be hidden this way. A file the repository's remote already has but this copy lacks is never created here: Setup says to update your copy with `git pull` first. Setup never commits; the app tells you when a file is **not committed yet**, and "Let my agent do it" may commit and push it for you.
 
@@ -1204,6 +1204,7 @@ Exit codes: 0 done or nothing to do, 1 a part was refused (the first refusal's r
 
 These chapters live on their own page, [what is new, step by step](user-guide-whats-new.md) (with [5j. Just talk](#5j-just-talk-start-a-new-project-by-saying-it) right below):
 
+- <a id="5m-step-by-step-what-is-new-in-v4262"></a>[**5m. v4.26.2**](user-guide-whats-new.md#5m-step-by-step-what-is-new-in-v4262) — the menu bar icon is live, a press on Your brain's side list is no longer lost, and three sentences about v4.26.1 said more exactly
 - <a id="5l-step-by-step-what-is-new-in-v4261"></a>[**5l. v4.26.1**](user-guide-whats-new.md#5l-step-by-step-what-is-new-in-v4261) — menu bar or tray icon's four states, `CLAUDE.md` with `@AGENTS.md` beside `AGENTS.md`, calm opened merges, **Not now** button counting everywhere, and duplicate code folder row naming both folders
 - <a id="5k-step-by-step-what-is-new-in-v4260"></a>[**5k. v4.26.0**](user-guide-whats-new.md#5k-step-by-step-what-is-new-in-v4260) — Just talk ([5j](#5j-just-talk-start-a-new-project-by-saying-it)), compact Home in Pro and Simple, cloud workers and what is left of each plan, the **Your backup** card, All projects with who/where/since when, real merge times, one delete card with Undo, putting warnings off, and ideas from your phone
 - <a id="5i-step-by-step-what-is-new-in-v4250"></a>[**5i. v4.25.0**](user-guide-whats-new.md#5i-step-by-step-what-is-new-in-v4250) — saving from Claude and ChatGPT on your phone or the web, Back up now, Look, Orchestrate it, Remove while saves wait
@@ -1482,39 +1483,65 @@ Then **Open The Curator** and **Quit The Curator**. **Quit** runs the same check
 
 ```mermaid
 flowchart LR
-    A["Your agents save,<br/>the app's own check<br/>brings or sends something"] --> B["The widget reads once<br/>(at most every 30 seconds)"]
-    U["An agent on this computer<br/>calls The Curator"] --> B
+    U["An agent on this computer<br/>calls The Curator"] -->|"follows the log at once<br/>(1 to 2 seconds)"| M["Middle dot<br/>on for 30 seconds"]
+    U --> B["The menu rows read<br/>(at most every 30 seconds)"]
+    A["Your agents save,<br/>the app's own check<br/>brings or sends something"] --> B
     H["You open Home"] --> B
     B --> C["Three answers<br/>Needs you · Who is working where · Last heard from"]
-    C --> D["Middle dot: agent at work here<br/>Top-right dot: something waits for you"]
+    C --> D["Top-right dot: something waits for you"]
 ```
 
-- <a id="turning-it-on"></a>**Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**), in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
-- <a id="the-icon-itself"></a>**The icon.** A small ring with four states, no count and no animation; point at it and it says what is happening:
+<a id="what-the-icon-tells-you"></a>
 
-  | What you see | What it means |
-  |---|---|
-  | **Open ring** | Quiet — nothing waits for you and no agent on this computer is at work |
-  | **Ring with a dot in the middle** | An agent on this computer is at work (it called The Curator in the last 10 minutes) |
-  | **Ring with a small dot at the top right** | Something waits for you now |
-  | **Both dots** | An agent on this computer is at work and something waits for you |
+### What the icon in the menu bar tells you
 
-  | The top-right dot lights | The top-right dot stays off; the menu still lists it under **Needs you** |
-  |---|---|
-  | An agent asks you something, or its task is blocked | Skills to add or update, an app update |
-  | A task waits for your merge (turns calm after you press **Open #n**) | Choices in Health, pages ready for a Shared Brain |
-  | A person asks you to take or check a task, or to plan | A newer handoff from another computer that waits in your backup |
-  | The last backup failed or stopped part-way, or GitHub refuses its token | A backup token that still works and ends within 14 days |
-  | A password or key is in your backup | Nothing was ever backed up (no Backup, no dot) |
-  | Changes have not been backed up for 3 days | A model that is gone or gets dearer |
+<a id="the-icon-itself"></a>![The four drawings of the icon: an empty ring, a ring with a dot in the middle, a ring with a small dot at the top right, and both](images/curator-icon-states.png)
 
-  The Curator knows of a password in the backup from the last backup made since it was started.
-- <a id="what-it-costs-to-leave-on"></a>**What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer of its own except one that puts the middle dot out when an agent stops, no extra file watch and no request of its own. It reads when you open it, when you have just read Home, when an agent on this computer calls The Curator (noticed through the watch that already watches the settings folder), and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds; your own press (**Not now**, **Open #n**) reads at once. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
+The icon has four drawings, no movement and no number. Point at it and it says what is happening.
+
+| What you see | What it means |
+|---|---|
+| **Empty ring** | Quiet: nothing waits for you and no agent on this computer just used The Curator |
+| **Ring with a dot in the middle** | An agent on this computer just used The Curator |
+| **Ring with a small dot at the top right** | Something needs you now |
+| **Both dots** | Both |
+
+**When the middle dot comes and goes.** It comes within 1 to 2 seconds of an agent's call to The Curator on **this** computer (a read or a save), and goes out 30 seconds after its last call; each new call starts the 30 seconds again. So a busy agent keeps it on, and it goes out while the agent thinks or writes code for longer than 30 seconds without asking The Curator. Every agent counts, including a chat in the Claude app and one The Curator cannot name. Not counted: another computer, another person, Claude & ChatGPT on the phone or web, an agent that only started and asked nothing, a call that was refused or failed, The Curator's own test of its tools, and a save made only with the command line tool `my-curator`.
+
+**"In use now" is another thing.** On Home and in the menu, *in use now* means an agent used The Curator in the last 10 minutes, and it stays for 10 minutes. So the middle dot can be out while the menu still says in use now.
+
+**When the top-right dot lights, and how it goes out:**
+
+| The top-right dot lights | The top-right dot stays off; the menu still lists it under **Needs you** |
+|---|---|
+| An agent asks you something, or its task is blocked | Skills to add or update, an app update |
+| A task waits for your merge (turns calm after you press **Open #n**) | Choices in Health, pages ready for a Shared Brain |
+| A person asks you to take or check a task, or to plan | A newer handoff from another computer that waits in your backup |
+| The last backup failed or stopped part-way, or GitHub refuses its token | A backup token that still works and ends within 14 days |
+| A password or key is in your backup | Nothing was ever backed up (no Backup, no dot) |
+| Changes have not been backed up for 3 days | A model that is gone or gets dearer |
+
+The Curator knows of a password in the backup from the last backup made since it was started. The top-right dot goes out when you did it, when you opened the merge with **Open #n**, or when you press **Not now**. Your own press shows at once; other changes show with the next reading (at most every 30 seconds, some only when you open the menu or the app).
+
+**An everyday example.** You ask Claude Code to continue a project: 1 to 2 seconds later the middle dot stands as it reads the handoff. It then writes code for five minutes without asking The Curator: the dot goes out after 30 seconds. When it saves, the dot is back for 30 seconds. Then it waits for your merge: the small dot at the top right stands until you press **Open #n** or **Not now**, or the task is merged.
+
+| Question | Answer |
+|---|---|
+| **The dot is always on.** | An agent on this computer keeps calling The Curator: each call starts the 30 seconds again. Click the icon to see who works here (a chat in the Claude app is not listed there). In a version before 4.26.2 the dot stayed for 10 minutes after each call: update The Curator. |
+| **The dot never comes on.** | Check four things: the icon is switched off (**Settings › General › Menu bar icon**); the agent runs on another computer; it works without asking The Curator; or it is not connected yet (**Setup › Connect your AI agent**). |
+| **My agent works but the ring is empty.** | The middle dot only shows calls to The Curator. While your agent thinks or writes code for longer than 30 seconds without reading or saving in The Curator, the dot goes out. It comes back within 1 to 2 seconds of its next call. |
+| **The menu says "in use now" but the dot is out.** | They measure different times. The middle dot goes out 30 seconds after the last call; "in use now" on Home and in the menu stays for 10 minutes. |
+| **I see two icons.** | Two copies of The Curator are running, for example an older one beside the new one. Quit one: click the icon › **Quit The Curator**. |
+| **Where do I switch it on?** | **Settings › General › Menu bar icon** (Windows: **Tray icon**) › **Show the menu bar icon**. It is off by default, and only in the Mac app and the Windows app, not in the browser install. |
+| **Windows.** | Same drawings, white on a dark taskbar and black on a light one. Windows often hides a new icon under the **^** arrow beside the clock: drag it onto the taskbar. On a Mac, it may sit behind the notch or in a menu bar organiser. |
+
+- <a id="turning-it-on"></a>**Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**) › **Show the menu bar icon**, in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
+- <a id="what-it-costs-to-leave-on"></a>**What it costs.** Off, nothing: no icon, no timer, no read. On, it has no poll, no extra file watch and no request of its own, and only one one-shot timeout that puts the middle dot out after 30 seconds. The watch that already watches the settings folder hears the usage log and updates the middle dot at once (1 to 2 seconds). The menu rows are read when you open the menu, when you have just read Home, when an agent on this computer calls The Curator, and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds; your own press (**Not now**, **Open #n**) reads at once. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
 - **What can be late.** A question from an agent on this computer while **Keep your computers in step** is off, and things that are not about tasks, such as a failed backup, can wait until you open the widget or the app. A reading that could not be completed says so, with its time, instead of saying *Nothing needs you*.
 - **Windows.** A left click opens a small panel above the clock (the popover) with the same rows; a right click shows the same rows as a native menu. Arrow keys and Enter move through it (Win+B reaches the icon); Esc closes it. If the panel cannot open, the click opens the native menu.
 - **Mac.** The same rows as a native menu; its colours follow the system appearance, not the app's theme.
 
-<a id="what-is-not-finished-and-what-has-never-been-seen"></a>**Not tested.** The widget has not been run in the real Mac app or on a real Windows computer: its rows, order and wording are covered by suites against the same reading Home uses, and its painting by suites that draw them without Electron. The first real launch is the first real test. The Windows popover, at 125 and 150 % scaling and with a screen reader, has never been seen.
+<a id="what-is-not-finished-and-what-has-never-been-seen"></a>**Not tested.** The icon and its dots were seen in a real Mac menu bar (v4.26.2, a copy of the packaged app on invented data). The menu has not been checked there, and nothing on a real Windows computer: its rows, order and wording are covered by suites against the same reading Home uses, and its painting by suites that draw them without Electron. The Windows popover, at 125 and 150 % scaling and with a screen reader, has never been seen.
 
 <a id="if-the-icon-does-not-appear"></a>**If the icon does not appear.** Three things can hide a new menu bar icon, and macOS gives an app no way to tell which: it may sit behind the notch on a narrow screen (quit another menu bar app and look again); a menu bar organiser such as Bartender or Ice may have filed it away; or the *menu bar items* permission in System Settings › Privacy & Security may withhold it. On Windows, the icon may be under the **^** arrow beside the clock: drag it onto the taskbar.
 
@@ -1699,7 +1726,7 @@ At the top of the page, one row per problem: what is wrong as the title (*"Antig
 
 **A word with a fix is its own press** *(v4.20.0)*: a word such as **Not connected**, **Lost its connection**, **1 of 2 skills**, **Instructions old**, **Update available**, **Folder not set**, **Not sent yet** has a border and opens Setup at the step that fixes it, for that one agent harness. A plain word (**Can continue**, **Ready to start**) is a fact and opens nothing.
 
-**The code folder of project ‹project› exists twice** *(v4.20.0)* means a second checkout of the same repository was found. **Fix in Setup** asks one question: which of them is the project's folder. **Keep this folder** is an answer too. Once you choose, the copies that are there now are remembered on this computer and never asked about again; only a copy that appears later asks once more. Two spellings of one folder (for example `~/projects/app` and `~/Projects/app` on a Mac) are one folder, never a second copy. The row names both folders. It counts in Setup's **N left** until it is answered, and goes by itself when one of the two is gone (a disk that is only not connected does not count as gone).
+**The code folder of project ‹project› exists twice** *(v4.20.0)* means a second checkout of the same repository was found. **Fix in Setup** asks one question: which of them is the project's folder. **Keep this folder** is an answer too. Once you choose, the copies that are there now are remembered on this computer and never asked about again; only a copy that appears later asks once more. Two spellings of one folder (for example `~/projects/app` and `~/Projects/app` on a Mac) are one folder, never a second copy. On Home and on the project's page the row names both folders; the list in Setup does not. It counts in Setup's **N left** until it is answered, and goes by itself when one of the two is gone (a disk that is only not connected does not count as gone).
 
 The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put off with **Not now**, here or on Home, stays as one small line ([how](#put-away)).
 

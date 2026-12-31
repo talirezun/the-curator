@@ -80,7 +80,8 @@ import {
   MIN_WIDTH, MIN_HEIGHT,
   sanitizeWindowState, serializeWindowState, readWindowState, writeWindowState,
 } from './lib/window-state.js';
-import { dotOf, glanceRows, workExpiresAt } from './lib/tray-glance.js';
+import { callLitUntil, dotOf, glanceRows } from './lib/tray-glance.js';
+import { createCallTail } from './lib/call-tail.js';
 import { createGlanceReader, createMenuOpener, createWorkExpiry, tickBroughtNews } from './lib/tray-reader.js';
 import { placeScript } from './lib/tray-place.js';
 import { widgetMenuTemplate } from './lib/tray-menu.js';
@@ -161,21 +162,27 @@ let logsDir = null;
 // ── Menubar widget state (see §2c) ───────────────────────────────────────────
 /** The `Tray`, or null in `window` mode. */
 let tray = null;
-/** Which glyph the tray is showing, so an unchanged one is never set again. */
+/** Which glyph and tooltip the tray is showing, so unchanged ones are never set again. */
 let trayGlyph = null;
+let trayTip = null;
 /** The mode currently APPLIED, so a config re-read that changes nothing does
  *  nothing. See planModeTransition() for why idempotence matters here. */
 let appliedMode = 'window';
 /** Watches `.curator-config.json`'s directory so a Settings flip takes effect
  *  without a restart. Runs in every mode — it is what NOTICES the mode. */
 let configWatcher = null;
+/** The MCP usage log path when it sits in the watched settings folder, else null. */
+let watchedUsageLogFile = null;
 /** The widget's one source, resolved once in boot(): glance() and the app's words.
  *  Null (a damaged install): a click on the icon only opens the window. */
 let widgetSource = null;
-/** The reader, the native menu's opener, and the "at work" expiry timeout (lib/tray-reader.js); null while the widget is off. */
+/** The reader, the native menu's opener, the "at work" expiry timeout (lib/tray-reader.js),
+ *  and the usage-log tail (lib/call-tail.js); null while the widget is off. */
 let glanceReader = null;
 let openTrayMenu = null;
 let workExpiry = null;
+let callTail = null;
+let lastCallAt = null;
 /** The native menu last shown: kept, so it is not collected while it is open. */
 let trayMenu = null;
 
@@ -1065,15 +1072,18 @@ function paintTrayIcon() {
   if (!tray || tray.isDestroyed()) return;
   const reading = glanceReader && glanceReader.last();
   const clock = Date.now();
-  const { state, tip } = dotOf(reading, widgetSource && widgetSource.words, clock);
+  const { state, tip } = dotOf(reading, widgetSource && widgetSource.words, clock, lastCallAt);
   const darkTaskbar = taskbarIsDark();
   const key = trayIconKey(process.platform, state, darkTaskbar);
   if (key !== trayGlyph) {
     trayGlyph = key;
     tray.setImage(trayImage(state, darkTaskbar));
   }
-  tray.setToolTip(tip);
-  if (workExpiry) workExpiry.arm(state === 'work' || state === 'both' ? workExpiresAt(reading, clock) : null);
+  if (tip !== trayTip) {
+    trayTip = tip;
+    tray.setToolTip(tip);
+  }
+  if (workExpiry) workExpiry.arm(callLitUntil(lastCallAt, clock));
 }
 
 /** After every reading: the dot, and an open popover in place. */
@@ -1217,13 +1227,14 @@ async function openPlace(target) {
   }
 }
 
-/** Create the tray icon. It reads nothing until it is opened or the app says something happened. */
+/** Create the tray icon. The middle dot tails the usage log; full readings happen when opened or on news. */
 function startTray() {
   if (tray) return;
   const darkTaskbarAtStart = taskbarIsDark();
   trayGlyph = trayIconKey(process.platform, 'idle', darkTaskbarAtStart);
+  trayTip = 'The Curator';
   tray = new Tray(trayImage('idle', darkTaskbarAtStart));
-  tray.setToolTip('The Curator');
+  tray.setToolTip(trayTip);
 
   if (!widgetSource) {
     for (const event of ['click', 'right-click']) tray.on(event, () => revealWindow());
@@ -1232,6 +1243,10 @@ function startTray() {
   glanceReader = createGlanceReader({ read: () => widgetSource.glance(), onReading: onGlance });
   openTrayMenu = createMenuOpener({ reader: glanceReader, show: showNativeMenu });
   workExpiry = createWorkExpiry({ onExpire: paintTrayIcon });
+  if (watchedUsageLogFile) {
+    callTail = createCallTail({ file: watchedUsageLogFile, onCall: (at) => { lastCallAt = at; paintTrayIcon(); } });
+    callTail.check();
+  }
   widgetSource.onWidgetSignal(onWidgetEvent);
 
   // Windows: the icon is drawn in the taskbar's ink, so a theme switch draws it
@@ -1291,6 +1306,8 @@ function stopTray() {
   nativeTheme.removeListener('updated', paintTrayIcon);
   powerMonitor.removeListener('resume', paintTrayIcon);
   if (widgetSource) widgetSource.onWidgetSignal(null);
+  if (callTail) { callTail.stop(); callTail = null; }
+  lastCallAt = null;
   if (workExpiry) { workExpiry.stop(); workExpiry = null; }
   if (glanceReader) { glanceReader.stop(); glanceReader = null; }
   openTrayMenu = null;
@@ -1298,6 +1315,7 @@ function stopTray() {
   if (tray && !tray.isDestroyed()) tray.destroy();
   tray = null;
   trayGlyph = null;
+  trayTip = null;
 }
 
 /**
@@ -1329,9 +1347,10 @@ function applyBackgroundMode(next) {
  * computer without opening a second watch.
  *
  * Runs in EVERY mode, including `window`, because it is what notices the mode
- * being turned ON. While the widget is off `glanceReader` is null, so a usage
- * log change does nothing. It is one non-recursive watch on one directory with
- * exact basename filters, which is the cheapest thing in this file.
+ * being turned ON. While the widget is off `callTail` and `glanceReader` are
+ * null, so a usage log change does nothing. It is one non-recursive watch on
+ * one directory with exact basename filters, which is the cheapest thing in
+ * this file.
  *
  * The DIRECTORY and not the file: config is written with `writeFileAtomic`, a
  * temp file plus a rename, and a watch on an inode that gets renamed over stops
@@ -1341,12 +1360,16 @@ function startConfigWatch(configFile, usageLogFile) {
   if (configWatcher || !configFile) return;
   const dir = path.dirname(configFile);
   const sameDir = typeof usageLogFile === 'string' && usageLogFile && path.dirname(usageLogFile) === dir;
+  watchedUsageLogFile = sameDir ? usageLogFile : null;
   configWatcher = createConfigWatcher({
     dir,
     basename: path.basename(configFile),
     ...(sameDir ? {
       usageBasename: path.basename(usageLogFile),
-      onUsageChange: () => { if (glanceReader) glanceReader.news(); },
+      onUsageChange: () => {
+        if (callTail) callTail.check();
+        if (glanceReader) glanceReader.news();
+      },
     } : {}),
     watch: fsWatch,
     onChange: async () => { applyBackgroundMode(await readBackgroundMode()); },

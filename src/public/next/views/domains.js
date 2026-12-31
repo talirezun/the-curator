@@ -26,7 +26,7 @@
 // quick-maintenance action.
 
 import {
-  registerView, setSidebar, setMain as shellSetMain, eyebrow, emptyCard, icon, escapeHtml, navigate, isCurrentMount,
+  registerView, setSidebar, patchSidebar, setMain as shellSetMain, eyebrow, emptyCard, icon, escapeHtml, navigate, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure, isCurrentReader, openReader,
   beginDomainWrite, consumeDomainRequest, requestSettingsSection,
   onKeptDataDrop,
@@ -3771,6 +3771,7 @@ function renderSidebar(token) {
     // colour that moved with it is the defect v3.76.0 removed.
     return renderSidebarRow({
       alias: 'dm',
+      id: 'dm-row-' + d.slug,   // its name for the patch below: the same row stays the same button
       name: d.displayName || d.slug,
       dotClass: identitySlotClass(d.identitySlot),
       figure: pagesText,
@@ -3826,7 +3827,11 @@ function renderSidebar(token) {
     });
   }).join('');
 
-  setSidebar(
+  // A list that already stands is patched, never replaced (v4.26.2): the page paints it 5 to 9 times while it opens, and
+  // a button replaced between a person's press and its release loses the press.
+  const listStands = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+    && document.querySelector('#sidebar [data-domain-slug]');
+  (listStands && typeof patchSidebar === 'function' ? patchSidebar : setSidebar)(
     newBtn + renderSidebarGroup({ eyebrow: 'KNOWLEDGE', alias: 'dm', rowsHtml: rows })
       + yourBrainSidebarFootHtml(sidebarFootCtx()),
     token
@@ -3835,6 +3840,8 @@ function renderSidebar(token) {
   bindSidebarButtons();
   bindSidebarFoot();
   document.querySelectorAll('.dm-row[data-domain-slug]').forEach((btn) => {
+    if (btn.__dmBound) return;
+    btn.__dmBound = true;
     btn.addEventListener('click', () => selectDomain(btn.dataset.domainSlug));
   });
 }
