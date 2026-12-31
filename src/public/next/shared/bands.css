@@ -132,6 +132,7 @@
   overflow: hidden;
 }
 .kit-home-needs[data-state="error"] .kit-home-needs-list { border-color: var(--status-err-border); background: var(--status-err-tint); }
+.kit-home-needs[data-state="off"] .kit-home-needs-list { border-color: var(--border); background: var(--surface); }
 .kit-home-need {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto auto;
@@ -142,11 +143,14 @@
 }
 .kit-home-need + .kit-home-need { border-top: 1px solid var(--status-attn-border); }
 .kit-home-needs[data-state="error"] .kit-home-need + .kit-home-need { border-color: var(--status-err-border); }
+.kit-home-needs[data-state="off"] .kit-home-need + .kit-home-need { border-color: var(--border-subtle); }
+.kit-home-need[data-state="off"] { background: var(--surface); }
 /* an agent's question, in its own words: larger, its task over it */
 .kit-home-need.is-ask { padding-block: var(--space-6); }
 .kit-home-need.is-ask .kit-home-need-reason { font-size: var(--text-lg); overflow-wrap: anywhere; }
 .kit-home-need-over { display: block; font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
 .kit-home-need-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-control); background: var(--status-attn-tint); color: var(--st-need); }
+.kit-home-need[data-state="off"] .kit-home-need-ic { background: var(--surface-active); color: var(--st-off); }
 .kit-home-need-reason { display: block; font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); }
 .kit-home-need-detail { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
 .kit-home-need-ok { display: inline-flex; vertical-align: -2px; margin-right: var(--space-2); color: var(--st-done); }   /* v4.20.0: an approval is said with its mark */
@@ -223,8 +227,4 @@
   .kit-home-need { grid-template-columns: 28px minmax(0, 1fr) 28px; }
   .kit-home-need-fix { grid-column: 2; grid-row: 2; }
   .kit-home-need-open { grid-column: 3; grid-row: 1; }
-  /* v4.26.0: a quiet "Not now" that wraps under its fix starts where the fix starts (its own padding and edge taken back);
-     the gap grows by as much, so side by side nothing moves. Home's own rows: the same rule in views/home/home.css. */
-  .kit-home-need > .kit-home-need-fix { column-gap: calc(var(--space-3) + var(--space-4) + 1px); }
-  .kit-home-need-fix > [data-put-away] { margin-left: calc(-1 * (var(--space-4) + 1px)); }
 }

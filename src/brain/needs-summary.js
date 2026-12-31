@@ -22,10 +22,12 @@ import { existsSync } from 'node:fs';
 import { cloudSavesDir } from './paths.js';
 import { getDomainsDir } from './config.js';
 import { askedOf } from './task-asker.js';
+import { folderGone } from './copy-folders.js';
 import { noteFolderChange } from './git-limit.js';
 import { isStaleIncoming } from '../public/next/shared/project-mark.js';
 import { TEAM_SEAT, TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, possessive, projectRow } from '../public/next/shared/words.js';
 import { fmtAge } from '../public/next/shared/format.js';
+import { checkStateOf } from '../public/next/shared/needs-snooze-rule.js';
 import { matchTeamPath } from './team-view.js';
 import { fromWire, heldOf } from './orchestration-view.js';
 
@@ -73,8 +75,19 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
   // v4.17.0 gate (bug 5): a "newer handoffs" row read before the last backup
   // is stale (that backup brought them in) — never served, by the ONE rule
   // (shared/project-mark.js isStaleIncoming) Home and projectMark apply.
-  const fresh = (e) => (syncedAt === null || !Array.isArray(e.needs) ? e
-    : { ...e, needs: e.needs.filter((n) => !isStaleIncoming(n, e.checkedAt, syncedAt)) });
+  // v4.26.1: a duplicate-folder row whose folder is gone on disk is dropped on every read.
+  const keepNeed = (n, checkedAt) => {
+    if (syncedAt !== null && isStaleIncoming(n, checkedAt, syncedAt)) return false;
+    if (n && typeof n.needId === 'string' && n.needId.startsWith('copy:')) {
+      const rp = n.folders && n.folders.repo && n.folders.repo.path;
+      const cp = n.folders && n.folders.copy && n.folders.copy.path;
+      if (typeof rp !== 'string' || !rp || typeof cp !== 'string' || !cp) return false;
+      if (folderGone(rp) || folderGone(cp)) return false;
+    }
+    return true;
+  };
+  const fresh = (e) => (!Array.isArray(e.needs) ? e
+    : { ...e, needs: e.needs.filter((n) => keepNeed(n, e.checkedAt)) });
 
   async function run() {
     lastRunAt = now();
@@ -160,7 +173,7 @@ export function createNeedsSummary({ listProjects, compute, inUseOf = null, know
     forgotten.delete(key);   // the name is a project again (renamed back, made anew)
     entry.savedAt = kept.has(key) ? kept.get(key).savedAt || null : null;
     kept.set(key, entry);
-    return entry;
+    return fresh(entry);
   }
 
   /** Start a run when due; never awaited by a request. */
@@ -342,12 +355,9 @@ const oneLine = (v) => String(typeof v === 'string' ? v : '').replace(/[\u0000-\
 
 /** Whether a merge task was checked by a named reviewer other than its builder. */
 function checkOfTask(t) {
-  const hasReviewer = typeof t.review === 'string' && t.review.trim() !== '' && t.review !== t.by;
-  const rev = hasReviewer && t.reviewed && typeof t.reviewed === 'object' ? t.reviewed : null;
-  let state = 'none';
-  if (rev && rev.result === 'approved') state = rev.outdated ? 'changed' : 'passed';
-  else if (rev && rev.result === 'changes-requested') state = rev.outdated ? 'changed' : 'asks';
-  const agent = state !== 'none' && typeof rev.agent === 'string' && rev.agent ? rev.agent : null;
+  const state = checkStateOf(t);
+  const rev = t && t.reviewed && typeof t.reviewed === 'object' ? t.reviewed : null;
+  const agent = state !== 'none' && rev && typeof rev.agent === 'string' && rev.agent ? rev.agent : null;
   return agent ? { state, agent } : { state };
 }
 
@@ -383,6 +393,8 @@ export function taskNeedsRows(projects) {
             ...(t.github && t.github.clash === true ? { clash: true, ...(t.github.base ? { base: t.github.base } : {}) } : {}),
             ...(t.github && t.github.state === 'closed' ? { closed: true } : {}),
             ...(t.pr ? { pr: true } : {}),
+            ...(t.opened && typeof t.opened.at === 'string' ? { opened: { at: t.opened.at } } : {}),
+            ...(t.openedNews === true ? { news: true } : {}),
           };
         }
         const a = askedOf({ ...t, state: 'blocked' }, p.reports, p.orch && p.orch.orchestrator);

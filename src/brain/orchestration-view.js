@@ -245,6 +245,8 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     ...askedWords(t),
     // v4.20.0 (F58): what GitHub said about its pull request: { state, seenAt, mergedAt?, closedAt? }.
     ...(t.github ? { github: t.github } : {}),
+    ...(t.opened ? { opened: t.opened } : {}),
+    ...(t.openedNews === true ? { openedNews: true } : {}),
     // Pro: reports from agents that are not the assignee never move a task (§2.4 rule 4).
     otherReports: t.otherReports.map((r) => ({ agent: r.agent, by: nameOf(r.agent), state: r.state, at: iso(r.at) })),
     handoff: handoffOf(t),
@@ -337,10 +339,11 @@ function teamPlanText(view) {
  * A project with fewer than two saved pairs is never eligible and is not
  * read further (its row's `savedCopies` says so), so the overview stays cheap.
  * Except one that two computers started with two lists (v4.26.0): it may have no save yet, and it waits for a person.
+ * `listed`: listAllProjects()' rows of this very request, when the caller has them.
  */
-export async function orchestrationOverview({ withBoards = true, onlyOn = false } = {}) {
-  let projects = [];
-  try { const r = await ws.listAllProjects(); projects = (r && r.projects) || []; } catch { projects = []; }
+export async function orchestrationOverview({ withBoards = true, onlyOn = false, listed = null } = {}) {
+  let projects = Array.isArray(listed) ? listed : [];
+  if (!Array.isArray(listed)) try { const r = await ws.listAllProjects(); projects = (r && r.projects) || []; } catch { projects = []; }
   const out = [];
   const pulls = withBoards ? readPulls() : null;   // what GitHub said, as kept: never a request
   for (const p of projects.slice(0, 200)) {
@@ -515,11 +518,11 @@ export async function teamsOf(projects) {
  */
 export const NO_TOKEN = 'team-no-connection';
 const isApart = (domain, project) => readTeamApart().includes(`${domain}/${project}`);
-/** The Team projects on this computer without a GitHub token: Map "domain/project" → 'missing' | 'apart' (the person said: not on this computer). Local; never throws. */
-export async function teamSeats() {
+/** The Team projects on this computer without a GitHub token: Map "domain/project" → 'missing' | 'apart' (the person said: not on this computer). Local; never throws. `listed`: as in orchestrationOverview. */
+export async function teamSeats(listed = null) {
   const out = new Map();
   try {
-    for (const p of await ws.listTeamProjects()) if (p.state === 'active' && p.repo && !getGithubConnectionForRepo(p.repo)) out.set(`${p.domain}/${p.project}`, isApart(p.domain, p.project) ? 'apart' : 'missing');
+    for (const p of await ws.listTeamProjects(listed)) if (p.state === 'active' && p.repo && !getGithubConnectionForRepo(p.repo)) out.set(`${p.domain}/${p.project}`, isApart(p.domain, p.project) ? 'apart' : 'missing');
   } catch { /* said nowhere rather than wrongly */ }
   return out;
 }

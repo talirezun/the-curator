@@ -470,7 +470,10 @@ export function renderSidebarRow(o) {
   // all, and it SKIPS the occurrence rather than failing it, so the check
   // silently stops covering this button.
   const aside = trusted(opts.asideHtml);
-  const id = typeof opts.id === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.id) ? opts.id : '';
+  // A repaint keeps a row by its id, so a folder named by hand ("My Notes", "v2.docs") must not lose it (v4.26.1): a
+  // character an id cannot carry is written as its code. Two names never become one id, and no quote gets through.
+  const id = typeof opts.id === 'string' && /^[A-Za-z]/.test(opts.id)
+    ? opts.id.replace(/[^A-Za-z0-9_-]/g, (c) => '_x' + c.charCodeAt(0).toString(16) + '_') : '';
   const rowBtn = '<button type="button" class="cur-sb-row' +
       (a && a.row ? ' ' + a.row : '') +
       (opts.active === true ? ' active' : '') + (stateClass ? ' ' + stateClass : '') + '"' +

@@ -7,7 +7,7 @@
  * one press. It decides no facts: titles, details and places are the reading's;
  * here they are only cut to 3 and 5 rows, with how many more.
  *
- * PURE. No Electron, no I/O, no clock of its own. The words are handed in
+ * PURE. No Electron, no I/O; main.js hands the icon its clock. The words are handed in
  * (src/public/next/shared/words.js, loaded by main.js), because this folder sits
  * at a different depth in the repository and in the packaged app.
  *
@@ -48,16 +48,56 @@ export function shorten(text, max) {
 /** Windows cuts a tooltip here; the Mac would show more. */
 export const MAX_TIP_CHARS = 127;
 
+/** How long a local agent's last call counts as "at work" (matches NOW_MS in src/brain/glance.js). */
+export const AT_WORK_MS = 10 * 60 * 1000;
+
+/** Local agents currently at work at `now` (here === true, now === true, and within AT_WORK_MS). */
+function atWorkEntries(reading, now) {
+  if (!reading || reading.ok !== true) return [];
+  const clock = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
+  return list(reading.working).filter((x) => {
+    if (x.here !== true || x.now !== true) return false;
+    const t = Date.parse(x.at || '');
+    return Number.isFinite(t) && (clock - t) <= AT_WORK_MS;
+  });
+}
+
 /**
- * The icon: the ring alone, or with its dot, and the tooltip that says what lights it. The rule is the
- * reading's (`waits`, src/public/next/shared/waits-for-you.js); the menu lists every need, quiet ones too.
+ * Timestamp (ms epoch) when the newest "at work" entry gets older than AT_WORK_MS,
+ * or null when no local agent is currently at work. Pure.
  */
-export function dotOf(reading, words) {
-  const waits = list(reading && reading.needs).filter((x) => x.waits === true);
-  if (!waits.length) return { state: 'idle', tip: 'The Curator' };
-  const tip = words.WIDGET_STATES.tipWaits, first = waits[0], more = waits.length - 1;
+export function workExpiresAt(reading, now = Date.now()) {
+  const active = atWorkEntries(reading, now);
+  if (!active.length) return null;
+  let newest = -Infinity;
+  for (const x of active) {
+    const t = Date.parse(x.at || '');
+    if (t > newest) newest = t;
+  }
+  return Number.isFinite(newest) ? newest + AT_WORK_MS : null;
+}
+
+/**
+ * The icon: four states (idle, work, needs, both) and the tooltip that explains it.
+ *   middle dot = an agent on this computer is at work (here && now && clock - at <= AT_WORK_MS)
+ *   corner dot = something waits for you (`waits === true`, src/public/next/shared/waits-for-you.js)
+ * Pure: pass the clock as `now`.
+ */
+export function dotOf(reading, words, now = Date.now()) {
+  if (!reading || reading.ok !== true) return { state: 'idle', tip: 'The Curator' };
+  const S = words && words.WIDGET_STATES;
+  const waits = list(reading.needs).filter((x) => x.waits === true);
+  const working = atWorkEntries(reading, now).length > 0;
+  const needs = waits.length > 0;
+  if (!working && !needs) return { state: 'idle', tip: S ? S.tipIdle : 'The Curator · quiet' };
+  if (working && !needs) return { state: 'work', tip: S ? S.tipWork : 'The Curator · an agent is at work' };
+  const tip = working ? S.tipBoth : S.tipWaits;
+  const first = waits[0], more = waits.length - 1;
   const what = [first.title, first.detail].filter(Boolean).join(': ');
-  return { state: 'needs', tip: tip(oneLine(what, MAX_TIP_CHARS - tip('', more).length), more) };
+  return {
+    state: working ? 'both' : 'needs',
+    tip: tip(oneLine(what, MAX_TIP_CHARS - tip('', more).length), more),
+  };
 }
 
 const list = (x) => (Array.isArray(x) ? x.filter((r) => r && typeof r === 'object') : []);
@@ -97,7 +137,7 @@ export function glanceRows(reading, o) {
   const sure = !!(reading.setup && reading.setup.known === true) && missing.length === 0;
   if (needs.length) {
     header(W.needsHead);
-    for (const x of needs.slice(0, MAX_NEEDS)) row('need', 'need', x.title, x.detail, x.target);
+    for (const x of needs.slice(0, MAX_NEEDS)) row('need', x.calm ? 'wait' : 'need', x.title, x.detail, x.target);
     const more = needs.length - MAX_NEEDS;
     if (more > 0) row('more-needs', null, W.moreInHome(more), null, HOME);
     if (!sure) row('see-needs', null, S.openForAll, null, HOME);

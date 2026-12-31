@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
  * test-tray-shell.js — OFFLINE. The widget's shell, rebuilt for v4.19.0 (CONTRACT-v4190 §13):
- *   §1 the icon's pixels: a ring, and a dot only in its centre
+ *   §1 the icon's pixels: four states (idle, work, needs, both) at 1x and 2x
  *   §2 backgroundMode: off by default, and every change between modes
- *   §3 the settings watch, the only file watch left
- *   §4 when the widget reads: on a press, with a wait, and on news from a tick
+ *   §3 the settings watch, and the usage log on the same watch
+ *   §4 when the widget reads: on a press, with a wait, on news from a tick, and work expiry
  *   §5 the signal (src/brain/widget-signal.js)
  *   §6 main.js, by source scan (Electron cannot run here: weak, and said so)
  */
@@ -25,7 +25,9 @@ const icon = await import('../desktop/lib/tray-icon.js');
 const mode = await import('../desktop/lib/background-mode.js');
 const W = await import('../desktop/lib/state-watch.js');
 const R = await import('../desktop/lib/tray-reader.js');
+const G = await import('../desktop/lib/tray-glance.js');
 const S = await import('../src/brain/widget-signal.js');
+const words = await import('../src/public/next/shared/words.js');
 
 section('§1 the icon: decoded back out of its own PNG bytes');
 //
@@ -61,42 +63,69 @@ section('§1 the icon: decoded back out of its own PNG bytes');
     return { width, height, depth, colorType, grey, alpha };
   }
 
-  const idle = icon.trayIconPngs('idle');
-  const live = icon.trayIconPngs('needs');
-  const d1 = decodeGrayAlpha(idle.scale1);
-  const d2 = decodeGrayAlpha(idle.scale2);
-  const l1 = decodeGrayAlpha(live.scale1);
+  const states = ['idle', 'work', 'needs', 'both'];
+  const pngs = Object.fromEntries(states.map((s) => [s, icon.trayIconPngs(s)]));
+  const d1 = Object.fromEntries(states.map((s) => [s, decodeGrayAlpha(pngs[s].scale1)]));
+  const d2 = Object.fromEntries(states.map((s) => [s, decodeGrayAlpha(pngs[s].scale2)]));
 
-  eq([d1.width, d1.height], [18, 18], '1x is 18x18 points — the conventional menu bar extra size');
-  eq([d2.width, d2.height], [36, 36], 'a 2x representation exists and is exactly double');
-  eq([d1.depth, d1.colorType], [8, 4], 'colour type 4 = greyscale + alpha, 8 bits each');
-  ok(d1.grey.every((row) => row.every((v) => v === 0)),
-    'EVERY grey value is 0 — a template image carries all its information in alpha, and macOS tints it for the current menu bar');
-
-  // The mark is actually a ring: transparent at the very centre when idle.
-  eq(d1.alpha[9][9], 0, 'the idle glyph is HOLLOW at its centre');
-  ok(l1.alpha[9][9] > 200, 'the dotted glyph is FILLED at its centre');
-  ok(d1.alpha[9][2] > 200, 'and both have ink on the ring itself');
-  eq(d1.alpha[0][0], 0, 'the corners are transparent — the mark is a circle, not a square');
-
-  // The two states must differ ONLY in the middle: a dotted glyph that also
-  // changed the ring would read as a different icon rather than a state.
-  let ringDiff = 0, centreDiff = 0;
-  for (let y = 0; y < 18; y++) {
-    for (let x = 0; x < 18; x++) {
-      if (d1.alpha[y][x] === l1.alpha[y][x]) continue;
-      const dx = x + 0.5 - 9, dy = y + 0.5 - 9;
-      if (Math.hypot(dx, dy) < 5) centreDiff++; else ringDiff++;
-    }
+  for (const s of states) {
+    eq(pngs[s].state, s, `${s}: trayIconPngs returns state "${s}"`);
+    eq([d1[s].width, d1[s].height], [18, 18], `${s}: 1x is 18x18 points`);
+    eq([d2[s].width, d2[s].height], [36, 36], `${s}: 2x is 36x36 pixels`);
+    eq([d1[s].depth, d1[s].colorType], [8, 4], `${s}: colour type 4 = greyscale + alpha, 8 bits each`);
+    ok(d1[s].grey.every((row) => row.every((v) => v === 0)),
+      `${s}: EVERY grey value is 0 — template image carries all information in alpha`);
+    eq(d1[s].alpha[0][0], 0, `${s}: top-left corner is transparent`);
+    ok(d1[s].alpha[9][3] > 200 && d2[s].alpha[18][6] > 200, `${s}: has ink on the ring itself (1x and 2x)`);
   }
-  ok(centreDiff > 20, `the two states differ in the centre (${centreDiff} pixels)`);
-  eq(ringDiff, 0, 'and NOWHERE else — the dot is a state of one icon, not a second icon');
+  eq(icon.trayIconPngs('weird').state, 'idle', 'unknown state normalises to idle');
+  eq(icon.trayIconPngs(null).scale1.equals(pngs.idle.scale1), true, 'null state produces idle bytes');
+  eq(new Set(states.map((s) => pngs[s].scale1.toString('base64'))).size, 4, 'all four 1x glyphs are distinct');
+  eq(new Set(states.map((s) => pngs[s].scale2.toString('base64'))).size, 4, 'all four 2x glyphs are distinct');
 
-  // Both scale representations must be the same drawing.
-  eq(decodeGrayAlpha(live.scale2).alpha[18][18] > 200, true, 'the 2x dotted glyph is filled at its own centre too');
+  // Middle dot: filled ONLY in work and both (1x centre [9][9], 2x centre [18][18]).
+  eq([d1.idle.alpha[9][9], d1.needs.alpha[9][9]], [0, 0], '1x: idle and needs are HOLLOW at the centre');
+  ok(d1.work.alpha[9][9] > 200 && d1.both.alpha[9][9] > 200, '1x: work and both are FILLED at the centre');
+  eq([d2.idle.alpha[18][18], d2.needs.alpha[18][18]], [0, 0], '2x: idle and needs are HOLLOW at the centre');
+  ok(d2.work.alpha[18][18] > 200 && d2.both.alpha[18][18] > 200, '2x: work and both are FILLED at the centre');
 
-  ok(idle.scale1.length < 1024 && idle.scale2.length < 2048,
-    `the generated images are tiny (${idle.scale1.length} / ${idle.scale2.length} bytes) — nothing is being shipped or cached`);
+  // Corner dot: centre (0.79n, 0.21n) — 1x [3][14], 2x [7][28] — filled ONLY in needs and both.
+  eq([d1.idle.alpha[3][14], d1.work.alpha[3][14]], [0, 0], '1x: idle and work have no corner dot');
+  ok(d1.needs.alpha[3][14] > 200 && d1.both.alpha[3][14] > 200, '1x: needs and both draw the corner dot');
+  eq([d2.idle.alpha[7][28], d2.work.alpha[7][28]], [0, 0], '2x: idle and work have no corner dot');
+  ok(d2.needs.alpha[7][28] > 200 && d2.both.alpha[7][28] > 200, '2x: needs and both draw the corner dot');
+
+  // Transparent gap ring around the corner dot where the ring would otherwise be:
+  // 1x pixel (10, 3) and 2x pixels (21, 7) & (28, 14) lie on the ring in idle/work and inside the gap in needs/both.
+  ok(d1.idle.alpha[3][10] > 200 && d1.work.alpha[3][10] > 200, '1x: ring is solid at (10, 3) in idle and work');
+  eq([d1.needs.alpha[3][10], d1.both.alpha[3][10]], [0, 0], '1x: gap cuts the ring to alpha 0 at (10, 3) in needs and both');
+  ok(d2.idle.alpha[7][21] > 200 && d2.idle.alpha[14][28] > 200, '2x: ring is solid at (21, 7) and (28, 14) in idle');
+  ok(d2.work.alpha[7][21] > 200 && d2.work.alpha[14][28] > 200, '2x: ring is solid at (21, 7) and (28, 14) in work');
+  eq([d2.needs.alpha[7][21], d2.needs.alpha[14][28], d2.both.alpha[7][21], d2.both.alpha[14][28]], [0, 0, 0, 0],
+    '2x: transparent gap ring cuts the ring to alpha 0 on both sides of the corner dot in needs and both');
+
+  // Middle dot changes ONLY the centre; corner dot+gap changes ONLY the corner cutout region.
+  const diffOutside = (a, b, pred) => {
+    let inside = 0, outside = 0;
+    for (let y = 0; y < 18; y++) for (let x = 0; x < 18; x++) {
+      if (a.alpha[y][x] === b.alpha[y][x]) continue;
+      if (pred(x + 0.5, y + 0.5)) inside++; else outside++;
+    }
+    return { inside, outside };
+  };
+  const inMid = (x, y) => Math.hypot(x - 9, y - 9) <= 18 * 0.15 + 1;
+  const inCorner = (x, y) => Math.hypot(x - 18 * 0.79, y - 18 * 0.21) <= 18 * 0.24 + 1;
+  const iw = diffOutside(d1.idle, d1.work, inMid);
+  ok(iw.inside > 10 && iw.outside === 0, `idle vs work differs only in the middle dot (${iw.inside} px)`);
+  const nb = diffOutside(d1.needs, d1.both, inMid);
+  ok(nb.inside > 10 && nb.outside === 0, `needs vs both differs only in the middle dot (${nb.inside} px)`);
+  const in_ = diffOutside(d1.idle, d1.needs, inCorner);
+  ok(in_.inside > 10 && in_.outside === 0, `idle vs needs differs only in the corner dot + gap (${in_.inside} px)`);
+  const wb = diffOutside(d1.work, d1.both, inCorner);
+  ok(wb.inside > 10 && wb.outside === 0, `work vs both differs only in the corner dot + gap (${wb.inside} px)`);
+
+  ok(pngs.idle.scale1.length < 1024 && pngs.idle.scale2.length < 2048,
+    `the generated images are tiny (${pngs.idle.scale1.length} / ${pngs.idle.scale2.length} bytes) — nothing is being shipped or cached`);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -141,22 +170,33 @@ section('§2 backgroundMode: the fail-safe default and the 3x3 transition matrix
   eq(across.changed, true, 'though the mode itself did change');
 }
 
-section('§3 the settings watch');
+section('§3 the settings watch (and the usage log on the same watch)');
 {
-  const timers = new Map(); let n = 0, listener = null, opts = null, closed = 0, changes = 0;
+  const timers = new Map(); let n = 0, listener = null, opts = null, watchCalls = 0, closed = 0, changes = 0, usageChanges = 0;
   const w = W.createConfigWatcher({
     dir: '/ud', basename: '.curator-config.json', onChange: () => { changes++; },
-    watch: (_d, o, fn) => { opts = o; listener = fn; return { on() {}, close() { closed++; } }; },
+    usageBasename: '.mcp-usage.jsonl', onUsageChange: () => { usageChanges++; },
+    watch: (_d, o, fn) => { watchCalls++; opts = o; listener = fn; return { on() {}, close() { closed++; } }; },
     setTimeout: (fn) => { timers.set(++n, fn); return n; }, clearTimeout: (id) => timers.delete(id),
   });
   const run = () => { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } };
   w.start(); w.start();
-  ok(opts.recursive === false, 'one folder, not its tree');
-  for (const f of ['.curator-config.json', '.curator-config.json', '.tmp-x', 'other.json', null]) listener('rename', f);
-  ok(timers.size === 1, 'several events of one save become one');
-  run(); ok(changes === 1, '…and one look at the setting');
-  listener('rename', '.curator-config.json'); w.stop(); run();
-  ok(changes === 1 && closed === 1, 'stopped: nothing fires later');
+  ok(watchCalls === 1 && opts.recursive === false, 'one fs.watch only, one folder, not its tree');
+  for (const f of ['.curator-config.json', '.curator-config.json', '.tmp-x', 'other.json', '.mcp-usage.jsonl.1', '.tmp-.mcp-usage.jsonl', null]) listener('rename', f);
+  ok(timers.size === 1, 'several config events become one; temp files and rotated usage log call nothing');
+  run(); ok(changes === 1 && usageChanges === 0, '…and only the config handler ran');
+  for (const f of ['.mcp-usage.jsonl', '.mcp-usage.jsonl', '.tmp-usage']) listener('change', f);
+  ok(timers.size === 1, 'several usage log events coalesce into one');
+  run(); ok(changes === 1 && usageChanges === 1, '…and only the usage handler ran');
+  // Separate debounce state: both files changing in the same window fire both handlers.
+  listener('rename', '.curator-config.json');
+  listener('change', '.mcp-usage.jsonl');
+  ok(timers.size === 2, '★ separate debounce state: config and usage do not swallow each other');
+  run(); ok(changes === 2 && usageChanges === 2, 'both handlers fired');
+  listener('rename', '.curator-config.json');
+  listener('change', '.mcp-usage.jsonl');
+  w.stop(); run();
+  ok(changes === 2 && usageChanges === 2 && closed === 1, 'stopped: neither config nor usage fires later');
   let threw = false;
   try { W.createConfigWatcher({ dir: '/no', basename: 'x', onChange() {}, watch: () => { throw new Error('ENOENT'); } }).start(); } catch { threw = true; }
   ok(!threw, 'a folder that cannot be watched never stops the app');
@@ -223,6 +263,30 @@ section('§4b news: at most one reading in 30 seconds, and the last one always h
   reader.news(); await tick(60000); ok(reads === 5, 'and news is nothing while the widget is off');
 }
 
+section('§4b2 a press of the person is read at once');
+{
+  const turn = () => new Promise((res) => setImmediate(res));
+  let t = 0, reads = 0; const timers = []; let hold = null;
+  const reader = R.createGlanceReader({ read: async () => { reads++; if (hold) await hold; return { ok: true, n: reads }; }, now: () => t, setTimer: (fn, ms) => { const x = { at: t + ms, fn }; timers.push(x); return x; }, clearTimer: (x) => { const i = timers.indexOf(x); if (i >= 0) timers.splice(i, 1); } });
+  reader.news(); await turn(); await turn();
+  reader.news();
+  ok(reads === 1 && timers.length === 1, 'control: news a moment later waits');
+  if (!reader.press) ok(false, '★ the reader knows a press');
+  else {
+    reader.press(); await turn(); await turn();
+    ok(reads === 2 && timers.length === 0, '★ a press does not wait, and leaves no timer', [reads, timers.length]);
+    let free; hold = new Promise((r) => { free = r; });
+    reader.refresh(); await turn(); reader.press(); await turn();
+    ok(reads === 3, 'a reading under way is not doubled');
+    hold = null; free(); await turn(); await turn(); await turn();
+    ok(reads === 4 && timers.length === 0, '★ …and one more follows it: that one began before the press', reads);
+    reader.stop(); reader.press(); await turn();
+    ok(reads === 4, 'switched off: nothing');
+  }
+  const needs = read('src/routes/needs.js');
+  ok((needs.match(/widgetSignal\('home', \{ press: true \}\)/g) || []).length >= 2 && /res\.json\(\{ ok: true, rows: await readNeedsRows\(\) \}\);\s*widgetSignal\('home'\);/.test(needs), '★ Not now and its end are presses; Home reading by itself is not');
+}
+
 section('§4c what an earlier reading knew is never hidden');
 {
   const n = (key) => ({ key, title: key });
@@ -240,6 +304,69 @@ section('§4c what an earlier reading knew is never hidden');
   await reader.refresh(); await reader.refresh();
   ok(painted.join() === '3,3' && reader.last().keptFrom === 'T1', '★ through the reader: the icon and the lines get the kept needs');
   ok(R.keepKnown({ ...B, missing: [], setup: { known: false } }, A).needs.some((x) => x.key === 'agents:a/b:0'), 'the projects\' check not known any more: the same');
+}
+
+section('§4d expiry: one unref\'d timeout puts the middle dot out');
+{
+  let t = Date.parse('2026-12-30T12:00:00Z');
+  let unrefCalls = 0, cleared = 0, repaints = 0;
+  const timers = [];
+  const setTimer = (fn, ms) => {
+    const h = { at: t + ms, ms, fn, unref() { unrefCalls++; } };
+    timers.push(h);
+    return h;
+  };
+  const clearTimer = (h) => {
+    const i = timers.indexOf(h);
+    if (i >= 0) { timers.splice(i, 1); cleared++; }
+  };
+  const fireDue = () => {
+    for (const h of [...timers]) if (h.at <= t) { timers.splice(timers.indexOf(h), 1); h.fn(); }
+  };
+  const lastReading = {
+    ok: true, needs: [],
+    working: [{ here: true, now: true, at: new Date(t - 2 * 60000).toISOString() }],
+  };
+  let shownState = null;
+  const expiry = R.createWorkExpiry({
+    now: () => t, setTimer, clearTimer,
+    onExpire: () => {
+      repaints++;
+      const d = G.dotOf(lastReading, words, t);
+      shownState = d.state;
+      expiry.arm(d.state === 'work' || d.state === 'both' ? G.workExpiresAt(lastReading, t) : null);
+    },
+  });
+  ok(expiry.armed() === false && timers.length === 0, 'starts with no timer armed');
+  expiry.arm(G.workExpiresAt(lastReading, t));
+  ok(expiry.armed() === true && timers.length === 1 && unrefCalls === 1, '★ arming creates one unref\'d timer');
+  eq(timers[0].ms, 8 * 60000 + R.WORK_EXPIRY_PAD_MS, 'scheduled for newest entry + 10 min + 1 s');
+  // Re-arming on a newer paint replaces the existing timer — never two armed.
+  expiry.arm(G.workExpiresAt({
+    ok: true, needs: [],
+    working: [
+      { here: true, now: true, at: new Date(t - 5 * 60000).toISOString() },
+      { here: true, now: true, at: new Date(t - 1 * 60000).toISOString() },
+    ],
+  }, t));
+  ok(timers.length === 1 && cleared === 1, '★ re-arming clears the earlier timer (never more than one)');
+  eq(timers[0].ms, 9 * 60000 + R.WORK_EXPIRY_PAD_MS, 'uses the newest active local entry');
+  // Advance to expiry: repaints from last reading (no read, no request), clears middle dot, leaves no timer.
+  t += 9 * 60000 + R.WORK_EXPIRY_PAD_MS;
+  fireDue();
+  ok(repaints === 1 && shownState === 'idle' && timers.length === 0 && expiry.armed() === false,
+    '★ after expiry: repaints once to idle and leaves no timer');
+  // Clearing when not at work removes an armed timer.
+  expiry.arm(t + 60000);
+  ok(timers.length === 1, 're-armed for clear check');
+  expiry.arm(null);
+  ok(timers.length === 0 && expiry.armed() === false, 'arm(null) clears the timer when state is not at work');
+  // stop() clears any armed timer and refuses future arming.
+  expiry.arm(t + 60000);
+  ok(timers.length === 1, 're-armed for stop check');
+  expiry.stop();
+  ok(timers.length === 0 && expiry.armed() === false, '★ stop() clears the timer');
+  ok(expiry.arm(t + 60000) === false && timers.length === 0, 'stopped expiry never arms another timer');
 }
 
 section('§5 the signal');
@@ -261,10 +388,18 @@ section('§6 main.js — SOURCE SCAN, weak by nature');
   const src = read('desktop/main.js').replace(/^[ \t]*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const tray = src.slice(src.indexOf('async function resolveWidgetSource'), src.indexOf('function applyBackgroundMode'));
   ok(tray.length > 3000, 'CONTROL: the widget\'s part was found');
-  ok(!/setInterval|setTimeout|fsWatch|fetch\(|clipboard|showItemInFolder/.test(tray), '★ no timer, no file watch, no request, no clipboard, no files');
+  ok(!/setInterval|setTimeout|fsWatch|fetch\(|clipboard|showItemInFolder/.test(tray), '★ no setInterval, no direct setTimeout, no extra file watch, no request, no clipboard, no files (the one expiry timeout lives in lib/tray-reader.js)');
   ok(/load\('brain', 'glance\.js'\)/.test(tray) && !/tray-summary|working-state/.test(src), 'one source: glance.js');
   ok(/img\.setTemplateImage\(true\)/.test(tray), 'the Mac\'s icon is a template image');
   ok(/onWidgetSignal\(onWidgetEvent\)/.test(tray) && /onWidgetSignal\(null\)/.test(tray), 'it listens while it is on, and stops when it is off');
+  ok(/workExpiry = createWorkExpiry\(\{ onExpire: paintTrayIcon \}\)/.test(tray) && /if \(workExpiry\) workExpiry\.arm\(state === 'work' \|\| state === 'both' \? workExpiresAt\(reading, clock\) : null\);/.test(tray) && /workExpiry\.stop\(\)/.test(tray),
+    'workExpiry is created in startTray, armed in paintTrayIcon, and stopped in stopTray');
+  ok(/powerMonitor\.on\('resume', paintTrayIcon\)/.test(tray.slice(tray.indexOf('function startTray'), tray.indexOf('function stopTray'))) && /powerMonitor\.removeListener\('resume', paintTrayIcon\)/.test(tray.slice(tray.indexOf('function stopTray'))) && /import \{[^}]*\bpowerMonitor\b[^}]*\} from 'electron'/.test(src),
+    '★ after sleep the icon is painted again (the timeout did not run), only while the widget is on');
+  ok(/data && data\.press === true\) \{ glanceReader\.press\(\); return; \}/.test(tray), '★ a press goes to the reader at once');
+  ok(/getMcpUsageLogPath/.test(src) && /path\.dirname\(usageLogFile\) === dir/.test(src) && /if \(glanceReader\) glanceReader\.news\(\)/.test(src),
+    'usage log shares the single config watcher when in the same folder and calls glanceReader.news() only when the widget is on');
+  eq((src.match(/watch:\s*fsWatch/g) || []).length, 1, 'no second fs.watch is opened in main.js');
   for (const f of ['pulse-strip', 'menu-bars', 'menu-dots', 'resume-prompt', 'tray-model', 'tray-remote', 'tray-menu-win']) if (existsSync(path.join(ROOT, 'desktop/lib', f + '.js'))) ok(false, f + ' is gone');
 }
 

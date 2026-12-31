@@ -41,19 +41,19 @@
  * here writes; nothing prints to stdout.
  */
 import { gitFacts as defaultGitFacts, gitRead as defaultGitRead } from '../git-facts.js';
-import { analyseInstructionText, findImportedInstructions } from '../setup-check.js';
+import { analyseInstructionText, claudeSectionElsewhere, CLAUDE_ALSO, findImportedInstructions } from '../setup-check.js';
 import { P, decodeUtf8, defaultIO, hasBom, readExact } from './common.js';
-import { linkTargetIn, planSection } from './section-write.js';
+import { agentsHolds, capFor, linkTargetIn, planSection } from './section-write.js';
 
 /** The files the scan reports, in order; only the first two are ever written. */
 export const SCAN_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
 export const WRITABLE_FILES = Object.freeze(['CLAUDE.md', 'AGENTS.md']);
-/** Files that also count as "a CLAUDE.md" for Claude Code's precedence (read, never written). */
-export const CLAUDE_ALSO = Object.freeze(['.claude/CLAUDE.md', 'CLAUDE.local.md']);
-/** The harnesses that read a project's instruction files (the Claude app's chat reads none). */
-export const PROJECT_READERS = Object.freeze(['claude-code', 'codex', 'antigravity', 'opencode']);
+export { CLAUDE_ALSO };
+/** The harnesses that read a project's instruction files. */
+export const PROJECT_READERS = Object.freeze(['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode']);
 
-const isCustom = (h) => !PROJECT_READERS.includes(h) && h !== 'claude-desktop';
+const isCustom = (h) => !PROJECT_READERS.includes(h);
+const isClaude = (h) => h === 'claude-code' || h === 'claude-desktop';
 
 /**
  * Which of the PRESENT files `harness` reads. `present` = Set of names
@@ -61,51 +61,62 @@ const isCustom = (h) => !PROJECT_READERS.includes(h) && h !== 'claude-desktop';
  */
 export function readsOf(harness, present) {
   const has = (n) => present.has(n);
-  const anyClaude = has('CLAUDE.md') || CLAUDE_ALSO.some(has);
   switch (harness) {
-    case 'claude-code': return anyClaude ? (has('CLAUDE.md') ? ['CLAUDE.md'] : []) : (has('AGENTS.md') ? ['AGENTS.md'] : []);
+    case 'claude-code':
+    case 'claude-desktop': return has('CLAUDE.md') ? ['CLAUDE.md'] : [];
     case 'opencode': return has('AGENTS.md') ? ['AGENTS.md'] : (has('CLAUDE.md') ? ['CLAUDE.md'] : []);
     case 'codex': return has('AGENTS.md') ? ['AGENTS.md'] : [];
     case 'antigravity': return ['AGENTS.md', 'GEMINI.md'].filter(has);
-    case 'claude-desktop': return [];
     default: return has('AGENTS.md') ? ['AGENTS.md'] : [];
   }
 }
 
 /** The file a harness would read if Setup created ONE file for it. */
-export function fileFor(harness) { return harness === 'claude-code' ? 'CLAUDE.md' : 'AGENTS.md'; }
+export function fileFor(harness) { return isClaude(harness) ? 'CLAUDE.md' : 'AGENTS.md'; }
 
 /**
  * THE RULE, over presence only. Pure.
- * → {rule, write: [names], create: [names], warn: code|null}
+ * → {rule, write: [names], create: [names], lead?: {name: target}, warn: code|null}
  */
-export function ruleFor({ present, harnessesHere }) {
-  const here = (harnessesHere || []).filter((h) => h !== 'claude-desktop');
+export function ruleFor({ present, harnessesHere, claudeElsewhere = false }) {
+  let here = (harnessesHere || []).filter((h) => typeof h === 'string' && h);
+  // v4.26.1: Claude Code gets the section from its other file already: no CLAUDE.md is made for it.
+  if (claudeElsewhere && !present.has('CLAUDE.md') && here.some(isClaude)) {
+    here = here.filter((h) => !isClaude(h));
+    if (!here.length) return { rule: 'add-to-existing', write: present.has('AGENTS.md') ? ['AGENTS.md'] : [], create: [], warn: null };
+  }
   const hasC = present.has('CLAUDE.md');
   const hasA = present.has('AGENTS.md');
+  const hasClaude = here.some(isClaude);
   const needsAgents = here.some((h) => h === 'codex' || h === 'antigravity' || isCustom(h));
-  if (hasA && !hasC) return { rule: 'add-to-existing', write: ['AGENTS.md'], create: [], warn: null };
+  if (hasA && !hasC) {
+    if (hasClaude) return { rule: 'add-with-lead', write: ['AGENTS.md'], create: ['CLAUDE.md'], lead: { 'CLAUDE.md': 'AGENTS.md' }, warn: null };
+    return { rule: 'add-to-existing', write: ['AGENTS.md'], create: [], warn: null };
+  }
   if (hasC && !hasA) {
     if (!needsAgents) return { rule: 'add-to-existing', write: ['CLAUDE.md'], create: [], warn: null };
-    return { rule: 'create-agents', write: ['CLAUDE.md'], create: ['AGENTS.md'], warn: here.includes('opencode') ? 'opencode_stops_reading_claude_md' : null };
+    return { rule: 'create-agents', write: ['CLAUDE.md'], create: ['AGENTS.md'], lead: { 'CLAUDE.md': 'AGENTS.md' }, warn: here.includes('opencode') ? 'opencode_stops_reading_claude_md' : null };
   }
-  if (hasA && hasC) return { rule: 'add-to-both', write: ['CLAUDE.md', 'AGENTS.md'], create: [], warn: null };
-  const nonClaude = here.some((h) => h !== 'claude-code');
+  if (hasA && hasC) return { rule: 'add-to-both', write: ['CLAUDE.md', 'AGENTS.md'], create: [], lead: { 'CLAUDE.md': 'AGENTS.md' }, warn: null };
+  const nonClaude = here.some((h) => !isClaude(h));
+  if (nonClaude && hasClaude) return { rule: 'create-with-lead', write: [], create: ['AGENTS.md', 'CLAUDE.md'], lead: { 'CLAUDE.md': 'AGENTS.md' }, warn: null };
   return { rule: 'create', write: [], create: [nonClaude ? 'AGENTS.md' : 'CLAUDE.md'], warn: null };
 }
 
 /**
  * The warnings a CHOICE of files carries (the person may choose other than the
  * rule): creating AGENTS.md beside a CLAUDE.md with OpenCode here; creating
- * CLAUDE.md beside an AGENTS.md (Claude Code then stops reading AGENTS.md).
+ * a CLAUDE.md beside an AGENTS.md it cannot lead to (`holds` false, section-write.js
+ * agentsHolds). When CLAUDE.md leads to AGENTS.md (`@AGENTS.md`), Claude Code
+ * still reads AGENTS.md so no warning is raised.
  * Pure. → [code]
  */
-export function conflictsOf({ present, harnessesHere }, files) {
+export function conflictsOf({ present, harnessesHere }, files, { holds = true } = {}) {
   const out = [];
   const here = harnessesHere || [];
   const chose = new Set(files || []);
   if (chose.has('AGENTS.md') && !present.has('AGENTS.md') && present.has('CLAUDE.md') && here.includes('opencode')) out.push('opencode_stops_reading_claude_md');
-  if (chose.has('CLAUDE.md') && !present.has('CLAUDE.md') && !CLAUDE_ALSO.some((n) => present.has(n)) && present.has('AGENTS.md')) out.push('claude_code_stops_reading_agents_md');
+  if (!holds && chose.has('CLAUDE.md') && !present.has('CLAUDE.md') && !CLAUDE_ALSO.some((n) => present.has(n)) && present.has('AGENTS.md')) out.push('claude_code_stops_reading_agents_md');
   return out;
 }
 
@@ -126,8 +137,16 @@ export const WARN_WORDS = Object.freeze({
 
 const RULE_WHY = Object.freeze({
   'add-to-existing': (f) => ({ simple: `Add The Curator's section to your existing ${f}.`, pro: `Existing ${f}: append the section (prefer an existing file over a second one).` }),
-  'create-agents': () => ({ simple: 'Codex and Antigravity read AGENTS.md, not CLAUDE.md, so AGENTS.md is created and The Curator\'s section goes into both files.', pro: 'CLAUDE.md only, with a harness here that reads only AGENTS.md: create AGENTS.md; section in both.' }),
-  'add-to-both': () => ({ simple: 'Add The Curator\'s section to both CLAUDE.md and AGENTS.md.', pro: 'Both files exist: the section in each.' }),
+  'add-with-lead': (_f, { write = [] } = {}) => (write.includes('AGENTS.md')
+    ? { simple: 'Add The Curator\'s section to AGENTS.md, and create CLAUDE.md with one line that points to AGENTS.md.', pro: 'Existing AGENTS.md: append the section; create CLAUDE.md with @AGENTS.md.' }
+    : { simple: 'Create CLAUDE.md with one line that points to AGENTS.md.', pro: 'AGENTS.md already holds the section; create CLAUDE.md with @AGENTS.md.' }),
+  'create-with-lead': () => ({ simple: 'This project has no instruction file yet. The Curator creates AGENTS.md with its section and CLAUDE.md with one line that points to AGENTS.md.', pro: 'No CLAUDE.md / AGENTS.md: create AGENTS.md with the section and CLAUDE.md with @AGENTS.md.' }),
+  'create-agents': (_f, { lead = null } = {}) => (lead && lead['CLAUDE.md']
+    ? { simple: 'Codex and Antigravity read AGENTS.md, not CLAUDE.md. The Curator creates AGENTS.md with its section and adds one line to CLAUDE.md that points to AGENTS.md.', pro: 'CLAUDE.md only, with a harness here that reads only AGENTS.md: create AGENTS.md with the section; append @AGENTS.md to CLAUDE.md.' }
+    : { simple: 'Codex and Antigravity read AGENTS.md, not CLAUDE.md, so AGENTS.md is created and The Curator\'s section goes into both files.', pro: 'CLAUDE.md only, with a harness here that reads only AGENTS.md: create AGENTS.md; section in both.' }),
+  'add-to-both': (_f, { lead = null } = {}) => (lead && lead['CLAUDE.md']
+    ? { simple: 'Add The Curator\'s section to AGENTS.md, and add one line to CLAUDE.md that points to AGENTS.md.', pro: 'Both files exist: section in AGENTS.md; append @AGENTS.md to CLAUDE.md.' }
+    : { simple: 'Add The Curator\'s section to both CLAUDE.md and AGENTS.md.', pro: 'Both files exist: the section in each.' }),
   create: (f) => ({ simple: `This project has no instruction file yet. The Curator creates ${f} with its section.`, pro: `No CLAUDE.md / AGENTS.md: create ${f}.` }),
 });
 
@@ -229,7 +248,7 @@ export async function scanInstructions(input) {
   const PP = P(platform, repo);
   const facts = input.gitFacts || defaultGitFacts;
   const read = input.gitRead || defaultGitRead;
-  const here = [...new Set((input.harnessesHere || []).filter((h) => typeof h === 'string' && h && h !== 'claude-desktop'))];
+  const here = [...new Set((input.harnessesHere || []).filter((h) => typeof h === 'string' && h))];
   const g = await facts(repo, [...SCAN_FILES]).catch(() => ({ ok: false }));
   const files = [];
   const present = new Set();
@@ -262,22 +281,39 @@ export async function scanInstructions(input) {
   for (const f of files) f.readBy = readers.filter((h) => readsOf(h, present).includes(f.name));
 
   // The recommendation: the rule over presence, then only what the writer can do.
-  const rule = ruleFor({ present, harnessesHere: here });
+  const opts = { domain: input.domain, project: input.project, domainNeeded: input.domainNeeded === true };
+  const rule = ruleFor({ present, harnessesHere: here, claudeElsewhere: !!claudeSectionElsewhere(repo, opts) });
   const byName = Object.fromEntries(files.map((f) => [f.name, f]));
   const onRemote = files.filter((f) => !f.present && f.git && f.git.upstream).map((f) => f.name);
-  const write = rule.write.filter((n) => byName[n] && byName[n].writable && (byName[n].block === 'none' || byName[n].block === 'older'));
+  // v4.26.1: a file an agent here reads that only the person can put right is planned too, so the preview says why.
+  const saysWhy = (f) => f.present && !f.linkTo && here.some((h) => readsOf(h, present).includes(f.name))
+    && (f.block === 'wrong-project' || (f.block === 'unreadable' && !!f.reason && f.reason !== 'block_twice'));
+  const write = rule.write.filter((n) => byName[n] && ((byName[n].writable && (byName[n].block === 'none' || byName[n].block === 'older')) || saysWhy(byName[n])));
   const create = rule.create.filter((n) => !onRemote.includes(n));
+  const agentsIn = write.includes('AGENTS.md') || create.includes('AGENTS.md');
+  const holds = agentsHolds({ ...opts, repo, inRun: agentsIn, mayCreate: !onRemote.includes('AGENTS.md'), cap: capFor(here, 'AGENTS.md'), io, platform });
+  const alone = conflictsOf({ present, harnessesHere: here }, create, { holds }).find((c) => c === 'claude_code_stops_reading_agents_md');
   let warn = null;
   if (onRemote.length) warn = { code: 'file_on_remote', words: fill(WARN_WORDS.file_on_remote, onRemote.join(' and ')) };
   else if (rule.warn && create.includes('AGENTS.md')) warn = { code: rule.warn, words: WARN_WORDS[rule.warn] };
+  else if (alone) warn = { code: alone, words: WARN_WORDS[alone] };
   const target = rule.rule === 'create' ? rule.create[0] : rule.write[0];
-  const why = (RULE_WHY[rule.rule] || RULE_WHY['add-to-existing'])(target);
+  const activeLead = {};
+  if (rule.lead && rule.lead['CLAUDE.md'] && (write.includes('CLAUDE.md') || create.includes('CLAUDE.md'))) {
+    const cf = byName['CLAUDE.md'];
+    if (holds && (!cf || !cf.present || cf.block === 'none')) activeLead['CLAUDE.md'] = rule.lead['CLAUDE.md'];
+  }
+  const lead = Object.keys(activeLead).length ? activeLead : null;
+  // AGENTS.md cannot hold the section: CLAUDE.md gets its own, and the sentence says that one (a new file beside it: the warning does).
+  const why = !holds && present.has('AGENTS.md') && rule.lead && !(byName['AGENTS.md'] || {}).linkTo
+    ? (create.includes('CLAUDE.md') ? null : RULE_WHY['add-to-existing']('CLAUDE.md'))
+    : (RULE_WHY[rule.rule] || RULE_WHY['add-to-existing'])(target, { write, create, lead });
 
   return {
     repo: { known: true, words: { simple: 'The project\'s folder on this computer.', pro: `Folder ${repo}${g && g.ok ? ` · git ${g.branch || 'detached'}${g.commit ? ` @ ${g.commit}` : ''}` : ' · not a git repository'}` } },
     files,
     harnessesHere: here,
-    recommendation: { rule: rule.rule, write, create, why, warn },
+    recommendation: { rule: rule.rule, write, create, ...(lead ? { lead } : {}), why, warn },
     a13: a13Of({ files, present, here, g, onRemote }),
     git: g && g.ok ? { ok: true, branch: g.branch, upstream: g.upstream, ahead: g.ahead, behind: g.behind, fetchedAt: g.fetchedAt } : { ok: false, reason: (g && g.reason) || 'not_a_git_repo' },
   };

@@ -40,6 +40,7 @@ import { readFile, mkdir, rm, readdir } from 'fs/promises';
 import path from 'path';
 import { getSetupReadingsDir } from './paths.js';
 import { writeFileAtomic } from './atomic-write.js';
+import { folderGone } from './copy-folders.js';
 
 /** 2 (v4.20.0, F60, F44): a reading kept before could say "another copy" of one folder, or ask for a backup nobody needs; it is not drawn again. */
 const FORMAT = 2;
@@ -169,6 +170,13 @@ export async function lastSetupReading(domain, project, now = Date.now()) {
     if (!f || f.format !== FORMAT || f.domain !== domain || f.project !== project || f.reading.ok !== true) return null;
     const at = Date.parse(k.keptAt);
     if (!Number.isFinite(at) || now - at > SETUP_READING_MAX_AGE_MS) return null;
-    return { keptAt: k.keptAt, reading: k.reading };
+    let reading = k.reading;
+    if (reading.repo && typeof reading.repo.path === 'string' && reading.repo.path && folderGone(reading.repo.path)) {
+      reading = { ...reading, repo: { ...reading.repo, exists: false }, otherCopies: [] };
+    } else if (Array.isArray(reading.otherCopies) && reading.otherCopies.length) {
+      const copies = reading.otherCopies.filter((c) => !(c && typeof c.path === 'string' && c.path && folderGone(c.path)));
+      if (copies.length !== reading.otherCopies.length) reading = { ...reading, otherCopies: copies };
+    }
+    return { keptAt: k.keptAt, reading };
   } catch { return null; }
 }

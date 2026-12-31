@@ -49,9 +49,10 @@ const TOK = Object.freeze({ todo: markerShape('off', 14), need: markerShape('nee
 function act(l, p) {
   const data = { 'data-ap-task': l.id, 'data-domain': p.domain, 'data-project': p.project };
   // What this person must do is the app's one amber action (status.js stateDoor).
-  const need = l.act ? stateDoor('', null, { word: l.act.label, about: l.id, act: l.act.kind === 'pr' ? 'in the browser' : 'open', id: idOf(l.key) + '-act', attrs: { ...data, 'data-ap-act': l.act.kind, ...(l.act.url ? { 'data-href': l.act.url } : {}) } }) : '';
+  const calm = l.act && l.calm ? button({ kind: 'secondary', size: 'sm', icon: 'ext', label: l.act.label, id: idOf(l.key) + '-act', attrs: { ...data, 'data-ap-act': l.act.kind, 'data-href': l.act.url } }) : '';
+  const need = l.act && !l.calm ? stateDoor('', null, { word: l.act.label, about: l.id, act: l.act.kind === 'pr' ? 'in the browser' : 'open', id: idOf(l.key) + '-act', attrs: { ...data, 'data-ap-act': l.act.kind, ...(l.act.url ? { 'data-href': l.act.url } : {}) } }) : '';
   const copy = l.copy ? continueButton(p.domain, p.project, { size: 'sm', id: idOf(l.key) + '-continue' }) : '';
-  return need || copy ? '<div class="ap-act' + (need ? ' is-need' : '') + '">' + need + copy + '</div>' : '';
+  return need || calm || copy ? '<div class="ap-act' + (need ? ' is-need' : '') + '">' + need + calm + copy + '</div>' : '';
 }
 
 /** One task: what it is · the line · what happens now. */

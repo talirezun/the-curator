@@ -33,7 +33,8 @@ const ROW = '#sidebar .cur-sb-row';
 const TAB = '#main [role="tab"]';
 /** page, how to get there ([selector, text] presses), and its ceilings. */
 const PAGES = [
-  { page: 'Home', view: 'home', words: 55, controls: 8 },
+  // v4.26.0, raised by the owner's yes to this line (from 8 controls): the fold under Needs you ("1 when you have time") is a press.
+  { page: 'Home', view: 'home', words: 55, controls: 9 },
   { page: 'Ask', view: 'chat', words: 55, controls: 18 },
   { page: 'A domain, Add', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Add']], words: 95, controls: 13 },
   { page: 'A domain, Pages', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Pages']], words: 345, controls: 44 },

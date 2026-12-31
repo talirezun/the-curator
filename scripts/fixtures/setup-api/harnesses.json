@@ -50,7 +50,7 @@
       "canConnect": {
         "mcp": true,
         "skills": false,
-        "instructions": false
+        "instructions": true
       },
       "why": {
         "skills": {

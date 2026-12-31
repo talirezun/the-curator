@@ -140,6 +140,25 @@ function runManifestAudit(fixtureDir) {
     'CONTROL: the repository\'s OWN manifest passes the same audit');
 }
 
+// ── 6. --live-only: what CI's live job runs, and that nothing is lost by it ─────
+section('6. --live-only → the live suites alone, after the offline job');
+{
+  const list = (flags, ci) => {
+    const env = { ...process.env, CI: ci }; delete env.RUN_LIVE; delete env.RUN_TESTS_LIVE_ONLY;
+    const r = spawnSync(process.execPath, [RUNNER, ...flags, '--list'], { cwd: ROOT, encoding: 'utf8', env });
+    return r.status === 0 ? r.stdout.trim().split('\n') : [`exit ${r.status}`];
+  };
+  const offline = list([], 'true'), both = list(['--live'], 'true'), only = list(['--live-only'], 'true');
+  ok(offline.length > 700 && only.length > 5 && !only.some((s) => offline.includes(s)), `no offline suite in it (${offline.length} offline, ${only.length} live)`);
+  ok([...offline, ...only].join() === both.join(), 'the offline job and the live job together run exactly what --live runs');
+  ok(list(['--live-only'], '').length > only.length, 'on a computer of a person it holds the local live suites too');
+
+  const yml = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  const job = (yml.split(/\n  live:\n/)[1] || '').split(/\n  [a-z][\w-]*:\n/)[0];
+  ok(/- run: node scripts\/run-tests\.js --live-only\n/.test(job) && !/test:live/.test(job), "CI's live job runs them alone");
+  ok(/^    needs: offline$/m.test(job) && !/always\(\)|cancelled\(\)/.test(job), '…and only after the offline job passed, so no offline suite goes unrun');
+}
+
 // ── Report ──────────────────────────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(50)}`);
 console.log(`Passed: ${passed}   Failed: ${failed}`);

@@ -22,7 +22,7 @@ export const TELL_MS = 40;
 /** The requests that change what Home, Setup or the rail shows. `+` is one name in the address. */
 const COUNTS = [
   '/config/api-keys', '/config/api-keys/disconnect', '/config/api-keys/build-model', '/models/agree-price', '/config/domains-path', '/config/pick-folder', '/config/settings-files/set-aside',
-  '/domains', '/domains/+', '/trash/+/+/restore', '/computers/this', '/needs/seen',
+  '/domains', '/domains/+', '/trash/+/+/restore', '/computers/this', '/needs/seen', '/needs/opened',
   '/memory/+/projects', '/memory/+/projects/+', '/memory/+/+/scopes/+', '/memory/+/+/ideas/+', '/memory/+/+/orchestration', '/memory/+/+/not-used',
   '/setup/tools', '/setup/projects/+/+/repo', '/setup/projects/+/+/recheck', '/setup/instructions-all/apply', '/setup/instructions-all/team-left',
   '/setup/connect/hide', '/setup/connect/apply', '/setup/connect/undo', '/setup/connect/remove', '/setup/connect/instructions/apply', '/setup/connect/extension/apply',

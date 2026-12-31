@@ -222,9 +222,14 @@ async function main() {
 
     // THE F2 CASE: a promotional model. The stored figure is the promotion's,
     // and stays the promotion's — a record is not re-read against tomorrow.
+    // Answered while the promotion ran: today, or its last day once it is over (v4.26.1).
+    const lastNoon = Date.parse(Object.values(llm.OFFERABLE_MODELS).flat().find((e) => e.id === 'gemini-3.7-flash').promotionUntilIso + 'T12:00:00Z');
+    const realNow = Date.now; const answeredAt = Math.min(realNow(), lastNoon);
+    Date.now = () => answeredAt;
     const promo = await priceServedAnswer('gemini-3.7-flash', usage);
-    const promoToday = llm.resolveModelPrice('gemini-3.7-flash', Date.now());
-    const after = llm.resolveModelPrice('gemini-3.7-flash', Date.parse('2027-01-02T00:00:00Z'));
+    Date.now = realNow;
+    const promoToday = llm.resolveModelPrice('gemini-3.7-flash', answeredAt);
+    const after = llm.resolveModelPrice('gemini-3.7-flash', lastNoon + 86400000);
     eq(promo && promo.inPerM, promoToday.input, 'a promotional model is recorded at the price in force today');
     ok(after.input > promoToday.input,
       `CONTROL: the same model re-priced after the promotion ends is dearer ($${after.input} vs $${promoToday.input}) — the defect this record prevents`);

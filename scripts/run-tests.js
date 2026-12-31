@@ -11,6 +11,9 @@
  *                         Gemini/Anthropic/GitHub APIs and need keys in .env or
  *                         the environment; each one self-skips if its key is
  *                         absent. Costs a few cents.
+ *   … --live-only       → the LIVE suites alone. For CI's live job, which starts
+ *                         only after the offline job passed on the same commit.
+ *   … --list            → print the suites this call would run, and stop.
  *
  * Safety net: in the default (offline) mode we spawn each child with the
  * API/network credentials STRIPPED from its environment. So even if a suite is
@@ -51,6 +54,7 @@ const OFFLINE = [
   'test-setup-sent-cards.js',    // D2: honest Setup cards — ask commits counted nowhere, grey When-you-have-time cards from /sent (only-here & newer), newerPrompt safety, and setup.js origin+non-Team flag.
   'test-remote-instructions.js', // D1: GET /api/setup/connect/sent asks the remote default branch via an isolated partial-clone bare repo before saying "only here".
   'test-claude-imports.js',      // v4.26.0: CLAUDE.md @path/to/file.md imports — parser (code spans, fences, comments, path guards, escaping symlinks, 4 MiB / 8-import caps, one level only), inspectInstructionFile, collectProjectSetup (Claude Code & Claude app only), scanInstructions and a13Of.
+  'test-claude-lead.js',         // CLAUDE.md one-line @AGENTS.md lead: fresh/broken/existing/old-section/symlink/keepLocal/planAll/Undo across claude-code, claude-desktop, antigravity, Simple & Pro words, and invariant that no instructions warning has a no-op plan.
   'test-start-merge.js',         // v4.26.0 (P3): the record of a start in project.json: what is in force, the merge rule over every pair, real git with two and three computers, no writer reachable from an agent.
   'test-start-tools.js',         // v4.26.0 (P7): propose_start and get_start through the real MCP dispatch: what is refused, every state word, answers in bounds, no process, no network, nothing in the usage log, orchestration.start only while the record is in force.
   'test-start-words.js',         // v4.26.0 (P7): every word an agent reads about a start: exact sentences, no word of permission, no vendor's name for the reader, never the page with a browser tool; both skills say the same.
@@ -729,6 +733,7 @@ const OFFLINE = [
   'test-lane-safety.js', // v4.18.0 the fast lane's guards (AUDIT-FABLE-1 t1–t6): caps (a 4 MB journal delivered, an over-cap pair held back whole and counted, receiver caps by ls-tree size), hostile branches (unregistered computer ignored, planted paths/foundations/credentials/Windows names/symlinks/case twins refused, nothing reaches the knowledge folder), no token or path in any error or status (401 and offline), an unreadable tick sends nothing, only what Backup stages (.gitignore, info/exclude, nested repos), FETCH_HEAD/origin/main untouched by a lane fetch, Backup in a second process interleaved, git < 2.29 turns it off, gc after a pruned parent, findGitLocks clean, stale/live locks, growth per save, the lane folder refused inside the knowledge or git folder, the GET/POST /api/sync/lane shapes.
   'test-last-failure.js', // a failed backup is known after a restart, until one worked (v4.26.0)
   'test-needs-snooze.js', // what may be put off, for how long and what never for good (v4.26.0); the route; a changed or worse matter is back; one file under userData.
+  'test-messages.js', // v4.26.1: the merge message turns calm after Open #n and asks again on news; one Not now key on every page; "exists twice" goes with the second folder; Not now is a button.
   'test-put-away.js', // v4.26.0 (picture 9): the quiet button, OK for one happening, the never-for-good guard over every notice() call, the bands, Backup, a project.
   'test-handoffs-route.js', // §1.9/§1.10 (N-10, N-11): the saves window and one save — totals add up, text only for a pair's current save, never another stream's text, traversal and a symlinked pair refused.
   'test-agents-brain-front.js', // Agents' brain finish list, view half (audit 2026-12-10): Rename token, New project and Set the folder drawers, timeline counts, grid cell names, Home's setup summary, said-once.
@@ -904,6 +909,8 @@ const LIVE_CI = [
 //     users pay for that too. Why a Phase-2 batch fails on this fixture is
 //     worth investigating on its own merits.
 const LIVE_LOCAL = [
+  // v4.26.1: the two "Needs you" messages pressed in a real browser on an invented world (GitHub is a stand-in). Self-skips without a browser.
+  'e2e-messages.mjs',
   // e2e-health-keyed-patch.mjs: Wiki health keeps its nodes across a paint, in a real browser with real mouse events against an isolated workspace and a stubbed model. One press is one request through every action in the section, focus survives a real focus fixup, a click on an icon inside a disabled button does nothing, a forced patch failure degrades to a whole-section replacement. Here for the browser, like its neighbours; self-skips at exit 0 when none is installed.
   'e2e-health-keyed-patch.mjs',
   // e2e-family-walk.mjs: a family at the review desk on a real server at 1280 and 375, dark, light and reduced motion, families of 3, 8 and 30 pages with long names: real merges with every line of every page checked on disk, no button moved across a decision, the gate, focus and the live region, the bridge page, stopping, the summary, leftovers, Keep all apart and its Undo, every word against the deck. No model is called. Self-skips at exit 0 when no browser is installed.
@@ -973,6 +980,7 @@ const LIVE_LOCAL = [
   // e2e-constellation-navigate.mjs (CN-23): moving around the map in a real browser, real pointer and key events — zoom toward the cursor (±2 px), semantic zoom without overlaps, a TRUE hover card (linksIn, first line from disk), select lights exactly the 1-step neighbours, keys, double-click, numbering untouched, reduced motion, idle 0 frames, frame times at ~20,000 pages Full and Light. Self-skips with no browser.
   'e2e-constellation-navigate.mjs',
   'e2e-instant.mjs', // v4.22.0 (instant): after every first step, Setup, the rail's two numbers and Home say within a second what a reload says (22 steps, four by real presses in the app's own screens)
+  'e2e-sidebar-press.mjs', // v4.26.1: a press on any part of a sidebar row (its mark too, and a folder named by hand) is not lost while the list is patched, in a real browser; the app's own row, styles and patcher.
   'e2e-rail-still.mjs', // v4.22.0 (T12): the rail during a long backup on a slow server, in a real browser: every change in it is counted (none while nothing new is read; a failed reading keeps the count; no blur redone behind the turning icon).
   // e2e-sync.mjs (phase 5, CONTRACT-sync-v480): the Sync page on the kit in a real browser, real pointer presses, against an isolated world (fake HOME, its own knowledge and user-data folders) whose GitHub is a LOCAL BARE repository and whose "other computer" is a second clone — no network, no token, model stubbed: not connected → connect through today's card; Simple's one sentence, Up / Down / Shared Brain rows, "···" › Replace token… and Disconnect… with focus; another computer's push counted Down; Pro's strip, tabs, By domain, Files with Up/Down and the filter, Connection's folder and token fact; Push only refused by GitHub in full, Pull only, Push only; the deletion question in both modes (Cancel changes nothing, Delete them runs); a forced token error opening Replace token; 375 px both modes; Disconnect back to the card with focus in its field. --shots writes the screenshots.
   'e2e-sync.mjs',
@@ -1057,6 +1065,7 @@ const LIVE_LOCAL = [
   // e2e-setup.mjs (the Setup release, S4): the Setup panel in a real browser with REAL pointer presses — a first run opens it (non-modal, no focus taken), Dismiss and reopen from the rail (aria-expanded, focus back), Home's chip, Settings › Show Setup, the rail toggle from Home, a domain page and Agents' brain; Connect Codex through a FAKE vendor binary in a FAKE HOME (preview → Connect → checklist turned green by a usage-log line → Try it), Undo (said honestly for a vendor change; exact restore for the Claude app's file); the Pro tile and the theme pair.
   // e2e-setup-left.mjs (v4.17.1, package UI, A31): real pointer presses on the isolated demo world — Setup's head "N left" = the rail's figure = Home's rows that open Setup, the Home badge = red + amber; every Home row kind reaches the press that does it in ≤ 3 presses (Fix in Setup → its card at level 2 → its verb → the doer on screen); a quiet refresh removes no element (MutationObserver) and only "Checking…" appears in the head; every copy control met answers "Copied ✓" on itself (D10). `--shots <dir>`.
   'e2e-setup-left.mjs',
+  'e2e-claude-md.mjs',
   'e2e-setup.mjs',
   // ── end package C ──
   // e2e-world-v412.mjs (v4.12.0 fix round 1): the 16 screens from ONE consistent world (scripts/fixtures/world-v412/: Mac mini here, MacBook Pro elsewhere, a local bare GitHub, 12 changes 4 days old, Antigravity's note just now, Codex in use now, 97 originals, two garbled names) through the REAL routes — no shim, no fixture reading. Checks the same fact across screens (Home's header vs Backup, another computer's last backup on Home / Agents' brain / Backup, C-3 for a harness that saved here, friendly names, no git words or slugs in Simple, Back up now's V-4 outcome, Fix across two domains). `--shots <dir>` writes all 16 pictures. Self-skips at exit 0 without a browser.
@@ -1283,7 +1292,10 @@ const LIVE_SUITE_TIMEOUT_MS = {
 
 // ── Args ────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
-const runLive = args.includes('--live') || process.env.RUN_LIVE === '1';
+// --live-only (v4.26.1): CI's live job ran every offline suite a second time (45 of its 45 minutes for v4.26.0) and
+// was cancelled before the first live one.
+const liveOnly = args.includes('--live-only');
+const runLive = liveOnly || args.includes('--live') || process.env.RUN_LIVE === '1';
 // On CI (GitHub sets CI=true) exclude the local-only suites: they either need
 // real local data, special secrets, or have flaky LLM-quality thresholds.
 const isCI = process.env.CI === 'true' || process.env.CI === '1';
@@ -1320,9 +1332,9 @@ if (namedSuites.length) {
 } else if (!runLive) {
   suites = [...OFFLINE];
 } else if (isCI) {
-  suites = [...OFFLINE, ...LIVE_CI];
+  suites = [...(liveOnly ? [] : OFFLINE), ...LIVE_CI];
 } else {
-  suites = [...OFFLINE, ...LIVE_CI, ...LIVE_LOCAL];
+  suites = [...(liveOnly ? [] : OFFLINE), ...LIVE_CI, ...LIVE_LOCAL];
 }
 
 // Test-only seam (used by test-runner-integration.js; unset in normal runs/CI):
@@ -1334,6 +1346,7 @@ if (process.env.RUN_TESTS_LIVE_ONLY) {
   suites = process.env.RUN_TESTS_LIVE_ONLY.split(',').map(s => s.trim()).filter(Boolean);
   forcedLive = new Set(suites);
 }
+if (args.includes('--list')) { console.log(suites.join('\n')); process.exit(0); }
 
 // ── Runner ────────────────────────────────────────────────────────────────
 let _runLogDir = null;
@@ -1493,7 +1506,7 @@ function tail(out, n = 12) {
 
 (async () => {
   console.log(`\n  The Curator — test aggregator`);
-  console.log(`  Mode: ${runLive ? 'OFFLINE + LIVE (real API calls)' : 'OFFLINE only (no network, no cost)'}`);
+  console.log(`  Mode: ${liveOnly ? 'LIVE only (real API calls)' : runLive ? 'OFFLINE + LIVE (real API calls)' : 'OFFLINE only (no network, no cost)'}`);
   if (runLive && isCI) {
     console.log(`  CI detected → excluding ${LIVE_LOCAL.length} local-only suite(s): ${LIVE_LOCAL.join(', ')}`);
   }

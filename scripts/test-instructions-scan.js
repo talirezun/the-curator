@@ -62,21 +62,23 @@ const byName = (s, nme) => s.files.find((f) => f.name === nme);
 section('§1 who reads what, and THE RULE');
 {
   const P = (...a) => new Set(a);
-  eq('Claude Code reads AGENTS.md only with no CLAUDE.md', [SC.readsOf('claude-code', P('AGENTS.md')), SC.readsOf('claude-code', P('AGENTS.md', 'CLAUDE.md')), SC.readsOf('claude-code', P('AGENTS.md', 'CLAUDE.local.md'))], [['AGENTS.md'], ['CLAUDE.md'], []]);
+  eq('Claude Code and the Claude app read CLAUDE.md only', [SC.readsOf('claude-code', P('AGENTS.md')), SC.readsOf('claude-code', P('AGENTS.md', 'CLAUDE.md')), SC.readsOf('claude-code', P('AGENTS.md', 'CLAUDE.local.md')), SC.readsOf('claude-desktop', P('AGENTS.md')), SC.readsOf('claude-desktop', P('CLAUDE.md'))], [[], ['CLAUDE.md'], [], [], ['CLAUDE.md']]);
   eq('OpenCode: AGENTS.md wins; CLAUDE.md only without it', [SC.readsOf('opencode', P('AGENTS.md', 'CLAUDE.md')), SC.readsOf('opencode', P('CLAUDE.md'))], [['AGENTS.md'], ['CLAUDE.md']]);
   eq('Codex: AGENTS.md only; Antigravity: AGENTS.md and GEMINI.md, never CLAUDE.md', [SC.readsOf('codex', P('CLAUDE.md')), SC.readsOf('antigravity', P('CLAUDE.md', 'AGENTS.md', 'GEMINI.md'))], [[], ['AGENTS.md', 'GEMINI.md']]);
   eq('a custom harness: AGENTS.md', SC.readsOf('cursor', P('AGENTS.md', 'CLAUDE.md')), ['AGENTS.md']);
   const rule = (present, here) => { const r = SC.ruleFor({ present: new Set(present), harnessesHere: here }); return [r.rule, r.write, r.create, r.warn]; };
-  eq('AGENTS.md only (+ Claude Code) → add there; never create CLAUDE.md', rule(['AGENTS.md'], ['claude-code']), ['add-to-existing', ['AGENTS.md'], [], null]);
+  eq('AGENTS.md only (+ Claude Code) → add there and create CLAUDE.md lead', rule(['AGENTS.md'], ['claude-code']), ['add-with-lead', ['AGENTS.md'], ['CLAUDE.md'], null]);
+  eq('AGENTS.md only (+ Antigravity only) → add there; never create CLAUDE.md', rule(['AGENTS.md'], ['antigravity']), ['add-to-existing', ['AGENTS.md'], [], null]);
   eq('CLAUDE.md only + Claude Code / OpenCode only → add to CLAUDE.md', rule(['CLAUDE.md'], ['claude-code', 'opencode']), ['add-to-existing', ['CLAUDE.md'], [], null]);
   eq('CLAUDE.md only + Codex → create AGENTS.md, section in both', rule(['CLAUDE.md'], ['claude-code', 'codex']), ['create-agents', ['CLAUDE.md'], ['AGENTS.md'], null]);
   eq('CLAUDE.md only + Antigravity + OpenCode → …and warn OpenCode stops reading CLAUDE.md', rule(['CLAUDE.md'], ['antigravity', 'opencode']), ['create-agents', ['CLAUDE.md'], ['AGENTS.md'], 'opencode_stops_reading_claude_md']);
   eq('CLAUDE.md only + a custom harness → AGENTS.md too', rule(['CLAUDE.md'], ['cursor'])[2], ['AGENTS.md']);
   eq('both → add to both', rule(['CLAUDE.md', 'AGENTS.md'], ['codex']), ['add-to-both', ['CLAUDE.md', 'AGENTS.md'], [], null]);
-  eq('neither + a non-Claude harness → AGENTS.md', rule([], ['claude-code', 'codex']), ['create', [], ['AGENTS.md'], null]);
+  eq('neither + Claude Code and Codex → create AGENTS.md and CLAUDE.md lead', rule([], ['claude-code', 'codex']), ['create-with-lead', [], ['AGENTS.md', 'CLAUDE.md'], null]);
+  eq('neither + only Codex → AGENTS.md', rule([], ['codex']), ['create', [], ['AGENTS.md'], null]);
   eq('neither + only Claude Code → CLAUDE.md', rule([], ['claude-code']), ['create', [], ['CLAUDE.md'], null]);
-  eq('the Claude app\'s chat reads no project file (never counted)', rule([], ['claude-desktop', 'claude-code']), ['create', [], ['CLAUDE.md'], null]);
-  eq('a CHOICE that creates CLAUDE.md beside AGENTS.md carries its warning', SC.conflictsOf({ present: new Set(['AGENTS.md']), harnessesHere: ['claude-code'] }, ['CLAUDE.md']), ['claude_code_stops_reading_agents_md']);
+  eq('neither + the Claude app and Claude Code → CLAUDE.md', rule([], ['claude-desktop', 'claude-code']), ['create', [], ['CLAUDE.md'], null]);
+  eq('creating a lead CLAUDE.md beside AGENTS.md carries no conflict warning', SC.conflictsOf({ present: new Set(['AGENTS.md']), harnessesHere: ['claude-code'] }, ['CLAUDE.md']), []);
   eq('…and creating AGENTS.md beside CLAUDE.md with OpenCode here', SC.conflictsOf({ present: new Set(['CLAUDE.md']), harnessesHere: ['opencode'] }, ['AGENTS.md']), ['opencode_stops_reading_claude_md']);
   eq('adding to existing files carries none', SC.conflictsOf({ present: new Set(['CLAUDE.md', 'AGENTS.md']), harnessesHere: ['opencode'] }, ['AGENTS.md', 'CLAUDE.md']), []);
 }
@@ -84,9 +86,9 @@ section('§1 who reads what, and THE RULE');
 section('§2 the scan over real repositories (A13)');
 {
   const a = await scan(repo({ 'AGENTS.md': CURRENT }), ['codex', 'claude-code']);
-  eq('(a) the files already in the repository, current → done; nothing to write', [a.a13, byName(a, 'AGENTS.md').block, a.recommendation.write, a.recommendation.create], ['done', 'current', [], []]);
+  eq('(a) AGENTS.md current, CLAUDE.md absent with Claude Code here → missing-for-harness; CLAUDE.md lead created', [a.a13, byName(a, 'AGENTS.md').block, a.recommendation.write, a.recommendation.create], ['missing-for-harness', 'current', [], ['CLAUDE.md']]);
   eq('…git facts: tracked, pushed', [byName(a, 'AGENTS.md').git.tracked, byName(a, 'AGENTS.md').git.unpushed, byName(a, 'AGENTS.md').git.uncommitted], [true, false, false]);
-  eq('…readBy: who reads AGENTS.md here (no CLAUDE.md, so Claude Code too)', byName(a, 'AGENTS.md').readBy.sort(), ['antigravity', 'claude-code', 'codex', 'opencode']);
+  eq('…readBy: who reads AGENTS.md here (not Claude Code — it reads CLAUDE.md)', byName(a, 'AGENTS.md').readBy.sort(), ['antigravity', 'codex', 'opencode']);
   const b = await scan(repo({ 'AGENTS.md': `# Team\n\n${OLDER}` }), ['codex']);
   eq('(b) an earlier block → update-available (never a need); written as an update', [b.a13, byName(b, 'AGENTS.md').block, b.recommendation.write], ['update-available', 'older', ['AGENTS.md']]);
   const c = await scan(repo({ 'CLAUDE.md': CURRENT }), ['claude-code', 'antigravity']);
@@ -166,7 +168,7 @@ section('§4 the routes');
     const a = await call('/instructions/apply', { token: p2.body.token });
     ok('B amendment 6: after /instructions/apply the project is re-checked in the ONE needs summary', computed.includes(`${D}/${PJ}`), computed);
     NS.__setSharedNeedsSummaryDeps(null);
-    ok('apply: AGENTS.md created and CLAUDE.md added to, an undoable run of kind "instructions"', a.status === 200 && existsSync(path.join(r, 'AGENTS.md')) && readFileSync(path.join(r, 'CLAUDE.md'), 'utf8').includes('working state lives in The Curator') && readRuns().rows.some((x) => x.runId === a.body.runId && x.kind === 'instructions') && a.body.undoWords, a.body);
+    ok('apply: AGENTS.md created and CLAUDE.md gets @AGENTS.md lead, an undoable run of kind "instructions"', a.status === 200 && existsSync(path.join(r, 'AGENTS.md')) && readFileSync(path.join(r, 'CLAUDE.md'), 'utf8') === '# Team rules, edited\n\n@AGENTS.md\n' && readRuns().rows.some((x) => x.runId === a.body.runId && x.kind === 'instructions') && a.body.undoWords, a.body);
     eq('the token is single use', (await call('/instructions/apply', { token: p2.body.token })).body.reason, 'token_invalid');
     const up = await call('/undo-plan', { runId: a.body.runId });
     const ud = await call('/undo', { token: up.body.token });
@@ -185,7 +187,7 @@ section('§4 the routes');
     cfg.setProjectRepo(D, PJ, r3);
     const input = await R.buildSetupInput({ harnesses: ['claude-code'], role: 'build', domain: D, project: PJ, parts: ['instructions'] });
     const plan = planSetup(input);
-    eq('a Claude Code connect in an AGENTS.md-only repository adds to AGENTS.md, never creates CLAUDE.md', plan.items.filter((i) => i.part === 'instructions').map((i) => [i.fileName, i.action]), [['AGENTS.md', 'add']]);
+    eq('a Claude Code connect in an AGENTS.md-only repository adds to AGENTS.md and creates a CLAUDE.md lead', plan.items.filter((i) => i.part === 'instructions').map((i) => [i.fileName, i.action, i.leadTo || null]), [['AGENTS.md', 'add', null], ['CLAUDE.md', 'add', 'AGENTS.md']]);
   } finally { R.__setSetupDeps(null); server.close(); }
 }
 

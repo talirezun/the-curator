@@ -103,8 +103,8 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (846 suites total — 762 OFFLINE
-+ 15 LIVE_CI + 69 LIVE_LOCAL — thousands of assertions). One command runs them
+The Curator has an extensive battle-test suite (851 suites total — 764 OFFLINE
++ 15 LIVE_CI + 72 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
 `OFFLINE`/`LIVE_CI`/`LIVE_LOCAL` arrays at the top of
@@ -119,7 +119,7 @@ same commit, or `npm test` goes red.**
 npm test            # OFFLINE suites only — fast (a few seconds), free, no
                     # network, no API key. Run this before every commit.
 
-npm run test:live   # OFFLINE + LIVE suites. LIVE suites make real
+npm run test:live   # OFFLINE + LIVE suites (CI's live job: --live-only). LIVE suites make real
                     # Gemini / Anthropic / GitHub calls and need keys in .env
                     # (or the environment). Each LIVE suite self-skips (exit 0)
                     # when its key is absent, so this is safe to run without

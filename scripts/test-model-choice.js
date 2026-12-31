@@ -208,10 +208,12 @@ console.log('§5b nothing about the model in use is silent');
   const l = (await models(`?domain=${D}`)).build.line;
   ok(l.id === 'a/good' && /the maker changed this model after your test of/i.test(l.notice.text) && /still builds until you change it/.test(l.notice.text), 'and its line says why', J(l.notice));
   ok((await H.post('/config/api-keys/build-model', { provider: 'openrouter', model: 'a/good' })).status === 400, '★ but nobody can choose it so');
-  const bad = { modelId: 'a/small', domain: D, measuredAt: '2026-12-12T00:00:00Z', runsCompleted: 9, outcome: 'DEFECT_OBSERVED', counts: { raw: 6, repaired: 1, unrepairable: 2, unusable: 0, failed: 0 } };
+  const tested = new Date(Date.now() - 18 * 86400000); tested.setUTCHours(12, 0, 0, 0);
+  const testedOn = tested.getUTCDate() + ' ' + tested.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' });
+  const bad = { modelId: 'a/small', domain: D, measuredAt: tested.toISOString(), runsCompleted: 9, outcome: 'DEFECT_OBSERVED', counts: { raw: 6, repaired: 1, unrepairable: 2, unusable: 0, failed: 0 } };
   llm.recordLocalQualification({ ...bad, modelId: 'a/keeps' }); llm.recordLocalQualification({ ...bad, modelId: 'a/good' });
   const r = row((await models(`?job=build&domain=${D}`)).build, 'a/good');
-  ok(/^your test of 12 December on “big”: 2 of 9 replies could not be used$/.test(r.note) && r.testUsd > 0, '★ a test one paid for that failed is said on the row, before one pays again', J(r));
+  ok(r.note === `your test of ${testedOn} on “big”: 2 of 9 replies could not be used` && r.testUsd > 0, '★ a test one paid for that failed is said on the row, before one pays again', J(r));
   const l2 = (await models(`?domain=${D}`)).build.line;
   ok(l2.id === 'a/good' && l2.notice.kind === 'failed' && /2 of 9 replies could not be used/.test(l2.notice.text) && l2.notice.use, '★ a later own test failed: the one in use still stays, and its line says it', J(l2.notice));
   setCfg({ ...KEYS, activeProvider: 'openrouter', selectedModels: { openrouter: 'a/small' } });
@@ -329,8 +331,10 @@ console.log('§7 a raised price waits for a press');
   ok(j.status === 'done' && done.length === 3 && sent().slice(-2).every((x) => x === 5), '★ Resume is the press that agrees', J([j.status, j.pausedMessage, sent()]));
   // a price that ends at midnight, Google's side (M8)
   setCfg({ ...KEYS, activeProvider: 'gemini', selectedModels: { gemini: 'gemini-3.6-flash' } });
-  const g = await Q.createJob({ domain: D, uploadedFiles: await files(), overwrite: true }); const now = Date.now; let ran = 0;
-  await Q.startOrResumeJob(g.jobId, { ingestFile: async (d, f, name) => { ran++; Date.now = () => Date.parse('2027-01-01T00:10:00Z'); return { title: name, pagesWritten: [], changes: [], warnings: [] }; } });
+  const now = Date.now; let ran = 0; const midnight = Date.parse('2027-01-01T00:00:00Z');
+  Date.now = () => midnight - 600000;   // confirmed ten minutes before the promotion ends, whatever today is
+  const g = await Q.createJob({ domain: D, uploadedFiles: await files(), overwrite: true });
+  await Q.startOrResumeJob(g.jobId, { ingestFile: async (d, f, name) => { ran++; Date.now = () => midnight + 600000; return { title: name, pagesWritten: [], changes: [], warnings: [] }; } });
   await wait(async () => (await Q.getJob(g.jobId)).status !== 'running'); Date.now = now;
   ok(ran === 1 && (await Q.getJob(g.jobId)).pausedReason === 'price', '★ a batch confirmed on 31 December does not go on after midnight at the doubled price', J([ran, (await Q.getJob(g.jobId)).pausedMessage]));
   await Q.cancelJob?.(g.jobId);

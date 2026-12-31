@@ -4197,7 +4197,7 @@ One person, one or several computers. The owner turns orchestration on for a pro
 
 **`POST /api/memory/:domain/:project/not-used`** (v4.24.1) — the project page's *Not used in this project* and *Use it again*. Body exactly `{harness, notUsed}` → `{ok, notUsed: [ids]}`. `409 plans` or `has-task` (with `tasks`) while the harness plans or has an open task; bringing one back is never refused. Writes `project.json` `notUsedHarnesses` and nothing else. `GET /api/setup/projects/:domain/:project` then answers without it, with `notUsed: [{id, name, savedAt}]`; `GET …/tasks` lists its save names in `notUsed`.
 
-**`GET /api/needs`** — the ◆ rows orchestration adds to Home's Needs you: `{ ok: true, rows: [{ kind: 'tasks', level: 'amber', title, detail: '1 needs your review · 1 blocked', domain, project, ids, tasks: [{id, why: 'merge'|'blocked'}], fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task, domain, project } } }] }`. Never snoozable.
+**`GET /api/needs`** — the ◆ rows orchestration adds to Home's Needs you: `{ ok: true, rows: [{ kind: 'tasks', level: 'amber', title, detail: '1 needs your review · 1 blocked', domain, project, ids, tasks: [{id, why: 'merge'|'blocked'}], fix: { kind: 'page', label: 'Review…', target: { view: 'projects', tab: 'now', task, domain, project } } }] }`. Can be put off (`/api/needs/snooze`, v4.26.0).
 
 **`GET /api/presence`** gains: on every chip (`here`, `hereIdle`) and every other computer's save, `agent` (`<scope>/<machine>` of its newest save, or null), `role` (`'orchestrator'`|null) and `task` (`{project, id, title, state, as: 'build'|'review'}`|null); per other computer `route` (`'backup'`, or `'lane'` once the fast lane carries it) and `laneAt`; at the top `events: [{kind: 'task-moved'|'arrived', at, from, to, id}]` — `from`/`to` are agent ids, and each event is sent ONCE (a report or Spec change seen for the first time); a cached answer carries `events: []`. `route` is `'lane'` with `laneAt` (when that computer's copy last arrived here) while the fast lane is on here and carries one of its machine ids. `arrived` is a report or a new Spec version a fast-lane copy brought, timed by the lane's receive (`to` is the reviewer or the orchestrator; null with no `id` for a Spec version); a lane report fires `arrived` only, never also `task-moved`.
 
@@ -8775,6 +8775,11 @@ is a new matter). PUT `{ key, fingerprint, ok: true }`: OK, for that very happen
 Keys: `you:<domain>:health-choices`, `agents:<domain>/<project>:<harnessId>:<reasonId>`, `<space>[:<id>]` with a space of
 `NEED_SPACES`, and for OK only `ok:<matter>:<id>` with a matter of `OK_MATTERS` (`shared/needs-snooze-rule.js`). 400
 `not-snoozable` (any other key), `never-for-good` (an OK on anything else), `invalid-body`; 409 `too-many` (200 live entries).
+
+### PUT /api/needs/opened
+v4.26.1: the person pressed **Open #n** on a merge message. Body exactly `{ domain, project, task }` (names only, no address);
+the task is looked up on the board. → `{ ok: true, noted }` (`false` when the task does not wait for a merge). Kept in
+`<user data>/pull-requests-opened.json`, this computer only: the message is calm until news or 24 hours. 400 `invalid-body`, 500 `opened-failed`.
 
 ## v4.24.0 routes
 

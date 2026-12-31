@@ -182,7 +182,7 @@ export const REPO_SHARE_WORDS = 'The Curator changes the file; it does not commi
 export const REPO_KEEP_LOCAL_WORDS = 'The Curator changes the file and keeps it on this computer only: it is not committed and does not reach your other computers. If the repository later gets a file of the same name, git may replace this one when you pull, switch branches or clean.';
 
 /** One change, as a row (contract §2 step 2). */
-export function itemWords(part, action, { harness, file, skills, repoName, fileName, reason = null, linkTo = null }) {
+export function itemWords(part, action, { harness, file, skills, repoName, fileName, reason = null, linkTo = null, leadTo = null }) {
   const verb = action === 'update' ? 'update' : action === 'none' ? 'already there' : 'add';
   if (part === 'mcp') {
     const s = action === 'none' ? `${harness}'s settings — My Curator already there` : `${harness}'s settings — ${verb} My Curator, The Curator's MCP server`;
@@ -207,6 +207,11 @@ export function itemWords(part, action, { harness, file, skills, repoName, fileN
   // v4.17.1 (B1, A30): the person's own working-state text — not a need.
   if (part === 'instructions' && action === 'none' && reason === 'block_custom') {
     return { simple: `${fileName} in ${repoName} — your own working-state text already points the agent at The Curator; it stays as it is`, pro: `${file} — custom working-state text (block_custom): left as it is, nothing to do` };
+  }
+  if (part === 'instructions' && leadTo) {
+    return action === 'none'
+      ? { simple: `${fileName} in ${repoName} — already points to ${leadTo}`, pro: `${file} — already points to ${leadTo} (@${leadTo})` }
+      : { simple: `${fileName} in ${repoName} — add one line that points to ${leadTo}`, pro: `${file} — add @${leadTo} (points to ${leadTo})` };
   }
   const s = action === 'none' ? `${fileName} in ${repoName} — The Curator's section is current` : `${fileName} in ${repoName} — ${action === 'update' ? 'replace' : 'add'} The Curator's section`;
   return { simple: s, pro: `${file} — ${action === 'none' ? 'section current' : action === 'update' ? 'replace the section (a known earlier version)' : 'add the section'}` };

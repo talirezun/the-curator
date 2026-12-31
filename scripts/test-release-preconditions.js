@@ -952,6 +952,20 @@ section('§7  CI watch — the advisory job must never gate a release');
   ok(watchMainRed.result.warnings.some((w) => /ci-flake/.test(w)), '…and the warning names ci-flake.js rather than implying a real regression');
   ok(watchMainRed.keys().filter((x) => x === 'gh-list').length === 2, '…having polled main as a SECOND run, not reused the gate\'s');
 
+  // main's run = the offline job, then the live one: the wait must hold both, whatever limit the workflow gives `live`.
+  let mainViews = 0;
+  const watchMainSlow = await run([TARGET, '--yes', '--watch-main'], {
+    run: {
+      'gh-view': () => R(JSON.stringify(mainViews++ === 0
+        ? { status: 'completed', conclusion: 'success', jobs: [{ name: 'Offline tests (free)', status: 'completed', conclusion: 'success' }] }
+        : { status: 'in_progress', jobs: [{ name: 'Live API tests (Gemini + Anthropic)', status: 'in_progress' }] })),
+    },
+  });
+  const liveLimit = Number(/\n  live:\n[\s\S]*?\n    timeout-minutes: (\d+)\n/.exec(readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8'))?.[1]);
+  const mainWait = (mainViews - 1) * 15 / 60;
+  ok(liveLimit > 0 && mainWait >= 60 + liveLimit, `--watch-main waits ${mainWait} minutes: an hour for the offline job and the live job's whole limit (${liveLimit})`);
+  eq(watchMainSlow.result.code, EXIT.OK, '…and main still running after that does not change the exit code');
+
   const noWatchMain = await run([TARGET, '--yes']);
   eq(noWatchMain.keys().filter((x) => x === 'gh-list').length, 1,
     'without --watch-main only the gate is watched — the default does not block for up to 20 minutes on the paid live suites');
@@ -1011,6 +1025,20 @@ section('§7  CI watch — the advisory job must never gate a release');
   const seqR = await seq;
   eq(seqR.state, 'green', 'watchCi polls an in-progress run until it completes');
   eq(views, 2, '…and really polled twice rather than reading once');
+
+  // The default wait (v4.26.1): longer than the checks, which take about 50 minutes, and still an end.
+  let waited = 0;
+  const never = await watchCi(SHA, {
+    exec: (argv) => {
+      const k = keyFor(argv);
+      if (k === 'gh') return R('gh 2.0\n');
+      if (k === 'gh-list') return R(JSON.stringify([{ databaseId: 7, headSha: SHA, url: 'u' }]));
+      return R(JSON.stringify({ status: 'in_progress', jobs: [] }));
+    },
+    out: () => {}, sleep: async (ms) => { waited += ms; },
+  });
+  eq(waited / 60_000, 75, 'a run that never ends is waited for 75 minutes by default');
+  ok(never.state === 'unknown' && /still running .*75 minutes/.test(never.reason), '…then it is UNKNOWN, as before, never green and never red');
 }
 
 // ─────────────────────────────────────────────────────────────────────────

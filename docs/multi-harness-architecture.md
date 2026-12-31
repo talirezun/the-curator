@@ -180,7 +180,7 @@ for Claude Code, `"antigravity"` for Antigravity, `"opencode"` for opencode).
 
 | Agent harness | Reads | Notes |
 |---|---|---|
-| Claude Code, and the Claude app's Code tab | `CLAUDE.md` | Reads `AGENTS.md` only when there is no `CLAUDE.md` or `CLAUDE.local.md` in the folder or above (Claude Code 2.1.277 and later) |
+| Claude Code, and the Claude app's Code tab | `CLAUDE.md` | Reads `AGENTS.md` only when there is no `CLAUDE.md` or `CLAUDE.local.md` in the folder or above (Claude Code 2.1.277 and later). Setup does not rely on that and writes a one-line `CLAUDE.md` holding `@AGENTS.md` |
 | The Claude app's chat | none | It has no instructions file |
 | Codex | `AGENTS.md` | `AGENTS.override.md` in the same folder replaces it; a 32 KiB cap |
 | OpenCode | `AGENTS.md` | Reads `CLAUDE.md` only when there is no `AGENTS.md`; a folder's `AGENTS.md` always wins |
@@ -190,20 +190,21 @@ Two agent harnesses that open the same project folder share the same files.
 
 **The precedence hazard.** Creating a file can switch another agent harness OFF the file it was reading:
 
-- a new `CLAUDE.md` beside a team's `AGENTS.md` makes Claude Code stop reading `AGENTS.md`;
+- a new `CLAUDE.md` beside a team's `AGENTS.md` makes Claude Code stop reading `AGENTS.md`, unless it holds `@AGENTS.md`;
 - a new `AGENTS.md` beside a `CLAUDE.md` hides the `CLAUDE.md` from OpenCode;
 - a `CLAUDE.local.md` also turns off `AGENTS.md` for Claude Code.
 
 v4.16 created a missing file without looking at what exists. Since v4.17.0 Setup scans first (`src/brain/setup-install/instructions-scan.js`) and follows one rule:
 **prefer adding to an existing file over creating a second one.**
 
-| The folder holds | v4.17.0 adds the section to |
+| The folder holds | Setup writes |
 |---|---|
-| `AGENTS.md` only | `AGENTS.md` (it serves Codex, OpenCode, Antigravity and Claude Code 2.1.277+); never creates `CLAUDE.md`. For an older Claude Code, a one-line `CLAUDE.md` holding `@AGENTS.md` |
+| `AGENTS.md` only | `AGENTS.md`, and when Claude Code or the Claude app is used here, a one-line `CLAUDE.md` holding `@AGENTS.md` |
 | `CLAUDE.md` only, and only OpenCode besides Claude | `CLAUDE.md` |
-| `CLAUDE.md` only, with Codex or Antigravity | `AGENTS.md` must be created: Setup says that OpenCode then stops reading `CLAUDE.md`, and offers an `AGENTS.md` that imports it, or the section in both |
-| Both | Both |
-| Neither | `AGENTS.md` if any non-Claude agent harness is used here, else `CLAUDE.md` |
+| `CLAUDE.md` only, with Codex or Antigravity | `AGENTS.md` with the section, and `@AGENTS.md` appended to `CLAUDE.md` (or its existing Curator section updated); Setup warns that OpenCode then stops reading `CLAUDE.md` |
+| Both | Section in `AGENTS.md`, and `@AGENTS.md` in `CLAUDE.md` (or its existing Curator section updated) |
+| Neither | `AGENTS.md` if any non-Claude agent harness is used here (plus a one-line `CLAUDE.md` holding `@AGENTS.md` when Claude Code or the Claude app is also used here), else `CLAUDE.md` |
+| `AGENTS.md` that cannot take the section (over an agent's size limit, another project's section, not readable text) | The section itself in your `CLAUDE.md`, never a pointer to such a file. With no `CLAUDE.md`, Setup asks first |
 
 The scan covers `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `GEMINI.md` and
 `.curator-project`, and whether each is tracked by git. `GEMINI.md` is never written: Antigravity reads

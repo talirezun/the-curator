@@ -55,6 +55,10 @@ const { appendRun } = await import('../src/brain/setup-install/runs.js');
 const { newRunId } = await import('../src/brain/setup-install/common.js');
 const { projectNeedsFor } = await import('../src/routes/setup.js');
 
+// The moments are counted from today; a day of another year is said with its year (§4b pins that rule at a fixed moment).
+const noonAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(12, 0, 0, 0); return d; };
+const daysAgo = (n) => noonAgo(n).toISOString();
+const dayOf = (n) => { const d = noonAgo(n); return d.getDate() + ' ' + d.toLocaleString('en-GB', { month: 'long' }) + (d.getFullYear() === new Date().getFullYear() ? '' : ' ' + d.getFullYear()); };
 let passed = 0; let failed = 0;
 const ok = (c, m, d) => {
   if (c) { passed++; console.log('  ✓ ' + m); }
@@ -132,16 +136,16 @@ try {
 
     // only-here (2 projects, oldest since) + newer (1 project) + same/unknown/as-before
     const sent = [
-      { domain: 'projects', project: 'cedar-notes', verdict: 'only-here', since: '2026-12-16T09:00:00.000Z' },
-      { domain: 'projects', project: 'lantern', verdict: 'only-here', since: '2026-12-19T09:00:00.000Z' },
+      { domain: 'projects', project: 'cedar-notes', verdict: 'only-here', since: daysAgo(14) },
+      { domain: 'projects', project: 'lantern', verdict: 'only-here', since: daysAgo(11) },
       { domain: 'projects', project: 'river-gate', verdict: 'same', since: null },
     ];
     const m1 = L.leftModel(ovAsk, { plan: afterRun, settled, sent });
     ok(m1.count === 0 && m1.amber === 0 && m1.later.length === 1, 'only-here: grey later group only, not counted');
     const c1 = m1.later[0];
     const h1 = V.sentCardHtml(c1, { here: 'This computer' });
-    ok(c1.title === 'New agent instructions, only here' && c1.says === 'holiday-flat and watering-plan, since 16 December. Your agents work fine meanwhile.', 'only-here exact title and oldest-since text', c1);
-    ok(h1.includes('When you have time') && h1.includes('New agent instructions, only here') && h1.includes('holiday-flat and watering-plan, since 16 December. Your agents work fine meanwhile.'), 'only-here card markup matches picture words');
+    ok(c1.title === 'New agent instructions, only here' && c1.says === `holiday-flat and watering-plan, since ${dayOf(14)}. Your agents work fine meanwhile.`, 'only-here exact title and oldest-since text', c1);
+    ok(h1.includes('When you have time') && h1.includes('New agent instructions, only here') && h1.includes(`holiday-flat and watering-plan, since ${dayOf(14)}. Your agents work fine meanwhile.`), 'only-here card markup matches picture words');
     ok(h1.includes('This computer') && h1.includes('GitHub') && h1.includes('Your other computers') && h1.includes('is-lit'), 'only-here picture: This computer (lit) - - GitHub - - Your other computers');
     ok(h1.includes('Copy the request for my agent') && !/Check again/.test(h1) && !/CLAUDE\.md|AGENTS\.md/.test(h1) && !/kit-mk-needs-you|data-state="needs-you"/.test(h1), 'only-here: no Check again, no file names in visible words, no amber class', h1);
     ok(c1.prompt === L.commitPrompt(c1.list), 'only-here uses existing commitPrompt unchanged');
@@ -151,10 +155,10 @@ try {
     ok(mNoSince.later[0].says === 'holiday-flat. Your agents work fine meanwhile.', 'only-here without since leaves out ", since …"', mNoSince.later[0].says);
 
     // newer (single + multiple + no since)
-    const mNewer1 = L.leftModel(ovAsk, { plan: afterRun, settled, sent: [{ domain: 'projects', project: 'cedar-notes', verdict: 'newer', since: '2026-12-23T12:00:00.000Z' }] });
+    const mNewer1 = L.leftModel(ovAsk, { plan: afterRun, settled, sent: [{ domain: 'projects', project: 'cedar-notes', verdict: 'newer', since: daysAgo(7) }] });
     const cN1 = mNewer1.later[0];
     const hN1 = V.sentCardHtml(cN1, {});
-    ok(mNewer1.count === 0 && cN1.title === 'GitHub has a newer holiday-flat' && cN1.says === 'Since 23 December. Nothing is lost.', 'newer single exact title and text', cN1);
+    ok(mNewer1.count === 0 && cN1.title === 'GitHub has a newer holiday-flat' && cN1.says === `Since ${dayOf(7)}. Nothing is lost.`, 'newer single exact title and text', cN1);
     ok(hN1.includes('GitHub') && hN1.includes('This folder') && hN1.includes('is-lit') && hN1.includes('Copy the request for my agent'), 'newer picture: GitHub (lit) - - This folder + copy button');
     ok(!/Check again/.test(hN1) && !/CLAUDE\.md|AGENTS\.md/.test(hN1) && !/kit-mk-needs-you|data-state="needs-you"/.test(hN1), 'newer: no Check again, no file names, no amber');
 
@@ -168,7 +172,7 @@ try {
     const mQuiet = L.leftModel(ovAsk, { plan: afterRun, settled, sent: [
       { domain: 'projects', project: 'cedar-notes', verdict: 'same', since: null },
       { domain: 'projects', project: 'lantern', verdict: 'unknown', since: null },
-      { domain: 'projects', project: 'river-gate', verdict: 'as-before', since: '2026-12-16T09:00:00.000Z' },
+      { domain: 'projects', project: 'river-gate', verdict: 'as-before', since: daysAgo(14) },
     ] });
     ok(mQuiet.later.length === 0 && mQuiet.count === 0 && mQuiet.amber === 0, 'same, unknown, as-before show no card and count nothing', mQuiet.later);
     const wantOne = 'GitHub could not be asked whether watering-plan’s agent instructions were sent.';
@@ -194,13 +198,13 @@ try {
     // same / as-before only -> no unknown sentence
     const mSameOnly = L.leftModel(ovAsk, { plan: afterRun, settled, sent: [
       { domain: 'projects', project: 'cedar-notes', verdict: 'same', since: null },
-      { domain: 'projects', project: 'river-gate', verdict: 'as-before', since: '2026-12-16T09:00:00.000Z' },
+      { domain: 'projects', project: 'river-gate', verdict: 'as-before', since: daysAgo(14) },
     ] });
     ok(mSameOnly.sentUnknown.sentence === '' && !/GitHub could not be asked/.test(WI.leftHtml(mSameOnly, { here: 'This computer' })), 'same/as-before only: no unknown sentence');
 
     // only-here + unknown together -> grey card followed by quiet sentence, still count 0
     const mMixed = L.leftModel(ovAsk, { plan: afterRun, settled, sent: [
-      { domain: 'projects', project: 'cedar-notes', verdict: 'only-here', since: '2026-12-16T09:00:00.000Z' },
+      { domain: 'projects', project: 'cedar-notes', verdict: 'only-here', since: daysAgo(14) },
       { domain: 'projects', project: 'lantern', verdict: 'unknown', since: null },
     ] });
     const hMixed = WI.leftHtml(mMixed, { here: 'This computer' });
@@ -226,12 +230,12 @@ try {
       'river-gate': { folder: 'herb-shelf', files: ['CLAUDE.md'], ask: true },
     });
     const m = L.leftModel(ovAsk, { plan: afterRun, settled, sent: [
-      { domain: 'projects', project: 'cedar-notes', verdict: 'only-here', since: '2026-12-16T09:00:00.000Z' },
-      { domain: 'projects', project: 'lantern', verdict: 'only-here', since: '2026-12-18T09:00:00.000Z' },
+      { domain: 'projects', project: 'cedar-notes', verdict: 'only-here', since: daysAgo(14) },
+      { domain: 'projects', project: 'lantern', verdict: 'only-here', since: daysAgo(12) },
       { domain: 'projects', project: 'river-gate', verdict: 'same', since: null },
     ] });
     const own = L.sentOf(m, 'project:projects/cedar-notes');
-    ok(own && own.says === 'cedar-notes, since 16 December. Your agents work fine meanwhile.' && !/lantern/.test(own.prompt), 'project page gets singular card with its own request only', own);
+    ok(own && own.says === `cedar-notes, since ${dayOf(14)}. Your agents work fine meanwhile.` && !/lantern/.test(own.prompt), 'project page gets singular card with its own request only', own);
     ok(L.sentOf(m, 'project:projects/river-gate') === null, 'same verdict gives nothing on project page');
     const line = m.projects.find((l) => l.key === 'project:projects/cedar-notes');
     const pgHtml = WI.projectHtml(line, null, { dm: { rows: [] }, sent: own, here: 'This computer' });

@@ -102,6 +102,11 @@ export function lineOf(t, p, o) {
   }
   if (t.needsYou === 'merge') {
     const closed = t.github && t.github.state === 'closed';
+    // v4.26.1: opened here, or put off with Not now: calm, the same way to the pull request, no longer counted.
+    if (t.opened || (t.item && o.putOff && o.putOff(t.item))) {
+      const say = t.opened ? 'Opened ' + (fmtAge(t.opened.at, now) || 'earlier') + ', waiting for your merge.' : 'Waits for your merge.';
+      return { ...at(3, 'wait', say, { act: t.pr && /^https:\/\//.test(str(t.pr.url)) ? { label: 'Open ' + pr + ' on GitHub', kind: 'pr', url: t.pr.url } : null }), calm: true, mark: taskMark({ state: t.state }) };
+    }
     return at(3, 'need', closed ? 'Closed on GitHub without a merge.' : (review && review.kind === 'approved' ? 'Approved. ' : '') + 'You merge this one.',
       { act: t.pr && /^https:\/\//.test(str(t.pr.url)) ? { label: 'Open ' + pr + ' on GitHub', kind: 'pr', url: t.pr.url } : { label: 'See what to do', kind: 'task' } });
   }
@@ -282,13 +287,13 @@ export function sentence(plans) {
  * THE PAGE. d = GET /api/all-projects, seen = what this person saw last: { at, pos: { key: sig } } or null.
  *   → { sentence, plans, moved: [{ key, from }], since, needs: { n, key }, rows, life, missing }
  */
-export function pageModel(d, seen = null) {
+export function pageModel(d, seen = null, { putOff = null } = {}) {
   const now = ms(d.now) || Date.now();
   const working = new Map(arr(d.working).map((w) => [(w.domain ? w.domain + '/' : '') + w.project, w.agents]));
   const byKey = new Map([...working].map(([k, v]) => [k.toLowerCase(), v]));
   const seenOk = seen && seen.at && seen.pos ? seen : null;
   const who = d.who || null;
-  const plans = arr(d.plans).map((p) => planModel(p, { now, seen: seenOk, who, busy: new Set((byKey.get(keyOf(p).toLowerCase()) || []).map((id) => (id === 'claude-desktop' ? 'claude-code' : id))) }))
+  const plans = arr(d.plans).map((p) => planModel(p, { now, seen: seenOk, who, putOff, busy: new Set((byKey.get(keyOf(p).toLowerCase()) || []).map((id) => (id === 'claude-desktop' ? 'claude-code' : id))) }))
     .sort((a, b) => Number(a.over) - Number(b.over));
   const moved = !seenOk ? [] : plans.flatMap((p) => p.lines).filter((l) => seenOk.pos[l.key] !== sigOf(l)).map((l) => ({ key: l.key, from: seenOk.pos[l.key] === undefined ? 0 : posOf(seenOk.pos[l.key]) }));
   const need = plans.flatMap((p) => p.all).filter((l) => l.tok === 'need');

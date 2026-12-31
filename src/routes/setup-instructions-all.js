@@ -47,7 +47,8 @@ import { getDomainsDir, getProjectRepos } from '../brain/config.js';
 import * as workingState from '../brain/working-state.js';
 import { gitFacts as defaultGitFacts } from '../brain/git-facts.js';
 import { vetRepo, planSection, planMarker } from '../brain/setup-install/section-write.js';
-import { defaultIO, readExact } from '../brain/setup-install/common.js';
+import { decodeUtf8, defaultIO, hasBom, readExact } from '../brain/setup-install/common.js';
+import { findImportedInstructions } from '../brain/setup-check.js';
 import { applyItems } from '../brain/setup-install/execute.js';
 import { installHome, installPlatform, newToken, TOKEN_RE, TOKEN_TTL_MS } from '../brain/mcp-install.js';
 import { gate, fail, installerCtx, undoAnswer } from './setup-connect.js';
@@ -132,6 +133,7 @@ export function repoOwnership({ originOwner, yourOwner, isRepo }) {
 const W = Object.freeze({
   update: { simple: 'An earlier Curator section. It becomes the short section.', pro: 'Earlier composition (‹id›) → the short section (SECTION_TEMPLATE).' },
   current: { simple: 'Up to date.', pro: 'The short section is current.' },
+  leadCurrent: { simple: 'Points to ‹f› — up to date.', pro: 'Imports ‹f› (up to date).' },
   link: { simple: 'A link to ‹f›, so it gets the same section.', pro: 'Symbolic link to ‹f› in the same folder: written through its target once.' },
   linkOutside: { simple: 'A link to a file outside this project. The Curator does not write through it.', pro: 'Symbolic link whose target is outside the project folder (symlink_outside).' },
   custom: { simple: 'Your own working-state section, not written by The Curator. It stays as it is.', pro: 'Custom working-state text (block_custom): left unless replaced.' },
@@ -227,7 +229,16 @@ export async function planAll(choices = {}) {
       if (s.reason === 'block_custom') {
         Object.assign(f, { state: 'custom', replaceable: s.replaceable === true, choices: s.replaceable ? ['keep', 'replace'] : [], choice: 'keep', words: s.replaceable ? W.customReplaceable : W.custom });
       } else if (s.action === 'none') Object.assign(f, { state: 'current', choice: null, words: W.current });
-      else if (s.action === 'add') Object.assign(f, { state: 'no-section', choice: null, words: W.noSection });
+      else if (s.action === 'add') {
+        const text = name === 'CLAUDE.md' && cur.state === 'ok' ? decodeUtf8(hasBom(cur.bytes) ? cur.bytes.subarray(3) : cur.bytes) : null;
+        const imp = text !== null ? findImportedInstructions(v.repo, text, { domain, project, domainNeeded }) : null;
+        // Only a led-to file that really holds the current section reads as up to date.
+        if (imp && imp.current && !imp.wrongProject) {
+          Object.assign(f, { state: 'current', importedFrom: imp.importedName, choice: null, words: fillW(W.leadCurrent, { '‹f›': imp.importedName }) });
+        } else {
+          Object.assign(f, { state: 'no-section', choice: null, words: W.noSection });
+        }
+      }
       else if (s.action === 'refuse') {
         Object.assign(f, { state: 'refused', reason: s.reason, choice: null, words: fillW(W.refused, { '‹r›': REFUSAL_WORDS[s.reason] || s.reason }) });
       } else {

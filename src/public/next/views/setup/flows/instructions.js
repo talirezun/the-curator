@@ -37,7 +37,7 @@ export function scanRows(scan) {
     const gitWord = !g ? '' : g.ignored ? 'kept on this computer (git-ignored)' : g.uncommitted ? 'not committed yet · your other computers won’t get it' : g.unpushed ? 'not pushed yet' : g.behind ? 'older here · update it with git pull' : g.tracked ? '' : 'not in the project’s repository yet';
     const state = !f.present ? 'off' : (f.block === 'current' || f.block === 'edited') ? (g && (g.uncommitted || g.unpushed) ? 'waiting' : 'ready') : (f.block === 'older' || f.block === 'custom') ? 'waiting' : f.name === 'GEMINI.md' ? 'off' : 'needs-you';
     // B2: a link to another instruction file is said as that file.
-    const blockWord = f.linkTo ? 'a link to ' + f.linkTo + ' · gets the same section' : (BLOCK_WORD[f.block] || '');
+    const blockWord = f.linkTo ? 'a link to ' + f.linkTo + ' · gets the same section' : f.importedFrom ? 'points to ' + f.importedFrom + ' · ' + (BLOCK_WORD[f.block] || '') : (BLOCK_WORD[f.block] || '');
     const sub = [f.present ? blockWord : 'not in this folder', readers.length ? 'read here by ' + list(readers) : '', gitWord].filter(Boolean).join(' · ');
     return { kind: f.name === 'GEMINI.md' ? undefined : state, icon: f.name === 'GEMINI.md' ? 'page' : undefined, title: f.name, sub: sub + (f.name === 'GEMINI.md' ? ' · The Curator never writes this file' : ''),
       word: state === 'needs-you' ? 'Needs you' : undefined, name: f.name, present: !!f.present, tracked: !!(g && g.tracked) };
@@ -54,18 +54,22 @@ export function instructionsOutcome(results, keepLocal) {
   const rs = Array.isArray(results) ? results : [];
   const nameOf = (x) => String((x && (x.name || x.file || x.display || x.path)) || '');
   const isMark = (x) => (x && x.part === 'marker') || /(^|[\\/])\.curator-project$/.test(nameOf(x));
+  const isLead = (x) => !!(x && x.leadTo);
   const done = rs.filter((x) => x && ['written', 'created'].indexOf(x.outcome) !== -1);
-  const files = done.filter((x) => !isMark(x)).length;
+  const leadFiles = done.filter((x) => !isMark(x) && isLead(x));
+  const sectionFiles = done.filter((x) => !isMark(x) && !isLead(x));
   const mark = done.some(isMark);
   const refused = rs.filter((x) => x && x.outcome === 'refused');
   const share = keepLocal ? '' : 'Commit and push it to share it with your other computers.';
   const parts = [];
-  if (files) parts.push('The Curator’s section is in ' + (files === 1 ? 'the file' : files + ' files') + '.');
+  if (sectionFiles.length && leadFiles.length) parts.push('The Curator’s section is in ' + (sectionFiles.length === 1 ? 'the file' : sectionFiles.length + ' files') + ', and CLAUDE.md now points to ' + leadFiles[0].leadTo + '.');
+  else if (leadFiles.length) parts.push('CLAUDE.md now has one line that points to ' + leadFiles[0].leadTo + '.');
+  else if (sectionFiles.length) parts.push('The Curator’s section is in ' + (sectionFiles.length === 1 ? 'the file' : sectionFiles.length + ' files') + '.');
   if (mark) parts.push('The folder is marked as this project.');
   if (refused.length) {
     const why = refused.map((x) => String((x.words && x.words.simple) || nameOf(x) || 'A file')).join(' ');
     parts.push(refused.length + (refused.length === 1 ? ' part was' : ' parts were') + ' not done: ' + why + ' Check again to try once more.');
-    return { kind: 'needs-you', text: parts.join(' '), share: files || mark ? share : '' };
+    return { kind: 'needs-you', text: parts.join(' '), share: sectionFiles.length || leadFiles.length || mark ? share : '' };
   }
   if (!parts.length) return { kind: 'ready', text: 'Nothing needed changing: the section is already there.', share: '' };
   return { kind: 'ready', text: parts.join(' '), share };

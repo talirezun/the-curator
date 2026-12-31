@@ -89,6 +89,10 @@
   transition: background var(--t-state), color var(--t-state), transform var(--t-press);
 }
 
+/* A PRESS IS THE ROW'S, never a part's (v4.26.1): a mark or a figure can be drawn anew between the press and the release,
+   and the browser forgets a press whose own element is gone. */
+.cur-sb-row > * { pointer-events: none; }
+
 /* ROWS ON THE SIDEBAR MATERIAL TAKE THE ALPHA OVERLAY, never an absolute
    surface colour — an opaque fill stops the blur for the width of the row and
    reads as a hole punched in the plane. Measured on that plane:

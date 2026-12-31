@@ -28,7 +28,7 @@ import { button, linkButton } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
 import { drawerCard, drawerNote, drawerWay } from '../../shared/drawer.js';
 import { handoffBody } from './handoff-view.js';
-import { fmtAgeSkew, fmtCount } from '../../shared/format.js';
+import { fmtAge, fmtAgeSkew, fmtCount } from '../../shared/format.js';
 import { ORCHESTRATOR, WAITS_FOR, whereWords } from '../../shared/words.js';
 import { tag } from '../../shared/labels.js';
 import { monogram } from './model.js';
@@ -211,11 +211,12 @@ export function taskNeeds(resp, o = {}) {
     const said1 = !rv ? '' : ok ? rv.text + (rv.age ? ' ' + rv.age : '') + '.' : rv.kind === 'changes' ? rv.text + (rv.note ? ': “' + rv.note.replace(/[.]$/, '') + '”.' : '.') : rv.kind === 'old' ? rv.text + ': look there first.' : rv.text + ' it: look there first.';
     const own = !tm || (tm.planner && tm.planner.here);
     const note = str(t.note).replace(/[.]$/, '');
+    const newsPre = t.openedNews === true ? 'New changes since you opened it. ' : '';
     // F58: GitHub says it was closed, not merged: there is nothing to merge any more.
     if (pullWords(t) && t.github.state === 'closed') {
       const say = 'It was closed on GitHub without a merge.';
       const sub = 'Tell ' + orchHarness + ' what should happen next.';
-      return { id: t.id, kind: 'merge', icon: 'merge', closed: true, say, sub, reason: t.id + ' ' + str(t.title), detail: say + ' ' + sub,
+      return { id: t.id, kind: 'merge', icon: 'merge', closed: true, say, sub, reason: t.id + ' ' + str(t.title), detail: newsPre + say + ' ' + sub,
         fix: pr && /^https?:\/\//i.test(str(pr.url)) ? { label: 'Open ' + pr.label, act: 'task-open-pr', url: pr.url, icon: 'ext' } : { label: 'Open ' + t.id, act: 'task-open', icon: undefined } };
     }
     const line = ok ? (!note ? 'You merge it on GitHub.' : own ? 'It ' + note + ', so you merge it on GitHub.' : 'You merge it on GitHub: “' + note + '”.')
@@ -225,14 +226,24 @@ export function taskNeeds(resp, o = {}) {
     if (unseen) {   // picture f-3: no claim, and one text to copy
       const tell = ' The Curator cannot see this repository, so tell ' + orchHarness + ' when you have merged.';
       return { id: t.id, kind: 'merge', icon: 'merge', ok, say: 'Merge it on GitHub, then tell ' + orchHarness + '.', sub: unseen.line, reason: t.id + ' ' + str(t.title) + (pr && !url ? ' · pull request ' + pr.label : ''),
-        detail: (said1 ? said1 + ' ' : '') + 'You merge it on GitHub.' + tell, link: url ? { before: (said1 ? said1 + ' ' : '') + 'You merge it on GitHub: ', label: 'open ' + pr.label, url, after: '.' + tell } : null,
+        detail: newsPre + (said1 ? said1 + ' ' : '') + 'You merge it on GitHub.' + tell, link: url ? { before: newsPre + (said1 ? said1 + ' ' : '') + 'You merge it on GitHub: ', label: 'open ' + pr.label, url, after: '.' + tell } : null,
         fix: { label: 'Copy the text for ' + orchHarness, act: 'task-copy-merged' }, ...(unseen.fix ? { unseenFix: unseen.fix } : {}) };
+    }
+    const clash = !!(t.github && t.github.clash === true);
+    const openedAt = t.opened && typeof t.opened.at === 'string' ? t.opened.at : '';
+    if (openedAt && !clash) {
+      const calmLine = 'Opened ' + (fmtAge(openedAt, o.now) || 'earlier') + ', waiting for your merge.';
+      return { id: t.id, kind: 'merge', icon: 'merge', ok: false, calm: true,
+        // The message turns calm; the task's own drawer says what it said (note, review).
+        say: !note ? 'Look at the pull request, then merge it on GitHub.' : own ? 'It ' + note + '.' : '“' + t.note + '”', sub: said1,
+        reason: t.id + ' ' + str(t.title), detail: calmLine,
+        fix: url ? { label: 'Open ' + pr.label, act: 'task-open-pr', url, icon: 'ext' } : { label: 'Open ' + t.id, act: 'task-open', icon: undefined } };
     }
     const quiet = t.github && t.github.state === 'unreachable' ? ' GitHub did not answer just now: The Curator asks again when you come back to this window.' : '';
     return { id: t.id, kind: 'merge', icon: 'merge', ok,
       say: !note ? 'Look at the pull request, then merge it on GitHub.' : own ? 'It ' + note + '.' : '“' + t.note + '”', sub: said1,
       reason: t.id + ' ' + str(t.title),
-      detail: (ok ? said1 + ' ' + line : [line, said1].filter(Boolean).join(' ')) + quiet,
+      detail: newsPre + (ok ? said1 + ' ' + line : [line, said1].filter(Boolean).join(' ')) + quiet,
       fix: url ? { label: 'Open ' + pr.label, act: 'task-open-pr', url, icon: 'ext' } : { label: 'Open ' + t.id, act: 'task-open', icon: undefined } };
   });
 }
@@ -340,7 +351,8 @@ export function taskNeedSpecs(m, primary = true) {
   // wrong person or a stopped exchange is never the page's one violet next thing.
   const team = new Set(m.team ? m.team.needs : []);
   const okMark = '<span class="kit-home-need-ok">' + markerShape('ready', 12) + '</span>';
-  return m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), icon: n.icon, fix: needFixHtml(n, primary && i === 0 && (!team.has(n) || n.lead === true)), quiet: n.putItem ? notNow(n.putItem) : '',
+  const firstNotCalm = m.needs.findIndex((n) => !n.calm);
+  return m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), icon: n.icon, ...(n.calm ? { calm: true } : {}), fix: needFixHtml(n, primary && i === firstNotCalm && (!team.has(n) || n.lead === true)), quiet: n.putItem ? notNow(n.putItem) : '',
     ...(n.ask ? { over: n.reason, reason: n.ask.text, detail: n.ask.line, mono: n.ask.mono, asks: true } : { reason: n.reason, detail: n.detail }),
     ...(n.link ? { detailHtml: (n.ok ? okMark : '') + esc(n.link.before) + linkButton({ label: n.link.label, external: true, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': n.id, 'data-href': n.link.url } }) + esc(n.link.after) } : n.ok ? { detailHtml: okMark + esc(n.detail) } : {}) }));
 }

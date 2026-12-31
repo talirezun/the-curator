@@ -45,6 +45,11 @@ function ok(cond, name, detail) {
 }
 const section = (t) => console.log('\n' + t);
 const iso = (ms) => new Date(Date.now() - ms).toISOString();
+/** A recorded payload as if it was read just now: every moment in it moves by the time since it was recorded. */
+const readNow = (file) => {
+  const text = readFileSync(file, 'utf8'); const by = Date.now() - Date.parse(JSON.parse(text).checkedAt);
+  return JSON.parse(text, (k, v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) ? new Date(Date.parse(v) + by).toISOString() : v));
+};
 const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
 const ok4 = (word) => ({ state: 'ok', word });
 
@@ -206,7 +211,7 @@ for (const name of Object.keys(CAUSES)) {
     return h.includes('id="prj-agents-reads"') && fs.every((f) => new RegExp('data-kit-row-open="instructions:' + f.name.replace('.', '\\.') + '"').test(r)); };
   ok(readsOk(simple) && readsOk(pro) && ![simple, pro].some((h) => /data-setup-act="copy-block"/.test(h.slice(h.indexOf('data-prj-panel="agents"')))), "…Instructions and skills in both modes (a row per file + › to its drawer; its doing is Setup's)");
   if (CAUSES[name].copy) {
-    ok(/Another copy of harbor-api is on this Mac\./.test(words(simple)) && /Another copy of harbor-api is on this Mac\./.test(words(pro))
+    ok(/The code folder of project harbor-api exists twice\./.test(words(simple)) && /The code folder of project harbor-api exists twice\./.test(words(pro))
       && /3 commits behind its remote, as of its last fetch/.test(words(simple)), '…the second-copy item in both modes, "behind" as of its last fetch');
   }
 }
@@ -485,7 +490,7 @@ section('§F a fix appears ONCE (owner decision, 2026-11-30): in the needs-you b
 section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent configs under a fake HOME; /api/setup/projects as served, simpleText included)');
 {
   const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
-  const load = (n) => JSON.parse(readFileSync(join(FX, n + '.json'), 'utf8'));
+  const load = (n) => readNow(join(FX, n + '.json'));
   const names = readdirSync(FX).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
   ok(names.length >= 12, 'the real-payload fixtures are there (' + names.length + ')');
   const o = { machineWord: 'Mac' };
@@ -545,7 +550,7 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
     const t = ag(d);
     const card = M.agentChecklist(t, d, { ...o, simple: true });
     const save = card.items.find((i) => i.key === 'save');
-    ok(card.kind === 'ready' && save.state === 'done' && /^Saved \d+ (?:days?|weeks?|months?) ago from this Mac\.$/.test(card.reason), 'M4 saved here 5 days ago, on travel-air under “main” 2 h ago: this Mac\'s card is Ready, its save line done', JSON.stringify([card.kind, save.state, card.reason]));
+    ok(card.kind === 'ready' && save.state === 'done' && /^Saved 5 days ago from this Mac\.$/.test(card.reason), 'M4 saved here 5 days ago, on travel-air under “main” 2 h ago: this Mac\'s card is Ready, its save line done', JSON.stringify([card.kind, save.state, card.reason]));
     const ns = simpleNotices(d).filter((x) => x.tool === 'antigravity');
     ok(ns.length === 1 && !ns[0].pointsTo && /travel-air/.test(ns[0].title) && !/travel-air-9a8b7c|“antigravity”/.test(ns[0].title + ns[0].line),
       'M4 the notice names travel-air (not its folder id, not the agent\'s id) and points to no line of this Mac', JSON.stringify(ns));
@@ -606,7 +611,7 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
   {
     const both = load('saved-both');
     const sv = M.agentChecklist(ag(both), both, o).items.find((i) => i.key === 'save');
-    ok(sv.state === 'done' && /^Saved \d+ (?:days?|weeks?|months?) ago from this Mac\.$/.test(sv.reason), 'X6: the card\'s save line reads THIS Mac\'s own save (5 days), never the newest anywhere (2 hr, travel-air)', sv.reason);
+    ok(sv.state === 'done' && /^Saved 5 days ago from this Mac\.$/.test(sv.reason), 'X6: the card\'s save line reads THIS Mac\'s own save (5 days), never the newest anywhere (2 hr, travel-air)', sv.reason);
     const gem = load('block-in-gemini-md-only');
     const pair = M.agentChecklist(ag(gem), gem, o).items.find((i) => i.key === 'instructions').actions[1];
     ok(pair.attrs['data-name'] === 'GEMINI.md', 'X13: Show the file opens the file the agent reads here (GEMINI.md), never always AGENTS.md', pair.attrs['data-name']);
@@ -892,7 +897,7 @@ section('§RP "Can continue, proven by its save" (owner decision 2026-12-02): an
 {
   const VZ = await import('../src/public/next/shared/viz.js');
   const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
-  const load = (n) => JSON.parse(readFileSync(join(FX, n + '.json'), 'utf8'));
+  const load = (n) => readNow(join(FX, n + '.json'));
   const o = { machineWord: 'Mac' };
   const tool = (d, id) => d.tools.find((t) => t.id === id);
   const readerKind = (d, id, pro) => (/data-agent-kind="([^"]+)"/.exec(S.toolReaderContent(d, id, { pro, word: 'Mac' }).bodyHtml) || [])[1];

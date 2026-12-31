@@ -51,6 +51,7 @@ function buildersOf(p) {
 
 /** The sentence of a builder's box. */
 function deskLine(t, p) {
+  if (t.calm && !p.past) return (t.calmLine || 'Waits for your merge') + '.';
   if (t.state === 'merged') return pullWords(t, p.now);
   if (t.state === 'done') return lastWord(t) || 'Finished.';
   if (t.state === 'blocked') return p.needIds.has(t.id) ? 'Waits for your answer.' : 'Waits for an answer.';

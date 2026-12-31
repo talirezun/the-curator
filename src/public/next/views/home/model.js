@@ -30,7 +30,7 @@ import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js'
 import { BACK_UP_NOW } from '../../shared/verbs.js';
 import { arrivals } from '../../shared/arrivals.js';
 import { backDay } from '../../shared/put-away.js';
-import { isSerious, keyId, cantItem, backupItem, askItem, teamStoppedItem, SERIOUS_REASONS, SNOOZABLE_REASONS } from '../../shared/needs-snooze-rule.js';
+import { isSerious, keyId, cantItem, backupItem, askItem, mergeItem, copyItem, teamStoppedItem, SERIOUS_REASONS, SNOOZABLE_REASONS } from '../../shared/needs-snooze-rule.js';
 import { TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP, HOME_U3, CLOUD_NEEDS, IDEA_WORDS, MERGE_CHECK_WORDS, projectRow } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
@@ -167,6 +167,7 @@ export function mergeNeedsSummary(p, entry) {
     title: n.title, use: str(n.use) ? n.use : '', tool: n.tool || null, kind: n.kind || null, needId: n.needId || null,
     computerName: n.computerName || null, computer: n.computer || null, live: n.live === true, reason: str(n.reason) ? n.reason : undefined,
     snoozeKey: typeof n.snoozeKey === 'string' ? n.snoozeKey : null, fromSummary: true,
+    ...(n.folders ? { folders: n.folders } : {}),
   }));
   return { ...p, needs: rows.map((r) => r.title), needRows: rows, resumes: null, keptAt: entry.checkedAt,
     ...(typeof entry.inUse === 'boolean' ? { inUse: entry.inUse } : {}),
@@ -258,6 +259,16 @@ export function homeNeeds(o = {}) {
     const rows = countedNeedRows(p, o.sync, now, o.hereName);
     if (!rows || !rows.length) continue;
     const r = projectReading(p, now);
+    const copyFolders = [];
+    for (const row of rows) {
+      if (row && typeof row.needId === 'string' && /^copy:/.test(row.needId) && row.folders) {
+        const rs = row.folders.repo && str(row.folders.repo.show);
+        const cs = row.folders.copy && str(row.folders.copy.show);
+        if (rs && !copyFolders.includes(rs)) copyFolders.push(rs);
+        if (cs && !copyFolders.includes(cs)) copyFolders.push(cs);
+      }
+    }
+    let copyAdded = false;
     rows.forEach((row, i) => {
       if (row.kind === 'sync-incoming') {
         // A backup that ran AFTER this reading brought in everything the
@@ -270,12 +281,18 @@ export function homeNeeds(o = {}) {
         incomingRows.push({ who, p, r, i });
         return;
       }
+      const isCopy = typeof row.needId === 'string' && /^copy:/.test(row.needId);
+      if (isCopy) {
+        if (copyAdded) return;
+        copyAdded = true;
+      }
       const reason = reasonOfRow(row);
       // M6: "in use now" / "used …" come from THIS project's own use in the live
       // presence reading, never from a reading kept for up to a day.
       const own = row.tool ? useOfProject(o.presence, p.domain, p.project, row.tool, now) : null;
       const rowLive = own ? own.live : row.live === true;
       const rowUse = own ? own.use : (row.use || '');
+      const title = isCopy ? 'The code folder of project ' + p.project + ' exists twice' : row.title;
       out.push({
         key: 'agents:' + p.domain + '/' + p.project + ':' + i, brain: 'agents',
         // v4.13.0 (N-8): `agents:<domain>/<project>:<harnessId>:<reasonId>` —
@@ -283,9 +300,10 @@ export function homeNeeds(o = {}) {
         // the rule (shared/needs-snooze-rule.js) decides if it is snoozable.
         snoozeKey: row.snoozeKey !== undefined ? row.snoozeKey : (row.tool && reason ? 'agents:' + p.domain + '/' + p.project + ':' + row.tool + ':' + reasonId(reason) : null),
         snoozeWord: reason || undefined,
-        short: row.title,
-        title: row.title,
+        short: title,
+        title,
         needId: row.needId || null,
+        ...(isCopy ? { copy: { project: p.project, folders: copyFolders }, item: copyItem(p.domain, p.project) } : {}),
         // v4.17.1 final gates (e2e-real-computer R1/C1): the class this row was judged by, kept, so
         // Setup's ownership (ownedBySetup) reads the SAME class — "Antigravity: its skills are not
         // installed yet" carries its class only in the source row, and stayed on Home as a second,
@@ -369,7 +387,7 @@ export function homeNeeds(o = {}) {
   out.push(...laneNeedRows(o.presence, now), ...modelNeedRows(o.modelNeeds));
   // v4.18.0 (contract §6 needs, §7): ONE row per orchestrated project with ◆ tasks;
   // v4.19.0: then what a Team project adds (GET /api/needs), drawn exactly as the server words it.
-  out.push(...taskNeedRows(o.taskNeeds, { split: o.split === true }), ...teamNeedRows(o.taskNeeds));
+  out.push(...taskNeedRows(o.taskNeeds, { split: o.split === true, now }), ...teamNeedRows(o.taskNeeds));
   // ONE Back up now on the page: a row that has it already says what else it fetches.
   const cloud = cloudNeedRows(o.taskNeeds, { nameOf, now }); const backUp = out.find((x) => x.fix.kind === 'back-up-now');
   const waiting = backUp && cloud.find((x) => x.fix.kind === 'back-up-now');
@@ -383,9 +401,10 @@ export function homeNeeds(o = {}) {
   out.unshift(...setupNeedRows(o.setup));
   // v4.22.0 (C1 F8): an agent that asks you something waits for you: its row stands first.
   out.sort((a, b) => (a.question === b.question ? 0 : a.question ? -1 : 1));
-  // E1: the first row's press is the view's one primary — a Backup row
+  // E1: the first non-calm row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
-  return out.map((it, i) => ({ ...it, primary: i === 0 }));
+  const firstIdx = out.findIndex((it) => !it.calm);
+  return out.map((it, i) => ({ ...it, primary: i === firstIdx }));
 }
 
 /**
@@ -428,7 +447,7 @@ function checkOf(raw) {
  * clash state. A row that names no project, or a project twice, is dropped
  * (the first wins). PURE.
  */
-export function taskNeedRows(rows, { split = false } = {}) {
+export function taskNeedRows(rows, { split = false, now = Date.now() } = {}) {
   const out = [];
   const seen = new Set();
   for (const r of Array.isArray(rows) ? rows : []) {
@@ -441,6 +460,7 @@ export function taskNeedRows(rows, { split = false } = {}) {
     const named = (Array.isArray(r.tasks) ? r.tasks : []).filter((x) => x && TASK_ID_RE.test(str(x.id)) && TASK_NEED_WORDS[x.why]);
     const lastExtra = r.open === 'last' && str(t.stream) && str(t.machine) ? { stream: t.stream, machine: t.machine, ...(str(t.at) ? { at: t.at } : {}) } : {};
     const fixKind = r.open === 'last' ? 'last' : 'tasks';
+    const itemOfMerge = (x) => mergeItem(domain, project, { id: x.id, title: str(x.title), clash: x.clash === true, closed: x.closed === true, check: checkOf(x.check).state });
     if (split) {
       const asks = named.filter((x) => x.why === 'blocked');
       const merges = named.filter((x) => x.why === 'merge');
@@ -460,14 +480,26 @@ export function taskNeedRows(rows, { split = false } = {}) {
       }
       for (const x of merges) {
         const clash = x.clash === true;
+        const closed = x.closed === true;
         const base = typeof x.base === 'string' && BRANCH_RE.test(x.base) ? x.base : '';
+        const openedAt = x.opened && typeof x.opened.at === 'string' ? x.opened.at : '';
+        const calm = !clash && !closed && !!openedAt;
+        const news = x.news === true;
+        const extra = clash ? ' · ' + MERGE_CHECK_WORDS.clashDetail : closed ? ' · ' + MERGE_CHECK_WORDS.closedDetail : '';
+        const detail = calm
+          ? project + ' · Opened ' + (fmtAge(openedAt, now) || 'earlier') + ', waiting for your merge'
+          : news
+            ? project + ' · New changes since you opened it' + extra
+            : project + extra;
         out.push({
           key: 'tasks:' + domain + '/' + project + ':' + x.id, brain: 'agents', cls: 'tasks', level: 'amber', merge: true,
           ...(clash ? { clash: true } : {}),
           ...(x.pr === true ? { pr: true } : {}),
+          ...(calm ? { calm: true } : {}),
+          item: itemOfMerge(x),
           title: clash ? MERGE_CHECK_WORDS.clashTitle(x.id, base) : TASK_NEED_WORDS.merge(x.id),
           short: project, project,
-          detail: clash ? project + ' · ' + MERGE_CHECK_WORDS.clashDetail : x.closed === true ? project + ' · ' + MERGE_CHECK_WORDS.closedDetail : project,
+          detail,
           check: checkOf(x.check),
           fix: { kind: fixKind, label: clash ? OPEN_THE_PROJECT : REVIEW, target: { domain, project, task: x.id, ...lastExtra } },
         });
@@ -476,13 +508,33 @@ export function taskNeedRows(rows, { split = false } = {}) {
     }
     // v4.22.0 (C1 F8): a question comes first, in its own words (quoted: they are the agent's).
     const asks = named.filter((x) => x.why === 'blocked');
+    const merges = named.filter((x) => x.why === 'merge');
+    const others = named.filter((x) => x.why !== 'blocked' && x.why !== 'merge');
+    const parts = merges.map((x) => ({
+      ...itemOfMerge(x),
+      ...(x.opened && typeof x.opened.at === 'string' && x.clash !== true && x.closed !== true ? { calm: { at: x.opened.at } } : {}),
+      ...(x.news === true ? { news: true } : {}),
+    }));
     const words = asks.concat(named.filter((x) => x.why !== 'blocked'))
       .map((x, i) => (i === 0 && x.why === 'blocked' && str(x.question) ? x.id + ' asks: “' + cutQuestion(x.question) + '”' : TASK_NEED_WORDS[x.why](x.id)));
-    const detail = words.length ? words.slice(0, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : '') : str(r.detail);
+    const baseDetail = words.length ? words.slice(0, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : '') : str(r.detail);
+    const mergesOnly = merges.length > 0 && asks.length === 0 && others.length === 0;
+    const allCalm = mergesOnly && parts.every((p) => p.calm);
+    const anyNews = mergesOnly && !allCalm && parts.some((p) => p.news);
+    let detail = baseDetail;
+    if (allCalm) {
+      const newestAt = parts.map((p) => p.calm.at).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+      detail = 'Opened ' + (fmtAge(newestAt, now) || 'earlier') + ', waiting for your merge';
+    } else if (anyNews) {
+      detail = 'New changes since you opened it · ' + baseDetail;
+    }
     const task = TASK_ID_RE.test(str(t.task)) ? t.task : (named[0] ? named[0].id : '');
     out.push({
       key: 'tasks:' + domain + '/' + project, brain: 'agents', cls: 'tasks', level: 'amber',
-      title: HOME_WORDS.needsProject(project), short: project, detail, ...(asks.length ? { question: true, asking: asks.map((x) => ({ id: x.id, q: str(x.question) })), waits: named.filter((x) => x.why !== 'blocked').map((x) => x.id) } : {}),
+      title: HOME_WORDS.needsProject(project), short: project, detail,
+      ...(allCalm ? { calm: true } : {}),
+      ...(mergesOnly ? { parts } : parts.length ? { keeps: parts } : {}),
+      ...(asks.length ? { question: true, asking: asks.map((x) => ({ id: x.id, q: str(x.question) })), waits: named.filter((x) => x.why !== 'blocked').map((x) => x.id) } : {}),
       // v4.23.0: the same question in its parts, for a row that shows it large; `also` = what else waits there.
       ...(asks.length && str(asks[0].question) ? { ask: { id: asks[0].id, q: cutQuestion(asks[0].question), also: words.slice(1, 3).join(' · ') + (words.length > 3 ? ' · +' + fmtCount(words.length - 3) : ''), ...(asks[0].asker && str(asks[0].asker.label) ? { asker: asks[0].asker } : {}) } } : {}),
       fix: { kind: fixKind, label: REVIEW, target: { domain, project, task, ...lastExtra } },   // `last`: nobody orchestrates there, so the Tasks have no such row
@@ -627,8 +679,8 @@ export function projectNeedRows(p, sync, o = {}) {
 /** ONE count: what the header, the rail, the sentence and the band's badge say.
  *  A grouped row stands for `count` projects (its own), every other row for one. PURE. */
 export function needsCount(list) {
-  // M8: the quiet Setup row ("Not yet") is said, never counted as a ◆.
-  return (Array.isArray(list) ? list : []).reduce((n, it) => n + (it && it.quiet === true ? 0 : it && Number.isInteger(it.count) && it.count > 0 ? it.count : 1), 0);
+  // M8: the quiet Setup row ("Not yet") and calm opened rows are said, never counted as a ◆.
+  return (Array.isArray(list) ? list : []).reduce((n, it) => n + (it && (it.quiet === true || it.calm === true) ? 0 : it && Number.isInteger(it.count) && it.count > 0 ? it.count : 1), 0);
 }
 
 
@@ -673,7 +725,8 @@ export function snoozeItemOf(it) {
     const p = it.fix.target, one = it.asking.length === 1 && !it.waits.length ? it.asking[0] : null;
     return one ? askItem(p.domain, p.project, one.id, one.q) : { key: 'asks:' + keyId(p.domain + '/' + p.project), word: it.asking.map((x) => x.id + ' ' + x.q).join('\n'), detail: it.waits.join(' ') };
   }
-  // A split merge row (Pro): own stable key; title + check words so a clash or check change brings it back.
+  // A split merge row (Pro): ONE key and fingerprint with its project's page (mergeItem).
+  if (it.item && str(it.item.key)) return it.item;
   if (it.merge) {
     const p = (it.fix && it.fix.target) || {};
     const own = p.domain && p.project && p.task
@@ -706,6 +759,30 @@ export function applySnooze(needs, o = {}) {
   const active = [];
   const snoozed = [];
   for (const it of list) {
+    if (Array.isArray(it.parts) && it.parts.length) {
+      const ok = !!(rule && items && it.quiet !== true && it.parts.every((pt) => pt && rule.isSnoozable(pt.key)));
+      const said = ok ? { snoozable: true, putItem: it.parts[0], putParts: it.parts } : { snoozable: false };
+      if (ok) {
+        const matched = it.parts.map((pt) => {
+          const e = items.find((x) => x && x.key === pt.key);
+          return e && rule.isSnoozed(pt, e, now) ? e : null;
+        });
+        if (matched.every(Boolean)) {
+          const soonest = matched.map((e) => e.until).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+          snoozed.push({ ...it, ...said, serious: it.parts.some((pt) => isSerious(pt.key)), until: soonest, primary: false });
+          continue;
+        }
+        const openedParts = it.parts.filter((pt) => pt.calm);
+        if (openedParts.length && it.parts.every((pt, idx) => matched[idx] || pt.calm)) {
+          const newestAt = openedParts.map((pt) => pt.calm.at).sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+          const detail = 'Opened ' + (fmtAge(newestAt, now) || 'earlier') + ', waiting for your merge';
+          active.push({ ...it, ...said, calm: true, detail });
+          continue;
+        }
+      }
+      active.push({ ...it, ...said });
+      continue;
+    }
     // A row that only says "Not yet" is not a warning; its press is Setup's.
     const item = rule && items && it.quiet !== true ? snoozeItemOf(it) : null;
     const ok = !!item && rule.isSnoozable(item.key);
@@ -714,10 +791,18 @@ export function applySnooze(needs, o = {}) {
     if (entry && rule.isSnoozed(item, entry, now)) snoozed.push({ ...it, ...said, serious: isSerious(item.key), until: entry.until, primary: false });
     else active.push({ ...it, ...said });
   }
-  return { active: active.map((it, i) => ({ ...it, primary: i === 0 })), snoozed };
+  const firstIdx = active.findIndex((it) => !it.calm);
+  return { active: active.map((it, i) => ({ ...it, primary: i === firstIdx })), snoozed };
 }
 
-const levelKeys = (lv) => (!lv ? [] : Array.isArray(lv) ? lv.map((x) => (x.putItem || snoozeItemOf(x)).key) : ['red', 'amber', 'grey', 'put'].flatMap((k) => (lv[k] || []).map((x) => (x.putItem || snoozeItemOf(x)).key)));
+/** The keys a row stands for: all its parts where it has parts (one row per project), and the parts it only keeps. */
+const rowKeys = (x) => {
+  if (!x) return [];
+  const parts = [x.putParts, x.parts].find((l) => Array.isArray(l) && l.length);
+  const own = parts ? parts.map((p) => p.key) : [(x.putItem || snoozeItemOf(x)).key];
+  return own.concat((Array.isArray(x.keeps) ? x.keeps : []).map((p) => p.key)).filter(Boolean);
+};
+const levelKeys = (lv) => (!lv ? [] : Array.isArray(lv) ? lv.flatMap(rowKeys) : ['red', 'amber', 'grey', 'put'].flatMap((k) => (lv[k] || []).flatMap(rowKeys)));
 /**
  * The keys whose matter is over: put off, and not among the rows any more. Only for a whole reading (`sure`): the same
  * thing happening again later is then a new row, not one still put off. Backup's needs are left alone (a backup that worked
@@ -1006,8 +1091,10 @@ export function leftRow(item) {
     // Changes to commit: one project's are on its own page; several share one card (What is left, B6).
     : item.kind === 'commit' ? (item.projects.length === 1 ? projectTarget(item.projects[0].domain, item.projects[0].project) : { section: 'agents-brain', left: 'commit' })
       : { section: item.kind === 'agent' ? 'connect' : 'agents-brain', item: item.key };
+  const copy = item.group === 'copy' && str(item.project || item.title) ? { project: str(item.project || item.title), folders: Array.isArray(item.folders) ? item.folders.slice() : [] } : null;
   return {
     key: 'left:' + item.key, brain: item.kind === 'section' || item.kind === 'github' ? 'setup' : 'agents', level: item.level, setup: true, ...(item.stopped === true ? { stopped: true } : {}),
+    ...(copy ? { copy, item: copyItem(item.domain, item.project || item.title) } : {}),
     // second review 16: a project is named as one ("Project engine-sim"), as the sidebar and the needs list already do
     title: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title, detail: item.detail, short: item.kind === 'project' && str(item.title) ? projectRow(item.title) : item.title,
     fix: { kind: 'door', label: FIX_IN_SETUP, door },
@@ -1035,12 +1122,15 @@ export function homeLevels(needs, left, off = null) {
   }
   // What a project's GitHub was asked about (`sent`) stands in Setup only, as a grey card (owner, 2026-12-28). A folder without a remote and a Team project (`commit`) are rows here, as before.
   if (L) for (const item of L.items) if (item.kind !== 'sent') out[item.level].push(leftRow(item));
-  // An agent's question first (v4.22.0); then Setup's items in Setup's own order; then the rest.
-  const rank = (x) => (x.question ? 0 : x.setup ? 1 : 2);
+  // An agent's question first (v4.22.0); then Setup's items in Setup's own order; then the rest; calm rows last.
+  const rank = (x) => (x.calm ? 3 : x.question ? 0 : x.setup ? 1 : 2);
   for (const k of ['amber', 'grey']) out[k].sort((a, b) => rank(a) - rank(b));
   const setupRows = out.red.concat(out.amber).filter((r) => r.setup).length;
   const put = [];
-  if (off) for (const k of ['red', 'amber', 'grey']) { const s = applySnooze(out[k], off); out[k] = s.active.map((x) => ({ ...x, primary: false })); put.push(...s.snoozed.map((x) => ({ ...x, level: k }))); }
+  if (off) {
+    for (const k of ['red', 'amber', 'grey']) { const s = applySnooze(out[k], off); out[k] = s.active.map((x) => ({ ...x, primary: false })); put.push(...s.snoozed.map((x) => ({ ...x, level: k }))); }
+    out.amber.sort((a, b) => Number(!!a.calm) - Number(!!b.calm));
+  }
   const counted = put.filter((x) => x.serious && x.level !== 'grey');
   const badge = needsCount(out.red) + needsCount(out.amber) + needsCount(counted);
   return { ...out, put, badge, tone: out.red.length || counted.some((x) => x.level === 'red') ? 'error' : badge ? 'needs-you' : null, setupRows };

@@ -64,7 +64,8 @@ export function projectParts(dm, line, item) {
   const f = by('folder');
   if (f) out.push({ kind: line.word === 'Folder not set' ? 'off' : f.kind || 'ready', title: f.title, sub: f.kind === 'ready' ? (f.facts && f.facts.display) || '' : 'Not set', act: act(f, f.kind === 'ready' ? 'quiet' : 'secondary') });
   const files = rows.filter((r) => /^file:/.test(r.id));
-  const said = item && item.group === 'instructions' ? item : null;
+  const eff = item || (line && line.step) || null;
+  const said = eff && eff.group === 'instructions' ? eff : null;
   if (files.length || said) {
     const w = worst(files) || {};
     const shown = said ? said.markKind : w.kind || 'info';
@@ -129,13 +130,14 @@ const unread = (dm) => (dm.gone || dm.error ? liveLine('su-refusal', esc(dm.word
 export const techLines = (dm) => techHtml(((dm && dm.tech) || []).map((t) => '<p class="su-pro-detail">' + esc(t) + '</p>').join(''));
 
 export function projectHtml(line, item, x) {
-  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(projectParts(x.dm, line, item));
+  const eff = item || (line && line.step) || null;
+  const parts = !x.dm ? reading : unread(x.dm) || partsHtml(projectParts(x.dm, line, eff));
   const opt = Array.isArray(x.optional) && x.optional.length ? '<div class="su-parts su-parts-own">' + x.optional.map(openPartHtml).join('') + '</div>' : '';
   // v4.21.1 (P1): its own changes to commit or push, the last step; not while a pressed need is open (F63).
-  const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, item ? 'su-card-commit' : 'su-card-2', x.here) : '';
-  const sent = !commit && x.sent && !(x.need && !x.need.done) && !x.settling ? sentCardHtml(x.sent, { id: item ? 'su-card-sent' : 'su-card-2', here: x.here, about: line.key }) : '';
+  const commit = x.commit && !(x.need && !x.need.done) && !x.settling ? commitCardHtml(x.commit, line, eff ? 'su-card-commit' : 'su-card-2', x.here) : '';
+  const sent = !commit && x.sent && !(x.need && !x.need.done) && !x.settling ? sentCardHtml(x.sent, { id: eff ? 'su-card-sent' : 'su-card-2', here: x.here, about: line.key }) : '';
   const unknown = !commit && !sent && x.sentUnknown && !(x.need && !x.need.done) && !x.settling ? sentUnknownHtml(x.sentUnknown) : '';
-  return needHtml(x) + parts + opt + stepHtml(item, x) + commit + sent + unknown;
+  return needHtml(x) + parts + opt + stepHtml(eff, x) + commit + sent + unknown;
 }
 
 export function agentHtml(line, item, x) {

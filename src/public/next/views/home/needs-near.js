@@ -11,7 +11,7 @@ import { isSerious } from '../../shared/needs-snooze-rule.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN } from '../../shared/verbs.js';
-import { whereWords, NOT_NOW, NOT_NOW_SERIOUS } from '../../shared/words.js';
+import { whereWords, joinList, NOT_NOW, NOT_NOW_SERIOUS } from '../../shared/words.js';
 import { optionButton } from '../setup/page.js';
 import { setupDoor, needSaid } from '../projects/doors.js';
 import {
@@ -108,8 +108,10 @@ export function nearOf(levels, simple = false) {
   const merges = [];
   const offers = [];
   const other = [];
+  const calm = [];
   for (const it of amber) {
-    if (isRefused(it)) refused.push(it);
+    if (it && it.calm === true) calm.push(it);
+    else if (isRefused(it)) refused.push(it);
     else if (isFailedBackup(it)) failedBackup.push(it);
     else if (it && (it.question || it.ask)) questions.push(it);
     else if (it && it.merge === true) merges.push(it);
@@ -117,7 +119,7 @@ export function nearOf(levels, simple = false) {
     else other.push(it);
   }
 
-  const ordered = red.concat(refused, failedBackup, questions, merges, offers, other);
+  const ordered = red.concat(refused, failedBackup, questions, merges, offers, other, calm);
   const urgent = red.length + refused.length + failedBackup.length;
   const take = urgent >= 3 && questions.length > 0 ? urgent + 1 : Math.max(3, urgent);
   const past = ordered.slice(take);
@@ -175,7 +177,10 @@ export function compact(it, asker, o) {
   let always = '';
 
   const split = splitWhoWhat(it);
-  if (it.ask) {
+  if (it.copy) {
+    what = 'The code folder of project ' + String(it.copy.project || '') + ' exists twice';
+    small = joinList(Array.isArray(it.copy.folders) ? it.copy.folders : []);
+  } else if (it.ask) {
     const proj = (it.fix && it.fix.target && it.fix.target.project) || it.short || title.replace(/^Project\s+/, '');
     const who = (asker ? makerName(asker.label) + (asker.where ? ' ' + whereWords(asker.where) : '') : it.ask.id) + ' asks you';
     what = '“' + it.ask.q + '”';
@@ -222,6 +227,10 @@ function checkStampHtml(check, short = false) {
 }
 
 function fullTooltip(it, asker) {
+  if (it.copy) {
+    const joined = joinList(Array.isArray(it.copy.folders) ? it.copy.folders : []);
+    return 'The code folder of project ' + String(it.copy.project || '') + ' exists twice' + (joined ? ': ' + joined : '');
+  }
   if (it.ask) {
     const over = String(it.title || '') + (asker && asker.title ? ' · ' + asker.title : '');
     const who = [(asker ? asker.label + (asker.where ? ' ' + whereWords(asker.where) : '') : it.ask.id) + ' asks you', it.ask.also].filter(Boolean).join(' · ');
@@ -230,9 +239,13 @@ function fullTooltip(it, asker) {
   return [it.title, it.detail, it.merge && it.check && it.check.words].filter(Boolean).join(' · ');
 }
 
-function fullBodyHtml(it, asker, snoozeWord) {
+function fullBodyHtml(it, asker, snoozeWord, fullActsHtml = '') {
   const parts = [];
-  if (it.ask) {
+  if (it.copy) {
+    const joined = joinList(Array.isArray(it.copy.folders) ? it.copy.folders : []);
+    parts.push('<span class="hn-full-title">' + esc('The code folder of project ' + String(it.copy.project || '') + ' exists twice' + (joined ? ': ' + joined : '') + '.') + '</span>');
+    parts.push('<span class="hn-full-detail">An agent may work in the wrong one. Keep one folder, or choose the right one in Setup.</span>');
+  } else if (it.ask) {
     parts.push('<span class="hn-full-over"><span class="hn-full-title">' + esc(it.title) + '</span>' + (asker && asker.title ? ' · ' + esc(asker.title) : '') + '</span>');
     parts.push('<span class="hn-full-q">“' + esc(it.ask.q) + '”</span>');
     const who = [(asker ? asker.label + (asker.where ? ' ' + whereWords(asker.where) : '') : it.ask.id) + ' asks you', it.ask.also].filter(Boolean).join(' · ');
@@ -243,6 +256,7 @@ function fullBodyHtml(it, asker, snoozeWord) {
     if (it.merge && it.check && it.check.words) parts.push('<span class="hn-full-detail">' + checkStampHtml(it.check) + '</span>');
   }
   if (snoozeWord) parts.push('<span class="hn-full-snooze">' + esc(snoozeWord) + '</span>');
+  if (fullActsHtml) parts.push(fullActsHtml);
   return '<div class="hn-full-body">' + parts.join('') + '</div>';
 }
 
@@ -261,13 +275,18 @@ function needItemHtml(it, lv, o) {
   const isMerge = it.merge === true;
   const isOffer = it.cls === 'offer';
   const isSplit = !!splitWhoWhat(it);
-  const hasSub = (isMerge || isOffer || isSplit) && !!c.small;
+  const isPaidSend = !!(it.fix && it.fix.kind === 'send' && it.fix.paid);
+  const moveActs = isOpen && it.snoozable === true && !isPaidSend;
+  const hasSub = !moveActs && (isMerge || isOffer || isSplit) && !!c.small;
   const stamp = isMerge ? checkStampHtml(it.check, true) : '';
-  const clockHtml = it.snoozable ? notNow(it.putItem, '', { bare: true }) : '';
-  const snoozeWord = clockHtml && it.putItem ? (isSerious(it.putItem.key) ? NOT_NOW_SERIOUS : NOT_NOW) : '';
-  const state = it.quiet ? 'off' : (LEVEL_STATE[lv] || 'needs-you');
+  const putArg = Array.isArray(it.putParts) && it.putParts.length ? it.putParts : it.putItem;
+  const fixHtml = fixButton({ ...it, primary: !it.calm && o.first === it });
+  const clockHtml = !moveActs && it.snoozable ? notNow(putArg, '', { bare: true }) : '';
+  const snoozeWord = !moveActs && clockHtml && it.putItem ? (isSerious(it.putItem.key) ? NOT_NOW_SERIOUS : NOT_NOW) : '';
+  const fullActsHtml = moveActs ? '<span class="hn-full-acts">' + fixHtml + notNow(putArg) + '</span>' : '';
+  const state = it.quiet || it.calm ? 'off' : (LEVEL_STATE[lv] || 'needs-you');
 
-  return '<li class="hn-need' + (it.ask ? ' is-question' : '') + (isMerge ? ' is-merge' : '') + (isOffer ? ' is-offer' : '') + (isSplit ? ' is-split' : '') + (hasSub ? ' has-sub' : '') + '" data-need="' + esc(it.key) + '" data-level="' + esc(lv) + '" data-state="' + state + '" data-brain="' + esc(it.brain) + '"'
+  return '<li class="hn-need' + (it.ask ? ' is-question' : '') + (isMerge ? ' is-merge' : '') + (isOffer ? ' is-offer' : '') + (isSplit ? ' is-split' : '') + (it.copy ? ' is-copy' : '') + (hasSub ? ' has-sub' : '') + '" data-need="' + esc(it.key) + '" data-level="' + esc(lv) + '" data-state="' + state + '" data-brain="' + esc(it.brain) + '"'
     + (it.setup ? ' data-opens-setup="1"' : '') + (it.snoozable ? ' data-snoozable="1"' : '') + '>'
     + signHtml(it, asker)
     + optionButton({
@@ -276,12 +295,12 @@ function needItemHtml(it, lv, o) {
       inner: esc(c.what),
     })
     + (hasSub ? '<span class="hn-sub" title="' + esc(c.small) + '">' + esc(c.small) + '</span>' : '')
-    + '<div class="hn-meta">'
+    + (moveActs ? '' : '<div class="hn-meta">'
       + (stamp || (!hasSub && c.small ? '<span class="hn-small" title="' + esc(c.small) + '">' + esc(c.small) + '</span>' : ''))
-      + '<span class="hn-acts">' + fixButton({ ...it, primary: o.first === it }) + clockHtml + '</span>'
-    + '</div>'
+      + '<span class="hn-acts">' + fixHtml + clockHtml + '</span>'
+    + '</div>')
     + (c.always ? '<p class="hn-always">' + esc(c.always) + '</p>' : '')
-    + '<div class="wk-fold hn-full" id="' + foldId + '" data-open="' + (isOpen ? 'true' : 'false') + '"><div>' + fullBodyHtml(it, asker, snoozeWord) + '</div></div>'
+    + '<div class="wk-fold hn-full" id="' + foldId + '" data-open="' + (isOpen ? 'true' : 'false') + '"><div>' + fullBodyHtml(it, asker, snoozeWord, fullActsHtml) + '</div></div>'
     + '</li>';
 }
 
@@ -293,10 +312,11 @@ function putItemHtml(it, o) {
   const isOpen = o.openKey === it.key;
   const back = 'back ' + (o.fmtDay(it.until) || 'later');
   const small = [c.small || BRAIN_NAMES[it.brain], back].filter(Boolean).join(' · ');
+  const backKeys = Array.isArray(it.putParts) && it.putParts.length ? it.putParts.map((x) => x.key) : [it.putItem.key];
   const showAgain = button({
     kind: 'secondary', size: 'sm', label: 'Show again',
     id: 'hm-unsnooze-' + sid,
-    attrs: { 'data-put-back': JSON.stringify([it.putItem.key]) },
+    attrs: { 'data-put-back': JSON.stringify(backKeys) },
   });
   const fullBack = [BRAIN_NAMES[it.brain], back].filter(Boolean).join(' · ');
 
@@ -347,7 +367,7 @@ export function needsNearHtml(m, ui = {}, tools = {}) {
   const counts = countHtml('red', redN) + countHtml('amber', amberN);
 
   const { near, rest, later, put } = nearOf(lv, !!(tools && tools.simple));
-  const first = near[0] || null;
+  const first = near.find((it) => it && !it.calm) || null;
   const more = !!(ui && ui.more);
   const openKey = (ui && typeof ui.key === 'string' && ui.key) || '';
   const ctx = {
@@ -360,7 +380,8 @@ export function needsNearHtml(m, ui = {}, tools = {}) {
   };
   const lvOf = (it) => (redSet.has(it) ? 'red' : (it.level || 'amber'));
 
-  const tone = redRows.length ? 'red' : amberRows.length ? 'amber' : 'none';
+  const liveAmber = amberRows.some((x) => x && !x.calm);
+  const tone = redRows.length ? 'red' : liveAmber ? 'amber' : 'none';
   const any = redRows.length > 0 || amberRows.length > 0;
   const cl = any || putRows.some((x) => x && x.level !== 'grey') ? null : homeClearLine(m && m.unchecked, m && m.missing);
   const clKind = cl && (cl.kind === 'none' ? 'off' : cl.kind);
@@ -377,7 +398,12 @@ export function needsNearHtml(m, ui = {}, tools = {}) {
   let foldHtml = '';
   if (rest.length || later.length || put.length) {
     const parts = [];
-    if (rest.length) parts.push(fmtCount(rest.length) + (rest.length === 1 ? ' more needs you' : ' more need you'));
+    if (rest.length) {
+      const liveRest = rest.filter((x) => x && !x.calm).length;
+      const calmRest = rest.length - liveRest;
+      if (liveRest) parts.push(fmtCount(liveRest) + (liveRest === 1 ? ' more needs you' : ' more need you'));
+      if (calmRest) parts.push(fmtCount(calmRest) + ' opened');
+    }
     if (later.length) parts.push(fmtCount(later.length) + ' when you have time');
     if (put.length) {
       const soonest = put.map((x) => Date.parse(x.until)).filter(Number.isFinite).sort((a, b) => a - b)[0];

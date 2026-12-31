@@ -242,6 +242,11 @@ try {
       title: 'Project exhibit-tour',
       short: 'exhibit-tour',
       detail: 'T-001 asks: “May I test on the kiosk?” · T-007 waits for your merge · T-008 waits for your merge',
+      // v4.26.1: a row that also has a question keeps its merges' own keys, so a merge put off on the project's page is not dropped.
+      keeps: [
+        { key: 'tasks:projects/exhibit-tour:T-007', word: 'T-007 Audio guide · passed' },
+        { key: 'tasks:projects/exhibit-tour:T-008', word: 'T-008 Captions · clash · asks' },
+      ],
       question: true,
       asking: [{ id: 'T-001', q: 'May I test on the kiosk?' }],
       waits: ['T-007', 'T-008'],
@@ -364,7 +369,7 @@ try {
     const stored = [
       { key: 'tasks:projects/exhibit-tour:T-007', until },
       { key: 'asks:projects/exhibit-tour', until },
-      { key: 'tasks:projects/only-merge', until },
+      { key: 'tasks:projects/only-merge:T-008', until },   // v4.26.1: a merge is put off by its task, in Simple too
       { key: 'tasks:projects/gone-proj:T-099', until },
     ];
     const lvPro = HM.homeLevels(HM.homeNeeds({ taskNeeds: tnBoth, split: true }), null, { rule: RULE, items: stored, now });

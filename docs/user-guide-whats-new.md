@@ -1,8 +1,44 @@
 # User guide: what is new, step by step
 
-Chapters 5c to 5k of the [user guide](user-guide.md) (5j, *Just talk*, stands in the user guide itself). The newest is **5k** ([what changed in v4.26.0](#5k-step-by-step-what-is-new-in-v4260)).
+Chapters 5c to 5l of the [user guide](user-guide.md) (5j, *Just talk*, stands in the user guide itself). The newest is **5l** ([what changed in v4.26.1](#5l-step-by-step-what-is-new-in-v4261)).
 
 **The older chapters describe the screens as they were in their version.** Since v4.23.0, where they name a tab of a project (**Handoffs**, **Tasks**, **Agent harnesses**, **What they read**), a Pro control, or Home's map and cards, look in [Where did it go?](#where-did-it-go).
+
+---
+
+## 5l. Step by step: what is new in v4.26.1
+
+**In one line:** the menu bar or tray icon shows when an agent on this computer is at work, Setup writes `CLAUDE.md` beside `AGENTS.md` for Claude, an opened merge turns calm until news arrives, **Not now** is a real button that counts everywhere, and the duplicate-folder row names both folders.
+
+### The menu bar or tray icon: four states
+
+The icon does not move. It has four states: an **open ring** means quiet; a **dot in the middle** means an agent on this computer called The Curator in the last 10 minutes (it lights within about 30 seconds and goes out 10 minutes after the last call); a **small dot at the top right** means something waits for you now; **both** can show at once.
+
+### `CLAUDE.md` beside `AGENTS.md` in Setup
+
+When Claude Code or the Claude app is used on this computer (also when it is only installed, not connected), Setup also writes `CLAUDE.md` with one line, `@AGENTS.md`, beside an `AGENTS.md` that holds the Curator section. An existing `CLAUDE.md` keeps its text and gets that line. If `AGENTS.md` cannot take the section (too big, another project's section, or unreadable), an existing `CLAUDE.md` gets the section itself; with no `CLAUDE.md`, Setup asks first.
+
+**Steps** (if a project still shows amber *CLAUDE.md is missing*):
+1. Open **Setup**, choose the project, and open its agent instructions card.
+2. Read the preview, then press **Update**.
+
+**What you see when it worked:** *CLAUDE.md is missing* clears, and **Undo** takes the write back if needed.
+
+**Good to know:** the press for all projects at once does not write `CLAUDE.md`, so each such project needs its own press. A quiet project (not in use on this computer) also shows amber *CLAUDE.md is missing* on its page and in Setup's list, but is not counted on Home or in *N left*. An agent harness put away with **Not used in this project** is left out.
+
+### Opened merges turn calm until news arrives
+
+After you press **Open #‹n›** on a merge message, the row stays on screen, grey, not counted and with no dot: *Opened 2 min ago, waiting for your merge*. It turns amber again on news (new commits, a clash, a new review report, or closed without merge) or after 24 hours.
+
+**Good to know:** *Opened* is kept on this computer only. A merge whose reviewer asks for changes turns calm too when you have opened it. Clashes, closed pull requests, and merges The Curator cannot see on GitHub never turn calm.
+
+### Not now, duplicate code folders, and small fixes
+
+- **Not now** is now a real button inside the opened row. For a merge and for the duplicate-folder row, one press counts on Home, in the rail, on the project's page and in the menu bar or tray icon (a merge also in All projects).
+- **Duplicate code folder:** the row now reads *The code folder of project ‹name› exists twice: ‹a› and ‹b›* and goes away by itself when one folder is gone. A folder on a disk that is only not connected does not count as gone.
+- **Your brain:** a press on Your brain's side list is no longer lost while the list is read again.
+
+**Good to know:** an older **Not now** on a merge or the duplicate-folder row comes back once after the update. The skills and the phone server did not change.
 
 ---
 
@@ -114,7 +150,7 @@ It leaves this project's lists, pictures and needs, on all your computers after 
 
 ### The dot on the menu bar or tray icon
 
-It was on nearly all the time. Now it lights only for what waits for **you now**: an agent asks or is blocked, a task waits for your merge, a person asks you for something, a backup failed, a password is in your backup, or changes have not been backed up for 3 days. Point at the icon and it says which. Everything else stays in the menu under **Needs you**. [The whole list](user-guide.md#the-icon-itself).
+It was on nearly all the time. Now it lights only for what waits for **you now**: an agent asks or is blocked, a task waits for your merge, a person asks you for something, a backup failed, a password is in your backup, or changes have not been backed up for 3 days. Point at the icon and it says which. Everything else stays in the menu under **Needs you**. [The whole list](user-guide.md#the-icon-itself). Since v4.26.1 this dot sits at the top right, and a dot in the middle means an agent on this computer is at work ([5l](#5l-step-by-step-what-is-new-in-v4261)).
 
 ### From Setup straight to your keys
 
@@ -527,7 +563,7 @@ Until then, after you merged press **Copy the text for ‹agent›** and paste i
 
 ### Another copy of a project, step by step
 
-**What it is.** *Another copy of ‹project› is on this computer* means The Curator found a second folder holding the same project's code (a second checkout of the same repository).
+**What it is.** *The code folder of project ‹project› exists twice* means The Curator found a second folder holding the same project's code (a second checkout of the same repository). Up to v4.26.0 the row said *Another copy of ‹project› is on this computer*.
 
 **Steps**
 
@@ -537,7 +573,7 @@ Until then, after you merged press **Copy the text for ‹agent›** and paste i
 
 **What you see when it worked.** *‹project›'s folder is … The other copy stays where it is; you are not asked about it again.* The count in Setup falls by one. If the other copy is gone by then: *There is no other copy of ‹project› on this computer any more.*
 
-**Good to know.** Nothing is moved or deleted; The Curator only records which folder is the project's. A copy that appears later asks once more. Two spellings of the same folder (for example `projects` and `Projects` on a Mac, which does not tell capitals apart) are one folder, never "another copy".
+**Good to know.** Nothing is moved or deleted; The Curator only records which folder is the project's. A copy that appears later asks once more. Two spellings of the same folder (for example `projects` and `Projects` on a Mac, which does not tell capitals apart) are one folder, never a second one.
 
 ### Which skill is old, and how to update it
 

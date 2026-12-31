@@ -177,7 +177,7 @@ import { mountWhatTheyRead } from './projects/read-wire.js';
 // v4.18.0 (contract §6/§7): THE TASKS TAB — while orchestration is on, the
 // first tab (id `now`) reads "Tasks" and draws views/projects/tasks.js from
 // GET …/tasks; tasks-wire.js owns that read, its re-reads and the Board's slide.
-import { tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt, harnessHalf } from './projects/tasks.js';
+import { taskMark, tasksModel, tasksSentence, taskDrawerParts, planDrawerBody, replyPrompt, mergedPrompt, harnessHalf } from './projects/tasks.js';
 import { panelModel, pastModel, noPastWords, filtered, filterWord, goalPrompt, mergedWhen, refName, roleWords } from './projects/panel.js';
 import { taskWay, tookWords } from './projects/timeline.js';
 import { shortAt } from './projects/moments.js';
@@ -578,6 +578,16 @@ function prjGoTo(at) {
 function prjTaskItem(n, tr) {
   const d = state.activeDomain, p = state.activeProject;
   if (n.kind === 'blocked') return SNOOZE_RULE.askItem(d, p, n.id, n.ask ? n.ask.text : '');
+  if (n.kind === 'merge') {
+    const t = tr && Array.isArray(tr.tasks) ? tr.tasks.find((x) => x && x.id === n.id) : null;
+    return SNOOZE_RULE.mergeItem(d, p, {
+      id: n.id,
+      title: t ? t.title : '',
+      clash: !!(t && t.github && t.github.clash === true),
+      closed: !!(t && t.github && t.github.state === 'closed'),
+      check: SNOOZE_RULE.checkStateOf(t),
+    });
+  }
   if (n.kind === 'stopped') return SNOOZE_RULE.teamStoppedItem(d, p, tr && tr.team && tr.team.connection && tr.team.connection.reason, n.detail);
   return prjPutItem('task:' + (n.dom || n.id) + ':' + (n.kind || ''), n.reason);
 }
@@ -587,6 +597,14 @@ function prjTasksModel(tr) {
   const s = prjSplitPut(m.needs.map((n) => (n.id && n.reason ? Object.assign(n, { putItem: prjTaskItem(n, tr) }) : n)));
   m.needs = s.active;
   m.put = s.put;
+  // v4.26.1: a merge that was opened or put off is calm in the picture too (its card, its chip, its builder).
+  const calm = new Set([...s.put, ...s.active.filter((n) => n.calm)].filter((n) => n.kind === 'merge').map((n) => n.id));
+  for (const t of m.all || []) {
+    if (!calm.has(t.id)) continue;
+    t.calm = true;
+    t.mark = taskMark({ state: t.state });
+    t.calmLine = t.opened && t.opened.at ? 'Opened ' + (fmtAge(t.opened.at) || 'earlier') + ', waiting for your merge' : '';
+  }
   return m;
 }
 /** v4.19.0: a Team project's drawers and presses (views/projects/team-wire.js owns what a press may do). */
@@ -851,9 +869,20 @@ registerView('memory', {
     prjWaitsDue = true;
     askStarts(mountToken);
     wireStartMenus((id, token) => { if (startWanted === id && allPage) { allPage.away(id); return; } putAway(id).then(() => askStarts(token)).then(() => { if (allPage && startWanted) allPage.look(true); }); });
-    changedHandler = () => { if (isCurrentMount(mountToken)) { askWaits(mountToken); askStarts(mountToken); if (allPage) allPage.look(true); if (state.projectRead && (state.projectRead.cloudPlan || state.projectRead.ideas)) reloadActive(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); } };
+    changedHandler = (e) => {
+      if (!isCurrentMount(mountToken)) return;
+      const step = !!e && e.type === 'curator:setup-changed';   // a Setup step: the whole project is read again, as before
+      if (step) { prjTravelRead = { key: null, data: null, asked: false }; prjRoutes = { key: null, files: null, asked: false }; }
+      askWaits(mountToken);
+      askStarts(mountToken);
+      if (allPage) allPage.look(true);
+      if (state.activeDomain && state.activeProject) {
+        loadSetup(state.activeDomain, state.activeProject, mountToken, false).catch((err) => reportAsyncMountFailure(mountToken, err));
+        if (step || (state.projectRead && (state.projectRead.cloudPlan || state.projectRead.ideas))) reloadActive(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
+      }
+    };
     offPro = onProChange(() => { if (!isCurrentMount(mountToken)) return; if (allWanted && !startWanted && !isPro()) { closeAll(); const x = arrivalPick(null); if (x) selectProject(x.domain, x.project, mountToken).catch((err) => reportAsyncMountFailure(mountToken, err)); else render(mountToken); } else render(mountToken); });
-    if (typeof document !== 'undefined') document.addEventListener(CHANGED, changedHandler);
+    if (typeof document !== 'undefined') { document.addEventListener(CHANGED, changedHandler); document.addEventListener('curator:setup-changed', changedHandler); }
     // v4.24.1: an agent was put away or brought back (the check and the tasks are read again), or could not be (it is said).
     useHandler = (e) => {
       if (!isCurrentMount(mountToken)) return;
@@ -905,7 +934,7 @@ registerView('memory', {
         wakeHandler = null;
       }
       if (changedHandler) {
-        if (typeof document !== 'undefined') { document.removeEventListener(CHANGED, changedHandler); document.removeEventListener(AGENT_USE, useHandler); }
+        if (typeof document !== 'undefined') { document.removeEventListener(CHANGED, changedHandler); document.removeEventListener('curator:setup-changed', changedHandler); document.removeEventListener(AGENT_USE, useHandler); }
         changedHandler = null;
       }
       // v4.16.1: leaving Agents' brain — an open Setup panel re-reads (viewedProject).
@@ -2486,8 +2515,17 @@ function prjNeedsPerson(p) {
 /** Does a task of this project wait for the person (an agent's question, a merge, a team's request)? The open project's own tasks, else GET /api/needs. */
 function prjTaskWaits(p) {
   const tr = p.domain === state.activeDomain && p.project === state.activeProject ? prjTasksResp() : null;
-  if (tr) { try { return prjTasksModel(tr).needs.length > 0; } catch { return false; } }
-  return !!prjNeedsSummary && !!prjNeedsSummary.waits && prjNeedsSummary.waits.has(keyOf(p.domain, p.project));
+  if (tr) { try { return prjTasksModel(tr).needs.some((n) => !n.calm); } catch { return false; } }
+  const key = keyOf(p.domain, p.project);
+  if (!prjNeedsSummary || !prjNeedsSummary.waits || !prjNeedsSummary.waits.has(key)) return false;
+  const rows = prjNeedsSummary.rows && prjNeedsSummary.rows.get(key);
+  return !rows || rows.some(prjRowWaits);
+}
+/** A row of GET /api/needs: does it still wait? A merge that was opened, or put off with Not now, does not. */
+function prjRowWaits(x) {
+  if (x.kind !== 'tasks' || !Array.isArray(x.tasks) || !x.tasks.length) return true;
+  return !x.tasks.every((t) => t && t.why === 'merge' && ((t.opened && !t.clash && !t.closed)
+    || putOffUntil(SNOOZE_RULE.mergeItem(x.domain, x.project, { id: t.id, title: t.title, clash: t.clash === true, closed: t.closed === true, check: t.check && t.check.state }))));
 }
 
 /** The row's ONE state: Setup's line, raised by a need only the project's page can answer (its page lists both). null while Setup has not read this computer. */
@@ -2585,14 +2623,19 @@ function seedNeedsSummary(token) {
     // What is needed, without when it was checked: a check that found the same is no news.
     const found = (m) => JSON.stringify(m ? [...m.entries()].map(([k, e]) => [k, e.needs]) : null);
     let waits = (prjNeedsSummary && prjNeedsSummary.waits) || new Set();
+    let rows = (prjNeedsSummary && prjNeedsSummary.rows) || new Map();
     if (prjWaitsDue || found(byKey) !== found(prjNeedsSummary && prjNeedsSummary.byKey)) {
       prjWaitsDue = false;
       const n = await read('/api/needs');
-      if (n && n.ok === true && Array.isArray(n.rows)) waits = new Set(n.rows.filter((x) => x && x.domain && x.project).map((x) => keyOf(x.domain, x.project)));
+      if (n && n.ok === true && Array.isArray(n.rows)) {
+        rows = new Map();
+        for (const x of n.rows) if (x && x.domain && x.project) rows.set(keyOf(x.domain, x.project), (rows.get(keyOf(x.domain, x.project)) || []).concat(x));
+        waits = new Set(rows.keys());
+      }
       else prjWaitsDue = true;   // not read: what was known stands, and the next look asks again
     }
-    const next = { byKey, waits, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
-    const sig = (x) => JSON.stringify(x ? [...x.byKey.entries(), [...x.waits], x.lastSyncAt] : null);
+    const next = { byKey, waits, rows, lastSyncAt: typeof j.lastSyncAt === 'string' ? j.lastSyncAt : null };
+    const sig = (x) => JSON.stringify(x ? [...x.byKey.entries(), [...x.waits], [...(x.rows || [])], x.lastSyncAt] : null);
     const changed = sig(next) !== sig(prjNeedsSummary);
     prjNeedsSummary = next;
     if (j.computing === true) setTimeout(() => { prjNeedsSummaryAt = 0; if (isCurrentMount(token)) seedNeedsSummary(token); }, 2500);
@@ -3029,7 +3072,9 @@ function prjNowSplit(read) {
  *  the step that is pending (P7-10's primary before a first save). */
 function prjFirstRail(data) {
   const word = thisMachine();
-  const steps = connectChecklist({ harnessRows: prjHarnessRows(), setup: data }).filter((s) => !s.pre);
+  let instructionsMissing = false;
+  try { const at = 'project:' + state.activeDomain + '/' + state.activeProject; instructionsMissing = (setupLeftNow().projects || []).some((l) => l && l.key === at && l.missing === true); } catch { /* not read yet */ }
+  const steps = connectChecklist({ harnessRows: prjHarnessRows(), setup: data, instructionsMissing }).filter((s) => !s.pre);
   const pending = steps.find((s) => !s.done) || null;
   const rail = steps.map((s) => ({ label: s.title, state: s.done ? 'done' : s === pending ? 'now' : 'todo', sub: s.line || '' }));
   const tools = (data && data.tools) || [];
@@ -3249,14 +3294,6 @@ function prjTravel() {
   }
   return prjTravelRead.data;
 }
-/** A Setup step finished: the page re-reads what Setup may have changed (contract §3.8). */
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('curator:setup-changed', () => {
-    prjTravelRead = { key: null, data: null, asked: false };
-    prjRoutes = { key: null, files: null, asked: false };
-    if (state.activeDomain && state.activeProject && isCurrentMount(myMountToken)) reloadActive(myMountToken).catch(() => {});
-  });
-}
 
 /**
  * v4.20.0 (F62): a project was renamed or deleted (shared/project-actions.js).
@@ -3375,12 +3412,16 @@ function prjNeeds(read) {
   // v4.26.0 (owner): a project whose GitHub is asked first (`toAsk`) has no row here at all, also not the project file's
   // own: only the grey card in Setup, after the answer.
   let said = [];
+  let idleInstr = null;
   try {
     const left = setupLeftNow();
-    commit = commitOf(left, 'project:' + state.activeDomain + '/' + state.activeProject);
+    const key = 'project:' + state.activeDomain + '/' + state.activeProject;
+    commit = commitOf(left, key);
     own = commitNeed(commit, state.activeDomain, state.activeProject);
     const asked = (left.toAsk || []).find((p) => p.domain === state.activeDomain && p.project === state.activeProject);
     said = commit ? commit.list[0].files : asked ? asked.files : [];
+    const line = (left.projects || []).find((l) => l && l.key === key);
+    if (line && line.step && line.step.group === 'instructions') idleInstr = line.step;
   } catch { commit = null; }
   const covered = (it) => said.includes('.curator-project') && /^fix:marker-un(committed|pushed):/.test(it.id);
   const drawn = items.map((it) => {
@@ -3404,10 +3445,23 @@ function prjNeeds(read) {
     // (Back up now and What they read's own choices stay, they are not setup).
     const cls = classOfNeed(it, f ? reasonWordOfItem(f) : prjReasonWord(it, data));
     return { ...it, rawId: it.id, id, cls, reason: title || it.reason, detail, fix: needFix({ ...it, fix, reason: title || it.reason, detail }, state.activeDomain, state.activeProject, cls), opens };
-  }).filter((it) => !covered(it)).concat(own || []).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
+  }).filter((it) => !covered(it));
+  if (idleInstr && !drawn.some((it) => it && it.cls === 'instructions')) {
+    const reason = idleInstr.need ? idleInstr.need.split(': ')[0] : idleInstr.detail;
+    const detail = idleInstr.plain || idleInstr.detail;
+    drawn.push({
+      id: 'fix:block-missing:' + (idleInstr.file || 'instructions'),
+      cls: 'instructions',
+      reason,
+      detail,
+      fix: needFix({ reason, detail }, state.activeDomain, state.activeProject, 'instructions'),
+    });
+  }
+  const allDrawn = drawn.concat(own || []).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
     // One matter, one Not now: a harness's under Home's own key. The folder is a quiet line, never a warning.
-    .map((it) => (it.rawId === 'folder' ? it : { ...it, putItem: prjHarnessItem(it, data, state.activeDomain, state.activeProject) || prjPutItem(it.id, it.reason) }));
-  const split = prjSplitPut(drawn);
+    .map((it) => (it.rawId === 'folder' ? it : { ...it, putItem: /^copy:/.test(String(it.rawId)) ? SNOOZE_RULE.copyItem(state.activeDomain, state.activeProject)
+      : prjHarnessItem(it, data, state.activeDomain, state.activeProject) || prjPutItem(it.id, it.reason) }));
+  const split = prjSplitPut(allDrawn);
   prjPutNow = split.put;
   return split.active;
 }
@@ -3865,7 +3919,13 @@ function taskPress(act, b) {
     if (t) prjCopy(b, mergedPrompt(t, { domain: state.activeDomain, project: state.activeProject }), 'Copied — paste it after you have merged');
     return true;
   }
-  if (act === 'task-open-pr') { openTaskPr(b.getAttribute('data-href') || ''); return true; }
+  if (act === 'task-open-pr') {
+    const d = state.activeDomain, p = state.activeProject;
+    openTaskPr(b.getAttribute('data-href') || '', d && p && id ? { domain: d, project: p, task: id } : null, () => {
+      tasksStore.refresh(d, p).then(() => { if (isCurrentMount(myMountToken)) render(myMountToken, 'idle'); }).catch(() => {});
+    });
+    return true;
+  }
   if (act === 'task-copy-reply') {
     const tr = prjTasksResp();
     const t = tr && (tr.tasks || []).find((x) => x && x.id === id);

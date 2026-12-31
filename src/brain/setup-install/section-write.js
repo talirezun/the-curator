@@ -54,7 +54,8 @@
  * directly in that folder (its parent's realpath is the folder's realpath).
  */
 import * as AI from '../../public/next/shared/agent-instructions.js';
-import { classifySection, domainRenderings } from '../setup-check.js';
+import { classifySection, domainRenderings, importsFile } from '../setup-check.js';
+import { instructionNamesFor } from '../harness-locations.js';
 import { wasNamed, nameIsGone } from '../project-names.js';
 import { ABSENT, P, decodeUtf8, hasBom, readExact, replaceFile } from './common.js';
 
@@ -340,6 +341,8 @@ export const leadLine = (to) => `@${to}`;
  * v4.26.0: plan a file that LEADS to the one that holds the section (CLAUDE.md with `@AGENTS.md`), never a second copy of it.
  * Not there → made with that one line. There, and it leads already or holds a section of its own → nothing. Else the line is
  * added after its last one. The same item shape as `planSection`, so the same writer, backup and Undo carry it out.
+ * v4.26.1: "leads already" is the check's own reading (setup-check.js importsFile: a line inside code or a comment is none).
+ * A text in which a new line would not be read either (an open code block, too many imports) gets the section itself (`own`).
  */
 export function planLead({ file, to, domain, project, domainNeeded, io, platform, repo = null }) {
   const own = planSection({ file, domain, project, domainNeeded, io, platform, repo });
@@ -349,10 +352,36 @@ export function planLead({ file, to, domain, project, domainNeeded, io, platform
   const old = readExact(file, io, { platform });
   if (old.state !== 'ok' || old.sha !== own.basis) return { action: 'refuse', reason: 'config_changed', basis: own.basis };
   const text = decodeUtf8(old.bytes);
-  if (text.split(/\r?\n/).some((l) => [line, `@./${to}`].includes(l.replace(/^\uFEFF/, '').trim()))) return { action: 'none', basis: own.basis };
+  if (importsFile(text, to)) return { action: 'none', basis: own.basis };
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const insert = Buffer.from(`${!text || text.endsWith(eol + eol) ? '' : text.endsWith('\n') ? eol : eol + eol}${line}${eol}`);
+  if (!importsFile(text + insert.toString('utf8'), to)) return { ...own, own: true };
   return { ...own, diff: { before: null, after: `${line}\n` }, _insert: insert, _next: Buffer.concat([old.bytes, insert]) };
+}
+
+/** The smallest size limit of the harnesses that read `name`, or null. */
+export function capFor(harnesses, name, locations = { instructionNamesFor }) {
+  let cap = null;
+  for (const h of harnesses || []) {
+    const f = locations && typeof locations.instructionNamesFor === 'function' ? locations.instructionNamesFor(h === 'claude-desktop' ? 'claude-code' : h) : null;
+    if (f && Array.isArray(f.names) && f.names.includes(name) && Number.isInteger(f.cap) && (cap === null || f.cap < cap)) cap = f.cap;
+  }
+  return cap;
+}
+
+/**
+ * v4.26.1: may CLAUDE.md lead to AGENTS.md? Only when AGENTS.md holds this project's section already, or this run (`inRun`)
+ * writes it there. A file that is refused (its size limit, another project's section, not readable text, `mayCreate` false:
+ * it is on the remote), a link, or one nobody writes leads nowhere: CLAUDE.md then gets the section itself.
+ */
+export function agentsHolds({ repo, inRun = false, mayCreate = true, cap = null, domain, project, domainNeeded, io, platform, repoReal = null }) {
+  const at = { file: P(platform, repo).join(repo, 'AGENTS.md'), domain, project, domainNeeded: domainNeeded === true, io, platform, repo: repoReal || repo };
+  const now = planSection(at);
+  if (now.action === 'none') return now.reason !== 'via_link';
+  if (now.action === 'refuse' || (!inRun && now.action === 'add')) return false;
+  if (!inRun) return true;   // an earlier section still works
+  if (now.basis === ABSENT && !mayCreate) return false;
+  return planSection({ ...at, cap }).action !== 'refuse' || now.action === 'update';
 }
 
 const wsc = (t) => String(t).replace(/\s+/g, ' ').trim();

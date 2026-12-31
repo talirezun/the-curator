@@ -2616,7 +2616,12 @@ router.post('/:domain/:project/tasks/github', async (req, res) => {
       return res.status(400).json({ ok: false, reason: 'invalid_project', error: 'That is not a usable project name.' });
     }
     const { checkPulls } = await import('../brain/pull-check.js');
-    res.json(await checkPulls(domain, project));
+    const out = await checkPulls(domain, project);
+    res.json(out);
+    if (out && out.changed === true) {
+      const { widgetSignal } = await import('../brain/widget-signal.js');
+      widgetSignal('home');
+    }
   } catch (err) {
     console.error('Memory tasks/github error:', (err && err.code) || 'failed');
     res.status(500).json({ ok: false, error: 'The Curator could not ask GitHub just now.' });

@@ -515,6 +515,13 @@ const SAFE_GLOBALS = new Set([
 
 // ── The REAL, live catalogue, and a raw server-shaped payload built from it ─
 const REAL = OFFERABLE_MODELS;
+// The promotion this suite reads has a last day. From then on "today" is that day here, or every promoted price would
+// be the standard one and the checks below would fail by themselves (2027-01-01; v4.26.1).
+{
+  const lastDays = Object.values(REAL).flat().map((e) => e.promotionUntilIso).filter(Boolean).sort();
+  const lastNoon = lastDays.length ? Date.parse(lastDays[0] + 'T12:00:00Z') : Infinity;
+  if (Date.now() > lastNoon) Date.now = () => lastNoon;
+}
 /**
  * ── DERIVED, NOT LISTED — and the reason is the strongest cross-check here ─
  * This was `['gemini', 'anthropic']`. Every per-model loop in this file is

@@ -142,6 +142,36 @@
         "pro": "/tmp/curator-world/exhibit-site/AGENTS.md — add the section"
       },
       "restart": false
+    },
+    {
+      "id": "instructions:CLAUDE.md",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "instructions",
+      "method": "section-write",
+      "display": "exhibit-site/CLAUDE.md",
+      "repoName": "exhibit-site",
+      "fileName": "CLAUDE.md",
+      "cap": null,
+      "action": "add",
+      "basis": "absent",
+      "diff": {
+        "before": null,
+        "after": "@AGENTS.md\n"
+      },
+      "leadTo": "AGENTS.md",
+      "target": {
+        "abs": "/tmp/curator-world/exhibit-site/CLAUDE.md",
+        "display": "exhibit-site/CLAUDE.md",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "CLAUDE.md in exhibit-site — add one line that points to AGENTS.md",
+        "pro": "/tmp/curator-world/exhibit-site/CLAUDE.md — add @AGENTS.md (points to AGENTS.md)"
+      },
+      "restart": false
     }
   ],
   "refusals": [],
@@ -155,7 +185,7 @@
   "repoWords": "The Curator changes the file; it does not commit it.",
   "writes": true,
   "words": {
-    "simple": "The Curator changes 2 things on this computer.",
-    "pro": "2 to write, 3 unchanged, 0 refused."
+    "simple": "The Curator changes 3 things on this computer.",
+    "pro": "3 to write, 3 unchanged, 0 refused."
   }
 }

@@ -13,7 +13,7 @@
 import { button, iconButton, linkButton } from './button.js';
 import { markerShape } from './status.js';
 import { fmtCount } from './format.js';
-import { NOT_NOW, NOT_NOW_SERIOUS, SNOOZED, OK_WORD } from './words.js';
+import { NOT_NOW, NOT_NOW_SERIOUS, NOT_NOW_LABEL, NOT_NOW_BACK, NOT_NOW_BACK_SERIOUS, SNOOZED, OK_WORD } from './words.js';
 import { showToast } from './toast.js';
 import { isSnoozable, isSerious, isSnoozed, isOkd, okKey, fingerprintOf, OK_MATTERS } from './needs-snooze-rule.js';
 
@@ -84,11 +84,13 @@ const bodyOf = (item) => ({ key: item.key, fingerprint: fingerprintOf(item), ...
 export function notNow(items, pre = '', { bare = false } = {}) {
   const list = (Array.isArray(items) ? items : [items]).filter((x) => x && isSnoozable(x.key));
   if (!list.length || !kept) return '';
-  const label = list.some((x) => isSerious(x.key)) ? NOT_NOW_SERIOUS : NOT_NOW;
+  const serious = list.some((x) => isSerious(x.key));
+  const label = serious ? NOT_NOW_SERIOUS : NOT_NOW;
   const id = idOf(pre + 'put-off-', list[0].key);
   const attrs = { 'data-put-away': JSON.stringify(list.map(bodyOf)) };
   if (bare) return iconButton({ icon: 'clock', size: 'sm', label, id, attrs });
-  return button({ kind: 'quiet', size: 'sm', icon: 'clock', label, id, attrs });
+  return button({ kind: 'secondary', size: 'sm', icon: 'clock', label: NOT_NOW_LABEL, id, attrs })
+    + '<span class="kit-put-back">' + esc(serious ? NOT_NOW_BACK_SERIOUS : NOT_NOW_BACK) + '</span>';
 }
 
 const dones = new Map();

@@ -619,7 +619,7 @@ fs.writeFileSync(f, JSON.stringify(d));
     const hs = await get('/harnesses');
     const codex = hs.body.harnesses.find((h) => h.id === 'codex');
     ok('harnesses: Codex is running here, can connect all three parts', hs.body.ok && codex.detected === 'running' && codex.canConnect.mcp && codex.canConnect.skills && codex.canConnect.instructions);
-    ok('the Claude app cannot take skills or instructions by file', (() => { const c = hs.body.harnesses.find((h) => h.id === 'claude-desktop'); return c.canConnect.mcp && !c.canConnect.skills && !c.canConnect.instructions; })());
+    ok('the Claude app cannot take skills by file, and can take instructions (CLAUDE.md)', (() => { const c = hs.body.harnesses.find((h) => h.id === 'claude-desktop'); return c.canConnect.mcp && !c.canConnect.skills && c.canConnect.instructions; })());
     ok('a custom harness is offered last, a table-only one is "more"', hs.body.harnesses[hs.body.harnesses.length - 1].id === 'custom' || hs.body.harnesses.some((h) => h.id === 'custom' && h.custom));
     fixture('harnesses', hs.body);
     // Audit L7: kept 30 s (no login shells per call); a declared cross-site read refused.

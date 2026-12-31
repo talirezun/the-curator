@@ -128,7 +128,7 @@ section('§2 A4 money and behaviour');
 // ── §3 ───────────────────────────────────────────────────────────────────
 section('§3 A3 a topic in a period');
 {
-  const q = 'What have I written about koji in October?';
+  const q = 'What have I written about koji in October 2026?';   // the server's today is the real one: the year is said
   const ask = DS.dateAskOf(q, TODAY);
   ok(ask && ask.kind === 'month' && ask.month === '2026-10' && ask.topic === 'koji', '★ the period AND its topic are read', J(ask));
   ok(DS.dateAskOf('Which of my essays mention zinc in 2024?', TODAY).topic === 'zinc' && DS.dateAskOf('What did I write about tin glazes last year?', TODAY).topic === 'tin glazes',
@@ -147,7 +147,7 @@ section('§3 A3 a topic in a period');
   ok(AM.dateSelectedSentence({ dateSelected: { kind: 'month', month: '2026-10', topic: 'koji', paths: ['a', 'b', 'c'] } }) === 'The app chose the 3 sources dated October 2026 whose text names “koji”; any other page was read for context.', 'the drawer says it in words');
 
   // AUDIT4 R2: a topic that names nothing of a period that HAS sources is not "no source" — the period's sources are given
-  const qm = 'What have I written about pricing in October?';
+  const qm = 'What have I written about pricing in October 2026?';   // the server's today is the real one: the year is said
   const askM = DS.dateAskOf(qm, TODAY);
   const selM = DS.selectByDate(cr, askM);
   ok(askM.topic === 'pricing' && selM.total === 8 && selM.topicMissed === true, '★ R2: a topic found in none of October\'s eight sources falls back to the eight, said so (topicMissed)', J(selM));

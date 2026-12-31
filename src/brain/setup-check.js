@@ -995,21 +995,55 @@ function stripIgnoredMarkdown(text) {
   return out;
 }
 
+/** The files a CLAUDE.md text imports with `@…`, as Claude Code reads them (never inside code or a comment). Pure. */
+function importNamesOf(text) {
+  const out = [];
+  for (const m of stripIgnoredMarkdown(text).matchAll(/(?:^|\s)@([^\s]+)/g)) {
+    const raw = m[1].replace(/[.,;:!?)\]]+$/, '');
+    if (!raw || raw.startsWith('/') || raw.startsWith('~') || /[\\:'"`\0]/.test(raw)) continue;
+    const clean = raw.startsWith('./') ? raw.slice(2) : raw;
+    if (clean && clean.endsWith('.md')) out.push(clean);
+  }
+  return out;
+}
+const isTopImport = (clean) => clean !== 'CLAUDE.md' && !clean.split('/').some((s) => !s || s === '.' || s === '..');
+
+/** v4.26.1: does this CLAUDE.md text lead to `to` for the check too (the same reading and the same limit as claudeMdImports)? Pure. */
+export function importsFile(text, to) {
+  return importNamesOf(String(text ?? '')).filter(isTopImport).slice(0, IMPORT_MAX_COUNT).includes(to);
+}
+
+/** Files that also count as "a CLAUDE.md" for Claude Code (read, never written). */
+export const CLAUDE_ALSO = Object.freeze(['.claude/CLAUDE.md', 'CLAUDE.local.md']);
+
+/**
+ * v4.26.1: the section Claude Code already gets from `.claude/CLAUDE.md` or `CLAUDE.local.md` (in it, or in an AGENTS.md
+ * it leads to), or null. Such a project needs no CLAUDE.md of its own. Never throws.
+ */
+export function claudeSectionElsewhere(dir, opts = {}) {
+  for (const name of CLAUDE_ALSO) {
+    try {
+      const file = path.join(dir, ...name.split('/'));
+      const own = inspectInstructionFile(file, { ...opts, followImports: false });
+      if (!own.present) continue;
+      if (own.hasBlock && !own.wrongProject) return { ...own, importedName: name };
+      const up = name.includes('/') ? '../AGENTS.md' : 'AGENTS.md';
+      if (!importNamesOf(readFileSync(file, 'utf8')).slice(0, IMPORT_MAX_COUNT).includes(up)) continue;
+      const led = inspectInstructionFile(path.join(dir, 'AGENTS.md'), { ...opts, followImports: false });
+      if (led.hasBlock && !led.wrongProject) return { ...led, importedName: 'AGENTS.md' };
+    } catch { /* not readable: it counts as no section */ }
+  }
+  return null;
+}
+
 export function claudeMdImports(dir, text) {
   try {
     if (typeof dir !== 'string' || !dir || typeof text !== 'string' || !text.includes('@')) return [];
     const realDir = realpathSync(dir);
     if (!statSync(realDir).isDirectory()) return [];
     const out = [], seen = new Set();
-    let tried = 0;
-    for (const m of stripIgnoredMarkdown(text).matchAll(/(?:^|\s)@([^\s]+)/g)) {
-      const raw = m[1].replace(/[.,;:!?)\]]+$/, '');
-      if (!raw || raw.startsWith('/') || raw.startsWith('~') || /[\\:'"`\0]/.test(raw)) continue;
-      const clean = raw.startsWith('./') ? raw.slice(2) : raw;
-      if (!clean || !clean.endsWith('.md') || clean === 'CLAUDE.md') continue;
+    for (const clean of importNamesOf(text).filter(isTopImport).slice(0, IMPORT_MAX_COUNT)) {
       const segs = clean.split('/');
-      if (segs.some((s) => !s || s === '.' || s === '..')) continue;
-      if (++tried > IMPORT_MAX_COUNT) break;
       let realFile, st;
       try { realFile = realpathSync(path.join(realDir, ...segs)); st = statSync(realFile); } catch { continue; }
       if (!isInsideDir(realFile, realDir) || seen.has(realFile) || !st.isFile() || st.size > IMPORT_MAX_BYTES) continue;
@@ -2546,6 +2580,10 @@ export function collectProjectSetup(o) {
       });
       const withBlock = files.filter((f) => f.hasBlock);
       best = withBlock.find((f) => f.current && !f.wrongProject) || withBlock[0] || null;
+      if (!best && followImports) {
+        const also = claudeSectionElsewhere(repoPath, { domain, project, template: o.template, domainNeeded: o.domainNeeded === true });
+        if (also) best = { ...also, name: also.importedName };
+      }
       row.block = {
         travels: TRAVELS.PROJECT_GIT,
         files: files.map((f) => ({

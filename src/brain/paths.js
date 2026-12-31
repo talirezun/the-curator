@@ -850,6 +850,14 @@ export function getPullRequestsPath() {
 }
 
 /**
+ * v4.26.1: which merge pull requests this person opened on this computer
+ * (`src/brain/pull-opened.js`). OUTSIDE `domains/` and never synced. Pure resolver.
+ */
+export function getOpenedPullsPath() {
+  return userDataPath('pull-requests-opened.json');
+}
+
+/**
  * v4.20.0 (F66): what GitHub last said about each saved token (`src/brain/github-access-seen.js`):
  * what it opens, until when, whose it is. No token in it. OUTSIDE `domains/`, never synced.
  */

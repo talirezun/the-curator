@@ -278,7 +278,7 @@ section('§9 background mode on Windows');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§10 the Windows tray icon: the Mac glyph, its one bit, in the taskbar\'s ink');
+section('§10 the Windows tray icon: the Mac glyph, all four states, in the taskbar\'s ink');
 {
   const macIcon = await import(pathToFileURL(path.join(DESKTOP, 'lib', 'tray-icon.js')).href);
   const pix = (img, x, y) => {
@@ -287,10 +287,11 @@ section('§10 the Windows tray icon: the Mac glyph, its one bit, in the taskbar\
   };
   const INK = { dark: [0xFF, 0xFF, 0xFF], light: [0x1F, 0x1F, 0x1F] };
   const TONES = [['dark', true], ['light', false]];
+  const STATES = ['idle', 'work', 'needs', 'both'];
   for (const [tone, darkTaskbar] of TONES) {
-    for (const state of ['idle', 'needs']) {
+    for (const state of STATES) {
       const r = winIcon.winTrayIconPngs(state, { darkTaskbar });
-      eq([r.template, r.tone], [false, tone], `${state}/${tone}: never a template, tone ${tone}`);
+      eq([r.template, r.tone, r.state], [false, tone, state], `${state}/${tone}: never a template, tone ${tone}`);
       eq(r.reps.map((x) => [x.scale, x.size]), [[1, 16], [1.5, 24], [2, 32]], `${state}/${tone}: 16, 24 and 32 px for 100/150/200 %`);
       for (const rep of r.reps) {
         const img = png.decodePng(rep.buffer);
@@ -314,39 +315,57 @@ section('§10 the Windows tray icon: the Mac glyph, its one bit, in the taskbar\
       }
     }
   }
-  // THE OWNER'S REPORT (2026-11-21): "always a circle with a filled dot". The
-  // idle centre must be EMPTY — measured as alpha, and by a dumb count over the
-  // whole central area the live dot occupies.
+  // Middle dot: filled ONLY in work and both; hollow in idle and needs.
+  // Corner dot: filled ONLY in needs and both; transparent in idle and work.
   const centreArea = (state, size, darkTaskbar) => {
     const rep = winIcon.winTrayIconPngs(state, { darkTaskbar }).reps.find((x) => x.size === size);
     const img = png.decodePng(rep.buffer);
-    const c = size / 2, r = size * 0.19;
+    const c = size / 2, r = size * 0.15;
     let opaque = 0, total = 0;
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
       if ((x + 0.5 - c) ** 2 + (y + 0.5 - c) ** 2 > r * r) continue;
       total++;
       if (pix(img, x, y)[3] > 0) opaque++;
     }
-    return { opaque, total, centre: pix(img, Math.floor(c), Math.floor(c)) };
+    const cx = Math.floor(size * 0.79), cy = Math.floor(size * 0.21);
+    return { opaque, total, centre: pix(img, Math.floor(c), Math.floor(c)), corner: pix(img, cx, cy) };
   };
   for (const size of [16, 24, 32]) for (const [tone, d] of TONES) {
-    const idle = centreArea('idle', size, d), live = centreArea('needs', size, d);
-    eq(idle.opaque, 0, `${size}px ${tone}: IDLE draws nothing in the centre (${idle.total} px checked) — an empty ring, as on the Mac`);
-    ok(live.centre[3] === 255 && live.opaque >= live.total * 0.9, `${size}px ${tone}: LIVE fills the centre (${live.opaque}/${live.total} px) — the Mac's dot`);
+    const idle = centreArea('idle', size, d);
+    const work = centreArea('work', size, d);
+    const needs = centreArea('needs', size, d);
+    const both = centreArea('both', size, d);
+    eq([idle.opaque, needs.opaque], [0, 0], `${size}px ${tone}: idle and needs draw nothing in the centre`);
+    ok(work.centre[3] === 255 && work.opaque >= work.total * 0.85, `${size}px ${tone}: work fills the centre`);
+    ok(both.centre[3] === 255 && both.opaque >= both.total * 0.85, `${size}px ${tone}: both fills the centre`);
+    eq([idle.corner[3], work.corner[3]], [0, 0], `${size}px ${tone}: idle and work have no corner dot`);
+    eq([needs.corner[3], both.corner[3]], [255, 255], `${size}px ${tone}: needs and both fill the corner dot`);
   }
-  // The one bit is the ONLY difference: outside the centre, both states agree.
+  // Transparent gap on the ring around the corner dot at 32px: pixel (18, 6) is on the ring in idle/work, alpha 0 in needs/both.
   for (const [tone, d] of TONES) {
-    const a = png.decodePng(winIcon.winTrayIconPngs('idle', { darkTaskbar: d }).reps[2].buffer);
-    const b = png.decodePng(winIcon.winTrayIconPngs('needs', { darkTaskbar: d }).reps[2].buffer);
-    let diffOutside = 0, diffInside = 0;
-    const c = 16, rDot = 32 * 0.19 + 1;
+    const at32 = (s) => png.decodePng(winIcon.winTrayIconPngs(s, { darkTaskbar: d }).reps[2].buffer);
+    const imgs = Object.fromEntries(STATES.map((s) => [s, at32(s)]));
+    ok(pix(imgs.idle, 18, 6)[3] === 255 && pix(imgs.work, 18, 6)[3] === 255, `${tone} 32px: ring is opaque at (18, 6) in idle and work`);
+    eq([pix(imgs.needs, 18, 6)[3], pix(imgs.both, 18, 6)[3]], [0, 0], `${tone} 32px: transparent gap cuts the ring at (18, 6) in needs and both`);
+    // Middle dot differs ONLY in the centre; corner dot+gap differs ONLY in the corner cutout.
+    let diffOutsideMid = 0, diffInsideMid = 0;
+    const c = 16, rDot = 32 * 0.15 + 1;
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
       const p = (y * 32 + x) * 4;
-      const same = a.data.subarray(p, p + 4).equals(b.data.subarray(p, p + 4));
+      const same = imgs.idle.data.subarray(p, p + 4).equals(imgs.work.data.subarray(p, p + 4));
       const inDot = (x + 0.5 - c) ** 2 + (y + 0.5 - c) ** 2 <= rDot * rDot;
-      if (!same) { if (inDot) diffInside++; else diffOutside++; }
+      if (!same) { if (inDot) diffInsideMid++; else diffOutsideMid++; }
     }
-    ok(diffInside > 10 && diffOutside === 0, `${tone}: live and idle differ in the centre (${diffInside} px) and NOWHERE else — exactly the Mac glyph's one bit`);
+    ok(diffInsideMid > 10 && diffOutsideMid === 0, `${tone}: work and idle differ in the centre (${diffInsideMid} px) and NOWHERE else`);
+    let diffOutsideCorner = 0, diffInsideCorner = 0;
+    const cx = 32 * 0.79, cy = 32 * 0.21, rGap = 32 * 0.24 + 1;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const p = (y * 32 + x) * 4;
+      const same = imgs.idle.data.subarray(p, p + 4).equals(imgs.needs.data.subarray(p, p + 4));
+      const inCorner = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= rGap * rGap;
+      if (!same) { if (inCorner) diffInsideCorner++; else diffOutsideCorner++; }
+    }
+    ok(diffInsideCorner > 10 && diffOutsideCorner === 0, `${tone}: needs and idle differ only in the corner dot + gap (${diffInsideCorner} px)`);
   }
   // Contrast, computed from the decoded pixels, and the reason the tone exists.
   {
@@ -369,11 +388,14 @@ section('§10 the Windows tray icon: the Mac glyph, its one bit, in the taskbar\
   eq(winIcon.winTrayIconPngs('idle', { darkTaskbar: null }).tone, 'dark', 'a null reading → dark');
   eq(winIcon.winTrayIconPngs('weird').state, 'idle', 'an unknown state draws idle (never a false dot)');
   // The image key main.js compares before re-setting the icon.
-  eq(['idle', 'needs'].map((g) => winIcon.trayIconKey('darwin', g, null)), ['idle', 'needs'],
-    'darwin: the key IS the glyph state, exactly the v3.x comparison');
-  eq(winIcon.trayIconKey('darwin', 'needs', false), 'needs', 'darwin ignores any taskbar reading');
-  eq([winIcon.trayIconKey('win32', 'idle', true), winIcon.trayIconKey('win32', 'needs', false), winIcon.trayIconKey('win32', 'idle')],
-    ['idle:dark', 'needs:light', 'idle:dark'], 'win32: the state AND the taskbar tone, so either change redraws the icon');
+  eq(STATES.map((g) => winIcon.trayIconKey('darwin', g, null)), STATES,
+    'darwin: the key accepts all four glyph states');
+  eq(winIcon.trayIconKey('darwin', 'weird', false), 'idle', 'darwin: unknown state normalises to idle');
+  eq(winIcon.trayIconKey('darwin', 'both', false), 'both', 'darwin ignores any taskbar reading');
+  eq(STATES.map((g) => winIcon.trayIconKey('win32', g, false)), ['idle:light', 'work:light', 'needs:light', 'both:light'],
+    'win32: all four states + taskbar tone');
+  eq([winIcon.trayIconKey('win32', 'idle', true), winIcon.trayIconKey('win32', 'weird', true), winIcon.trayIconKey('win32', 'idle')],
+    ['idle:dark', 'idle:dark', 'idle:dark'], 'win32: unknown state normalises to idle, missing taskbar defaults to dark');
   // Wiring the state through on win32 — the trayImage → winTrayIconPngs call
   // and the key — can only be source-scanned (main.js does not run here).
   const src = stripJsComments(read(path.join(DESKTOP, 'main.js')));

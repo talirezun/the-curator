@@ -416,9 +416,10 @@ export async function pointForKey(page, k) {
   return hitPoint(page, `(new Function(${JSON.stringify(ENUM_SRC)}))(); return document.querySelector('[data-pe-key="' + CSS.escape(a) + '"]');`, k);
 }
 
-/** Every "Not now" beside a fix: on the button's own line, or under it with its words at the button's left edge. → the ones that are neither, and how many were measured. */
+/** Every "Not now" beside a fix: on the button's own line, or under it with its left edge (a quiet press: its words) at the button's. → the ones that are neither, and how many were measured.
+ *  v4.26.1: a "Not now" with a border is followed by its "back in 3 days" (.kit-put-back), so the press is found by what it is, not by the number of children. */
 export const notNowInLine = (page, root) => page.evaluate((q) => {
-  const all = [...document.querySelectorAll(q + ' .hn-acts, ' + q + ' .kit-home-need-fix')].filter((f) => f.querySelector('[data-put-away]') && f.children.length === 2);
-  const off = all.map((f) => { const a = f.children[0].getBoundingClientRect(), b = f.children[1], r = b.getBoundingClientRect(), in1 = b.firstElementChild.getBoundingClientRect(); return Math.abs((a.top + a.bottom) - (r.top + r.bottom)) <= 6 ? null : Math.round(in1.left - a.left); }).filter((d) => d !== null && Math.abs(d) > 2);
+  const all = [...document.querySelectorAll(q + ' .hn-acts, ' + q + ' .kit-home-need-fix')].map((f) => ({ a: f.children[0], b: [...f.children].find((x) => x.matches('[data-put-away]')) })).filter((x) => x.b && x.b !== x.a);
+  const off = all.map(({ a: first, b }) => { const a = first.getBoundingClientRect(), r = b.getBoundingClientRect(); const edge = parseFloat(getComputedStyle(b).borderLeftWidth) > 0 && getComputedStyle(b).borderLeftColor !== 'rgba(0, 0, 0, 0)' ? r : b.firstElementChild.getBoundingClientRect(); return Math.abs((a.top + a.bottom) - (r.top + r.bottom)) <= 6 ? null : Math.round(edge.left - a.left); }).filter((d) => d !== null && Math.abs(d) > 2);
   return { rows: all.length, off };
 }, root);

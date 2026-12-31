@@ -143,7 +143,7 @@ they are technical, and you will see them in the Claude skills and in the MCP to
 | Needs you | Things waiting for you | — |
 | An idea from your phone | What Claude or ChatGPT left from the phone or the web in a project that was not started there (v4.26.0). No agent gets it until the person gives it one. | "note" (on Home and in Look) |
 | Agent instructions | The Curator's short section in CLAUDE.md or AGENTS.md, as Home names it (v4.26.0) | "note", "notes to send" |
-| Not now · back tomorrow / in 3 days | Putting a warning off on this computer; a serious one for one day, and it stays in the number | snooze |
+| Not now (back tomorrow / back in 3 days) | Putting a warning off on this computer; a serious one for one day, and it stays in the number | snooze |
 | OK (on a warning) | It happened once and is gone for good; the next time it shows again | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
 | Pro · Simple | **Pro** is one switch: it shows how everything is connected and what is happening, in live pictures you can press (Home, All projects, a project's three tabs, the model and thoughts in Ask). Off has no name on screen ("Simple" in docs: what needs you, a box to ask, carry on). A warning, a cost or a need is in both | "Pro mode"; "Turn on Pro"; "More in Pro" |

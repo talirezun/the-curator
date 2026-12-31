@@ -134,6 +134,7 @@ function resultRow(item, r, c) {
     appended: item.method === 'toml-append' && (r.outcome === 'written' || r.outcome === 'created')
       ? { offset: item._oldLength, length: item._append.length } : null,
     argvs: r.argvs || item._argvs || null,
+    ...(item.leadTo ? { leadTo: item.leadTo } : {}),
     words,
   };
 }

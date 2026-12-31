@@ -251,7 +251,7 @@ function stoppedAt(seen, r, t) {
 }
 
 /** Every token of this computer with what is needed to ask about it. INTERNAL: the one place that holds values. */
-async function sources({ backup = null, repo = null, row = null } = {}) {
+async function sources({ backup = null, repo = null, row = null, listed = null } = {}) {
   const kept = readSeen();
   const t = now();
   const rows = [];
@@ -275,7 +275,7 @@ async function sources({ backup = null, repo = null, row = null } = {}) {
     if (ph.ok || on || row === 'phone') push({ id: 'phone', kind: 'phone', name: 'Claude & ChatGPT', owner: bt.owner, token: ph.ok ? ph.token : '', can: 'r', repos: [{ repo: bt.repo, name: bt.shown }], removable: ph.ok && !on, cloudOn: on });
   }
   let teams = [];
-  try { teams = (await ws.listTeamProjects()).filter((p) => p.state === 'active' && p.repo).map((p) => p.repo.toLowerCase()); } catch { teams = []; }
+  try { teams = (await ws.listTeamProjects(listed)).filter((p) => p.state === 'active' && p.repo).map((p) => p.repo.toLowerCase()); } catch { teams = []; }
   let conns = [];
   try { conns = getSharedBrains().filter((c) => c && c.storage_type === 'github' && parseRowId('sb:' + c.id)); } catch { conns = []; }
   for (const c of conns) {

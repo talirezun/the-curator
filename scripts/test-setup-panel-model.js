@@ -132,9 +132,9 @@ section('§5 Connect: picker, preview, checklist, poll');
   ok(Object.keys(M.planBody({ harness: 'codex', role: 'build', domain: 'd', project: 'p' })).every((k) => ['harness', 'role', 'domain', 'project'].includes(k)), 'never a path in the body');
 
   const pm = M.planModel(PLAN_BUILD, 'Codex');
-  ok(pm.writes === 2 && pm.refused === 0 && pm.canConnect, 'build plan: 2 writes (both skills came with the first connect, v4.19.0 F24), connectable', pm);
+  ok(pm.writes === 3 && pm.refused === 0 && pm.canConnect, 'build plan: 3 writes (marker, AGENTS.md, CLAUDE.md lead; both skills came with the first connect, v4.19.0 F24), connectable', pm);
   ok(/A copy of each file is kept first/.test(pm.backup) && /does not commit/.test(pm.repo), 'the backup and repository lines are there');
-  ok(pm.rows.filter((r) => r.already).length === 3 && pm.rows.filter((r) => r.icon).length === 2, '"already there" is ✓, a change is a thing');
+  ok(pm.rows.filter((r) => r.already).length === 3 && pm.rows.filter((r) => r.icon).length === 3, '"already there" is ✓, a change is a thing');
   const pu = M.planModel(PLAN_UNVER, 'Cursor');
   ok(pu.refused === 1 && !pu.canConnect && pu.rows[0].unseen === true && /setup prompt/.test(pu.rows[0].sub), 'an unverified location is refused, said, and handed to the setup prompt');
   const pn = M.planModel(PLAN_NONE, 'Codex');
@@ -150,7 +150,7 @@ section('§5 Connect: picker, preview, checklist, poll');
   ok(!cw.proven && !cw.tryIt && /Waiting for Codex/.test(cw.rows[0].sub), 'waiting for the restart: not proven, no Try it');
   ok(M.pollDelay(0, 1000) === 3000 && M.pollDelay(0, 121000) === 15000, 'poll every 3 s, 15 s after two minutes');
   const om = M.outcomeModel(APPLY);
-  ok(om.kind === 'ready' && /Changed 2 things/.test(om.line) && om.changed === 2, 'the outcome says what changed', om.line);
+  ok(om.kind === 'ready' && /Changed 3 things/.test(om.line) && om.changed === 3, 'the outcome says what changed', om.line);
   ok(M.outcomeModel(fx('error-busy')).kind === 'error', 'a refusal is an outcome');
   const um = M.undoModel(UNDO_PLAN);
   ok(um.canUndo && /Undo puts back 1 thing/.test(um.line), 'the undo preview');
@@ -199,7 +199,7 @@ section('§6 NEVER PRO-ONLY — every step in Simple and in Pro');
   ok(/Connect Codex/.test(s2) && /Back/.test(s2) && /Connect it for me/.test(s2) && /Let my agent do it/.test(s2), 'Simple step 2: "Connect Codex", Back, and the two directions (A6)');
   ok(/has not checked where Cursor keeps this|setup prompt does/.test(visible(simpleTabs.step2refused)), 'Simple: the refusal is said, with its fallback');
   ok(/Another Setup change is running/.test(visible(simpleTabs.step2busy)), 'Simple: a busy refusal is said');
-  ok(/Codex: changed 2 things/.test(visible(simpleTabs.step3)) && /Now you can ask Codex/.test(visible(simpleTabs.step3)), 'Simple step 3: the outcome (naming the harness) and "Now you can…"');
+  ok(/Codex: changed 3 things/.test(visible(simpleTabs.step3)) && /Now you can ask Codex/.test(visible(simpleTabs.step3)), 'Simple step 3: the outcome (naming the harness) and "Now you can…"');
   ok(/Undo puts back 1 thing/.test(visible(simpleTabs.undo)), 'Simple: the undo preview');
   // v4.23.0: one version. The added text and the command are in closed folds, for everyone.
   ok(proTabs.step2 === simpleTabs.step2 && proTabs.step3 === simpleTabs.step3, 'steps 2 and 3 are the same with Pro on');
@@ -404,7 +404,7 @@ section('§14 UX1-1 the API key: whose, who bills, where to get one (Simple and 
 section('§15 UX1-2 "changed" and "put back" agree or say why');
 {
   // The counts name the harness and agree, or say why.
-  ok(M.outcomeModel(APPLY, 'Codex').line === 'Codex: changed 2 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, 'Codex').line);
+  ok(M.outcomeModel(APPLY, 'Codex').line === 'Codex: changed 3 things on this computer.', 'the outcome names the harness', M.outcomeModel(APPLY, 'Codex').line);
   ok(M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line === 'Claude app: undone. Put back 1 thing on this computer.', 'equal counts: the undo line names the harness and says no more', M.undoOutcomeLine(UNDO_RES, 'Claude app', 1).line);
   const diff = M.undoOutcomeLine(UNDO_RES, 'Codex', 3).line;
   ok(/Put back 1 thing/.test(diff) && /Connect changed 3; the other 2 were already as before\./.test(diff), 'different counts for one run: the line says why', diff);

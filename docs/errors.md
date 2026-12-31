@@ -278,7 +278,7 @@ Setup's installer says what it did not do, in plain words, with the code in the 
 | `extension_unverified` · `extension_build_failed` | The Claude app extension is not switched on for this computer, or could not be made. The extension is not on yet | Connect the Claude app with its settings entry |
 | `upload_only` | The Claude app takes skills only as an upload | **Download my-curator.zip** and **Download curator-continuity.zip**, then upload each in the Claude app (Customize › Skills › Upload a skill) |
 | `skills_newer_or_changed` | The installed skills match no version this app shipped: newer than this app, or edited by you. Replacing them would put back an older copy | Nothing; they work. Replace only if you mean to |
-| `instruction_rule_conflict` | The file you chose would change which file another harness reads (for example a new `CLAUDE.md` beside a team's `AGENTS.md`) | Read the warning, then confirm it, or choose the other file |
+| `instruction_rule_conflict` | The file you chose would change which file another harness reads (for example a new `AGENTS.md` beside a `CLAUDE.md` when OpenCode is used) | Read the warning, then confirm it, or choose the other file |
 | `file_on_remote` | The project's repository already has this file, but this copy does not | `git pull`, then connect again |
 | `tracked_cannot_hide` | The file is already tracked by the repository, so **Keep it on this computer only** cannot hide it | Keep it, or remove it from the repository yourself |
 | `not_a_git_repo` · `exclude_outside_git` · `exclude_changed` | There is nothing to keep out of, the repository's own ignore file is not in a place Setup may write, or it changed after the preview | Preview again; the file stays on this computer anyway |

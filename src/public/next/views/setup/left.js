@@ -103,7 +103,8 @@ export function instructionsNeed(needs, states) {
   for (const tool of tools) {
     const reads = READS[tool] || [];
     // The file that would change: one it reads that has no section, or is not there at all.
-    const ok = reads.some((n) => list.some((f) => f.name === n && (f.state === 'current' || f.state === 'older' || f.state === 'custom')));
+    const ok = reads.some((n) => list.some((f) => f.name === n && (f.state === 'current' || f.state === 'older' || f.state === 'custom'
+      || (f.state === 'link' && f.linkTo && list.some((t) => t.name === f.linkTo && (t.state === 'current' || t.state === 'older' || t.state === 'custom'))))));
     if (ok) continue;
     const file = reads.find((n) => !list.some((f) => f.name === n)) || reads.find((n) => list.some((f) => f.name === n && f.state === 'no-section')) || null;
     if (!file) continue;
@@ -193,6 +194,8 @@ function projectEntry(it, x) {
   const settled = x.settled && typeof x.settled.has === 'function' && x.settled.has(key);
   const c = commitOfItem(it);
   const line = { key: 'project:' + key, kind: 'project', domain: ids.domain, project: ids.project, title: name, sub: '', word: 'Ready', markKind: 'ready', dim: false, counted: false, ...(it.mark && it.mark.kind === 'needs' && it.mark.page ? { page: str(it.mark.page.needClass) || 'other' } : {}) };
+  // An agent connected or used here misses its instruction file (the project page's steps read this).
+  if (Array.isArray(it.instructionsMissing) && it.instructionsMissing.length) line.missing = true;
   const target = (flow) => ({ section: 'agents-brain', item: it.id, flow: flow || null, args: { domain: ids.domain, project: ids.project } });
   // v4.19.0: Backup brought a Team project and its GitHub token cannot travel: this computer neither reads nor sends
   // until the token is added here, or the person says "Not on this computer" (then the line is as for any project).
@@ -222,10 +225,28 @@ function projectEntry(it, x) {
   }
   // v4.20.1: another copy of the project's folder is a need Setup can fix (the folder step asks which one it is), so it counts here
   // like every need Setup owns, and the line, the count and the right side say the same. Asked after the project's other needs; an optional update never hides it.
-  if ((!item || item.level === 'grey') && has('copy')) item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: 'Another copy of ' + name + ' is on this computer', sub: 'Choose which one is its folder', verb: 'Choose', group: 'copy' };
+  if ((!item || item.level === 'grey') && has('copy')) {
+    const copyNeed = needs.find((n) => n && n.cls === 'copy' && Array.isArray(n.folders) && n.folders.length);
+    const folders = copyNeed ? copyNeed.folders.filter((f) => typeof f === 'string' && f) : [];
+    item = { level: 'amber', word: 'Needs you', markKind: 'needs-you', detail: 'The code folder of project ' + name + ' exists twice', sub: 'Choose which one is its folder', verb: 'Choose', group: 'copy', ...(folders.length ? { folders } : {}) };
+  }
   if (item) {
     Object.assign(line, { word: item.word, markKind: item.markKind, sub: item.sub, counted: true }, item.group === 'copy' ? { needClass: 'copy' } : {});
     return { line, item: Object.assign(item, { key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name, target: target(item.group === 'copy' ? 'folder' : item.adds ? 'instructions' : null) }) };
+  }
+  const missingInstr = Array.isArray(it.instructionsMissing) && it.instructionsMissing.length ? it.instructionsMissing : null;
+  if (missingInstr) {
+    const need = instructionsNeed(missingInstr, pf ? pf.states : missingInstr.filter((m) => !m.absent).map((m) => ({ name: m.file, state: 'no-section' })));
+    const step = {
+      key: line.key, kind: 'project', domain: ids.domain, project: ids.project, title: name,
+      level: 'amber', word: 'Needs you', markKind: 'needs-you',
+      detail: need ? need.sentence : LEFT_WORDS.noInstructions, sub: LEFT_WORDS.instructionsLine,
+      verb: 'Update', group: 'instructions', adds: true,
+      files: need ? need.files : pf ? pf.states : null,
+      ...(need ? { file: need.file, need: need.sentence, plain: need.plain } : {}),
+      target: target('instructions'),
+    };
+    return { line: Object.assign(line, { word: step.word, markKind: step.markKind, sub: step.sub, step }), item: null };
   }
   if (c && !c.ask) return { line: Object.assign(line, { word: commitWord(c), markKind: 'needs-you', sub: 'Agent instructions updated' }), item: null };
   if (pf && pf.team.length && settled) return { line: Object.assign(line, { sub: LEFT_WORDS.teamLeft }), item: null };

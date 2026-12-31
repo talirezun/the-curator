@@ -43,7 +43,7 @@
  * request. The whole app would load and do nothing. Do not go there.
  */
 
-import { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, screen, session, shell, systemPreferences } from 'electron';
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, watch as fsWatch } from 'node:fs';
 import path from 'node:path';
@@ -80,8 +80,8 @@ import {
   MIN_WIDTH, MIN_HEIGHT,
   sanitizeWindowState, serializeWindowState, readWindowState, writeWindowState,
 } from './lib/window-state.js';
-import { dotOf, glanceRows } from './lib/tray-glance.js';
-import { createGlanceReader, createMenuOpener, tickBroughtNews } from './lib/tray-reader.js';
+import { dotOf, glanceRows, workExpiresAt } from './lib/tray-glance.js';
+import { createGlanceReader, createMenuOpener, createWorkExpiry, tickBroughtNews } from './lib/tray-reader.js';
 import { placeScript } from './lib/tray-place.js';
 import { widgetMenuTemplate } from './lib/tray-menu.js';
 import { menuMark } from './lib/menu-marks.js';
@@ -172,9 +172,10 @@ let configWatcher = null;
 /** The widget's one source, resolved once in boot(): glance() and the app's words.
  *  Null (a damaged install): a click on the icon only opens the window. */
 let widgetSource = null;
-/** The reader and the native menu's opener (lib/tray-reader.js); null while the widget is off. */
+/** The reader, the native menu's opener, and the "at work" expiry timeout (lib/tray-reader.js); null while the widget is off. */
 let glanceReader = null;
 let openTrayMenu = null;
+let workExpiry = null;
 /** The native menu last shown: kept, so it is not collected while it is open. */
 let trayMenu = null;
 
@@ -399,8 +400,11 @@ async function boot() {
     const configFile = typeof paths.getCuratorConfigFile === 'function'
       ? paths.getCuratorConfigFile()
       : null;
+    const usageLogFile = typeof paths.getMcpUsageLogPath === 'function'
+      ? paths.getMcpUsageLogPath()
+      : null;
     widgetSource = await resolveWidgetSource();
-    startConfigWatch(configFile);
+    startConfigWatch(configFile, usageLogFile);
     applyBackgroundMode(await readBackgroundMode());
   } catch { /* the app runs; the menu bar icon simply does not appear */ }
 
@@ -980,11 +984,13 @@ async function runMenuInstall(action) {
 // Apple documents apps whose status item never appeared because a second bare
 // executable inside Contents/MacOS/ owned it. `new Tray()` here is the main one.
 //
-// ── IT HAS NO WORK OF ITS OWN (v4.19.0) ─────────────────────────────────────
+// ── IT HAS NO WORK OF ITS OWN ───────────────────────────────────────────────
 //
-// No timer, no file watch, no request. It reads when it is opened, and once when
-// the app says something happened: Home was read, or the app's own tick brought or
-// sent something (src/brain/widget-signal.js).
+// No poll, no second file watch, no request. It reads when it is opened, and once
+// when the app says something happened: Home was read, the app's own tick brought
+// or sent something (src/brain/widget-signal.js), or the usage log in the already-
+// watched settings folder changed. One one-shot unref'd timeout (createWorkExpiry
+// in lib/tray-reader.js) repaints the icon when the middle dot expires.
 
 /**
  * The widget's source: `glance()` and the app's words, from the server's own module
@@ -1054,10 +1060,12 @@ function widgetRows(reading, { stale = false, reading: onItsWay = false } = {}) 
   return glanceRows(reading, { words: widgetSource.words, age: widgetSource.age, stale, reading: onItsWay }).rows;
 }
 
-/** The icon: the ring, with a dot while something waits for you (tray-glance.js dotOf). Set again only when it changed. */
+/** The icon: four states (idle, work, needs, both — tray-glance.js dotOf). Set again only when it changed. */
 function paintTrayIcon() {
   if (!tray || tray.isDestroyed()) return;
-  const { state, tip } = dotOf(glanceReader && glanceReader.last(), widgetSource && widgetSource.words);
+  const reading = glanceReader && glanceReader.last();
+  const clock = Date.now();
+  const { state, tip } = dotOf(reading, widgetSource && widgetSource.words, clock);
   const darkTaskbar = taskbarIsDark();
   const key = trayIconKey(process.platform, state, darkTaskbar);
   if (key !== trayGlyph) {
@@ -1065,6 +1073,7 @@ function paintTrayIcon() {
     tray.setImage(trayImage(state, darkTaskbar));
   }
   tray.setToolTip(tip);
+  if (workExpiry) workExpiry.arm(state === 'work' || state === 'both' ? workExpiresAt(reading, clock) : null);
 }
 
 /** After every reading: the dot, and an open popover in place. */
@@ -1077,6 +1086,7 @@ function onGlance() {
 const tickSeen = {};
 function onWidgetEvent(kind, data) {
   if (!glanceReader) return;
+  if (kind === 'home' && data && data.press === true) { glanceReader.press(); return; }   // he pressed: the dot answers at once
   if (kind === 'home' || (kind === 'travel' && tickBroughtNews(data, tickSeen))) glanceReader.news();
 }
 
@@ -1175,9 +1185,9 @@ function taskbarIsDark() {
 /** The template image for a glyph state. Generated, not shipped — see
  *  lib/tray-icon.js for why, and for why it is greyscale+alpha. */
 function trayImage(state, darkTaskbar) {
-  // WINDOWS: the Mac glyph — an EMPTY ring, a filled centre when something needs you — drawn
-  // in the taskbar's ink (lib/tray-icon-win.js), at 16/24/32 px, and NEVER a
-  // template: Windows does not tint, so the ink is chosen there instead.
+  // WINDOWS: the Mac glyph (idle / work / needs / both) drawn in the taskbar's
+  // ink (lib/tray-icon-win.js), at 16/24/32 px, and NEVER a template: Windows
+  // does not tint, so the ink is chosen there instead.
   if (!TRAY_UI.templateImage) {
     const win = winTrayIconPngs(state, { darkTaskbar });
     const [first, ...rest] = win.reps;
@@ -1221,11 +1231,14 @@ function startTray() {
   }
   glanceReader = createGlanceReader({ read: () => widgetSource.glance(), onReading: onGlance });
   openTrayMenu = createMenuOpener({ reader: glanceReader, show: showNativeMenu });
+  workExpiry = createWorkExpiry({ onExpire: paintTrayIcon });
   widgetSource.onWidgetSignal(onWidgetEvent);
 
   // Windows: the icon is drawn in the taskbar's ink, so a theme switch draws it
   // again. macOS tints the template itself, and a menu is built at each press.
   nativeTheme.on('updated', paintTrayIcon);
+  // A timeout does not run while the computer sleeps: the dot of an agent that stopped before goes out on waking.
+  powerMonitor.on('resume', paintTrayIcon);
   if (TRAY_UI.leftClick === 'popover') {
     trayPopoverGate = createPopoverActionGate();
     try {
@@ -1276,7 +1289,9 @@ function destroyTrayPopover() {
 function stopTray() {
   destroyTrayPopover();
   nativeTheme.removeListener('updated', paintTrayIcon);
+  powerMonitor.removeListener('resume', paintTrayIcon);
   if (widgetSource) widgetSource.onWidgetSignal(null);
+  if (workExpiry) { workExpiry.stop(); workExpiry = null; }
   if (glanceReader) { glanceReader.stop(); glanceReader = null; }
   openTrayMenu = null;
   trayMenu = null;
@@ -1309,21 +1324,30 @@ function applyBackgroundMode(next) {
 }
 
 /**
- * Notice a Settings flip without a restart.
+ * Notice a Settings flip without a restart, and (when in the same folder) a
+ * change to the MCP usage log so the tray icon hears of an agent on this
+ * computer without opening a second watch.
  *
  * Runs in EVERY mode, including `window`, because it is what notices the mode
- * being turned ON. It is one non-recursive watch on one directory with an exact
- * basename filter, which is the cheapest thing in this file.
+ * being turned ON. While the widget is off `glanceReader` is null, so a usage
+ * log change does nothing. It is one non-recursive watch on one directory with
+ * exact basename filters, which is the cheapest thing in this file.
  *
  * The DIRECTORY and not the file: config is written with `writeFileAtomic`, a
  * temp file plus a rename, and a watch on an inode that gets renamed over stops
  * delivering events silently.
  */
-function startConfigWatch(configFile) {
+function startConfigWatch(configFile, usageLogFile) {
   if (configWatcher || !configFile) return;
+  const dir = path.dirname(configFile);
+  const sameDir = typeof usageLogFile === 'string' && usageLogFile && path.dirname(usageLogFile) === dir;
   configWatcher = createConfigWatcher({
-    dir: path.dirname(configFile),
+    dir,
     basename: path.basename(configFile),
+    ...(sameDir ? {
+      usageBasename: path.basename(usageLogFile),
+      onUsageChange: () => { if (glanceReader) glanceReader.news(); },
+    } : {}),
     watch: fsWatch,
     onChange: async () => { applyBackgroundMode(await readBackgroundMode()); },
   });

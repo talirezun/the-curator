@@ -1,9 +1,12 @@
 /**
- * tray-reader.js — when the widget reads, and what a press shows meanwhile (v4.19.0).
+ * tray-reader.js — when the widget reads, what a press shows meanwhile, and when
+ * the "at work" dot goes out (v4.19.0+).
  *
  * It reads when it is opened and when main.js says something happened (Home was
- * read, or the app's own tick brought or sent something). No poll and no file watch:
- * the one timer runs once, after news that came within NEWS_GAP_MS of a reading.
+ * read, the app's own tick brought or sent something, or the MCP usage log in the
+ * settings folder changed). No poll and no second file watch: news makes at most
+ * one reading in NEWS_GAP_MS (a press of the person reads at once), and one one-shot unref'd timeout repaints the icon
+ * when the newest "at work" entry gets older than 10 minutes (no reading, no request).
  *
  * A native menu cannot change its rows while it is open, so it is read BEFORE it
  * is shown: at most MENU_WAIT_MS, then the last reading appears with its time.
@@ -76,6 +79,11 @@ export function createGlanceReader({ read, onReading = () => {}, now = Date.now,
       later = setTimer(() => { later = null; refresh(); }, Math.max(wait, 1000));
       if (later && typeof later.unref === 'function') later.unref();
     },
+    /** The person pressed (Open, Not now): read at once; a reading under way began before the press, so one more follows it. */
+    press() {
+      if (stopped) return;
+      if (running) running.then(refresh); else refresh();
+    },
     stop() { stopped = true; last = null; dropLater(); },
   };
 }
@@ -93,6 +101,41 @@ export function createMenuOpener({ reader, show, setTimer = setTimeout, clearTim
       show(r || reader.last(), !!r);
     } finally { clearTimer(timer); waiting = false; }
     return true;
+  };
+}
+
+/** Extra buffer past AT_WORK_MS so the repaint sees the entry as expired. */
+export const WORK_EXPIRY_PAD_MS = 1000;
+
+/**
+ * One one-shot, unref'd timeout that repaints the tray icon once the newest
+ * "at work" entry gets older than 10 minutes (plus WORK_EXPIRY_PAD_MS).
+ * Never more than one armed; re-armed on each paint; cleared when not at work
+ * and in stopTray. No setInterval, no reading, no request.
+ */
+export function createWorkExpiry({ onExpire, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  let timer = null;
+  let stopped = false;
+  const clear = () => {
+    if (timer !== null) { clearTimer(timer); timer = null; }
+  };
+  return {
+    /** Arm for `expiresAt` (ms epoch), or clear when null / not finite / stopped. */
+    arm(expiresAt) {
+      clear();
+      if (stopped || typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return false;
+      const wait = Math.max(1, expiresAt - now() + WORK_EXPIRY_PAD_MS);
+      timer = setTimer(() => {
+        timer = null;
+        if (stopped) return;
+        try { onExpire(); } catch { /* a painter's fault never escapes */ }
+      }, wait);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+      return true;
+    },
+    clear,
+    stop() { stopped = true; clear(); },
+    armed: () => timer !== null,
   };
 }
 

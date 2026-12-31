@@ -13,8 +13,8 @@
  * state really does differ from the idle state, in the middle of the mark, and
  * every pixel of it is black with only alpha varying".
  *
- * It also costs nothing at runtime: two 18px and two 36px images, built once at
- * tray creation, a few hundred microseconds.
+ * It also costs nothing at runtime: four 18px and four 36px images, built on
+ * demand as states are needed, a few hundred microseconds each.
  *
  * ── IT IS A TEMPLATE IMAGE, WHICH IS A HARD CONSTRAINT ─────────────────────
  *
@@ -31,13 +31,16 @@
  * correct is necessary and not sufficient. The suite asserts that call by
  * source scan and says so in its NOT ENFORCED block.
  *
- * ── THE ONE BIT THE GLYPH CARRIES (v4.19.0) ────────────────────────────────
+ * ── THE FOUR STATES THE GLYPH CARRIES ─────────────────────────────────────
  *
- *   idle    ○   The Curator is running
- *   needs   ◉   something waits for you
+ *   idle    open ring                              calm
+ *   work    ring + dot in the middle               an agent on this computer is at work
+ *   needs   ring + gap at top right + corner dot   something waits for you
+ *   both    ring + middle dot + gap + corner dot   both at once
  *
- * No number and no animation. The dot has no work of its own: it is set from
- * readings taken for another reason (lib/tray-reader.js).
+ * No number and no animation. The icon is set from readings taken for another
+ * reason (lib/tray-reader.js), with one one-shot timeout to clear the middle
+ * dot once the newest local call is older than 10 minutes.
  */
 
 import { deflateSync } from 'node:zlib';
@@ -142,6 +145,14 @@ function coverage(px, py, size, test) {
   return (hit / (SS * SS)) * 255;
 }
 
+/** The four legal tray icon states. Anything else normalises to 'idle'. */
+export const TRAY_ICON_STATES = Object.freeze(['idle', 'work', 'needs', 'both']);
+
+/** Normalise any state name to one of the four legal states (unknown → 'idle'). */
+export function normalizeTrayState(state) {
+  return state === 'work' || state === 'needs' || state === 'both' ? state : 'idle';
+}
+
 /**
  * The alpha matrix for one state at one pixel size.
  *
@@ -150,21 +161,46 @@ function coverage(px, py, size, test) {
  * drawings that happen to look similar — which is the failure mode that makes
  * a retina icon subtly not match its own low-resolution twin.
  *
+ * Geometry (fractions of canvas size n):
+ *   ring:       centre (0.5n, 0.5n), outer radius 0.36n, width 0.095n
+ *   middle dot: centre (0.5n, 0.5n), radius 0.15n                 (work, both)
+ *   corner dot: centre (0.79n, 0.21n), radius 0.17n               (needs, both)
+ *   gap:        transparent hole radius 0.24n at corner dot       (needs, both)
+ *
  * @param {number} size    pixels
- * @param {'idle'|'needs'} state
+ * @param {'idle'|'work'|'needs'|'both'} state
  */
 export function glyphMatrix(size, state) {
-  const c = size / 2;
-  const outer = size * 0.42;          // ring outer radius
-  const inner = size * 0.42 - size * 0.115;  // ring inner radius (thickness ~11.5%)
-  const dot = size * 0.19;            // filled centre, only when something waits for you
-  const filled = state === 'needs';
+  const s = normalizeTrayState(state);
+  const hasWork = s === 'work' || s === 'both';
+  const hasNeeds = s === 'needs' || s === 'both';
+
+  const c = size * 0.5;
+  const outer = size * 0.36;                // ring outer radius
+  const inner = size * 0.36 - size * 0.095; // ring inner radius (width 0.095n)
+  const midDot = size * 0.15;               // filled centre: agent on this computer is at work
+  const cornerX = size * 0.79;
+  const cornerY = size * 0.21;
+  const cornerDot = size * 0.17;            // top-right dot: something waits for you
+  const gap = size * 0.24;                  // transparent cutout around corner dot
+
+  const outer2 = outer * outer;
+  const inner2 = inner * inner;
+  const midDot2 = midDot * midDot;
+  const cornerDot2 = cornerDot * cornerDot;
+  const gap2 = gap * gap;
 
   const test = (x, y) => {
+    if (hasNeeds) {
+      const cdx = x - cornerX, cdy = y - cornerY;
+      const cr2 = cdx * cdx + cdy * cdy;
+      if (cr2 <= cornerDot2) return true;   // corner dot inside the cutout
+      if (cr2 <= gap2) return false;        // transparent gap cutting the ring
+    }
     const dx = x - c, dy = y - c;
     const r2 = dx * dx + dy * dy;
-    if (r2 <= outer * outer && r2 >= inner * inner) return true;   // the ring
-    if (filled && r2 <= dot * dot) return true;                    // the centre
+    if (r2 <= outer2 && r2 >= inner2) return true; // the ring
+    if (hasWork && r2 <= midDot2) return true;     // the middle dot
     return false;
   };
 
@@ -185,10 +221,11 @@ export function glyphMatrix(size, state) {
  * the OS rather than drawn. main.js builds the nativeImage from `scale1` and
  * adds `scale2` as a second representation.
  *
- * @returns {{points:number, scale1:Buffer, scale2:Buffer}}
+ * @param {'idle'|'work'|'needs'|'both'} state
+ * @returns {{points:number, state:'idle'|'work'|'needs'|'both', scale1:Buffer, scale2:Buffer}}
  */
 export function trayIconPngs(state) {
-  const s = state === 'needs' ? 'needs' : 'idle';
+  const s = normalizeTrayState(state);
   return {
     points: ICON_POINTS,
     state: s,

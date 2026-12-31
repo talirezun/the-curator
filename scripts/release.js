@@ -1231,7 +1231,7 @@ export async function release(argv, deps = null) {
     // scripts/ci-flake.js. Blocking a release on a check designed to tolerate
     // its own transient failures is the failure mode to avoid, so this never
     // changes the exit code.
-    mainCi = await watchCi(sha, { exec, out, sleep: d.sleep, branch: 'main' });
+    mainCi = await watchCi(sha, { exec, out, sleep: d.sleep, branch: 'main', maxWaitMs: MAIN_WAIT_MS });
     if (mainCi.state === 'red') {
       warn(`main's own run went red on: ${mainCi.failed.join(', ')}. ${mainCi.url || ''} ` +
            (mainCi.failed.some((f) => POST_MERGE_ONLY_JOBS.some((j) => f.startsWith(j)))
@@ -1295,10 +1295,12 @@ export async function release(argv, deps = null) {
  * so turning an observation problem into a release failure would misreport
  * what actually occurred.
  *
- * 45 minutes (v4.24.1; 25 before): the Linux job takes 20 to 28 and the Windows
- * job about 26. A wait shorter than the checks refuses a release that is green.
+ * 75 minutes (v4.26.1; 45 before): the whole run takes about 50. A wait shorter than the checks refuses a release that is green.
+ * main's own run has the live job after the offline one, so its wait is longer: MAIN_WAIT_MS holds the offline
+ * job (56 minutes at most so far) and the whole `timeout-minutes` of `live` (45).
  */
-export async function watchCi(sha, { exec, out, sleep, branch = 'main', maxWaitMs = 45 * 60_000, pollMs = 15_000, appearMs = 120_000 }) {
+export const MAIN_WAIT_MS = 120 * 60_000;
+export async function watchCi(sha, { exec, out, sleep, branch = 'main', maxWaitMs = 75 * 60_000, pollMs = 15_000, appearMs = 120_000 }) {
   const advisoryFailed = [];
   const skipped = [];
   const which = exec(['gh', '--version']);

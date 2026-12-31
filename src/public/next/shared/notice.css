@@ -72,6 +72,8 @@
 .kit-put-count > svg { flex: none; }
 .kit-put-what { min-width: 0; overflow-wrap: anywhere; }
 .kit-put-show { margin-left: auto; }
+/* v4.26.1: beside a real "Not now" button, when it comes back. */
+.kit-put-back { color: var(--text-3); font-size: var(--text-2xs); white-space: nowrap; }
 /* A state that asks for nothing: one quiet line with its mark. */
 .kit-said { display: flex; align-items: baseline; gap: var(--space-4); margin: 0; color: var(--text-2); font: var(--type-body-sm); }
 .kit-said > .kit-mk { flex: none; align-self: flex-start; height: 1.5em; display: inline-flex; align-items: center; }

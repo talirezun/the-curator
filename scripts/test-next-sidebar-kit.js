@@ -581,6 +581,12 @@ const ATTR = '" onmouseover="alert(1)';
     ok(/^<div class="cur-sb-pair active" id="row-a-pair"><button [^>]*id="row-a"[^>]*>(?:(?!<button).)*<\/button><button [^>]*id="fix-a"[^>]*>Update available<\/button><\/div>$/s.test(pair), '`asideHtml`: two sibling buttons in one pair, no button inside a button', pair);
     ok(/^<button [^>]*class="cur-sb-row"[^>]*>/.test(renderSidebarRow({ name: 'A' })) && !/cur-sb-pair|id=/.test(renderSidebarRow({ name: 'A' })), 'no `asideHtml` and no `id`: exactly the one button it always was');
   }
+  // v4.26.1: a repaint keeps a row by its id, so every name gives one, each its own, and none breaks out of the attribute.
+  {
+    const idOf = (id) => (/ id="([^"]*)"/.exec(renderSidebarRow({ name: 'A', id })) || [])[1];
+    const ids = ['garden', 'My Notes', 'v2.docs', 'v2_docs', 'Café', 'a"><b'].map((n) => idOf('dm-row-' + n));
+    ok(ids[0] === 'dm-row-garden' && ids.every((x) => /^[A-Za-z][A-Za-z0-9_-]*$/.test(x || '')) && new Set(ids).size === ids.length, 'every folder name gives a row an id of its own', ids);
+  }
   // A NON-STRING IN A TRUSTED SLOT IS DROPPED, not coerced — the trust
   // extends only to a caller that meant to pass a fragment.
   for (const junk of [{ a: 1 }, ['<b>'], 7, true]) {

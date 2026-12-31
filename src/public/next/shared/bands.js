@@ -126,7 +126,7 @@ export function glanceBand(o) {
 /** A need's quiet button: its own place, after the fix and never instead of it. '' or one `data-put-away` button. */
 function quietOf(who, it) {
   const q = it && typeof it.quiet === 'string' ? it.quiet : '';
-  if (q && (controlCount(q) !== 1 || !/ data-kit-btn="quiet"/.test(q) || !/ data-put-away="/.test(q))) throw new Error(who + ': the quiet place holds Not now and nothing else');
+  if (q && (controlCount(q) !== 1 || !/ data-kit-btn="secondary"/.test(q) || !/ data-put-away="/.test(q))) throw new Error(who + ': the quiet place holds Not now and nothing else');
   return q;
 }
 const putOf = (o) => (o && o.put && typeof o.put.line === 'string' && o.put.line ? { n: Number.isInteger(o.put.n) ? o.put.n : 0, line: o.put.line } : { n: 0, line: '' });
@@ -201,7 +201,9 @@ export function needsHome(o) {
   const put = putOf(opts);
   const label = str(opts.label) || 'Needs you';
   const state = opts.tone === 'error' ? 'error' : 'needs-you';
-  const total = items.length + put.n;
+  const liveCount = items.filter((it) => !(it && it.calm === true)).length;
+  const total = liveCount + put.n;
+  const listState = items.length > 0 && liveCount === 0 ? 'off' : state;
   const head = '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (total ? ' ' + (state === 'error' ? '<span class="kit-home-needs-n">' + markerShape('error', 10) + total + '</span>' : count(total, { need: true })) : '') + '</h2>';
   if (!items.length) return put.line ? '<section class="kit-home-needs" data-state="' + state + '" aria-label="' + escapeHtml(label) + '">' + head + put.line + '</section>' : '';
   const rows = items.map((it) => {
@@ -211,7 +213,8 @@ export function needsHome(o) {
     const n = controlCount(fix);
     if (n !== 1) throw new Error('needsHome: every item has exactly ONE fix (got ' + n + ')');
     const op = it.opens && typeof it.opens === 'object' && str(it.opens.id) ? it.opens : null;
-    return '<li class="kit-home-need' + (it.asks === true ? ' is-ask' : '') + '" data-state="' + state + '"' + (str(it.key) ? ' data-need="' + escapeHtml(it.key) + '"' : '') + '>' +
+    const rowState = it.calm === true ? 'off' : state;
+    return '<li class="kit-home-need' + (it.asks === true ? ' is-ask' : '') + '" data-state="' + rowState + '"' + (str(it.key) ? ' data-need="' + escapeHtml(it.key) + '"' : '') + '>' +
       (str(it.mono) ? monoTile(it.mono) : '<span class="kit-home-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>') +
       '<span class="kit-home-need-text">' + (str(it.over) ? '<span class="kit-home-need-over">' + escapeHtml(it.over) + '</span>' : '') + '<span class="kit-home-need-reason">' + escapeHtml(reason) + '</span>' +
         (str(it.detailHtml) ? '<span class="kit-home-need-detail">' + it.detailHtml + '</span>' : str(it.detail) ? '<span class="kit-home-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
@@ -220,7 +223,7 @@ export function needsHome(o) {
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>' : '') +
     '</li>';
   }).join('');
-  return '<section class="kit-home-needs" data-state="' + state + '" aria-label="' + escapeHtml(label) + '">' +
+  return '<section class="kit-home-needs" data-state="' + listState + '" aria-label="' + escapeHtml(label) + '">' +
     head + '<ul class="kit-home-needs-list">' + rows + '</ul>' + put.line + '</section>';
 }
 

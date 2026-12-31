@@ -54,6 +54,9 @@ export const USED = 'used';
 export const NOT_NOW = 'Not now · back in 3 days';
 /** What may cost data, money or an agent's work: one day. */
 export const NOT_NOW_SERIOUS = 'Not now · back tomorrow';
+export const NOT_NOW_LABEL = 'Not now';
+export const NOT_NOW_BACK = 'back in 3 days';
+export const NOT_NOW_BACK_SERIOUS = 'back tomorrow';
 export const OK_WORD = 'OK';
 export const SNOOZED = (n, day) => n + ' snoozed on this computer only · back ' + day;
 
@@ -918,8 +921,11 @@ export const WIDGET_STATES = Object.freeze({
   readAgo: (age) => 'Read ' + (age || 'earlier'),
   partReadAgo: (age) => 'Some of this was read ' + (age || 'earlier'),
   thisComputer: 'this computer',
-  /** What lights the dot, and how many more. */
+  tipIdle: 'The Curator · quiet',
+  tipWork: 'The Curator · an agent is at work',
+  /** What lights the corner dot, and how many more. */
   tipWaits: (what, more) => 'The Curator · ' + what + (more > 0 ? ' · ' + more + ' more' : ''),
+  tipBoth: (what, more) => 'The Curator · an agent is at work · ' + what + (more > 0 ? ' · ' + more + ' more' : ''),
 });
 
 // ── Package K (v4.19.0, F24): what Curator skills an agent has here — ONE set of words for every screen ──

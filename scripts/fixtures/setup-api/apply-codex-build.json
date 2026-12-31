@@ -98,6 +98,26 @@
         "simple": "AGENTS.md in exhibit-site — add The Curator's section",
         "pro": "/tmp/curator-world/exhibit-site/AGENTS.md — add the section"
       }
+    },
+    {
+      "id": "instructions:CLAUDE.md",
+      "part": "instructions",
+      "method": "section-write",
+      "action": "add",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "outcome": "created",
+      "reason": null,
+      "detail": null,
+      "display": "exhibit-site/CLAUDE.md",
+      "backedUp": false,
+      "words": {
+        "simple": "CLAUDE.md in exhibit-site — add one line that points to AGENTS.md",
+        "pro": "/tmp/curator-world/exhibit-site/CLAUDE.md — add @AGENTS.md (points to AGENTS.md)"
+      },
+      "leadTo": "AGENTS.md"
     }
   ],
   "writtenAt": "<iso>",

@@ -9,6 +9,8 @@
 
 import { patchMain, setMain, isCurrentMount, openReader, reportAsyncMountFailure } from '../../../app.js';
 import { copyPress } from '../../../shared/copy.js';
+import { putOffUntil, readPutAway } from '../../../shared/put-away.js';
+import { tellChanged } from '../../../shared/changed.js';
 import { isHidden } from '../../../shared/while-visible.js';
 import { followLive } from '../../../shared/live-marks.js';
 import { TRIP_ONCE_MS, BREATH_MS, MOST as FLOW_MOST } from '../../../shared/live-flow.js';
@@ -177,9 +179,10 @@ export function mountAllProjects({ token, open }) {
   async function read() {
     let d = null;
     try { const r = await fetch('/api/all-projects' + since, { headers: { Accept: 'application/json' } }); d = await r.json(); if (!r.ok || !d || d.ok !== true) throw new Error((d && d.error) || ''); } catch (e) { d = null; error = (e && e.message) || 'The Curator did not answer.'; }
+    await readPutAway();   // what was put off with Not now is calm here too
     readAt = Date.now();
     if (!alive()) return;
-    if (d) { model = pageModel(d, seen); syncOpenPlans(model); lastRead = d; error = ''; }
+    if (d) { model = pageModel(d, seen, { putOff: putOffUntil }); syncOpenPlans(model); lastRead = d; error = ''; }
     paint();
     if (d && !isHidden()) keepSeen(local(), model);
     if (d) afterReading(model);
@@ -203,7 +206,7 @@ export function mountAllProjects({ token, open }) {
       if (!alive() || isHidden()) return;
       try { const j = await (await fetch(pullCheckPath(p.domain, p.project), { method: 'POST', headers: { Accept: 'application/json' } })).json(); changed = changed || (!!j && j.ok === true && j.changed === true); } catch { /* the page stays as it is */ }
     }
-    if (changed) look(true);
+    if (changed) { tellChanged(); look(true); }
   }
 
   async function glide() {
@@ -241,7 +244,7 @@ export function mountAllProjects({ token, open }) {
     if (at) at.querySelectorAll('[data-prj-act], [data-ap-act]').forEach((b) => b.addEventListener('click', () => {
       const act = b.getAttribute('data-prj-act') || b.getAttribute('data-ap-act');
       if (act === 'project') open(d, p);
-      else if (act === 'task-open-pr') openTaskPr(b.getAttribute('data-href') || '');
+      else if (act === 'task-open-pr') openTaskPr(b.getAttribute('data-href') || '', { domain: d, project: p, task: b.getAttribute('data-task') || id }, () => look(true));
       else if (act === 'task-copy-reply') { const n = tasksModel(a.data, { domain: d, project: p }).needs.find((x) => x.id === id && x.fix && x.fix.copy); if (n) copyPress(b, n.fix.copy); } else open(d, p, { needs: true, task: id });
     }));
   }
@@ -257,7 +260,7 @@ export function mountAllProjects({ token, open }) {
     const act = b.getAttribute('data-ap-act'); const d = b.getAttribute('data-domain'); const p = b.getAttribute('data-project'); const id = b.getAttribute('data-ap-task');
     if (act === 'project') open(d, p, id ? { needs: true, task: id } : undefined);
     else if (act === 'task') openTask(d, p, id, b.id).catch((err) => reportAsyncMountFailure(token, err));
-    else if (act === 'pr') openTaskPr(b.getAttribute('data-href') || '');
+    else if (act === 'pr') openTaskPr(b.getAttribute('data-href') || '', d && p && id ? { domain: d, project: p, task: id } : null, () => look(true));
     else if (act === 'replay') glide().catch(() => {});
     else if (act === 'orchestrate') choose(b.id).catch((err) => reportAsyncMountFailure(token, err));
     else if (act === 'again') look(true);
@@ -291,7 +294,7 @@ export function mountAllProjects({ token, open }) {
     page.addEventListener('focusin', (e) => light(e.target.matches(':focus-visible') ? lifeOf(e) : ''));
   }
 
-  if (lastRead) { model = pageModel(lastRead, seen); syncOpenPlans(model); }
+  if (lastRead) { model = pageModel(lastRead, seen, { putOff: putOffUntil }); syncOpenPlans(model); }
   paint();
   look(true);
   // An agent asked, saved or changed a task on this computer: read at once (shared/live-marks.js, as on Home and a project).

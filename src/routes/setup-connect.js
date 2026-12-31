@@ -62,14 +62,14 @@ import express from 'express';
 import { createHash } from 'node:crypto';
 import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { getDomainsDir, getApiKeys, getProjectRepo, getUiState } from '../brain/config.js';
+import { getDomainsDir, getApiKeys, getProjectRepo, getSetupTools, getUiState } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { appPath } from '../brain/paths.js';
 import { adapterFor, listHarnesses } from '../brain/harness-adapters.js';
 import { harnessRowLabel } from '../brain/harness-names.js';
 import {
-  collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES, skillsStatus,
+  claudeSectionElsewhere, collectMachineSetup, creditedRowOf, inspectInstructionFile, STATES, SKILL_NAMES, skillsStatus,
 } from '../brain/setup-check.js';
 import {
   detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning, detectClis, cliBinFor,
@@ -98,6 +98,8 @@ import { execFile } from 'node:child_process';
 import { getDesktopHook } from '../brain/desktop-host.js';
 import { vetRepo } from '../brain/setup-install/section-write.js';
 import { readExact } from '../brain/setup-install/common.js';
+import { agentsHolds, capFor } from '../brain/setup-install/section-write.js';
+import { notUsedIn } from '../brain/not-used.js';
 import { scanInstructions, conflictsOf, ruleFor, remoteOnlyNames, WARN_WORDS, WRITABLE_FILES } from '../brain/setup-install/instructions-scan.js';
 import { resolveExcludeTarget, EXCLUDE_NAMES } from '../brain/setup-install/exclude-write.js';
 import { planExtension, EXTENSION_UNDO_WORDS } from '../brain/setup-install/mcpb.js';
@@ -313,6 +315,11 @@ async function ambiguousNeeded(project) {
   try { return ((await workingState.ambiguousProjectNames()).get(project) || []).length > 1; } catch { return false; }
 }
 
+/** May a CLAUDE.md of this run lead to AGENTS.md? The planner's own rule (section-write.js agentsHolds). */
+function holdsIn(repo, { domain, project, domainNeeded }, files, harnesses, { io, platform, onRemote = [] }) {
+  return agentsHolds({ repo, inRun: files.includes('AGENTS.md'), mayCreate: !onRemote.includes('AGENTS.md'), cap: capFor(harnesses, 'AGENTS.md'), domain, project, domainNeeded, io, platform });
+}
+
 /**
  * The installer's input for a normalised request. `repoOverride` is the CLI's
  * `--repo` (typed in the person's own shell); the route never passes one.
@@ -369,11 +376,11 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
       // for), so a file that changes what another harness here reads is
       // seen — and, with no confirm on this door, not created.
       const present = new Set(['CLAUDE.md', 'AGENTS.md', 'CLAUDE.local.md', '.claude/CLAUDE.md'].filter((n) => { try { return io.lstat(path.join(repo, ...n.split('/'))).isFile(); } catch { return false; } }));
-      const here = [...new Set([...(await harnessesHereNow().catch(() => [])), ...harnesses])];
-      const rule = ruleFor({ present, harnessesHere: here });
+      const here = [...new Set([...(await harnessesHereNow({ domain: request.domain, project: request.project }).catch(() => [])), ...harnesses])];
+      const rule = ruleFor({ present, harnessesHere: here, claudeElsewhere: !!claudeSectionElsewhere(repo, { domain: request.domain, project: request.project, domainNeeded }) });
       const files = [...new Set([...rule.write, ...rule.create])];
       if (files.length) instructionFiles = files;
-      const warns = conflictsOf({ present, harnessesHere: here }, rule.create);
+      const warns = conflictsOf({ present, harnessesHere: here }, rule.create, { holds: holdsIn(repo, { ...request, domainNeeded }, files, harnesses, { io, platform, onRemote }) });
       if (warns.length) unconfirmedWarn = Object.fromEntries(rule.create.map((n) => [n, warns[0]]));
     }
   }
@@ -605,6 +612,7 @@ export function publicResult(r) {
     id: r.id, part: r.part, method: r.method, action: r.action, harness: r.harness, harnesses: r.harnesses,
     outcome: r.outcome, reason: r.reason || null, detail: r.detail || null, display: r.display || null,
     backedUp: !!r.backup, words: r.words,
+    ...(r.leadTo ? { leadTo: r.leadTo } : {}),
     // v4.17.1 (A2): does the harness itself see My Curator now (and how that was read).
     ...(r.part === 'mcp' && r.seen !== undefined ? { seen: r.seen, seenBy: r.seenBy || null } : {}),
   };
@@ -974,7 +982,7 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
           if (id !== 'custom' && id !== 'cursor') connected = await connectedNow(id, plan, input).catch(() => null);
           // Instructions need a project's folder; whether the file can be written depends on the table only.
           const ins = plan.items.filter((i) => i.part === 'instructions' && i.action !== 'wait' && i.reason !== 'repo_not_set' && i.reason !== 'project_not_set');
-          canConnect.instructions = id !== 'claude-desktop' && !ins.some((i) => i.reason === 'no_instruction_file' || i.reason === 'location_unverified');
+          canConnect.instructions = !ins.some((i) => i.reason === 'no_instruction_file' || i.reason === 'location_unverified');
         } catch { /* a harness that cannot be planned reads as can't-connect */ }
       }
       // Running: its app process (ps), or its connection to The Curator is open
@@ -1237,27 +1245,54 @@ async function refreshAfter(domain, project) {
 }
 
 /**
- * The agent harnesses on this computer that read a project's files: found by
- * detection (app, command, settings file) or used here in the last 14 days.
- * The Claude app's chat reads no project file, so it is never listed.
+ * The agent harnesses on THIS computer that read a project's files: detected,
+ * configured, added in Setup, open or used here in the last 14 days, connected
+ * or used here for Setup's own warning (setup-overview.js harnessesActiveHere),
+ * or, when a project is given, credited on a save of it from here. A save from
+ * another computer never counts, nor an agent put away in this project ("Not
+ * used"), so what the warning names the press can write, and no more is made
+ * for an agent that is not here. Includes claude-desktop (its Code tab reads CLAUDE.md).
  */
-export async function harnessesHereNow() {
+export async function harnessesHereNow({ domain = null, project = null } = {}) {
   const seam = dep('harnessesHere');
   if (Array.isArray(seam)) return seam.slice();
   const { home } = target();
   const deps = dep('deps') || detectDeps(home);
   const nowMs = dep('now') || Date.now();
-  const [tools, stamps] = await Promise.all([
+  const presP = dep('presence') !== undefined ? Promise.resolve(dep('presence')) : presencePayload(nowMs).catch(() => null);
+  const [tools, stamps, presence] = await Promise.all([
     dep('detected')
       ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }])))
       : findClis(HARNESS_IDS.map(cliBinFor).filter(Boolean), deps).then((clis) => detectTools({ home, deps, clis })).catch(() => ({})),
     Promise.resolve(dep('usage') || sessionStampsById()).catch(() => ({ used: {}, started: {} })),
+    presP,
   ]);
   const used = (id) => {
     const t = Math.max(Date.parse((stamps && stamps.used && stamps.used[id]) || '') || 0, Date.parse((stamps && stamps.started && stamps.started[id]) || '') || 0);
     return t > 0 && nowMs - t <= USED_HERE_MS;
   };
-  return HARNESS_IDS.filter((id) => id !== 'custom' && id !== 'claude-desktop' && ((tools && tools[id] && tools[id].detected) || used(id)));
+  const presentHere = new Set((presence && Array.isArray(presence.here) ? presence.here : []).filter((r) => r && typeof r.id === 'string').map((r) => r.id));
+  const configuredHere = new Set(machineRowsFor(home, '').filter((r) => r && r.configured && (r.id === 'claude-desktop' || (Array.isArray(r.instructionNames) && r.instructionNames.length))).map((r) => r.id));
+  const addedHere = new Set(Array.isArray(getSetupTools()) ? getSetupTools() : []);
+  const savedHere = new Set();
+  let away = new Set();
+  if (domain && project) {
+    try {
+      const OV = await import('./setup-overview.js');
+      for (const id of await OV.harnessesActiveHere(domain, project)) savedHere.add(id);
+      const ids = new Set(await OV.machineIdsHere());
+      const idx = await workingState.listWorkingScopes(domain, { project, withSaveTimes: true });
+      if (idx && idx.ok && Array.isArray(idx.scopes)) {
+        for (const p of idx.scopes) {
+          if (!ids.has(p.machine)) continue;
+          const t = creditedRowOf(p);
+          if (t && t.id) savedHere.add(t.id);
+        }
+      }
+    } catch { /* none */ }
+    away = (await notUsedIn(domain, project)).hidden;
+  }
+  return HARNESS_IDS.filter((id) => id !== 'custom' && !away.has(id) && ((tools && tools[id] && tools[id].detected) || used(id) || presentHere.has(id) || configuredHere.has(id) || addedHere.has(id) || savedHere.has(id)));
 }
 
 const INSTR_SCAN_KEYS = Object.freeze(['domain', 'project']);
@@ -1284,7 +1319,7 @@ export async function scanFor(domain, project) {
   try { domainsDir = getDomainsDir(); } catch { domainsDir = null; }
   const raw = getProjectRepo(domain, project);
   const v = vetRepo(raw, { io, platform, home, domainsDir });
-  const here = await harnessesHereNow();
+  const here = await harnessesHereNow({ domain, project });
   if (!v.ok) {
     return { repo: { known: false, reason: v.reason, words: reasonWords(v.reason) }, files: [], harnessesHere: here, recommendation: null, a13: null, _repo: null };
   }
@@ -1330,7 +1365,9 @@ router.post('/instructions/plan', gate, async (req, res) => {
   if (!scan.repo.known) return res.status(409).json({ ok: false, reason: scan.repo.reason, words: scan.repo.words });
   // The person chose a file the rule warns about: only with the warning confirmed.
   const present = new Set(scan.files.filter((f) => f.present).map((f) => f.name));
-  const warns = conflictsOf({ present, harnessesHere: scan.harnessesHere }, files);
+  const onRemote = scan.files.filter((f) => !f.present && f.git && f.git.upstream).map((f) => f.name);
+  const holds = holdsIn(scan._repo, { ...v, domainNeeded: await ambiguousNeeded(v.project) }, files, scan.harnessesHere, { io: dep('io') || defaultIO(), platform: target().platform, onRemote });
+  const warns = conflictsOf({ present, harnessesHere: scan.harnessesHere }, files, { holds });
   if (warns.length && b.confirmWarning !== true) {
     return res.status(409).json({ ok: false, reason: 'instruction_rule_conflict', words: reasonWords('instruction_rule_conflict'), warn: warns.map((code) => ({ code, words: WARN_WORDS[code] })) });
   }

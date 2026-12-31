@@ -3,13 +3,15 @@
  * glyph (`lib/tray-icon.js`), drawn in the taskbar's own ink.
  *
  * ╔═══════════════════════════════════════════════════════════════════════════╗
- * ║  THE SAME GLYPH, THE SAME ONE BIT                                         ║
+ * ║  THE SAME GLYPH, THE SAME FOUR STATES                                     ║
  * ╚═══════════════════════════════════════════════════════════════════════════╝
  *
- * The Mac glyph carries ONE bit:
+ * The Mac glyph carries four states:
  *
- *   idle    ○   an EMPTY ring — The Curator is running
- *   needs   ◉   the ring with a filled centre — something waits for you
+ *   idle    open ring                              calm
+ *   work    ring + dot in the middle               an agent on this computer is at work
+ *   needs   ring + gap at top right + corner dot   something waits for you
+ *   both    ring + middle dot + gap + corner dot   both at once
  *
  * The v3.66.0 parity rule: no widget fact may exist on one platform and not
  * the other, and it must READ the same. So Windows draws the very same alpha
@@ -44,7 +46,7 @@
  */
 
 import { createCanvas, hexToRgb, encodeRgbaPng } from './rgba-png.js';
-import { glyphMatrix } from './tray-icon.js';
+import { glyphMatrix, normalizeTrayState } from './tray-icon.js';
 
 /** The ink on each taskbar. White is what Windows' own tray glyphs use on the
  *  dark taskbar; #1F1F1F on the light one (≈ 15 : 1 on #F3F3F3). */
@@ -66,12 +68,12 @@ export function winTrayTone(darkTaskbar) {
  * taskbar's ink.
  *
  * @param {number} size  pixels
- * @param {'idle'|'needs'} state
+ * @param {'idle'|'work'|'needs'|'both'} state
  * @param {boolean} [darkTaskbar]
  */
 export function winTrayCanvas(size, state, darkTaskbar) {
   const n = Math.max(1, Math.round(size));
-  const alpha = glyphMatrix(n, state === 'needs' ? 'needs' : 'idle');
+  const alpha = glyphMatrix(n, normalizeTrayState(state));
   const ink = hexToRgb(WIN_TRAY_INK[winTrayTone(darkTaskbar)]);
   const canvas = createCanvas(n, n);
   for (let y = 0; y < n; y++) {
@@ -93,13 +95,13 @@ export function winTrayCanvas(size, state, darkTaskbar) {
  * `nativeImage.createFromBuffer(reps[0].buffer, {scaleFactor: reps[0].scale})`
  * plus `addRepresentation` for the rest.
  *
- * @param {'idle'|'needs'} state
+ * @param {'idle'|'work'|'needs'|'both'} state
  * @param {{darkTaskbar?: boolean}} [opts]
- * @returns {{state:'idle'|'needs', tone:'dark'|'light', points:number, template:false,
+ * @returns {{state:'idle'|'work'|'needs'|'both', tone:'dark'|'light', points:number, template:false,
  *            reps:Array<{scale:number, size:number, buffer:Buffer}>}}
  */
 export function winTrayIconPngs(state, opts = {}) {
-  const s = state === 'needs' ? 'needs' : 'idle';
+  const s = normalizeTrayState(state);
   const darkTaskbar = opts && opts.darkTaskbar;
   return {
     state: s,
@@ -116,12 +118,12 @@ export function winTrayIconPngs(state, opts = {}) {
 
 /**
  * The identity of the image the tray should be showing, so main.js re-sets it
- * only when it changes. darwin: the glyph state itself, exactly as before.
+ * only when it changes. darwin: the normalised glyph state itself.
  * win32: the state AND the taskbar tone, so a switch between a light and a dark
  * taskbar redraws the icon too.
  */
 export function trayIconKey(platform, glyph, darkTaskbar) {
-  const g = glyph === 'needs' ? 'needs' : 'idle';
-  if (platform !== 'win32') return glyph;
+  const g = normalizeTrayState(glyph);
+  if (platform !== 'win32') return g;
   return g + ':' + winTrayTone(darkTaskbar);
 }

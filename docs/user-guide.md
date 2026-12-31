@@ -64,7 +64,7 @@ flowchart LR
 
 [**Start here: The Curator in five minutes**](#start-here-the-curator-in-five-minutes). The chapters keep their numbers; they are grouped by path.
 
-Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5i, and 5k) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
+Three long parts have their own pages: [what is new, step by step](user-guide-whats-new.md) (5c to 5i, 5k and 5l) · [your brain on your phone](user-guide-phone.md) (15c) · [reference](user-guide-reference.md) (the adding report, 16, 16b, 17, 18).
 
 **GET IT RUNNING — everyone**
 
@@ -73,7 +73,7 @@ Three long parts have their own pages: [what is new, step by step](user-guide-wh
 3. [Installation](#3-installation) · 3b. [The Mac app and the browser install](#3b-the-mac-app-and-the-browser-install)
 4. [Get your API key (Gemini, Claude or OpenRouter)](#4-get-your-api-key-gemini-claude-or-openrouter)
 5. [First run — the Setup panel](#5-first-run--the-setup-panel)
-   5c–5k. [**Step by step: what is new (v4.20.0–v4.26.0)**](#5c5i-step-by-step-what-is-new) — on [what is new, step by step](user-guide-whats-new.md) (and [5j](#5j-just-talk-start-a-new-project-by-saying-it) below)
+   5c–5l. [**Step by step: what is new (v4.20.0–v4.26.1)**](#5c5i-step-by-step-what-is-new) — on [what is new, step by step](user-guide-whats-new.md) (and [5j](#5j-just-talk-start-a-new-project-by-saying-it) below)
 6. [Starting and quitting](#6-starting-and-quitting) · 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around) · 7b. [The three places](#7b-the-three-places--ask-knowledge-context) · 7c. [Pro](#7c-simple-and-pro) · 7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
@@ -1013,7 +1013,7 @@ flowchart TB
 
 | Harness | Connected for you by | Skills | Instruction file | Restart it |
 |---|---|---|---|---|
-| **Claude app** (chat and its Code tab; Claude Code is its own row) | The app's settings file `claude_desktop_config.json`, only while the app is fully quit | Not a folder: you upload the two skill ZIPs once (below) | None for chat | Open the Claude app again |
+| **Claude app** (chat and its Code tab; Claude Code is its own row) | The app's settings file `claude_desktop_config.json`, only while the app is fully quit | Not a folder: you upload the two skill ZIPs once (below) | `CLAUDE.md` (for its Code tab; none for chat) | Open the Claude app again |
 | **Claude Code** | Its own command, `claude mcp add --transport stdio --scope user` (`~/.claude.json` is never edited by hand) | `~/.claude/skills` | `CLAUDE.md` | Start a new session |
 | **Codex** | Append-only `~/.codex/config.toml`; then Codex's own `codex mcp get` (the copy inside the ChatGPT / Codex app too) checks that Codex sees it | `~/.agents/skills` | `AGENTS.md` | Restart Codex |
 | **Antigravity** | Its own command, `agy mcp add`; else `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` | `AGENTS.md` | Restart Antigravity |
@@ -1068,7 +1068,7 @@ The same Curator section goes in every file. Which file a harness reads is the h
 
 | Harness | Reads | Notes |
 |---|---|---|
-| Claude Code and the Claude app's Code tab | `CLAUDE.md` | Reads `AGENTS.md` only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` (Claude Code 2.1.277 and later) |
+| Claude Code and the Claude app's Code tab | `CLAUDE.md` | Reads `AGENTS.md` only when there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` (Claude Code 2.1.277 and later). Setup does not rely on that: it writes a one-line `CLAUDE.md` that points to `AGENTS.md` |
 | The Claude app's chat | none | It has no instruction file |
 | Codex | `AGENTS.md` | `AGENTS.override.md` beside it replaces it; a 32,768-byte cap |
 | OpenCode | `AGENTS.md`, else `CLAUDE.md` | A folder's `AGENTS.md` always wins |
@@ -1076,13 +1076,16 @@ The same Curator section goes in every file. Which file a harness reads is the h
 
 Two harnesses opening the same folder share the same files. **Creating a file can switch another harness off the file it was reading**, so v4.17.0 scans the folder first and follows one rule: **prefer adding to an existing file over creating a second one.**
 
-| The folder holds | Setup adds the section to |
+| The folder holds | Setup writes |
 |---|---|
-| `AGENTS.md` only | `AGENTS.md`; it never creates `CLAUDE.md` |
-| `CLAUDE.md` only, and only Claude Code or OpenCode here | `CLAUDE.md` |
-| `CLAUDE.md` only, with Codex or Antigravity here | Both: `AGENTS.md` has to exist for them, and Setup warns that OpenCode then stops reading `CLAUDE.md` |
-| Both | Both |
-| Neither | `AGENTS.md` if any harness other than Claude Code is here, else `CLAUDE.md` |
+| `AGENTS.md` only | `AGENTS.md`, and when Claude Code or the Claude app is here, a one-line `CLAUDE.md` holding `@AGENTS.md` |
+| `CLAUDE.md` only, and only Claude Code, the Claude app or OpenCode here | `CLAUDE.md` |
+| `CLAUDE.md` only, with Codex or Antigravity here | `AGENTS.md` with the section, and `@AGENTS.md` appended to `CLAUDE.md` (or its existing Curator section updated); Setup warns that OpenCode then stops reading `CLAUDE.md` |
+| Both | Section in `AGENTS.md`, and `@AGENTS.md` in `CLAUDE.md` (or its existing Curator section updated) |
+| Neither | `AGENTS.md` if any harness other than Claude Code or the Claude app is here (plus a one-line `CLAUDE.md` holding `@AGENTS.md` when Claude Code or the Claude app is also here), else `CLAUDE.md` |
+| `AGENTS.md` that cannot take the section (over an agent's size limit, another project's section, not readable text) | The section itself in your `CLAUDE.md`, never a pointer to such a file. With no `CLAUDE.md`, Setup asks first |
+
+If a project still shows *CLAUDE.md is missing*, open **Setup**, choose that project, open its agent instructions, read the preview and press **Update** (the press for all projects at once does not write `CLAUDE.md`).
 
 **Keep it on this computer only.** In a team's repository a new `CLAUDE.md` or `AGENTS.md` becomes visible to the team once someone commits it. Setup offers **Keep it on this computer only**: a new, untracked file (and `.curator-project`) is listed in the repository's own `.git/info/exclude`, on press, after a preview, with a backup and Undo like every Setup write. The trade-off is said on screen: the file then does not travel to your other computers or your team. A file the repository already tracks cannot be hidden this way. A file the repository's remote already has but this copy lacks is never created here: Setup says to update your copy with `git pull` first. Setup never commits; the app tells you when a file is **not committed yet**, and "Let my agent do it" may commit and push it for you.
 
@@ -1201,6 +1204,7 @@ Exit codes: 0 done or nothing to do, 1 a part was refused (the first refusal's r
 
 These chapters live on their own page, [what is new, step by step](user-guide-whats-new.md) (with [5j. Just talk](#5j-just-talk-start-a-new-project-by-saying-it) right below):
 
+- <a id="5l-step-by-step-what-is-new-in-v4261"></a>[**5l. v4.26.1**](user-guide-whats-new.md#5l-step-by-step-what-is-new-in-v4261) — menu bar or tray icon's four states, `CLAUDE.md` with `@AGENTS.md` beside `AGENTS.md`, calm opened merges, **Not now** button counting everywhere, and duplicate code folder row naming both folders
 - <a id="5k-step-by-step-what-is-new-in-v4260"></a>[**5k. v4.26.0**](user-guide-whats-new.md#5k-step-by-step-what-is-new-in-v4260) — Just talk ([5j](#5j-just-talk-start-a-new-project-by-saying-it)), compact Home in Pro and Simple, cloud workers and what is left of each plan, the **Your backup** card, All projects with who/where/since when, real merge times, one delete card with Undo, putting warnings off, and ideas from your phone
 - <a id="5i-step-by-step-what-is-new-in-v4250"></a>[**5i. v4.25.0**](user-guide-whats-new.md#5i-step-by-step-what-is-new-in-v4250) — saving from Claude and ChatGPT on your phone or the web, Back up now, Look, Orchestrate it, Remove while saves wait
 - <a id="5h-step-by-step-what-is-new-in-v4241"></a>[**5h. v4.24.1**](user-guide-whats-new.md#5h-step-by-step-what-is-new-in-v4241) — the Map from every brain, older handoffs day by day, *Not used in this project*, what the icon's dot means
@@ -1479,25 +1483,33 @@ Then **Open The Curator** and **Quit The Curator**. **Quit** runs the same check
 ```mermaid
 flowchart LR
     A["Your agents save,<br/>the app's own check<br/>brings or sends something"] --> B["The widget reads once<br/>(at most every 30 seconds)"]
+    U["An agent on this computer<br/>calls The Curator"] --> B
     H["You open Home"] --> B
     B --> C["Three answers<br/>Needs you · Who is working where · Last heard from"]
-    C --> D["A dot on the icon<br/>when something waits for you now"]
+    C --> D["Middle dot: agent at work here<br/>Top-right dot: something waits for you"]
 ```
 
 - <a id="turning-it-on"></a>**Turning it on.** **Settings › General › Menu bar icon** (on Windows **Tray icon**), in the Appearance card. It takes effect at once. The checkbox *Hide the Dock icon while it is showing* (taskbar button on Windows) is remembered but does not hide anything yet: the macOS call that would is not safe to use untested.
-- <a id="the-icon-itself"></a>**The icon.** A small mark. A dot on it means something **waits for you now**; point at the icon and it says what. There is no count, no animation and no text beside it.
+- <a id="the-icon-itself"></a>**The icon.** A small ring with four states, no count and no animation; point at it and it says what is happening:
 
-  | The dot lights | The dot stays dark; the menu still lists it under **Needs you** |
+  | What you see | What it means |
+  |---|---|
+  | **Open ring** | Quiet — nothing waits for you and no agent on this computer is at work |
+  | **Ring with a dot in the middle** | An agent on this computer is at work (it called The Curator in the last 10 minutes) |
+  | **Ring with a small dot at the top right** | Something waits for you now |
+  | **Both dots** | An agent on this computer is at work and something waits for you |
+
+  | The top-right dot lights | The top-right dot stays off; the menu still lists it under **Needs you** |
   |---|---|
   | An agent asks you something, or its task is blocked | Skills to add or update, an app update |
-  | A task waits for your merge | Choices in Health, pages ready for a Shared Brain |
+  | A task waits for your merge (turns calm after you press **Open #n**) | Choices in Health, pages ready for a Shared Brain |
   | A person asks you to take or check a task, or to plan | A newer handoff from another computer that waits in your backup |
   | The last backup failed or stopped part-way, or GitHub refuses its token | A backup token that still works and ends within 14 days |
   | A password or key is in your backup | Nothing was ever backed up (no Backup, no dot) |
   | Changes have not been backed up for 3 days | A model that is gone or gets dearer |
 
   The Curator knows of a password in the backup from the last backup made since it was started.
-- <a id="what-it-costs-to-leave-on"></a>**What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer, no file watch and no request of its own. It reads when you open it, when you have just read Home, and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
+- <a id="what-it-costs-to-leave-on"></a>**What it costs.** Off, nothing: no icon, no timer, no read. On, it has no timer of its own except one that puts the middle dot out when an agent stops, no extra file watch and no request of its own. It reads when you open it, when you have just read Home, when an agent on this computer calls The Curator (noticed through the watch that already watches the settings folder), and when the app's own check (the one that keeps your computers in step) brought or sent something, at most once every 30 seconds; your own press (**Not now**, **Open #n**) reads at once. It never asks GitHub. A quiet check, and a window that is hidden, cause no read.
 - **What can be late.** A question from an agent on this computer while **Keep your computers in step** is off, and things that are not about tasks, such as a failed backup, can wait until you open the widget or the app. A reading that could not be completed says so, with its time, instead of saying *Nothing needs you*.
 - **Windows.** A left click opens a small panel above the clock (the popover) with the same rows; a right click shows the same rows as a native menu. Arrow keys and Enter move through it (Win+B reaches the icon); Esc closes it. If the panel cannot open, the click opens the native menu.
 - **Mac.** The same rows as a native menu; its colours follow the system appearance, not the app's theme.
@@ -1687,7 +1699,7 @@ At the top of the page, one row per problem: what is wrong as the title (*"Antig
 
 **A word with a fix is its own press** *(v4.20.0)*: a word such as **Not connected**, **Lost its connection**, **1 of 2 skills**, **Instructions old**, **Update available**, **Folder not set**, **Not sent yet** has a border and opens Setup at the step that fixes it, for that one agent harness. A plain word (**Can continue**, **Ready to start**) is a fact and opens nothing.
 
-**Another copy of ‹project› is on this computer** *(v4.20.0)* means a second checkout of the same repository was found. **Fix in Setup** asks one question: which of them is the project's folder. **Keep this folder** is an answer too. Once you choose, the copies that are there now are remembered on this computer and never asked about again; only a copy that appears later asks once more. Two spellings of one folder (for example `~/projects/app` and `~/Projects/app` on a Mac) are one folder, never "another copy". The need counts in Setup's **N left** until it is answered.
+**The code folder of project ‹project› exists twice** *(v4.20.0)* means a second checkout of the same repository was found. **Fix in Setup** asks one question: which of them is the project's folder. **Keep this folder** is an answer too. Once you choose, the copies that are there now are remembered on this computer and never asked about again; only a copy that appears later asks once more. Two spellings of one folder (for example `~/projects/app` and `~/Projects/app` on a Mac) are one folder, never a second copy. The row names both folders. It counts in Setup's **N left** until it is answered, and goes by itself when one of the two is gone (a disk that is only not connected does not count as gone).
 
 The full list of states is in [§5b](#which-harnesses-count-on-a-project-v4180). A save that *another* computer made under another name is that computer's matter: here it is a plain notice. A need you put off with **Not now**, here or on Home, stays as one small line ([how](#put-away)).
 
@@ -1964,7 +1976,7 @@ Do not start a new name for work that simply continues.
 
 <a id="do-i-need-both-claudemd-and-agentsmd"></a>**"Claude Code reads `CLAUDE.md`, Antigravity reads `AGENTS.md`. Do I need both files?"**
 
-Yes, if you use both. Claude Code reads `CLAUDE.md`; Antigravity reads `GEMINI.md` and `AGENTS.md`, not `CLAUDE.md`; Codex, OpenCode and Cursor read `AGENTS.md`. **Setup for this project** writes the same short section into each file your agents need. **Keep your rules in the brief, in one place**: the files only send each agent there. The section, for a project `lumina` in the domain `acme`:
+Yes, if you use both. Claude Code reads `CLAUDE.md`; Antigravity reads `GEMINI.md` and `AGENTS.md`, not `CLAUDE.md`; Codex, OpenCode and Cursor read `AGENTS.md`. **Setup for this project** writes the short section into `AGENTS.md` and adds a one-line `CLAUDE.md` holding `@AGENTS.md` so Claude reads it too. **Keep your rules in the brief, in one place**: the files only send each agent there. The section, for a project `lumina` in the domain `acme`:
 
 ```markdown
 ## Working state
@@ -1989,7 +2001,7 @@ Start the second computer with scope **`latest`** after **Back up now**: it open
 
 **1. One long project, many sessions, one agent.** Put the *one scope per session* line in the brief. Each session: `continue`; the agent opens `latest`, works, and saves under `session-2026-09-25-billing`. A week later each of them is in **Earlier work**, readable in full.
 
-**2. Claude Code and Antigravity, same project, same computer.** Let Setup write the section into `CLAUDE.md` and `AGENTS.md`. Each agent saves under its own name, so nothing more is needed. If each runs several threads, add the `<harness>-<topic>` line and start each one by name. To let one of them plan for the other, [orchestrate the project](multi-harness-guide.md#let-one-agent-plan-orchestrate).
+**2. Claude Code and Antigravity, same project, same computer.** Let Setup write the section into `AGENTS.md` and point `CLAUDE.md` to it (`@AGENTS.md`). Each agent saves under its own name, so nothing more is needed. If each runs several threads, add the `<harness>-<topic>` line and start each one by name. To let one of them plan for the other, [orchestrate the project](multi-harness-guide.md#let-one-agent-plan-orchestrate).
 
 **3. Laptop by day, desktop in the evening.** Laptop: the agent saves, **Back up now**, `git push`. Desktop: `git pull`, **Back up now**, `continue`. The agent opens the laptop's handoff and says so; its own save lands in the desktop's own folder.
 
@@ -2221,9 +2233,9 @@ Below the needs, the rules:
 | **When you have time** (grey, in the fold) | Updates that are available, choices in Health |
 
 - The number on **Home** in the rail counts the red and amber rows.
-- <a id="put-away"></a>**Putting a warning away** *(v4.26.0)*. Every warning first offers its fix. Beside it stands the quiet way out:
-  - **Not now · back tomorrow** on what is serious: a backup that failed, a refused key, a password in the backup, an agent that can't work or waits for your answer, a model that costs more. The number at **Needs you** keeps counting it, here, in the rail and in the menu bar. For example: *The last backup failed*, you are in a meeting, press **Not now**. Tomorrow the row is back, unless a backup worked in between.
-  - **Not now · back in 3 days** on everything else. It leaves the number for that time.
+- <a id="put-away"></a>**Putting a warning away** *(v4.26.0)*. Every warning first offers its fix. Beside it stands a **Not now** button (or the clock button on a closed row in Home):
+  - **Not now** (*back tomorrow*) on what is serious: a backup that failed, a refused key, a password in the backup, an agent that can't work or waits for your answer, a model that costs more. The number at **Needs you** keeps counting it, here, in the rail and in the menu bar. For example: *The last backup failed*, you are in a meeting, press **Not now**. Tomorrow the row is back, unless a backup worked in between.
+  - **Not now** (*back in 3 days*) on everything else. It leaves the number for that time.
   - **OK** on what happened once, such as a handoff that lost some words, or a press that did not work. That one is gone for good; if it happens again, you see it again.
 
   After **Not now**, Home counts it on the line under the needs (*1 put off, back tomorrow*): open that line and press **Show again**. On other pages a small line stays, **◆ 1 snoozed on this computer only · back tomorrow**, what it is, and **Show**, which brings it back at once. It also comes back by itself as soon as the matter changes or gets worse. **Not now** never means yes: nothing starts and nothing is spent. It counts for this computer only and holds after a restart. Where there is nothing for you to do, there is no card, only one quiet line. In **Setup**, and where something could not be read, there is no **Not now** yet. Setup goes on listing what you put off here, so its **N left** can be higher.
@@ -2320,11 +2332,11 @@ Press an agent to open its project, or a computer to open Backup's **Connection*
    - **Press a day** (its name, or its box beside a bar) to choose that day on the day line; **‹** and **›** go one day back and on, up to 30 days.
    - **What the day tells.** Behind a project sign, or behind **`All N`** for every project of that day, the day tells its story: for each project its last handoff, those that changed a task, and the last one before a longer pause, three together. Press a headline to read it; **All … of the day ›** opens the rest, and the project's name opens the project.
 7. **Check the needs beside Handoffs.** At rest, **Needs you** shows three rows, ordered red, refused GitHub tokens, a failed backup, agent questions, merges, colleague tasks, then the rest. Press a row's sentence to unfold its full text. Numbers in the heading, prices on buttons, what a send shares, a cost and a refusal are never hidden behind a press. The quiet foot under the card says when nothing is backed up or automatic backup is paused; every other state of the backup stands on the **Your backup** card.
-   - **The merge row.** In Pro, each merge task has its own row (while questions stay on one row per project). It shows the task, its project, and what is known about its check: *‹agent› checked it: passed*, *not checked*, *changed since the check*, or *‹agent› asks for changes*. **Passed means an agent approved it, not that it is right.** Press **Review…** to open the project at that task. When GitHub says the pull request cannot merge cleanly, the row reads *‹task› clashes with main* (the branch your pull request goes into, by its own name) with *GitHub cannot merge it*, and its button is **Open the project**. Home in Pro asks GitHub about open merge pull requests (up to 5 projects) once when Home opens and once when you come back to the window, never in the background. *Example:* *T-014 waits for your merge* shows *Claude checked it: passed* and **Review…**. You still read the change before merging, because passed only means Claude approved it. If `main` moved and broke the merge, the row reads *T-014 clashes with main* with **Open the project**.
+   - **The merge row.** In Pro, each merge task has its own row (while questions stay on one row per project). It shows the task, its project, and what is known about its check: *‹agent› checked it: passed*, *not checked*, *changed since the check*, or *‹agent› asks for changes*. **Passed means an agent approved it, not that it is right.** Press **Review…** to open the project at that task. When GitHub says the pull request cannot merge cleanly, the row reads *‹task› clashes with main* (the branch your pull request goes into, by its own name) with *GitHub cannot merge it*, and its button is **Open the project**. Home in Pro asks GitHub about open merge pull requests (up to 5 projects) once when Home opens and once when you come back to the window, never in the background. *Example:* *T-014 waits for your merge* shows *Claude checked it: passed* and **Review…**. You still read the change before merging, because passed only means Claude approved it. If `main` moved and broke the merge, the row reads *T-014 clashes with main* with **Open the project**. After you press **Open #n**, the row stays, grey and not counted, and the icon's dot goes out: *Opened 2 min ago, waiting for your merge*. It asks again on news (new commits, a clash, a new review report, closed without a merge) or after 24 hours. A clash, a closed pull request, or one The Curator cannot see on GitHub never turns calm. "Opened" is remembered on this computer only.
    - **A colleague's task.** In a Team project, a task a colleague asks you to do or review has its own row with a person icon, right after questions and merges. It names who asks, the task and the project, and its button (**Read the task…**) opens the project at that task so you can accept or decline. Your agents do nothing until you accept. *Example:* Ana assigns you T-009 in project `docs-site`. Home shows a person icon, *Ana asks you to do T-009 …*, and **Read the task…**.
    - **What never folds.** Some rows stay in view at rest, however many rows stand before them: every red row (**An agent can't work**), every refused GitHub token row, a **failed backup**, every row that says a **price or cost** (a model that is gone or costs more), and every **Send** row (pages ready to send to a Shared Brain). When three or more urgent rows stand on top, one agent question also stays outside the fold. *Example:* even when a failed backup, a refused token and two red connection errors stand on top, a fifth row saying a model costs more or pages are ready to Send still stays visible and never hides behind the fold.
 8. **Open the line under the needs.** When more needs, **When you have time** items or **Put off** items exist, one line under the three needs counts them (for example, *2 more need you · 1 when you have time · 1 put off, back tomorrow*). Press it to unfold them inside the card.
-9. **Use the clock and Show again.** Press the clock button beside a row's fix to put it off (tomorrow for serious ones, 3 days for the rest). Open the line under the needs to see it under **Put off** with when it comes back, and press **Show again** to bring it back at once.
+9. **Use Not now and Show again.** Press the clock button beside a closed row's fix, or open the row and press **Not now**, to put it off (tomorrow for serious ones, 3 days for the rest). Open the line under the needs to see it under **Put off** with when it comes back, and press **Show again** to bring it back at once.
 10. **What stays when you put a serious one off.** Putting a serious warning off (a failed backup, a refused key, a password in the backup, an agent that can't work or waits for your answer, a model that costs more) never hides its count: its number stays in the **Needs you** heading, on the rail and in the menu bar. If it is red, a red ✕ mark stays on the fold line. It comes back tomorrow, or sooner if something changes.
 
 **What it does not show.** Agents that do not save. Another computer's saves before its backup has arrived (the line inside the projects fold says how new its newest one is). Backups. Other people's work in a Team project (it is on the project's page). Days and hours are this computer's. A project with a very long history says *The oldest of these days are not complete*, with the day it is read from. A save dated later than now (another computer's clock is ahead) is counted apart and not drawn, and *Not every save is counted* stands there when a project has more agents and computers than The Curator reads.

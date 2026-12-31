@@ -21,6 +21,7 @@ import path from 'node:path';
 import { getPullRequestsPath } from './paths.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { validMergeTime } from './spec.js';
+import { readOpened, signOf, openedOn } from './pull-opened.js';
 
 /** The answers. Only `merged` ever means merged; none of the last four says anything about the pull request. */
 export const PULL_STATES = Object.freeze(['merged', 'open', 'closed', 'no-access', 'no-token', 'no-repo', 'unreachable']);
@@ -146,24 +147,39 @@ function reviewAgainst(t, head) {
  * A report or a plan that says something else than In review wins. Pure over `kept`.
  */
 export function withPulls(tb, domain, project, kept = null, now = Date.now()) {
-  const entry = (kept || readPulls(now)).get(`${domain}/${project}`);
-  if (!tb || !tb.board || !entry) return tb;
+  if (!tb || !tb.board) return tb;
+  const key = `${domain}/${project}`;
+  const entry = (kept || readPulls(now)).get(key);
+  const hasMerge = tb.board.tasks.some((t) => t.needsYou === 'merge');
+  const opened = hasMerge ? readOpened().get(key) || null : null;
+  if (!entry && !opened) return tb;
   const merged = new Set();
+  let changed = false;
   let tasks = tb.board.tasks.map((t) => {
-    const kept1 = t.state === 'in-review' || t.state === 'merged' ? factFor(entry, t) : null;
+    const kept1 = entry && (t.state === 'in-review' || t.state === 'merged') ? factFor(entry, t) : null;
     const { head, ...f0 } = kept1 || {};
     const f = kept1 ? f0 : null;
-    if (!f || (t.state === 'merged' && f.state !== 'merged')) return t;
-    t = reviewAgainst(t, head);
-    const ghMerged = f.state === 'merged' ? validMergeTime(f.mergedAt, now) : null;
-    const cleanF = f.state === 'merged'
-      ? (ghMerged ? { ...f, mergedAt: ghMerged } : (({ mergedAt: _drop, ...rest }) => rest)(f))
-      : f;
-    if (t.state === 'merged') return { ...t, github: cleanF, ...(ghMerged ? { since: Date.parse(ghMerged) } : {}) };
-    if (cleanF.state !== 'merged') return { ...t, github: cleanF };
-    merged.add(t.id);
-    return { ...t, github: cleanF, state: 'merged', source: 'github', since: ghMerged ? Date.parse(ghMerged) : null, needsYou: t.needsYou === 'merge' ? null : t.needsYou, ...('waitsFor' in t ? { waitsFor: null } : {}) };
+    let next = t;
+    if (f && !(t.state === 'merged' && f.state !== 'merged')) {
+      next = reviewAgainst(t, head);
+      const ghMerged = f.state === 'merged' ? validMergeTime(f.mergedAt, now) : null;
+      const cleanF = f.state === 'merged'
+        ? (ghMerged ? { ...f, mergedAt: ghMerged } : (({ mergedAt: _drop, ...rest }) => rest)(f))
+        : f;
+      if (next.state === 'merged') next = { ...next, github: cleanF, ...(ghMerged ? { since: Date.parse(ghMerged) } : {}) };
+      else if (cleanF.state !== 'merged') next = { ...next, github: cleanF };
+      else {
+        merged.add(next.id);
+        next = { ...next, github: cleanF, state: 'merged', source: 'github', since: ghMerged ? Date.parse(ghMerged) : null, needsYou: next.needsYou === 'merge' ? null : next.needsYou, ...('waitsFor' in next ? { waitsFor: null } : {}) };
+      }
+    }
+    if (next.needsYou === 'merge' && opened) {
+      const op = openedOn(next, signOf(next, head || null), opened.get(next.id), now);
+      if (op.opened || op.openedNews) { next = { ...next, ...op }; changed = true; }
+    }
+    return next;
   });
+  if (!entry && !changed) return tb;
   if (merged.size) tasks = tasks.map((t) => (Array.isArray(t.after) && t.after.some((id) => merged.has(id)) ? { ...t, after: t.after.filter((id) => !merged.has(id)) } : t));
   const counts = { ...tb.board.counts, 'in-review': tb.board.counts['in-review'] - merged.size, merged: tb.board.counts.merged + merged.size };
   const needs = new Set(tasks.filter((t) => t.needsYou).map((t) => t.id));

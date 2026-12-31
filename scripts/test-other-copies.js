@@ -44,7 +44,7 @@ async function asks() {
   const page = M.needsItems(body, { pro: false }).some((x) => /^copy:/.test(x.id));
   await sharedNeedsSummary().refresh(D, N);
   const e = sharedNeedsSummary().entryOf(D, N);
-  const is = (x) => /Another copy of/.test(x.title);
+  const is = (x) => /exists twice/.test(x.title + ' ' + (x.detail || ''));
   const home = HM.homeNeeds({ now: Date.now(), projects: [HM.mergeNeedsSummary({ domain: D, project: N, needs: null, needRows: null }, { ...e, inUse: true })], sync: null }).some(is);
   const f = { now: Date.now(), presence: null, rows: [], snoozes: [], overview: null, plan: null, team: { enabled: false, connections: [] }, sync: null, settled: new Set(), summary: { projects: [{ ...e, inUse: true }] } };
   const widget = needsOf(f).some(is);

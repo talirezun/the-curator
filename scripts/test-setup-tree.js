@@ -438,7 +438,7 @@ const copied = [];
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (t) => { copied.push(t); } } } });
 const firstCard = () => dock().querySelector('.su-nextcard');
 const A = { domain: 'early-computing', project: 'alpha-notes' };
-const COPY = 'Another copy of alpha-notes is on this computer.';
+const COPY = 'The code folder of project alpha-notes exists twice.';
 const DONE_COPY = 'alpha-notes’s folder is chosen. The other copy is not asked about again.';
 const copyDoor = { section: 'agents-brain', item: P('alpha-notes'), flow: 'folder', args: A, need: { cls: 'copy', title: COPY, line: '~/projects/alpha-notes. An agent opened there reads that copy’s instructions.' }, from: 'page-btn' };
 for (const w of [true, false]) {
@@ -535,7 +535,7 @@ for (const w of [true, false]) {
   ok(m.count === before + 1 && line.counted === true && line.markKind === 'needs-you' && /Needs you/.test(text(row)), '★ ' + form + ': another copy counts in “N left” and the tree, the count and the line say Needs you together', [before, m.count, line.markKind, text(row)]);
   ok(w ? text($('su-tn-left')).replace(/\D/g, '') === String(m.count) : /Setup · \d+ left/.test(text(dock())) && text(dock()).includes('Setup · ' + m.count + ' left'), '…the head says the same count', text(dock()).slice(0, 120));
   await press(row);
-  ok(/Another copy of alpha-notes is on this computer/.test(text(dock())) && !/Nothing is left/.test(text(dock())) && /Needs you/.test(text(needCard() || firstCard())), '…its branch names that need, in Setup’s own words', text(dock()).slice(300, 1100));
+  ok(/The code folder of project alpha-notes exists twice/.test(text(dock())) && !/Nothing is left/.test(text(dock())) && /Needs you/.test(text(needCard() || firstCard())), '…its branch names that need, in Setup’s own words', text(dock()).slice(300, 1100));
   await press($('su-card-2-go') || $('su-card-go') || $('su-need-go')); await tick(40);
   ok(!!$('su-folder-use-0'), '…and leads to its fix: which one is the folder', text(dock()).slice(0, 300));
   await press($('su-folder-use-0')); await tick(40);

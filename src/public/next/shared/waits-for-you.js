@@ -69,5 +69,5 @@ export function needKind(it) {
 /** Does this need light the dot? Only what is certain to wait for the person; a grey row ("When you have time") never. */
 export function waitsForYou(it) {
   const kind = needKind(it);
-  return it != null && it.level !== 'grey' && kind !== null && LIGHTS_THE_DOT[kind] === true;
+  return it != null && it.calm !== true && it.level !== 'grey' && kind !== null && LIGHTS_THE_DOT[kind] === true;
 }

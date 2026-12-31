@@ -264,7 +264,12 @@ const login = () => pages('Login', [['login', '# Login\n\nIt costs 14 euro.']]);
   const free = await acquireFileLock(P.getCloudUnsentDir(), { op: 'cloud-press' }); const held = await undo(u); await free(); let during; await J.runSyncJob('sync', async () => { during = await undo(u); });
   ok([held, during].every((r) => r.status === 409 && r.why === 'locked' && /Back up is running/.test(r.error)) && w.pages().includes('login.md'), 'THE UNDO OF A SAVE WHILE BACK UP RUNS: nothing is undone, and it says why', [held.text, during.text]);
   let ordinary; await J.runSyncJob('sync', async () => { ordinary = await undo(plain); }); ok(ordinary.ok && !w.pages().includes('own.md'), 'the Undo of an ordinary change of Wiki health goes on as before', ordinary.text);
-  const r = await undo(u); const lock = await acquireFileLock(P.getCloudUnsentDir(), { op: 'cloud-press' }); await lock?.(); ok(r.ok && lock && !w.pages().includes('login.md'), 'after it, it works, and leaves no lock behind', r.text);
+  const r = await undo(u); const lock = await acquireFileLock(P.getCloudUnsentDir(), { op: 'cloud-press' }); await lock?.(); ok(r.ok && lock && !w.pages().includes('login.md'), 'after it, it works, and leaves no lock behind', [r.text, !!lock]);
+  // The same with a slow disk: giving a lock back takes 150 ms. The answer must come after it, or "Back up now" pressed right then is refused.
+  w = await world([START, login()]); await w.press(); const u2 = (await look()).saves.find((s) => s.n === 2).undo; const { promises } = await import('node:fs'), { syncBuiltinESMExports } = await import('node:module'), realUnlink = promises.unlink; let slow = 0;
+  promises.unlink = async function (f, ...a) { if (path.basename(String(f)) === '.write-lock') { slow++; await new Promise((r) => setTimeout(r, 150)); } return realUnlink.call(this, f, ...a); }; syncBuiltinESMExports();
+  let r2, held2; try { r2 = await undo(u2); held2 = [P.getCloudUnsentDir(), w.at('acme')].filter((d) => existsSync(path.join(d, '.write-lock'))).map((d) => path.basename(d)); } finally { promises.unlink = realUnlink; syncBuiltinESMExports(); }
+  ok(r2.ok && slow === 2 && held2.length === 0, 'THE ANSWER COMES AFTER BOTH LOCKS ARE GIVEN BACK, also on a slow disk', [r2.text, slow, held2]);
 }
 section('§10 light: the list reads each file once, a press reads it again');
 {

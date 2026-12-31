@@ -594,6 +594,9 @@ src/public/next/shared/github-step.js : the three steps that make and enter a Gi
 src/brain/remote-instructions.js: asks a project's own remote, by content, whether it holds the agent instructions of this folder (v4.26.0); reached only from GET …/connect/sent while Setup is open; in the app's own bare copy (`<user data>/remote-check/`), no program of a repository runs, nothing asks to sign in
 src/brain/pull-check.js         : asks GitHub, read-only, whether the pull requests of tasks in review were merged (v4.20.0); reached only from POST …/tasks/github
 src/brain/pull-seen.js          : that answer as kept in `<user data>/pull-requests-seen.json`, and the one place it meets the board (`withPulls`); no network
+src/brain/pull-opened.js        : which merge pull requests this person opened here, kept in `<user data>/pull-requests-opened.json` (v4.26.1): the message is calm until news or 24 hours; no network
+src/brain/copy-folders.js       : whether both folders of "exists twice" are still there; a disk that does not answer is not gone (v4.26.1)
+scripts/clock-sweep.mjs, .c     : runs suites with the clock set ahead and names those that go red by themselves (v4.26.1; not part of npm test)
 src/brain/team-choices.js       : this computer's own choices about Team projects, kept in `<user data>/setup-team-choices.json` (`left`: "Leave it as it is"; `apart`: "Not on this computer", a project whose GitHub token this computer will not have)
 scripts/e2e-team-people.mjs     : four invented people on five computers from start to stop, real pointer presses, fake GitHub (LIVE_LOCAL; helpers scripts/test-helpers/team-computers.mjs, team-net.mjs, team-sandbox.js, team-world.mjs)
 scripts/fixtures/resource-budget.mjs, write-counter.mjs, clock-shift.mjs : what the app may cost (one place), a preload that counts bytes written, a clock a test may move
@@ -665,7 +668,7 @@ src/public/next/views/setup/     — items.js (every item opens in the panel) ·
                                    skills,add-computer,backup-connect,goals,extension,page-door}.js
 src/public/next/shared/          — route.js (routeOf: the route mark's words) · travel.js ("How it travels") ·
                                    project-mark.js (projectMark: the one need reading) · docs-links.js
-src/brain/setup-install/         — + instructions-scan.js (which file each harness reads; the five-row rule) ·
+src/brain/setup-install/         — + instructions-scan.js (which file each harness reads; the six-row rule) ·
                                    exclude-write.js (.git/info/exclude, "keep it on this computer only") ·
                                    bin-capability.js (the vendor binary by capability, not PATH order) ·
                                    mcpb.js + mcpb-shim.template.mjs (the Claude app extension: built, not on)

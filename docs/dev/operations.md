@@ -42,6 +42,8 @@ npm run test:live   # OFFLINE + LIVE suites. LIVE suites hit real
                     # Live suites get transient-error tolerance (v3.0.1-beta.26):
                     # a provider 503 / dropped stream is reported "inconclusive",
                     # not a failure. See ci-flake.js + CONTRIBUTING.md.
+node scripts/run-tests.js --live-only   # the LIVE suites alone: what CI's live job runs, after its
+                    # offline job passed on the same commit (v4.26.1). --list prints, runs nothing.
 # Manifest of which suites are offline vs live lives in scripts/run-tests.js.
 
 # THE LIVE GITHUB CHECK FOR TEAM PROJECTS (a person runs it; two tokens, asked there, never in a chat; an empty private repository you delete after):

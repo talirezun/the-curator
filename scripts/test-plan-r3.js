@@ -295,7 +295,7 @@ const idOf = (prompt, title) => { const m = new RegExp(`^\\[(\\d+)\\] (?:S|chat|
   // every planner fails on a date ask: the code's selection is read alone
   H.fail = (c) => (isPlan(c) ? Object.assign(new Error('zz-down'), { status: 400 }) : null);
   H.calls.length = 0;
-  const s = await H.sse(D, { message: 'What did I write in October?' });
+  const s = await H.sse(D, { message: 'What did I write in October 2026?' })   /* the server's today is the real one: the year is said */;
   const ans = H.calls.find((c) => !isPlan(c));
   const pl = (s.frames.find((f) => f.type === 'done') || {}).read.plan;
   ok(pl.how === 'date' && pl.failed === 'provider' && J(pl.chosen.map((c) => c.path)) === J(['summaries/e-furnaces.md', 'summaries/h-case.md', 'summaries/f-paper-2026-12-04-c3d4.md']), '★ how "date": the code\'s October set, said with the failure', J(pl));

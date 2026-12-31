@@ -657,7 +657,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:live
+      # The live suites ALONE: `needs: offline` above has just run every offline
+      # suite on this very commit. Until v4.26.0 this was `npm run test:live`,
+      # which ran them all a second time; at 762 suites that filled the whole
+      # 45 minutes and the job was cancelled before its first live suite.
+      - run: node scripts/run-tests.js --live-only
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

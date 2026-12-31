@@ -14,6 +14,7 @@ import { registerIdleCache } from './idle-caches.js';
 import { CLAUDE } from '../public/next/shared/agent-name.js';
 import { isNotUsed } from '../public/next/shared/not-used.js';
 import { firstStep } from './first-step.js';
+import { mergeItem, checkStateOf } from '../public/next/shared/needs-snooze-rule.js';
 export { firstStep };
 
 /** A finished plan keeps its lines this long; then its project is a row like the others. */
@@ -79,6 +80,9 @@ export function planOf(domain, project, a) {
       id: t.id, title: t.title, state: t.state, needsYou: t.needsYou, by: t.by, byAgent: t.byAgent, review: t.review, reviewAgent: t.reviewAgent,
       merge: t.merge, pr: t.pr, after: t.after, note: (t.asked && t.asked.text) || t.reportNote || t.note, ...(t.asked ? { asked: { by: t.asked.by, agent: t.asked.agent, name: t.asked.name } } : {}), since: t.since, source: t.source, done: t.done === true,
       reviewed: t.reviewed ? { result: t.reviewed.result, outdated: t.reviewed.outdated } : null, github: t.github ? { state: t.github.state } : null,
+        // v4.26.1: opened here, and the key a Not now on the project's page or Home is kept under.
+        ...(t.opened ? { opened: { at: t.opened.at } } : {}),
+        ...(t.needsYou === 'merge' ? { item: mergeItem(domain, project, { id: t.id, title: t.title, clash: !!(t.github && t.github.clash === true), closed: !!(t.github && t.github.state === 'closed'), check: checkStateOf(t) }) } : {}),
       ...(a.team ? { person: t.person, offeredTo: t.offeredTo, offeredReview: t.offeredReview, reviewPerson: t.reviewPerson, declinedBy: t.declinedBy, waitsFor: t.waitsFor } : {}),
     })),
     ask: !!(a.github && a.github.ask),   // a pull request the page may ask GitHub about, when a person looks

@@ -121,6 +121,18 @@
   background: var(--mat-row-hover);
 }
 
+.hn-need[data-state="off"] {
+  background: var(--surface);
+}
+
+.hn-need[data-state="off"]:hover {
+  background: var(--mat-row-hover);
+}
+
+.hn-need[data-state="off"] .hn-sign {
+  color: var(--st-off);
+}
+
 .hn-sign {
   grid-column: 1;
   grid-row: 1 / span 2;
@@ -293,6 +305,12 @@
   text-overflow: ellipsis;
 }
 
+/* v4.26.1: both folders of "exists twice" are read: the line wraps, it is not cut. */
+.hn-need.is-copy .hn-small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .hn-acts {
   position: relative;
   z-index: 1;
@@ -378,6 +396,16 @@
   color: var(--text-3);
   font-size: var(--text-2xs);
   margin-top: var(--space-1);
+}
+
+.hn-full-acts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 /* ── Bottom toggle line and fold ───────────────────────────────────────── */

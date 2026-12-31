@@ -701,7 +701,7 @@ async function go(t) {
   if (t.valid && t.item && /^(project|harness):/.test(t.item) && !(t.flow && PAGE_DOOR_FLOWS.indexOf(t.flow) !== -1)) {
     await openLine(t.item);
     const m = setupLeftNow();
-    const left = m.items.find((i) => i.key === t.item);
+    const left = itemOf(m, t.item);
     const isLeft = !!left;
     // A door that names a step the card does not offer by itself (a folder, another agent harness's skills) opens it at once
     // (D5; v4.20.0: a notice lands on ITS fix, also when the branch needs something else too).
@@ -1212,6 +1212,9 @@ const untouched = (f) => !!(f && f.auto && !f.touched);
 const oldPreview = (f) => untouched(f) && Date.now() - f.at > PREVIEW_OLD_MS;
 const NO_PREVIEW = Object.freeze(['team-token', 'report', 'commit', 'copy']);
 
+/** One branch's actionable item (from What is left, or an idle project's own instructions step). */
+const itemOf = (m, key) => m.items.find((i) => i.key === key) || (m.projects.find((l) => l.key === key) || {}).step || null;
+
 /** The card whose change belongs on screen now, or null. */
 function previewKey() {
   if (S.settling || S.view) return null;
@@ -1219,7 +1222,7 @@ function previewKey() {
   if (!m.known) return null;
   const pg = S.page;
   // What is left shows what there is to do; its change is read at the press (owner's picture 01).
-  const it = pg && pg.kind === 'item' ? m.items.find((i) => i.key === pg.key) : null;
+  const it = pg && pg.kind === 'item' ? itemOf(m, pg.key) : null;
   return it && NO_PREVIEW.indexOf(it.group) === -1 ? it.key : null;
 }
 function syncPreview() {
@@ -1361,7 +1364,7 @@ function cardTarget(key) {
     const line = m.agents.find((l) => l.key === 'harness:' + key.slice(7));
     return line && line.removable ? { section: 'connect', item: line.key, flow: 'remove', step: 1, args: { harness: line.harness, label: line.title } } : null;
   }
-  const it = m.items.find((i) => i.key === key);
+  const it = itemOf(m, key);
   if (it) {
     // v4.17.1 (UI2): `card: true` — the flow draws the simple card (what changes, one verb), never its steps.
     if (it.kind === 'agent' && it.group === 'connect') return { section: 'connect', item: it.key, flow: 'harness', step: 1, args: { harness: it.harness, role: 'knowledge', auto: true, card: true } };
@@ -1411,7 +1414,7 @@ function startCardFlow(t, key, o) {
 
 function openCard(key) {
   const m = setupLeftNow();
-  const it = m.items.find((i) => i.key === key);
+  const it = itemOf(m, key);
   if (it && it.opens) { openPageNow(it.opens); return; }
   if (it && (it.kind === 'section' || it.kind === 'github')) { go(setupTarget(it.target)); return; }
   // A Team project without its GitHub token here: the step is on that project's own team page.
@@ -1480,7 +1483,7 @@ function needFlowOpen() {
 }
 /** What is left at that branch, when it IS this need (then the card Setup already has for it fixes it), or null. */
 function needItem(n) {
-  const it = setupLeftNow().items.find((i) => i.key === n.key);
+  const it = itemOf(setupLeftNow(), n.key);
   return it && (STEP_OF[it.group] || []).indexOf(n.flow) !== -1 ? it : null;
 }
 /** The need as its card draws it (level.js needCardHtml): the words it had where it was pressed, else the same need in Setup's own. */
@@ -1489,7 +1492,7 @@ function needView(line) {
   if (!n || !S.page || S.page.key !== n.key) return null;
   const it = needItem(n);
   const name = line ? line.title : n.key.split(/[:/]/).pop();
-  const own = { folder: n.cls === 'copy' ? 'Another copy of ' + name + ' is on this computer.' : name + ' has no folder on this computer yet.', instructions: name + ': its agent instructions', skills: name + ': its Curator skills' };
+  const own = { folder: n.cls === 'copy' ? 'The code folder of project ' + name + ' exists twice.' : name + ' has no folder on this computer yet.', instructions: name + ': its agent instructions', skills: name + ': its Curator skills' };
   const d = n.doneId ? S.done.find((x) => x.id === n.doneId) : null;
   const done = d && d.kind === 'ready' ? { id: d.id, text: d.text, undo: d.runIds.length > 0, ...(d.agent ? { proof: String(d.agent).replace(/^harness:/, '') } : {}) } : null;
   const settled = !done && needFlowOpen() && typeof S.flow.mod.settled === 'function' && S.flow.mod.settled(S.flow.st) === true;
@@ -1606,7 +1609,7 @@ function pageNow(m, place) {
   const f = S.flow;
   const step = f && !f.auto && (!f.card || f.own) ? f : null;
   const line = m.projects.concat(m.agents).find((l) => l.key === place.row) || null;
-  const item = line ? m.items.find((i) => i.key === line.key) || null : null;
+  const item = line ? itemOf(m, line.key) : null;
   const need = needView(line);
   const card = { here: hereName(), open: S.card, flowHtml: S.card && f && !step ? flowNow() : undefined, flow: f ? f.id : '' };
   const door = place.kid && !line ? '' : line || !isOne(place.row) ? doorWords(place.row) : '';
@@ -1806,7 +1809,7 @@ function onPress(e) {
         if (r.ok) { line.kind = 'undone'; line.text += ' · put back'; } else { line.kind = 'error'; line.text += ' · ' + ((r.words && r.words.simple) || 'Undo did not finish.'); }
         render(); focusId('su-title');
         changed({});
-        if (S.form) { if (S.page && isOne(S.page.key)) loadLine(S.page.key).catch(() => {}); else loadRuns().catch(() => {}); }
+        if (S.page && isOne(S.page.key)) loadLine(S.page.key).catch(() => {}); else if (S.form) loadRuns().catch(() => {});
       });
       return;
     }

@@ -55,7 +55,7 @@ export async function glanceFacts(now = Date.now()) {
   // project's line in it, so it is read again when the check's answer changes.
   let summary = { projects: [], computing: false, known: false };
   try { summary = sharedNeedsSummary().peek(); } catch { missing.push('setup'); }
-  const checkedMark = (summary.projects || []).map((e) => e.domain + '/' + e.slug + ':' + e.checkedAt).join();
+  const checkedMark = (summary.projects || []).map((e) => e.domain + '/' + e.slug + ':' + e.checkedAt + ':' + (Array.isArray(e.needs) ? e.needs.length : -1)).join();
   const [presence, rows, snoozes, overview, plan, team, sync, models] = await Promise.all([
     part('working', async () => (await import('../routes/computers.js')).presenceKept(now), null),
     part('tasks', () => readNeedsRows(now), []),
@@ -115,7 +115,9 @@ function levelsOf(f) {
  *  in this list too, which says until when; `waits`: does it light the icon's dot (shared/waits-for-you.js). Pure. */
 export function needsOf(f, levels = levelsOf(f)) {
   const off = (levels.put || []).filter((it) => it.serious && it.level !== 'grey');
-  return [...levels.red, ...levels.amber, ...off].map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.until ? 'Not now · back ' + HM.fmtBackDay(it.until, f.now) : it.detail || '', ...(it.from ? { from: it.from } : {}), waits: waitsForYou(it), target: targetOf(it) }));
+  return [...levels.red, ...levels.amber, ...off]
+    .sort((a, b) => Number(a.calm === true) - Number(b.calm === true))
+    .map((it) => ({ key: it.key, level: it.level, title: it.title, detail: it.until ? 'Not now · back ' + HM.fmtBackDay(it.until, f.now) : it.detail || '', ...(it.from ? { from: it.from } : {}), ...(it.calm === true ? { calm: true } : {}), waits: waitsForYou(it), target: targetOf(it) }));
 }
 
 /** Who works where: agents of this computer, the other computers, other people. Newest first. Pure. */

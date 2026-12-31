@@ -22,6 +22,7 @@
 // Reads only. The app never writes SPEC.md or a task (contract §11).
 
 import { safeHref } from '../../shared/button.js';
+import { tellChanged } from '../../shared/changed.js';
 
 export const TASKS_REFRESH_MS = 30000;
 const SETUP_CHANGED = 'curator:setup-changed';
@@ -103,7 +104,10 @@ export function createTasksStore(o = {}) {
     if (e.error || !e.data.github || e.data.github.ask !== true) return;
     asking = true;
     fetchImpl(pullCheckPath(d, p), { method: 'POST', headers: { Accept: 'application/json' } }).then((r) => r.json())
-      .then((j) => (j && j.ok === true && j.changed === true ? api.refresh(d, p) : null)).catch(() => { /* the page stays as it is */ })
+      .then((j) => {
+        if (j && j.ok === true && j.changed === true) { tellChanged(); return api.refresh(d, p); }
+        return null;
+      }).catch(() => { /* the page stays as it is */ })
       .then(() => { asking = false; const w = wantedNow(); if (look && w && look === keyOf(w.domain, w.project)) askPulls(w.domain, w.project); });
   }
 
@@ -181,10 +185,19 @@ export function createTasksStore(o = {}) {
 }
 
 /** A pull request: only an http(s) address, in the person's own browser. */
-export function openTaskPr(url) {
+export function openTaskPr(url, ref, onNoted) {
   const href = safeHref(url);
   if (!href || !/^https?:\/\//i.test(href) || typeof window === 'undefined' || typeof window.open !== 'function') return false;
   window.open(href, '_blank', 'noopener,noreferrer');
+  if (ref && typeof ref === 'object' && ref.domain && ref.project && ref.task && typeof globalThis.fetch === 'function') {
+    globalThis.fetch('/api/needs/opened', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ domain: ref.domain, project: ref.project, task: ref.task }),
+    }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (j && j.ok === true && j.noted === true && typeof onNoted === 'function') onNoted();
+    }).catch(() => {});
+  }
   return true;
 }
 

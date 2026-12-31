@@ -79,13 +79,13 @@ section('§1 create; the marker; CLAUDE.md vs AGENTS.md');
   eq('AGENTS.md serves codex and cursor', item(preview, 'instructions:AGENTS.md').harnesses, ['codex', 'cursor']);
   eq('all created', res.results.map((r) => r.outcome), ['created', 'created', 'created']);
   eq('AGENTS.md = exactly the composition', read(AG), CUR);
-  eq('CLAUDE.md = exactly the composition', read(CL), CUR);
+  eq('CLAUDE.md = @AGENTS.md lead when AGENTS.md is also created', read(CL), '@AGENTS.md\n');
   eq('the marker line', read(MK), `${D}/${PJ}\n`);
   ok('the repository words are said', /does not commit it/.test(preview.repoWords));
   const again = await apply(input({ harnesses: ['claude-code', 'codex'] }));
   ok('second run: all none', again.preview.items.every((i) => i.action === 'none'));
   const claudeApp = planSetup(input({ harnesses: ['claude-desktop'] }));
-  eq('the Claude app has no instruction file: no item', claudeApp.items.length, 0);
+  eq('the Claude app plans marker + CLAUDE.md (already pointing to AGENTS.md → none)', claudeApp.items.map((i) => [i.id, i.action]), [['marker', 'none'], ['instructions:CLAUDE.md', 'none']]);
 }
 
 section('§2 append after one blank line; CRLF, BOM');

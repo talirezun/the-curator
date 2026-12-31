@@ -24,10 +24,11 @@ const ok = (c, m, d) => { if (c) { pass++; console.log('  ✓ ' + m); } else { f
 const section = (t) => console.log('\n' + t);
 const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
 
-const CLAUDE_CLOUD = { agent: 'claude/cloud-abc123-web', name: 'Claude · Claude & ChatGPT', harness: 'claude', harnessLabel: 'Claude', computer: 'Claude & ChatGPT', here: false, lab: 'Anthropic', presence: 'used', lastSaved: '2026-12-26T11:50:00Z' };
-const CHATGPT_CLOUD = { agent: 'chatgpt/cloud-abc123-web', name: 'ChatGPT · Claude & ChatGPT', harness: 'chatgpt', harnessLabel: 'ChatGPT', computer: 'Claude & ChatGPT', here: false, lab: 'OpenAI', presence: 'used', lastSaved: '2026-12-26T11:45:00Z' };
-const CLAUDE_MAC = { agent: 'claude/macbook-pro-862f5b', name: 'Claude · MacBook Pro', harness: 'claude', harnessLabel: 'Claude', computer: 'MacBook Pro', here: true, lab: 'Anthropic', presence: 'in-use-now', lastSaved: '2026-12-26T11:55:00Z' };
-const CODEX_MINI = { agent: 'codex/mac-mini-4b1e', name: 'Codex · Mac mini', harness: 'codex', harnessLabel: 'Codex', computer: 'Mac mini', here: false, lab: 'OpenAI', presence: 'used', lastSaved: '2026-12-26T11:40:00Z' };
+const NOW = Date.now(); const before = (minutes) => new Date(NOW - minutes * 60000).toISOString();
+const CLAUDE_CLOUD = { agent: 'claude/cloud-abc123-web', name: 'Claude · Claude & ChatGPT', harness: 'claude', harnessLabel: 'Claude', computer: 'Claude & ChatGPT', here: false, lab: 'Anthropic', presence: 'used', lastSaved: before(10) };
+const CHATGPT_CLOUD = { agent: 'chatgpt/cloud-abc123-web', name: 'ChatGPT · Claude & ChatGPT', harness: 'chatgpt', harnessLabel: 'ChatGPT', computer: 'Claude & ChatGPT', here: false, lab: 'OpenAI', presence: 'used', lastSaved: before(15) };
+const CLAUDE_MAC = { agent: 'claude/macbook-pro-862f5b', name: 'Claude · MacBook Pro', harness: 'claude', harnessLabel: 'Claude', computer: 'MacBook Pro', here: true, lab: 'Anthropic', presence: 'in-use-now', lastSaved: before(5) };
+const CODEX_MINI = { agent: 'codex/mac-mini-4b1e', name: 'Codex · Mac mini', harness: 'codex', harnessLabel: 'Codex', computer: 'Mac mini', here: false, lab: 'OpenAI', presence: 'used', lastSaved: before(20) };
 const MIXED_ROW = { agent: 'claude/cloud-abc123-web', names: ['claude/cloud-abc123-web', 'claude/macbook-pro-862f5b'] };
 
 function fakeApi(tasks) {
@@ -41,7 +42,7 @@ function fakeApi(tasks) {
 async function loadFlow(tasks) {
   const st = O.flow.init({ args: { domain: 'flower-shop', project: 'wedding-season' } });
   await O.flow.load(st, fakeApi(tasks));
-  st.now = Date.parse('2026-12-26T12:00:00Z');
+  st.now = NOW;
   return st;
 }
 

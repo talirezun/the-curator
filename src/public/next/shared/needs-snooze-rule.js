@@ -188,6 +188,30 @@ export function isOkd(item, entry) {
 /** An agent's question about one task (Home, its project). The words are the question, without the marks around it. */
 export const askItem = (domain, project, task, question) => ({ key: 'asks:' + keyId(domain + '/' + project + ':' + task),
   word: String(question || '').replace(/\s+/g, ' ').trim().replace(/^[“"]|[”"]$/g, '') });
+/** Whether a merge task was checked by a named reviewer other than its builder: 'none'|'passed'|'asks'|'changed'. Pure. */
+export function checkStateOf(t) {
+  if (!t || typeof t !== 'object') return 'none';
+  const by = typeof t.byAgent === 'string' ? t.byAgent : t.by;
+  const revBy = typeof t.reviewAgent === 'string' ? t.reviewAgent : t.review;
+  const hasReviewer = typeof revBy === 'string' && revBy.trim() !== '' && revBy !== by;
+  const rev = hasReviewer && t.reviewed && typeof t.reviewed === 'object' ? t.reviewed : null;
+  if (rev && rev.result === 'approved') return rev.outdated ? 'changed' : 'passed';
+  if (rev && rev.result === 'changes-requested') return rev.outdated ? 'changed' : 'asks';
+  return 'none';
+}
+/** One merge task's snooze item (Home, its project): same key and fingerprint on every page. Pure. */
+export function mergeItem(domain, project, t) {
+  const x = t && typeof t === 'object' ? t : {};
+  const title = String(x.title == null ? '' : x.title).replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const head = [String(x.id || '').trim(), title].filter(Boolean).join(' ');
+  const check = typeof x.check === 'string' ? x.check : '';
+  return {
+    key: 'tasks:' + keyId(domain + '/' + project + ':' + String(x.id || '')),
+    word: [head, x.clash === true ? 'clash' : '', x.closed === true ? 'closed' : '', check].filter(Boolean).join(' · '),
+  };
+}
+/** "The code folder exists twice" (Home, its project): one key for the matter, however many copies. Pure. */
+export const copyItem = (domain, project) => ({ key: 'need:' + keyId(domain + '/' + project + ':copy'), word: 'exists twice' });
 /** The exchange with a team stopped (Home, its project). A token GitHub refused is serious; each reason is its own matter. */
 export const teamStoppedItem = (domain, project, reason, words) => ({ key: (/token-refused$/.test(reason || '') ? 'refused:' : 'team-stopped:') + keyId(domain + '/' + project), word: String(reason || words || '') });
 /** An agent that can't work (Home, its project). `detail`: the row's own words. */

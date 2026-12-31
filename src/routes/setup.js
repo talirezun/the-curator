@@ -573,7 +573,7 @@ export async function computerNamingFacts(machines = []) {
 export async function projectNeedsFor(domain, project, ctx = {}) {
   try {
     const payload = await projectPayload(domain, project, ctx);
-    keepSetupReading(domain, project, payload).catch(() => {});
+    await keepSetupReading(domain, project, payload).catch(() => {});
     const { thisComputerName } = await computerNamingFacts();
     const nowMs = Date.now();
     const k = keptReadingNeeds(payload, new Date(nowMs).toISOString(), nowMs, { hereName: thisComputerName });
@@ -606,6 +606,7 @@ export async function projectNeedsFor(domain, project, ctx = {}) {
       snoozeKey: r.tool && r.reason ? 'agents:' + domain + '/' + project + ':' + r.tool + ':' + reasonId(r.reason) : null,
       title: r.title, tool: r.tool || null, reason: r.reason || null, kind: r.kind || null,
       computerName: r.computerName || null, computer: r.computer || null, live: r.live === true, use: r.use || '',
+      ...(r.folders ? { folders: r.folders } : {}),
     }));
     return commit ? { needs, commit } : needs;
   } catch (err) {

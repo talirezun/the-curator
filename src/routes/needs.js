@@ -18,6 +18,7 @@
 import { Router } from 'express';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { gate } from './setup-connect.js';
 import { getNeedsSnoozePath } from '../brain/paths.js';
 import { writeFileAtomic } from '../brain/atomic-write.js';
 import { onBackupWorked } from '../brain/sync-job.js';
@@ -112,6 +113,39 @@ router.put('/seen', async (req, res) => {
   } catch { return bad(res, 'seen-failed', 'This could not be noted.', 500); }
 });
 
+const SEG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
+const TASK_ID_RE = /^T-\d{3,9}$/;
+/** { domain, project, task }: note that this person opened a merge pull request on this computer. */
+router.put('/opened', gate, async (req, res) => {
+  const body = req.body;
+  const say = 'Send { domain, project, task }.';
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return bad(res, 'invalid-body', say);
+  const keys = Object.keys(body);
+  if (keys.length !== 3 || keys.some((k) => !['domain', 'project', 'task'].includes(k))) return bad(res, 'invalid-body', say);
+  if (typeof body.domain !== 'string' || !SEG_RE.test(body.domain)
+    || typeof body.project !== 'string' || !SEG_RE.test(body.project)
+    || typeof body.task !== 'string' || !TASK_ID_RE.test(body.task)) return bad(res, 'invalid-body', say);
+  try {
+    const ws = await import('../brain/working-state.js');
+    if (!ws.isSafeSegment(body.domain) || !ws.isSafeSegment(body.project)) return bad(res, 'invalid-body', say);
+    const { readPulls, withPulls, pullNumberOf } = await import('../brain/pull-seen.js');
+    const { signOf, noteOpened } = await import('../brain/pull-opened.js');
+    const now = clock();
+    const kept = readPulls(now);
+    const tb = withPulls(await ws.readTaskBoard(body.domain, body.project), body.domain, body.project, kept, now);
+    const t = tb && tb.board && Array.isArray(tb.board.tasks) ? tb.board.tasks.find((x) => x && x.id === body.task) : null;
+    if (!t || t.needsYou !== 'merge') return res.json({ ok: true, noted: false });
+    const entry = kept.get(`${body.domain}/${body.project}`);
+    const fact = entry ? entry.pulls.get(pullNumberOf(t.pr, entry.repo)) || null : null;
+    const keptHead = fact && typeof fact.head === 'string' ? fact.head : null;
+    await noteOpened(body.domain, body.project, t.id, signOf(t, keptHead), now);
+    res.json({ ok: true, noted: true });
+    widgetSignal('home', { press: true });
+  } catch {
+    return bad(res, 'opened-failed', 'This could not be noted.', 500);
+  }
+});
+
 router.get('/snooze', async (req, res) => {
   const now = clock();
   try {
@@ -144,7 +178,7 @@ router.put('/snooze', async (req, res) => {
     });
     if (full) return bad(res, 'too-many', 'Too many needs are snoozed on this computer.', 409);
     res.json({ ok: true, item });
-    widgetSignal('home');
+    widgetSignal('home', { press: true });
   } catch {
     res.status(500).json({ ok: false, code: 'snooze-failed', error: 'The snooze could not be saved.' });
   }
@@ -158,7 +192,7 @@ router.delete('/snooze', async (req, res) => {
   try {
     await change(({ items }) => (items.some((e) => e.key === body.key) ? { items: items.filter((e) => e.key !== body.key) } : null));
     res.json({ ok: true });
-    widgetSignal('home');
+    widgetSignal('home', { press: true });
   } catch {
     res.status(500).json({ ok: false, code: 'snooze-failed', error: 'The snooze could not be removed.' });
   }

@@ -1138,21 +1138,26 @@ router.post('/:domain/changes/:id/undo', async (req, res) => {
       conflict: 'file_lock',
     });
   }
+  let status = 200, answer;
   try {
     const change = await undoHealthChange(domain, id);
     await markUndone(change);   // a save of Claude or ChatGPT is not made again. After the undo: a refused one leaves no mark
-    res.json({ ok: true, change });
+    answer = { ok: true, change };
   } catch (err) {
     if (!err.status) console.error('[health undo]', err);
-    res.status(err.status || 500).json({
+    status = err.status || 500;
+    answer = {
       error: err.message,
       ...(err.code ? { code: err.code } : {}),
       ...(Array.isArray(err.conflicts) ? { conflicts: err.conflicts } : {}),
-    });
+    };
   } finally {
     try { await releaseFileLock(); } catch { /* best-effort */ }
-    await releasePress(); releaseRegistry();
+    try { await releasePress(); } catch { /* best-effort */ }
+    releaseRegistry();
   }
+  // Only now (v4.26.1): answered before, "Back up now" pressed right after it could still find the lock and be refused.
+  res.status(status).json(answer);
 });
 
 router.get('/:domain/dismissed', async (req, res) => {

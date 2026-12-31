@@ -63,7 +63,7 @@ export function tabItems(m, x) {
   const nowWords = p.plan && live.length ? (done === live.length ? 'All ' + (t.counts && t.counts.done ? 'done' : 'merged') + (ago ? ', ' + ago : '') : fmtCount(done) + ' of ' + fmtCount(live.length) + ' ' + (t.counts && t.counts.done ? 'done' : 'merged')) : m.rail ? (m.cloudPlan && m.cloudPlan.state === 'unread' ? 'A plan to read' : 'No handoff yet') : ago ? 'Last one ' + ago : 'Reading…';
   const a = x.agents ? agentsState(x.agents) : null;
   const pic = x.reading && x.reading.picture;
-  const needsNow = (m.red || []).length + p.nowOnly.length + (p.plan ? t.needs.length : 0) + (m.put || []).concat((p.plan && t.put) || []).filter((x) => x.serious).length;
+  const needsNow = (m.red || []).length + p.nowOnly.length + (p.plan ? t.needs.filter((n) => !n.calm).length : 0) + (m.put || []).concat((p.plan && t.put) || []).filter((x) => x.serious).length;
   return [
     { id: 'now', label: p.plan ? 'Tasks and handoffs' : 'Handoffs', icon: p.plan ? 'project' : 'handoff', stateHtml: (x.mono && !m.rail ? sign(x.mono, x.lastLive) : '') + '<span>' + esc(nowWords) + '</span>', need: needsNow, needWord: needsWord(needsNow, 'thing') },
     { id: 'agents', label: 'Agents', icon: 'agents', stateHtml: a ? a.can.slice(0, 3).map((r) => sign(r.mono, r.cells.here.live)).join('') + '<span>' + fmtCount(a.can.length) + ' of ' + fmtCount(a.of) + ' can continue</span>' : '<span>' + (x.agents && x.agents.state === 'loading' ? 'Checking…' : x.agents && (x.agents.notUsed || []).length ? NOT_USED_WORDS.none : m.cloudPlan ? 'None on this computer yet' : 'None yet') + '</span>', need: a ? a.needs : 0, needWord: needsWord(a ? a.needs : 0, 'agent') },

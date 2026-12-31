@@ -35,7 +35,7 @@ import * as workingState from '../brain/working-state.js';
 import { listHarnesses } from '../brain/harness-adapters.js';
 import { LOCATIONS as HARNESS_LOCATIONS } from '../brain/harness-locations.js';
 import { APP_ONLY_WORD, ENTRY_NOT_FOUND_WORD } from '../public/next/shared/status.js';
-import { tildeUnder, assignedToolIds, STATES, setupDisplay, oldSectionStops, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
+import { tildeUnder, assignedToolIds, STATES, setupDisplay, oldSectionStops, claudeSectionElsewhere, inspectInstructionFile, instructionLinkTo, skillsAnswer, skillsNeedNow, CLAUDE_APP_SKILLS_WORDS, CLAUDE_APP_REUPLOAD_HINT } from '../brain/setup-check.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
 import { readRuns, removedHarnesses } from '../brain/setup-install/runs.js';
@@ -58,6 +58,7 @@ import { sessionStampsById } from './mcp-install.js';
 import { dep, target, machineRowsFor, badRequest, fail, gate, sameSiteOnly, ROUTE_REASONS, isAutomatic, appVersionNow, testAppsDirs } from './setup-connect.js';
 import { placesHere } from '../brain/harness-detect.js';
 import { checkSentProjects } from '../brain/remote-instructions.js';
+import { readsOf, fileFor, SCAN_FILES } from '../brain/setup-install/instructions-scan.js';
 
 /** This computer's platform (the seam `platform` in tests). */
 const platformNow = () => dep('platform') || process.platform;
@@ -167,22 +168,86 @@ const FLOW_ACT = Object.freeze({
 export function countedNeedsOf(entry, { inUse = true, knowledgeOnly = false } = {}) {
   const rows = entry && Array.isArray(entry.needs) ? entry.needs : null;
   if (!rows) return null;
+  const copyFolders = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object' || !(typeof r.needId === 'string' && /^copy:/.test(r.needId)) || !r.folders) continue;
+    const repoShow = r.folders.repo && typeof r.folders.repo.show === 'string' ? r.folders.repo.show : '';
+    const copyShow = r.folders.copy && typeof r.folders.copy.show === 'string' ? r.folders.copy.show : '';
+    if (repoShow && !copyFolders.includes(repoShow)) copyFolders.push(repoShow);
+    if (copyShow && !copyFolders.includes(copyShow)) copyFolders.push(copyShow);
+  }
   const out = [];
   for (const r of rows) {
     if (!r || typeof r !== 'object') continue;
     const cls = needClass(r);
     if (!countsHere(cls, { inUse, knowledgeOnly })) continue;
-    out.push({ cls, tool: typeof r.tool === 'string' && SLUG_RE.test(r.tool) ? r.tool : null, reason: typeof r.reason === 'string' ? r.reason : null });
+    out.push({
+      cls,
+      tool: typeof r.tool === 'string' && SLUG_RE.test(r.tool) ? r.tool : null,
+      reason: typeof r.reason === 'string' ? r.reason : null,
+      ...(cls === 'copy' && copyFolders.length ? { folders: copyFolders } : {}),
+    });
+  }
+  return out;
+}
+
+/** Harnesses connected or used on this computer (from connectFacts items). */
+function activeHarnessesOf(items) {
+  return (Array.isArray(items) ? items : [])
+    .filter((i) => i && /^harness:/.test(String(i.id || '')) && i.failed !== true
+      && (i.state === 'ready' || i.state === 'waiting' || i.entry === 'not-found' || !!i.use))
+    .map((i) => String(i.id).slice(8));
+}
+
+/** v4.26.1: the same set for one project, for the plan (setup-connect.js harnessesHereNow), so it always covers this page's warning. */
+export async function harnessesActiveHere(domain, project) {
+  const now = Date.now();
+  const facts = await projectFacts({ now, entries: [] });
+  return activeHarnessesOf((await connectFacts(machineRowsFor(target().home, getProjectRepo(domain, project) || ''), now, savesOf(facts), new Set(), facts)).items);
+}
+
+/**
+ * Missing instruction files for a project folder on this computer, by the same
+ * reading that makes the plan (instructions-scan.js readsOf / fileFor).
+ * Returns [{ cls: 'instructions', tool, file, absent }].
+ */
+function missingInstructionsFor(repo, { domain, project, domainNeeded = false, harnessesHere = [] }) {
+  if (!repo || !harnessesHere.length) return [];
+  try { if (!statSync(repo).isDirectory()) return []; } catch { return []; }
+  const present = new Set();
+  const byName = {};
+  for (const name of SCAN_FILES) {
+    const full = path.join(repo, name);
+    let isFile = false;
+    try { isFile = statSync(full).isFile(); } catch { isFile = false; }
+    if (!isFile) continue;
+    present.add(name);
+    try {
+      const ins = inspectInstructionFile(full, { domain, project, template: TEMPLATE, domainNeeded, followImports: name === 'CLAUDE.md' });
+      byName[name] = { present: true, ok: !!(ins.hasBlock && !ins.wrongProject) };
+    } catch {
+      byName[name] = { present: true, ok: false };
+    }
+  }
+  const elsewhere = !(byName['CLAUDE.md'] && byName['CLAUDE.md'].ok) && !!claudeSectionElsewhere(repo, { domain, project, template: TEMPLATE, domainNeeded });
+  const out = [];
+  for (const h of harnessesHere) {
+    if (elsewhere && fileFor(h) === 'CLAUDE.md') continue;   // Claude Code gets it from its other file
+    const reads = readsOf(h, present);
+    if (reads.some((n) => byName[n] && byName[n].ok)) continue;
+    const file = fileFor(h);
+    out.push({ cls: 'instructions', tool: h, file, absent: !present.has(file) });
   }
   return out;
 }
 
 /** A project item with its counted needs (`needs`: null = not checked) and its folder fact. Pure. */
-export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamToken } = {}) {
+export function withNeeds(item, entry, { inUse, knowledgeOnly, folderSet, teamToken, instructionsMissing } = {}) {
   // v4.19.0: a Team project that Backup brought to a computer without the GitHub token: 'missing', or 'apart' (not on this computer).
   if (teamToken) item.teamToken = teamToken;
   if (entry && entry.checking === true) item.checking = true;   // v4.22.0: a press here waits for its check (needs-summary.js)
   item.needs = countedNeedsOf(entry, { inUse: inUse !== false, knowledgeOnly: knowledgeOnly === true });
+  if (Array.isArray(instructionsMissing) && instructionsMissing.length) item.instructionsMissing = instructionsMissing;
   // F19: a counted need of this class IS an old section that can stop an agent (one that still works is never listed).
   if (item.needs && item.needs.some((n) => n.cls === 'instructions-old')) { item.stops = true; item.stopsWords = W('An old Curator section can stop an agent from working here'); }
   item.folderSet = folderSet === true ? true : folderSet === false ? false : null;
@@ -303,7 +368,7 @@ export function agentsSection(projects, { now = Date.now(), hereName = '', snooz
         id, kind: 'project', state,
         title: W(p.project, p.project + ' · ' + p.domain), summary, mark, route: null,
         use: p.use || null, act, group: inUse ? 'in-use' : 'idle',
-      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet, teamToken: p.teamToken }),
+      }), e, { inUse, knowledgeOnly: p.knowledgeOnly === true, folderSet: p.folderSet, teamToken: p.teamToken, instructionsMissing: p.instructionsMissing }),
     };
   });
   const inUse = rows.filter((r) => r.item.group === 'in-use').sort((a, b) => (b.sortNeed - a.sortNeed) || (b.lastAt - a.lastAt));
@@ -381,7 +446,7 @@ async function openHarnessesHere(connected = null) {
   } catch { return new Set(); }
 }
 
-async function machineIdsHere() {
+export async function machineIdsHere() {
   let ids = [];
   try {
     const { localInstallsHere, machineFacts } = await import('../brain/installs.js');
@@ -539,10 +604,10 @@ export async function phoneFacts() {
 }
 
 /** The rows of GitHub access (src/brain/github-access.js), local. [] when they cannot be read: the overview never fails for it. */
-async function githubRowsNow(bk) {
+async function githubRowsNow(bk, listed = null) {
   const seamed = dep('githubAccess');
   if (seamed !== undefined) return Array.isArray(seamed) ? seamed : [];
-  try { return await accessRows({ backup: bk }); } catch { return []; }
+  try { return await accessRows({ backup: bk, listed }); } catch { return []; }
 }
 
 async function snoozeEntries(now) {
@@ -558,9 +623,19 @@ function needsReading(peek = false) {
   try { return peek ? sharedNeedsSummary().peek() : sharedNeedsSummary().read(); } catch { return { ok: true, computing: false, projects: [] }; }
 }
 
-async function listProjectsRows() {
+/**
+ * v4.26.1: every project's row, read ONCE for one overview. Four parts of it (Agents' brain, its Team seats, GitHub access,
+ * Orchestrate) each walked every project's folders again: with Setup open, every minute. Never kept past the request.
+ * Null in a seamed test or when it cannot be read: each part then reads for itself, as before.
+ */
+async function listedOnce() {
+  if (dep('projects') !== undefined) return null;
+  try { const r = await workingState.listAllProjects(); return r && r.ok !== false && Array.isArray(r.projects) ? r.projects : null; } catch { return null; }
+}
+
+async function listProjectsRows(listed = null) {
   try {
-    const lp = dep('projects') !== undefined ? dep('projects') : await workingState.listAllProjects();
+    const lp = dep('projects') !== undefined ? dep('projects') : listed ? { projects: listed } : await workingState.listAllProjects();
     return lp && lp.ok !== false && Array.isArray(lp.projects) ? lp.projects.filter((p) => p && str(p.domain) && str(p.project)) : [];
   } catch { return []; }
 }
@@ -608,13 +683,13 @@ async function readsHere(sessions) {
 }
 
 /** The projects with every fact Agents' brain needs (also used by /item). */
-async function projectFacts({ now, entries, machineRows = null }) {
-  const rows = await listProjectsRows();
+async function projectFacts({ now, entries, machineRows = null, listed = null }) {
+  const rows = await listProjectsRows(listed);
   if (!rows.length) return [];
   const sessions = await sessionsOfThisComputer();
   const ids = await machineIdsHere();
   const reads = await readsHere(sessions);
-  const seats = dep('teamSeats') || await teamSeats();
+  const seats = dep('teamSeats') || await teamSeats(listed);
   // v4.21.0 (W4 gate fix): the same session-to-row step as Setup and the project page — with only the Claude app
   // connected here, an unnamed claude-code session is the Claude app's (in-use.js codeTabOnly), never the terminal's.
   const connected = connectedClaudeRows(Array.isArray(machineRows) ? machineRows : machineRowsFor(target().home, ''));
@@ -851,6 +926,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   const computer = await computerFacts();
   const domains = (await listDomains().catch(() => [])).filter((d) => SLUG_RE.test(d));
   const bk = await backupFacts();
+  const listed = await listedOnce();
 
   // Get started
   const keys = getApiKeys();
@@ -888,12 +964,12 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
 
   // Your brain: every domain on this computer.
   let pages = 0;
-  let conversations = 0;
+  let conversations = 0;   // only whether there is one: the first domain that has any ends the reading of whole chats
   const domItems = [];
   for (const d of domains) {
     let n = null;
     try { const st = await getDomainStats(d); n = Number(st && st.pageCount) || 0; pages += n; } catch { n = null; }
-    try { const c = await listConversations(d); conversations += Array.isArray(c) ? c.length : 0; } catch { /* unknown */ }
+    if (!conversations) try { const c = await listConversations(d); conversations += Array.isArray(c) ? c.length : 0; } catch { /* unknown */ }
     domItems.push(mkItem({
       id: `domain:${d}`, kind: 'domain', state: n ? 'ready' : 'needs-you', title: d,
       summary: n === null ? W('Pages not counted') : n ? W(plural(n, 'page', 'pages'), plural(n, 'page', 'pages') + (bk.configured ? ' · backed up' : ' · not backed up')) : W('No pages yet · add a source'),
@@ -922,7 +998,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   try { conns = dep('sharedBrains') !== undefined ? (dep('sharedBrains') || []) : getSharedBrains(); } catch { conns = []; }
   conns = conns.filter((c) => c && SLUG_RE.test(String(c.id || '')));
   // v4.20.0 (F66): every GitHub token here, from the kept answers: this reading never asks GitHub.
-  const github = await githubRowsNow(bk);
+  const github = await githubRowsNow(bk, listed);
   const sbItems = conns.map((c) => {
     const refused = c.token_refused === true || c.tokenRefused === true || github.some((r) => r.id === 'sb:' + c.id && r.stopped);
     const last = c.last_pull_at || c.last_push_at || null;
@@ -947,7 +1023,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   // The projects first: their saves from this computer prove a harness's session (F17).
   const reading = needsReading(peek);
   const entries = Array.isArray(reading.projects) ? reading.projects : [];
-  const projects = await projectFacts({ now, entries, machineRows: rows });
+  const projects = await projectFacts({ now, entries, machineRows: rows, listed });
   const cf = await connectFacts(rows, now, savesOf(projects), new Set(projects.flatMap((p) => p.readBy || [])), projects);
   // M8 (owner, 2026-12-13): an agent that already talks to The Curator here
   // (a session in this computer's usage log) means agents are connected —
@@ -967,6 +1043,20 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   });
 
   // Agents' brain: projects on this computer (ONE rule with Home / sidebar / page).
+  const activeHarnesses = activeHarnessesOf(cf.items);
+  if (activeHarnesses.length) {
+    let ambig = null;
+    try { ambig = await workingState.ambiguousProjectNames(); } catch { ambig = null; }
+    for (const p of projects) {
+      if (p.knowledgeOnly || p.folderSet !== true) continue;
+      const repo = getProjectRepo(p.domain, p.project);
+      if (!repo) continue;
+      const away = (await notUsedIn(p.domain, p.project)).hidden;
+      const here = activeHarnesses.filter((h) => !away.has(h));
+      const miss = missingInstructionsFor(repo, { domain: p.domain, project: p.project, domainNeeded: !!ambig && ((ambig.get(p.project) || []).length > 1), harnessesHere: here });
+      if (miss.length) p.instructionsMissing = miss;
+    }
+  }
   const snoozed = await snoozeEntries(now);
   const sAgents = agentsSection(projects, { now, hereName: computer.name, snoozed, computing: reading.computing === true, first: reading.first === true });
 
@@ -1001,7 +1091,7 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
   });
   // v4.18.0 (CONTRACT-v4180 §6): one item per ELIGIBLE project (2 or more
   // agents), off or ready. Optional: never counted, never a Home row.
-  const orchRows = await orchestrationRows();
+  const orchRows = await orchestrationRows(listed);
   sTeam.teams = teamsOf(orchRows);
   if (sTeam.teams.length && sTeam.state === 'needs-you' && !sTeam.tokenRefused) sTeam.state = 'ready';
   const orchItems = await orchestrateItems(orchRows);
@@ -1034,8 +1124,8 @@ export async function buildOverview({ agentsOnly = false, peek = false } = {}) {
 }
 
 /** Every project that is orchestrated, shared, or could be: ONE reading for the two lists below. [] when it fails. */
-async function orchestrationRows() {
-  try { return await (await import('../brain/orchestration-view.js')).orchestrationOverview({ withBoards: false }); } catch { return []; }
+async function orchestrationRows(listed = null) {
+  try { return await (await import('../brain/orchestration-view.js')).orchestrationOverview({ withBoards: false, listed }); } catch { return []; }
 }
 /**
  * v4.22.0 (B2 F9): the Team projects of this computer and who else is in each: [{ domain, project, people }].
@@ -1213,17 +1303,32 @@ async function projectItem(p, now) {
       facts: { knowledgeOnly: false, inUse: f.inUse === true, ...(repo ? { display: setupDisplay(target().home, repo, target().platform) } : {}) },
     }));
   }
+  const { home } = target();
+  const cf = await connectFacts(machineRowsFor(home, repo || ''), now, savesOf(facts), new Set(), facts);
+  const away = (await notUsedIn(p.domain, p.project)).hidden;
   // instruction files (route = git with WHEN)
   if (repo) {
     let domainNeeded = false;
     try { domainNeeded = ((await workingState.ambiguousProjectNames()).get(p.project) || []).length > 1; } catch { domainNeeded = false; }
+    const activeHarnesses = activeHarnessesOf(cf.items).filter((h) => !away.has(h));
+    const missing = missingInstructionsFor(repo, { domain: p.domain, project: p.project, domainNeeded, harnessesHere: activeHarnesses });
     // F19: the same verdict as the sidebar's: the section can stop an agent AND the project's own check counts it.
     const counted = countedNeedsOf(f.entry, { inUse: f.inUse !== false, knowledgeOnly: f.knowledgeOnly });
     const gf = dep('gitFacts') ? await dep('gitFacts')(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) : await realGitFacts(repo, ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
     for (const name of ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) {
       const ff = gf && gf.ok && gf.files ? gf.files[name] : null;
       const present = ff ? ff.present : (() => { try { return statSync(path.join(repo, name)).isFile(); } catch { return false; } })();
-      if (!present) continue;
+      if (!present) {
+        if (missing.some((m) => m.file === name && m.absent)) {
+          out.push(mkRow({
+            id: `file:${name}`, state: 'needs-you',
+            words: W('Missing'),
+            route: null,
+            act: { words: W('Update…'), target: tgt('agents-brain', id, 'instructions', { domain: p.domain, project: p.project }) },
+          }));
+        }
+        continue;
+      }
       let block = 'none';
       let linkTo = null;
       let importedName = null;
@@ -1285,9 +1390,6 @@ async function projectItem(p, now) {
     }
   }
   // agent harnesses on this computer
-  const { home } = target();
-  const cf = await connectFacts(machineRowsFor(home, repo || ''), now, savesOf(facts), new Set(), facts);
-  const away = (await notUsedIn(p.domain, p.project)).hidden;
   for (const h of cf.items) {
     if (away.has(String(h.id).replace(/^harness:/, ''))) continue;
     out.push(mkRow({ id: h.id, state: h.state, words: W(h.title.simple + ' · ' + h.summary.simple, h.summary.pro), route: h.route, act: h.act }));

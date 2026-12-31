@@ -59,7 +59,7 @@ import { planTomlAppend, planTomlCut } from './toml-append.js';
 import { planVendor, planVendorRemove, readVendorEntry, vendorFor, commandLine } from './vendor-cli.js';
 import { planSkillCopy, planSkillRemove, SKILL_NAMES } from './skills-copy.js';
 import { planOpenCode, planOpenCodeRemove } from './opencode-write.js';
-import { planMarker, planLead, planSection, vetRepo } from './section-write.js';
+import { agentsHolds, planMarker, planLead, planSection, vetRepo } from './section-write.js';
 import { EXCLUDE_NAMES, planExclude } from './exclude-write.js';
 import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, REMOVE_NOTE, itemWords, osWord, reasonWords, removeWords, restartFor as restartWords } from './words.js';
 
@@ -187,7 +187,7 @@ export function planSetup(input) {
     } else {
       base.words = itemWords(base.part, base.action, {
         harness: label, file: shown || '', skills: base.skillName,
-        repoName: base.repoName, fileName: base.fileName, reason: base.reason, linkTo: base.linkTo,
+        repoName: base.repoName, fileName: base.fileName, reason: base.reason, linkTo: base.linkTo, leadTo: base.leadTo,
       });
       // v4.17.0 (contract §3.5.2): a replace over a copy that matches nothing
       // known never reads like a plain update — no silent downgrade.
@@ -263,7 +263,7 @@ export function planSetup(input) {
 
   // ── The project's marker and instruction files ──────────────────────
   if (parts.includes('instructions')) {
-    const instrHarnesses = harnesses.filter((h) => h !== 'claude-desktop');
+    const instrHarnesses = harnesses.slice();
     if (instrHarnesses.length) {
       if (!domain || !project) {
         push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: 'project_not_set', basis: null });
@@ -300,13 +300,14 @@ export function planSetup(input) {
           const files = new Map();
           // v4.17.0 (A10): the files the person chose after the scan replace
           // the per-harness primary file. Only CLAUDE.md / AGENTS.md — never GEMINI.md.
+          const instrFacts = (h) => (h === 'custom' ? { primary: 'AGENTS.md', names: ['AGENTS.md'], cap: null }
+            : (locations && typeof locations.instructionNamesFor === 'function' ? locations.instructionNamesFor(h === 'claude-desktop' ? 'claude-code' : h) : null));
           const chosen = Array.isArray(input.instructionFiles) ? [...new Set(input.instructionFiles)].filter((n) => INSTRUCTION_FILES.includes(n)) : null;
           if (chosen) {
             for (const name of chosen) {
               const f = { name, harnesses: [], cap: null };
               for (const h of instrHarnesses) {
-                const facts = h === 'custom' ? { names: ['AGENTS.md'], cap: null }
-                  : (locations && typeof locations.instructionNamesFor === 'function' ? locations.instructionNamesFor(h) : null);
+                const facts = instrFacts(h);
                 if (!facts || !Array.isArray(facts.names) || !facts.names.includes(name)) continue;
                 f.harnesses.push(h);
                 if (Number.isInteger(facts.cap) && (f.cap === null || facts.cap < f.cap)) f.cap = facts.cap;
@@ -316,8 +317,7 @@ export function planSetup(input) {
             }
           }
           for (const h of chosen ? [] : instrHarnesses) {
-            const facts = h === 'custom' ? { primary: 'AGENTS.md', cap: null }
-              : (locations && typeof locations.instructionNamesFor === 'function' ? locations.instructionNamesFor(h) : null);
+            const facts = instrFacts(h);
             if (!facts || !facts.primary) {
               push({ id: `instructions:${h}`, harness: h, part: 'instructions', method: 'manual', action: 'refuse', reason: locations ? 'no_instruction_file' : 'location_unverified', basis: null });
               continue;
@@ -327,6 +327,10 @@ export function planSetup(input) {
             if (Number.isInteger(facts.cap) && (f.cap === null || facts.cap < f.cap)) f.cap = facts.cap;
             files.set(facts.primary, f);
           }
+          const af = files.get('AGENTS.md');
+          const mayLead = files.has('CLAUDE.md') && agentsHolds({ repo: repo.repo, inRun: !!af, cap: af ? af.cap : null,
+            mayCreate: !onRemote.has('AGENTS.md') && typeof unconfirmed['AGENTS.md'] !== 'string',
+            domain, project, domainNeeded: input.domainNeeded === true, io, platform, repoReal: repo.real || repo.repo });
           for (const f of files.values()) {
             const file = RP.join(repo.repo, ...f.name.split('/'));
             const common = {
@@ -335,9 +339,23 @@ export function planSetup(input) {
             };
             if (markerWrong) { push({ ...common, action: 'refuse', reason: 'marker_wrong_project', basis: null }); continue; }
             // The file must sit directly in the chosen folder (no link on the way).
-            const lead = input.leadTo && input.leadTo !== f.name && INSTRUCTION_FILES.includes(input.leadTo) ? input.leadTo : null;
-            const s = lead ? planLead({ file, to: lead, domain, project, domainNeeded: input.domainNeeded === true, io, platform, repo: repo.real || repo.repo })
-              : planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, repo: repo.real || repo.repo });
+            const explicitLead = input.leadTo && input.leadTo !== f.name && INSTRUCTION_FILES.includes(input.leadTo) ? input.leadTo : null;
+            let leadTo = null;
+            let s;
+            if (explicitLead) {
+              s = planLead({ file, to: explicitLead, domain, project, domainNeeded: input.domainNeeded === true, io, platform, repo: repo.real || repo.repo });
+              if (s.action === 'add' || (s.action === 'none' && !s.reason)) leadTo = explicitLead;
+            } else if (f.name === 'CLAUDE.md' && mayLead) {
+              const own = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, repo: repo.real || repo.repo });
+              if (own.action === 'add') {
+                s = planLead({ file, to: 'AGENTS.md', domain, project, domainNeeded: input.domainNeeded === true, io, platform, repo: repo.real || repo.repo });
+                if ((s.action === 'add' && !s.own) || (s.action === 'none' && !s.reason)) leadTo = 'AGENTS.md';
+              } else {
+                s = own;
+              }
+            } else {
+              s = planSection({ file, domain, project, domainNeeded: input.domainNeeded === true, cap: f.cap, io, platform, repo: repo.real || repo.repo });
+            }
             // B2: a link to another instruction file gets the section through
             // that file, so that file is planned too (the link is never touched).
             if (s.reason === 'via_link' && !files.has(s.linkTo)) files.set(s.linkTo, { name: s.linkTo, harnesses: f.harnesses.slice(), cap: f.cap });
@@ -349,7 +367,7 @@ export function planSetup(input) {
             push({
               ...common, action: s.action, reason: s.reason, basis: s.basis === undefined ? null : s.basis, diff: s.diff,
               blockDiff: s.blockDiff, copyText: s.copyText, replaces: s.replaces,
-              ...(s.linkTo ? { linkTo: s.linkTo } : {}), ...(s.custom ? { custom: true } : {}),
+              ...(s.linkTo ? { linkTo: s.linkTo } : {}), ...(leadTo ? { leadTo } : {}), ...(s.custom ? { custom: true } : {}),
               // v4.17.1 (review M1): the person's words the update keeps, for the preview.
               ...(s.additions ? { additions: s.additions } : {}),
               _range: s._range, _insert: s._insert, _next: s._next,

@@ -106,12 +106,12 @@ names out of both files rather than from a hardcoded list.
 | `lib/update-engine.js` | Download, verify, stage, swap, relaunch. Every effect injected. |
 | `lib/update-client.js` | The shell as a CLIENT of the app's own update route — the menu's download/install path, the SSE reader, and the menu label. Never touches the engine hooks. |
 | `lib/tray-glance.js` | The widget's rows from one `glance()` reading: three answers, cut to 3 and 5. Pure. |
-| `lib/tray-reader.js` | When it reads: on a press (300 ms at most, then the last reading), and once on news. No timer. |
+| `lib/tray-reader.js` | When it reads: on a press (300 ms at most, then the last reading), and once on news; plus one one-shot timeout that puts the middle dot out after 10 min. |
 | `lib/tray-menu.js` / `lib/menu-marks.js` | Rows → a native menu template (Mac and Windows); the five small marks. Pure. |
 | `lib/tray-place.js` | A press → a vetted place in the app, through Home's own functions. |
-| `lib/tray-icon.js` | The template glyph as PNG bytes: a ring, with a dot when something needs you. Pure. |
+| `lib/tray-icon.js` | The template glyph as PNG bytes: four states — open ring (calm), middle dot (agent on this computer at work), top-right dot with a gap (something needs you), or both. Pure. |
 | `lib/background-mode.js` | Resolves `backgroundMode` and the 3x3 live transition between modes. Pure. |
-| `lib/state-watch.js` | Notices that the widget was switched on or off in Settings. The only file watch. |
+| `lib/state-watch.js` | One non-recursive watch on the settings folder: notices a Settings flip and changes to the MCP usage log (separate debounce state). |
 | `lib/shell-platform.js` | Every decision `main.js` makes differently on Windows, as pure functions of a platform string: AUMID, close-to-tray, dialog parenting, tray clicks, the About dialog, the after-update notice. darwin answers pinned unchanged. |
 | `lib/tray-icon-win.js` | The same glyph at 16/24/32 px in the taskbar's ink. |
 | `lib/tray-popover*.js` | The Windows tray POPOVER (v4.1.0), a LEFT click: `tray-popover-model.js` (rows → one page + the generation-checked action gate, pure), `tray-popover-position.js` (where it opens, pure), `tray-popover.js` (the controller, Electron injected), `tray-popover-ipc.js` + `tray-popover-preload.js` (the one narrow channel), `tray-popover-shell.js` (the left click = show the last reading, then read; the fallback, the curator.log line, the env-gated CI self-test). The page is `src/public/next/tray-popover.html`. |
@@ -360,11 +360,7 @@ Off by default. Three answers, the same as Home's, from one function call in the
 level; every line opens The Curator at its own place; nothing is set up in it. There is no desktop app
 for Linux, so no widget there: Home in the browser gives the same three answers.
 
-**It has no work of its own**: no poll, no file watch, no request. It reads when it is opened. The dot in
-the icon means "something needs you"; it follows the widget's readings and the app's signals
-(`src/brain/widget-signal.js`: Home was read, or the travel tick brought or sent something). News makes at
-most one reading in 30 seconds, and the last one always happens (one timer, once, only after news). A part that
-could not be read never hides an earlier need: its rows stay, with their time.
+**It has no work of its own**: no poll, no extra file watch, no request, and no timer of its own except one one-shot unref'd timeout that puts the middle dot out once the newest local agent call is older than 10 minutes (repainting from the last reading only). The icon has four states, with no animation: an open ring (quiet), a dot in the middle (an agent on this computer is at work), a small dot at the top right with a gap in the ring (something needs you), or both. It reads when it is opened, when Home was read, when the travel tick brought or sent something (`src/brain/widget-signal.js`), and when an agent on this computer writes to `.mcp-usage.jsonl` (heard through the watch that already watches the settings folder). News makes at most one reading in 30 seconds, and the last one always happens. A part that could not be read never hides an earlier need: its rows stay, with their time.
 
 **Opening.** An open native menu cannot change its rows (Electron's `Menu` has no adding or removing of
 items), so the menu is popped after the reading: 300 ms at most, then the last reading appears with its

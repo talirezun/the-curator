@@ -836,7 +836,8 @@ export function connectChecklist(o) {
   const rows = Array.isArray(x.harnessRows) ? x.harnessRows : [];
   const tools = ((x.setup && x.setup.tools) || []).filter(Boolean);
   const connected = rows.some((r) => r.connected);
-  const told = tools.some((t) => toolParts(t).block.state === 'ok');
+  // Never ticked while an agent here misses its file (Setup's one reading, the plan's own rule).
+  const told = x.instructionsMissing !== true && tools.some((t) => toolParts(t).block.state === 'ok');
   return [
     { key: 'create', title: 'Create the project', line: '', done: true, pre: true },
     { key: 'connect', title: 'Connect an agent harness',
@@ -1425,18 +1426,20 @@ export function agentByComputer(t, data, o = {}) {
  * fetch (local refs only, never a fetch); said only when known.
  */
 export function copyNotices(data, o = {}) {
-  const word = o.machineWord || 'computer';
   const project = isStr(data && data.project) ? data.project : 'this project';
+  if (data && data.repo && isStr(data.repo.path) && data.repo.exists === false) return [];
   const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
+  const repoFolder = repo ? { path: repo.path, show: isStr(repo.display) ? repo.display : repo.path } : null;
   return (Array.isArray(data && data.otherCopies) ? data.otherCopies : []).filter((c) => c && isStr(c.path)).slice(0, 3).map((c) => ({
     tone: 'attention',
-    title: 'Another copy of ' + project + ' is on this ' + word + '.',
+    title: 'The code folder of project ' + project + ' exists twice.',
     // WHY it is a copy, in the server's words (audit minor 2: a copy found by
     // its git origin has no .curator-project, so "names this project too"
     // was false); "behind" only when git said a number above 0.
     line: (isStr(c.display) ? c.display : c.path) + ' — ' + (isStr(c.whyText) ? c.whyText : 'Its .curator-project names this project too.')
       + (Number.isInteger(c.behind) && c.behind > 0 ? ' It is ' + plural(c.behind, 'commit') + ' behind its remote, as of its last fetch.' : '')
       + ' An agent opened there reads that copy’s instructions.' + (repo ? ' Open ' + (repo.display || repo.path) + ' instead, or set the other one as this project’s folder.' : ''),
+    folders: { repo: repoFolder, copy: { path: c.path, show: isStr(c.display) ? c.display : c.path } },
     actions: [{ label: 'Use the other one', attrs: { 'data-setup-act': 'use-repo', 'data-path': c.path } }],
   }));
 }
@@ -1677,6 +1680,7 @@ export function needHeadline(it, data, now = Date.now()) {
     computer: f && isStr(f.computer) ? f.computer : null,
     live,
     use: live ? 'in use on this computer now' : useWords(use, now) ? useWords(use, now) + ' on this computer' : '',
+    ...(it && it.folders ? { folders: it.folders } : {}),
   };
 }
 
@@ -1722,7 +1726,7 @@ function allNeedsItems(data, o = {}) {
       push({ id: 'fix:' + i, icon: n.kind === 'wrong-scope' ? 'handoff' : n.kind === 'sync-incoming' ? 'computer' : 'harness', reason: n.title, detail: n.line, fix, tool: n.tool || null, tools: n.tool ? [n.tool] : [] });
     });
     copyNotices(data, { machineWord: word }).forEach((n, i) => {
-      push({ id: 'copy:' + i, icon: 'project', reason: n.title, detail: n.line, fix: n.actions[0], tool: null, tools: [] });
+      push({ id: 'copy:' + i, icon: 'project', reason: n.title, detail: n.line, fix: n.actions[0], tool: null, tools: [], ...(n.folders ? { folders: n.folders } : {}) });
     });
     const folderless = [];
     const saves = [];

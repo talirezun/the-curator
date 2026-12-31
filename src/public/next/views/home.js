@@ -165,7 +165,8 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     // v4.24.0: a model in use that is gone or gets dearer. Ask's own pick lives in this browser.
     getJson('/api/models/needs' + askQuery()).then(holds('rows')).then((j) => j.rows.filter(Boolean)).catch(() => { missing.push('models'); return []; }),
     readPutAway(), readStarts().then((r) => { if (!r.ok) missing.push('tasks'); }),
-    setupReading(SETUP_WAIT_MS),
+    // v4.26.1: "exists twice" ends when somebody removes a folder, and nothing tells that: a Home that shows it reads Setup again.
+    setupReading(SETUP_WAIT_MS).then(() => { let twice = false; try { twice = (setupLeftNow().items || []).some((i) => i.group === 'copy'); } catch { twice = false; } return twice ? refreshSetup({ quiet: true }).catch(() => {}) : null; }),
     // v4.17.1 (item 5): the model-update banner sits ABOVE the view; drawn after Home it pushed
     // Home down ~115 px a moment after boot. Home's first paint waits for boot's check (≤ 1.5 s).
     retirementChecked(1500),

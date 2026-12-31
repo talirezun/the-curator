@@ -87,6 +87,7 @@ export function reviewFacts(t, tm = null, now = Date.now()) {
 /** The one line under a card's title: what it waits for, or what its review says. `tone`: amber (this person) · ok · need · ''. */
 export function cardLine(t, p) {
   const need = p.needIds.has(t.id);
+  if (t.calm && !p.past) return { text: t.calmLine || 'Waits for your merge', tone: '' };
   if (t.state === 'blocked') return need ? { text: 'Waits for your answer', tone: 'amber' } : { text: 'Waits for ' + (str(t.waitsFor) || 'an answer'), tone: 'need' };
   if (need && t.needsYou === 'merge') return t.pullWords ? { text: 'Closed on GitHub without a merge', tone: 'amber' } : { text: 'You merge this one', tone: 'amber' };
   if (need) return { text: 'Waits for your yes', tone: 'amber' };
@@ -194,7 +195,7 @@ export function panelModel(resp0, m, o = {}) {
     col: layout === 'rows' && (COLUMNS.some((c) => c.id === held.col) || HELD_STATES[held.col]) ? held.col : '', find: many ? str(held.find) : '' };
   const counts = { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0, done: 0 };
   for (const t of tasks) counts[t.state] = (counts[t.state] || 0) + 1;
-  return { resp, m, tm: solo ? null : tm, team: tm, now, cantWork: o.cantWork instanceof Set ? o.cantWork : new Set(), past, tasks, rows, solo, many, layout, held: hold, hit: findOf(hold.find), counts: past ? counts : m.counts, needIds: new Set(past ? [] : m.needs.map((n) => n.id)),
+  return { resp, m, tm: solo ? null : tm, team: tm, now, cantWork: o.cantWork instanceof Set ? o.cantWork : new Set(), past, tasks, rows, solo, many, layout, held: hold, hit: findOf(hold.find), counts: past ? counts : m.counts, needIds: new Set(past ? [] : m.needs.filter((n) => !n.calm).map((n) => n.id)),
     since: o.since || null, keptFrom: o.keptFrom || null };
 }
 
@@ -392,6 +393,7 @@ function buildersOf(p) {
 
 /** The one line a builder's box needs beside its state: a review, a merge, the result of a finished task. What else the agent said is in the task's panel. */
 function deskLine(t, p) {
+  if (t.calm && !p.past) return (t.calmLine || 'Waits for your merge') + '.';
   if (t.state === 'merged') return pullWords(t, p.now);
   if (t.state === 'done') return str(t.reportNote);
   if (t.state !== 'in-review') return '';

@@ -2404,6 +2404,10 @@ export async function listProjects(domain, opts = {}) {
   };
 }
 
+/** TEST-ONLY: how often every project of every domain was walked since the process started (`names`: the lighter walk for names). */
+export function __projectWalks() { return { ...projectWalks }; }
+const projectWalks = { full: 0, names: 0 };
+
 /**
  * Every project in EVERY domain, newest-written first.
  *
@@ -2412,6 +2416,7 @@ export async function listProjects(domain, opts = {}) {
  * being able to say "resume lumina" without knowing where lumina lives.
  */
 export async function listAllProjects(opts = {}) {
+  projectWalks[opts.namesOnly === true ? 'names' : 'full']++;
   let domains = [];
   try { domains = await listDomains(); } catch { domains = []; }
   const rows = [];
@@ -12521,10 +12526,13 @@ async function teamHandoffsOf(domain, project, raw, records) {
   return out;
 }
 
-/** Every project with a team record (S-API §2.2). `error` rows are records that exist and cannot be used. */
-export async function listTeamProjects() {
-  let rows = [];
-  try { const r = await listAllProjects(); rows = (r && r.projects) || []; } catch { rows = []; }
+/**
+ * Every project with a team record (S-API §2.2). `error` rows are records that exist and cannot be used.
+ * `listed`: listAllProjects()' rows of this very request, when the caller has them (the walk is the dear part).
+ */
+export async function listTeamProjects(listed = null) {
+  let rows = Array.isArray(listed) ? listed : [];
+  if (!Array.isArray(listed)) try { const r = await listAllProjects(); rows = (r && r.projects) || []; } catch { rows = []; }
   const out = [];
   for (const p of rows) {
     const meta = await readMetaExact(p.domain, p.project);

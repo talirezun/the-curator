@@ -303,6 +303,23 @@ try {
     ok(c0.state === 'needs-you', 'CONTROL: no session and nothing connected → Connect still needs a step', c0.state);
     seam();
   }
+  // ─────────────────────────────────────────────────────────────────────
+  section('§8 — v4.26.1: an open Setup reads every project once a minute, not four times');
+  {
+    const w0 = WS.__projectWalks();
+    const ov = (await overview()).body;
+    const w1 = WS.__projectWalks();
+    ok(w1.full - w0.full === 1, '★ one overview walks every project\'s folders ONCE; Agents\' brain, its Team seats, GitHub access and Orchestrate share the reading', [w0, w1]);
+    const names = (o) => { const s = sec(o, 'agents-brain'); return [...s.items, ...((s.fold && s.fold.items) || [])].filter((i) => i.kind === 'project').map((i) => i.id).sort().join(); };
+    must(await WS.createProject('atlas', 'atlas-later'), 'create atlas-later');
+    const ov2 = (await overview()).body;
+    ok(!names(ov).includes('atlas-later') && names(ov2).includes('project:atlas/atlas-later'), '★ nothing is kept from one overview to the next: a project made in between is in the next', names(ov2));
+    const chats = path.join(DOM, 'harbor', 'conversations');
+    const ask = (o) => sec(o, 'your-brain').items.some((i) => i.id === 'ask');
+    mkdirSync(chats, { recursive: true });
+    writeFileSync(path.join(chats, '11111111-1111-4111-8111-111111111111.json'), JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', title: 'A question', createdAt: iso(1000), messages: [] }));
+    ok(ask(ov2) && !ask((await overview()).body), 'one conversation, in a domain that is not the first: "Ask your brain" is no longer offered');
+  }
 } finally {
   server.close();
   R.__setSetupDeps(null);
