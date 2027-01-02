@@ -2317,6 +2317,8 @@ function mountView({ hidden = false, mounted = true, noIntervals = false } = {})
     'const askStarts = () => {}; const wireStartMenus = () => {}; let startWanted = null;\n' +
     'let prjWaitsDue, changedHandler = null; const CHANGED = \'curator:changed\'; let useHandler = null; const AGENT_USE = \'curator:agent-use\'; const askWaits = (t) => { (__proLog.waits ||= []).push(t); };\n' +
     // v4.24.0: leaving the view closes All projects (views/projects/all/).
+    // v4.27.0: the list's order is held from the mount to the teardown (shared/still-order.js); what needs the person is asked at once.
+    'let firstOrderBy = 0, prjNeedsSummary = null; const seedNeedsSummary = () => {}; const sideOrder = { begin: () => { __proLog.orderBegun = (__proLog.orderBegun || 0) + 1; }, end: () => { __proLog.orderEnded = (__proLog.orderEnded || 0) + 1; } };\n' +
     'let allPage = null; const closeAll = () => { __proLog.allClosed = (__proLog.allClosed || 0) + 1; };\n' +
     'const prjStopLive = () => { __proLog.liveStopped = (__proLog.liveStopped || 0) + 1; };\n' +
     'const prjUnmountWhatTheyRead = () => { __proLog.readUnmounted = (__proLog.readUnmounted || 0) + 1; };\n' +
@@ -2377,6 +2379,7 @@ try {
     probe.onEnter(8)();
     eq('teardown: the mounted What they read is destroyed (prjUnmountWhatTheyRead, v4.13.0)', probe.log.pro.readUnmounted, 1);
     eq('teardown: All projects is closed (closeAll, v4.24.0)', probe.log.pro.allClosed, 1);
+    eq('the list\'s order: held from the mount, let go at the teardown (still-order.js, v4.27.0)', [probe.log.pro.orderBegun, probe.log.pro.orderEnded].join(), '1,1');
     eq('teardown: the live look of the pictures stops (prjStopLive, v4.24.0)', probe.log.pro.liveStopped, 1);
   }
 
@@ -3006,7 +3009,7 @@ try {
   // The REAL list (memory.js, lifted) over the REAL sidebar kit and age scale.
   const g = new Function('renderSidebarRow', 'renderSidebarGroup', 'identitySlotClass', 'freshnessTier', 'fmtCount', 'linkButton', 'escapeHtml', 'formatAge',
     'const ACTIVE_TIERS = ' + (viewSrc.match(/const ACTIVE_TIERS = (\[[^\]]*\]);/) || [])[1] + ';\nconst IDLE_SHOWN = ' + (viewSrc.match(/const IDLE_SHOWN = (\d+);/) || [])[1] + ';\n'
-    + ['effectiveSave', 'isActiveAge', 'renderProjectGroups'].map((n) => extractFunction(viewSrc, n, 'memory.js').replace(/^export\s+/, '')).join('\n') + '\nreturn renderProjectGroups;')(
+    + ['effectiveSave', 'isActiveAge', 'projectPlaces', 'renderProjectGroups'].map((n) => extractFunction(viewSrc, n, 'memory.js').replace(/^export\s+/, '')).join('\n') + '\nreturn renderProjectGroups;')(
     SBK.renderSidebarRow, SBK.renderSidebarGroup, SBK.identitySlotClass, AGE16.freshnessTier, (n) => String(n), linkButton,
     (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), AGE16.formatAge);
   const H = 3600;

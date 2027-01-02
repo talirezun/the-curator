@@ -29,7 +29,7 @@ import {
 import { isPro, onProChange, proSaved } from '../shared/pro.js';
 import * as HM from './home/model.js';
 import { homePageHtml, askBarHtml, workHostHtml } from './home/page.js';
-import { needsNearHtml, syncNearUi, backUpInSight } from './home/needs-near.js';
+import { needsNearHtml, nearOf, syncNearUi, backUpInSight } from './home/needs-near.js';
 import { carryCards, lastProject, newestAdded } from './home/carry.js';
 import { ASK_KEYS, askButton, askDomain, keyedProviders } from './home/ask-box.js';
 import { goToTeamBrain } from './shared.js';
@@ -39,6 +39,8 @@ import { readSyncStatus, onSyncStatus, lastSyncStatus } from '../shared/sync-sta
 import { requestProject, requestStart, loadComputers } from './memory.js';
 import { keptReadingNeeds, whoResumes, harnessState } from './projects/model.js';
 import { renderAnswer } from '../shared/answer.js';
+import { writeClipboard, markCopied, repaintCopied } from '../shared/copy.js';
+import { backWords } from '../shared/pass-words.js';
 import { showToast } from '../shared/toast.js';
 import { homeBackupState, backupFoot } from './home/backup-state.js';
 import { waitForQuestion } from '../shared/empty-ask.js';
@@ -55,9 +57,10 @@ import { withDatedPrices } from '../shared/answer-price.js';
 import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
 import { putAwayItems, readPutAway, bringBack, PUT_AWAY } from '../shared/put-away.js';
 import { visibleTimeout } from '../shared/while-visible.js';
+import { createStillOrder } from '../shared/still-order.js';
 // v4.17.0 (A8): every Fix in Setup on Home is a door (views/projects/doors.js), opened by ONE listener.
 import { wireSetupDoors, openSetupAt } from './projects/door-wire.js';
-import { pullCheckPath } from './projects/tasks-wire.js';
+import { pullCheckPath, openTaskPr } from './projects/tasks-wire.js';
 import { createPullAsker } from './home/pull-asker.js';
 
 /** Home's three levels, and what is put off: one answer with Setup's head, the rail and the widget (brain/glance.js). */
@@ -106,6 +109,8 @@ let homeCache = null;
 let myToken = 0;
 let painted = false;
 let needsPolls = 0;
+let owedLook = false;       // something happened before Home's first reading ended: one look right after it
+let enteredAt;              // when Home was opened: what came since is news to its pictures (live-marks.js)
 
 /** How many projects Home reads a kept reading for (the newest saves). */
 export const HOME_PROJECT_CAP = 60;
@@ -139,7 +144,7 @@ const askQuery = () => { const m = readAskModel(); return m ? '?ask=' + encodeUR
 /** Read everything Home shows, in parallel. Never throws: a part that could
  *  not be read is named in `missing`, and what the last reading knew of it stands (HM.keepKnown). */
 export async function readHome({ changed = false, carry = !showsWork() } = {}) {
-  const missing = [];
+  const missing = []; const no = HM.readNo(); let rowsMark = '';
   const statsRead = getJson('/api/domains/stats').then(holds('domains')).catch(() => { missing.push('you'); return null; });
   const memoryRead = getJson('/api/memory').then(holds('projects')).catch(() => { missing.push('agents'); return null; });
   // Default's own part; without `carry` the last answer stands (kept beside the reading).
@@ -161,7 +166,7 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     // M5: the server's background setup check per project (optional: a server without it → null).
     getJson('/api/memory/projects/needs-summary').then(holds('projects')).catch(() => null),
     // v4.18.0 (contract §6, A1): the ONE needs route — orchestrated projects' ◆ task rows.
-    getJson('/api/needs').then(holds('rows')).then((j) => j.rows.filter(Boolean)).catch(() => { missing.push('tasks'); return []; }),
+    getJson('/api/needs').then(holds('rows')).then((j) => { rowsMark = j.mark || ''; return j.rows.filter(Boolean); }).catch(() => { missing.push('tasks'); return []; }),
     // v4.24.0: a model in use that is gone or gets dearer. Ask's own pick lives in this browser.
     getJson('/api/models/needs' + askQuery()).then(holds('rows')).then((j) => j.rows.filter(Boolean)).catch(() => { missing.push('models'); return []; }),
     readPutAway(), readStarts().then((r) => { if (!r.ok) missing.push('tasks'); }),
@@ -204,7 +209,8 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     return { ...HM.mergeNeedsSummary({ domain: p.domain, project: p.project, writtenAt: p.writtenAt || null, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt, inUse, savedAnywhere },
       summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project))), unread };
   }));
-  return HM.keepKnown({
+  // What a look read later than this reading began stands: this one is older, however late it ends.
+  return HM.keepKnown(HM.keepNewer({
     // v4.18.0 (contract §6, A1): GET /api/needs `rows` of kind "tasks" (one per orchestrated project).
     // v4.19.0: and the rows a Team project adds, as the server words them (the model draws each kind).
     taskNeeds,
@@ -219,8 +225,8 @@ export async function readHome({ changed = false, carry = !showsWork() } = {}) {
     needsComputing: !!(needsSummary && needsSummary.computing === true),
     projectCount: memory ? list.length : (homeCache && homeCache.projectCount) || 0,   // all of them, not only the ones read above
     own: defaultRead ? await defaultRead : (homeCache && homeCache.own) || null,
-    team, projects: memory ? projects : null, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
-  }, homeCache);
+    team, projects: memory ? projects : null, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing, rowsMark,
+  }, homeCache, no), homeCache);
 }
 
 /** How many pages the conversation's last answer quotes: Ask's own numbering. null = not known. */
@@ -363,21 +369,28 @@ function addSource() {
 export const PRESENCE_EVERY_MS = 60000;
 let presenceTimer = null;
 async function rereadPresence(token) {
+  if (!homeCache) owedLook = true;
   if (!homeCache || !isCurrentMount(token) || document.visibilityState !== 'visible') return;
   // v4.26.0: start lists too, so a list sent while Home stands open shows without leaving Home.
+  const no = HM.readNo();
   const [p, sr] = await Promise.all([getJson('/api/presence').catch(() => null), readStarts()]);
   // v4.24.0: a save (made here or come in) may hold an agent's question: then what waits for the person is read again too, or
   // Home stayed silent while All projects and the project said "waits for your answer". Nothing saved: not asked.
   const saved = !!(p && p.ok === true && homeCache && HM.savesMark(p) !== HM.savesMark(homeCache.presence));
   // v4.26.0: and Backup's state, or its card said "All backed up" for up to a minute beside a handoff that waits (the rail hears it too).
   if (saved && showsWork()) readSyncStatus({ origin: 'saved' }).catch(() => {});
-  const rows = saved
-    ? await getJson('/api/needs').then((j) => (Array.isArray(j.rows) ? j.rows.filter(Boolean) : null)).catch(() => null) : null;
+  // v4.27.0: an agent's small report (a cloud task asks, or is answered) is no save, and makes or ends a row all the same. Only the rows are asked for.
+  const reported = !!(p && p.ok === true && homeCache && HM.reportsMark(p) !== HM.reportsMark(homeCache.presence));
+  let rowsNo = 0;
+  const j = saved || reported || HM.rowsBehind(p, homeCache)
+    ? await ((rowsNo = HM.readNo()), getJson('/api/needs')).then((x) => (Array.isArray(x.rows) ? x : null)).catch(() => null) : null;
   if (!homeCache || !isCurrentMount(token)) return;
-  const missing = homeCache.missing.filter((part) => part !== 'presence' && !(rows && part === 'tasks')).concat(HM.presenceRead(p) ? [] : ['presence']);
-  homeCache = HM.keepKnown({ ...homeCache, presence: p && p.ok === true ? p : null, ...(rows ? { taskNeeds: rows } : {}), ...(sr && sr.ok ? { starts: keptStarts() } : {}), missing }, homeCache);
+  // A reading that began later than this one and ended first stands.
+  const rows = j && !(homeCache.rowsNo > rowsNo) ? j.rows.filter(Boolean) : null; const older = homeCache.presenceNo > no;
+  const missing = homeCache.missing.filter((part) => (part !== 'presence' || older) && !(rows && part === 'tasks')).concat(older || HM.presenceRead(p) ? [] : ['presence']);
+  homeCache = HM.keepKnown({ ...homeCache, ...(older ? {} : { presence: p && p.ok === true ? p : null, presenceNo: no }), ...(rows ? { taskNeeds: rows, rowsNo, rowsMark: j.mark || '' } : {}), ...(sr && sr.ok ? { starts: keptStarts() } : {}), missing }, homeCache);
   paintBadge(homeCache);
-  paint(token);
+  paint(token, 'idle');
 }
 function startPresenceTick(token) {
   stopPresenceTick();
@@ -385,20 +398,26 @@ function startPresenceTick(token) {
   presenceTimer = setInterval(() => { rereadPresence(token).catch(() => {}); }, PRESENCE_EVERY_MS);
 }
 function stopPresenceTick() { if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; } }
-// Pro only: ask GitHub once per opening and once per coming back to the window for projects with a merge PR.
+// Pro only: ask GitHub once per opening and once per coming back to the window for projects with a merge PR or cloud work.
 const pulls = createPullAsker({
   ask: (domain, project) => fetch(pullCheckPath(domain, project), { method: 'POST', headers: { Accept: 'application/json' } }).then((r) => r.json()),
-  readRows: () => getJson('/api/needs').then((j) => (Array.isArray(j.rows) ? j.rows.filter(Boolean) : null)).catch(() => null),
+  readRows: () => { const rowsNo = HM.readNo(); return getJson('/api/needs').then((j) => { if (!Array.isArray(j.rows)) return null; pullsRead = { rowsNo, rowsMark: j.mark || '' }; return j.rows.filter(Boolean); }).catch(() => null); },
   rowsNow: () => (homeCache && Array.isArray(homeCache.taskNeeds) ? homeCache.taskNeeds : null),
   canAsk: () => Boolean(showsWork() && myToken && isCurrentMount(myToken) && homeCache && (typeof document === 'undefined' || document.visibilityState !== 'hidden')),
-  onRows: (rows) => {
+  onRows: async (rows) => {
+    // The box "In the cloud" is read again with the rows, and both are drawn at once: they say the same thing.
+    const read = pullsRead; const presenceNo = HM.readNo();
+    const p = await getJson('/api/presence').catch(() => null);
     if (!homeCache || !myToken || !isCurrentMount(myToken)) return;
+    const mine = !(homeCache.rowsNo > read.rowsNo);
     const missing = homeCache.missing.filter((part) => part !== 'tasks');
-    homeCache = HM.keepKnown({ ...homeCache, taskNeeds: rows, missing }, homeCache);
+    homeCache = HM.keepKnown({ ...homeCache, ...(mine ? { taskNeeds: rows, ...read } : {}), ...(p && p.ok === true && !(homeCache.presenceNo > presenceNo) ? { presence: p, presenceNo } : {}), missing }, homeCache);
     paintBadge(homeCache);
-    paint(myToken);
+    paint(myToken, pullsPressed ? undefined : 'idle');
   },
 });
+let pullsRead = { rowsNo: 0, rowsMark: '' };   // which reading the rows after GitHub's answer are
+let pullsPressed = false;   // Check again was pressed: what GitHub answers now is the answer to that press
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   document.addEventListener('visibilitychange', () => {
@@ -442,11 +461,23 @@ function setupsAgents() { const ov = setupOverview(); return ov ? harnessItems(o
 const nearUi = { more: false, key: '', inPut: false };
 function resetNearUi() { nearUi.more = false; nearUi.key = ''; nearUi.inPut = false; }
 
-function paint(token) {
+/** The order of Needs you: an answer that only landed (GitHub's, a server's, the clock's) moves no row while somebody is about to press one. */
+const needsOrder = createStillOrder({ area: '.hn-card' });
+/** `why` 'idle': nobody pressed for this drawing. The number in the rail is said at once (paintBadge), the rows follow. */
+function paint(token, why) {
   if (!isCurrentMount(token)) return;
   const work = showsWork();
-  if (!work) leaveWork();
   const m = !homeCache ? { loading: true } : work ? needsOf(homeCache) : modelOf(homeCache);
+  if (m.levels) {
+    const { near, rest } = nearOf(m.levels, !work);   // as they are drawn, top to bottom
+    const rows = near.concat(rest).map((x) => x.key).join('\n');
+    const stand = needsOrder.held();
+    const starts = (a, b) => !b || (a + '\n').startsWith(b + '\n');
+    // Nothing stood there, or a row came under the last one, or only the last ones are over: none moves, so none waits.
+    if (why === 'idle' && painted && stand && !starts(rows, stand) && !starts(stand, rows)) { if (needsOrder.take(rows, rows, () => paint(token, 'idle')) !== rows) return; }
+    else { needsOrder.begin(); needsOrder.take(rows, rows); }
+  }
+  if (!work) leaveWork();
   if (!work && m && m.levels) syncNearUi(nearUi, m.levels, true);
   const html = work ? workHostHtml() : homePageHtml(m, nearUi);
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
@@ -458,7 +489,7 @@ function paint(token) {
       workPage.renderWork(document.getElementById('hm-work'), {
         needsHtml: needsNearHtml(m, nearUi, { presence: m.presence, askerOf: HM.askerOf, fmtDay: HM.fmtBackDay }),
         backUpNear: backUpInSight(m && m.levels, nearUi),
-        go: goFromWork, home: homeCache, map: mapDomain(), harnessItems: setupsAgents(), look: () => rereadPresence(token),
+        go: goFromWork, home: homeCache, map: mapDomain(), harnessItems: setupsAgents(), look: () => rereadPresence(token), begun: enteredAt,
         putAway: m && Array.isArray(m.put) ? m.put.map((x) => (x.putItem || HM.snoozeItemOf(x)).key) : [],
       });
     }
@@ -509,16 +540,16 @@ onSyncRunChange(() => {
   if (homeCache && painted && isCurrentMount(myToken) && !showsWork()) paint(myToken);
 });
 const inCloud = (data) => !!(data && data.presence && data.presence.cloud && data.presence.cloud.setUp === true);
-async function askCloud(token, retried = false) {
+async function askCloud(token, retried = false, pressed = false) {
   if (!inCloud(homeCache) || !isCurrentMount(token)) return;
   const id = ++askSeq, b = syncDone;
   const j = await getJson('/api/needs?ask=1').catch(() => null);
   if (id !== askSeq || !isCurrentMount(token) || !inCloud(homeCache)) return;
-  if (b !== syncDone) return retried ? undefined : askCloud(token, true);
+  if (b !== syncDone) return retried ? undefined : askCloud(token, true, pressed);
   if (!j || j.ok !== true || (j.same === true && !asked.unknown)) return;   // Home has that number already
   asked = { at: j.same === true ? -1 : Date.now(), row: j.row || null, unknown: j.waiting === 'unknown' };
   homeCache = withAsked(homeCache, 0);
-  paintBadge(homeCache); paint(token);
+  paintBadge(homeCache); paint(token, pressed ? undefined : 'idle');
 }
 const withAsked = (data, began) => HM.keepKnown({ ...data, ...(asked.at >= began ? { taskNeeds: [asked.row, ...data.taskNeeds.filter((r) => r.key !== 'cloud:waits')].filter(Boolean) } : {}),
   missing: data.missing.filter((part) => part !== 'cloud').concat(asked.unknown && inCloud(data) ? ['cloud'] : []) }, data);
@@ -529,8 +560,9 @@ function refresh(token, o) {
     const data = withNewestSync(data0);
     homeCache = data;
     paintBadge(data);
-    paint(token);
+    paint(token, o && o.why);
     forgetOver(data);
+    if (owedLook) { owedLook = false; rereadPresence(token).catch(() => {}); }
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
     stopBg();
@@ -547,7 +579,7 @@ function refresh(token, o) {
 }
 
 /** Home read again only because a background check ran: "Carry on" and the price stand as read. */
-const again = (token) => refresh(token, { carry: false });
+const again = (token) => refresh(token, { carry: false, why: 'idle' });
 
 /** How long a first boot waits for Home's reading before it draws the placeholder. */
 export const HOME_WAIT_MS = 600;
@@ -570,6 +602,7 @@ async function waitNeeds(token) {
 function bind() {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
+  repaintCopied(root);   // a press that copied keeps its “Copied ✓” when the page is drawn again
   if (!showsWork()) syncAskBar(false);
   if (root.__hmPresses) return;
   root.__hmPresses = true;
@@ -599,6 +632,37 @@ function onAct(token, el) {
     case 'tasks': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true, tab: 'now', task: el.getAttribute('data-hm-task') || '',
       // v4.19.0: what a Team project's row names: the offered role of planning, or the change that is held back.
       plan: el.hasAttribute('data-hm-plan'), held: el.getAttribute('data-hm-held') || '' }); navigate('memory'); return;
+    case 'asks': {
+      const domain = el.getAttribute('data-hm-domain') || '';
+      const project = el.getAttribute('data-hm-project') || '';
+      const task = el.getAttribute('data-hm-task') || '';
+      const href = el.getAttribute('data-hm-href') || '';
+      openTaskPr(href, domain && project && task ? { domain, project, task, asks: true } : null, () => {
+        const rowsNo = HM.readNo();
+        getJson('/api/needs').then((j) => {
+          if (!Array.isArray(j.rows) || !homeCache || !myToken || !isCurrentMount(myToken) || homeCache.rowsNo > rowsNo) return;
+          const missing = homeCache.missing.filter((part) => part !== 'tasks');
+          homeCache = HM.keepKnown({ ...homeCache, taskNeeds: j.rows.filter(Boolean), rowsNo, rowsMark: j.mark || '', missing }, homeCache);
+          paintBadge(homeCache);
+          paint(myToken);
+        }).catch(() => {});
+      });
+      return;
+    }
+    case 'pass-back': {
+      const text = backWords({
+        project: el.getAttribute('data-hm-project') || '',
+        repository: el.getAttribute('data-hm-repo') || '',
+        hasPlan: el.hasAttribute('data-hm-has-plan'),
+      });
+      writeClipboard(text).then((ok) => {
+        markCopied(el, ok);
+        if (!ok) {
+          showToast({ key: 'hm-pass-back', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
+        }
+      });
+      return;
+    }
     case 'look': import('./home/look.js').then((m) => m.openLook(token, el.id)).catch((err) => console.error('[next] Look could not be opened', err)); return;
     case 'last': goFromWork('last', { domain: el.getAttribute('data-hm-domain'), project: el.getAttribute('data-hm-project'), stream: el.getAttribute('data-hm-stream') || '', machine: el.getAttribute('data-hm-machine') || '', at: el.getAttribute('data-hm-at') || '' }); return;
     // An idea's row stays after Open: only Copy or Delete on its project's page ends it.
@@ -642,7 +706,7 @@ function onAct(token, el) {
     // Carry on: the conversation itself, and the domain's Add tab with what was added.
     case 'conversation': requestChatScope(el.getAttribute('data-hm-target') || '', { conversation: el.getAttribute('data-hm-id') || '' }); navigate('chat'); return;
     case 'added': requestDomain(el.getAttribute('data-hm-target') || ''); requestDomainFold(ADD_SOURCES_FOLD); navigate('domains'); return;
-    case 'retry': if (!setupLeftNow().known) refreshSetup().catch(() => {}); pulls.again(); refresh(token).then(() => { askCloud(token); pulls.look().catch(() => {}); }).catch((err) => reportAsyncMountFailure(token, err)); return;
+    case 'retry': if (!setupLeftNow().known) refreshSetup({ pressed: true }).catch(() => {}); pulls.again(); refresh(token).then(() => { askCloud(token, false, true); pullsPressed = true; pulls.look().catch(() => {}).then(() => { pullsPressed = false; }); }).catch((err) => reportAsyncMountFailure(token, err)); return;
     default: return;
   }
 }
@@ -653,7 +717,7 @@ registerView('home', {
   noSidebar: true,
   onEnter(token) {
     myToken = token;
-    painted = false; needsPolls = 0; pulls.again();
+    painted = false; needsPolls = 0; enteredAt = Date.now(); pulls.again();
     resetNearUi();
     setSidebar('', token);
     // v4.17.1 final gates (e2e-home CLS 0.101): the placeholder cannot know the
@@ -665,9 +729,9 @@ registerView('home', {
     // v4.17.1 (item 5): nor before boot's model-update banner is decided (it sits above the view).
     if (!homeCache && empty) setTimeout(() => { retirementChecked(1500).then(() => { if (!painted && isCurrentMount(token)) paint(token); }); }, HOME_WAIT_MS);
     else paint(token);
-    refresh(token).then(() => { askCloud(token); pulls.look().catch(() => {}); }).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
+    refresh(token, { why: 'idle' }).then(() => { askCloud(token); pulls.look().catch(() => {}); }).catch((err) => { painted = true; reportAsyncMountFailure(token, err); });
     startPresenceTick(token);
-    return () => { painted = false; leaveWork(); closeAllListboxes(); stopPresenceTick(); stopBg(); };
+    return () => { painted = false; needsOrder.end(); leaveWork(); closeAllListboxes(); stopPresenceTick(); stopBg(); };
   },
 });
 
@@ -691,7 +755,8 @@ function onHomeSyncStatus(r) {
 onSyncStatus(onHomeSyncStatus);
 
 // v4.17.0: a Setup section that becomes (not) ready is a Home row — and the rail's Home count — at once.
-onSetupOverview(() => { if (homeCache) paintBadge(homeCache); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
+// A reading the person's press asked for is part of that press: it is drawn at once, never held like an answer that only landed.
+onSetupOverview((ov, figure, left, pressed) => { if (homeCache) paintBadge(homeCache); if (homeCache && painted && isCurrentMount(myToken)) paint(myToken, pressed ? undefined : 'idle'); });
 
 if (typeof onProChange === 'function') {
   // The other page, at once from what is kept; then what only it shows is read.

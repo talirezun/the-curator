@@ -48,6 +48,7 @@ export function teamTasks(o = {}) {
     spec: { present: true, version: 14, saved: ago(2), by: anaAgent('Claude Code', 'MacBook Pro'), route: { route: 'curator', via: ben ? 'team' : 'local', from: ben ? 'Ana Kos' : null, at: ago(2) }, title: 'Search', goal, decisions: '', warnings: [], sha256: 'f'.repeat(64), from: plan },
     tasks, ...(ben ? {} : { planSaved: { at: ago(2), harness: 'claude-code', scope: 'claude-code', computer: 'MacBook Pro', changed: ['T-009'] } }),   // v4.26.0: only for a plan made on one's own side
     counts, needsYou: tasks.filter((t) => t.needsYou).map((t) => t.id), github: { ask: true },
+    passReport: { repository: null, by: null, items: [] },   // v4.27.0: what agents reported sending to the cloud; none here
     team: {
       state: 'active', owner: 'Ana Kos', you: ben ? 'Ben Ito' : 'Ana Kos', login: ben ? 'ben-demo' : 'ana-demo', youAreOwner: !ben, brain: { id: 'b1', label: 'Platform team' }, unconfirmed: [],
       people: [person(ANA, 'ana-demo', ben ? 2 : 1, true, [['claude-code', 'Claude Code', 'MacBook Pro'], ['opencode', 'OpenCode', 'Mac mini']]), person(BEN, 'ben-demo', 14, false, [['codex', 'Codex', 'ThinkPad'], ['claude-code', 'Claude Code', 'ThinkPad']]),

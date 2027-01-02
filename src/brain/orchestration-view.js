@@ -31,6 +31,7 @@ import { isPersonId, isComputerId, parseTeamBranch, teamRepoKey, matchTeamPath, 
 import { getGithubConnectionForRepo, getSharedBrains } from './sharedbrain-config.js';
 import { readTeamApart } from './team-choices.js';
 import { withPulls, readPulls, pullNumberOf, isRepoName } from './pull-seen.js';
+import { passReport } from './pass-reports.js';
 
 // ── v4.19.0: THE ONE DOOR TO THE TEAM TRANSPORT ──────────────────────────
 //
@@ -154,7 +155,7 @@ export async function canOrchestrateProject(domain, project) {
  * a row's `names` are all its `<save name>/<machine>` and `excluded` (on only) is the stored list, so a plan, a task
  * or a tick under an old name is found again and kept.
  */
-export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
+export async function tasksPayload(domain, project, { now = Date.now(), readWorkers } = {}) {
   const tb = withPulls(await ws.readTaskBoard(domain, project), domain, project);
   const { orch } = tb;
   const names = await namesFor(tb.agents);
@@ -190,14 +191,18 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     const by = new Set((tb.board ? tb.board.tasks : []).map((t) => t.by)); const reviews = new Set((tb.board ? tb.board.tasks : []).map((t) => t.review));
     for (const a of used) { const has = (s) => namesOf(a).some((n) => s.has(n)); if (a.role === 'worker' && !has(by) && !has(listed[1]) && (has(listed[0]) || has(reviews))) a.checks = true; }
   }
+  const passAgents = tb.agents.map((a) => ({ ...a, harness: nm(a.agent)?.harness ?? null }));
+  const passTasks = tb.board ? tb.board.tasks : [];
   const notUsed = put.length ? { notUsed: put.flatMap(namesOf) } : {};
   if (!orch.on) {
     const agents = used;
+    const { repo } = await projectGitHub(domain, project);
     return {
       ok: true, on: false, eligible: canOrchestrate(agents), agents, ...notUsed,
       // The record's version (0 when never set): Setup sends it back as `expect`.
       version: orch.version || 0,
       ...(orch.error ? { error: orch.error, notice: orch.notice } : {}),
+      passReport: await passReport(domain, project, { agents: passAgents, tasks: passTasks, repository: repo, now, readWorkers }),
     };
   }
   const o = nm(orch.orchestrator) || {};
@@ -283,6 +288,7 @@ export async function tasksPayload(domain, project, { now = Date.now() } = {}) {
     // Only while there is a pull request the page may ask GitHub about (POST …/tasks/github). Without it the page asks nothing.
     ...(tb.board && tb.board.tasks.some((t) => t.state === 'in-review' && pullNumberOf(t.pr, repo) !== null) ? { github: { ask: true } } : {}),
     ...(tb.team ? { team: teamFacts(tb.team, { state: 'active', status: await teamStatusOf(tb.team.repo), apart: isApart(domain, project), names }) } : {}),
+    passReport: await passReport(domain, project, { agents: passAgents, tasks: passTasks, repository: specPresent ? repo : (await projectGitHub(domain, project)).repo, now, readWorkers }),
   };
 }
 

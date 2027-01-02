@@ -392,8 +392,10 @@ section('§9 the readings');
   // Off: nothing is added.
   const off = await W.computer({ id: 400, login: 'dan-demo', name: 'Dan' }, 'danpc', 'd4d4d4d4');
   await W.project(off, 'solo', 'alone', ['codex']);
+  // GET /api/needs without a Team project: no row, and no key but `ok`, `rows` and the state mark (a string) that v4.27.0 sends to every Home.
+  const sameNeeds = (text) => { let j; try { j = JSON.parse(text); } catch { return false; } return j.ok === true && Array.isArray(j.rows) && !j.rows.length && Object.keys(j).every((k) => k === 'ok' || k === 'rows' || (k === 'mark' && typeof j.mark === 'string')); };
   const t = (await get(off, '/api/memory/solo/alone/tasks')).body; const pr = (await get(off, '/api/presence')).body; const need = await get(off, '/api/needs');
-  ok(Object.keys(t).sort().join() === 'agents,eligible,ok,on,version' && !('people' in pr) && need.text === '{"ok":true,"rows":[]}' && !existsSync(path.join(off.ud, '.team')), 'without a Team project: the same answers, and no team folder', Object.keys(t));
+  ok(Object.keys(t).sort().join() === 'agents,eligible,ok,on,passReport,version' && !('people' in pr) && sameNeeds(need.text) && !existsSync(path.join(off.ud, '.team')), 'without a Team project: the same answers, and no team folder', Object.keys(t));
   const idle = gh.log.length; for (const u of ['/api/needs', '/api/presence', '/api/memory/solo/alone/tasks', '/api/team/solo/alone']) await get(off, u);
   ok(gh.log.length === idle, 'and GitHub is not asked');
 }

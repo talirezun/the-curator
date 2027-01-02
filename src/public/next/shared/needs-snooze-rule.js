@@ -46,6 +46,7 @@ export const NEED_SPACES = Object.freeze({
   asks: true,          // an agent's question: it stands still until the answer
   way: true,           // a project's words do not reach the other computers
   clash: true,         // two agents write over the same handoff
+  pass: true,          // a task that was to go to the cloud stands still, or main was changed: one day
   left: false,         // Setup's items on Home (its GitHub ones: below)
   cloud: false, tasks: false, team: false, setup: false, need: false, prj: false,
   offer: false, 'held-back': false, 'not-sent': false, 'team-stopped': false,
@@ -185,7 +186,7 @@ export function isOkd(item, entry) {
 }
 
 // ── matters that stand on more than one page: one key and one wording for all of them ──
-/** An agent's question about one task (Home, its project). The words are the question, without the marks around it. */
+/** An agent's question about one task, here or in the cloud (Home, its project). The words are the question, without the marks around it. */
 export const askItem = (domain, project, task, question) => ({ key: 'asks:' + keyId(domain + '/' + project + ':' + task),
   word: String(question || '').replace(/\s+/g, ' ').trim().replace(/^[“"]|[”"]$/g, '') });
 /** Whether a merge task was checked by a named reviewer other than its builder: 'none'|'passed'|'asks'|'changed'. Pure. */
@@ -212,6 +213,10 @@ export function mergeItem(domain, project, t) {
 }
 /** "The code folder exists twice" (Home, its project): one key for the matter, however many copies. Pure. */
 export const copyItem = (domain, project) => ({ key: 'need:' + keyId(domain + '/' + project + ':copy'), word: 'exists twice' });
+/** Work in the cloud (Home): three days, comes back when the number of tasks changes. */
+export const passItem = (domain, project, words) => ({ key: 'tasks:' + keyId(domain + '/' + project + ':in-cloud'), word: String(words || '') });
+/** A task that was to go to the cloud stands still, or main was changed: one day. */
+export const notSentItem = (domain, project, task, kind) => ({ key: 'pass:' + keyId(domain + '/' + project + ':' + task + ':' + kind), word: kind });
 /** The exchange with a team stopped (Home, its project). A token GitHub refused is serious; each reason is its own matter. */
 export const teamStoppedItem = (domain, project, reason, words) => ({ key: (/token-refused$/.test(reason || '') ? 'refused:' : 'team-stopped:') + keyId(domain + '/' + project), word: String(reason || words || '') });
 /** An agent that can't work (Home, its project). `detail`: the row's own words. */

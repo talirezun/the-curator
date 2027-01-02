@@ -436,6 +436,16 @@ try {
       L.noteWrite();
       const again = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
       ok(spawned() - r0 === 2 && logsAt() === e0 && JSON.stringify(again) === JSON.stringify(ga), `after a write that changed no file here, git status is asked again and nothing else (${spawned() - r0} children, ${logsAt() - e0} dates)`, L.spawnStats().bySite);
+      // v4.27.0: a change the watcher saw in the KNOWLEDGE folder (a page, a handoff, the app's own identity file on a
+      // first launch) is no news about a project's repository: nothing is asked again. It was 2 processes per project
+      // folder, 14 of a page load's 58 against a limit of 46 (scripts/resource-gate.mjs).
+      const w0 = spawned(); const ep = L.writeEpoch();
+      L.noteFolderChange('articles/.curator-identity.json'); L.noteFolderChange('projects/state/shop/claude-code/this-mac/current.md');
+      const watched = await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
+      const facts = await GF.repoFileFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
+      ok(L.writeEpoch() === ep + 2 && spawned() - w0 === 0 && JSON.stringify(watched) === JSON.stringify(ga) && facts.ok === true, `a change seen in the knowledge folder asks a project's repository nothing (${spawned() - w0} children)`, L.spawnStats().bySite);
+      const w1 = spawned(); L.noteWrite(); await GF.gitFacts(proj, ['CLAUDE.md', 'AGENTS.md']);
+      ok(spawned() - w1 === 2, `CONTROL: a write the app made itself still asks git status again (${spawned() - w1} children)`);
       // CONTROL: what the fingerprint does not cover is the reason it is asked: an ignore rule from outside the repository.
       const outside = path.join(await tmp('cpu-excl-'), 'ignore');
       fs.writeFileSync(path.join(proj, 'LATER.md'), '# untracked\n');

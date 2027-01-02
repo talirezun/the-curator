@@ -38,6 +38,18 @@ const now = () => (_deps && _deps.now ? _deps.now() : Date.now());
 const _asked = new Map();   // "owner/repo#n" → { at, run }
 let _quietUntil = 0;        // GitHub asked for silence until then
 
+/** Has GitHub asked for silence? One answer for this module and pass-check.js. */
+export const quietNow = () => now() < _quietUntil;
+/** Keeps silence for as long as GitHub asks. → true when `err` was such a wish. */
+export function noteQuiet(err) {
+  const code = err && err.code;
+  if (code === READ_ERROR_CODES.RATE_LIMIT || (err && (err.status === 429 || err.waitMs || err.limited))) {
+    _quietUntil = now() + Math.min(LIMIT_MAX_MS, Math.max(1000, err.waitMs || LIMIT_DEFAULT_MS));
+    return true;
+  }
+  return false;
+}
+
 async function ask(client, repo, n) {
   const [owner, name] = repo.split('/');
   try {
@@ -47,11 +59,8 @@ async function ask(client, repo, n) {
     if (p.state === 'closed') return { state: 'closed', closedAt: p.closedAt, ...head };
     return { state: 'open', ...(p.mergeable === false ? { clash: true, ...(p.base ? { base: p.base } : {}) } : {}), ...head };
   } catch (err) {
+    if (noteQuiet(err)) return { state: 'unreachable' };
     const code = err && err.code;
-    if (code === READ_ERROR_CODES.RATE_LIMIT || (err && (err.status === 429 || err.waitMs))) {
-      _quietUntil = now() + Math.min(LIMIT_MAX_MS, Math.max(1000, err.waitMs || LIMIT_DEFAULT_MS));
-      return { state: 'unreachable' };
-    }
     if (code === READ_ERROR_CODES.NOT_FOUND || code === READ_ERROR_CODES.UNAUTHORISED) return { state: 'no-access' };
     return { state: 'unreachable' };
   }

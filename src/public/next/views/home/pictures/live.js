@@ -44,8 +44,9 @@ export function liveView({ frame = null, auto = false, phone = null, once = null
 }
 
 /** The runs and the news while the pictures are on screen. `repaint()` is called when what liveView() says may differ;
- *  `happened({ asks, writes })` when an agent asked or something was written here (its promise: the page has read it). */
-export function watchLive(repaint, happened = null) {
+ *  `happened({ asks, writes })` when an agent asked or something was written here (its promise: the page has read it);
+ *  `begun`: when the page began to read what it shows (live-marks.js follow). */
+export function watchLive(repaint, happened = null, begun = undefined) {
   let frame = null; let pacer = null; let once = null; let heard = null; let auto = false; let seenRun = 0;
   let off = false;
   let last = 'null';
@@ -95,9 +96,10 @@ export function watchLive(repaint, happened = null) {
     const jobs = [];
     if (c.job) { if (c.running) { if (!currentSyncRun()) adoptServerSyncJob({ running: c.running }); } else if (!currentSyncRun()) { if (!frame && isNews(c.sentAt, Date.now()) && Date.parse(c.sentAt) > seenRun) { seenRun = Date.now(); journey('page', 'there', c.sentAt); } jobs.push(readSyncStatus({ origin: 'live' })); } }
     if ((c.asks || c.writes) && happened) jobs.push(happened(c));
-    await Promise.all(jobs);
+    const waited = await Promise.all(jobs);
+    return Math.max(0, ...waited.filter((x) => typeof x === 'number'));   // ms somebody waited before reading
   };
-  const offs = [onSyncSteps(onSteps), onSyncRunChange(onRun), onSyncStatus(onStatus), followLive(onMark)];
+  const offs = [onSyncSteps(onSteps), onSyncRunChange(onRun), onSyncStatus(onStatus), followLive(onMark, begun)];
   if (currentSyncRun()) onSteps();
   return {
     view,

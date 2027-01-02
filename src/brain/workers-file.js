@@ -510,6 +510,20 @@ async function fileExistsByLstat(fileAbs) {
 }
 
 /**
+ * For ONE request that needs the same files twice (GET …/tasks: the pass report
+ * and the check's signal): the first reading of a save answers the second.
+ * Make it per request and drop it with it; nothing is kept beyond that.
+ */
+export function workersReadOnce() {
+  const seen = new Map();
+  return (domain, opts = {}) => {
+    const key = JSON.stringify([domain, opts.project, opts.scope, opts.machine]);
+    if (!seen.has(key)) seen.set(key, readWorkersFile(domain, opts));
+    return seen.get(key);
+  };
+}
+
+/**
  * Read `workers.json` for `(domain, project, scope, machine)`.
  *
  * Stats for the file (folder and lane copy) before calling `laneResolveRead`

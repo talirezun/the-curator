@@ -190,17 +190,24 @@ section('§6 the panels');
 
 section('§7 the list on the left');
 {
-  const G = run(['effectiveSave', 'isActiveAge', 'renderProjectGroups'], { escapeHtml: (x) => String(x), ACTIVE_TIERS: ['live', 'recent', 'today'], freshnessTier: (s) => (Number.isFinite(s) && s < 86400 ? 'today' : 'old'), renderSidebarRow: SB.renderSidebarRow, renderSidebarGroup: SB.renderSidebarGroup, identitySlotClass: SB.identitySlotClass, linkButton: BTN.linkButton, fmtCount: FM.fmtCount, IDLE_SHOWN: 3 });
+  const G = run(['effectiveSave', 'isActiveAge', 'projectPlaces', 'renderProjectGroups'], { escapeHtml: (x) => String(x), ACTIVE_TIERS: ['live', 'recent', 'today'], freshnessTier: (s) => (Number.isFinite(s) && s < 86400 ? 'today' : 'old'), renderSidebarRow: SB.renderSidebarRow, renderSidebarGroup: SB.renderSidebarGroup, identitySlotClass: SB.identitySlotClass, linkButton: BTN.linkButton, fmtCount: FM.fmtCount, IDLE_SHOWN: 3 });
   const p = (project, x = {}) => ({ domain: 'd', project, scopeCount: 1, writtenAt: ago(x.old ? 9000 : 10), ...x });
   const order = (h) => [...h.matchAll(/data-mem-project="([^"]+)"/g)].map((m) => m[1]).join();
   const eyebrows = (h) => [...h.matchAll(/cur-eyebrow">([^<]*)</g)].map((m) => m[1]).join(' | ');
   const needs = (x) => x.need === true;
   const small = [p('a'), p('b', { need: true }), p('c', { old: true }), p('e', { old: true, need: true })];
   const s = G.renderProjectGroups(small, 'd', 'a', { d: 2 }, { needs });
+  // v4.27.0: the order somebody is about to press stands; the marks are today's.
+  const before = G.projectPlaces(small, () => false);
+  const kept = G.renderProjectGroups(small, 'd', 'a', { d: 2 }, { needs, places: before, markOf: (x) => (x.need ? '<i class="mark"></i>' : '') });
+  ok(order(kept) === 'a,b,c,e' && /data-mem-project="b"[\s\S]*?class="mark"/.test(kept), 'a held order: no row moves, and the sign stands on its row at once', order(kept));
+  const more = small.concat(p('new'));
+  ok(order(G.renderProjectGroups(more, 'd', 'a', {}, { needs, places: before })) === 'a,b,c,e' && order(G.renderProjectGroups(more, 'd', 'new', {}, { needs, places: before })) === 'a,b,new,c,e' && order(G.renderProjectGroups(small.slice(1), 'd', 'b', {}, { needs, places: before })) === 'b,c,e', 'while it is held: a new project comes with the next order, the open one is always there, a deleted one goes at once');
   ok(order(s) === 'b,a,e,c' && eyebrows(s) === 'Active | Idle', 'a short list: Active and Idle, those that need you first in each', order(s) + ' / ' + eyebrows(s));
   const big = small.concat(Array.from({ length: 10 }, (_, i) => p('i' + i, { old: true })));
   const l = G.renderProjectGroups(big, 'd', 'a', { d: 2 }, { needs, long: true });
   ok(order(l) === 'b,e,a,c,i0,i1' && eyebrows(l) === 'Need you · 2 | Active · 1 | Idle · 11' && /8 more/.test(l), 'a long list: those that need you first, each group with its count, three idle and how many more', order(l) + ' / ' + eyebrows(l));
+  { const at = G.projectPlaces(big, () => false); const h = G.renderProjectGroups(big, 'd', 'a', {}, { needs: (x) => x.project === 'i8', long: true, places: at }); const n = Number((h.match(/(\d+) more/) || [])[1]); ok(order(h).includes('i8') && count(h, /data-mem-project=/g) + n === big.length, 'a held order: a project that needs you now is not behind “more”, and the number is right', order(h) + ' / ' + n); }
   ok(order(G.renderProjectGroups(big, 'd', 'i8', { d: 2 }, { needs, long: true })).includes('i8'), 'the open project is never behind “more”');
   ok(count(G.renderProjectGroups(big, 'd', 'a', {}, { needs, long: true, allIdle: true }), /data-mem-project=/g) === big.length, 'asked for, or searched: every project');
   ok(!/cur-sb-dot/.test(G.renderProjectGroups(small, 'd', 'a', null, {})) && /cur-sb-dot-/.test(s), 'the domain’s colour is its recorded one; before it is known there is none');

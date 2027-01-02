@@ -66,6 +66,7 @@ export const ALLOW = [
   { word: 'Pull', in: /Pull request\b/, why: 'git hosting’s own name for a change to merge (v4.18.0 task drawer)' },
   { word: 'pull', in: /git pull|pull there|pull the model that run is using/, why: 'git, or the plain verb for taking a model away; not Backup or a Shared Brain' },
   { word: 'push', in: /somewhere to push to|unpushed work, push it/, why: 'git, about a repository the user owns' },
+  { word: 'push', in: /Never push to main\./, file: /^shared\/pass-words\.js$/, why: 'git, in the words the person copies for an agent (v4.27.0): what it must never do to their own repository' },
   // — "chat" in another product's own words ("Chat app" itself is retired since v4.21.1: "AI app") ——
   { word: 'Chat', in: /Claude app’s Chat/, why: 'the Claude app’s own product feature, named as that product names it' },
   { word: 'chat', in: /its chat/, file: /^views\/home\/pictures\/who-model\.js$/, why: 'the Claude app’s OWN Chat tab (Anthropic’s product), where its chats call the MCP — not The Curator’s Ask (v4.22.0’s picture, back in v4.24.0)' },

@@ -128,7 +128,7 @@ section('§1  Schema, §6 tool texts, 3,800 B ceiling & phone exclusion');
     '`headline` stays required in the schema');
 
   const expectedWorkersDesc =
-    'Agents you handed work to, one entry each: {id, state, harness, model?, where, task?, link?, at?}; state started|working|finished|failed|stopped; model? a model id; where here|cloud|a computer name. Tell each start and end. With headline "" only `workers` and `plans` are kept and the handoff stays as it is.';
+    'Agents you handed work to: {id, state, harness, model?, where, task?, link?, at?, pass?}; state sent|started|working|finished|failed|stopped; pass? see skill; model? a model id; where here|cloud|a computer name. Tell each start and end. With headline "" only `workers` and `plans` are kept and the handoff stays as it is.';
   const expectedPlansDesc =
     'Percent LEFT of each plan, never used: {harness, plan?, five_hour_left?, week_left?, five_hour_reset?, week_reset?}, ISO times. Never estimate.';
   eq(props.workers.description, expectedWorkersDesc, '`workers` description matches §6');

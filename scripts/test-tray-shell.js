@@ -322,7 +322,7 @@ section('§4b2 a press of the person is read at once');
     ok(reads === 4, 'switched off: nothing');
   }
   const needs = read('src/routes/needs.js');
-  ok((needs.match(/widgetSignal\('home', \{ press: true \}\)/g) || []).length >= 2 && /res\.json\(\{ ok: true, rows: await readNeedsRows\(\) \}\);\s*widgetSignal\('home'\);/.test(needs), '★ Not now and its end are presses; Home reading by itself is not');
+  ok((needs.match(/widgetSignal\('home', \{ press: true \}\)/g) || []).length >= 2 && /res\.json\(\{ ok: true, rows: await readNeedsRows\(\)(?:, \w+)* \}\);\s*widgetSignal\('home'\);/.test(needs), '★ Not now and its end are presses; Home reading by itself is not');
 }
 
 section('§4c what an earlier reading knew is never hidden');

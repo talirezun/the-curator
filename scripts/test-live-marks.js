@@ -62,6 +62,50 @@ await it('known() while the readings of a look still run: it looks again right a
   r.marks.known(); await r.tick(); free(); await running;
   assert.equal(r.wait, 0); await r.tick(); r.words.writes = '10'; r.words.state = 's3'; await r.tick(); assert.equal(told, 2);
 });
+// v4.27.0: found by the full run of 1 January 2027. The exact order, in page seconds: 11.4 the look sees the first report and the
+// page reads; 11.5 the page's look at GitHub brought something, so it reads by itself (known()); 11.6 the agent's second report
+// is written; 11.6 the look comes and finds it there. It used to be taken for known, and stood unseen until the 30 s tick (60.3).
+await it('★ a report that lands while the pages read by themselves is told at that look, never taken for known (run d, 11.4 to 11.6 s)', async () => {
+  const r = rig(); const told = []; r.marks.follow((c) => { told.push([r.t, c.writes]); }); await r.tick();
+  r.t = 11400; Object.assign(r.words, { asks: 'a1', writes: '2', state: '0.1' }); await r.tick(); assert.deepEqual(told, [[11400, true]]);
+  r.t = 11500; r.words.writes = '3'; r.marks.known();   // the press at GitHub's answer: a write of the app, no report
+  r.t = 11600; Object.assign(r.words, { asks: 'a2', writes: '4', state: '0.2' }); assert.equal(r.wait, 0); await r.tick();
+  assert.deepEqual(told, [[11400, true], [11600, true]]);
+  for (let i = 0; i < 6; i++) { r.t += r.wait; await r.tick(); } assert.equal(told.length, 2, 'told once, and no loop');
+});
+await it('★ the same while the readings of the look still run: told right after them', async () => {
+  const r = rig(); let told = 0; let free; const slow = new Promise((ok) => { free = ok; });
+  r.marks.follow(() => { told++; return told === 1 ? slow : undefined; }); await r.tick();
+  Object.assign(r.words, { writes: '2', state: '0.1' }); const running = r.tick(); await new Promise((ok) => setImmediate(ok));
+  r.marks.known(); Object.assign(r.words, { writes: '3', state: '0.2' }); free(); await running; assert.equal(r.wait, 0); await r.tick(); assert.equal(told, 2); await r.tick(); assert.equal(told, 2);
+});
+await it('★ another agent that begins, and a backup, in that moment are told too; a page written by the app itself is not', async () => {
+  for (const [o, n] of [[{ who: 'w2', asks: 'b' }, 1], [{ job: '1r' }, 1], [{ writes: '9' }, 0], [{ asks: 'b' }, 0]]) { const r = rig(); let told = 0; r.marks.follow(() => { told++; }); await r.tick(); r.marks.known(); Object.assign(r.words, o); await r.tick(); assert.equal(told, n, JSON.stringify(o)); await r.tick(); assert.equal(told, n); }
+});
+await it('★ a page that opens, and a window that comes back: a report of the last 5 s is told at the first look, an older one is not', async () => {
+  for (const open of [(r) => r.marks.follow((c) => { r.told.push(c.writes); }), async (r) => { r.marks.follow((c) => { r.told.push(c.writes); }); await r.tick(); r.hidden = true; r.marks.seen(); r.hidden = false; r.marks.seen(); }]) for (const [ago, want] of [[20, [true]], [4999, [true]], [5001, []], [null, []]]) {
+    const r = rig(); r.told = []; await open(r); r.words.stateAgo = ago; await r.tick(); assert.deepEqual(r.told, want, String(ago)); r.words.stateAgo = ago === null ? null : ago + 5000; await r.tick(); assert.deepEqual(r.told, want);
+  }
+});
+await it('★ a page that took long to open: what came since it began to read is told, however long ago; what came before is not', async () => {
+  for (const [ago, n] of [[7000, 1], [8900, 1], [9100, 0]]) { const r = rig(); let told = 0; r.t = 20000; r.marks.follow((c) => { if (c.writes) told++; }, 11000); r.words.stateAgo = ago; await r.tick(); assert.equal(told, n, String(ago)); r.t += 5000; r.words.stateAgo += 5000; await r.tick(); assert.equal(told, n); }
+});
+await it('★ a second picture that joins, and a page that opens or a window that comes back while a look is under way: looked at right after it', async () => {
+  for (const how of ['join', 'open', 'back']) {
+    const r = rig(); const told = []; let free; const slow = new Promise((ok) => { free = ok; }); let first = true;
+    const off = r.marks.follow(() => { told.push('old'); if (first) { first = false; return slow; } return undefined; }); await r.tick();
+    Object.assign(r.words, { writes: '2', state: 's1', stateAgo: 0 }); const running = r.tick(); await new Promise((ok) => setImmediate(ok)); r.t += 2000;
+    if (how === 'back') r.marks.seen(); else { if (how === 'open') off(); r.marks.follow(() => { told.push('new'); }, r.t - 2500); }
+    free(); await running; assert.equal(r.wait, 0, how + ': at once, not after five times the readings'); r.words.stateAgo = 2000; told.length = 0; await r.tick();
+    assert.ok(told.includes(how === 'back' ? 'old' : 'new'), how); told.length = 0; r.t += 5000; r.words.stateAgo = 7000; await r.tick(); assert.deepEqual(told, [], how + ': once');
+  }
+});
+await it('a follower that only waited for a reading under way: the waiting is not counted, so the next news is not late', async () => {
+  const r = rig(); r.marks.follow(async () => { r.t += 6500; return 6000; }); await r.tick(); r.words.state = 's1'; r.words.writes = '2'; await r.tick(); assert.equal(r.wait, LOOK_MS);
+});
+await it('a look that got no answer after the pages read by themselves: what the app wrote stays known', async () => {
+  const r = rig(); let told = 0; r.marks.follow(() => { told++; }); await r.tick(); r.words.writes = '5'; r.marks.known(); r.away = true; await r.tick(); r.away = false; await r.tick(); assert.equal(told, 0); r.words.state = 's9'; r.words.writes = '6'; await r.tick(); assert.equal(told, 1);
+});
 await it('hidden between two looks without a word: the look asks nothing', async () => { const r = rig(); r.marks.follow(() => {}); await r.tick(); r.hidden = true; await r.tick(); assert.equal(r.reads, 1); assert.equal(r.timer, null); });
 await it('the last follower left: no timer', async () => { const r = rig(); const off = r.marks.follow(() => {}); await r.tick(); off(); assert.equal(r.timer, null); });
 await it('★ an agent that asks at every look for ten minutes: the pages read at most every 30 s, and the last call is told too', async () => {
@@ -121,6 +165,12 @@ await it('★ who: another agent, or another project, is news; the same one aski
 });
 await it('★ state: a save, or a change in state/, is news; a page is not', () => {
   const a = news(); line({ tool: 'save_working_state' }); const b = news(); assert.notEqual(b[1], a[1]); noteFolderChange('d/wiki/concepts/x.md'); assert.equal(news()[1], b[1]); noteFolderChange(path.join('d', 'state', 'p', 'handoff.md')); assert.notEqual(news()[1], b[1]);
+});
+await it('★ stateAgo: how long ago a report or a handoff came, by the folder or by the call; a page, a question to the MCP say nothing', () => {
+  const at = Date.now() + 60000; const ago = (now) => liveMarks({ watched: () => true, now }).stateAgo;
+  const a = ago(at); noteFolderChange('d/wiki/concepts/y.md'); line({}); assert.ok(a === null || ago(at) >= a - 50);
+  noteFolderChange(path.join('d', 'state', 'p', 'workers.json')); const b = ago(Date.now() + 1000); assert.ok(b >= 1000 && b < 2000, String(b));
+  line({ tool: 'save_working_state', ts: new Date(Date.now() + 5000).toISOString() }); const c = ago(Date.now() + 5200); assert.ok(c >= 0 && c < 1000, String(c));
 });
 await it('a line written in two halves is read once it is whole; a rotated log from its start; no name leaves', () => {
   const a = news(); const l = JSON.stringify({ ts: new Date().toISOString(), tool: 'x', sid: 'dddddddddddd', domain: 'secret-name' }) + '\n';

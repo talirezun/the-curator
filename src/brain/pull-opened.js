@@ -17,12 +17,12 @@ const CLOCK_SKEW_MS = 5 * 60 * 1000;
 const MAX_PROJECTS = 200;
 const MAX_TASKS = 100;
 const KEY_RE = /^[a-z0-9][a-z0-9._-]{0,99}\/[a-z0-9][a-z0-9._-]{0,99}$/i;
-const TASK_RE = /^T-\d{3,9}$/;
+const TASK_RE = /^(?:ask:)?T-\d{3,9}$/;
 const UNSEEN_STATES = new Set(['no-token', 'no-access', 'no-repo']);
 const isoOr = (v) => (typeof v === 'string' && v.length < 40 && Number.isFinite(Date.parse(v)) ? v : null);
 
-function cleanRec(r) {
-  if (!r || typeof r !== 'object' || !isoOr(r.at) || typeof r.pr !== 'string' || !r.pr) return null;
+function cleanRec(r, allowEmptyPr = false) {
+  if (!r || typeof r !== 'object' || !isoOr(r.at) || typeof r.pr !== 'string' || (!allowEmptyPr && !r.pr)) return null;
   return {
     at: r.at,
     pr: r.pr.slice(0, 300),
@@ -43,7 +43,7 @@ export function readOpened() {
       if (!KEY_RE.test(key) || !tasks || typeof tasks !== 'object') continue;
       const m = new Map();
       for (const [id, r] of Object.entries(tasks).slice(0, MAX_TASKS)) {
-        const x = TASK_RE.test(id) ? cleanRec(r) : null;
+        const x = TASK_RE.test(id) ? cleanRec(r, id.startsWith('ask:')) : null;
         if (x) m.set(id, x);
       }
       if (m.size) out.set(key, m);
@@ -80,6 +80,33 @@ export function openedOn(task, sign, rec, now = Date.now()) {
     return { opened: { at: rec.at } };
   }
   return {};
+}
+
+/** What a kept open record says about a waiting question (its number `q`, asked `since`) now: {}, { openedNews: true }, or { opened: { at } }. Pure. */
+export function askOpenedOn(q, rec, now = Date.now(), since = null) {
+  if (!rec) return {};
+  if (rec.head && q && rec.head !== q) return { openedNews: true };
+  // Without a comment's number on one side (the label alone, an agent's report, comments that cannot be read): a question
+  // asked AFTER the person opened is a new one. It was quiet for the rest of the 24 hours, the dot off.
+  const sinceMs = typeof since === 'string' ? Date.parse(since) : NaN;
+  if (!(rec.head && q) && Number.isFinite(sinceMs) && sinceMs > Date.parse(rec.at)) return { openedNews: true };
+  const age = now - Date.parse(rec.at);
+  if (age + CLOCK_SKEW_MS >= 0 && age < OPENED_FOR_MS) return { opened: { at: rec.at } };
+  return {};
+}
+
+/** Attach `opened` / `news` to a project's waiting-question list; reads the file only when non-empty. */
+export function withAskOpened(domain, project, asks, now = Date.now(), openedMap = null) {
+  if (!Array.isArray(asks) || !asks.length) return [];
+  const all = openedMap || readOpened();
+  const proj = all.get(`${domain}/${project}`);
+  if (!proj) return asks;
+  return asks.map((a) => {
+    const o = askOpenedOn(a.q, proj.get(`ask:${a.id}`), now, a.since);
+    if (o.openedNews) return { ...a, news: true };
+    if (o.opened) return { ...a, opened: o.opened };
+    return a;
+  });
 }
 
 async function writeOpened(all) {

@@ -11,8 +11,16 @@
  * lowered when a page gets smaller, and raising one is the owner's decision. Measured on 2026-12-23: every ceiling is
  * 10 to 20 % above its page (at least one control). Left out: the first launch and the wizards, which e2e-setup.mjs opens.
  *
- *   node scripts/e2e-page-size.mjs [--measure] [--shots <dir>]
+ * THE TIME OF DAY NEVER COUNTS EITHER (v4.27.0). The world's handoffs are dated from now (8, 40 and 50 minutes, 3 and
+ * 4 hours ago, …) and Pro's Home draws one press for each two-hour box of the week that holds a handoff. When an even
+ * hour lay between the two newest they were two boxes and not one, and after midnight some belonged to yesterday: the
+ * same tree counted 41, 42 or 43 controls against a ceiling of 42 (green in the afternoon, red at 20:10). So the whole
+ * walk (world, servers, browser) runs in the time zone in which it is 15:mm now: every handoff has its box, whenever
+ * the suite runs. Nothing is left out of the count and no ceiling was touched for it.
+ *
+ *   node scripts/e2e-page-size.mjs [--measure] [--shots <dir>] [--zone <IANA name>]
  *   --measure   print the figures only
+ *   --zone      run in this time zone instead (to see the old red: one in which it is 08 to 39 minutes past an even hour)
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,6 +32,13 @@ const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
 const MEASURE = args.includes('--measure');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+/** The whole-hour zone in which it is `hour`:mm now (Etc/GMT+N lies N hours WEST of Greenwich). */
+function zoneWhereItIs(hour, now = new Date()) {
+  const east = ((hour - now.getUTCHours() + 36) % 24) - 12;   // −12 … +11
+  return east === 0 ? 'Etc/GMT' : 'Etc/GMT' + (east > 0 ? '-' : '+') + Math.abs(east);
+}
+const ZONE = args.includes('--zone') ? args[args.indexOf('--zone') + 1] : zoneWhereItIs(15);
+process.env.TZ = ZONE;   // before the world is built: its servers and the browser are started with it
 if (!K.findBrowser()) { console.log('⊘ e2e-page-size: no Chrome / Chromium / Edge found — skipped (it needs a real browser).'); process.exit(0); }
 
 let passed = 0; let failed = 0;
@@ -40,7 +55,8 @@ const PAGES = [
   { page: 'A domain, Pages', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Pages']], words: 345, controls: 44 },
   { page: 'A domain, Health', view: 'domains', go: [[ROW, 'Early'], [TAB, '^\\s*Health']], words: 125, controls: 19 },
   { page: 'Team’s brain', view: 'shared', words: 72, controls: 5 },
-  { page: 'A project', view: 'memory', go: [[ROW, 'exhibit-site']], words: 90, controls: 13 },
+  // v4.27.0, raised by the owner's yes to this line (31 December; from 90 words): the button "Take it to the cloud".
+  { page: 'A project', view: 'memory', go: [[ROW, 'exhibit-site']], words: 92, controls: 13 },
   { page: 'Backup', view: 'sync', words: 105, controls: 7 },
   { page: 'Settings, General', view: 'settings', go: [[TAB, 'General']], words: 160, controls: 24 },
   { page: 'Settings, AI model & keys', view: 'settings', go: [[TAB, 'AI model']], words: 185, controls: 16 },
@@ -74,9 +90,12 @@ try {
   b = await K.openBrowser();
   const page = await K.makePage(b.conn);
   await page.setViewport(1440, 1000, 1);
+  await page.send('Emulation.setTimezoneOverride', { timezoneId: ZONE });   // Windows' Chrome does not read TZ
   await K.goto(page, origin + '/api/version');
   await K.goto(page, origin + '/'); await K.settled(page);
   await K.setUiDetail(page, false);
+  const clocks = { here: new Date().getHours(), page: await K.evalSafe(page, () => new Date().getHours()) };
+  step(`world and browser run where it is ${String(clocks.here).padStart(2, '0')}:mm (${ZONE})`, clocks.here === clocks.page && (args.includes('--zone') || clocks.here === 15 || clocks.here === 16), clocks);
   for (const p of PAGES) {
     let m = null;
     try {

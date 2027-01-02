@@ -299,7 +299,8 @@ async function sendJson(method, url, body) {
 export function setupOverview() { return S.overview; }
 /** The figure every surface paints (one source). */
 export function setupFigureNow() { return setupFigure(S.overview); }
-/** Subscribe to every new reading: cb(overview, figure). Returns an unsubscribe. */
+/** Subscribe to every new reading: cb(overview, figure, left, pressed). `pressed`: the person caused it, so what it
+ *  brings is drawn at once; a reading of the clock's or of an opening waits where a list stands still (Home). */
 export function onSetupOverview(cb) {
   if (typeof cb !== 'function') return () => {};
   subs.add(cb);
@@ -310,11 +311,11 @@ export function onSetupOverview(cb) {
  *  moment later added rows above Who is working where and moved it (e2e-home's layout shift, 0.233). */
 let told = false;
 export function setupTold() { return told; }
-function notify() {
+function notify(pressed = false) {
   told = true;
   const f = setupFigure(S.overview);
   const left = setupLeftNow();
-  for (const cb of Array.from(subs)) { try { cb(S.overview, f, left); } catch (e) { try { console.error('[setup] listener failed', e); } catch { /* */ } } }
+  for (const cb of Array.from(subs)) { try { cb(S.overview, f, left, pressed); } catch (e) { try { console.error('[setup] listener failed', e); } catch { /* */ } } }
 }
 
 let readSeq = 0;
@@ -324,10 +325,15 @@ let readSeq = 0;
 // every caller in between shares that one.
 let inFlight = null;
 let again = null;
+let againFor = null;   // what the waiting read was asked for, by all who share it: a press is never lost behind the clock's own
+/** Asked because something changed here (`plan`) or because the person pressed for it. */
+const pressedFor = (o) => !!(o && (o.plan === true || o.pressed === true));
+const bothAsked = (a, b) => ({ plan: !!(a.plan || b.plan), pressed: !!(a.pressed || b.pressed), settled: !!(a.settled || b.settled), quiet: !!(a.quiet && b.quiet) });
 /** Read the overview again and repaint every surface that shows it. */
 export function refreshSetup(o) {
   if (inFlight) {
-    if (!again) again = inFlight.then(() => { again = null; return refreshSetup(o); }, () => { again = null; return refreshSetup(o); });
+    againFor = bothAsked(o || {}, againFor || o || {});
+    if (!again) { const next = () => { const a = againFor; again = null; againFor = null; return refreshSetup(a); }; again = inFlight.then(next, next); }
     return again;
   }
   inFlight = readOverviewOnce(o).finally(() => { inFlight = null; });
@@ -358,7 +364,7 @@ async function readOverviewOnce(o) {
   if (my === readSeq) S.checking = false;
   if (o && o.settled === true) S.settling = false;
   if (quiet && before !== null && overviewSig(S.overview) === before && JSON.stringify(S.plan) === planBefore) { askAgainWhileChecking(); return S.overview; }
-  notify();
+  notify(pressedFor(o));
   if (S.open) keepPlace(projectsBefore);
   if (S.open) render();
   // The page's parts come from its own reading, so they are read again when this one brought something new.
@@ -1840,11 +1846,11 @@ function onPress(e) {
           const still = commitAsked(val);
           S.done = S.done.filter((d) => d.waits !== true);   // one answer, the newest
           if (still) S.done.unshift({ id: 'd' + (++doneSeq), text: 'Still waiting · ' + commitWaits(still.list), kind: 'undone', runIds: [], waits: true, ...(val ? { at: val } : {}) });
-          notify(); render(); focusId('su-commit-copy') || focusId('su-card-go') || focusId('su-dh') || focusId('su-title');
+          notify(true); render(); focusId('su-commit-copy') || focusId('su-card-go') || focusId('su-dh') || focusId('su-title');
         });
       return;
     }
-    case 'retry': refreshSetup().catch(() => {}); return;
+    case 'retry': refreshSetup({ pressed: true }).catch(() => {}); return;
     case 'rename-computer': {
       openComputerNameDrawer({ returnFocusTo: el.id, token: currentMountToken(), onSaved: () => { refreshSetup().catch(() => {}); } });
       return;
@@ -1857,7 +1863,7 @@ function onPress(e) {
     case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
     case 'target': { const t = parseTarget(el); if (t) { if (!el.id) el.id = 'su-from-' + Math.random().toString(36).slice(2, 8); const to = setupTarget(t); if (to.need) S.need = needOfTarget(to); go(to); } return; }
     case 'agents-only':
-      saveSetupState({ agentsOnly: !S.ui.agentsOnly }).then(() => refreshSetup());
+      saveSetupState({ agentsOnly: !S.ui.agentsOnly }).then(() => refreshSetup({ pressed: true }));
       render();
       return;
     case 'copy-start': {

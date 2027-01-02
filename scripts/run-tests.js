@@ -41,6 +41,7 @@ const OFFLINE = [
   'test-home-simple.js',         // v4.26.0: Simple Home (Pro OFF): compact Needs you card inside .hm-near, calm day, put-off fold, question ask.also, cloud worker count, backupFoot() for every backupState() state, and Pro needsNearHtml unchanged.
   'test-home-backup-card.js',    // v4.26.0: Pro's Home "Your backup" card (views/home/backup-state.js, who.js, pictures.css): all 17+ states, precedence borders, Needs-you agreement, exhaustive never-"All backed up" sweep, colour tokens and fixed 164×199 size.
   'test-home-cloud.js',          // v4.26.0: Pro's Home "Who is working where" cloud workers, helpers, room dials, plan batteries, movement, ⓘ copy and task dots.
+  'test-home-who-wide.js',       // v4.27.0: "Who is working where" with one computer and the cloud: the cloud on the right, a task once, one project on a card, the line without a backup, `taskOn` in GET /api/presence.
   'test-home-checked.js',        // v4.26.0: Home (Pro) merge check stamp, GitHub clash, split taskNeedRows, snooze fingerprint, nearOf order and colleague offers.
   'test-home-pull-asker.js',     // v4.26.0: Pro's Home pull-asker rotation (LRU), dirty flag across hides/failures, and coalesced re-looks.
   'test-workers-private.js',     // v4.26.0 (W6): get_project_context `workers` for the lead's next session (own scope across computers, <=10, no links, framing label, 7-day TTL, absent when none, byte-identical without workers.json, budget/paging) and privacy (other scope, worker, team member, shared-*, buildTeamBranch, forPhoneCopy, buildCloudIndex, build-cloud.mjs / catalogue).
@@ -93,6 +94,11 @@ const OFFLINE = [
   'test-app-starts.js',          // v4.20.0 — every module of the app evaluates in the browser's order (a circle of imports once stopped the whole app while every suite was green).
   'test-setup-backup-connect.js', // v4.20.0 (F66) — Connect Backup whole in Setup: every question of the old connect form (overwrite, another copy, what is no domain, GitHub has files already), what is sent for each answer, one press that confirms an overwrite, the token in its field only.
   'test-pull-check.js',          // v4.20.0 (F58) — GitHub is asked, read-only, whether a task's pull request was merged: only a checked number of the project's own repository, every answer its own state (a 404 is never "not merged"), one at a time with a pause, one count on page, Home and widget, the token in the header only, never while hidden.
+  'test-pass-check.js',          // v4.27.0 (step 4) — "the check": GitHub is asked, read-only, where tasks on the pass sit: placeTasks rules 1–8, every fault on every request is unknown, paging, foreign pulls, two computers, renamed repository over local HTTP, hostile strings and token redaction, mainChanged, signal/pause/in-flight/Team/shared-/freshness/9-request count.
+  'test-pass-asks.js',           // v4.27.0 — cloud task waiting for the owner's answer (server): listComments, askOf truth table, placeTasks/asksOf/askedProjects, workers.js asks, pull-opened askOpenedOn/withAskOpened, readNeedsRows, PUT /needs/opened, tasks/presence/glance integration.
+  'test-still-order.js',         // v4.27.0 — a drawn list keeps its order while somebody is about to press a row (shared/still-order.js).
+  'test-pass-after-trial.js',    // v4.27.0 — what the trial with real agents found: GitHub's recorded answers, Home and the project's page agree, STOP.
+  'test-pass-asks-view.js',      // v4.27.0 — cloud task waiting for the owner's answer (views).
   'test-failed-read-remembered.js', // v4.25.0 — a failed reading is remembered: the repaint it causes asks nothing again (Settings › AI model & keys asked for ever).
   'test-panel.js',             // v4.20.0 (F55): the control panel of an orchestrated project
   'test-orchestration-store.js',  // v4.18.0 (§2.1, §6) — project.json's orchestration record: ONLY the app writes it (every MCP writer leaves its bytes; nothing under mcp/ or src/cli/ names the writer), compare-and-swap, unknown-agent, config_unreadable never overwritten, off keeps files, a Spec stands in from its own orchestrator's folder only; GET …/tasks and POST …/orchestration through the real router, and Setup's Undo puts project.json back.
@@ -830,6 +836,12 @@ const OFFLINE = [
   'test-setup-v4171-close.js',       // v4.17.1 last items: "Leave it as it is" kept by the server per computer (user data, one writer, atomic, only added to, origin-guarded; a fresh browser profile is not asked again), the project card sentence true per file, a More line says Ready once, Setup's preview POST is not a write (R2)
   'test-review-v4171-majors.js',     // v4.17.1 independent review M1–M3: an older section's added words are KEPT after the short section and shown on the card and in Fix everything; no origin / no Backup is the person's own repository (never "Shared with your team"); the commit prompt names only tracked files (an untracked CLAUDE.md in a team's repository never)
   'test-task-merge-time.js',         // task merge time repair: own merge time (GitHub mergedAt > first-merged save > null, never plan last save, seenAt, or journal recovery), old/rewritten/unreadable/no-list files, re-merge, malformed/future dropped, two computers & Team, all readers + phone copy
+  'test-pass-words.js',              // v4.27.0 step 1: the two texts a person copies to an agent (to the cloud, and back): first lines, rules that may not fall out, under 1,800 characters, no path of this computer, no token shape
+  'test-pass-kit.js',                // v4.27.0 step 1: docs/the-pass/ — no event text in a `run:` line of the bell, every pass- label is in the list, no personal repository or home path
+  'test-pass-reports.js',            // v4.27.0 step 3: what agents report of work sent to the cloud (`sent`, `taken`, `pass` in workers.json), one item per task, Home's row; files from before stay byte-identical
+  'test-pass-view.js',               // v4.27.0 step 2: the button, the line and the places from GitHub's look and the agents' reports; "You can close this computer" only checked and with nothing outside the cloud (a sweep)
+  'test-project-pass.js',            // v4.27.0 steps 2, 3: the project page in Simple and Pro: one button, the line, the grey words, the row of what failed; nothing else moves
+  'test-home-pass.js',               // v4.27.0 step 3: Home's one row with Bring it back, Not now, the word "in the cloud" in an agent's row, the widget
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
@@ -949,6 +961,9 @@ const LIVE_LOCAL = [
   // Setup › Claude & ChatGPT: the switches and what waits (F6), and Remove that stops (F7): real presses, 1440 and 375, nothing sent anywhere.
   'e2e-cloud-may-save.mjs',
   'e2e-cloud-remove-stop.mjs',
+  'e2e-still-list.mjs', // v4.27.0: the project list and Home's Needs you change no row's place under the hand: fresh openings, late answers, a slowed processor, real pointer presses
+  'e2e-who-wide.mjs', // v4.27.0: "Who is working where" in 19 shapes, 375 to 1920 px, dark and light: where the cloud stands, nothing over or cut, a press, the sign on the line from The Curator to the cloud
+  'e2e-pass.mjs', // v4.27.0: Take it to the cloud and Bring it back in a real browser, Pro and Simple, 375 to 1440 px: the text copied, the line, the row, Home; GitHub's look is a stand-in
   'e2e-projects.mjs',
   'e2e-real-shape.mjs', // v4.24.0: the project page, the agents' panel and Setup's Orchestrate over a project shaped as a real one (30 old save names, long texts): nothing squeezed or cut off at 1920 to 375 px, one row per agent, every press lands
   // e2e-domain.mjs (phase 3, 2026-11-28): the Domain page on the kit in a real browser against an isolated demo world with the model stubbed (no provider call; the stub log is asserted clean): Simple's tabs and one sentence, the Add run line with its cost, a picked file's estimate, Ingest pressed against an in-page canned stream with the finished report's geometry measured (tops aligned beside the drop field at 1440, stacked at the same width at 1100 and 375; owner report 2026-12-01), the tab strip by keyboard, Pages search and the reader's focus return, a free Health repair, Rename/Delete confirm and Cancel, tab memory, a background read never closing the open menu, Pro's six tabs, strip, table (real links and sizes), Files and Projects, the Pro fallback, 375 px both modes, both themes. --shots writes the acceptance screenshots.

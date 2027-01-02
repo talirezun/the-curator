@@ -19,7 +19,7 @@ import { asOfWords } from '../../../shared/as-of.js';
 import { OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER, ORCHESTRATOR, HOME_WORDS, UNNAMED_COMPUTER, HOME_U3, WAITING_FOR_GITHUB, PHONE_AND_WEB, SAVE_TIME_NOT_KNOWN, brainRow } from '../../../shared/words.js';
 import { monogram } from '../../projects/model.js';
 import { shortAt } from '../../projects/moments.js';
-import { presenceStateOf, taskLineOf, TASK_ID_RE, QUIET_MS } from '../model.js';
+import { presenceStateOf, sentUntaken, goneInCloud, taskLineOf, TASK_ID_RE, QUIET_MS } from '../model.js';
 import { plansModel } from './plans.js';
 
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
@@ -44,6 +44,9 @@ export const PRESENCE_WORDS = Object.freeze({
   honesty: 'We only know what it saved — not its setup',
   thisComputer: 'this computer',
   live: 'live',
+  none14: 'No agent harness has used The Curator here in the last 14 days.',
+  // …and while "+2 more, used earlier" stands below it: some did.
+  noneNow: 'No agent harness is in use here now.',
   chatLine: 'its chat: last searched your brain',
   setUpLater: SET_UP_LATER + ' here: ',
   autoThere: 'Backs up automatically every 15 min while The Curator is open there',
@@ -64,7 +67,14 @@ export const PRESENCE_WORDS = Object.freeze({
   roomFull: 'full',
   roomNotKnown: 'not known now',
   roomPrefix: 'Room for heavy work: ',
+  workerSent: (age) => withAge('sent', age),
   workerStarted: (age) => withAge('started', age),
+  workerAsks: 'waits for your answer',
+  goneFinished: 'finished in the cloud',
+  goneClosed: 'closed without a merge',
+  workerHeld: 'stopped',   // `pass-stop` is on
+  placeCloud: 'in the cloud',
+  placeCloudAsks: 'in the cloud · waits for your answer',
   workerLastHeard: (age) => withAge('last heard', age),
   workerBack: (age) => 'back ' + age + ', to check',
   workerFailed: (age) => withAge('failed', age),
@@ -115,6 +125,10 @@ const CLOUD_WORKERS_CAP = 5;
 const HELPERS_CAP = 2;
 const fmtFigure = (n) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
 
+/** v4.27.0: the project a card stands for. With a task it is the task's own project (`taskOn`, sent only when it is
+ *  another than the one used last), with that project's own last save and read: what stands on a card belongs together. */
+const taskPlaceOf = (x, task) => (task && x && x.taskOn && str(x.taskOn.domain) && str(x.taskOn.project) === task.project ? x.taskOn : null);
+
 /** The place says where it is: an agent in the cloud is no "(terminal)". */
 const workerName = (label, id) => str(label).replace(/ \(terminal\)$/, '') || id || 'an agent';
 
@@ -124,13 +138,30 @@ function isOpenWorker(w) {
 }
 
 function workerDisplay(w, now) {
+  const sentMs = parseMs(w.sent);
   const startedMs = parseMs(w.started);
   const heardMs = parseMs(w.heard);
   const endedMs = parseMs(w.ended && w.ended.at);
   const atMs = parseMs(w.at);
-  const finite = [startedMs, heardMs, endedMs, atMs].filter(Number.isFinite);
+  const finite = [sentMs, startedMs, heardMs, endedMs, atMs].filter(Number.isFinite);
   const newestMs = finite.length ? Math.max(...finite) : NaN;
+  if ((w.where === 'cloud' || w.place === 'cloud') && w.asks === true && isOpenWorker(w)) {
+    return { word: PRESENCE_WORDS.workerAsks, titleExtra: '', kind: 'waiting', quiet: null, still: false, newestMs };
+  }
+  if (w.held === true && isOpenWorker(w)) return { word: PRESENCE_WORDS.workerHeld, titleExtra: '', kind: 'off', quiet: null, still: false, newestMs };
   const st = str(w.state);
+  if (st === 'sent') {
+    const signTimes = [sentMs, startedMs, heardMs, atMs].filter(Number.isFinite);
+    const signMs = signTimes.length ? Math.max(...signTimes) : NaN;
+    if (Number.isFinite(signMs) && signMs <= now && now - signMs >= QUIET_MS) {
+      const q = quietInfo(signMs, now, now);
+      return { word: q.word, titleExtra: '', kind: 'off', quiet: q, still: false, newestMs };
+    }
+    const refMs = Number.isFinite(sentMs) ? sentMs : (Number.isFinite(atMs) ? atMs : startedMs);
+    const sAge = Number.isFinite(refMs) ? fmtAge(refMs, now) || 'earlier' : 'earlier';
+    const word = PRESENCE_WORDS.workerSent(sAge);
+    return { word, titleExtra: '', kind: 'waiting', quiet: null, still: false, newestMs };
+  }
   if (st === 'started' || st === 'works' || st === 'last-heard') {
     const signTimes = [startedMs, heardMs, atMs].filter(Number.isFinite);
     const signMs = signTimes.length ? Math.max(...signTimes) : NaN;
@@ -250,27 +281,32 @@ export function whoModel(p, o = {}) {
     const st = presenceStateOf(h);
     const state = chat ? 'chat' : (st === 'set-up-later' || (st === 'used' && h.openNow === true) ? 'open-now' : st);
     const age = str(h.lastUsedAt) ? fmtAge(h.lastUsedAt, now) : null;
-    const proj = h.project && str(h.project.project) ? h.project.project : '';
     const chatAt = h.chat && str(h.chat.lastUsedAt) ? h.chat.lastUsedAt : (chatOf.has(h.id) ? chatOf.get(h.id) : (chat ? h.lastUsedAt : null));
     const chatAge = str(chatAt) ? fmtAge(chatAt, now) : null;
     const task = chat ? null : taskLineOf(h.task);
+    const own = taskPlaceOf(h, task);
+    const on = own || h.project;
+    const proj = on && str(on.project) ? on.project : '';
     const live = state === 'in-use-now';
     const open = state === 'open-now';
     const quiet = quietHere(h, task, live, open, now);
     const shownTask = markNewTask(quietTaskOf(task, quiet));
     // v4.19.0 (§10): the NEWER of its last save and its last read of the project here; a missing save is
     // never said. With a task the task line is what it is on (picture 09); a read as old as "used" is "used".
-    const saved = Date.parse(h.lastSavedAt || '') || 0;
-    const read = Date.parse(h.lastReadAt || '') || 0;
-    const proofAge = saved || read ? fmtAge(saved >= read ? h.lastSavedAt : h.lastReadAt, now) : '';
-    const save = task || !proofAge || (saved < read && state === 'used' && proofAge === age) ? '' : withAge(saved >= read ? 'last save' : 'last read', proofAge);
+    const proof = own || h;
+    const saved = Date.parse(proof.lastSavedAt || '') || 0;
+    const read = Date.parse(proof.lastReadAt || '') || 0;
+    const proofAge = saved || read ? fmtAge(saved >= read ? proof.lastSavedAt : proof.lastReadAt, now) : '';
+    const savedHere = !proofAge || (saved < read && state === 'used' && proofAge === age) ? '' : withAge(saved >= read ? 'last save' : 'last read', proofAge);
+    const save = task ? '' : savedHere;
     return {
       id: h.id, label: h.label, chat, state, live, open, quiet,
       // v4.18.0 (contract §6, §7): the agent (`<scope>/<machine>`), the ONE Orchestrator tag, its task.
       // v4.24.0: `on` = the project a press opens.
-      agent: str(h.agent), orch: !chat && h.role === 'orchestrator', task: shownTask, on: h.project && str(h.project.domain) ? h.project : null,
+      agent: str(h.agent), orch: !chat && h.role === 'orchestrator', task: shownTask, on: on && str(on.domain) ? { domain: on.domain, project: on.project } : null,
       mono: monogram(h.id, h.label), calls: calls.has(h.id) && calls.get(h.id).some((n) => n > 0) ? calls.get(h.id) : null,
       line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (live ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
+      savedHere,
       sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
       used: !quiet && state === 'used' && age ? withAge(USED, age) : '',
       // Open rows by when they opened, the rest by their last call.
@@ -319,15 +355,16 @@ export function whoModel(p, o = {}) {
       const task = tk ? taskLineOf(tk.task) : null;
       const quiet = quietThere(sv, task, heard.others[i].changeAt, now);
       const shownTask = markNewTask(quietTaskOf(task, quiet));
-      const proj = sv ? str(sv.project) : '';
+      const own = tk ? taskPlaceOf(tk, task) : null;
+      const proj = own ? own.project : sv ? str(sv.project) : '';
       const openWord = o1 && (!laneOn || !sv) ? PRESENCE_WORDS.openAtBackup : '';
       const age = sv ? fmtAge(sv.at, now) || 'earlier' : '';
       const ageWord = sv && !task && age !== heard.others[i].age ? withAge('last save', age) : '';
       const rest = [openWord, ageWord || (!task && sv && !proj ? withAge('last save', age) : '')].filter(Boolean).join(' · ');
       return {
-        on: tk || sv ? { domain: str((tk || sv).domain), project: str((tk || sv).project) } : null,
+        on: tk || sv ? { domain: str((own || tk || sv).domain), project: str((own || tk || sv).project) } : null,
         agent: str((tk || sv || {}).agent), id, orch: mine.some((s) => s.role === 'orchestrator'), task: shownTask, quiet,
-        label, mono: monogram(id, label), open: !!o1, at: sv ? sv.at : '',
+        label, mono: monogram(id, label), open: !!o1, at: sv ? sv.at : '', savedAt: own ? str(own.lastSavedAt) : tk ? tk.at : '', headAge: heard.others[i].age,
         proj, rest,
         // "Open at that backup" belongs to a head that says its backup's time.
         line: [openWord, sv ? savedLine(sv, task, heard.others[i].age, now) : ''].filter(Boolean).join(' · '),
@@ -400,7 +437,7 @@ export function whoModel(p, o = {}) {
         const age = fmtAge(s.at, now) || 'earlier';
         const ageWord = task || age === h.age ? '' : withAge('last save', age);
         const rest = [str(s.computer), ageWord || (!proj ? withAge('last save', age) : '')].filter(Boolean).join(' · ');
-        return { agent: '', id: str(s.harnessId), label: s.label, mono: monogram(s.harnessId, s.label), orch: s.role === 'orchestrator', task: shownTask, quiet, at: s.at,
+        return { agent: '', id: str(s.harnessId), label: s.label, mono: monogram(s.harnessId, s.label), orch: s.role === 'orchestrator', task: shownTask, quiet, at: s.at, savedAt: s.at, headAge: h.age,
           domain: str(s.domain), project: proj, proj, rest, on: { domain: str(s.domain), project: proj },
           line: [str(s.computer), savedLine(s, task, h.age, now)].filter(Boolean).join(' · ') };
       }),
@@ -411,6 +448,31 @@ export function whoModel(p, o = {}) {
   const rawWorkers = p.workers && Array.isArray(p.workers.items)
     ? p.workers.items.filter((w) => w && typeof w === 'object' && str(w.id))
     : [];
+  const cloudPassTasks = rawWorkers.filter(
+    (w) => isOpenWorker(w) && (typeof w.pass === 'boolean' || w.asks === true) && (w.where === 'cloud' || w.place === 'cloud') && str(w.task) && str(w.project),
+  );
+  if (cloudPassTasks.length) {
+    const matchCloud = (t) => cloudPassTasks.filter((w) => str(w.task) === t.id && str(w.project) === t.project);
+    const allRows = chips.concat(...others.map((c) => c.saves), ...people.map((x) => x.saves));
+    for (const row of allRows) {
+      if (row.task && (row.task.state === 'todo' || row.task.state === 'in-progress')) {
+        const hits = matchCloud(row.task);
+        if (!hits.length) continue;
+        const asks = hits.some((w) => w.asks === true);
+        row.task = {
+          ...row.task,
+          word: asks ? PRESENCE_WORDS.placeCloudAsks : PRESENCE_WORDS.placeCloud,
+          ...(asks || sentUntaken(p, row.task) ? { untaken: true } : {}),
+        };
+      }
+    }
+  }
+  if (p.workers && Array.isArray(p.workers.gone) && p.workers.gone.length) {
+    for (const row of chips.concat(...others.map((c) => c.saves), ...people.map((x) => x.saves))) {
+      const how = row.task && (row.task.state === 'todo' || row.task.state === 'in-progress') ? goneInCloud(p, row.task) : '';
+      if (how) row.task = { ...row.task, word: how === 'closed' ? PRESENCE_WORDS.goneClosed : PRESENCE_WORDS.goneFinished, untaken: true };
+    }
+  }
   const rawPlans = Array.isArray(p.plans)
     ? p.plans.filter((x) => x && typeof x === 'object' && str(x.harness)
       && ((x.five_hour && typeof x.five_hour === 'object') || (x.week && typeof x.week === 'object')))
@@ -601,6 +663,20 @@ export function whoModel(p, o = {}) {
     }
   }
 
+  // v4.27.0: a task that stands in "In the cloud" stands only there; the agent's row says what it did here.
+  // The task stays in the model (whose turn, the first sentence); only a row past the cap of five keeps it on screen.
+  const inBox = crew && crew.cloud ? crew.cloud.workers.filter((w) => w.open && w.task) : [];
+  for (const row of chips.concat(...others.map((c) => c.saves), ...people.map((x) => x.saves))) {
+    const t = row.task;
+    if (!t || (t.word !== PRESENCE_WORDS.placeCloud && t.word !== PRESENCE_WORDS.placeCloudAsks)) continue;
+    if (!inBox.some((w) => w.task.id === t.id && w.project === t.project)) continue;
+    row.taskInBox = true;
+    if (row.savedHere && !row.used) row.line = [row.line, row.savedHere].filter(Boolean).join(' · ');
+    // Elsewhere, as on a row without a task: never the time its head already says.
+    const age = row.savedAt ? fmtAge(row.savedAt, now) || 'earlier' : '';
+    if (age && age !== row.headAge) row.rest = [row.rest, withAge('last save', age)].filter(Boolean).join(' · ');
+  }
+
   // Failed helpers on this or another computer (not in the cloud): shown at their leader's row
   // until the leader's next handoff (handedOff) or a day, even when crew is otherwise absent.
   const failedLists = new Map();
@@ -785,6 +861,13 @@ export function backupLinkModel(s, now = Date.now()) {
   return { where: m ? 'GitHub · ' + m[1] : 'GitHub', when: backupWords(s, now) || '', auto: a && !a.enabled ? 'automatic backup is off on this computer' : '', waits: (num(s.changesCount) || 0) > 0 || !s.lastSync };
 }
 
+/** v4.27.0: the cloud takes the place on the right while no other computer and no colleague stands there. PURE. */
+export function cloudOnRight(m) {
+  const list = m && Array.isArray(m.others) ? m.others : [];
+  const cloud = !!(m && m.crew && m.crew.cloud) || list.some((c) => c.cloud);
+  return cloud && !list.some((c) => !c.cloud) && !((m && m.teamRoutes) || []).length;
+}
+
 /** The lines drawn on "Who is working where", only for places the markup really draws. PURE. */
 export function whoLines(m, o = {}) {
   if (!m) return [];
@@ -809,6 +892,11 @@ export function whoLines(m, o = {}) {
       for (const c of clouds) {
         lines.push({ id: 'pc:' + c.key, from: 'backup', to: 'pc:' + c.key, tone: m.cloudSetUp ? 'on' : 'idle' });
       }
+    }
+  } else if (cloudOnRight(m)) {
+    // Without a backup the cloud stands beside this computer: one line, straight from The Curator.
+    for (const key of m.crew && m.crew.cloud ? ['cloud'] : clouds.map((c) => c.key)) {
+      lines.push({ id: 'pc:' + key, from: 'cur', to: 'pc:' + key, tone: m.crew && m.crew.cloud || m.cloudSetUp ? 'on' : 'idle' });
     }
   }
   for (const t of m.teamRoutes || []) {

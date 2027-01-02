@@ -33,6 +33,9 @@ if (days.some((d) => !Number.isFinite(d)) || !(jobs >= 1) || args.some((a) => a.
 
 // These read the knowledge folder their own way: they are red when CURATOR_TEST_DOMAINS_DIR is set.
 const NO_DOMAINS_DIR = new Set(['test-cloud-fold.js', 'test-cloud-fold-check.js', 'test-roundtrip-canary.js']);
+// These test the two variables themselves, or the paths without them: they are red when either is set (each runs in a box of its own, HOME included).
+const NO_TEST_DIRS = new Set(['test-paths.js', 'test-logger.js', 'test-mcp-usage.js', 'test-desktop-shell-win32.js',
+  'test-next-existing-knowledge-folder.js', 'test-cloud-unsent.js', 'test-cloud-compile-app.js']);
 
 const manifest = readFileSync(path.join(HERE, 'run-tests.js'), 'utf8');
 const offline = [...manifest.slice(manifest.indexOf('const OFFLINE = ['), manifest.indexOf('\n];')).matchAll(/^\s*'([^']+\.js)'/gm)].map((m) => m[1]);
@@ -106,7 +109,7 @@ async function runDay(day) {
   await proveClock(boxes[0], so, day);
   const queue = [...suites]; const red = []; const skipped = []; const t0 = Date.now();
   const one = async (dir, suite) => {
-    const r = await inside(dir, so, [process.execPath, 'scripts/run-tests.js', suite], NO_DOMAINS_DIR.has(suite) ? { CURATOR_TEST_DOMAINS_DIR: undefined } : {});
+    const r = await inside(dir, so, [process.execPath, 'scripts/run-tests.js', suite], NO_TEST_DIRS.has(suite) ? { CURATOR_TEST_USER_DATA_DIR: undefined, CURATOR_TEST_DOMAINS_DIR: undefined } : NO_DOMAINS_DIR.has(suite) ? { CURATOR_TEST_DOMAINS_DIR: undefined } : {});
     return { suite, ok: r.code === 0, skip: /· [1-9]\d* skipped/.test(r.text), text: r.text };
   };
   await Promise.all(boxes.map(async (dir) => {

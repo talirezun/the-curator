@@ -252,7 +252,7 @@ section('§5 the token, and what an agent gets');
   const P = await project('token', [line('T-001', '#31')]);
   gh(); later(); asked.length = 0; answers = { 31: () => reply(500, { message: 'echo ' + TOKEN }) };
   const r = await call({ domain: D, project: P });
-  ok(r.status === 200 && JSON.stringify(Object.keys(r.body)) === '["ok","asked","changed"]' && asked[0].auth === 'Bearer ' + TOKEN && !asked[0].url.includes(TOKEN), 'the token goes into the header, not into the address; the answer is three plain fields', r.body);
+  ok(r.status === 200 && JSON.stringify(Object.keys(r.body)) === '["ok","asked","changed","pass"]' && r.body.pass.state === 'none' && asked[0].auth === 'Bearer ' + TOKEN && !asked[0].url.includes(TOKEN), 'the token goes into the header, not into the address; the answer is plain fields (`pass`: nothing was sent, v4.27.0)', r.body);
   ok((await call({ domain: D, project: '../x' })).status === 400 && (await call({ domain: 'nope', project: P })).status >= 400, 'a wrong name is refused');
   later(); answers = { 31: mergedPull(31, '2026-12-16T11:16:00Z') };
   await call({ domain: D, project: P });
@@ -328,8 +328,14 @@ section('§7 when the page asks');
   ok(posts() === 2, 'one that comes later, by the tick, waits for the next look');
   st.ensure('d', 'p', { visit: 2 }); await tick();
   ok(posts() === 3, 'the page opened again: it asks');
+  // v4.27.0: an agent reports work sent to the cloud while the page stands open: that news is looked at once.
+  const rep = (sentAt) => ({ items: [{ id: 'w1', task: 'T-001', place: 'cloud', sentAt, takenAt: null, open: true }] });
+  data = { ...data, passReport: rep('a') }; t += 31000; st.ensure('d', 'p', { visit: 2 }); await tick();
+  const once = posts(); t += 31000; st.ensure('d', 'p', { visit: 2 }); await tick();
+  ok(once === 4 && posts() === 4, 'a new report of work in the cloud asks once, the same report never again', [once, posts()]);
+  data = { ok: true, on: true, tasks: [], github: { ask: true } };
   vis = 'hidden'; st.ensure('d', 'p', { visit: 3 }); await tick();
-  ok(posts() === 3, 'opened while hidden: not before somebody looks');
+  ok(posts() === 4, 'opened while hidden: not before somebody looks');
   st.stop();
 }
 

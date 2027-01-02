@@ -173,7 +173,8 @@ section('§6 what Default Home says of needs, warnings and the backup, Pro Home 
       homeCache: data, setupLeftNow: () => left, setupTold: () => told, setupOverview: () => null, harnessItems: () => [], SNOOZE_RULE: null, putAwayItems: () => null, isTold: () => false,
       askModel: () => null, mapDomain: () => null, firstShows: () => false, mountFirst: () => {}, carryCards: () => [], isCurrentMount: () => true, isPro: () => pro, showsWork: () => pro, leaveWork: () => {}, painted: false,
       setMain: (h) => { html = h; }, patchMain: (h) => { html = h; }, loadWork: () => {}, workOn: false, workPage: { renderWork: (el, c) => { given = c; } },
-      document: { getElementById: () => ({}) }, goFromWork: () => {}, bind: () => {}, setHomeNeedsCount: () => {},
+      document: { getElementById: () => ({}) }, goFromWork: () => {}, bind: () => {}, setHomeNeedsCount: () => {}, needsOrder: { held: () => null, begin: () => {}, take: () => {} },
+      enteredAt: Date.now(),   // v4.27.0: when Home was opened (home.js mount); paint() hands it to the pictures as `begun`
     };
     new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + names.map((n) => functionSource(src, n)).join('\n') + '\npaint(1);')(env);
     return pro ? workPageHtml({ data: null, range: 'week', ...given }) : html;

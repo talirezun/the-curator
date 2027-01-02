@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.26.2` | The menu bar icon is live (the middle dot 1 to 2 seconds after an agent's call, out 30 seconds after the last one), a press on Your brain's side list is no longer lost (v4.26.1 had announced that repair without carrying it), and corrected sentences about v4.26.1. |
 | `v4.26.1` | The menu bar and tray icon shows when an agent on this computer is at work (four states), Setup writes `CLAUDE.md` for Claude, an opened merge message goes quiet until news, **Not now** counts everywhere, both folders of a doubled project are named, a lighter Setup and a live job that can finish. Its row also announces a repair of Your brain's side list that it did not carry: that came with v4.26.2. |
 | `v4.26.0` | "Just talk": start a project by saying it and pressing Yes, start, one Home that shows who works where (also in the cloud), a plain "Your backup" card, one delete card with Undo, and warnings you can put away. |
 | `v4.25.0` | "The cloud records": Claude and ChatGPT on the phone and the web can save notes, plans, pages and new brains on your own server, and Back up now brings them home. |

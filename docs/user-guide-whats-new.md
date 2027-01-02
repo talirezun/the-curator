@@ -1,8 +1,63 @@
 # User guide: what is new, step by step
 
-Chapters 5c to 5m of the [user guide](user-guide.md) (5j, *Just talk*, stands in the user guide itself). The newest is **5m** ([what changed in v4.26.2](#5m-step-by-step-what-is-new-in-v4262)).
+Chapters 5c to 5o of the [user guide](user-guide.md) (5j, *Just talk*, stands in the user guide itself, and 5n, *Take it to the cloud, bring it back*, has [its own page](user-guide-cloud.md)). The newest is **5o** ([what changed in v4.27.0](#5o-step-by-step-what-is-new-in-v4270)).
 
 **The older chapters describe the screens as they were in their version.** Since v4.23.0, where they name a tab of a project (**Handoffs**, **Tasks**, **Agent harnesses**, **What they read**), a Pro control, or Home's map and cards, look in [Where did it go?](#where-did-it-go).
+
+---
+
+## 5o. Step by step: what is new in v4.27.0
+
+**In one line:** before you leave, one press takes your open tasks to cloud agents on GitHub, and one press brings the work back.
+
+**An example.** You build `tea-timer` with Claude Code and you have to go in ten minutes. You press **Take it to the cloud** and paste the copied words to your agent. It finishes or pauses what it is doing and puts the tasks that can go on elsewhere on your private GitHub. You close the computer. On your phone GitHub rings: *Ready to merge*. In the evening you press **Bring it back**.
+
+### Take it to the cloud, bring it back
+
+- **One button beside Continue…** on a project's page, the same with Pro on and off. It only copies words for your agent. The Curator starts no agent and writes nothing to GitHub.
+- **One line under the project's name** says where the work is. *"You can close this computer."* stands there only after The Curator has asked GitHub and no task is left outside the cloud.
+- **Where a task is** stands in its grey words: *in the cloud · taken 19:44*.
+- **Needs you** has a row when a task in the cloud waits for your answer, was not sent, not taken or not checked, when `main` was changed without a pull request, or when you stopped the cloud agents. On Home a row reminds you of work that is out, with **Bring it back**.
+- **Nobody checks their own work.** The other lab checks, or a fresh session of the same lab. You merge in every case.
+
+Everything step by step, with the one-time set-up of about seven steps: [Take it to the cloud, bring it back](user-guide-cloud.md).
+
+### One new right for your GitHub token
+
+To see whether your tasks are really in the cloud, The Curator needs a **Your code** token with **Pull requests: Read-only** beside **Contents: Read-only**. Your present token goes on working for everything else. Without the new right the page repeats what your agent says and **never** says *"You can close this computer."* [How to add it](user-guide-cloud.md#1-give-the-curators-github-token-the-new-right-pull-requests-read-only).
+
+### The icon in the menu bar
+
+The small dot at the top right now also lights when an agent **in the cloud** waits for your answer, or stopped because its order was changed and must be sent again. It goes out when you press **Open #n** or **Not now**, or when The Curator sees that it is settled.
+
+### Who is working where (Home, with Pro on)
+
+- **With one computer** the box **In the cloud** stands beside it on the right, no longer under it, and the cards are no longer as wide as the page. With a second computer or a colleague nothing moved.
+- **A task in the cloud stands once**, in that box. The card of its agent on this computer shows the project and the last save instead of the task; a press on the card still opens the task.
+- **A card names one project.** When an agent used one project last and has its task in another, the card now names the project of the task.
+- When nobody uses The Curator now but *+2 more, used earlier* stands below, the box says *No agent harness is in use here now.* It no longer says that nobody used it for 14 days.
+
+### Lists stand still under your hand
+
+The projects that need you come first in the list of **Agents' brain**. The answers that decide this arrive just after the page opens, and the rows could change places while you were pressing one, so the neighbour opened. Now the order waits while your pointer or keyboard is in the list. **Needs you** on Home does the same. What you press yourself shows at once.
+
+### What you do
+
+1. **Update every computer on the same day.** An older version shows a task that was only sent as *started*.
+2. **Quit and reopen every agent app** (the Claude app, Claude Code, Codex, Antigravity, OpenCode). One that stayed open over the update drops the new parts of its reports.
+3. **Setup** offers the newer skills: press **Update**. In the Claude app or on claude.ai, upload the zip of `curator-continuity` again.
+4. If you want to use the cloud: the new right for the token, and the one-time set-up.
+
+Your server for Claude & ChatGPT did not change.
+
+### What to know before you use it
+
+- **While a question of Claude's is open, GitHub shows a green Merge button** on a task that is not finished. Merge only after *Ready to merge*.
+- **The Claude app on your phone may ring too.** Only GitHub's ring means that it is your turn.
+- **Claude signs its comments** with *Generated by Claude Code*.
+- **Antigravity looks once an hour**; **Run Now** makes it faster.
+- **Repositories of an organisation are not supported yet**, and there is no cloud text for Codex yet.
+- **Not tried yet:** a whole night with the computer closed, and the rounds at 23:00, 03:00 and 06:00.
 
 ---
 

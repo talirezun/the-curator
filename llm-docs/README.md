@@ -110,6 +110,8 @@ release checklist:
 > model, label or URL changes, **and then re-upload every file to
 > Lumina by hand.**
 
+**Outstanding for v4.27.0**: `curator-user-guide.md`, `curator-agent-memory.md` and `curator-links.md` changed (take it to the cloud). Upload EVERY file again. The skill `curator-continuity` changed too (§14): a new zip for claude.ai.
+
 **Outstanding for v4.25.0**: a NEW file, `curator-phone-saving.md`, must be uploaded to Lumina; `curator-phone-and-web.md`, `curator-overview.md`, `curator-user-guide.md`, `curator-agent-memory.md` and `curator-links.md` changed. Upload EVERY file again.
 
 **Outstanding for v4.21.0**: a NEW file, `curator-phone-and-web.md`, must be uploaded to Lumina; `curator-user-guide.md`, `curator-overview.md`, `curator-agent-memory.md` and `curator-links.md` changed. Upload EVERY file again.

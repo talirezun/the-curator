@@ -90,6 +90,8 @@ function targetOf(it) {
   const f = it.fix || {};
   if (f.kind === 'door') return { view: 'setup', ...(f.door || f.target || {}) };
   if (f.kind === 'tasks') return { view: 'projects', tab: 'now', ...f.target };
+  if (f.kind === 'pass-back') { const t = f.target && typeof f.target === 'object' ? f.target : {}; return { view: 'projects', tab: 'now', domain: t.domain, project: t.project }; }
+  if (f.kind === 'asks') { const t = f.target && typeof f.target === 'object' ? f.target : {}; return { view: 'projects', tab: 'now', domain: t.domain, project: t.project, task: t.task }; }
   if (f.kind === 'page') return f.target;
   if (f.kind === 'last') return { view: 'projects', domain: f.target.domain, project: f.target.project, panel: 'last', ...(f.target.stream && f.target.machine ? { stream: f.target.stream, machine: f.target.machine, ...(f.target.at ? { at: f.target.at } : {}) } : {}) };
   if (f.kind === 'open') return { view: 'projects', ...f.target };
@@ -105,10 +107,10 @@ function levelsOf(f) {
   const projects = entries.map((e) => HM.mergeNeedsSummary({ domain: e.domain, project: e.slug, needs: null, needRows: null, resumes: null, keptAt: null, savedAnywhere: undefined }, e));
   const hereName = f.presence && f.presence.thisComputer ? f.presence.thisComputer.name : '';
   const list = HM.homeNeeds({
-    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks' || r.kind === 'cloud'), modelNeeds: f.models, split: f.split === true,
+    now: f.now, domains: [], team: f.team, projects, presence: f.presence, sync: f.sync, hereName, setup: f.overview, taskNeeds: f.rows.filter((r) => r.kind === 'tasks' || r.kind === 'cloud' || r.kind === 'pass' || r.kind === 'asks' || r.kind === 'stuck'), modelNeeds: f.models, split: f.split === true,
   });
   // A team's rows are final as the server wrote them (needs-summary.js teamNeedsRows); once Home draws them itself they are in the list by their key.
-  for (const r of f.rows) if (r.kind !== 'tasks' && r.kind !== 'cloud' && !list.some((x) => x.key === r.key)) list.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
+  for (const r of f.rows) if (r.kind !== 'tasks' && r.kind !== 'cloud' && r.kind !== 'pass' && r.kind !== 'asks' && r.kind !== 'stuck' && !list.some((x) => x.key === r.key)) list.push({ ...r, brain: 'agents', cls: r.kind, ...(r.reason ? { teamReason: r.reason } : {}) });
   return HM.homeLevels(list, leftModel(f.overview, { plan: f.plan, settled: f.settled }), { rule: SNOOZE, items: f.snoozes, now: f.now });
 }
 /** Home's red and amber rows over the facts, and the serious ones that were put off: they stay in the number, so they stay

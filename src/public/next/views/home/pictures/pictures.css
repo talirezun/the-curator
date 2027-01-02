@@ -103,6 +103,10 @@
 .hw-map.is-alone { grid-template-columns: minmax(0, 1fr); }
 .hw-map:not(.is-alone):not(:has(.hw-others)) { grid-template-columns: minmax(0, 1fr) 84px 200px; }
 .hw-map:not(.is-alone):not(:has(.hw-others)) .hw-routes { grid-column: 3; }
+/* v4.27.0: one computer and the cloud, no backup: two boxes and one line between them. */
+.hw-map.is-pair { grid-template-columns: minmax(0, 5fr) 84px minmax(0, 4fr); }
+.hw-map.is-pair .hw-routes { grid-column: 3; display: block; }
+.hw-map.is-pair .hw-route { display: block; }
 .hw-map.is-pointing .kl-lines .kl-line { opacity: .25; }
 .hw-map.is-pointing .kl-lines .kl-line.is-pointed { opacity: 1; stroke: var(--accent-text); }
 
@@ -488,6 +492,24 @@
 .hw-o1 .hm-pc-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hw-others .hm-pc-text > .hm-pc-line, .hw-cloud .hm-pc-text > .hm-pc-line { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* v4.27.0: the cloud on the right, as another computer stands there: two short lines a row, nothing cut. */
+.hw-others .hc-item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: var(--space-4); row-gap: 2px; padding: var(--space-3) var(--space-4); }
+.hw-others .hc-item .hm-pc-mono { grid-row: 1 / 3; width: 26px; height: 26px; font-size: var(--text-xs); }
+.hw-others .hc-item .hc-word { grid-column: 3; grid-row: 1; }
+.hw-others .hc-item .hc-task, .hw-others .hc-item .hc-proj, .hw-others .hc-item .hc-sub { grid-column: 2 / 4; grid-row: 2; }
+.is-cloud-right .hw-here .hw-l2, .hm-pc-agent.is-task-away .hw-l2 { flex-wrap: wrap; row-gap: 2px; }
+/* v4.27.0: nothing stands beside this computer: an agent is one line high, not a wide empty card. */
+@container (min-width: 1001px) {
+  .hw-map.is-alone .hw-here .hm-pc-agent, .hw-map:not(:has(.hw-others)) .hw-here .hm-pc-agent { align-items: center; }
+  .hw-map:not(:has(.hw-others)) .hw-here .hm-pc-text { flex-flow: row wrap; align-items: center; gap: 2px var(--space-5); }
+  .hw-map:not(:has(.hw-others)) .hw-here .hm-pc-name { flex: 0 0 auto; min-width: 252px; }
+  .hw-map:not(:has(.hw-others)) .hw-here .hw-l2 { display: contents; }
+  .hw-map:not(:has(.hw-others)) .hw-here .hw-l2 > .hm-pc-line { flex: 0 1 auto; }
+  .hw-map:not(:has(.hw-others)) .hw-here .hm-pc-task { margin: 0; }
+  .hw-map:not(:has(.hw-others)) .hw-here .hm-pc-state { order: 9; }
+  .hw-map:not(:has(.hw-others)) .hw-cur { min-height: 84px; }
+}
+
 /* The foot takes no height at rest; .hw-say overlays the bottom edge while pointing so nothing shifts. */
 .hw-foot {
   grid-column: 1 / -1;
@@ -630,9 +652,34 @@
   .hw-foot { grid-column: 1; order: 4; min-width: 0; }
   .hm-pc-wait { min-height: 292px; }
 }
+/* v4.27.0: two boxes need no more than 700 px beside each other; below that the cloud stands under this computer. */
+@container (min-width: 701px) and (max-width: 1000px) {
+  .hw-map.is-pair { grid-template-columns: minmax(0, 5fr) 52px minmax(0, 4fr); align-items: center; }
+  .hw-map.is-pair .hw-left { display: flex; }
+  .hw-map.is-pair .hw-routes { display: block; grid-column: 3; }
+  .hw-map.is-pair .hw-route { display: block; margin-top: 0; }
+  .hw-map.is-pair .hw-others { padding-left: 0; }
+  .hw-map.is-pair .hw-inside { column-gap: 32px; }
+  .hw-map.is-pair .hw-here > .hw-port { display: none; }
+  .hw-map.is-pair .hw-foot { grid-column: 1 / -1; }
+}
+@container (max-width: 1000px) {
+  .hw-others .hw-cloud { margin: 0; }
+}
+@container (max-width: 700px) {
+  .hw-map.is-pair { grid-template-columns: minmax(0, 1fr); }
+  .hw-map.is-pair .hw-routes { display: contents; }
+  .hw-map.is-pair .hw-route { margin-top: 40px; }
+  .hw-map.is-pair .hw-others { padding-left: 0; }
+}
 @container (max-width: 520px) {
   .hw-inside { grid-template-columns: minmax(0, 1fr) 64px; column-gap: 28px; }
   .hw-others .hm-pc-head, .hw-cloud .hm-pc-head { flex-wrap: wrap; }
+  /* v4.27.0: at a phone's width nothing of the new rows is cut: the card's line wraps, a cloud row's state stands under its task. */
+  .is-cloud-right .hw-here .hw-l2 > .hm-pc-line { white-space: normal; }
+  .hw-others .hc-item .hm-pc-mono { grid-row: 1 / 4; }
+  .hw-others .hc-item .hm-pc-name { grid-column: 2 / 4; }
+  .hw-others .hc-item .hc-word { grid-column: 2 / 4; grid-row: 3; margin-left: 0; text-align: left; }
   .hw-others .hm-pc-title, .hw-cloud .hm-pc-title { flex: 1 1 60%; }
   .hw-others .hm-pc-asof-wrap, .hw-cloud .hm-pc-asof-wrap { flex: 0 0 100%; max-width: 100%; margin-left: 0; }
   .hw-l2 { flex-wrap: wrap; row-gap: var(--space-1); }

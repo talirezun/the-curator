@@ -98,6 +98,39 @@ console.log('\n§1 Home, when a part cannot be read');
     ok(still === '/api/presence' && now.taskNeeds.length === 1 && failed.taskNeeds.length === 1, '★ a save that came in: what waits for you is read again; nothing saved, nothing more asked; not read, what was known stands', { still, now: now.taskNeeds, failed: failed.taskNeeds });
   }
   {
+    // v4.27.0: an agent reports that its cloud task asks, and later that it was answered. That is no handoff; the rows are read all the same, Backup's state is not.
+    const asked = []; let status = 0; const rep = (o) => ({ ok: true, here: [], lane: { on: false }, workers: { items: [{ id: 'w-4', domain: 'd', project: 'p', task: 'T-004', state: 'works', where: 'cloud', pass: true, heard: '2027-01-01T20:00:00Z', age: '1 min', ...o }] } });
+    let p = rep({}); let rows = { ok: true, rows: [] };
+    const env = { HM, homeCache: { ...(await rig()()), presence: p, taskNeeds: [] }, isCurrentMount: () => true, document: { visibilityState: 'visible' }, getJson: async (u) => { asked.push(u); return u === '/api/needs' ? rows : p; }, paintBadge: () => {}, paint: () => {}, showsWork: () => true, readSyncStatus: async () => { status++; }, readStarts: async () => null, keptStarts: () => null };
+    const tick = new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + functionSource(src, 'rereadPresence') + '\nreturn async () => { await rereadPresence(1); return homeCache; };')(env);
+    await tick(); p = rep({ heard: '2027-01-01T20:04:00Z', age: 'just now' }); await tick(); const still = asked.join();
+    rows = { ok: true, rows: [{ kind: 'asks', domain: 'd', project: 'p', task: 'T-004' }] }; p = rep({ asks: true }); const on = (await tick()).taskNeeds.length; rows = { ok: true, rows: [] }; p = rep({}); const off = (await tick()).taskNeeds.length; const n = asked.length; await tick();
+    ok(still === '/api/presence,/api/presence' && on === 1 && off === 0 && asked.length === n + 1 && status === 0, '★ a report without a handoff: its question comes and goes with the same look; a report that only says "still there" asks nothing more', { still, on, off, status, asked });
+  }
+  {
+    // v4.27.0 (second reading): the rows were not read, or are of a time before the report: the next look reads them; once they are of that time, no more.
+    const asked = []; let fail = false; const rep = (mark, o = {}) => ({ ok: true, here: [], lane: { on: false }, mark, workers: { items: [{ id: 'w-4', domain: 'd', project: 'p', task: 'T-004', state: 'works', where: 'cloud', pass: true, ...o }] } });
+    let p = rep('1'); let rows = { ok: true, mark: '1', rows: [] };
+    const env = { HM, homeCache: { ...(await rig()()), presence: p, taskNeeds: [], rowsMark: '1' }, isCurrentMount: () => true, document: { visibilityState: 'visible' }, getJson: async (u) => { asked.push(u); if (u === '/api/needs') { if (fail) throw new Error('x'); return rows; } return p; }, paintBadge: () => {}, paint: () => {}, showsWork: () => true, readSyncStatus: async () => {}, readStarts: async () => null, keptStarts: () => null };
+    const tick = new Function('env', 'let { ' + Object.keys(env).join(', ') + ' } = env;\n' + functionSource(src, 'rereadPresence') + '\nreturn async (set) => { if (set) homeCache = { ...homeCache, ...set }; await rereadPresence(1); return homeCache; };')(env);
+    const needs = () => asked.filter((u) => u === '/api/needs').length; const row = [{ kind: 'asks', domain: 'd', project: 'p', task: 'T-004' }];
+    await tick(); const rest = needs(); fail = true; p = rep('2', { asks: true }); rows = { ok: true, mark: '2', rows: row }; const lost = (await tick()).taskNeeds.length; fail = false; const back = (await tick()).taskNeeds.length; const n = needs(); await tick(); await tick();
+    ok(rest === 0 && lost === 0 && back === 1 && needs() === n, '★ the rows could not be read once: the next look reads them, and then asks no more', { rest, lost, back, n, now: needs() });
+    // GitHub's answer brought rows, and presence after them already knew the report: the marks differ.
+    const late = (await tick({ taskNeeds: [], rowsMark: '1', presence: rep('2', { asks: true }) })).taskNeeds.length; ok(late === 1, '★ rows of an earlier time beside a presence that knows the report: read again', { late });
+  }
+  {
+    // v4.27.0 (second reading): a reading of everything that began before the report, and ends after the quick look drew its row.
+    const old = { presence: { ok: true, n: 'old' }, taskNeeds: [], rowsMark: '1', missing: ['tasks', 'presence'] }; const no = HM.readNo(); const later = HM.readNo();
+    const cache = { presence: { ok: true, n: 'new' }, taskNeeds: [{ kind: 'asks' }], rowsMark: '2', presenceNo: later, rowsNo: HM.readNo() }; const got = HM.keepNewer(old, cache, no);
+    ok(got.presence.n === 'new' && got.taskNeeds.length === 1 && got.rowsMark === '2' && !got.missing.length, '★ the whole reading ends late: the row that came in between stays', got);
+    const fresh = HM.keepNewer(old, cache, HM.readNo()); ok(fresh.presence.n === 'old' && !fresh.taskNeeds.length && fresh.missing.length === 2, 'and a later whole reading stands as it was read', fresh);
+    for (const [what, missing] of [['the rows', ['tasks']], ['a start list only', ['tasks']]]) { const half = HM.keepNewer({ ...old, rowsMark: what === 'the rows' ? '' : '2', missing }, null, HM.readNo()); ok(HM.rowsBehind({ mark: '2' }, half) && HM.rowsBehind({ mark: '1' }, half), '★ a whole reading without ' + what + ': the next look reads the rows', half.rowsMark); }
+    ok(!HM.rowsBehind({ mark: '1' }, fresh.missing.length ? { rowsMark: '1' } : {}) && !HM.rowsBehind({}, { rowsMark: '1' }), 'the same word, or none: nothing is read');
+    const two = (a, b) => ({ workers: { items: [a, b] } }); const x = { id: 'a', project: 'p', task: 'T-1', state: 'works' }, y = { id: 'a', project: 'p', task: 'T-2', state: 'works' };
+    ok(HM.reportsMark(two(x, y)) === HM.reportsMark(two(y, x)), 'two workers that only say “still there” in turn change nothing');
+  }
+  {
     // v4.26.0: a start list sent while Home stands open shows on the next look, without asking /api/needs; a failed read keeps what Home had and adds nothing to missing.
     const asked = []; let paints = 0; const p = { ok: true, here: [], lane: { on: false } };
     let startsOk = true; let starts = { lists: [], halfway: [], elsewhere: [] };
@@ -125,7 +158,7 @@ console.log('\n§2 the project list asks for waiting tasks only when there is a 
   let t = 1e6; const asked = [];
   let summary = { ok: true, projects: [{ domain: 'd', slug: 'p', needs: [], checkedAt: 'a' }] };
   let needs = { ok: true, rows: [{ domain: 'd', project: 'p' }] };
-  const api = new Function('fetch', 'Date', 'isCurrentMount', 'renderSidebar', 'keyOf', 'setTimeout',
+  const api = new Function('fetch', 'Date', 'isCurrentMount', 'listAgain', 'keyOf', 'setTimeout',
     'let prjNeedsSummary = null; let prjNeedsSummaryAt = 0; let prjWaitsDue = true;\n' + functionSource(src, 'seedNeedsSummary') + '\n' + functionSource(src, 'askWaits')
     + '\nreturn { seedNeedsSummary, askWaits, waits: () => prjNeedsSummary && [...prjNeedsSummary.waits] };')(
     async (u) => { asked.push(u); const j = u === '/api/needs' ? needs : summary; return { ok: j !== null, json: async () => j }; }, { now: () => t }, () => true, () => {}, (a, b) => a + '/' + b, () => {});

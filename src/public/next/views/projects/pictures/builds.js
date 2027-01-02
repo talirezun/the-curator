@@ -9,6 +9,7 @@ import { marker, markerShape } from '../../../shared/status.js';
 import { monoTile, noteCard, codeWords } from '../../../shared/handoff.js';
 import { fmtAgeSkew, fmtCount, plainGoal } from '../../../shared/format.js';
 import { whereWords } from '../../../shared/words.js';
+import { placeWordsOf } from '../../../shared/pass-view.js';
 import { optionButton } from '../../setup/page.js';
 import { atWords } from '../moments.js';
 import { monogram } from '../model.js';
@@ -63,7 +64,7 @@ function deskLine(t, p) {
     if (p.needIds.has(t.id)) return r && r.kind === 'asked' ? r.text + ' it. You merge it after that.' : r && r.kind === 'changes' ? r.text + ' first.' : 'Waits for your merge.';
     return r ? r.text + (r.kind === 'asked' ? ' it. Nothing for you yet.' : '.') : 'Waits for its merge.';
   }
-  return lastWord(t) || cardLine(t, p).text;
+  return lastWord(t) || cardLine(t, p, { place: false }).text;
 }
 
 /** One builder's box. A press anywhere on it is the press on its task in the strip (`data-pn-open`, tasks-wire.js), so a task stays ONE control. */
@@ -71,7 +72,9 @@ function builderHtml(b, p, finished) {
   const { a } = b; const t = b.task;
   const ago = str(a.lastSaved) ? fmtAgeSkew(a.lastSaved, p.now) || 'earlier' : '';
   const inUse = a.presence === 'in-use-now' && !p.past;
-  const where = [a.here ? 'this computer' : whereWords(str(a.computer), true), p.past || finished ? '' : inUse ? 'in use now' : ago ? 'saved ' + ago : 'no save yet'].filter(Boolean).join(' · ');
+  const shown = t || b.next;
+  const passPlace = !p.past && !finished && shown ? placeWordsOf(p.pass, shown.id) : '';
+  const where = passPlace || [a.here ? 'this computer' : whereWords(str(a.computer), true), p.past || finished ? '' : inUse ? 'in use now' : ago ? 'saved ' + ago : 'no save yet'].filter(Boolean).join(' · ');
   const need = !!t && p.needIds.has(t.id);
   const cant = !p.past && a.here === true && p.cantWork.has(a.harness);
   const won = finished && b.won.length > 0;

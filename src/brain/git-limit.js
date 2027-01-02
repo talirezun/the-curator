@@ -162,14 +162,22 @@ export function spawnStats() {
 
 // ── The write epoch ─────────────────────────────────────────────────────────
 let _epoch = 0;
+// v4.27.0: the writes the app made ITSELF (a mutating request, a git write), apart from what the knowledge-folder watcher
+// saw. A kept reading of a PROJECT's repository (git-facts.js) is keyed by that repository's own files; a page saved
+// in the knowledge folder says nothing about it. Counted together, every handoff an agent saved, and on a first launch
+// the app's own identity files, made the next reading ask every project folder again (2 processes each: 14 of a page
+// load's 58, limit 46).
+let _ownEpoch = 0;
 /** Something may have changed on disk (a mutating request, a sync job, a watched change). */
-export function noteWrite() { _epoch++; }
+export function noteWrite() { _epoch++; _ownEpoch++; }
 export function writeEpoch() { return _epoch; }
 /** v4.24.0: how often the watcher saw a change in a domain's `state/` (handoffs, tasks, briefs), apart from every other
  *  file: a page of an article being added is no news to a picture of who works on what. A watcher that names no file counts. */
-let _stateEpoch = 0;
-export function noteFolderChange(file) { _epoch++; if (typeof file !== 'string' || /(^|[\\/])state([\\/]|$)/.test(file)) _stateEpoch++; }
+let _stateEpoch = 0; let _stateAt = null;
+export function noteFolderChange(file) { _epoch++; if (typeof file !== 'string' || /(^|[\\/])state([\\/]|$)/.test(file)) { _stateEpoch++; _stateAt = Date.now(); } }
 export function stateEpoch() { return _stateEpoch; }
+/** When something in a domain's `state/` last changed on this computer (ms), or null: nothing since the app started. */
+export function stateChangedAt() { return _stateAt; }
 
 /**
  * v4.22.0: ONE kept answer, and the one rule for it: it lives `ttlMs`, and never across a write (the epoch).
@@ -217,7 +225,9 @@ const _memos = new Set();
  * another fingerprint) is never handed to a caller asking after the write
  * (v4.17.1, review M4 + m1).
  */
-export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64, growTo = 0 }) {
+export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64, growTo = 0, watched = true }) {
+  // `watched: false`: the answer does not depend on the knowledge folder, so only the app's own writes make it old.
+  const epochNow = () => (watched ? _epoch : _ownEpoch);
   const kept = new Map();      // key → { at, fp, epoch, value, ttl }
   const flying = new Map();    // key → { p, epoch, fp }
   // (R2, v4.17.1) `growTo`: a lifetime that DOUBLES (up to growTo ms) each time
@@ -227,8 +237,8 @@ export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64, growTo =
   function start(key, fp) {
     const f = flying.get(key);
     // m1: join a flight only when it began in THIS write epoch with this fingerprint.
-    if (f && f.epoch === _epoch && f.fp === fp) return f.p;
-    const epoch = _epoch;
+    if (f && f.epoch === epochNow() && f.fp === fp) return f.p;
+    const epoch = epochNow();
     const prev = kept.get(key);
     const entry = { epoch, fp, p: null };
     entry.p = Promise.resolve().then(() => compute(key)).then((value) => {
@@ -248,7 +258,7 @@ export function memo({ ttlMs, compute, keep = () => true, maxKeys = 64, growTo =
     get(key = '', fp = null) {
       const k = kept.get(key);
       if (k) {
-        const current = k.fp === fp && k.epoch === _epoch;
+        const current = k.fp === fp && k.epoch === epochNow();
         if (current && (_now() - k.at) < (k.ttl || ttlMs) * ttlFactor()) return Promise.resolve(k.value);
         // M4: the slow brake serves a reading only past its lifetime, never across a write.
         if (current && isSlow()) { start(key, fp).catch(() => {}); return Promise.resolve(k.value); }

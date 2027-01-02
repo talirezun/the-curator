@@ -17,7 +17,7 @@ import { skeletonRows } from '../../../shared/skeleton.js';
 import { HOME_WORDS, LAST_CHECK_HOW, ORCHESTRATOR } from '../../../shared/words.js';
 import { optionButton } from '../../setup/page.js';
 import { backupState } from '../backup-state.js';
-import { PRESENCE_WORDS, PRESENCE_LEGEND, PRESENCE_CAPS } from './who-model.js';
+import { PRESENCE_WORDS, PRESENCE_LEGEND, PRESENCE_CAPS, cloudOnRight } from './who-model.js';
 import { plansHtml as renderPlansHtml } from './plans.js';
 
 function esc(s) {
@@ -173,10 +173,10 @@ function chipHtml(c) {
   const l2 = c.line || hl || st
     ? '<span class="hw-l2"><span class="hm-pc-line"' + (c.line ? ' title="' + esc(c.line) + '"' : '') + '>' + esc(c.line || '') + '</span>' + hl + st + '</span>'
     : '';
-  return '<li class="hm-pc-agent' + (c.live ? ' is-live' : '') + (c.quiet ? ' is-quiet' : '') + '" data-hw="' + esc('a:' + c.id) + '" data-hw-say="' + esc(agentSay(c)) + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + (c.quiet ? ' data-quiet="1"' : '') + agentAttr(c) + agentDoor(c) + '>'
+  return '<li class="hm-pc-agent' + (c.live ? ' is-live' : '') + (c.quiet ? ' is-quiet' : '') + (c.taskInBox ? ' is-task-away' : '') + '" data-hw="' + esc('a:' + c.id) + '" data-hw-say="' + esc(agentSay(c)) + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + (c.quiet ? ' data-quiet="1"' : '') + agentAttr(c) + agentDoor(c) + '>'
     + '<span class="hm-pc-mono" aria-hidden="true">' + esc(c.mono || MONO(c.label)) + '</span>'
     + '<span class="hm-pc-text">' + nameHtml(c) + l2
-    + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + taskHtml(c.task) + failedHelpersHtml(c.failedHelpers) + callsHtml(c) + '</span></li>';
+    + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + (c.taskInBox ? '' : taskHtml(c.task)) + failedHelpersHtml(c.failedHelpers) + callsHtml(c) + '</span></li>';
 }
 
 // ── v4.18.0 (contract §7, §8; pictures 01, 01b, 01c) ─────────────────────
@@ -277,7 +277,7 @@ export function whoHtml(m, o = {}) {
     + '<span class="hm-pc-asof">' + esc(PRESENCE_WORDS.live) + '</span></header>'
     + '<div class="hw-inside"><div class="hw-agents">'
     + (m.chips.length ? '<ul class="hm-pc-agents">' + m.chips.map(chipHtml).join('') + '</ul>'
-      : '<p class="hm-pc-empty">No agent harness has used The Curator here in the last 14 days.</p>')
+      : '<p class="hm-pc-empty">' + esc(m.moreLine ? PRESENCE_WORDS.noneNow : PRESENCE_WORDS.none14) + '</p>')
     // v4.21.0 (scale): the harnesses not active now are ONE line, never a row each.
     + (m.moreLine ? '<p class="hm-pc-idle" data-pc-more="1"' + place(...SETUP()) + '>' + esc(m.moreLine) + '</p>' : '')
     + (m.idleLine ? '<p class="hm-pc-idle">' + esc(m.idleLine) + '</p>' : '')
@@ -285,11 +285,11 @@ export function whoHtml(m, o = {}) {
     + '<div class="kl-place hw-cur" data-hw="cur" data-hw-say="What your agents read and save on this computer goes through here"' + place(...SETUP()) + '>'
     + icon('curator', { size: 24 }) + '<b>The Curator</b></div></div></article>';
   // With a task on line 2, the rest of its line (which computer, "open at that backup") stands beside the project.
-  const line1 = (s) => { const t = [s.proj, s.task ? s.rest : ''].filter(Boolean).join(' · '); return t ? '<span class="hm-pc-line" title="' + esc(t) + '">' + esc(t) + '</span>' : ''; };
+  const line1 = (s) => { const t = [s.proj, s.task && !s.taskInBox ? s.rest : ''].filter(Boolean).join(' · '); return t ? '<span class="hm-pc-line" title="' + esc(t) + '">' + esc(t) + '</span>' : ''; };
   // Two-line rows elsewhere: line 1 name + tag + project, line 2 task or the rest of its line.
   const savesHtml = (list) => '<ul class="hm-pc-agents">' + list.map((s) => '<li class="hm-pc-agent' + (s.quiet ? ' is-quiet' : '') + '" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + (s.quiet ? ' data-quiet="1"' : '') + agentAttr(s) + agentDoor(s, true) + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
     + '<span class="hm-pc-text"><span class="hw-o1">' + nameHtml(s) + line1(s) + helpersHtml(s.helpers) + '</span>'
-    + (s.task ? taskHtml(s.task) : s.rest ? '<span class="hm-pc-line" title="' + esc(s.rest) + '">' + esc(s.rest) + '</span>' : !s.proj && s.line ? '<span class="hm-pc-line" title="' + esc(s.line) + '">' + esc(s.line) + '</span>' : '')
+    + (s.task && !s.taskInBox ? taskHtml(s.task) : s.rest ? '<span class="hm-pc-line" title="' + esc(s.rest) + '">' + esc(s.rest) + '</span>' : !s.proj && s.line ? '<span class="hm-pc-line" title="' + esc(s.line) + '">' + esc(s.line) + '</span>' : '')
     + failedHelpersHtml(s.failedHelpers)
     + '</span></li>').join('') + '</ul>';
   // ONE node shape for a computer, Claude & ChatGPT and a person: its icon, its name, when it was last heard from.
@@ -332,7 +332,9 @@ export function whoHtml(m, o = {}) {
     + '</div>';
   const route = (placeHtml, nodes, key) => '<div class="hw-route"' + (key ? ' data-pc-route="' + esc(key) + '"' : ' data-pc-route') + '>' + placeHtml + (nodes ? '<div class="hw-others">' + nodes + '</div>' : '') + '</div>';
   let at = 0;
-  const mainRoute = backupPlace || computers ? route(backupPlace, computers + morePcs) : '';
+  // v4.27.0: while no other computer and no colleague stands on the right, the cloud takes that place.
+  const cloudRight = cloudOnRight(m);
+  const mainRoute = backupPlace || computers || cloudRight ? route(backupPlace, computers + morePcs + (cloudRight ? cloudHtml : '')) : '';
   const routes = mainRoute + m.teamRoutes.map((t) => route(
     t.known ? teamPlace(t) : '',
     t.people.map((x) => node(x, {
@@ -344,9 +346,9 @@ export function whoHtml(m, o = {}) {
   return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     + '</div>'
-    + '<div class="hm-pc-map hw-map' + (routes ? '' : ' is-alone') + (m.hasTasks ? ' has-tasks' : '') + '">'
+    + '<div class="hm-pc-map hw-map' + (routes ? '' : ' is-alone') + (cloudRight ? ' is-cloud-right' : '') + (cloudRight && !backupPlace ? ' is-pair' : '') + (m.hasTasks ? ' has-tasks' : '') + '">'
     + flowLayer()
-    + '<div class="hw-left">' + here + cloudHtml + '</div>'
+    + '<div class="hw-left">' + here + (cloudRight ? '' : cloudHtml) + '</div>'
     + (routes ? '<div class="hw-routes">' + routes + '</div>' : '')
     + '<div class="hw-foot">' + plansHtml + '<p class="hw-say" aria-live="off"></p></div>'
     + '</div></section>';

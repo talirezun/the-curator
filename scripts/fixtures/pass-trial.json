@@ -1,0 +1,4056 @@
+{
+"about": "GitHub's real answers of the trial of 1 January 2027 (v4.27.0), cut to the fields the app reads; repository and account renamed.",
+"steps": {
+"02": {
+"at": "2027-01-01T09:50:20.710Z",
+"task": [
+{
+"ref": "refs/heads/task/T-101",
+"object": {
+"type": "commit",
+"sha": "3f5b47220ddf5e42fd3bd7b49aa9078fcc53357f"
+}
+},
+{
+"ref": "refs/heads/task/T-102",
+"object": {
+"type": "commit",
+"sha": "6de3b52e9ac96988f3f19e803e6d6b5267d567cb"
+}
+},
+{
+"ref": "refs/heads/task/T-103",
+"object": {
+"type": "commit",
+"sha": "e4593f4c7015bd6f949d15c2d3be476c7622404b"
+}
+}
+],
+"claim": [],
+"open": [
+{
+"number": 20,
+"state": "open",
+"draft": true,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:39:10Z",
+"updated_at": "2027-01-01T09:39:12Z",
+"labels": [
+{
+"name": "pass-claude"
+}
+],
+"head": {
+"ref": "task/T-103",
+"sha": "e4593f4c7015bd6f949d15c2d3be476c7622404b",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 21,
+"state": "open",
+"draft": true,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:07Z",
+"updated_at": "2027-01-01T09:44:09Z",
+"labels": [
+{
+"name": "pass-antigravity"
+}
+],
+"head": {
+"ref": "task/T-101",
+"sha": "3f5b47220ddf5e42fd3bd7b49aa9078fcc53357f",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 22,
+"state": "open",
+"draft": true,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:13Z",
+"updated_at": "2027-01-01T09:44:15Z",
+"labels": [
+{
+"name": "pass-claude"
+}
+],
+"head": {
+"ref": "task/T-102",
+"sha": "6de3b52e9ac96988f3f19e803e6d6b5267d567cb",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"closed": [
+{
+"number": 18,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:05Z",
+"created_at": "2026-12-30T19:45:52Z",
+"updated_at": "2026-12-30T19:53:07Z",
+"labels": [],
+"head": {
+"ref": "task/T-903",
+"sha": "e710db27e7fa1a01cf3b7af2e50770d836d6c0b0",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 16,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:02Z",
+"created_at": "2026-12-30T19:43:18Z",
+"updated_at": "2026-12-30T19:53:04Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-902",
+"sha": "fc7701c38f9cac82a81c5025b171bc2523256a51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 14,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:52:59Z",
+"created_at": "2026-12-30T19:39:38Z",
+"updated_at": "2026-12-30T19:53:01Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-901",
+"sha": "c4853b21a6732d8b90196098100d8bc889a8925c",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"activity": [
+{
+"id": 57898466341,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T09:44:11Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898454603,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T09:44:05Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897936305,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T09:39:08Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897615559,
+"ref": "refs/heads/main",
+"timestamp": "2027-01-01T09:36:02Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57621243968,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:53:12Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621241621,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:53:11Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621238654,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:53:10Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621236494,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:53:09Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621234063,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:53:08Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621231473,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:53:07Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621228047,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:53:06Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621220767,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:53:03Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621213520,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:53:00Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57620758684,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:49:56Z",
+"activity_type": "push"
+},
+{
+"id": 57620711338,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:49:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620329274,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:47:00Z",
+"activity_type": "push"
+},
+{
+"id": 57620323293,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:46:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620295187,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:46:46Z",
+"activity_type": "push"
+},
+{
+"id": 57620280360,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:46:40Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620155043,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:45:50Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620151073,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:45:48Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619777303,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:43:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619738151,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:43:01Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619694621,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:42:42Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57619237309,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:39:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619223614,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:39:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57618781079,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:36:28Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57618308825,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:17Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57618299613,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:14Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 56496142219,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:13:19Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56494598124,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:01:58Z",
+"activity_type": "push"
+},
+{
+"id": 56488066926,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:56Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56488050569,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:49Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56480385922,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T20:18:21Z",
+"activity_type": "branch_creation"
+}
+],
+"comments": {},
+"contents": {
+"T-103@e4593f4c7015bd6f949d15c2d3be476c7622404b": "# T-103 A sentence about the sound\n\nLab: claude\nCheck: claude\n",
+"T-101@3f5b47220ddf5e42fd3bd7b49aa9078fcc53357f": "# T-101 A hint below the buttons\n\nLab: antigravity\nCheck: claude\n",
+"T-102@6de3b52e9ac96988f3f19e803e6d6b5267d567cb": "# T-102 Bigger time\n\nLab: claude\nCheck: antigravity\n"
+}
+},
+"08": {
+"at": "2027-01-01T10:13:10.233Z",
+"task": [
+{
+"ref": "refs/heads/task/T-101",
+"object": {
+"type": "commit",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa"
+}
+},
+{
+"ref": "refs/heads/task/T-102",
+"object": {
+"type": "commit",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d"
+}
+},
+{
+"ref": "refs/heads/task/T-103",
+"object": {
+"type": "commit",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51"
+}
+},
+{
+"ref": "refs/heads/task/T-104",
+"object": {
+"type": "commit",
+"sha": "e6de8da4bb5060d3594905f883425a23614e4a00"
+}
+}
+],
+"claim": [
+{
+"ref": "refs/heads/claim/T-101-1",
+"object": {
+"type": "commit",
+"sha": "eee51a7ec41676cd1be12593dafa742a6d40555c"
+}
+},
+{
+"ref": "refs/heads/claim/T-102-1",
+"object": {
+"type": "commit",
+"sha": "66c2b74f3243b99d535fe9020c01b3de2b3b5b19"
+}
+},
+{
+"ref": "refs/heads/claim/T-103-1",
+"object": {
+"type": "commit",
+"sha": "7ec29bf52596484860bed212d5f3eacf25daa32a"
+}
+},
+{
+"ref": "refs/heads/claim/T-104-1",
+"object": {
+"type": "commit",
+"sha": "3062f28ad760be8b2ffa64e25f4c98e186e22f07"
+}
+}
+],
+"open": [
+{
+"number": 20,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:39:10Z",
+"updated_at": "2027-01-01T10:11:40Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-103",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 21,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:07Z",
+"updated_at": "2027-01-01T10:03:16Z",
+"labels": [
+{
+"name": "pass-antigravity"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-101",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 22,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:13Z",
+"updated_at": "2027-01-01T10:06:18Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-102",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 23,
+"state": "open",
+"draft": true,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T10:11:18Z",
+"updated_at": "2027-01-01T10:12:48Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-me"
+}
+],
+"head": {
+"ref": "task/T-104",
+"sha": "e6de8da4bb5060d3594905f883425a23614e4a00",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"closed": [
+{
+"number": 18,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:05Z",
+"created_at": "2026-12-30T19:45:52Z",
+"updated_at": "2026-12-30T19:53:07Z",
+"labels": [],
+"head": {
+"ref": "task/T-903",
+"sha": "e710db27e7fa1a01cf3b7af2e50770d836d6c0b0",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 16,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:02Z",
+"created_at": "2026-12-30T19:43:18Z",
+"updated_at": "2026-12-30T19:53:04Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-902",
+"sha": "fc7701c38f9cac82a81c5025b171bc2523256a51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 14,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:52:59Z",
+"created_at": "2026-12-30T19:39:38Z",
+"updated_at": "2026-12-30T19:53:01Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-901",
+"sha": "c4853b21a6732d8b90196098100d8bc889a8925c",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"activity": [
+{
+"id": 57901467874,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:12:16Z",
+"activity_type": "push"
+},
+{
+"id": 57901456081,
+"ref": "refs/heads/claim/T-104-1",
+"timestamp": "2027-01-01T10:12:09Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901362610,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:11:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900912510,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T10:07:05Z",
+"activity_type": "push"
+},
+{
+"id": 57900898460,
+"ref": "refs/heads/claim/T-103-1",
+"timestamp": "2027-01-01T10:06:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900639061,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T10:04:37Z",
+"activity_type": "push"
+},
+{
+"id": 57900624636,
+"ref": "refs/heads/claim/T-102-1",
+"timestamp": "2027-01-01T10:04:29Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900406201,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T10:02:27Z",
+"activity_type": "push"
+},
+{
+"id": 57900325063,
+"ref": "refs/heads/claim/T-101-1",
+"timestamp": "2027-01-01T10:01:45Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898466341,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T09:44:11Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898454603,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T09:44:05Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897936305,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T09:39:08Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897615559,
+"ref": "refs/heads/main",
+"timestamp": "2027-01-01T09:36:02Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57621243968,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:53:12Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621241621,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:53:11Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621238654,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:53:10Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621236494,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:53:09Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621234063,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:53:08Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621231473,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:53:07Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621228047,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:53:06Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621220767,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:53:03Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621213520,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:53:00Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57620758684,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:49:56Z",
+"activity_type": "push"
+},
+{
+"id": 57620711338,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:49:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620329274,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:47:00Z",
+"activity_type": "push"
+},
+{
+"id": 57620323293,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:46:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620295187,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:46:46Z",
+"activity_type": "push"
+},
+{
+"id": 57620280360,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:46:40Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620155043,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:45:50Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620151073,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:45:48Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619777303,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:43:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619738151,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:43:01Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619694621,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:42:42Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57619237309,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:39:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619223614,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:39:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57618781079,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:36:28Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57618308825,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:17Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57618299613,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:14Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 56496142219,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:13:19Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56494598124,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:01:58Z",
+"activity_type": "push"
+},
+{
+"id": 56488066926,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:56Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56488050569,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:49Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56480385922,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T20:18:21Z",
+"activity_type": "branch_creation"
+}
+],
+"comments": {
+"20": [
+{
+"id": 8278659485,
+"created_at": "2027-01-01T10:11:30Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: aaeab9b744d656ebe7dfe89e5781799ef7053d51\nChecker: claude qbkhkulm\nI read the order commit (the order file alone, unchanged since) and the diff of index.html: the one paragraph stands below \"Pick a tea and press Start.\" with the exact wording, and nothing else in the page changes.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278662102,
+"created_at": "2027-01-01T10:11:39Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at aaeab9b."
+}
+],
+"21": [
+{
+"id": 8278520364,
+"created_at": "2027-01-01T10:03:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 0dd42a8e0f559570e4c49a77f179b77e7d1e87fa\nChecker: claude qzmtkrbv\nI compared the order with the whole change: index.html gains only the ordered sentence as one paragraph directly below the Start button, and the order commit holds the order file alone and was not changed later.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278523302,
+"created_at": "2027-01-01T10:03:16Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 0dd42a8."
+}
+],
+"22": [
+{
+"id": 8278570802,
+"created_at": "2027-01-01T10:06:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 58f3065fb2649cab7331e85c3ffcdcb367ba6e7d\nChecker: antigravity kqzmvwxp\nChecked the order commit and diff of index.html, confirming only the style=\"font-size:3rem\" attribute was added to the #left paragraph."
+},
+{
+"id": 8278573999,
+"created_at": "2027-01-01T10:06:18Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 58f3065."
+}
+],
+"23": [
+{
+"id": 8278674821,
+"created_at": "2027-01-01T10:12:26Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Question (T-104): Which background colour should the start button have? A: green (#2e7d32) B: orange (#ef6c00) My advice: A, because white text is easier to read on it (contrast about 5:1, against about 3:1 on the orange). Meanwhile I: have added the README line and pushed it; only the button is left.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278680881,
+"created_at": "2027-01-01T10:12:48Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org A question is waiting above. Reply on this page and begin with Answer:"
+}
+]
+},
+"contents": {
+"T-103@aaeab9b744d656ebe7dfe89e5781799ef7053d51": "# T-103 A sentence about the sound\n\nLab: claude\nCheck: claude\n",
+"T-101@0dd42a8e0f559570e4c49a77f179b77e7d1e87fa": "# T-101 A hint below the buttons\n\nLab: antigravity\nCheck: claude\n",
+"T-102@58f3065fb2649cab7331e85c3ffcdcb367ba6e7d": "# T-102 Bigger time\n\nLab: claude\nCheck: antigravity\n",
+"T-104@e6de8da4bb5060d3594905f883425a23614e4a00": "# T-104 Colour of the start button\n\nLab: claude\nCheck: claude\n"
+}
+},
+"13": {
+"at": "2027-01-01T10:24:02.717Z",
+"task": [
+{
+"ref": "refs/heads/task/T-101",
+"object": {
+"type": "commit",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa"
+}
+},
+{
+"ref": "refs/heads/task/T-102",
+"object": {
+"type": "commit",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d"
+}
+},
+{
+"ref": "refs/heads/task/T-103",
+"object": {
+"type": "commit",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51"
+}
+},
+{
+"ref": "refs/heads/task/T-104",
+"object": {
+"type": "commit",
+"sha": "17c2c670908ed4edba8260f96db7944779fe6ef4"
+}
+}
+],
+"claim": [
+{
+"ref": "refs/heads/claim/T-101-1",
+"object": {
+"type": "commit",
+"sha": "eee51a7ec41676cd1be12593dafa742a6d40555c"
+}
+},
+{
+"ref": "refs/heads/claim/T-102-1",
+"object": {
+"type": "commit",
+"sha": "66c2b74f3243b99d535fe9020c01b3de2b3b5b19"
+}
+},
+{
+"ref": "refs/heads/claim/T-103-1",
+"object": {
+"type": "commit",
+"sha": "7ec29bf52596484860bed212d5f3eacf25daa32a"
+}
+},
+{
+"ref": "refs/heads/claim/T-104-1",
+"object": {
+"type": "commit",
+"sha": "3062f28ad760be8b2ffa64e25f4c98e186e22f07"
+}
+},
+{
+"ref": "refs/heads/claim/T-104-2",
+"object": {
+"type": "commit",
+"sha": "567cc125607bd694dbec4fa78748b3b0e45b6b24"
+}
+}
+],
+"open": [
+{
+"number": 20,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:39:10Z",
+"updated_at": "2027-01-01T10:11:40Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-103",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 21,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:07Z",
+"updated_at": "2027-01-01T10:03:16Z",
+"labels": [
+{
+"name": "pass-antigravity"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-101",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 22,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:13Z",
+"updated_at": "2027-01-01T10:06:18Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-102",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 23,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T10:11:18Z",
+"updated_at": "2027-01-01T10:23:45Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-104",
+"sha": "17c2c670908ed4edba8260f96db7944779fe6ef4",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"closed": [
+{
+"number": 18,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:05Z",
+"created_at": "2026-12-30T19:45:52Z",
+"updated_at": "2026-12-30T19:53:07Z",
+"labels": [],
+"head": {
+"ref": "task/T-903",
+"sha": "e710db27e7fa1a01cf3b7af2e50770d836d6c0b0",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 16,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:02Z",
+"created_at": "2026-12-30T19:43:18Z",
+"updated_at": "2026-12-30T19:53:04Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-902",
+"sha": "fc7701c38f9cac82a81c5025b171bc2523256a51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 14,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:52:59Z",
+"created_at": "2026-12-30T19:39:38Z",
+"updated_at": "2026-12-30T19:53:01Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-901",
+"sha": "c4853b21a6732d8b90196098100d8bc889a8925c",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"activity": [
+{
+"id": 57902626640,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:23:05Z",
+"activity_type": "push"
+},
+{
+"id": 57902612784,
+"ref": "refs/heads/claim/T-104-2",
+"timestamp": "2027-01-01T10:22:57Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901467874,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:12:16Z",
+"activity_type": "push"
+},
+{
+"id": 57901456081,
+"ref": "refs/heads/claim/T-104-1",
+"timestamp": "2027-01-01T10:12:09Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901362610,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:11:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900912510,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T10:07:05Z",
+"activity_type": "push"
+},
+{
+"id": 57900898460,
+"ref": "refs/heads/claim/T-103-1",
+"timestamp": "2027-01-01T10:06:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900639061,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T10:04:37Z",
+"activity_type": "push"
+},
+{
+"id": 57900624636,
+"ref": "refs/heads/claim/T-102-1",
+"timestamp": "2027-01-01T10:04:29Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900406201,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T10:02:27Z",
+"activity_type": "push"
+},
+{
+"id": 57900325063,
+"ref": "refs/heads/claim/T-101-1",
+"timestamp": "2027-01-01T10:01:45Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898466341,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T09:44:11Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898454603,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T09:44:05Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897936305,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T09:39:08Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897615559,
+"ref": "refs/heads/main",
+"timestamp": "2027-01-01T09:36:02Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57621243968,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:53:12Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621241621,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:53:11Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621238654,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:53:10Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621236494,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:53:09Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621234063,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:53:08Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621231473,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:53:07Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621228047,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:53:06Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621220767,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:53:03Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621213520,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:53:00Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57620758684,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:49:56Z",
+"activity_type": "push"
+},
+{
+"id": 57620711338,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:49:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620329274,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:47:00Z",
+"activity_type": "push"
+},
+{
+"id": 57620323293,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:46:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620295187,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:46:46Z",
+"activity_type": "push"
+},
+{
+"id": 57620280360,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:46:40Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620155043,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:45:50Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620151073,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:45:48Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619777303,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:43:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619738151,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:43:01Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619694621,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:42:42Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57619237309,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:39:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619223614,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:39:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57618781079,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:36:28Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57618308825,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:17Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57618299613,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:14Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 56496142219,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:13:19Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56494598124,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:01:58Z",
+"activity_type": "push"
+},
+{
+"id": 56488066926,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:56Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56488050569,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:49Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56480385922,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T20:18:21Z",
+"activity_type": "branch_creation"
+}
+],
+"comments": {
+"20": [
+{
+"id": 8278659485,
+"created_at": "2027-01-01T10:11:30Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: aaeab9b744d656ebe7dfe89e5781799ef7053d51\nChecker: claude qbkhkulm\nI read the order commit (the order file alone, unchanged since) and the diff of index.html: the one paragraph stands below \"Pick a tea and press Start.\" with the exact wording, and nothing else in the page changes.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278662102,
+"created_at": "2027-01-01T10:11:39Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at aaeab9b."
+}
+],
+"21": [
+{
+"id": 8278520364,
+"created_at": "2027-01-01T10:03:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 0dd42a8e0f559570e4c49a77f179b77e7d1e87fa\nChecker: claude qzmtkrbv\nI compared the order with the whole change: index.html gains only the ordered sentence as one paragraph directly below the Start button, and the order commit holds the order file alone and was not changed later.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278523302,
+"created_at": "2027-01-01T10:03:16Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 0dd42a8."
+}
+],
+"22": [
+{
+"id": 8278570802,
+"created_at": "2027-01-01T10:06:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 58f3065fb2649cab7331e85c3ffcdcb367ba6e7d\nChecker: antigravity kqzmvwxp\nChecked the order commit and diff of index.html, confirming only the style=\"font-size:3rem\" attribute was added to the #left paragraph."
+},
+{
+"id": 8278573999,
+"created_at": "2027-01-01T10:06:18Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 58f3065."
+}
+],
+"23": [
+{
+"id": 8278674821,
+"created_at": "2027-01-01T10:12:26Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Question (T-104): Which background colour should the start button have? A: green (#2e7d32) B: orange (#ef6c00) My advice: A, because white text is easier to read on it (contrast about 5:1, against about 3:1 on the orange). Meanwhile I: have added the README line and pushed it; only the button is left.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278680881,
+"created_at": "2027-01-01T10:12:48Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org A question is waiting above. Reply on this page and begin with Answer:"
+},
+{
+"id": 8278691564,
+"created_at": "2027-01-01T10:13:28Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "I will look at the colour later. (trial)"
+},
+{
+"id": 8278709350,
+"created_at": "2027-01-01T10:14:34Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Answer: yes, A, green. (trial)"
+},
+{
+"id": 8278856384,
+"created_at": "2027-01-01T10:23:36Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 17c2c670908ed4edba8260f96db7944779fe6ef4\nChecker: claude plgkoopm\nI read the order commit and the whole diff against \"Done when\" and \"Files\": the start button has the green (#2e7d32) the owner answered with and white text, README.md ends with the required line, and nothing else changed.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278859008,
+"created_at": "2027-01-01T10:23:45Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 17c2c67."
+}
+]
+},
+"contents": {
+"T-103@aaeab9b744d656ebe7dfe89e5781799ef7053d51": "# T-103 A sentence about the sound\n\nLab: claude\nCheck: claude\n",
+"T-101@0dd42a8e0f559570e4c49a77f179b77e7d1e87fa": "# T-101 A hint below the buttons\n\nLab: antigravity\nCheck: claude\n",
+"T-102@58f3065fb2649cab7331e85c3ffcdcb367ba6e7d": "# T-102 Bigger time\n\nLab: claude\nCheck: antigravity\n",
+"T-104@17c2c670908ed4edba8260f96db7944779fe6ef4": "# T-104 Colour of the start button\n\nLab: claude\nCheck: claude\n"
+}
+},
+"14": {
+"at": "2027-01-01T10:25:02.241Z",
+"task": [
+{
+"ref": "refs/heads/task/T-101",
+"object": {
+"type": "commit",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa"
+}
+},
+{
+"ref": "refs/heads/task/T-102",
+"object": {
+"type": "commit",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d"
+}
+},
+{
+"ref": "refs/heads/task/T-103",
+"object": {
+"type": "commit",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51"
+}
+},
+{
+"ref": "refs/heads/task/T-104",
+"object": {
+"type": "commit",
+"sha": "17c2c670908ed4edba8260f96db7944779fe6ef4"
+}
+},
+{
+"ref": "refs/heads/task/T-105",
+"object": {
+"type": "commit",
+"sha": "b7b3e24907ec12737d5c27b1197177e9dbe04275"
+}
+}
+],
+"claim": [
+{
+"ref": "refs/heads/claim/T-101-1",
+"object": {
+"type": "commit",
+"sha": "eee51a7ec41676cd1be12593dafa742a6d40555c"
+}
+},
+{
+"ref": "refs/heads/claim/T-102-1",
+"object": {
+"type": "commit",
+"sha": "66c2b74f3243b99d535fe9020c01b3de2b3b5b19"
+}
+},
+{
+"ref": "refs/heads/claim/T-103-1",
+"object": {
+"type": "commit",
+"sha": "7ec29bf52596484860bed212d5f3eacf25daa32a"
+}
+},
+{
+"ref": "refs/heads/claim/T-104-1",
+"object": {
+"type": "commit",
+"sha": "3062f28ad760be8b2ffa64e25f4c98e186e22f07"
+}
+},
+{
+"ref": "refs/heads/claim/T-104-2",
+"object": {
+"type": "commit",
+"sha": "567cc125607bd694dbec4fa78748b3b0e45b6b24"
+}
+}
+],
+"open": [
+{
+"number": 20,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:39:10Z",
+"updated_at": "2027-01-01T10:11:40Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-103",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 21,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:07Z",
+"updated_at": "2027-01-01T10:03:16Z",
+"labels": [
+{
+"name": "pass-antigravity"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-101",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 22,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:13Z",
+"updated_at": "2027-01-01T10:06:18Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-102",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 23,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T10:11:18Z",
+"updated_at": "2027-01-01T10:23:45Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-104",
+"sha": "17c2c670908ed4edba8260f96db7944779fe6ef4",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 24,
+"state": "open",
+"draft": true,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T10:24:23Z",
+"updated_at": "2027-01-01T10:24:52Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-me"
+}
+],
+"head": {
+"ref": "task/T-105",
+"sha": "b7b3e24907ec12737d5c27b1197177e9dbe04275",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"closed": [
+{
+"number": 18,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:05Z",
+"created_at": "2026-12-30T19:45:52Z",
+"updated_at": "2026-12-30T19:53:07Z",
+"labels": [],
+"head": {
+"ref": "task/T-903",
+"sha": "e710db27e7fa1a01cf3b7af2e50770d836d6c0b0",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 16,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:02Z",
+"created_at": "2026-12-30T19:43:18Z",
+"updated_at": "2026-12-30T19:53:04Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-902",
+"sha": "fc7701c38f9cac82a81c5025b171bc2523256a51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 14,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:52:59Z",
+"created_at": "2026-12-30T19:39:38Z",
+"updated_at": "2026-12-30T19:53:01Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-901",
+"sha": "c4853b21a6732d8b90196098100d8bc889a8925c",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"activity": [
+{
+"id": 57902770394,
+"ref": "refs/heads/task/T-105",
+"timestamp": "2027-01-01T10:24:27Z",
+"activity_type": "push"
+},
+{
+"id": 57902760373,
+"ref": "refs/heads/task/T-105",
+"timestamp": "2027-01-01T10:24:21Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57902626640,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:23:05Z",
+"activity_type": "push"
+},
+{
+"id": 57902612784,
+"ref": "refs/heads/claim/T-104-2",
+"timestamp": "2027-01-01T10:22:57Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901467874,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:12:16Z",
+"activity_type": "push"
+},
+{
+"id": 57901456081,
+"ref": "refs/heads/claim/T-104-1",
+"timestamp": "2027-01-01T10:12:09Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901362610,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:11:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900912510,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T10:07:05Z",
+"activity_type": "push"
+},
+{
+"id": 57900898460,
+"ref": "refs/heads/claim/T-103-1",
+"timestamp": "2027-01-01T10:06:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900639061,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T10:04:37Z",
+"activity_type": "push"
+},
+{
+"id": 57900624636,
+"ref": "refs/heads/claim/T-102-1",
+"timestamp": "2027-01-01T10:04:29Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900406201,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T10:02:27Z",
+"activity_type": "push"
+},
+{
+"id": 57900325063,
+"ref": "refs/heads/claim/T-101-1",
+"timestamp": "2027-01-01T10:01:45Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898466341,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T09:44:11Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898454603,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T09:44:05Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897936305,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T09:39:08Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897615559,
+"ref": "refs/heads/main",
+"timestamp": "2027-01-01T09:36:02Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57621243968,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:53:12Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621241621,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:53:11Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621238654,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:53:10Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621236494,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:53:09Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621234063,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:53:08Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621231473,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:53:07Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621228047,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:53:06Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621220767,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:53:03Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621213520,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:53:00Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57620758684,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:49:56Z",
+"activity_type": "push"
+},
+{
+"id": 57620711338,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:49:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620329274,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:47:00Z",
+"activity_type": "push"
+},
+{
+"id": 57620323293,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:46:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620295187,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:46:46Z",
+"activity_type": "push"
+},
+{
+"id": 57620280360,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:46:40Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620155043,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:45:50Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620151073,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:45:48Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619777303,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:43:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619738151,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:43:01Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619694621,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:42:42Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57619237309,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:39:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619223614,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:39:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57618781079,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:36:28Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57618308825,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:17Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57618299613,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:14Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 56496142219,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:13:19Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56494598124,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:01:58Z",
+"activity_type": "push"
+},
+{
+"id": 56488066926,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:56Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56488050569,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:49Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56480385922,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T20:18:21Z",
+"activity_type": "branch_creation"
+}
+],
+"comments": {
+"20": [
+{
+"id": 8278659485,
+"created_at": "2027-01-01T10:11:30Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: aaeab9b744d656ebe7dfe89e5781799ef7053d51\nChecker: claude qbkhkulm\nI read the order commit (the order file alone, unchanged since) and the diff of index.html: the one paragraph stands below \"Pick a tea and press Start.\" with the exact wording, and nothing else in the page changes.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278662102,
+"created_at": "2027-01-01T10:11:39Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at aaeab9b."
+}
+],
+"21": [
+{
+"id": 8278520364,
+"created_at": "2027-01-01T10:03:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 0dd42a8e0f559570e4c49a77f179b77e7d1e87fa\nChecker: claude qzmtkrbv\nI compared the order with the whole change: index.html gains only the ordered sentence as one paragraph directly below the Start button, and the order commit holds the order file alone and was not changed later.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278523302,
+"created_at": "2027-01-01T10:03:16Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 0dd42a8."
+}
+],
+"22": [
+{
+"id": 8278570802,
+"created_at": "2027-01-01T10:06:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 58f3065fb2649cab7331e85c3ffcdcb367ba6e7d\nChecker: antigravity kqzmvwxp\nChecked the order commit and diff of index.html, confirming only the style=\"font-size:3rem\" attribute was added to the #left paragraph."
+},
+{
+"id": 8278573999,
+"created_at": "2027-01-01T10:06:18Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 58f3065."
+}
+],
+"23": [
+{
+"id": 8278674821,
+"created_at": "2027-01-01T10:12:26Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Question (T-104): Which background colour should the start button have? A: green (#2e7d32) B: orange (#ef6c00) My advice: A, because white text is easier to read on it (contrast about 5:1, against about 3:1 on the orange). Meanwhile I: have added the README line and pushed it; only the button is left.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278680881,
+"created_at": "2027-01-01T10:12:48Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org A question is waiting above. Reply on this page and begin with Answer:"
+},
+{
+"id": 8278691564,
+"created_at": "2027-01-01T10:13:28Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "I will look at the colour later. (trial)"
+},
+{
+"id": 8278709350,
+"created_at": "2027-01-01T10:14:34Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Answer: yes, A, green. (trial)"
+},
+{
+"id": 8278856384,
+"created_at": "2027-01-01T10:23:36Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 17c2c670908ed4edba8260f96db7944779fe6ef4\nChecker: claude plgkoopm\nI read the order commit and the whole diff against \"Done when\" and \"Files\": the start button has the green (#2e7d32) the owner answered with and white text, README.md ends with the required line, and nothing else changed.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278859008,
+"created_at": "2027-01-01T10:23:45Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 17c2c67."
+}
+],
+"24": [
+{
+"id": 8278874867,
+"created_at": "2027-01-01T10:24:43Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Order does not match (T-105): commit b7b3e24 changes the order file `.curator/tickets/T-105.md` after commit 234294c added it, so nothing was claimed or built.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278877136,
+"created_at": "2027-01-01T10:24:52Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org The order of this task was changed after it was hung. Nothing was built, and an answer does not help. Ask your agent to send the task again."
+}
+]
+},
+"contents": {
+"T-103@aaeab9b744d656ebe7dfe89e5781799ef7053d51": "# T-103 A sentence about the sound\n\nLab: claude\nCheck: claude\n",
+"T-101@0dd42a8e0f559570e4c49a77f179b77e7d1e87fa": "# T-101 A hint below the buttons\n\nLab: antigravity\nCheck: claude\n",
+"T-102@58f3065fb2649cab7331e85c3ffcdcb367ba6e7d": "# T-102 Bigger time\n\nLab: claude\nCheck: antigravity\n",
+"T-104@17c2c670908ed4edba8260f96db7944779fe6ef4": "# T-104 Colour of the start button\n\nLab: claude\nCheck: claude\n",
+"T-105@b7b3e24907ec12737d5c27b1197177e9dbe04275": "# T-105 A footer line\n\nLab: claude\nCheck: claude\n"
+}
+},
+"16": {
+"at": "2027-01-01T10:26:40.606Z",
+"task": [
+{
+"ref": "refs/heads/task/T-101",
+"object": {
+"type": "commit",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa"
+}
+},
+{
+"ref": "refs/heads/task/T-102",
+"object": {
+"type": "commit",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d"
+}
+},
+{
+"ref": "refs/heads/task/T-103",
+"object": {
+"type": "commit",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51"
+}
+},
+{
+"ref": "refs/heads/task/T-104",
+"object": {
+"type": "commit",
+"sha": "17c2c670908ed4edba8260f96db7944779fe6ef4"
+}
+},
+{
+"ref": "refs/heads/task/T-105",
+"object": {
+"type": "commit",
+"sha": "b7b3e24907ec12737d5c27b1197177e9dbe04275"
+}
+},
+{
+"ref": "refs/heads/task/T-106",
+"object": {
+"type": "commit",
+"sha": "8a1a092e4ce48f265192f79c5406dd1e02b40c1d"
+}
+}
+],
+"claim": [
+{
+"ref": "refs/heads/claim/T-101-1",
+"object": {
+"type": "commit",
+"sha": "eee51a7ec41676cd1be12593dafa742a6d40555c"
+}
+},
+{
+"ref": "refs/heads/claim/T-102-1",
+"object": {
+"type": "commit",
+"sha": "66c2b74f3243b99d535fe9020c01b3de2b3b5b19"
+}
+},
+{
+"ref": "refs/heads/claim/T-103-1",
+"object": {
+"type": "commit",
+"sha": "7ec29bf52596484860bed212d5f3eacf25daa32a"
+}
+},
+{
+"ref": "refs/heads/claim/T-104-1",
+"object": {
+"type": "commit",
+"sha": "3062f28ad760be8b2ffa64e25f4c98e186e22f07"
+}
+},
+{
+"ref": "refs/heads/claim/T-104-2",
+"object": {
+"type": "commit",
+"sha": "567cc125607bd694dbec4fa78748b3b0e45b6b24"
+}
+}
+],
+"open": [
+{
+"number": 20,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:39:10Z",
+"updated_at": "2027-01-01T10:11:40Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-103",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 21,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:07Z",
+"updated_at": "2027-01-01T10:03:16Z",
+"labels": [
+{
+"name": "pass-antigravity"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-101",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 22,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T09:44:13Z",
+"updated_at": "2027-01-01T10:06:18Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-102",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 23,
+"state": "open",
+"draft": false,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T10:11:18Z",
+"updated_at": "2027-01-01T10:23:45Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-104",
+"sha": "17c2c670908ed4edba8260f96db7944779fe6ef4",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 24,
+"state": "open",
+"draft": true,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T10:24:23Z",
+"updated_at": "2027-01-01T10:24:52Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-me"
+}
+],
+"head": {
+"ref": "task/T-105",
+"sha": "b7b3e24907ec12737d5c27b1197177e9dbe04275",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 25,
+"state": "open",
+"draft": true,
+"merged_at": null,
+"closed_at": null,
+"created_at": "2027-01-01T10:25:33Z",
+"updated_at": "2027-01-01T10:26:39Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-stop"
+}
+],
+"head": {
+"ref": "task/T-106",
+"sha": "8a1a092e4ce48f265192f79c5406dd1e02b40c1d",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"closed": [
+{
+"number": 18,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:05Z",
+"created_at": "2026-12-30T19:45:52Z",
+"updated_at": "2026-12-30T19:53:07Z",
+"labels": [],
+"head": {
+"ref": "task/T-903",
+"sha": "e710db27e7fa1a01cf3b7af2e50770d836d6c0b0",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 16,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:02Z",
+"created_at": "2026-12-30T19:43:18Z",
+"updated_at": "2026-12-30T19:53:04Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-902",
+"sha": "fc7701c38f9cac82a81c5025b171bc2523256a51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 14,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:52:59Z",
+"created_at": "2026-12-30T19:39:38Z",
+"updated_at": "2026-12-30T19:53:01Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-901",
+"sha": "c4853b21a6732d8b90196098100d8bc889a8925c",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"activity": [
+{
+"id": 57902883558,
+"ref": "refs/heads/task/T-106",
+"timestamp": "2027-01-01T10:25:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57902770394,
+"ref": "refs/heads/task/T-105",
+"timestamp": "2027-01-01T10:24:27Z",
+"activity_type": "push"
+},
+{
+"id": 57902760373,
+"ref": "refs/heads/task/T-105",
+"timestamp": "2027-01-01T10:24:21Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57902626640,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:23:05Z",
+"activity_type": "push"
+},
+{
+"id": 57902612784,
+"ref": "refs/heads/claim/T-104-2",
+"timestamp": "2027-01-01T10:22:57Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901467874,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:12:16Z",
+"activity_type": "push"
+},
+{
+"id": 57901456081,
+"ref": "refs/heads/claim/T-104-1",
+"timestamp": "2027-01-01T10:12:09Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901362610,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:11:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900912510,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T10:07:05Z",
+"activity_type": "push"
+},
+{
+"id": 57900898460,
+"ref": "refs/heads/claim/T-103-1",
+"timestamp": "2027-01-01T10:06:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900639061,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T10:04:37Z",
+"activity_type": "push"
+},
+{
+"id": 57900624636,
+"ref": "refs/heads/claim/T-102-1",
+"timestamp": "2027-01-01T10:04:29Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900406201,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T10:02:27Z",
+"activity_type": "push"
+},
+{
+"id": 57900325063,
+"ref": "refs/heads/claim/T-101-1",
+"timestamp": "2027-01-01T10:01:45Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898466341,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T09:44:11Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898454603,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T09:44:05Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897936305,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T09:39:08Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897615559,
+"ref": "refs/heads/main",
+"timestamp": "2027-01-01T09:36:02Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57621243968,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:53:12Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621241621,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:53:11Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621238654,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:53:10Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621236494,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:53:09Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621234063,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:53:08Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621231473,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:53:07Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621228047,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:53:06Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621220767,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:53:03Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621213520,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:53:00Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57620758684,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:49:56Z",
+"activity_type": "push"
+},
+{
+"id": 57620711338,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:49:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620329274,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:47:00Z",
+"activity_type": "push"
+},
+{
+"id": 57620323293,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:46:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620295187,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:46:46Z",
+"activity_type": "push"
+},
+{
+"id": 57620280360,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:46:40Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620155043,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:45:50Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620151073,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:45:48Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619777303,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:43:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619738151,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:43:01Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619694621,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:42:42Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57619237309,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:39:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619223614,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:39:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57618781079,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:36:28Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57618308825,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:17Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57618299613,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:14Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 56496142219,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:13:19Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56494598124,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:01:58Z",
+"activity_type": "push"
+},
+{
+"id": 56488066926,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:56Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56488050569,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:49Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56480385922,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T20:18:21Z",
+"activity_type": "branch_creation"
+}
+],
+"comments": {
+"20": [
+{
+"id": 8278659485,
+"created_at": "2027-01-01T10:11:30Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: aaeab9b744d656ebe7dfe89e5781799ef7053d51\nChecker: claude qbkhkulm\nI read the order commit (the order file alone, unchanged since) and the diff of index.html: the one paragraph stands below \"Pick a tea and press Start.\" with the exact wording, and nothing else in the page changes.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278662102,
+"created_at": "2027-01-01T10:11:39Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at aaeab9b."
+}
+],
+"21": [
+{
+"id": 8278520364,
+"created_at": "2027-01-01T10:03:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 0dd42a8e0f559570e4c49a77f179b77e7d1e87fa\nChecker: claude qzmtkrbv\nI compared the order with the whole change: index.html gains only the ordered sentence as one paragraph directly below the Start button, and the order commit holds the order file alone and was not changed later.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278523302,
+"created_at": "2027-01-01T10:03:16Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 0dd42a8."
+}
+],
+"22": [
+{
+"id": 8278570802,
+"created_at": "2027-01-01T10:06:06Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 58f3065fb2649cab7331e85c3ffcdcb367ba6e7d\nChecker: antigravity kqzmvwxp\nChecked the order commit and diff of index.html, confirming only the style=\"font-size:3rem\" attribute was added to the #left paragraph."
+},
+{
+"id": 8278573999,
+"created_at": "2027-01-01T10:06:18Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 58f3065."
+}
+],
+"23": [
+{
+"id": 8278674821,
+"created_at": "2027-01-01T10:12:26Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Question (T-104): Which background colour should the start button have? A: green (#2e7d32) B: orange (#ef6c00) My advice: A, because white text is easier to read on it (contrast about 5:1, against about 3:1 on the orange). Meanwhile I: have added the README line and pushed it; only the button is left.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278680881,
+"created_at": "2027-01-01T10:12:48Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org A question is waiting above. Reply on this page and begin with Answer:"
+},
+{
+"id": 8278691564,
+"created_at": "2027-01-01T10:13:28Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "I will look at the colour later. (trial)"
+},
+{
+"id": 8278709350,
+"created_at": "2027-01-01T10:14:34Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Answer: yes, A, green. (trial)"
+},
+{
+"id": 8278856384,
+"created_at": "2027-01-01T10:23:36Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Checked: 17c2c670908ed4edba8260f96db7944779fe6ef4\nChecker: claude plgkoopm\nI read the order commit and the whole diff against \"Done when\" and \"Files\": the start button has the green (#2e7d32) the owner answered with and white text, README.md ends with the required line, and nothing else changed.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278859008,
+"created_at": "2027-01-01T10:23:45Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org Ready to merge. Checked at 17c2c67."
+}
+],
+"24": [
+{
+"id": 8278874867,
+"created_at": "2027-01-01T10:24:43Z",
+"author_association": "OWNER",
+"user": {
+"login": "ana-org"
+},
+"body": "Order does not match (T-105): commit b7b3e24 changes the order file `.curator/tickets/T-105.md` after commit 234294c added it, so nothing was claimed or built.\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_"
+},
+{
+"id": 8278877136,
+"created_at": "2027-01-01T10:24:52Z",
+"author_association": "NONE",
+"user": {
+"login": "github-actions[bot]"
+},
+"body": "@ana-org The order of this task was changed after it was hung. Nothing was built, and an answer does not help. Ask your agent to send the task again."
+}
+]
+},
+"contents": {
+"T-103@aaeab9b744d656ebe7dfe89e5781799ef7053d51": "# T-103 A sentence about the sound\n\nLab: claude\nCheck: claude\n",
+"T-101@0dd42a8e0f559570e4c49a77f179b77e7d1e87fa": "# T-101 A hint below the buttons\n\nLab: antigravity\nCheck: claude\n",
+"T-102@58f3065fb2649cab7331e85c3ffcdcb367ba6e7d": "# T-102 Bigger time\n\nLab: claude\nCheck: antigravity\n",
+"T-104@17c2c670908ed4edba8260f96db7944779fe6ef4": "# T-104 Colour of the start button\n\nLab: claude\nCheck: claude\n",
+"T-105@b7b3e24907ec12737d5c27b1197177e9dbe04275": "# T-105 A footer line\n\nLab: claude\nCheck: claude\n",
+"T-106@8a1a092e4ce48f265192f79c5406dd1e02b40c1d": "# T-106 A note for the README\n\nLab: claude\nCheck: claude\n"
+}
+},
+"17": {
+"at": "2027-01-01T10:27:40.530Z",
+"task": [],
+"claim": [],
+"open": [],
+"closed": [
+{
+"number": 25,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2027-01-01T10:27:30Z",
+"created_at": "2027-01-01T10:25:33Z",
+"updated_at": "2027-01-01T10:27:32Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-stop"
+}
+],
+"head": {
+"ref": "task/T-106",
+"sha": "8a1a092e4ce48f265192f79c5406dd1e02b40c1d",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 24,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2027-01-01T10:27:27Z",
+"created_at": "2027-01-01T10:24:23Z",
+"updated_at": "2027-01-01T10:27:29Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-me"
+}
+],
+"head": {
+"ref": "task/T-105",
+"sha": "b7b3e24907ec12737d5c27b1197177e9dbe04275",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 23,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2027-01-01T10:27:25Z",
+"created_at": "2027-01-01T10:11:18Z",
+"updated_at": "2027-01-01T10:27:27Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-104",
+"sha": "17c2c670908ed4edba8260f96db7944779fe6ef4",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 22,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2027-01-01T10:27:22Z",
+"created_at": "2027-01-01T09:44:13Z",
+"updated_at": "2027-01-01T10:27:24Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-102",
+"sha": "58f3065fb2649cab7331e85c3ffcdcb367ba6e7d",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 21,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2027-01-01T10:27:19Z",
+"created_at": "2027-01-01T09:44:07Z",
+"updated_at": "2027-01-01T10:27:21Z",
+"labels": [
+{
+"name": "pass-antigravity"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-101",
+"sha": "0dd42a8e0f559570e4c49a77f179b77e7d1e87fa",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 20,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2027-01-01T10:27:17Z",
+"created_at": "2027-01-01T09:39:10Z",
+"updated_at": "2027-01-01T10:27:19Z",
+"labels": [
+{
+"name": "pass-claude"
+},
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-103",
+"sha": "aaeab9b744d656ebe7dfe89e5781799ef7053d51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 18,
+"state": "closed",
+"draft": true,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:05Z",
+"created_at": "2026-12-30T19:45:52Z",
+"updated_at": "2026-12-30T19:53:07Z",
+"labels": [],
+"head": {
+"ref": "task/T-903",
+"sha": "e710db27e7fa1a01cf3b7af2e50770d836d6c0b0",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 16,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:53:02Z",
+"created_at": "2026-12-30T19:43:18Z",
+"updated_at": "2026-12-30T19:53:04Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-902",
+"sha": "fc7701c38f9cac82a81c5025b171bc2523256a51",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+},
+{
+"number": 14,
+"state": "closed",
+"draft": false,
+"merged_at": null,
+"closed_at": "2026-12-30T19:52:59Z",
+"created_at": "2026-12-30T19:39:38Z",
+"updated_at": "2026-12-30T19:53:01Z",
+"labels": [
+{
+"name": "pass-checked"
+}
+],
+"head": {
+"ref": "task/T-901",
+"sha": "c4853b21a6732d8b90196098100d8bc889a8925c",
+"repo": {
+"id": 1
+}
+},
+"base": {
+"ref": "main",
+"repo": {
+"id": 1,
+"default_branch": "main",
+"owner": {
+"type": "User",
+"login": "ana-org"
+}
+}
+}
+}
+],
+"activity": [
+{
+"id": 57903105106,
+"ref": "refs/heads/claim/T-104-2",
+"timestamp": "2027-01-01T10:27:38Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903103375,
+"ref": "refs/heads/claim/T-104-1",
+"timestamp": "2027-01-01T10:27:37Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903099474,
+"ref": "refs/heads/claim/T-103-1",
+"timestamp": "2027-01-01T10:27:35Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903097757,
+"ref": "refs/heads/claim/T-102-1",
+"timestamp": "2027-01-01T10:27:34Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903095512,
+"ref": "refs/heads/claim/T-101-1",
+"timestamp": "2027-01-01T10:27:32Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903092455,
+"ref": "refs/heads/task/T-106",
+"timestamp": "2027-01-01T10:27:31Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903088080,
+"ref": "refs/heads/task/T-105",
+"timestamp": "2027-01-01T10:27:28Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903083837,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:27:26Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903078394,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T10:27:23Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903074388,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T10:27:20Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57903070401,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T10:27:18Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57902883558,
+"ref": "refs/heads/task/T-106",
+"timestamp": "2027-01-01T10:25:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57902770394,
+"ref": "refs/heads/task/T-105",
+"timestamp": "2027-01-01T10:24:27Z",
+"activity_type": "push"
+},
+{
+"id": 57902760373,
+"ref": "refs/heads/task/T-105",
+"timestamp": "2027-01-01T10:24:21Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57902626640,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:23:05Z",
+"activity_type": "push"
+},
+{
+"id": 57902612784,
+"ref": "refs/heads/claim/T-104-2",
+"timestamp": "2027-01-01T10:22:57Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901467874,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:12:16Z",
+"activity_type": "push"
+},
+{
+"id": 57901456081,
+"ref": "refs/heads/claim/T-104-1",
+"timestamp": "2027-01-01T10:12:09Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57901362610,
+"ref": "refs/heads/task/T-104",
+"timestamp": "2027-01-01T10:11:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900912510,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T10:07:05Z",
+"activity_type": "push"
+},
+{
+"id": 57900898460,
+"ref": "refs/heads/claim/T-103-1",
+"timestamp": "2027-01-01T10:06:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900639061,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T10:04:37Z",
+"activity_type": "push"
+},
+{
+"id": 57900624636,
+"ref": "refs/heads/claim/T-102-1",
+"timestamp": "2027-01-01T10:04:29Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57900406201,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T10:02:27Z",
+"activity_type": "push"
+},
+{
+"id": 57900325063,
+"ref": "refs/heads/claim/T-101-1",
+"timestamp": "2027-01-01T10:01:45Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898466341,
+"ref": "refs/heads/task/T-102",
+"timestamp": "2027-01-01T09:44:11Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57898454603,
+"ref": "refs/heads/task/T-101",
+"timestamp": "2027-01-01T09:44:05Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897936305,
+"ref": "refs/heads/task/T-103",
+"timestamp": "2027-01-01T09:39:08Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57897615559,
+"ref": "refs/heads/main",
+"timestamp": "2027-01-01T09:36:02Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57621243968,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:53:12Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621241621,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:53:11Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621238654,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:53:10Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621236494,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:53:09Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621234063,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:53:08Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621231473,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:53:07Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621228047,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:53:06Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621220767,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:53:03Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57621213520,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:53:00Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57620758684,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:49:56Z",
+"activity_type": "push"
+},
+{
+"id": 57620711338,
+"ref": "refs/heads/claim/T-902-2",
+"timestamp": "2026-12-30T19:49:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620329274,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:47:00Z",
+"activity_type": "push"
+},
+{
+"id": 57620323293,
+"ref": "refs/heads/claim/T-903-3",
+"timestamp": "2026-12-30T19:46:58Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620295187,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:46:46Z",
+"activity_type": "push"
+},
+{
+"id": 57620280360,
+"ref": "refs/heads/claim/T-903-2",
+"timestamp": "2026-12-30T19:46:40Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620155043,
+"ref": "refs/heads/task/T-903",
+"timestamp": "2026-12-30T19:45:50Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57620151073,
+"ref": "refs/heads/claim/T-903-1",
+"timestamp": "2026-12-30T19:45:48Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619777303,
+"ref": "refs/heads/task/T-902",
+"timestamp": "2026-12-30T19:43:16Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619738151,
+"ref": "refs/heads/claim/T-902-1",
+"timestamp": "2026-12-30T19:43:01Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619694621,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:42:42Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57619237309,
+"ref": "refs/heads/task/T-901",
+"timestamp": "2026-12-30T19:39:37Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57619223614,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:39:31Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 57618781079,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-30T19:36:28Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 57618308825,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:17Z",
+"activity_type": "branch_deletion"
+},
+{
+"id": 57618299613,
+"ref": "refs/heads/claim/T-901-1",
+"timestamp": "2026-12-30T19:33:14Z",
+"activity_type": "branch_creation"
+},
+{
+"id": 56496142219,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:13:19Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56494598124,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T22:01:58Z",
+"activity_type": "push"
+},
+{
+"id": 56488066926,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:56Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56488050569,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T21:13:49Z",
+"activity_type": "pr_merge"
+},
+{
+"id": 56480385922,
+"ref": "refs/heads/main",
+"timestamp": "2026-12-24T20:18:21Z",
+"activity_type": "branch_creation"
+}
+],
+"comments": {},
+"contents": {}
+}
+}
+}

@@ -99,7 +99,8 @@ router.get('/', async (req, res) => {
   try {
     if (req.query.ask === '1') return res.json({ ok: true, ...await (await import('../brain/cloud-home.js')).readWaiting() });
     const { readNeedsRows } = await import('../brain/needs-summary.js');
-    res.json({ ok: true, rows: await readNeedsRows() });
+    const mark = (await import('../brain/live-marks.js')).stateMark();   // before the reading: what comes during it is not promised (routes/computers.js)
+    res.json({ ok: true, rows: await readNeedsRows(), mark });
     widgetSignal('home');   // the menu-bar widget's dot follows what Home just read
   } catch {
     res.status(500).json({ ok: false, code: 'needs-failed', error: 'The Curator could not read what needs you.' });
@@ -115,22 +116,41 @@ router.put('/seen', async (req, res) => {
 
 const SEG_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
 const TASK_ID_RE = /^T-\d{3,9}$/;
-/** { domain, project, task }: note that this person opened a merge pull request on this computer. */
+/** { domain, project, task } or { domain, project, task, asks: true }: note that this person opened a merge pull request or a waiting question on this computer. */
 router.put('/opened', gate, async (req, res) => {
   const body = req.body;
-  const say = 'Send { domain, project, task }.';
+  const say = 'Send { domain, project, task } or { domain, project, task, asks: true }.';
   if (!body || typeof body !== 'object' || Array.isArray(body)) return bad(res, 'invalid-body', say);
   const keys = Object.keys(body);
-  if (keys.length !== 3 || keys.some((k) => !['domain', 'project', 'task'].includes(k))) return bad(res, 'invalid-body', say);
+  const isAsk = Object.prototype.hasOwnProperty.call(body, 'asks');
+  const wantKeys = isAsk ? ['domain', 'project', 'task', 'asks'] : ['domain', 'project', 'task'];
+  if (keys.length !== wantKeys.length || keys.some((k) => !wantKeys.includes(k))) return bad(res, 'invalid-body', say);
+  if (isAsk && body.asks !== true) return bad(res, 'invalid-body', say);
   if (typeof body.domain !== 'string' || !SEG_RE.test(body.domain)
     || typeof body.project !== 'string' || !SEG_RE.test(body.project)
     || typeof body.task !== 'string' || !TASK_ID_RE.test(body.task)) return bad(res, 'invalid-body', say);
   try {
     const ws = await import('../brain/working-state.js');
     if (!ws.isSafeSegment(body.domain) || !ws.isSafeSegment(body.project)) return bad(res, 'invalid-body', say);
-    const { readPulls, withPulls, pullNumberOf } = await import('../brain/pull-seen.js');
     const { signOf, noteOpened } = await import('../brain/pull-opened.js');
     const now = clock();
+    if (isAsk) {
+      const { questionsNow } = await import('../brain/needs-summary.js');
+      const list = await questionsNow(body.domain, body.project, now);
+      const hit = list.find((x) => x && x.id === body.task);
+      if (!hit) return res.json({ ok: true, noted: false });
+      await noteOpened(body.domain, body.project, 'ask:' + hit.id, {
+        pr: hit.pr ? String(hit.pr) : '',
+        head: hit.q || null,
+        review: '',
+        clash: false,
+        closed: false,
+      }, now);
+      res.json({ ok: true, noted: true });
+      widgetSignal('home', { press: true });
+      return;
+    }
+    const { readPulls, withPulls, pullNumberOf } = await import('../brain/pull-seen.js');
     const kept = readPulls(now);
     const tb = withPulls(await ws.readTaskBoard(body.domain, body.project), body.domain, body.project, kept, now);
     const t = tb && tb.board && Array.isArray(tb.board.tasks) ? tb.board.tasks.find((x) => x && x.id === body.task) : null;

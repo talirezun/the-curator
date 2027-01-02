@@ -564,7 +564,7 @@ export function renderWork(el, c) {
   on(window, 'pagehide', looked);
   since = ''; seenAgain();
   // An agent asked or something was written: the look at the agents, which knows a new save too (renderWork reads it).
-  live = watchLive(paint, () => (ctx && ctx.look ? ctx.look() : null));
+  live = watchLive(paint, () => (ctx && ctx.look ? ctx.look() : null), ctx && ctx.begun);
   paint();
   load();
 }

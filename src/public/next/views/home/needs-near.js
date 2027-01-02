@@ -35,13 +35,26 @@ export function fixButton(it, pre = '') {
   if ((f.kind === 'tasks' || f.kind === 'page') && f.target.task) attrs['data-hm-task'] = f.target.task;
   if (f.kind === 'page' && f.target.plan) attrs['data-hm-plan'] = '1';
   if (f.kind === 'page' && f.target.held) attrs['data-hm-held'] = f.target.held;
-  return button({ kind: it.primary ? 'primary' : 'secondary', size: 'sm', label: f.label, paid: f.kind === 'send' && f.paid ? f.paid : undefined,
+  if (f.kind === 'asks') {
+    attrs['data-hm-domain'] = f.target.domain;
+    attrs['data-hm-project'] = f.target.project;
+    attrs['data-hm-task'] = f.target.task;
+    attrs['data-hm-href'] = f.target.url;
+  }
+  if (f.kind === 'pass-back') {
+    attrs['data-hm-domain'] = f.target.domain;
+    attrs['data-hm-project'] = f.target.project;
+    attrs['data-hm-repo'] = f.target.repository || '';
+    if (f.target.hasPlan === true) attrs['data-hm-has-plan'] = '1';
+  }
+  return button({ kind: it.primary && f.kind !== 'pass-back' ? 'primary' : 'secondary', size: 'sm', label: f.label, icon: f.kind === 'asks' ? 'ext' : undefined, paid: f.kind === 'send' && f.paid ? f.paid : undefined,
     id: pre + 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs });
 }
 
 /** What a row is about, as its icon. */
 export function needIcon(it) {
   const key = String(it.key || '');
+  if (it.pass || it.cls === 'asks' || it.cls === 'stuck') return 'cloud';
   if (it.brain === 'cloud') return 'phone';
   if (it.brain === 'backup' || (it.fix && it.fix.kind === 'back-up-now')) return key === 'backup:token-refused' ? 'key' : 'sync';
   if (it.brain === 'models') return 'spark';
@@ -91,7 +104,7 @@ function stoppedWork(it) {
 
 /**
  * Split Home's levels into the compact top list (`near`) and what sits in the fold (`rest`, `later`, `put`).
- * Order: red, refused, a failed backup, questions, merges, colleague offers, the rest — each group in today's order.
+ * Order: red, refused, a failed backup, questions, merges, colleague offers, work in the cloud to bring back, the rest — each group in today's order.
  * A failed backup, a row that says a price, or a Send never folds, however many stand before it; with
  * `simple` nothing that stopped does either. PURE.
  */
@@ -106,7 +119,9 @@ export function nearOf(levels, simple = false) {
   const failedBackup = [];
   const questions = [];
   const merges = [];
+  const stuck = [];
   const offers = [];
+  const out = [];
   const other = [];
   const calm = [];
   for (const it of amber) {
@@ -116,10 +131,15 @@ export function nearOf(levels, simple = false) {
     else if (it && (it.question || it.ask)) questions.push(it);
     else if (it && it.merge === true) merges.push(it);
     else if (it && it.cls === 'offer') offers.push(it);
+    else if (it && it.cls === 'stuck') stuck.push(it);   // it failed: before the reminder to bring the work back and what Setup asks
+    else if (it && it.pass === true) out.push(it);
     else other.push(it);
   }
 
-  const ordered = red.concat(refused, failedBackup, questions, merges, offers, other, calm);
+  // Simple has one row for a project's merges, among the rest: the work to bring back stands under it, never above.
+  const at = other.reduce((n, x, i) => (x && x.cls === 'tasks' ? i + 1 : n), 0);
+  const others = other.slice(0, at).concat(out, other.slice(at));
+  const ordered = red.concat(refused, failedBackup, questions, merges, stuck, offers, others, calm);
   const urgent = red.length + refused.length + failedBackup.length;
   const take = urgent >= 3 && questions.length > 0 ? urgent + 1 : Math.max(3, urgent);
   const past = ordered.slice(take);
@@ -273,14 +293,15 @@ function needItemHtml(it, lv, o) {
   const foldId = 'hn-full-' + sid;
   const isOpen = o.openKey === it.key;
   const isMerge = it.merge === true;
+  const isAsk = it.cls === 'asks' || it.cls === 'stuck';
   const isOffer = it.cls === 'offer';
   const isSplit = !!splitWhoWhat(it);
   const isPaidSend = !!(it.fix && it.fix.kind === 'send' && it.fix.paid);
   const moveActs = isOpen && it.snoozable === true && !isPaidSend;
-  const hasSub = !moveActs && (isMerge || isOffer || isSplit) && !!c.small;
+  const hasSub = !moveActs && (isMerge || isAsk || isOffer || isSplit) && !!c.small;
   const stamp = isMerge ? checkStampHtml(it.check, true) : '';
   const putArg = Array.isArray(it.putParts) && it.putParts.length ? it.putParts : it.putItem;
-  const fixHtml = fixButton({ ...it, primary: !it.calm && o.first === it });
+  const fixHtml = fixButton({ ...it, primary: !it.calm && !it.pass && o.first === it });
   const clockHtml = !moveActs && it.snoozable ? notNow(putArg, '', { bare: true }) : '';
   const snoozeWord = !moveActs && clockHtml && it.putItem ? (isSerious(it.putItem.key) ? NOT_NOW_SERIOUS : NOT_NOW) : '';
   const fullActsHtml = moveActs ? '<span class="hn-full-acts">' + fixHtml + notNow(putArg) + '</span>' : '';
@@ -367,7 +388,7 @@ export function needsNearHtml(m, ui = {}, tools = {}) {
   const counts = countHtml('red', redN) + countHtml('amber', amberN);
 
   const { near, rest, later, put } = nearOf(lv, !!(tools && tools.simple));
-  const first = near.find((it) => it && !it.calm) || null;
+  const first = near.find((it) => it && !it.calm && !it.pass) || null;
   const more = !!(ui && ui.more);
   const openKey = (ui && typeof ui.key === 'string' && ui.key) || '';
   const ctx = {

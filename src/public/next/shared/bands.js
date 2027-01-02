@@ -187,6 +187,7 @@ export function quietLine(o) {
  *     reason   the row's title (the effect, in plain words)
  *     detail   the cause and where (one line)
  *     fix      EXACTLY ONE control (a shared/button.js button); none or two THROWS
+ *     bare     true → NO fix (0 controls) and MUST have `quiet` (v4.27.0); anything else THROWS
  *     quiet    Not now, beside the fix (v4.26.0): shared/put-away.js notNow(); anything else THROWS
  *     opens    { id, label } — the row's › that opens its drawer (the steps
  *              behind the fix); a button with `data-kit-row-open`.
@@ -211,14 +212,20 @@ export function needsHome(o) {
     if (!reason) throw new Error('needsHome: every item says its reason');
     const fix = it && typeof it.fix === 'string' ? it.fix : '';
     const n = controlCount(fix);
-    if (n !== 1) throw new Error('needsHome: every item has exactly ONE fix (got ' + n + ')');
+    const quiet = quietOf('needsHome', it);
+    if (it.bare === true) {
+      if (n !== 0) throw new Error('needsHome: a bare item has no fix (got ' + n + ')');
+      if (!quiet) throw new Error('needsHome: a bare item must have quiet');
+    } else if (n !== 1) {
+      throw new Error('needsHome: every item has exactly ONE fix (got ' + n + ')');
+    }
     const op = it.opens && typeof it.opens === 'object' && str(it.opens.id) ? it.opens : null;
     const rowState = it.calm === true ? 'off' : state;
     return '<li class="kit-home-need' + (it.asks === true ? ' is-ask' : '') + '" data-state="' + rowState + '"' + (str(it.key) ? ' data-need="' + escapeHtml(it.key) + '"' : '') + '>' +
       (str(it.mono) ? monoTile(it.mono) : '<span class="kit-home-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>') +
       '<span class="kit-home-need-text">' + (str(it.over) ? '<span class="kit-home-need-over">' + escapeHtml(it.over) + '</span>' : '') + '<span class="kit-home-need-reason">' + escapeHtml(reason) + '</span>' +
         (str(it.detailHtml) ? '<span class="kit-home-need-detail">' + it.detailHtml + '</span>' : str(it.detail) ? '<span class="kit-home-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
-      '<span class="kit-home-need-fix">' + fix + quietOf('needsHome', it) + '</span>' +
+      '<span class="kit-home-need-fix">' + fix + quiet + '</span>' +
       (op ? '<button type="button" class="kit-home-need-open"' + (str(op.elId) && /^[A-Za-z][A-Za-z0-9_-]*$/.test(op.elId) ? ' id="' + op.elId + '"' : '') + ' data-kit-row-open="' + escapeHtml(op.id) + '" aria-label="' + escapeHtml(str(op.label) || 'Open its steps') + '">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>' : '') +
     '</li>';

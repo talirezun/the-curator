@@ -533,6 +533,7 @@ src/brain/page-path.js          : relPathOf(): a wiki page has ONE spelling on e
 src/routes/team.js              : /api/team/* (options, start, connect, find, join, answer, share, leave, stop, remove, orchestrator, undo, check, sent, held)
 src/public/next/shared/arrivals.js: the ONE answer to "is everything in step?" for Home, Tasks, Setup and the widget
 src/public/next/shared/while-visible.js: repeating timers that rest while the window is hidden
+src/public/next/shared/still-order.js: a drawn list keeps its order while somebody is about to press a row (Agents' brain's list, Home's Needs you)
 src/public/next/views/setup/flows/team*.js: Setup's Team flows (start, join, leave, remove, stop, what the team sees)
 src/routes/work.js + src/brain/work-history.js : v4.23.0: GET /api/work, Pro Home's counts over listProjectSaves (no git, no timer, nothing written)
 src/brain/handoff-format.js + handoff-files.js + handoff-keeping.js : v4.24.1: every handoff kept in full (the day file, its one append, what is known about it)
@@ -593,6 +594,8 @@ src/brain/github-access-seen.js : what GitHub last said about each saved token, 
 src/public/next/shared/github-step.js : the three steps that make and enter a GitHub token, the address of GitHub's form, and the check in words (v4.20.0)
 src/brain/remote-instructions.js: asks a project's own remote, by content, whether it holds the agent instructions of this folder (v4.26.0); reached only from GET …/connect/sent while Setup is open; in the app's own bare copy (`<user data>/remote-check/`), no program of a repository runs, nothing asks to sign in
 src/brain/pull-check.js         : asks GitHub, read-only, whether the pull requests of tasks in review were merged (v4.20.0); reached only from POST …/tasks/github
+src/brain/pass-check.js         : asks GitHub, read-only, whether the tasks sent to the cloud are really there (v4.27.0); same route, same limits
+src/brain/pass-reports.js       : what the agents reported of work in the cloud (project page and Home); words in shared/pass-words.js, the line in shared/pass-view.js; docs/architecture-pass.md
 src/brain/pull-seen.js          : that answer as kept in `<user data>/pull-requests-seen.json`, and the one place it meets the board (`withPulls`); no network
 src/brain/pull-opened.js        : which merge pull requests this person opened here, kept in `<user data>/pull-requests-opened.json` (v4.26.1): the message is calm until news or 24 hours; no network
 src/brain/copy-folders.js       : whether both folders of "exists twice" are still there; a disk that does not answer is not gone (v4.26.1)

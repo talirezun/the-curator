@@ -43,6 +43,7 @@ import { skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleto
 import { setupDoor, projectSetupTarget, SETUP_FOR_PROJECT } from './doors.js';
 import { routeMarkHtml, routeLegendHtml } from '../../shared/route-mark.js';
 import { tasksPanel, taskNeedSpecs } from './tasks.js';
+import { TAKE_IT, BRING_IT } from '../../shared/pass-view.js';
 import { ideasHtml } from './ideas.js';
 import { handoffBody, handoffSections, cutLong } from './handoff-view.js';
 
@@ -99,7 +100,11 @@ export function projectPage(m0) {
     : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')
       .replace('class="kit-mk-spin"', 'class="prj-checking-still"')) + '</span>' : '')
     + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '');
-  const acts = (m.rail || m.reading ? '' : continueButton(m.domain, m.project))
+  const passBtn = m.pass && m.pass.button === 'back' ? 'back' : 'leave';
+  const passLabel = passBtn === 'back' ? BRING_IT : TAKE_IT;
+  const passLine = !m.rail && isStr(m.sentence) && m.pass && isStr(m.pass.line) ? m.pass.line.trim() : '';
+  const acts = (m.rail || m.reading ? '' : continueButton(m.domain, m.project)
+    + button({ kind: 'secondary', size: 'md', label: passLabel, id: 'prj-pass', attrs: { 'data-prj-act': 'copy-pass', 'data-pass': passBtn } }))
     + setupDoor(projectSetupTarget(m.domain, m.project), { label: SETUP_FOR_PROJECT, size: 'md', id: 'prj-setup' });
   const html = '<div class="prj-page">' + objectPage({
     brain: 'agents',
@@ -107,7 +112,7 @@ export function projectPage(m0) {
     // What a project is, said while it is new.
     titleInfo: m.rail ? infoTip({ id: 'prj-page-info', key: 'context.page' }) : '',
     // An empty line keeps the sentence's place (objectPage drops a blank one), so nothing below it moves when it lands.
-    statusSentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),
+    statusSentence: m.sentence ? (passLine ? m.sentence + ' ' + passLine : m.sentence) : (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : m.reading ? '\u200b' : ''),
     statusMark: mark,
     subline: typeof m.computerHtml === 'string' ? m.computerHtml : '',
     primaryAction: acts,
@@ -156,8 +161,9 @@ export function needsSections(red, needs, tasks, o) {
   try {
     const lead = red.length === 0 && !(o && o.hasPrimary);
     const tNeeds = tasks ? taskNeedSpecs(tasks, lead) : [];
+    const firstFixNeed = (Array.isArray(needs) ? needs : []).find((n) => n && n.bare !== true && n.calm !== true);
     return needsHome({ label: CANT_WORK_LABEL, tone: 'error', items: needSpecs(red, true) })
-      + needsHome({ label: NEEDS_HOME_LABEL, put: putOf(((o && o.put) || []).concat((tasks && tasks.put) || [])), items: tNeeds.concat(needSpecs(needs, lead && !tNeeds.length && !!(needs[0] && needs[0].id === 'cloud-plan'))) });
+      + needsHome({ label: NEEDS_HOME_LABEL, put: putOf(((o && o.put) || []).concat((tasks && tasks.put) || [])), items: tNeeds.concat(needSpecs(needs, lead && !tNeeds.some((n) => !n.bare) && !!(firstFixNeed && (firstFixNeed.id === 'cloud-plan' || firstFixNeed.kind === 'asks')))) });
   } catch (e) {
     return notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: red.concat(needs).map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') });
   }
@@ -273,13 +279,17 @@ export function putOf(list) {
   return { n: list.filter((x) => x.serious).length, line: putLine(list.map((x) => ({ title: x.ask ? x.ask.text : x.reason, until: x.until, key: x.putItem.key }))) };
 }
 export function needSpecs(items, primary) {
-  return (Array.isArray(items) ? items : []).map((it, i) => ({
+  const list = Array.isArray(items) ? items : [];
+  const firstFix = list.findIndex((it) => it && it.bare !== true && it.calm !== true && it.fix);
+  return list.map((it, i) => ({
     key: it.id,
     reason: it.reason,
     detail: it.detail,
     icon: it.icon || 'choice',
+    ...(it.calm === true ? { calm: true } : {}),
+    ...(it.bare === true ? { bare: true } : {}),
     quiet: it.putItem ? notNow(it.putItem) : '',
-    fix: button({ kind: primary === true && i === 0 ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
+    fix: it.bare === true || !it.fix ? '' : button({ kind: primary === true && i === firstFix ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: it.fix.icon || (/^Copy\b/.test(it.fix.label) ? 'copy' : undefined) }),
     // Audit m2: the › carries a stable id, so a drawer it opens hands focus back to it.
     opens: it.opens ? { ...it.opens, elId: needsFixId(it, i) + '-open' } : undefined,
   }));

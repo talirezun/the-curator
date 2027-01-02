@@ -30,14 +30,15 @@ import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js'
 import { BACK_UP_NOW } from '../../shared/verbs.js';
 import { arrivals } from '../../shared/arrivals.js';
 import { backDay } from '../../shared/put-away.js';
-import { isSerious, keyId, cantItem, backupItem, askItem, mergeItem, copyItem, teamStoppedItem, SERIOUS_REASONS, SNOOZABLE_REASONS } from '../../shared/needs-snooze-rule.js';
+import { isSerious, keyId, cantItem, backupItem, askItem, mergeItem, copyItem, teamStoppedItem, passItem, notSentItem, SERIOUS_REASONS, SNOOZABLE_REASONS } from '../../shared/needs-snooze-rule.js';
+import { NOT_CHECKED, ORDER_CHANGED, STOPPED, stoppedDetail } from '../../shared/pass-view.js';
 import { TASK_STATES, HOME_WORDS, UNNAMED_COMPUTER, KEEP_COMPUTERS_IN_STEP, HOME_U3, CLOUD_NEEDS, IDEA_WORDS, MERGE_CHECK_WORDS, projectRow } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 import { projectMark, needClass, countsHere, isStaleIncoming, SETUP_OWNED_CLASSES } from '../../shared/project-mark.js';
 import { projectTarget, setupSectionNeeds, FIX_IN_SETUP, hasSetupFlow } from '../projects/doors.js';
 import { sectionMarker } from '../setup/model.js';
 import { faceOf } from '../setup/left.js';
-import { atWords } from '../projects/moments.js';
+import { atWords, shortAt } from '../projects/moments.js';
 import { BACKS_UP, needBacksUp, BACKUP_NEED_TITLES, BACKUP_NEED_DETAIL, backupNeedTitle, isAutoPaused } from './backup-state.js';
 
 export { BACKUP_NEED_TITLES, backupNeedTitle };
@@ -64,6 +65,31 @@ export function savesMark(p) {
   const one = (x) => [x.at || x.lastSavedAt || '', x.agent || x.id || x.harnessId || '', x.task && x.task.id, x.task && x.task.state];
   return p ? JSON.stringify([arr(p.here).concat(arr(p.hereIdle)).map(one), arr(p.others).map((c) => arr(c.saves).map(one))]) : '';
 }
+
+/**
+ * v4.27.0: what the agents report of their workers, as far as it can make or end a row in Needs you: which task, how it stands, whether
+ * it waits for an answer. Such a report is no handoff, so savesMark() does not change with it. Its ages are left out. PURE.
+ */
+export function reportsMark(p) {
+  const w = p && p.workers;
+  const arr = (x) => (Array.isArray(x) ? x.filter(Boolean) : []);
+  return w ? JSON.stringify([arr(w.items).map((x) => [x.id || '', x.domain || '', x.project || '', x.task || '', x.state || '', x.where || '', x.asks === true, x.pass === true, x.sent || '', x.taken || '', !!x.ended].join('\n')).sort(), arr(w.gone).map((x) => [x.task || '', x.project || '', x.how || ''])]) : '';
+}
+
+/** v4.27.0: Home's readings overlap (a page's reading of everything beside a quick look at who works), so each has a number, taken when it begins. */
+let readings = 0;
+export const readNo = () => { readings += 1; return readings; };
+/** The whole reading `data` that began as number `no`, with what a later one already brought into `cache`: the later one stands. PURE. */
+export function keepNewer(data, cache, no) {
+  const who = !!cache && cache.presenceNo > no && !!cache.presence; const rows = !!cache && cache.rowsNo > no;
+  // Rows that were not read, or are put back to the last ones (a start list could not be read), are of no known state: the next look reads them.
+  const mark = data.missing.includes('tasks') ? 'unread' : data.rowsMark;
+  return { ...data, rowsMark: mark, presenceNo: who ? cache.presenceNo : no, rowsNo: rows ? cache.rowsNo : no,
+    ...(who ? { presence: cache.presence } : {}), ...(rows ? { taskNeeds: cache.taskNeeds, rowsMark: cache.rowsMark } : {}),
+    missing: data.missing.filter((part) => !(who && part === 'presence') && !(rows && part === 'tasks')) };
+}
+/** The server says by one word (`mark`) which state of the handoffs and reports an answer knows. Another word than the rows': they are behind, or ahead. PURE. */
+export const rowsBehind = (p, cache) => !!(p && p.mark && cache && cache.rowsMark && p.mark !== cache.rowsMark);
 
 /**
  * A part that could not be read must not hide what an earlier reading knew (the widget's rule, desktop/lib/tray-reader.js
@@ -387,7 +413,7 @@ export function homeNeeds(o = {}) {
   out.push(...laneNeedRows(o.presence, now), ...modelNeedRows(o.modelNeeds));
   // v4.18.0 (contract §6 needs, §7): ONE row per orchestrated project with ◆ tasks;
   // v4.19.0: then what a Team project adds (GET /api/needs), drawn exactly as the server words it.
-  out.push(...taskNeedRows(o.taskNeeds, { split: o.split === true, now }), ...teamNeedRows(o.taskNeeds));
+  out.push(...taskNeedRows(o.taskNeeds, { split: o.split === true, now }), ...askNeedRows(o.taskNeeds, { now }), ...stuckNeedRows(o.taskNeeds), ...passNeedRows(o.taskNeeds, { split: o.split === true, now }), ...teamNeedRows(o.taskNeeds));
   // ONE Back up now on the page: a row that has it already says what else it fetches.
   const cloud = cloudNeedRows(o.taskNeeds, { nameOf, now }); const backUp = out.find((x) => x.fix.kind === 'back-up-now');
   const waiting = backUp && cloud.find((x) => x.fix.kind === 'back-up-now');
@@ -403,7 +429,7 @@ export function homeNeeds(o = {}) {
   out.sort((a, b) => (a.question === b.question ? 0 : a.question ? -1 : 1));
   // E1: the first non-calm row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
-  const firstIdx = out.findIndex((it) => !it.calm);
+  const firstIdx = out.findIndex((it) => !it.calm && !it.pass);
   return out.map((it, i) => ({ ...it, primary: i === firstIdx }));
 }
 
@@ -543,6 +569,119 @@ export function taskNeedRows(rows, { split = false, now = Date.now() } = {}) {
   return out;
 }
 
+/**
+ * v4.27.0: GET /api/needs rows of kind 'asks' (a cloud task waiting for the owner's answer) → Home rows.
+ * Drop without domain, project or a /^T-\d{3,9}$/ task; a key twice: first wins. Same in Pro and Simple. PURE.
+ */
+export function askNeedRows(rows, { now = Date.now() } = {}) {
+  const out = [];
+  const seen = new Set();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || r.kind !== 'asks') continue;
+    const domain = str(r.domain).trim();
+    const project = str(r.project).trim();
+    const task = str(r.task).trim();
+    if (!domain || !project || !/^T-\d{3,9}$/.test(task)) continue;
+    const key = str(r.key).trim() || 'asks:' + domain + '/' + project + ':' + task;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const q = typeof r.q === 'string' ? r.q : '';
+    const openedAt = r.opened && typeof r.opened === 'object' && typeof r.opened.at === 'string' && r.opened.at.trim() ? r.opened.at.trim() : '';
+    const calm = !!openedAt;
+    const news = !calm && r.news === true;
+    const when = typeof r.since === 'string' && r.since && Number.isFinite(Date.parse(r.since)) ? shortAt(r.since, now) : '';
+    const detail = calm
+      ? project + ' · Opened ' + (fmtAge(openedAt, now) || 'earlier') + ', waiting for your answer'
+      : news
+        ? project + ' · Asked something new since you opened it'
+        : when
+          ? project + ' · since ' + when
+          : project;
+    const rawUrl = typeof r.url === 'string' ? r.url : (r.fix && r.fix.target && typeof r.fix.target.url === 'string' ? r.fix.target.url : '');
+    const url = rawUrl.startsWith('https://github.com/') ? rawUrl : null;
+    const pr = Number.isInteger(r.pr) && r.pr > 0 ? r.pr : null;
+    const label = (r.fix && str(r.fix.label).trim()) || (pr ? 'Open #' + pr : 'Open on GitHub');
+    const fix = url
+      ? { kind: 'asks', label, target: { domain, project, task, url } }
+      : { kind: 'tasks', label: REVIEW, target: { domain, project, task } };
+    out.push({
+      key,
+      brain: 'agents',
+      cls: 'asks',
+      level: 'amber',
+      question: true,
+      short: project,
+      project,
+      title: task + ' waits for your answer',
+      detail,
+      ...(calm ? { calm: true } : {}),
+      item: askItem(domain, project, task, q),
+      fix,
+    });
+  }
+  return out;
+}
+
+/** v4.27.0: GET /api/needs rows of kind 'stuck' (a cloud task whose check did not come, or whose order no longer matches; or a project whose cloud agents are stopped) → Home rows: the project page's row and its Not now. PURE. */
+export function stuckNeedRows(rows) {
+  const out = new Map();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || r.kind !== 'stuck' || (r.what !== 'unchecked' && r.what !== 'order' && r.what !== 'stopped')) continue;
+    const domain = str(r.domain).trim(), project = str(r.project).trim(), all = r.what === 'stopped', task = all ? 'stop' : str(r.task).trim();
+    const key = 'stuck:' + domain + '/' + project + ':' + task;
+    if (!domain || !project || (!all && !/^T-\d{3,9}$/.test(task)) || out.has(key)) continue;
+    const order = r.what === 'order';
+    out.set(key, { key, brain: 'agents', cls: 'stuck', level: 'amber', short: project, project, ...(order ? { order: true } : {}),
+      title: all ? STOPPED : task + (order ? ' was not taken' : ' was not checked'), detail: project + ' · ' + (all ? stoppedDetail(r.pr) : order ? ORDER_CHANGED : NOT_CHECKED),
+      item: notSentItem(domain, project, task, all ? 'stopped' : order ? 'order' : 'not-checked'),
+      fix: { kind: 'tasks', label: REVIEW, target: { domain, project, ...(all ? {} : { task }) } } });
+  }
+  return [...out.values()];
+}
+
+/**
+ * v4.27.0: GET /api/needs rows of kind 'pass' → Home rows, one per project (first wins).
+ * Drop rows without domain, project or an integer count >= 1. PURE.
+ */
+export function passNeedRows(rows, { split = false, now } = {}) {
+  const out = [];
+  const seen = new Set();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || r.kind !== 'pass') continue;
+    const domain = str(r.domain);
+    const project = str(r.project);
+    const count = Number.isInteger(r.count) && r.count >= 1 ? r.count : 0;
+    if (!domain || !project || !count || seen.has(domain + '/' + project)) continue;
+    seen.add(domain + '/' + project);
+    // The server's own words: after a look at GitHub they are the project page's.
+    const words = str(r.words) || (count === 1 ? '1 task is in the cloud' : fmtCount(count) + ' tasks are in the cloud');
+    const when = typeof r.since === 'string' && r.since && Number.isFinite(Date.parse(r.since)) ? shortAt(r.since, now) : '';
+    const title = split ? words : HOME_WORDS.needsProject(project);
+    const detail = split
+      ? [project, when && 'since ' + when].filter(Boolean).join(' · ')
+      : words + (when ? ' since ' + when : '');
+    const repository = typeof r.repository === 'string' ? r.repository : '';
+    out.push({
+      key: str(r.key) || 'pass:' + domain + '/' + project,
+      brain: 'agents',
+      cls: 'pass',
+      level: 'amber',
+      pass: true,
+      short: project,
+      project,
+      item: passItem(domain, project, words),
+      title,
+      detail,
+      fix: {
+        kind: 'pass-back',
+        label: 'Bring it back',
+        target: { domain, project, repository, hasPlan: r.hasPlan === true },
+      },
+    });
+  }
+  return out;
+}
+
 /** What Claude and ChatGPT saved (brain/cloud-home.js cloudRows) → Home rows. An unread plan is seen in Look: beside "came" it is no second row. PURE. */
 export function cloudNeedRows(rows, o) {
   const list = (Array.isArray(rows) ? rows : []).filter((r) => r && r.kind === 'cloud'); const came = list.some((r) => r.key === 'cloud:came'); const W = CLOUD_NEEDS;
@@ -597,7 +736,7 @@ export const QUIET_MS = 2 * 60 * 60 * 1000;
 export function cloudAtWork(presence, now = Date.now()) {
   const items = presence && presence.workers && Array.isArray(presence.workers.items) ? presence.workers.items : [];
   return items.filter((w) => {
-    if (!w || !str(w.id) || (w.where !== 'cloud' && w.place !== 'cloud') || w.ended || !['started', 'works', 'last-heard'].includes(str(w.state))) return false;
+    if (!w || !str(w.id) || w.asks === true || w.held === true || (w.where !== 'cloud' && w.place !== 'cloud') || w.ended || !['started', 'works', 'last-heard'].includes(str(w.state))) return false;
     const signs = [w.started, w.heard, w.at].map((t) => Date.parse(t || '')).filter(Number.isFinite);
     return !signs.length || now - Math.max(...signs) < QUIET_MS;
   }).length;
@@ -791,7 +930,7 @@ export function applySnooze(needs, o = {}) {
     if (entry && rule.isSnoozed(item, entry, now)) snoozed.push({ ...it, ...said, serious: isSerious(item.key), until: entry.until, primary: false });
     else active.push({ ...it, ...said });
   }
-  const firstIdx = active.findIndex((it) => !it.calm);
+  const firstIdx = active.findIndex((it) => !it.calm && !it.pass);
   return { active: active.map((it, i) => ({ ...it, primary: i === firstIdx })), snoozed };
 }
 
@@ -831,6 +970,7 @@ export function uncheckedSources(o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   const L = o.left && o.left.known ? o.left : null;
   const waits = new Set(taskNeedRows(o.taskNeeds).map((x) => x.fix.target.domain + '/' + x.fix.target.project)
+    .concat(askNeedRows(o.taskNeeds).concat(stuckNeedRows(o.taskNeeds)).map((x) => x.fix.target.domain + '/' + x.fix.target.project))
     .concat(teamNeedRows(o.taskNeeds).map((x) => x.domain + '/' + x.project)));
   return {
     // A domain the background scan is reading now has no answer yet either (C-7).
@@ -969,6 +1109,7 @@ export function presenceModel(p, o = {}) {
       { agent: '', id: str(s.harnessId), label: s.label, mono: monogram(s.harnessId, s.label), task: taskLineOf(s.task), at: s.at, project: str(s.project) })),
   }));
   const tasks = chips.concat(...others.concat(people).map((c) => c.saves)).filter((c) => c.task);
+  for (const c of tasks) if (sentUntaken(p, c.task)) c.task = { ...c.task, untaken: true };
   return { thisComputer: p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer', chips, others, people, hasTasks: tasks.length > 0 };
 }
 
@@ -1000,6 +1141,20 @@ export function taskLineOf(t) {
     ...(movedAt ? { movedAt } : {}) };
 }
 
+/** The task ended in the cloud by GitHub's word, and no agent here has said so yet: `finished` or `closed`, else ''. PURE. */
+export function goneInCloud(p, task) {
+  const hit = (p && p.workers && Array.isArray(p.workers.gone) ? p.workers.gone : []).find((g) => g && g.task === task.id && g.project === task.project);
+  return hit ? (hit.how === 'closed' ? 'closed' : 'finished') : '';
+}
+/** v4.27.0: the task lies in the cloud and no agent there has taken it yet, or it waits for your answer: nobody is said to work on it. PURE. */
+export function sentUntaken(p, task) {
+  if (goneInCloud(p, task)) return true;
+  const items = p && p.workers && Array.isArray(p.workers.items) ? p.workers.items : [];
+  return items.some((w) => w && !w.ended && w.task === task.id && w.project === task.project
+    && (w.where === 'cloud' || w.place === 'cloud')
+    && (w.asks === true || (w.pass === true && w.sent && !w.taken)));
+}
+
 const numberWord = (n) => (n >= 0 && n <= 10 ? NUMBER_WORDS[n] : fmtCount(n));
 const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 /**
@@ -1019,7 +1174,7 @@ export function aliveSentence(m) {
   if (!m.hasTasks) return null;
   const by = new Map();
   for (const r of m.chips.concat(...m.others.map((c) => c.saves))) {
-    if (!r.task) continue;
+    if (!r.task || r.task.untaken) continue;
     const proj = r.task.project || '';
     if (!by.has(proj)) by.set(proj, new Set());
     by.get(proj).add(r.agent || r.id + '@' + (m.chips.includes(r) ? 'here' : 'there'));
@@ -1036,8 +1191,8 @@ export function aliveSentence(m) {
 export function agentsOnProject(m, project) {
   if (!m || !project) return 0;
   const seen = new Set();
-  for (const r of m.chips) if (r.task && r.task.project === project) seen.add(r.agent || r.id + '@here');
-  for (const c of m.others) for (const r of c.saves) if (r.task && r.task.project === project) seen.add(r.agent || r.id + '@' + c.key);
+  for (const r of m.chips) if (r.task && !r.task.untaken && r.task.project === project) seen.add(r.agent || r.id + '@here');
+  for (const c of m.others) for (const r of c.saves) if (r.task && !r.task.untaken && r.task.project === project) seen.add(r.agent || r.id + '@' + c.key);
   return seen.size;
 }
 
@@ -1123,7 +1278,7 @@ export function homeLevels(needs, left, off = null) {
   // What a project's GitHub was asked about (`sent`) stands in Setup only, as a grey card (owner, 2026-12-28). A folder without a remote and a Team project (`commit`) are rows here, as before.
   if (L) for (const item of L.items) if (item.kind !== 'sent') out[item.level].push(leftRow(item));
   // An agent's question first (v4.22.0); then Setup's items in Setup's own order; then the rest; calm rows last.
-  const rank = (x) => (x.calm ? 3 : x.question ? 0 : x.setup ? 1 : 2);
+  const rank = (x) => (x.calm ? 3 : x.question ? 0 : x.setup || x.cls === 'stuck' ? 1 : 2);
   for (const k of ['amber', 'grey']) out[k].sort((a, b) => rank(a) - rank(b));
   const setupRows = out.red.concat(out.amber).filter((r) => r.setup).length;
   const put = [];

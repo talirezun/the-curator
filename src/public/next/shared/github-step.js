@@ -17,12 +17,17 @@ import { notice } from './notice.js';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
- * What a read token for code asks for on GitHub. GitHub's help says that
- * Contents: Read-only also answers whether a pull request was merged ("at least
- * one of"). If the live check L1 shows otherwise, add `pull_requests: 'read'`
- * here: the link, the words and the docs' table follow from this one line.
+ * What a read token for code asks for on GitHub. Contents: Read-only opens the
+ * files, the branches and one pull request by its number. The LIST of pull
+ * requests with their labels needs Pull requests: Read-only as well (v4.27.0:
+ * "is this task in the cloud?", src/brain/pass-check.js; GitHub's page
+ * "Permissions required for fine-grained personal access tokens", read on
+ * 30 December 2026). A token made before that goes on working for the rest, and
+ * the check says that this right is missing.
  */
-export const CODE_PERMISSIONS = Object.freeze({ contents: 'read' });
+export const CODE_PERMISSIONS = Object.freeze({ contents: 'read', pull_requests: 'read' });
+/** Claude & ChatGPT reads the Backup repository's files and nothing else. */
+const PHONE_PERMISSIONS = Object.freeze({ contents: 'read' });
 /** One year: inside the 366 days GitHub lets organizations allow by default. */
 export const TOKEN_DAYS = 365;
 const NAMES = Object.freeze({ backup: 'The Curator Backup', sharedbrain: 'The Curator Shared Brain', code: 'The Curator code', phone: 'The Curator Claude and ChatGPT' });
@@ -33,7 +38,7 @@ export function githubTokenUrl({ use = 'backup', owner = '', can = 'rw', older =
   const name = NAMES[use] || NAMES.backup;
   if (older) return 'https://github.com/settings/tokens/new?' + new URLSearchParams({ description: name, scopes: 'repo' });
   // v4.21.0 (WP5): Claude & ChatGPT reads the Backup repository only (Contents: Read-only).
-  const perms = use === 'code' || use === 'phone' ? CODE_PERMISSIONS : { contents: can === 'r' ? 'read' : 'write' };
+  const perms = use === 'code' ? CODE_PERMISSIONS : use === 'phone' ? PHONE_PERMISSIONS : { contents: can === 'r' ? 'read' : 'write' };
   return 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name, ...(OWNER_RE.test(owner) ? { target_name: owner } : {}), expires_in: String(TOKEN_DAYS), ...perms });
 }
 
@@ -71,7 +76,7 @@ export function stepsHtml(o) {
   const many = repos.length > 1;
   const act = o.act || (() => ({}));
   const create = button({ kind: 'secondary', label: STEP_WORDS.create, icon: 'ext', id: o.createId, attrs: act('create') });
-  const can = o.can === 'r' ? 'only reads' : 'reads and writes';
+  const can = o.use === 'code' ? 'only reads: files and pull requests' : o.can === 'r' ? 'only reads' : 'reads and writes';
   const then = (lead) => '<p class="su-gs-then">' + lead + 'press <b>Generate token</b> and copy it.</p>';
   const out = [];
   if (o.older) {

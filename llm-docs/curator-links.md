@@ -52,6 +52,8 @@ Each row links straight to that section.
 | 5h. What is new in v4.24.1 | The Map from every brain, older handoffs day by day, Not used in this project, what the icon's dot means | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5h-step-by-step-what-is-new-in-v4241 |
 | 5i. What is new in v4.25.0 | Saving from Claude and ChatGPT on your phone or the web, Back up now, Look, Orchestrate it, Remove while saves wait | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5i-step-by-step-what-is-new-in-v4250 |
 | 5j. Just talk: start a new project by saying it | Start a new project from a sentence to your agent, Yes, start, Undo | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5j-just-talk-start-a-new-project-by-saying-it |
+| 5n. Take it to the cloud, bring it back | Handing tasks to cloud agents on GitHub when you leave, one-time setup, screen lines, phone rings, bringing work back | https://github.com/talirezun/the-curator/blob/main/docs/user-guide-cloud.md |
+| 5o. What is new in v4.27.0 | Take it to the cloud and bring it back, the new right for the GitHub token, Who is working where with one computer, lists that stand still | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5o-step-by-step-what-is-new-in-v4270 |
 | 5m. What is new in v4.26.2 | The live menu bar icon, Your brain's side list, corrected sentences about v4.26.1 | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5m-step-by-step-what-is-new-in-v4262 |
 | 5l. What is new in v4.26.1 | Menu bar or tray icon's four states, CLAUDE.md beside AGENTS.md, calm opened merges, Not now button, duplicate code folder row | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5l-step-by-step-what-is-new-in-v4261 |
 | 5f. What is new in v4.23.0 | Two levels, the new Home, one page per project, Where did it go | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5f-step-by-step-what-is-new-in-v4230 |
@@ -205,6 +207,7 @@ Everything below is in the repository and is public.
 |---|---|---|
 | Documentation index | Every page, by what you want to do | https://github.com/talirezun/the-curator/blob/main/docs/README.md |
 | User guide | Setup, add, Ask, back up, troubleshooting | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md |
+| Take it to the cloud, bring it back | Cloud agents on GitHub, one-time setup, screen lines, phone rings, limits | https://github.com/talirezun/the-curator/blob/main/docs/user-guide-cloud.md |
 | Use cases | Workflows for each kind of user | https://github.com/talirezun/the-curator/blob/main/docs/use-cases.md |
 | Domains | Domains, schema, siloing, custom templates | https://github.com/talirezun/the-curator/blob/main/docs/domains.md |
 | Backup | Backup setup and troubleshooting | https://github.com/talirezun/the-curator/blob/main/docs/sync.md |

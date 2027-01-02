@@ -418,6 +418,8 @@ const repoMemo = memo({
   compute: (key) => { const [repo, ...names] = key.split('\0'); return readRepoUncached(repo, names); },
   keep: (v) => !!v && (v.ok === true || v.reason === 'not_a_folder'),
   maxKeys: 256,
+  // v4.27.0: a change the watcher saw in the knowledge folder is no news about this repository (its own files are the key).
+  watched: false,
 });
 
 const usableName = (n) => typeof n === 'string' && n && !n.includes('\0') && !path.isAbsolute(n) && !n.split(/[\\/]/).includes('..');

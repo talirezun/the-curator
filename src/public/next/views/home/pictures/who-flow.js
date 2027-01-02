@@ -42,7 +42,7 @@ function findPlace(map, id) {
 
 function isNarrow(map, places) {
   const here = places.get('here') || places.get('cur');
-  let other = places.get('backup') || null;
+  let other = places.get('backup') || (map.classList && map.classList.contains('is-pair') ? places.get('pc:cloud') : null) || null;
   if (!other) {
     for (const [k, el] of places) if (k.startsWith('team:')) { other = el; break; }
   }
@@ -119,7 +119,7 @@ function layWho(map) {
     const holder = l.to.startsWith('team:') ? places.get('here') : fromEl;
     const port = usePort && holder ? holder.querySelector(':scope > .hw-port') : null;
     const from = port || fromEl;
-    const isCloud = to.classList.contains('hw-cloud');
+    const isCloud = to.classList.contains('hw-cloud') && !map.classList.contains('is-cloud-right');
     const shape = isRow ? 'curve' : (narrow || isCloud ? 'elbow' : 'curve');
     specs.push({ id: l.id, from, to, tone: l.tone, shape, stacked: !isRow && narrow && !port });
   }
@@ -263,6 +263,8 @@ export function planWho(news, events, m, o = {}) {
   if (!m || !Array.isArray(news) || !news.length) return [];
   const lines = whoLines(m, o);
   const lineById = new Map(lines.map((l) => [l.id, l]));
+  // v4.27.0: without a backup the cloud hangs at The Curator itself: that stretch of the way is not there.
+  const throughBackup = (list) => list.filter((x) => x.line !== 'out' || lineById.has('out'));
   const savedAt = new Set(news.filter((f) => f && f.kind === 'save' && f.at).map((f) => f.at));
   const taskedAt = new Set(news.filter((f) => f && f.kind === 'task' && f.at && f.is !== '' && f.is != null).map((f) => f.at));
   const seenKeys = new Set();
@@ -331,12 +333,11 @@ export function planWho(news, events, m, o = {}) {
           _t: t, _i: i,
         });
       } else if (f.id.startsWith('pc:')) {
-        if (!lineById.has('out')) continue;
         const isCloud = f.cloud === true || (m.others || []).some((c) => c && c.cloud && 'pc:' + c.key === f.id);
         const ic = isCloud ? 'phone' : 'handoff';
         stories.push({
           key,
-          steps: [{ line: f.id, back: true, icon: ic }, { line: 'out', back: true, icon: ic }],
+          steps: throughBackup([{ line: f.id, back: true, icon: ic }, { line: 'out', back: true, icon: ic }]),
           glow: 'here',
           _arrive: f.id,
           _t: t, _i: i,
@@ -349,7 +350,7 @@ export function planWho(news, events, m, o = {}) {
         stories.push({ key, steps: [], glow: rowPlace, _t: t, _i: i });
         continue;
       }
-      const hasRoute = lineById.has('out') && lineById.has('pc:cloud');
+      const hasRoute = lineById.has('pc:cloud');
       if (!hasRoute) {
         stories.push({ key, steps: [], glow: rowPlace, _t: t, _i: i });
         continue;
@@ -372,14 +373,14 @@ export function planWho(news, events, m, o = {}) {
           : leadLine
             ? [{ line: 'pc:cloud', back: true, label }, { line: leadLine, label }]
             : [{ line: 'pc:cloud', back: true, label }, { line: 'out', back: true, label }];
-        stories.push({ key, steps, glow: rowPlace, _t: t, _i: i });
+        stories.push({ key, steps: throughBackup(steps), glow: rowPlace, _t: t, _i: i });
       } else {
         const steps = leadHere
           ? [{ line: leadLine, label }, { line: 'out', label }, { line: 'pc:cloud', label }]
           : leadLine
             ? [{ line: leadLine, back: true, label }, { line: 'pc:cloud', label }]
             : [{ line: 'out', label }, { line: 'pc:cloud', label }];
-        stories.push({ key, steps, glow: rowPlace, _t: t, _i: i });
+        stories.push({ key, steps: throughBackup(steps), glow: rowPlace, _t: t, _i: i });
       }
     }
   }

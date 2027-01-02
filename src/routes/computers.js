@@ -29,15 +29,16 @@ import {
 } from '../brain/in-use.js';
 import { connectedClaudeRows, saveNamesFrom } from '../brain/save-names.js';
 import { keptAnswer } from '../brain/git-limit.js';
-import { asksMark, liveMarks } from '../brain/live-marks.js';
+import { asksMark, liveMarks, stateMark } from '../brain/live-marks.js';
 import { fmtAge } from '../public/next/shared/format.js';
 import { readWorkersFile } from '../brain/workers-file.js';
 import { loadLaneView } from '../brain/lane-read.js';
 import { readThisComputerRoom } from '../brain/room.js';
 import {
   pruneWorkers, workerState, countWorkers, mergePlans, ageRoom, cleanWorkerLink, workerLinkHost, parseIsoMs,
-  AT_FUTURE_MAX_MS, OPEN_HOME_TTL_MS,
+  passItemsOf, AT_FUTURE_MAX_MS, OPEN_HOME_TTL_MS,
 } from '../brain/workers.js';
+import { asksOf, passForHome } from '../brain/pass-check.js';
 
 export const presenceRouter = Router();
 const router = Router();
@@ -395,13 +396,14 @@ const workersRawByPayload = new WeakMap();
 const WORKER_STATE_ORDER = {
   works: 0,
   started: 1,
-  'last-heard': 2,
-  'no-news': 3,
-  finished: 4,
-  failed: 5,
-  stopped: 6,
-  'task-merged': 7,
-  'not-known': 8,
+  sent: 2,
+  'last-heard': 3,
+  'no-news': 4,
+  finished: 5,
+  failed: 6,
+  stopped: 7,
+  'task-merged': 8,
+  'not-known': 9,
 };
 
 /**
@@ -536,6 +538,16 @@ async function readWorkersForPairs({ pairs, comp, orchFacts, hereMachines, label
 // (the same call that reports the failure may also save the handoff: that one does not clear it).
 const HANDOFF_GRACE_MS = 60 * 1000;
 
+/** A report with GitHub's word for whether an agent took the task (a claim is there) and since when. Pure. */
+function asSeen(w, there, now) {
+  const sinceMs = parseIsoMs(there.since);
+  const since = sinceMs === null ? null : new Date(Math.min(sinceMs, now)).toISOString();
+  if (there.taken === true) return w.taken ? w : { ...w, taken: since || w.started, ...(since && sinceMs > parseIsoMs(w.started) ? { started: since } : {}) };
+  if (there.place === 'not-taken' && there.stopped === true) return w;   // stopped: the look does not say whether it was begun
+  const { taken, ...rest } = w;
+  return w.sent && !taken ? w : { ...rest, sent: w.sent || since || w.started };
+}
+
 /**
  * Compute send-time worker states/ages, merged plans, and live room (this
  * computer read outside the 60 s store; other computers aged at `now`).
@@ -559,10 +571,42 @@ function finalizePresence(base, now = Date.now(), { includeLinks = true } = {}) 
     }
   }
   const items = [];
+  const gone = [];
   const countInputs = [];
+  const seenByProj = new Map();
+  // What the last look at GitHub says of a project's tasks, as on the project's page and in Home's row. No request.
+  const projectSeen = (domain, project) => {
+    const k = `${domain}\0${project}`;
+    if (seenByProj.has(k)) return seenByProj.get(k);
+    const projEntries = [];
+    const projTasks = [];
+    for (const e of raw.entries) {
+      if (e.domain !== domain || e.project !== project) continue;
+      projEntries.push({ worker: e.raw, harnessLabel: e.harnessLabel, taskState: e.evidence ? e.evidence.taskState : undefined });
+      if (e.raw.task && e.evidence && e.evidence.taskState) projTasks.push({ id: e.raw.task, state: e.evidence.taskState });
+    }
+    const passItems = passItemsOf(projEntries, now);
+    const check = passForHome(domain, project, { items: passItems });
+    const seen = {
+      asks: new Set(asksOf(domain, project, { items: passItems, tasks: projTasks }).map((a) => a.id)),
+      places: new Map([...(check.ended || []), ...check.tasks].map((t) => [t.id, t])),
+    };
+    seenByProj.set(k, seen);
+    return seen;
+  };
   for (const entry of raw.entries) {
     if (!liveWorkers.has(entry.raw)) continue;
-    const w = entry.raw;
+    let w = entry.raw;
+    const inCloud = !w.ended && w.where === 'cloud' && typeof w.task === 'string' && w.task !== '';
+    const seen = inCloud ? projectSeen(entry.domain, entry.project) : null;
+    const there = seen && typeof w.pass === 'boolean' ? seen.places.get(w.task) : null;
+    if (there) {
+      // GitHub showed it finished, closed or not out at all: it does not stand in "In the cloud", whatever the last report said.
+      // `gone` names the ended ones, so that nobody is said to work on them on a computer either.
+      if (there.place === 'back') gone.push({ task: w.task, domain: entry.domain, project: entry.project, how: there.closed === true ? 'closed' : 'finished' });
+      if (there.place !== 'cloud' && there.place !== 'not-taken') continue;
+      w = asSeen(w, there, now);
+    }
     const st = workerState(w, now, entry.evidence);
     const where = typeof w.where === 'string' && w.where ? w.where : null;
     const place = where === 'cloud'
@@ -576,6 +620,7 @@ function finalizePresence(base, now = Date.now(), { includeLinks = true } = {}) 
     // An end told late counts from when it was told: the leader knew of it no earlier.
     const toldMs = endedMs === null ? null : Math.max(endedMs, parseIsoMs(w.ended.reported) ?? endedMs);
     const handedOff = toldMs !== null && Number.isFinite(entry.leadLastHandoffAt) && entry.leadLastHandoffAt - toldMs > HANDOFF_GRACE_MS;
+    const asks = seen ? seen.asks.has(w.task) : false;
     items.push({
       id: w.id,
       domain: entry.domain,
@@ -599,6 +644,11 @@ function finalizePresence(base, now = Date.now(), { includeLinks = true } = {}) 
       grey: st.grey === true,
       out: st.out === true,
       movement: st.movement,
+      ...(typeof w.pass === 'boolean' ? { pass: w.pass } : {}),
+      ...(w.sent ? { sent: w.sent } : {}),
+      ...(w.taken ? { taken: w.taken } : {}),
+      ...(asks ? { asks: true } : {}),
+      ...(there && there.stopped === true && !asks && there.order !== true ? { held: true } : {}),
       ...(st.reason ? { reason: st.reason } : {}),
       ...(st.taskState ? { taskState: st.taskState } : {}),
       ...(handedOff ? { handedOff: true } : {}),
@@ -606,8 +656,8 @@ function finalizePresence(base, now = Date.now(), { includeLinks = true } = {}) 
     countInputs.push({ status: st, where: where === 'cloud' ? 'cloud' : (place || undefined) });
   }
   items.sort((a, b) => {
-    const ra = WORKER_STATE_ORDER[a.state] ?? 9;
-    const rb = WORKER_STATE_ORDER[b.state] ?? 9;
+    const ra = WORKER_STATE_ORDER[a.state] ?? 10;
+    const rb = WORKER_STATE_ORDER[b.state] ?? 10;
     if (ra !== rb) return ra - rb;
     return (Date.parse(b.at || b.started || 0) || 0) - (Date.parse(a.at || a.started || 0) || 0);
   });
@@ -634,6 +684,7 @@ function finalizePresence(base, now = Date.now(), { includeLinks = true } = {}) 
     now: new Date(now).toISOString(),
     workers: {
       items,
+      ...(gone.length ? { gone } : {}),
       counts,
       emptyLabel: 'No worker reported',
     },
@@ -734,6 +785,14 @@ async function readPresenceBase(now = Date.now()) {
   let laneFactForComputer = () => ({ route: 'backup', laneAt: null });
   let harnessOfAgentId = () => null;
   let presenceOrchHook = null;
+  // v4.27.0: a task of ANOTHER project than the one the row names: that project, and when this row last saved (and read)
+  // it, so that a card never names one project beside the task of another. Absent when both are the same.
+  const taskOnOf = (f, on, mine, id = null) => {
+    if (!f || !f.task || !f.domain || !f.project || (on && on.domain === f.domain && on.project === f.project)) return {};
+    const sv = mine.find((s) => s.domain === f.domain && s.project === f.project);
+    const readAt = id && reads ? reads.at(f.domain, f.project, id) : null;
+    return { taskOn: { domain: f.domain, project: f.project, ...(sv ? { lastSavedAt: new Date(sv.at).toISOString() } : {}), ...(readAt ? { lastReadAt: readAt } : {}) } };
+  };
   let laneFactsIn = null;
   let people = [];
   let teams = [];
@@ -755,6 +814,7 @@ async function readPresenceBase(now = Date.now()) {
       row.role = f && f.role ? f.role : null;
       row.task = f && f.task ? f.task : null;
       if (f && f.agent) row.agent = f.agent;
+      Object.assign(row, taskOnOf(f, row.project, credited.filter((s) => s.rowId === row.id).sort((a, b) => b.at - a.at), row.id));
     }
     presenceOrchHook = chipFact;
   } catch { /* orchestration facts are optional; chips carry nulls */ }
@@ -809,7 +869,8 @@ async function readPresenceBase(now = Date.now()) {
         // harnessId is the credited ROW (the chip Home draws); wroteAs the journal's harness.
         return { harnessId: s.rowId || s.harnessId, wroteAs: s.harnessId, label: saveLabel(s), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project,
           agent: agentId,
-          role: f && f.role ? f.role : null, task: f && f.task ? f.task : null };
+          role: f && f.role ? f.role : null, task: f && f.task ? f.task : null,
+          ...taskOnOf(f, s, theirs.filter((x) => x.rowId === s.rowId)) };
       }),
     });
   }
@@ -929,11 +990,42 @@ function forgetIfAsked(now = Date.now()) {
   if (who === presenceWho && age !== null && age < ASKS_KEPT_MS) return;
   presenceAsks = m; presenceWho = who; presenceAnswer.forget();
 }
+/** `mark` (v4.27.0): which handoffs and reports this reading knows; GET /api/needs says the same of its rows, so Home sees when one of the two is behind. */
+const readMarked = async (now) => { const mark = stateMark(); const base = await readPresenceBase(now); if (base && typeof base === 'object') base.mark = mark; return base; };
 /** The presence answer, kept for 60 s: Home's route and the widget (brain/glance.js) read the same one. */
 export async function presenceKept(now = Date.now()) {
   forgetIfAsked(now);
-  const base = await presenceAnswer.get(() => readPresenceBase(now), now);
+  const base = await presenceAnswer.get(() => readMarked(now), now);
   return finalizePresence(base, now);
+}
+
+/** Pass-tracked worker items per project, from the same kept presence answer (no second walk). */
+export async function passWorkersKept(now = Date.now()) {
+  forgetIfAsked(now);
+  const base = await presenceAnswer.get(() => readMarked(now), now);
+  const raw = base && typeof base === 'object' ? workersRawByPayload.get(base) : null;
+  if (!raw || !Array.isArray(raw.entries) || !raw.entries.length) return [];
+  const byProject = new Map();
+  for (const entry of raw.entries) {
+    if (!entry || !entry.domain || !entry.project) continue;
+    const key = `${entry.domain}\0${entry.project}`;
+    let grp = byProject.get(key);
+    if (!grp) {
+      grp = { domain: entry.domain, project: entry.project, entries: [] };
+      byProject.set(key, grp);
+    }
+    grp.entries.push({
+      worker: entry.raw,
+      harnessLabel: entry.harnessLabel,
+      taskState: entry.evidence ? entry.evidence.taskState : undefined,
+    });
+  }
+  const out = [];
+  for (const grp of byProject.values()) {
+    const items = passItemsOf(grp.entries, now);
+    if (items.length) out.push({ domain: grp.domain, project: grp.project, items });
+  }
+  return out;
 }
 
 // v4.24.0: did anything change since the last look? Stats and counters only (live-marks.js), every 5 s from a picture on screen.
@@ -945,7 +1037,7 @@ presenceRouter.get('/', async (req, res) => {
     // Events stay for two minutes so a cached read by another route (glance, all-projects) does not swallow them; each page plays an event once by its key.
     forgetIfAsked(now);
     const had = presenceAnswer.peek(now);
-    const base = had || await presenceAnswer.get(() => readPresenceBase(now), now);
+    const base = had || await presenceAnswer.get(() => readMarked(now), now);
     res.json({ ...finalizePresence(base, now), events: movedNow(now) });
   } catch (err) {
     console.error('[presence]', err && err.message);

@@ -158,12 +158,13 @@ section('§6 the list afterwards (views/memory.js projectChanged)');
 {
   const src = extractFunction(read('src/public/next/views/memory.js'), 'projectChanged');
   const side = (names) => '<div id="sidebar"><button id="mem-new-project">New</button>' + names.map((n) => '<button id="r-' + n + '" data-mem-domain="a" data-mem-project="' + n + '">' + n + '</button>').join('') + '</div>';
+  let begun = 0;
   const after = async (names, openName, change, left) => {
     host.innerHTML = side(names);
     doc.getElementById('main').focus();
     const state = { projects: names.map((n) => ({ domain: 'a', project: n })), activeDomain: 'a', activeProject: openName };
     const paint = () => { host.innerHTML = side(state.projects.map((p) => p.project)); };
-    const env = { state, myMountToken: 1, document: doc, forgetProject() {}, setupKept: new Map(), keyOf: (d, p) => d + p, isCurrentMount: () => true,
+    const env = { state, sideOrder: { begin: () => { begun++; } }, myMountToken: 1, document: doc, forgetProject() {}, setupKept: new Map(), keyOf: (d, p) => d + p, isCurrentMount: () => true,
       fetchIndex: async () => ({ projects: left.map((n) => ({ domain: 'a', project: n })), domainsScanned: 1, error: null }),
       selectProject: async (d, p) => { state.activeDomain = d; state.activeProject = p; paint(); }, render: paint };
     // eslint-disable-next-line no-new-func
@@ -181,6 +182,8 @@ section('§6 the list afterwards (views/memory.js projectChanged)');
   ok(r4 === ' · mem-new-project', 'the only one: no project is open, focus on New project', r4);
   const r5 = await after(['x', 'y'], 'x', { action: 'renamed', domain: 'a', project: 'x', to: 'new' }, ['y', 'new']);
   ok(r5 === 'new · r-new', 'the open one renamed: it stays open under its new name', r5);
+  begun = 0; await after(['x', 'y'], 'x', { action: 'renamed', domain: 'a', project: 'y', to: 'new' }, ['x', 'new']);
+  ok(begun === 1, '★ v4.27.0: a rename is the person\'s own press: the held order is let go, or the new name would be missing from the list', begun);
 }
 
 console.log(`\n${passed} passed, ${failed} failed\n`);

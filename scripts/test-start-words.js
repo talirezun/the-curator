@@ -33,7 +33,7 @@ const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/
 const strings = (src) => [...src.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => (m[1] ?? m[2] ?? m[3]).replace(/\\(['"`])/g, '$1'));
 const part = (t, from, to) => { const i = t.indexOf(from); const j = t.indexOf(to, i + 1); if (i < 0 || j < 0) throw new Error(`not there: ${from}`); return t.slice(i, j); };
 const CC = read('skills/curator-continuity/SKILL.md'); const MC = read('skills/my-curator/SKILL.md');
-const sectionC = part(CC, '## §13 — Starting a new project by talking', '\nNothing here overrides the user.');
+const sectionC = part(CC, '## §13 — Starting a new project by talking', '\n## §14 ');
 const sectionM = part(MC, '**Starting a new project by talking', '\n\n');
 const WSRC = code('mcp/tools/working-state.js');
 const note = strings(part(WSRC, 'const START_CONTEXT_NOTE', '\n')).join(' ');

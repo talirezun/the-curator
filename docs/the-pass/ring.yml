@@ -1,0 +1,142 @@
+# The bell of the pass. A plain script: no agent runs here.
+# No text of a pull request or comment ever reaches a shell line: only numbers, a commit hash
+# read from GitHub and matched to 40 hex characters, and fixed words. Text is compared inside "if:" only.
+# A comment counts only from an account that may act for the owner: GitHub itself marks it OWNER. The agents write under
+# the owner's account; a collaborator, a stranger or an app of its own writes the same words and nothing happens.
+name: The bell
+on:
+  pull_request_target:          # runs main's copy of this file, also when the pull request clashes
+    types: [labeled, synchronize]
+  issue_comment:
+    types: [created]
+permissions: {}
+concurrency:                    # every comment has a group of its own: a waiting run is cancelled by a newer one of its group
+  group: bell-${{ github.event.issue.number || github.event.pull_request.number }}-${{ github.event.comment.id || 'label' }}
+  cancel-in-progress: false
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  OWNER: ${{ github.repository_owner }}
+  N: ${{ github.event.issue.number || github.event.pull_request.number }}
+jobs:
+  turn_question: # an agent asked a question on a pull request
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, 'Question (T-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { issues: write, pull-requests: write }
+    env:                        # fixed words: Claude is woken by the answer, Antigravity looks once an hour
+      THEN: ${{ contains(github.event.issue.labels.*.name, 'pass-antigravity') && ' (Antigravity goes on at its next hourly look.)' || '' }}
+    steps:
+      - run: |
+          gh api "repos/$REPO/issues/$N/comments" -f body="@$OWNER A question is waiting above, the task is not finished: do not merge yet. Reply on this page and begin with Answer:$THEN" >/dev/null
+
+  turn_stalled:  # a round found no push for 3 hours
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, 'Stands still (T-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { issues: write, pull-requests: write }
+    steps:
+      - run: |
+          gh api "repos/$REPO/issues/$N/comments" -f body="@$OWNER This task stands still: nothing came for 3 hours. Look, and reply beginning with Answer:" >/dev/null
+
+  turn_order:    # the order commit did not match
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, 'Order does not match (T-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { issues: write, pull-requests: write }
+    steps:
+      - run: |
+          gh api "repos/$REPO/issues/$N/comments" -f body="@$OWNER The order of this task was changed after it was hung. Nothing was built, and an answer does not help. Ask your agent to send the task again." >/dev/null
+
+  ready:         # "pass-checked" was set: ring only if GitHub agrees and the checker is not the builder
+    if: >-
+      github.event_name == 'pull_request_target' && github.event.action == 'labeled' &&
+      github.event.label.name == 'pass-checked' &&
+      startsWith(github.event.pull_request.head.ref, 'task/T-') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { issues: write, pull-requests: write, contents: read }
+    steps:
+      - run: |
+          set -euo pipefail
+          say()  { gh api "repos/$REPO/issues/$N/comments" -f body="$1" >/dev/null; }
+          back() { gh api -X DELETE "repos/$REPO/issues/$N/labels/pass-checked" >/dev/null 2>&1 || true
+                   gh api "repos/$REPO/issues/$N/labels" -f "labels[]=pass-changes" >/dev/null; }
+          again() { gh api -X DELETE "repos/$REPO/issues/$N/labels/pass-checked" >/dev/null 2>&1 || true   # a new check, after the owner's Answer:
+                   gh api "repos/$REPO/issues/$N/labels" -f "labels[]=pass-check-$1" -f "labels[]=pass-me" >/dev/null; }
+          m=null
+          for i in 1 2 3 4 5 6; do            # GitHub may not know yet whether it can be merged
+            pr=$(gh api "repos/$REPO/pulls/$N")
+            m=$(jq -r '.mergeable' <<<"$pr")
+            [ "$m" != "null" ] && break
+            sleep 10
+          done
+          state=$(jq -r '.state' <<<"$pr"); draft=$(jq -r '.draft' <<<"$pr"); head=$(jq -r '.head.sha' <<<"$pr")
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          # the taster's record: a comment of the owner's account (the agents write under it) whose FIRST line is exactly "Checked: <40 hex>"; the newest one counts.
+          # Its second line says who checked: "Checker: <lab> <mark>". Only these fixed shapes leave the comment.
+          rec=$(gh api --paginate "repos/$REPO/issues/$N/comments" \
+                --jq '.[] | select(.author_association == "OWNER") | (.body | split("\n") | map(sub("\r$";""))) | select(.[0] // "" | test("^Checked: [0-9a-f]{40}$")) | .[0][9:49] + " " + (if (.[1] // "" | test("^Checker: (claude|antigravity|codex) [A-Za-z0-9]{8} *$")) then (.[1][9:] | ascii_downcase) else "- -" end)' | tail -n 1)
+          read -r rec lab mark <<<"$rec" || true
+          [ "$state" = "open" ] || exit 0
+          if [ "$draft" = "true" ]; then back; say "Bell: still a draft. Not rung."; exit 0; fi
+          if [ "$rec" != "$head" ]; then back; say "Bell: the checked commit is not the newest one. Not rung. Check again."; exit 0; fi
+          # Nobody checks their own work: the checker's mark must stand in none of the task's claims.
+          t=$(jq -r '.head.ref' <<<"$pr"); [[ "$t" =~ ^task/T-[0-9]{3,9}$ ]] || exit 1
+          own=no; [ "$mark" != "-" ] || own=unknown
+          claims=$(gh api --paginate "repos/$REPO/git/matching-refs/heads/claim/${t#task/}-" --jq '.[].object.sha')   # on its own line: a refusal stops here, unrung
+          for c in $claims; do
+            by=$(gh api "repos/$REPO/git/commits/$c" --jq '.message | split("\n")[0] | if test("^claim T-[0-9]{3,9} [0-9]+ [a-z]+ [A-Za-z0-9]{8} *$") then (sub(" +$";"") | .[-8:] | ascii_downcase) else "-" end')
+            if [ "$by" = "-" ]; then [ "$own" = "yes" ] || own=unknown; elif [ "$by" = "$mark" ]; then own=yes; fi
+          done
+          if [ "$own" != "no" ]; then
+            if [ "$lab" = "-" ]; then lab=$(jq -r '[.labels[].name | select(. == "pass-claude" or . == "pass-antigravity") | .[5:]][0] // "claude"' <<<"$pr"); fi
+            again "$lab"
+            if [ "$own" = "yes" ]; then say "@$OWNER This check does not count: the session that built the task also checked it. Reply beginning with Answer: and a fresh session checks, or look yourself and merge."
+            else say "@$OWNER This check does not count: it does not show who built and who checked. Reply beginning with Answer: and a fresh session checks, or look yourself and merge."; fi
+            exit 0
+          fi
+          if   [ "$m" = "true" ];  then say "@$OWNER Ready to merge. Checked at ${head:0:7}."
+          elif [ "$m" = "false" ]; then back; say "Bell: it clashes with main. Not rung. Back to the builder."
+          else say "@$OWNER Checked at ${head:0:7}, but GitHub could not say whether it can be merged. Please look."; fi
+
+  moved:         # a new commit came: an older "checked" no longer counts
+    if: github.event_name == 'pull_request_target' && github.event.action == 'synchronize'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { issues: write, pull-requests: write }
+    steps:
+      - run: gh api -X DELETE "repos/$REPO/issues/$N/labels/pass-checked" >/dev/null 2>&1 || true
+
+  answer:        # the owner's own reply on a pull request, and only one that begins with "Answer:"
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, 'Answer:') &&
+      contains(github.event.issue.labels.*.name, 'pass-me')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { issues: write, pull-requests: write }
+    steps:
+      - run: |
+          set -euo pipefail
+          gh api -X DELETE "repos/$REPO/issues/$N/labels/pass-me" >/dev/null 2>&1 || true
+          gh api "repos/$REPO/issues/$N/labels" -f "labels[]=pass-answered" >/dev/null

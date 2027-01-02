@@ -202,6 +202,22 @@ const REPO_RE = /^[a-zA-Z0-9._-]{1,100}$/;
 /** A ref name, deliberately narrower than git's grammar: it goes in a URL. */
 const REF_RE = /^[a-z0-9][a-z0-9._/-]{0,127}$/i;
 const SHA_RE = /^[0-9a-f]{40}$/;
+const MATCH_PREFIX_RE = /^heads\/[a-z]+\/$/;
+const LABEL_RE = /^[a-z][a-z0-9-]{0,49}$/;
+const ACTIVITY_TYPE_RE = /^[a-z][a-z0-9_]{0,49}$/;
+const CURSOR_RE = /^[A-Za-z0-9_=+\/-]{1,300}$/;
+const ASSOCIATION_RE = /^[A-Z_]{1,30}$/;
+
+function nextLinkOf(link) {
+  if (typeof link !== 'string' || !link) return null;
+  for (const part of link.split(/,\s*(?=<)/)) {
+    const m = /^\s*<([^>]+)>(.*)$/.exec(part);
+    if (m && /;\s*rel\s*=\s*"?next"?(?:\s*;|\s*$)/i.test(m[2])) return m[1];
+  }
+  return null;
+}
+
+const isoTime = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null);
 
 export function isValidOwner(s) { return typeof s === 'string' && OWNER_RE.test(s); }
 export function isValidRepo(s) { return typeof s === 'string' && REPO_RE.test(s); }
@@ -354,7 +370,7 @@ export function createGitHubReadClient(cfg = {}) {
 
   /** The single request chokepoint. GET only; retries 5xx and a NON-exhausted
    *  429; never retries a 4xx, and never retries an exhausted rate limit. */
-  async function get(url, what, { allow404 = false } = {}) {
+  async function get(url, what, { allow404 = false, withMeta = false } = {}) {
     let attempt = 0;
     for (;;) {
       attempt++;
@@ -384,10 +400,15 @@ export function createGitHubReadClient(cfg = {}) {
       }
       if (response.status === 404 && allow404) {
         try { await response.text(); } catch { /* drain */ }
-        return null;
+        return withMeta ? { body: null, link: null } : null;
       }
       if (response.ok) {
-        try { return await response.json(); } catch (err) {
+        try {
+          const body = await response.json();
+          if (!withMeta) return body;
+          const rawLink = response?.headers?.get ? response.headers.get('link') : null;
+          return { body, link: typeof rawLink === 'string' && rawLink ? rawLink : null };
+        } catch (err) {
           throw new GitHubReadError(READ_ERROR_CODES.MALFORMED,
             `GitHub's answer for ${what} was not JSON (${sanitizeDetail(String(err?.message ?? err)).slice(0, 80)}).`,
             response.status);
@@ -402,10 +423,18 @@ export function createGitHubReadClient(cfg = {}) {
       }
       const detail = await detailOf(response);
       if (response.status === 401 || response.status === 403) {
-        throw new GitHubReadError(READ_ERROR_CODES.UNAUTHORISED,
+        const err = new GitHubReadError(READ_ERROR_CODES.UNAUTHORISED,
           `GitHub refused ${tokenSource === 'sync' ? 'Backup’s token' : 'the saved read-only token'} `
           + `with ${response.status} while reading ${what}. Setup › GitHub access shows what it opens.${detail ? ` GitHub said: ${detail}` : ''}`,
           response.status, waitMsOf(response));
+        // v4.27.0: GitHub's secondary limit is a 403 too. And a missing right is said only when GitHub says both
+        // that the token may not do this and which right the question takes; the words stay in here.
+        if (response.status === 403 && /rate limit/i.test(detail)) err.limited = true;
+        else if (response.status === 403 && /not accessible by/i.test(detail)) {
+          const perms = response?.headers?.get ? response.headers.get('x-accepted-github-permissions') : null;
+          if (typeof perms === 'string' && /(?:^|[,\s;])pull_requests=/i.test(perms)) err.needs = 'pull_requests';
+        }
+        throw err;
       }
       if (response.status === 404) {
         throw new GitHubReadError(READ_ERROR_CODES.NOT_FOUND,
@@ -550,6 +579,198 @@ export function createGitHubReadClient(cfg = {}) {
         mergeable: typeof body.mergeable === 'boolean' ? body.mergeable : null,
         base: body.base && isBranchName(body.base.ref) ? body.base.ref : null,
       };
+    },
+
+    /**
+     * Branches whose ref starts with `refs/<prefix>` (e.g. `heads/task/`).
+     * → `{ refs: [{ name, sha }], complete }` (`name` without `refs/heads/`).
+     */
+    async getMatchingRefs(owner, repo, prefix) {
+      if (typeof prefix !== 'string' || !MATCH_PREFIX_RE.test(prefix)) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'that is not a ref prefix this client will list.');
+      }
+      const { body, link } = await get(`${coords(owner, repo)}/git/matching-refs/${prefix}`, `refs ${prefix} of ${owner}/${repo}`, { withMeta: true });
+      if (!Array.isArray(body)) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub's matching-refs answer for ${owner}/${repo} was not a list.`);
+      }
+      const fullPrefix = `refs/${prefix}`;
+      const refs = [];
+      for (const item of body) {
+        const ref = item && typeof item.ref === 'string' ? item.ref : null;
+        const sha = item && item.object && typeof item.object.sha === 'string' ? item.object.sha : null;
+        if (!ref || !ref.startsWith(fullPrefix) || !isCommitSha(sha)) {
+          throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub returned a malformed ref for ${owner}/${repo}.`);
+        }
+        refs.push({ name: ref.slice('refs/heads/'.length), sha });
+      }
+      return { refs, complete: !nextLinkOf(link) };
+    },
+
+    /**
+     * List open or closed pull requests, paged up to `maxPages`.
+     * → `{ pulls, complete }`; duplicate numbers keep the first.
+     */
+    async listPulls(owner, repo, { state = 'open', maxPages = 5 } = {}) {
+      if (state !== 'open' && state !== 'closed') {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'pull request state must be open or closed.');
+      }
+      if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 50) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'maxPages must be a positive integer.');
+      }
+      const base = coords(owner, repo);
+      const sort = state === 'open' ? 'created' : 'updated';
+      const pulls = [];
+      const seen = new Set();
+      let complete = true;
+      for (let page = 1; page <= maxPages; page++) {
+        const url = `${base}/pulls?state=${state}&sort=${sort}&direction=desc&per_page=100&page=${page}`;
+        const { body, link } = await get(url, `${state} pull requests of ${owner}/${repo}`, { withMeta: true });
+        if (!Array.isArray(body)) {
+          throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub's pull requests answer for ${owner}/${repo} was not a list.`);
+        }
+        for (const p of body) {
+          if (!p || typeof p !== 'object'
+            || !Number.isInteger(p.number) || p.number < 1
+            || p.state !== state
+            || !Array.isArray(p.labels)
+            || !p.head || typeof p.head !== 'object' || !isCommitSha(p.head.sha)
+            || !p.base || !p.base.repo || !Number.isInteger(p.base.repo.id)) {
+            throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub returned a malformed pull request for ${owner}/${repo}.`);
+          }
+          const createdAt = isoTime(p.created_at);
+          const updatedAt = isoTime(p.updated_at);
+          if (!createdAt || !updatedAt || (p.merged_at !== null && !isoTime(p.merged_at))) {
+            throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub returned a pull request without valid timestamps for ${owner}/${repo}.`);
+          }
+          if (seen.has(p.number)) continue;
+          seen.add(p.number);
+          const mergedAt = isoTime(p.merged_at);
+          const labels = [];
+          for (const l of p.labels) {
+            const name = l && typeof l.name === 'string' ? l.name : '';
+            if (LABEL_RE.test(name)) labels.push(name);
+          }
+          pulls.push({
+            number: p.number,
+            state: p.state,
+            merged: mergedAt !== null,
+            mergedAt,
+            createdAt,
+            updatedAt,
+            head: p.head.sha,
+            branch: isBranchName(p.head.ref) ? p.head.ref : null,
+            sameRepo: Boolean(p.head.repo && Number.isInteger(p.head.repo.id) && p.head.repo.id === p.base.repo.id),
+            labels,
+            defaultBranch: isBranchName(p.base.repo.default_branch) ? p.base.repo.default_branch : null,
+            draft: p.draft === true,
+            organisation: Boolean(p.base.repo.owner && p.base.repo.owner.type === 'Organization'),
+          });
+        }
+        const hasMore = Boolean(nextLinkOf(link)) || body.length >= 100;
+        if (!hasMore) { complete = true; break; }
+        if (page === maxPages) { complete = false; break; }
+      }
+      return { pulls, complete };
+    },
+
+    /**
+     * Repository activity, newest first, paged by `after` cursor up to `maxPages`
+     * or until an item's timestamp is older than `untilMs`.
+     * → `{ items: [{ type, name, at }], complete }`.
+     */
+    async listActivity(owner, repo, { ref = null, type = null, untilMs = null, maxPages = 3 } = {}) {
+      if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 50) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'maxPages must be a positive integer.');
+      }
+      if (ref !== null && ref !== undefined && !isValidRef(ref)) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'that is not a usable ref name.');
+      }
+      if (type !== null && type !== undefined && (typeof type !== 'string' || !ACTIVITY_TYPE_RE.test(type))) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'that is not a usable activity type.');
+      }
+      const params = ['per_page=100'];
+      if (ref) params.push(`ref=${encodeURIComponent(`refs/heads/${ref}`)}`);
+      if (type) params.push(`activity_type=${encodeURIComponent(type)}`);
+      const baseUrl = `${coords(owner, repo)}/activity?${params.join('&')}`;
+      const items = [];
+      let after = null;
+      const hasUntil = typeof untilMs === 'number' && Number.isFinite(untilMs);
+      for (let page = 1; page <= maxPages; page++) {
+        const url = after ? `${baseUrl}&after=${encodeURIComponent(after)}` : baseUrl;
+        const { body, link } = await get(url, `activity of ${owner}/${repo}`, { withMeta: true });
+        if (!Array.isArray(body)) {
+          throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub's activity answer for ${owner}/${repo} was not a list.`);
+        }
+        let reachedUntil = false;
+        for (const item of body) {
+          const t = item && typeof item.activity_type === 'string' && item.activity_type ? item.activity_type : null;
+          const r = item && typeof item.ref === 'string' && item.ref ? item.ref : null;
+          const ts = item ? isoTime(item.timestamp) : null;
+          if (!t || !r || !ts) {
+            throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub returned a malformed activity item for ${owner}/${repo}.`);
+          }
+          const at = Date.parse(ts);
+          const name = r.startsWith('refs/heads/') ? r.slice('refs/heads/'.length) : r;
+          items.push({ type: t, name, at });
+          if (hasUntil && at < untilMs) reachedUntil = true;
+        }
+        if (reachedUntil) return { items, complete: true };
+        const next = nextLinkOf(link);
+        if (!next) return { items, complete: true };
+        if (page === maxPages) return { items, complete: false };
+        let cursor = null;
+        try { cursor = new URL(next).searchParams.get('after'); } catch { cursor = null; }
+        if (typeof cursor !== 'string' || !CURSOR_RE.test(cursor)) {
+          return { items, complete: false };
+        }
+        after = cursor;
+      }
+      return { items, complete: false };
+    },
+
+    /**
+     * List comments of an issue or pull request, oldest first, paged up to `maxPages`.
+     * → `{ comments: [{ id, at, author, association, opening }], complete }`; duplicate ids keep the first.
+     */
+    async listComments(owner, repo, number, { maxPages = 3 } = {}) {
+      if (!Number.isInteger(number) || number < 1 || number > 999999999) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'that is not a pull request number.');
+      }
+      if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 50) {
+        throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, 'maxPages must be a positive integer.');
+      }
+      const base = coords(owner, repo);
+      const comments = [];
+      const seen = new Set();
+      let complete = true;
+      for (let page = 1; page <= maxPages; page++) {
+        const url = `${base}/issues/${number}/comments?per_page=100&page=${page}`;
+        const { body, link } = await get(url, `comments of pull request ${number} of ${owner}/${repo}`, { withMeta: true });
+        if (!Array.isArray(body)) {
+          throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub's comments answer for ${owner}/${repo} was not a list.`);
+        }
+        for (const c of body) {
+          if (!c || typeof c !== 'object'
+            || !Number.isInteger(c.id) || c.id < 1
+            || typeof c.body !== 'string') {
+            throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub returned a malformed comment for ${owner}/${repo}.`);
+          }
+          const at = isoTime(c.created_at);
+          if (!at) {
+            throw new GitHubReadError(READ_ERROR_CODES.MALFORMED, `GitHub returned a comment without a valid timestamp for ${owner}/${repo}.`);
+          }
+          if (seen.has(c.id)) continue;
+          seen.add(c.id);
+          const author = c.user && typeof c.user === 'object' && typeof c.user.login === 'string' && c.user.login ? c.user.login : null;
+          const association = typeof c.author_association === 'string' && ASSOCIATION_RE.test(c.author_association) ? c.author_association : null;
+          const opening = c.body.split(/\r?\n/, 1)[0].slice(0, 60);
+          comments.push({ id: c.id, at, author, association, opening });
+        }
+        const hasMore = Boolean(nextLinkOf(link)) || body.length >= 100;
+        if (!hasMore) { complete = true; break; }
+        if (page === maxPages) { complete = false; break; }
+      }
+      return { comments, complete };
     },
 
     /** How many HTTP requests this client has made. For disclosure, not control. */

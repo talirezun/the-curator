@@ -82,7 +82,10 @@ async function offDigest(root) {
   const D = 'work'; W.makeDomain(D);
   const out = []; const take = (x) => out.push(x);
   // v4.24.0 adds two fields to the Tasks answer (every save name of a row, the names left out); every other byte is still v4.18.1's.
-  const added = (t) => JSON.parse(JSON.stringify(t, (k, v) => (k === 'names' || (k === 'excluded' && Array.isArray(v)) ? undefined : v)));
+  // v4.27.0: every tasks answer, off too, says what agents sent to the cloud; only the empty report is taken out here,
+  // so a report that holds anything still moves the digest.
+  const NO_PASS = '{"repository":null,"by":null,"items":[]}';
+  const added = (t) => JSON.parse(JSON.stringify(t, (k, v) => (k === 'names' || (k === 'excluded' && Array.isArray(v)) || (k === 'passReport' && JSON.stringify(v) === NO_PASS) ? undefined : v)));
   const M = WS.machineId();
   for (const P of ['plain', 'app']) {
     await WS.createProject(D, P, {});
@@ -100,10 +103,12 @@ async function offDigest(root) {
   take(await MCP.saveSpecHandler({ domain: D, project: P, scope: 'claude-code', base_version: 1, text: '---\ncurator-spec: 1\nteam: 4\npeople: x=1\n---\n' + spec(2, 'in-progress') }, STORAGE));
   take(await WS.saveWorkingState(D, { project: P, scope: 'codex', headline: 'report', nowState: 'Half.', harness: 'codex', tasks: [{ id: 'T-001', state: 'in-review', note: 'n', handoff: 'Only a Team project reads this.' }, { id: 'T-002', state: 'blocked', handoff: 7 }] }));
   for (const a of [{}, { scope: 'codex' }, { scope: 'claude-code' }, { scope: 'codex', include: 'index' }]) take(await MCP.getProjectContextHandler({ domain: D, project: P, ...a }, STORAGE));
-  // v4.20.0 (F58) adds one field to this answer, v4.26.0 (P3) who saved the plan; every other byte of it is still v4.18.1's.
-  const { github, planSaved, ...board } = await tasksPayload(D, P);
+  // v4.20.0 (F58) adds one field to this answer, v4.26.0 (P3) who saved the plan, v4.27.0 what agents sent to the cloud;
+  // every other byte of it is still v4.18.1's.
+  const { github, planSaved, passReport, ...board } = await tasksPayload(D, P);
   if (!root) ok(JSON.stringify(github) === '{"ask":true}', 'control: `github` is a field added since', github);
   if (!root) ok(planSaved && Object.keys(planSaved).join() === 'at,harness,scope,computer,changed', 'control: and so is `planSaved`', planSaved);
+  if (!root) ok(passReport && Object.keys(passReport).join() === 'repository,by,items' && Array.isArray(passReport.items) && passReport.items.length === 0, 'control: and so is `passReport`, with nothing sent', passReport);
   take(added(board));
   take(await WS.readOrchestration(D, P));
   take((await orchestrationOverview({})).map((x) => [x.project, x.on, x.eligible, x.board]));

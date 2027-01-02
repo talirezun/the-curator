@@ -19,6 +19,7 @@ Start with the [README](../README.md): what The Curator is and how to install it
 | [User guide](user-guide.md) | Every feature, step by step |
 | [What is new, step by step](user-guide-whats-new.md) | Each version's changes, and where things are now |
 | [Reference](user-guide-reference.md) | Settings, models, Health, troubleshooting |
+| [Take it to the cloud, bring it back](user-guide-cloud.md) | Cloud agents go on while you are away |
 | [Your brain on your phone](user-guide-phone.md) | Claude & ChatGPT |
 | [Several agents, computers, teams](multi-harness-guide.md) | One project for all your agents |
 | [Shared Brain](shared-brain-user-guide.md) · [for the admin](shared-brain-admin.md) | One wiki for a group |

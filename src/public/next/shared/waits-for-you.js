@@ -37,6 +37,7 @@ export const LIGHTS_THE_DOT = Object.freeze({
   health: false,
   model: false,
   cloud: false,                        // saves of Claude & ChatGPT; a question of theirs is `question`
+  pass: false,                         // work in the cloud that he may bring back
   // Setup's own list
   setup: false,
   'setup:project': false,
@@ -56,6 +57,9 @@ export function needKind(it) {
   const key = typeof it.key === 'string' ? it.key : '';
   const known = (k) => (has(k) ? k : null);
   if (it.cls === 'tasks') return it.question ? 'question' : 'merge';
+  if (it.cls === 'asks') return 'question';
+  // An order that no longer matches waits for the person for certain; a check that did not come is taken over by the next round.
+  if (it.cls === 'pass' || it.cls === 'stuck') return it.order === true ? 'question' : 'pass';
   if (/^left:/.test(key)) return key === 'left:github:backup' && it.stopped === true ? 'backup:token-refused' : known('setup:' + key.split(':')[1]);
   if (/^backup:/.test(key)) return known(key);
   if (it.brain === 'agents') {

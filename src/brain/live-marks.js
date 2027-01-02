@@ -11,6 +11,8 @@
  * and which part of the first two is NEWS to a picture (the rest may wait half a minute, live-marks.js on the page):
  *   who     another set of agents is in use: one began, went to another project, or has been quiet for ten minutes
  *   state   something in a domain's `state/` changed (a handoff, a task, a brief), or an agent called a save
+ * `stateAgo` (v4.27.0) is no word to compare: how many ms ago `state` last changed, or null. A page that only just opened
+ * has no earlier word; by this it knows whether a report came while it was reading.
  * At rest NO file is opened; when a usage log grew, only what is new in it is read (at most 64 KB, once per look). No
  * process is started, nothing is written here. Whoever asks makes the existing readings itself.
  */
@@ -18,7 +20,7 @@ import { statSync, openSync, readSync, closeSync } from 'fs';
 import { createHash } from 'crypto';
 import { candidateUsageLogPaths } from './mcp-usage.js';
 import { IN_USE_NOW_MS } from './in-use.js';
-import { writeEpoch, stateEpoch } from './git-limit.js';
+import { writeEpoch, stateEpoch, stateChangedAt } from './git-limit.js';
 import { watchKnowledgeFolder } from './sync.js';
 import { syncJobMark, getSyncJob } from './sync-job.js';
 
@@ -31,7 +33,7 @@ export function asksMark() { try { return candidateUsageLogPaths().map(stat).joi
 export const TAIL_BYTES = 64 * 1024;
 const logs = new Map();   // path → { mark, at } : read up to this byte
 const lastAsk = new Map();   // session + project → ms of its last call
-let saves = 0;
+let saves = 0; let savedAt = null;   // how many saves were called since the app started, and when the newest was
 function readNew(p) {
   let st; try { st = statSync(p); } catch { return; }
   const mark = `${st.size}.${st.mtimeMs}`; const had = logs.get(p);
@@ -48,7 +50,7 @@ function readNew(p) {
     const at = Date.parse(x.ts); if (!Number.isFinite(at)) continue;
     const key = x.sid + (x.project ? '|' + x.domain + '/' + x.project : '');   // going through the domains is no news
     lastAsk.set(key, Math.max(at, lastAsk.get(key) || 0));
-    if (had && x.tool.startsWith('save_')) saves++;
+    if (x.tool.startsWith('save_')) { if (had) saves++; savedAt = Math.max(at, savedAt || 0); }
   }
 }
 /** The two words of news. `now` for the suite. */
@@ -64,5 +66,9 @@ export function liveMarks({ watched = watchKnowledgeFolder, now = Date.now() } =
   const asks = asksMark();
   let seen = false; try { seen = watched() === true; } catch { seen = false; }
   const { running, last } = getSyncJob();
-  return { asks, writes: String(writeEpoch()) + (seen ? '' : '+' + asks), job: syncJobMark(), ...newsMarks(now), running, sentAt: last && last.state === 'done' && SENDS.has(last.kind) ? last.finishedAt : null };
+  const news = newsMarks(now); const changedAt = Math.max(stateChangedAt() || 0, savedAt || 0);
+  return { asks, writes: String(writeEpoch()) + (seen ? '' : '+' + asks), job: syncJobMark(), ...news, stateAgo: changedAt ? Math.max(0, now - changedAt) : null, running, sentAt: last && last.state === 'done' && SENDS.has(last.kind) ? last.finishedAt : null };
 }
+
+/** The word of `state` alone, for an answer to say which handoffs and reports it knows: taken BEFORE its reading begins. Never throws. */
+export const stateMark = () => newsMarks(Date.now()).state;

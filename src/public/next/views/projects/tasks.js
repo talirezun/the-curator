@@ -278,7 +278,37 @@ export function tasksModel(resp, o = {}) {
   // The route's counts win when it sends them (it counted every line).
   if (r.counts && typeof r.counts === 'object') for (const s of STATE_ORDER) if (Number.isInteger(r.counts[s]) && r.counts[s] >= 0) counts[s] = r.counts[s];
   const tm = teamModel(r, { ...o, now });
-  const needs = taskNeeds(r, { ...o, now, team: tm }).concat(tm ? tm.needs : []);
+  const passRows = o.pass && Array.isArray(o.pass.rows) ? o.pass.rows.map((row) => {
+    if (row && row.kind === 'asks') {
+      const url = typeof row.url === 'string' && row.url.startsWith('https://github.com/') ? row.url : '';
+      return {
+        id: row.id,
+        kind: 'asks',
+        dom: 'asks-' + row.id,
+        icon: 'cloud',
+        reason: row.reason,
+        detail: row.detail,
+        q: typeof row.q === 'string' ? row.q : '',
+        ...(row.calm === true ? { calm: true } : {}),
+        ...(url
+          ? { fix: { label: row.label || (row.pr ? 'Open #' + row.pr : 'Open on GitHub'), act: 'ask-open', url, icon: 'ext' } }
+          : { bare: true }),
+      };
+    }
+    return {
+      id: row.id,
+      kind: 'pass',
+      passKind: row.kind,
+      dom: 'pass-' + row.kind + '-' + row.id,
+      icon: 'cloud',
+      bare: true,
+      reason: row.reason,
+      detail: row.detail,
+    };
+  }) : [];
+  const askIds = new Set(passRows.filter((row) => row.kind === 'asks' || row.passKind === 'order').map((row) => row.id));
+  const tNeeds = taskNeeds(r, { ...o, now, team: tm }).filter((n) => !(n && n.kind === 'blocked' && askIds.has(n.id)));
+  const needs = passRows.concat(tNeeds, tm ? tm.needs : []);
   const initials = (t) => {
     if (!tm) return monoOf(r, t);
     const w = whoLine(tm, t);
@@ -351,8 +381,8 @@ export function taskNeedSpecs(m, primary = true) {
   // wrong person or a stopped exchange is never the page's one violet next thing.
   const team = new Set(m.team ? m.team.needs : []);
   const okMark = '<span class="kit-home-need-ok">' + markerShape('ready', 12) + '</span>';
-  const firstNotCalm = m.needs.findIndex((n) => !n.calm);
-  return m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), icon: n.icon, ...(n.calm ? { calm: true } : {}), fix: needFixHtml(n, primary && i === firstNotCalm && (!team.has(n) || n.lead === true)), quiet: n.putItem ? notNow(n.putItem) : '',
+  const firstNotCalm = m.needs.findIndex((n) => !n.calm && !n.bare);
+  return m.needs.map((n, i) => ({ key: (team.has(n) ? 'team:' : 'task:') + (n.dom || n.id), icon: n.icon, ...(n.calm ? { calm: true } : {}), ...(n.bare === true ? { bare: true } : {}), fix: n.bare === true ? '' : needFixHtml(n, primary && i === firstNotCalm && (!team.has(n) || n.lead === true)), quiet: n.putItem ? notNow(n.putItem) : '',
     ...(n.ask ? { over: n.reason, reason: n.ask.text, detail: n.ask.line, mono: n.ask.mono, asks: true } : { reason: n.reason, detail: n.detail }),
     ...(n.link ? { detailHtml: (n.ok ? okMark : '') + esc(n.link.before) + linkButton({ label: n.link.label, external: true, attrs: { 'data-prj-act': 'task-open-pr', 'data-task': n.id, 'data-href': n.link.url } }) + esc(n.link.after) } : n.ok ? { detailHtml: okMark + esc(n.detail) } : {}) }));
 }
@@ -363,7 +393,7 @@ export function taskNeedSpecs(m, primary = true) {
  * At an earlier moment the band says so, and the page shows nothing else (page.js).
  */
 export function tasksPanel(m, o = {}) {
-  const p = panelModel(o.resp, m, { now: o.now, held: o.held, past: o.past, since: o.since, keptFrom: o.keptFrom, cantWork: o.cantWork });
+  const p = panelModel(o.resp, m, { now: o.now, held: o.held, past: o.past, since: o.since, keptFrom: o.keptFrom, cantWork: o.cantWork, pass: o.pass });
   const out = [];
   if (o.band) out.push(bandHtml(o.band, p.now));
   if (o.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s Tasks.', line: o.error }));

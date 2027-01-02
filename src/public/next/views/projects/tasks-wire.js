@@ -78,7 +78,7 @@ export function createTasksStore(o = {}) {
       }
       const a = readTasksAnswer(status, json);
       if (a.kind === 'error') { e.error = a.error; if (!e.data) e.status = 'error'; }
-      else { e.data = a.data; e.error = null; e.status = a.kind; }
+      else { e.data = a.data; e.error = null; e.status = a.kind; if (newsOut(k, a.data)) look = k; }
       e.at = clock();
       return e;
     })();
@@ -96,6 +96,16 @@ export function createTasksStore(o = {}) {
   let look = null;
   let visited = null;
   let asking = false;
+  // v4.27.0: what the agents last reported of work in the cloud. News of it is a reason to look once more, or a page
+  // that stays open beside the agent would go on with the agents' word; the 30 s tick by itself still never asks.
+  const saidOut = new Map();
+  const newsOut = (k, data) => {
+    const items = data && data.passReport && Array.isArray(data.passReport.items) ? data.passReport.items : [];
+    const is = JSON.stringify(items.map((x) => [x.id, x.task, x.place, x.sentAt, x.takenAt, x.open]));
+    const was = saidOut.get(k);
+    saidOut.set(k, is);
+    return was !== undefined && was !== is;
+  };
   function askPulls(d, p) {
     const k = keyOf(d, p);
     const e = cache.get(k);
@@ -193,7 +203,7 @@ export function openTaskPr(url, ref, onNoted) {
     globalThis.fetch('/api/needs/opened', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ domain: ref.domain, project: ref.project, task: ref.task }),
+      body: JSON.stringify({ domain: ref.domain, project: ref.project, task: ref.task, ...(ref.asks === true ? { asks: true } : {}) }),
     }).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (j && j.ok === true && j.noted === true && typeof onNoted === 'function') onNoted();
     }).catch(() => {});

@@ -26,7 +26,13 @@ try {
   await m.F.createDomain('balcony', 'balcony', '', 'generic'); await m.WS.createProject('balcony', 'herb-shelf', {});
   await m.WS.saveWorkingState('balcony', { project: 'herb-shelf', scope: 'claude-code', harness: 'Claude Code', headline: 'The first step stands', nowState: 'x' });
   const list = (o = {}) => ({ ...W.LIST, tasks: ['Show the classes', 'Book a place', 'Send an e-mail after booking'].map((title) => ({ title, by: 'codex' })), note: 'E-mail password', ...o });
-  const send = async (l, o = {}) => { const r = await m.SL.saveList({ sentAs: 'claude-code', ready: true, list: l, ...o }); if (!r.ok) throw new Error('list: ' + JSON.stringify(r)); return r.listId; };
+  // An agent's list, saved as the MCP tool does it. While the server writes the same store (the start lock), saveList answers
+  // "busy: Another list is being saved. Try again."; an agent tries again, so this does too, for at most 5 s.
+  const send = async (l, o = {}) => {
+    let r;
+    for (let i = 0; i < 20; i++) { r = await m.SL.saveList({ sentAs: 'claude-code', ready: true, list: l, ...o }); if (r.ok || r.reason !== 'busy') break; await wait(250); }
+    if (!r.ok) throw new Error('list: ' + JSON.stringify(r)); return r.listId;
+  };
 
   const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
   const origin = `http://localhost:${port}`; let out = '';

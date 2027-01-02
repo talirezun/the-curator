@@ -111,7 +111,7 @@ const env = {
   // The selection: what selectProject tells the rest of the app, in its order (the event, then the paint).
   selectProject: (domain, project) => { globalThis.__viewed = { domain, project }; doc.dispatchEvent(new CustomEvent('curator:viewed-project')); paint(); return Promise.resolve(); },
 };
-const mem = lift(['renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjNeedsPerson', 'isActiveAge', 'wire'], env);
+const mem = lift(['projectPlaces', 'renderProjectGroups', 'prjSidebarMark', 'prjRowState', 'prjReadClasses', 'prjSidebarDoor', 'prjSetupLine', 'prjNeedsPerson', 'isActiveAge', 'wire'], env);
 const bound = new Map();   // the view's ledger: one listener per element and event
 function paint() {
   side.paints++;
@@ -317,6 +317,20 @@ ok(!/still open/.test(text(dock())), 'Back clears it');
   ok(['Not sent yet', 'Not saved in git yet'].every((w) => { const t = T({ word: w, markKind: 'needs-you' }); return t.item === 'project:early-computing/x' && !t.left && !t.flow; }) && commitState, '★ P1: “Not sent yet” and “Not saved in git yet” → THAT project’s own page in Setup');
   const same = ['folder', 'instructions'].every((c) => JSON.stringify({ ...DRS.projectTarget('early-computing', 'x', c), keepWork: true }) === JSON.stringify(T(c === 'folder' ? { word: 'Folder not set' } : { word: 'Update available', counted: true })));
   ok(same, 'the target IS the project page’s own (projectTarget), so every door lands in one place');
+}
+
+section('§6b who asked for a reading (v4.27.0): Home draws what a press brought at once, and lets a clock\'s answer wait');
+{
+  await fresh();
+  const heard = []; const off = SU.onSetupOverview((ov, f, left, pressed) => heard.push(pressed));
+  const asks = async (...list) => { heard.length = 0; await Promise.all(list.map((o) => SU.refreshSetup(o))); await tick(); return JSON.stringify(heard); };
+  const r = [await asks(undefined), await asks({ plan: true }), await asks({ pressed: true })];
+  ok(r.join() === '[false],[true],[true]', '★ a reading of the clock\'s says so; one after a change here, and one the person pressed for, say "pressed"', r);
+  const shared = await asks(undefined, { quiet: true }, { plan: true });
+  ok(shared === '[false,true]', '★ a press that shares the waiting reading with the clock\'s is not lost behind it', shared);
+  doc.dispatchEvent(new CustomEvent('curator:changed')); heard.length = 0; await tick();
+  ok(heard.length === 1 && heard[0] === true, '★ something changed here: the reading it brings is the person\'s', heard);
+  off();
 }
 
 section('§7 one level — the list, the project’s page, Home, Setup’s head and the rail (A9)');

@@ -28,6 +28,7 @@ import { harnessHalf, pullWords, isFinished, finishedWaits, questionOf } from '.
 
 import { namesOf, rowOfAgent } from '../../shared/agent-rows.js';
 import { whereWords } from '../../shared/words.js';
+import { placeWordsOf } from '../../shared/pass-view.js';
 
 export { plainGoal };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +86,7 @@ export function reviewFacts(t, tm = null, now = Date.now()) {
 }
 
 /** The one line under a card's title: what it waits for, or what its review says. `tone`: amber (this person) · ok · need · ''. */
-export function cardLine(t, p) {
+export function cardLine(t, p, o = {}) {
   const need = p.needIds.has(t.id);
   if (t.calm && !p.past) return { text: t.calmLine || 'Waits for your merge', tone: '' };
   if (t.state === 'blocked') return need ? { text: 'Waits for your answer', tone: 'amber' } : { text: 'Waits for ' + (str(t.waitsFor) || 'an answer'), tone: 'need' };
@@ -93,6 +94,10 @@ export function cardLine(t, p) {
   if (need) return { text: 'Waits for your yes', tone: 'amber' };
   if (t.offeredTo) return { text: 'Asked, not accepted yet', tone: '' };
   if (t.state === 'todo' && (t.declinedBy || str(t.givenBackBy))) { const w = str(t.who) || harnessHalf(t.givenBackBy) + ' gave it back'; return { text: w.charAt(0).toUpperCase() + w.slice(1), tone: '' }; }
+  if ((t.state === 'todo' || t.state === 'in-progress') && o.place !== false) {
+    const pw = placeWordsOf(p.pass, t.id);
+    if (pw) return { text: pw.charAt(0).toUpperCase() + pw.slice(1), tone: '' };
+  }
   const waits = finishedWaits(t, reviewerOf(t, p.tm));
   if (waits && !(t.reviewed && !t.reviewed.outdated)) return { text: waits, tone: '' };
   if (t.state === 'in-review') {
@@ -195,7 +200,7 @@ export function panelModel(resp0, m, o = {}) {
     col: layout === 'rows' && (COLUMNS.some((c) => c.id === held.col) || HELD_STATES[held.col]) ? held.col : '', find: many ? str(held.find) : '' };
   const counts = { todo: 0, 'in-progress': 0, 'in-review': 0, merged: 0, blocked: 0, canceled: 0, done: 0 };
   for (const t of tasks) counts[t.state] = (counts[t.state] || 0) + 1;
-  return { resp, m, tm: solo ? null : tm, team: tm, now, cantWork: o.cantWork instanceof Set ? o.cantWork : new Set(), past, tasks, rows, solo, many, layout, held: hold, hit: findOf(hold.find), counts: past ? counts : m.counts, needIds: new Set(past ? [] : m.needs.filter((n) => !n.calm).map((n) => n.id)),
+  return { resp, m, tm: solo ? null : tm, team: tm, now, cantWork: o.cantWork instanceof Set ? o.cantWork : new Set(), past, pass: past ? null : (o.pass || null), tasks, rows, solo, many, layout, held: hold, hit: findOf(hold.find), counts: past ? counts : m.counts, needIds: new Set(past ? [] : m.needs.filter((n) => !n.calm && n.kind !== 'pass').map((n) => n.id)),
     since: o.since || null, keptFrom: o.keptFrom || null };
 }
 
@@ -421,7 +426,9 @@ function builderHtml(b, p, finished) {
   const t = b.task;
   const ago = str(a.lastSaved) ? fmtAgeSkew(a.lastSaved, p.now) || 'earlier' : '';
   const inUse = a.presence === 'in-use-now' && !p.past;
-  const where = [a.here ? 'this computer' : whereWords(str(a.computer), true), p.past || finished ? '' : inUse ? 'in use now' : ago || 'no save yet'].filter(Boolean).join(' · ');
+  const shown = t || b.next;
+  const passPlace = !p.past && !finished && shown ? placeWordsOf(p.pass, shown.id) : '';
+  const where = passPlace || [a.here ? 'this computer' : whereWords(str(a.computer), true), p.past || finished ? '' : inUse ? 'in use now' : ago || 'no save yet'].filter(Boolean).join(' · ');
   const need = !!t && p.needIds.has(t.id);
   const cant = !p.past && a.here === true && p.cantWork.has(a.harness);
   // v4.24.0: on a finished plan an agent that had no task built nothing: no green, no tick, no "0 merged".

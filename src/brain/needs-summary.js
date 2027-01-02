@@ -28,6 +28,7 @@ import { isStaleIncoming } from '../public/next/shared/project-mark.js';
 import { TEAM_SEAT, TEAM_TASKS, TEAM_WRONG_PERSON, joinList, personLabel, possessive, projectRow } from '../public/next/shared/words.js';
 import { fmtAge } from '../public/next/shared/format.js';
 import { checkStateOf } from '../public/next/shared/needs-snooze-rule.js';
+import { STOPPED } from '../public/next/shared/pass-view.js';
 import { matchTeamPath } from './team-view.js';
 import { fromWire, heldOf } from './orchestration-view.js';
 
@@ -369,11 +370,13 @@ function checkOfTask(t) {
  *   { kind: 'tasks', level: 'amber', title, detail, domain, project, ids, tasks: [{id, why}],
  *     fix: { kind: 'page', label: 'Review…', target: { view, tab, task, domain, project } } }
  */
-export function taskNeedsRows(projects) {
+export function taskNeedsRows(projects, { answered } = {}) {
   const out = [];
+  const ans = answered instanceof Map ? answered : null;
   for (const p of Array.isArray(projects) ? projects : []) {
     if (!p || !p.on || !p.board || !Array.isArray(p.board.tasks)) continue;
-    const ny = p.board.tasks.filter((t) => t.needsYou === 'merge' || t.needsYou === 'blocked');
+    const skip = ans ? ans.get(`${p.domain}/${p.project}`) : null;
+    const ny = p.board.tasks.filter((t) => t.needsYou === 'merge' || (t.needsYou === 'blocked' && !(skip && skip.has(t.id))));
     if (!ny.length) continue;
     const merge = ny.filter((t) => t.needsYou === 'merge').length;
     const blocked = ny.length - merge;
@@ -469,11 +472,214 @@ export function teamNeedsRows(teams, now = Date.now()) {
   return out;
 }
 
+/** Pure: Home "Needs you" rows for cloud tasks waiting for the owner's answer. */
+export function askRows(list) {
+  const out = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    if (!a || typeof a.domain !== 'string' || !a.domain || typeof a.project !== 'string' || !a.project || typeof a.id !== 'string' || !a.id) continue;
+    const pr = Number.isInteger(a.pr) && a.pr > 0 ? a.pr : null;
+    const url = typeof a.url === 'string' && a.url ? a.url : null;
+    out.push({
+      kind: 'asks',
+      key: `asks:${a.domain}/${a.project}:${a.id}`,
+      level: 'amber',
+      title: `${a.id} waits for your answer`,
+      detail: a.project,
+      domain: a.domain,
+      project: a.project,
+      task: a.id,
+      ids: [a.id],
+      since: a.since ?? null,
+      url,
+      pr,
+      q: typeof a.q === 'string' ? a.q : '',
+      ...(a.opened && typeof a.opened.at === 'string' ? { opened: { at: a.opened.at } } : {}),
+      ...(a.news === true ? { news: true } : {}),
+      fix: {
+        kind: 'asks',
+        label: pr ? `Open #${pr}` : 'Open on GitHub',
+        target: { domain: a.domain, project: a.project, task: a.id, url },
+      },
+    });
+  }
+  return out;
+}
+
+/** Pure: Home "Needs you" rows for stuck cloud tasks (order mismatch or unchecked past limit), and one for a project whose cloud agents are stopped. */
+export function stuckRows(list) {
+  const out = [];
+  for (const s of Array.isArray(list) ? list : []) {
+    if (!s || typeof s.domain !== 'string' || !s.domain || typeof s.project !== 'string' || !s.project || typeof s.id !== 'string' || !s.id) continue;
+    const all = s.what === 'stopped';
+    if (s.what !== 'order' && s.what !== 'unchecked' && !all) continue;
+    const pr = Number.isInteger(s.pr) && s.pr > 0 ? s.pr : null;
+    out.push({
+      kind: 'stuck',
+      key: `stuck:${s.domain}/${s.project}:${s.id}`,
+      level: 'amber',
+      title: all ? STOPPED : s.what === 'order' ? `${s.id} was not taken` : `${s.id} was not checked`,
+      detail: s.project,
+      domain: s.domain,
+      project: s.project,
+      task: all ? null : s.id,
+      ids: all ? [] : [s.id],
+      what: s.what,
+      pr,
+      fix: {
+        kind: 'tasks',
+        label: 'Review…',
+        target: { domain: s.domain, project: s.project, ...(all ? {} : { task: s.id }) },
+      },
+    });
+  }
+  return out;
+}
+
+/** Waiting questions of one project right now, using the same sources as GET /api/needs. Never throws. */
+export async function questionsNow(domain, project, now = Date.now()) {
+  try {
+    const [{ passWorkersKept }, { asksOf }, { projectGitHub }, ws] = await Promise.all([
+      import('../routes/computers.js'),
+      import('./pass-check.js'),
+      import('./orchestration-view.js'),
+      import('./working-state.js'),
+    ]);
+    const groups = await passWorkersKept(now);
+    const grp = (Array.isArray(groups) ? groups : []).find((g) => g && g.domain === domain && g.project === project);
+    const items = grp && Array.isArray(grp.items) ? grp.items : [];
+    let tasks = [];
+    try {
+      const tb = await ws.readTaskBoard(domain, project);
+      if (tb && tb.board && Array.isArray(tb.board.tasks)) tasks = tb.board.tasks;
+    } catch { tasks = []; }
+    let repository = null;
+    try {
+      const gh = await projectGitHub(domain, project);
+      repository = gh && gh.repo ? gh.repo : null;
+    } catch { repository = null; }
+    return asksOf(domain, project, { items, tasks, repository });
+  } catch {
+    return [];
+  }
+}
+
+async function passAndAsksOf(projects, now) {
+  let groups = [];
+  try {
+    const { passWorkersKept } = await import('../routes/computers.js');
+    const raw = await passWorkersKept(now);
+    groups = Array.isArray(raw) ? raw : [];
+  } catch { groups = []; }
+
+  const projByKey = new Map();
+  for (const p of Array.isArray(projects) ? projects : []) {
+    if (p && p.domain && p.project) projByKey.set(`${p.domain}/${p.project}`, p);
+  }
+
+  let asked = [];
+  let asksOfFn = null;
+  let stuckOfFn = null;
+  let passForHome = null;
+  try {
+    const pc = await import('./pass-check.js');
+    asked = pc.askedProjects();
+    asksOfFn = pc.asksOf;
+    stuckOfFn = pc.stuckOf;
+    passForHome = pc.passForHome;
+  } catch { asked = []; asksOfFn = null; stuckOfFn = null; }
+
+  const byKey = new Map();
+  for (const g of groups) {
+    if (!g || !g.domain || !g.project) continue;
+    byKey.set(`${g.domain}/${g.project}`, { domain: g.domain, project: g.project, items: Array.isArray(g.items) ? g.items : [], inAsked: false });
+  }
+  for (const a of asked) {
+    if (!a || !a.domain || !a.project) continue;
+    const k = `${a.domain}/${a.project}`;
+    const cur = byKey.get(k);
+    if (cur) cur.inAsked = true;
+    else byKey.set(k, { domain: a.domain, project: a.project, items: [], inAsked: true });
+  }
+
+  const candidates = [...byKey.values()].filter((g) => g.inAsked
+    || g.items.some((it) => it && ((it.open === true && it.place === 'cloud') || (it.place === 'cloud' && typeof it.asksAt === 'string' && it.asksAt))));
+  if (!candidates.length) return { asks: [], stuck: [], pass: [], answered: new Map() };
+
+  const { projectGitHub } = await import('./orchestration-view.js');
+  const enriched = await Promise.all(candidates.map(async (g) => {
+    let repository = null;
+    try {
+      const gh = await projectGitHub(g.domain, g.project);
+      repository = gh && gh.repo ? gh.repo : null;
+    } catch { repository = null; }
+    const p = projByKey.get(`${g.domain}/${g.project}`);
+    const hasPlan = Boolean(p && p.on);
+    const tasks = p && p.board && Array.isArray(p.board.tasks) ? p.board.tasks : [];
+    return { ...g, repository, hasPlan, tasks };
+  }));
+
+  let asks = [];
+  const answered = new Map();
+  if (asksOfFn) {
+    try {
+      const perProj = [];
+      let total = 0;
+      for (const g of enriched) {
+        const list = asksOfFn(g.domain, g.project, { items: g.items, tasks: g.tasks, repository: g.repository });
+        if (list.length) { perProj.push({ domain: g.domain, project: g.project, list }); total += list.length; }
+      }
+      if (total > 0) {
+        const { readOpened, withAskOpened } = await import('./pull-opened.js');
+        const openedMap = readOpened();
+        const flat = [];
+        for (const { domain, project, list } of perProj) {
+          const annotated = withAskOpened(domain, project, list, now, openedMap);
+          const idSet = new Set();
+          for (const item of annotated) {
+            idSet.add(item.id);
+            flat.push({ domain, project, ...item });
+          }
+          answered.set(`${domain}/${project}`, idSet);
+        }
+        asks = askRows(flat);
+      }
+    } catch { asks = []; answered.clear(); }
+  }
+
+  let stuck = [];
+  if (stuckOfFn) {
+    try {
+      const flat = [];
+      for (const g of enriched) {
+        const list = stuckOfFn(g.domain, g.project, { items: g.items, tasks: g.tasks });
+        for (const item of list) {
+          flat.push({ domain: g.domain, project: g.project, ...item });
+          // The agent that stopped before a changed order may have reported "blocked" too: one matter, one row.
+          if (item.what === 'order') { const k = `${g.domain}/${g.project}`; answered.set(k, (answered.get(k) || new Set()).add(item.id)); }
+        }
+      }
+      if (flat.length) stuck = stuckRows(flat);
+    } catch { stuck = []; }
+  }
+
+  let pass = [];
+  try {
+    const openGroups = enriched.filter((g) => g.items.some((it) => it && it.open === true && it.place === 'cloud'));
+    if (openGroups.length) {
+      const { passRows } = await import('./pass-reports.js');
+      pass = passRows(openGroups.map((g) => ({ ...g, check: passForHome ? passForHome(g.domain, g.project, { items: g.items, repository: g.repository }) : null })));
+    }
+  } catch { pass = []; }
+
+  return { asks, stuck, pass, answered };
+}
+
 /** GET /api/needs' rows, the one list for Home's route and the widget. */
 export async function readNeedsRows(at, now = at ?? Date.now()) {
   const { orchestrationOverview, teamsOf, askerNames } = await import('./orchestration-view.js');
   const projects = await orchestrationOverview({ withBoards: true, onlyOn: true });
-  const rows = taskNeedsRows(projects);
+  const { asks, stuck, pass, answered } = await passAndAsksOf(projects, now);
+  const rows = taskNeedsRows(projects, { answered });
   // Who asks and who checked, in words: one askerNames() call per project; no agent id leaves the server.
   for (const r of rows) {
     const p = projects.find((x) => x.domain === r.domain && x.project === r.project);
@@ -508,5 +714,5 @@ export async function readNeedsRows(at, now = at ?? Date.now()) {
   const { readCloudSettings } = await import('./cloud-config.js'); let settings = null;
   try { settings = readCloudSettings(); } catch { /* as in cloud-home.js: no rows but the ideas */ }
   const cloud = settings?.on || existsSync(cloudSavesDir(getDomainsDir())) ? await (await import('./cloud-home.js')).cloudRows(projects, { settings, keepLast: at !== undefined }) : [];
-  return [...rows, ...teamNeedsRows(await teamsOf(projects), now), ...cloud];
+  return [...rows, ...asks, ...stuck, ...pass, ...teamNeedsRows(await teamsOf(projects), now), ...cloud];
 }

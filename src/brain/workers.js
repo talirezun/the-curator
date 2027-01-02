@@ -40,7 +40,7 @@ export const MAX_PLAN_LABEL_CHARS = 40;
 export const MAX_WHERE_CHARS = COMPUTER_NAME_MAX;
 
 export const WORKER_ID_RE = /^[a-z0-9][a-z0-9._-]{0,39}$/;
-export const WORKER_STATES = Object.freeze(['started', 'working', 'finished', 'failed', 'stopped']);
+export const WORKER_STATES = Object.freeze(['sent', 'started', 'working', 'finished', 'failed', 'stopped']);
 export const WORKER_END_STATES = Object.freeze(['finished', 'failed', 'stopped']);
 
 const WORKER_STATE_SET = new Set(WORKER_STATES);
@@ -266,7 +266,7 @@ function cleanWhere(raw, notes, ctx) {
   return name;
 }
 
-function cleanOptionalFields(entry, notes, ctx) {
+function cleanOptionalFields(entry, notes, ctx, { forFile = false } = {}) {
   const out = {};
 
   const harness = cleanHarnessForWorker(own(entry, 'harness'), notes, ctx);
@@ -302,6 +302,20 @@ function cleanOptionalFields(entry, notes, ctx) {
     const link = cleanWorkerLink(rawLink);
     if (link) out.link = link;
     else notes.push(`${ctx}: dropped link (not an allowed https link)`);
+  }
+
+  const rawPass = own(entry, 'pass');
+  if (rawPass !== undefined && rawPass !== null) {
+    if (typeof rawPass === 'boolean') out.pass = rawPass;
+    else notes.push(`${ctx}: dropped pass (must be true or false)`);
+  }
+
+  if (!forFile) {
+    const rawAsks = own(entry, 'asks');
+    if (rawAsks !== undefined && rawAsks !== null) {
+      if (typeof rawAsks === 'boolean') out.asks = rawAsks;
+      else notes.push(`${ctx}: dropped asks (must be true or false)`);
+    }
   }
 
   return out;
@@ -577,10 +591,41 @@ export function validateWorkersFile(rawInput) {
       if (reportedMs !== null && reportedMs > endAtMs) ended.reported = isoFromMs(reportedMs);
     }
 
-    const optional = cleanOptionalFields(w, notes, ctx);
+    const optional = cleanOptionalFields(w, notes, ctx, { forFile: true });
+    let sent;
+    const rawSent = own(w, 'sent');
+    if (rawSent !== undefined && rawSent !== null) {
+      const sentMs = parseIsoMs(rawSent);
+      if (sentMs !== null) sent = isoFromMs(sentMs);
+      else notes.push(`${ctx}: dropped sent (invalid timestamp)`);
+    }
+    let taken;
+    const rawTaken = own(w, 'taken');
+    if (rawTaken !== undefined && rawTaken !== null) {
+      if (!sent) {
+        notes.push(`${ctx}: dropped taken (requires sent)`);
+      } else {
+        const takenMs = parseIsoMs(rawTaken);
+        if (takenMs !== null) taken = isoFromMs(takenMs);
+        else notes.push(`${ctx}: dropped taken (invalid timestamp)`);
+      }
+    }
+    let asks;
+    const rawAsks = own(w, 'asks');
+    if (rawAsks !== undefined && rawAsks !== null) {
+      const asksMs = parseIsoMs(rawAsks);
+      if (asksMs !== null) {
+        if (optional.where === 'cloud' && !ended) asks = isoFromMs(asksMs);
+      } else {
+        notes.push(`${ctx}: dropped asks (invalid timestamp)`);
+      }
+    }
     const rec = {
       id,
       ...optional,
+      ...(sent ? { sent } : {}),
+      ...(taken ? { taken } : {}),
+      ...(asks ? { asks } : {}),
       started: isoFromMs(startedMs),
       heard: isoFromMs(effectiveHeardMs),
     };
@@ -812,7 +857,19 @@ export function prunePlansForFile(plans, nowMs) {
   return out;
 }
 
-const MERGE_OPTIONAL_KEYS = ['harness', 'model', 'where', 'task', 'link'];
+const MERGE_OPTIONAL_KEYS = ['harness', 'model', 'where', 'task', 'link', 'pass'];
+
+function orderWorkerRecord(w) {
+  const rec = { id: w.id };
+  for (const k of MERGE_OPTIONAL_KEYS) if (w[k] !== undefined) rec[k] = w[k];
+  if (w.sent !== undefined) rec.sent = w.sent;
+  if (w.taken !== undefined) rec.taken = w.taken;
+  if (w.asks !== undefined) rec.asks = w.asks;
+  rec.started = w.started;
+  rec.heard = w.heard;
+  if (w.ended !== undefined) rec.ended = w.ended;
+  return rec;
+}
 
 /** An end told later than it happened keeps when it was told (`reported`), so a handoff of that very call is not taken for a later one. */
 export const ENDED_REPORTED_LATE_MS = 60 * 1000;
@@ -869,7 +926,12 @@ export function applyWorkersUpdate(existingFile, input, nowMs) {
 
         if (!cur) {
           const rec = { id: entry.id };
-          for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) rec[k] = entry[k];
+          for (const k of MERGE_OPTIONAL_KEYS) {
+            if (entry[k] !== undefined) rec[k] = entry[k];
+            else if (k === 'where' && entry.state === 'sent') rec.where = 'cloud';
+          }
+          if (entry.state === 'sent') rec.sent = entry.at;
+          else if (!WORKER_END_SET.has(entry.state) && entry.asks === true && rec.where === 'cloud') rec.asks = entry.at;
           rec.started = entry.at;
           rec.heard = entry.at;
           if (WORKER_END_SET.has(entry.state)) {
@@ -883,10 +945,15 @@ export function applyWorkersUpdate(existingFile, input, nowMs) {
           continue;
         }
 
-        if (cur.ended && entry.state === 'started') {
-          // §1: `started` for an id that has ended begins a new line.
+        if (cur.ended && (entry.state === 'started' || entry.state === 'sent')) {
+          // §1: `started` (or `sent`) for an id that has ended begins a new line.
           const rec = { id: entry.id };
-          for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) rec[k] = entry[k];
+          for (const k of MERGE_OPTIONAL_KEYS) {
+            if (entry[k] !== undefined) rec[k] = entry[k];
+            else if (k === 'where' && entry.state === 'sent') rec.where = 'cloud';
+          }
+          if (entry.state === 'sent') rec.sent = entry.at;
+          else if (entry.asks === true && rec.where === 'cloud') rec.asks = entry.at;
           rec.started = entry.at;
           rec.heard = entry.at;
           workerMap.set(entry.id, rec);
@@ -905,6 +972,7 @@ export function applyWorkersUpdate(existingFile, input, nowMs) {
             const curEndMs = parseIsoMs(cur.ended.at) ?? 0;
             if (!hasFieldChange && entry.state === cur.ended.how && incMs <= curEndMs) continue;
             for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) cur[k] = entry[k];
+            delete cur.asks;
             const curHeardMs = workerLastSignMs(cur);
             if (incMs > curHeardMs) cur.heard = entry.at;
             cur.ended = endedRecord(entry, nowMs);
@@ -918,13 +986,48 @@ export function applyWorkersUpdate(existingFile, input, nowMs) {
 
         // Open existing worker.
         const lastHeardMs = workerLastSignMs(cur);
+        if (entry.state === 'sent') {
+          if (cur.where === 'cloud') {
+            for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) cur[k] = entry[k];
+            delete cur.asks;
+            if (incMs > lastHeardMs) cur.heard = entry.at;
+          } else {
+            for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) cur[k] = entry[k];
+            cur.where = entry.where ?? 'cloud';
+            cur.sent = entry.at;
+            cur.started = entry.at;
+            const curHeardMs = parseIsoMs(cur.heard) ?? lastHeardMs;
+            if (incMs > curHeardMs) cur.heard = entry.at;
+            delete cur.taken;
+            delete cur.asks;
+            workerMap.set(entry.id, orderWorkerRecord(cur));
+          }
+          counts.updated++;
+          changed = true;
+          continue;
+        }
+
+        // Told only once it was taken: it worked here, and is in the cloud now. Its time here is not the time it was taken.
+        if (entry.pass === true && entry.where === 'cloud' && cur.where !== 'cloud' && !WORKER_END_SET.has(entry.state)) {
+          cur.sent = entry.at;
+          delete cur.taken;
+        }
+        const needsTaken = Boolean(cur.sent && !cur.taken);
+        const nextWhere = entry.where !== undefined ? entry.where : cur.where;
+        const asksChanges = nextWhere !== 'cloud'
+          ? cur.asks !== undefined
+          : ((entry.asks === true && !cur.asks) || (entry.asks === false && cur.asks !== undefined));
         if (entry.state === 'working') {
           // §2 Little writing: `working` within 5 minutes of last `heard` with nothing else new writes nothing.
-          if (!hasFieldChange && incMs - lastHeardMs <= LITTLE_WRITING_MS) {
+          if (!hasFieldChange && !needsTaken && !asksChanges && incMs - lastHeardMs <= LITTLE_WRITING_MS) {
             continue;
           }
           for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) cur[k] = entry[k];
+          if (needsTaken) cur.taken = entry.at;
+          if (nextWhere !== 'cloud' || entry.asks === false) delete cur.asks;
+          else if (entry.asks === true && !cur.asks) cur.asks = entry.at;
           if (incMs > lastHeardMs) cur.heard = entry.at;
+          if (needsTaken || asksChanges) workerMap.set(entry.id, orderWorkerRecord(cur));
           counts.updated++;
           changed = true;
           continue;
@@ -932,7 +1035,11 @@ export function applyWorkersUpdate(existingFile, input, nowMs) {
 
         if (entry.state === 'started') {
           for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) cur[k] = entry[k];
+          if (needsTaken) cur.taken = entry.at;
+          if (nextWhere !== 'cloud' || entry.asks === false) delete cur.asks;
+          else if (entry.asks === true && !cur.asks) cur.asks = entry.at;
           if (incMs > lastHeardMs) cur.heard = entry.at;
+          if (needsTaken || asksChanges) workerMap.set(entry.id, orderWorkerRecord(cur));
           counts.updated++;
           changed = true;
           continue;
@@ -940,6 +1047,7 @@ export function applyWorkersUpdate(existingFile, input, nowMs) {
 
         // End state on open worker.
         for (const k of MERGE_OPTIONAL_KEYS) if (entry[k] !== undefined) cur[k] = entry[k];
+        delete cur.asks;
         if (incMs > lastHeardMs) cur.heard = entry.at;
         cur.ended = endedRecord(entry, nowMs);
         counts.ended++;
@@ -1290,8 +1398,11 @@ function toMs(v) {
  *   - `taskStateAt`: ISO string or ms — when the plan reached that state
  *   - `otherReportAt`: ISO string or ms — a report on the same task from an agent other than the lead
  *
- * States: `'started'`, `'works'`, `'last-heard'`, `'no-news'`,
+ * States: `'sent'`, `'started'`, `'works'`, `'last-heard'`, `'no-news'`,
  *         `'finished'`, `'failed'`, `'stopped'`, `'task-merged'`, `'not-known'`.
+ * A record with `sent`, without `taken`, not ended and not task-merged answers
+ * `'sent'` with `at: sent` for two hours after its last sign (then `'no-news'`),
+ * whoever else wrote about the task: only `taken` makes it started or working.
  */
 export function workerState(worker, nowMs, evidence = {}) {
   assertNowMs(nowMs);
@@ -1369,6 +1480,34 @@ export function workerState(worker, nowMs, evidence = {}) {
   if (hasOtherSign && otherMs > lastSignMs) lastSignMs = otherMs;
 
   const ageMs = nowMs - lastSignMs;
+
+  // Sent and no report that an agent took it: it lies there. Another agent's save that names the task (the builder
+  // that paused it here) or `sent` said once more is no start, so nobody is said to work on it.
+  const sentMs = parseIsoMs(own(worker, 'sent'));
+  const rawTaken = own(worker, 'taken');
+  const hasTaken = rawTaken !== undefined && rawTaken !== null && rawTaken !== '';
+  if (sentMs !== null && !hasTaken) {
+    if (ageMs <= LAST_HEARD_WINDOW_MS) {
+      return {
+        state: 'sent',
+        at: isoFromMs(sentMs),
+        movement: 'once',
+        grey: false,
+        out: true,
+        working: false,
+        placeUnknown: false,
+      };
+    }
+    return {
+      state: 'no-news',
+      at: isoFromMs(lastSignMs),
+      movement: 'still',
+      grey: true,
+      out: false,
+      working: false,
+      placeUnknown: false,
+    };
+  }
 
   if (!hasLaterSign) {
     if (ageMs <= LAST_HEARD_WINDOW_MS) {
@@ -1473,4 +1612,105 @@ export function countWorkers(items) {
     notKnown,
     byWhere: outByWhere,
   };
+}
+
+/**
+ * Where a pass-tracked worker currently sits, or null if not tracked / finished.
+ *   - ended: `'not-sent'` when it failed before an agent in the cloud took it (`pass: true` only),
+ *            `'here'` when stopped outside the cloud, else `null`
+ *   - open:  `'cloud'` when `where === 'cloud'`, else `'here'`
+ */
+export function passPlaceOf(w) {
+  if (!isPlainRecord(w) || typeof w.pass !== 'boolean') return null;
+  if (w.ended) {
+    const how = isPlainRecord(w.ended) && typeof w.ended.how === 'string'
+      ? w.ended.how.trim().toLowerCase()
+      : '';
+    if (how === 'failed' && !w.taken && w.pass === true) {
+      const startedEqEnded = typeof w.started === 'string' && typeof w.ended.at === 'string'
+        && (w.started === w.ended.at || (parseIsoMs(w.started) !== null && parseIsoMs(w.started) === parseIsoMs(w.ended.at)));
+      // It worked here until then, or this is the first word about it: it never got out. Begun in the cloud and failed there is not this.
+      if (w.sent || startedEqEnded || w.where !== 'cloud') return 'not-sent';
+    }
+    if (how === 'stopped' && w.where !== 'cloud') return 'here';
+    return null;
+  }
+  return w.where === 'cloud' ? 'cloud' : 'here';
+}
+
+function passLatestMs(w) {
+  const h = parseIsoMs(w.heard);
+  const e = isPlainRecord(w.ended) ? parseIsoMs(w.ended.at) : null;
+  const s = parseIsoMs(w.started);
+  let best = -Infinity;
+  if (h !== null && h > best) best = h;
+  if (e !== null && e > best) best = e;
+  if (best === -Infinity && s !== null) best = s;
+  return best;
+}
+
+/**
+ * Collapse pass-tracked worker entries to at most one item per task (or per
+ * worker id when no task). Deduplicates before dropping `passPlaceOf === null`
+ * so a newer `finished` or cloud-`stopped` record suppresses an older open one.
+ */
+export function passItemsOf(entries, nowMs) {
+  assertNowMs(nowMs);
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+
+  const valid = [];
+  for (const entry of entries) {
+    if (!isPlainRecord(entry) || !isPlainRecord(entry.worker)) continue;
+    if (typeof entry.worker.id !== 'string' || !entry.worker.id) continue;
+    if (typeof entry.worker.pass !== 'boolean') continue;
+    valid.push(entry);
+  }
+  if (!valid.length) return [];
+
+  const liveSet = new Set(pruneWorkers(valid.map((e) => e.worker), nowMs, { mode: 'file' }));
+  const byKey = new Map();
+  for (const entry of valid) {
+    if (!liveSet.has(entry.worker)) continue;
+    const w = entry.worker;
+    const key = w.task ? `task:${w.task}` : `id:${w.id}`;
+    const latestMs = passLatestMs(w);
+    const isEnded = Boolean(w.ended);
+    const prev = byKey.get(key);
+    if (!prev || latestMs > prev.latestMs || (latestMs === prev.latestMs && isEnded && !prev.isEnded)) {
+      byKey.set(key, { entry, latestMs, isEnded });
+    }
+  }
+
+  const items = [];
+  for (const { entry } of byKey.values()) {
+    const w = entry.worker;
+    const taskState = typeof entry.taskState === 'string' ? entry.taskState.trim().toLowerCase() : '';
+    if (TASK_DONE_STATES.has(taskState)) continue;
+    const place = passPlaceOf(w);
+    if (place === null) continue;
+    items.push({
+      id: w.id,
+      task: w.task || null,
+      harness: w.harness || null,
+      label: entry.harnessLabel || null,
+      place,
+      sentAt: w.sent || null,
+      takenAt: w.taken || (w.sent ? null : (place === 'cloud' ? w.started : null)),
+      open: w.pass === true,
+      ...(typeof w.asks === 'string' && w.asks ? { asksAt: w.asks } : {}),
+    });
+  }
+
+  items.sort((a, b) => {
+    const ta = a.task || '';
+    const tb = b.task || '';
+    if (ta !== tb) {
+      if (!ta) return 1;
+      if (!tb) return -1;
+      return ta < tb ? -1 : 1;
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+
+  return items;
 }

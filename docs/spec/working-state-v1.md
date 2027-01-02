@@ -876,20 +876,29 @@ file under the user-data folder (never inside `domains/`) and replaced atomicall
 - **Root:** `v` (integer `1`; a higher `v` reads as written by a newer Curator and is never overwritten),
   `saved` (ISO 8601 UTC timestamp), `workers` (array), `plans` (array), and optional `room` (object).
   A damaged or oversize file is copied once to `workers.json.unreadable` before a fresh file is written.
-- **`workers[]`** (incoming `state` is `started`, `working`, `finished`, `failed` or `stopped`):
+- **`workers[]`** (incoming `state` is `sent`, `started`, `working`, `finished`, `failed` or `stopped`):
   - `id`: required, `^[a-z0-9][a-z0-9._-]{0,39}$` (lowercased, 1 to 40 characters).
   - `harness`: optional, normalised known harness id or cleaned label (at most 40 characters).
   - `model`: optional, a **model id of 1 to 64 characters** using only `A-Z a-z 0-9 . _ : / @ - [ ]`,
     starting with a letter or digit (`^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,63}$`), else dropped.
-  - `where`: optional, `"here"`, `"cloud"`, or a cleaned computer name (at most 40 characters).
+  - `where`: optional, `"here"`, `"cloud"`, or a cleaned computer name (at most 40 characters); incoming
+    `sent` defaults `where` to `"cloud"` when omitted.
   - `task`: optional, a task id matching `T-001` (`^T-\d{3,}$`).
   - `link`: optional, closed allow-list only (`https://claude.ai/code/session_<alphanumeric>`, query and
     fragment stripped, no userinfo, no port, no backslash), else dropped.
+  - `pass`: optional boolean (`true` when sent out on the owner's request to take it to the cloud,
+    `false` once asked back), else dropped.
+  - `sent`, `taken`: optional ISO 8601 timestamps (`sent` = handed over at, set by incoming `sent`;
+    `taken` = first `started` or `working` update after `sent`, dropped if `sent` is absent).
+  - `asks`: optional ISO 8601 timestamp: since when this cloud task waits for the owner's answer. Set by an
+    entry with `asks: true` (a repeat does not move it); removed by `asks: false`, an end, a new `sent`,
+    or a `where` other than `cloud`.
   - `started`, `heard`: ISO 8601 timestamps (`heard` is never before `started`; incoming `at` is accepted
     only within 7 days past and 5 minutes future, else replaced with the call time). A `working` update
-    within 5 minutes of `heard` with no field changes writes nothing.
+    within 5 minutes of `heard` with no field changes writes nothing (except recording `taken` when
+    `sent` is set and `taken` is not).
   - `ended`: optional `{ "at": <ISO 8601>, "how": "finished" | "failed" | "stopped" }`. Reporting
-    `started` for an ended `id` begins a new line. `ended.reported` (ISO 8601, optional) is the time of
+    `sent` or `started` for an ended `id` begins a new line. `ended.reported` (ISO 8601, optional) is the time of
     the call that told the end, written only when that is more than 60 seconds after `at`.
 - **`plans[]`** (keyed by `(harness, plan)`):
   - `harness`: required known harness id.

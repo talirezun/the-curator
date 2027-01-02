@@ -2580,7 +2580,29 @@ router.get('/:domain/:project/tasks', async (req, res) => {
       return res.status(400).json({ ok: false, reason: 'invalid_project', error: `"${project}" is not a usable project name.` });
     }
     const { tasksPayload } = await import('../brain/orchestration-view.js');
-    res.json(await tasksPayload(domain, project));
+    // Both readings below want each save's workers.json: one reading serves them, for this request only.
+    const { workersReadOnce } = await import('../brain/workers-file.js');
+    const readWorkers = workersReadOnce();
+    const out = await tasksPayload(domain, project, { readWorkers });
+    // v4.27.0 (the pass): attach the last kept cloud check (no network) and flag when the page should ask.
+    try {
+      const { passNow, asksOf, stuckOf } = await import('../brain/pass-check.js');
+      const { pass, ask } = await passNow(domain, project, out, { readWorkers });
+      if (pass && pass.state !== 'none') out.pass = pass;
+      if (ask) out.github = { ...(out.github || {}), ask: true };
+      const rawAsks = asksOf(domain, project, {
+        items: out.passReport?.items,
+        tasks: out.tasks,
+        repository: out.passReport?.repository,
+      });
+      if (rawAsks.length) {
+        const { withAskOpened } = await import('../brain/pull-opened.js');
+        out.passAsks = withAskOpened(domain, project, rawAsks);
+      }
+      const stuck = stuckOf(domain, project, { items: out.passReport?.items, tasks: out.tasks });
+      if (stuck.length) out.passStuck = stuck;
+    } catch { /* a pass-check failure leaves the answer as it was */ }
+    res.json(out);
   } catch (err) {
     console.error('Memory tasks error:', err);
     res.status(500).json({ ok: false, error: err.message });
@@ -2604,10 +2626,11 @@ router.get('/:domain/:project/plan', async (req, res) => {
   }
 });
 
-// v4.20.0 (F58) — ASK GITHUB, read-only, about the pull requests of tasks in
-// review (src/brain/pull-check.js holds every limit). The project page calls it
-// when it opens and when its window comes back; GET …/tasks then has the answer.
-// The body is empty, and nothing of GitHub's own text or of a token is answered.
+// v4.20.0 (F58) & v4.27.0 (the pass) — ASK GITHUB, read-only, about pull
+// requests in review (pull-check.js) and any cloud pass tasks (pass-check.js).
+// The project page calls it when it opens, when its window comes back, or on
+// press ({ pass: true }); GET …/tasks then has the answer. Nothing of GitHub's
+// own text or of a token is answered.
 router.post('/:domain/:project/tasks/github', async (req, res) => {
   try {
     const { domain, project } = req.params;
@@ -2616,9 +2639,19 @@ router.post('/:domain/:project/tasks/github', async (req, res) => {
       return res.status(400).json({ ok: false, reason: 'invalid_project', error: 'That is not a usable project name.' });
     }
     const { checkPulls } = await import('../brain/pull-check.js');
+    const { checkPass, keptPass, asksOf, stuckOf } = await import('../brain/pass-check.js');
+    const said = (p) => JSON.stringify({ ...p, checkedAt: null });
+    const asksKey = () => JSON.stringify([
+      asksOf(domain, project).map(({ id, q, pr }) => [id, q, pr]),
+      stuckOf(domain, project).map(({ id, what, pr }) => [id, what, pr]),
+    ]);
+    const before = said(keptPass(domain, project));
+    const asksBefore = asksKey();
     const out = await checkPulls(domain, project);
-    res.json(out);
-    if (out && out.changed === true) {
+    const pass = await checkPass(domain, project, { pressed: !!req.body && req.body.pass === true });
+    const asksChanged = asksKey() !== asksBefore;
+    res.json({ ...out, changed: out.changed === true || said(pass) !== before || asksChanged, pass });
+    if ((out && out.changed === true) || said(pass) !== before || asksChanged) {
       const { widgetSignal } = await import('../brain/widget-signal.js');
       widgetSignal('home');
     }

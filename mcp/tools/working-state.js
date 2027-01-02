@@ -1197,7 +1197,7 @@ export const saveWorkingStateDefinition = {
       },
       workers: {
         type: 'array', items: { type: 'object' },
-        description: 'Agents you handed work to, one entry each: {id, state, harness, model?, where, task?, link?, at?}; state started|working|finished|failed|stopped; model? a model id; where here|cloud|a computer name. Tell each start and end. With headline "" only `workers` and `plans` are kept and the handoff stays as it is.',
+        description: 'Agents you handed work to: {id, state, harness, model?, where, task?, link?, at?, pass?}; state sent|started|working|finished|failed|stopped; pass? see skill; model? a model id; where here|cloud|a computer name. Tell each start and end. With headline "" only `workers` and `plans` are kept and the handoff stays as it is.',
       },
       plans: {
         type: 'array', items: { type: 'object' },
